@@ -261,6 +261,14 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
   final _scrubSteps = ScrubSteps();
   Timer? _skipCommit;
 
+  /// A skip from the bar's buttons, shown for a moment with [SkipCue]
+  /// (owner, Apple TV, Media Hub: "the skips don't have a visual cue unless
+  /// you look at the elapsed time"). Presses close together add up: [_flashFrom]
+  /// is where the first one started.
+  Duration? _flashTarget;
+  Duration _flashFrom = Duration.zero;
+  Timer? _flashTimer;
+
   /// Remote, movie / episode: Android's error screen when the stream fails
   /// before it plays (the friendly text + the technical details, links
   /// left out). Live has DesktopLiveRecovery's reconnects instead.
@@ -1503,6 +1511,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     _tvBarIdle?.cancel();
     _playPauseFocus.dispose();
     _skipCommit?.cancel();
+    _flashTimer?.cancel();
     _errorCheck?.cancel();
     unawaited(_errorSubscription?.cancel());
     unawaited(_upNextSubscription?.cancel());
@@ -2130,11 +2139,23 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
       return;
     }
     final current = _player.state.position;
-    var target = current + amount;
+    // Pressed again before the last one landed: from where that one aimed.
+    final base = _flashTarget ?? current;
+    var target = base + amount;
     if (target < Duration.zero) target = Duration.zero;
     final duration = _player.state.duration;
     if (duration > Duration.zero && target > duration) target = duration;
     _player.seek(target);
+    if (!_touch) {
+      setState(() {
+        if (_flashTarget == null) _flashFrom = current;
+        _flashTarget = target;
+      });
+      _flashTimer?.cancel();
+      _flashTimer = Timer(const Duration(milliseconds: 1200), () {
+        if (mounted) setState(() => _flashTarget = null);
+      });
+    }
   }
 
   Future<void> _openRecallPicker() async {
@@ -3898,6 +3919,19 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                           live: _skipLive,
                           position: _seekRange?.position ?? Duration.zero,
                           duration: _seekRange?.duration ?? Duration.zero,
+                        ),
+                      ),
+                    ),
+                  )
+                else if (!_touch && _flashTarget != null)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Center(
+                        child: SkipCue(
+                          target: _flashTarget!,
+                          live: false,
+                          position: _flashFrom,
+                          duration: _player.state.duration,
                         ),
                       ),
                     ),
