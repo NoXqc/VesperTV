@@ -1874,6 +1874,8 @@ const Map<String, String> kIt = {
   "Ask before exiting": "Chiedi prima di uscire",
   "Back on the first screen asks before leaving, so one Back too many doesn't close the app.":
       "Indietro nella prima schermata chiede prima di uscire: un Indietro di troppo non chiude l’app.",
+  "Menu on the first screen shows a hint, and a second Menu goes to the Apple TV Home screen, so one Menu too many doesn't close the app.":
+      "Menu nella prima schermata mostra un avviso e un secondo Menu va alla schermata Home di Apple TV: un Menu di troppo non chiude l’app.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Apre l’app senza aspettare il caricamento di Film e Serie TV; si completano qualche secondo dopo. Per dispositivi veloci — lascialo disattivato su un box più vecchio se l’app si chiude da sola subito dopo l’avvio. Vale dal prossimo avvio.",
   // Group hold menu: New group

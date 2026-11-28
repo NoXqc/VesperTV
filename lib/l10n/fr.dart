@@ -1876,6 +1876,8 @@ const Map<String, String> kFr = {
   "Ask before exiting": "Demander avant de quitter",
   "Back on the first screen asks before leaving, so one Back too many doesn't close the app.":
       "Retour sur le premier écran demande avant de quitter : un Retour de trop ne ferme pas l’application.",
+  "Menu on the first screen shows a hint, and a second Menu goes to the Apple TV Home screen, so one Menu too many doesn't close the app.":
+      "Menu sur le premier écran affiche un rappel, et un deuxième Menu va à l’écran d’accueil de l’Apple TV : un Menu de trop ne ferme pas l’application.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Ouvre l’app sans attendre le chargement des Films et Séries ; ils se remplissent quelques secondes plus tard. Pour les appareils rapides — laissez-le désactivé sur un boîtier plus ancien si l’app se ferme toute seule juste après le démarrage. S’applique au prochain démarrage.",
   // Group hold menu: New group

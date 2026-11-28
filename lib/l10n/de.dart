@@ -1794,6 +1794,8 @@ const Map<String, String> kDe = {
   "Ask before exiting": "Vor dem Beenden fragen",
   "Back on the first screen asks before leaving, so one Back too many doesn't close the app.":
       "Zurück auf dem ersten Bildschirm fragt vor dem Beenden, damit ein Zurück zu viel die App nicht schließt.",
+  "Menu on the first screen shows a hint, and a second Menu goes to the Apple TV Home screen, so one Menu too many doesn't close the app.":
+      "Menü auf dem ersten Bildschirm zeigt einen Hinweis, ein zweites Menü geht zum Apple-TV-Home-Bildschirm, damit ein Menü zu viel die App nicht schließt.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Öffnet die App, ohne auf das Laden von Filmen und Serien zu warten; sie füllen sich einige Sekunden später. Für schnelle Geräte – lass es bei einer älteren Box aus, wenn sich die App direkt nach dem Start von selbst schließt. Gilt ab dem nächsten Start.",
   "{group} created. Hold OK on a channel > Move to group… to add channels.":

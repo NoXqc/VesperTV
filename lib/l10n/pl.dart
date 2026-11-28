@@ -1808,6 +1808,8 @@ const Map<String, String> kPl = {
   "Ask before exiting": "Pytaj przed wyjściem",
   "Back on the first screen asks before leaving, so one Back too many doesn't close the app.":
       "Wstecz na pierwszym ekranie pyta przed wyjściem, więc jedno Wstecz za dużo nie zamyka aplikacji.",
+  "Menu on the first screen shows a hint, and a second Menu goes to the Apple TV Home screen, so one Menu too many doesn't close the app.":
+      "Menu na pierwszym ekranie pokazuje podpowiedź, a drugie Menu przechodzi do ekranu głównego Apple TV, więc jedno Menu za dużo nie zamyka aplikacji.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Otwiera aplikację bez czekania na wczytanie Filmów i Seriali; wypełniają się kilka sekund później. Dla szybkich urządzeń — na starszej przystawce wyłącz, jeśli aplikacja zamyka się sama zaraz po uruchomieniu. Działa od następnego uruchomienia.",
   "{group} created. Hold OK on a channel > Move to group… to add channels.":

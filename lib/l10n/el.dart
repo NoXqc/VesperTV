@@ -1822,6 +1822,8 @@ const Map<String, String> kEl = {
   "Ask before exiting": "Ερώτηση πριν την έξοδο",
   "Back on the first screen asks before leaving, so one Back too many doesn't close the app.":
       "Το Πίσω στην πρώτη οθόνη ρωτά πριν την έξοδο, ώστε ένα Πίσω παραπάνω να μην κλείνει την εφαρμογή.",
+  "Menu on the first screen shows a hint, and a second Menu goes to the Apple TV Home screen, so one Menu too many doesn't close the app.":
+      "Το Menu στην πρώτη οθόνη δείχνει μια υπενθύμιση και ένα δεύτερο Menu πηγαίνει στην αρχική οθόνη του Apple TV, ώστε ένα Menu παραπάνω να μην κλείνει την εφαρμογή.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Ανοίγει την εφαρμογή χωρίς να περιμένει να φορτώσουν οι Ταινίες και οι Σειρές· συμπληρώνονται λίγα δευτερόλεπτα αργότερα. Για γρήγορες συσκευές — αφήστε το κλειστό σε παλιότερο αποκωδικοποιητή αν η εφαρμογή κλείνει μόνη της αμέσως μετά την εκκίνηση. Ισχύει από την επόμενη εκκίνηση.",
   // Group hold menu: New group

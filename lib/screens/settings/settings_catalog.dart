@@ -1507,14 +1507,19 @@ class SettingsCatalog {
                   'Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.'),
               value: prefs.fastStartup,
               onChanged: prefs.setFastStartup),
-          // Android only: a computer always asks, an iPhone never exits.
-          if (Platform.isAndroid)
+          // Android and Apple TV: a computer always asks, an iPhone never
+          // exits. Apple TV: the first Menu shows a hint, a second one leaves
+          // (owner, 2026-11-28; off by default: App Review expects one Menu).
+          if (Platform.isAndroid || isAppleTv)
             SettingsToggle(
                 id: 'ask_before_exit',
                 icon: Icons.exit_to_app,
                 title: tr('Ask before exiting'),
-                help: tr(
-                    "Back on the first screen asks before leaving, so one Back too many doesn't close the app."),
+                help: isAppleTv
+                    ? tr(
+                        "Menu on the first screen shows a hint, and a second Menu goes to the Apple TV Home screen, so one Menu too many doesn't close the app.")
+                    : tr(
+                        "Back on the first screen asks before leaving, so one Back too many doesn't close the app."),
                 value: prefs.askBeforeExit,
                 onChanged: prefs.setAskBeforeExit),
           SettingsToggle(

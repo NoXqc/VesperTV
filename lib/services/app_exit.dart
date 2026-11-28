@@ -48,6 +48,10 @@ class AppExit {
   /// warm exit and Back (Esc) would close the window, so there [confirm]
   /// always asks first.
   static Future<void> back(Future<bool> Function() confirm) async {
+    // Apple TV: Back only reaches here when Menu didn't go straight to the
+    // system (Ask before exiting on, or the top screen noticed late): the
+    // next Menu leaves, with a hint ([warm]); never a dialog.
+    if (isAppleTv) return warm();
     if (!isWindows && !askFirst()) return warm();
     if (await confirm()) await (isWindows ? full() : warm());
   }

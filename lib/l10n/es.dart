@@ -1868,6 +1868,8 @@ const Map<String, String> kEs = {
   "Ask before exiting": "Preguntar antes de salir",
   "Back on the first screen asks before leaving, so one Back too many doesn't close the app.":
       "Atrás en la primera pantalla pregunta antes de salir: un Atrás de más no cierra la aplicación.",
+  "Menu on the first screen shows a hint, and a second Menu goes to the Apple TV Home screen, so one Menu too many doesn't close the app.":
+      "Menú en la primera pantalla muestra un aviso, y un segundo Menú va a la pantalla de inicio del Apple TV: un Menú de más no cierra la app.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Abre la app sin esperar a que carguen Películas y Series; se completan unos segundos después. Para dispositivos rápidos — déjalo desactivado en un aparato antiguo si la app se cierra sola justo después de iniciar. Se aplica en el próximo inicio.",
   // Group hold menu: New group

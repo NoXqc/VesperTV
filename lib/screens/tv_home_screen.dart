@@ -4669,7 +4669,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         _movingGroupKey == null &&
         !(context.read<AppPreferences>().sportsMode &&
             Navigator.of(context).canPop()) &&
-        !ProfileGate.wouldReturnToSelector);
+        !ProfileGate.wouldReturnToSelector &&
+        // Ask before exiting: Menu comes to the app as Back, which arms a
+        // second Menu with a hint (AppExit.back).
+        !AppExit.askFirst());
   }
 
   Widget _build(BuildContext context) {
