@@ -35,6 +35,8 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
   final _userFocus = FocusNode();
   final _passwordFocus = FocusNode();
   final _connectFocus = FocusNode();
+  final _phoneFocus = FocusNode();
+  final _bottomKey = GlobalKey();
   bool _connecting = false;
 
   /// Up/Down order of the form (fields keep the arrow keys, so they're
@@ -50,6 +52,8 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_escapeField);
+    _connectFocus.addListener(_revealButtons);
+    _phoneFocus.addListener(_revealButtons);
     // TV: start on the first field (keyboard only on OK, TvTextFieldGate).
     if (context.read<AppPreferences>().isTelevision) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -67,7 +71,20 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
     for (final f in _order) {
       f.dispose();
     }
+    _phoneFocus.dispose();
     super.dispose();
+  }
+
+  /// Buttons don't scroll themselves into view like fields do: on an Apple
+  /// TV (540 points tall) Connect / From phone stayed on the bottom edge
+  /// and Down never showed them (owner's photo, build 1050). The buttons
+  /// and the note under them come into view together.
+  void _revealButtons() {
+    if (!_connectFocus.hasFocus && !_phoneFocus.hasFocus) return;
+    final ctx = _bottomKey.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(ctx,
+        alignment: 1, duration: const Duration(milliseconds: 150));
   }
 
   bool _escapeField(KeyEvent event) {
@@ -171,13 +188,29 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
         ),
       );
 
+  Widget _userField() => _field(
+        controller: _user,
+        focus: _userFocus,
+        next: _passwordFocus,
+        label: tr('User name'),
+      );
+
+  Widget _passwordField() => _field(
+        controller: _password,
+        focus: _passwordFocus,
+        next: _connectFocus,
+        label: tr('Password'),
+        obscure: true,
+        onDone: _connect,
+      );
+
   @override
   Widget build(BuildContext context) {
     return SettingsScaffold(
       title: tr('Connect a media server'),
       body: ListView(
-          // Sized to its rows: a floating panel hugs them.
-          shrinkWrap: true,
+        // Sized to its rows: a floating panel hugs them.
+        shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
           TvMenuTile(
@@ -193,7 +226,8 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
           TvMenuTile(
             icon: Icons.dns_outlined,
             title: tr('Connect Silo'),
-            subtitle: tr('Sign in with a code on this screen, then pick a profile'),
+            subtitle:
+                tr('Sign in with a code on this screen, then pick a profile'),
             onTap: () async {
               final added = await Navigator.of(context).push<bool>(
                   MaterialPageRoute(builder: (_) => const SiloConnectScreen()));
@@ -215,45 +249,49 @@ class _MediaServerScreenState extends State<MediaServerScreen> {
             keyboard: TextInputType.url,
           ),
           const SizedBox(height: 12),
-          _field(
-            controller: _user,
-            focus: _userFocus,
-            next: _passwordFocus,
-            label: tr('User name'),
-          ),
-          const SizedBox(height: 12),
-          _field(
-            controller: _password,
-            focus: _passwordFocus,
-            next: _connectFocus,
-            label: tr('Password'),
-            obscure: true,
-            onDone: _connect,
-          ),
+          // A wide screen (TV, computer) puts both on one line: the page is
+          // a row shorter and fits an Apple TV with less scrolling.
+          if (MediaQuery.sizeOf(context).width >= 700)
+            Row(children: [
+              Expanded(child: _userField()),
+              const SizedBox(width: 12),
+              Expanded(child: _passwordField()),
+            ])
+          else ...[
+            _userField(),
+            const SizedBox(height: 12),
+            _passwordField(),
+          ],
           const SizedBox(height: 16),
-          Wrap(spacing: 12, runSpacing: 12, children: [
-            OutlinedButton.icon(
-              focusNode: _connectFocus,
-              onPressed: _connecting ? null : _connect,
-              icon: _connecting
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.dns_outlined),
-              label: Text(tr('Connect')),
-            ),
-            OutlinedButton.icon(
-              onPressed: _connecting ? null : _fromPhone,
-              icon: const Icon(Icons.qr_code_2),
-              label: Text(tr('From phone')),
-            ),
-          ]),
-          const SizedBox(height: 16),
-          Text(
-            tr('Your password is only sent to your server. VesperTV keeps the sign-in token the server gives back, not the password.'),
-            style: const TextStyle(fontSize: 12, color: Colors.white60),
-          ),
+          Column(
+              key: _bottomKey,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(spacing: 12, runSpacing: 12, children: [
+                  OutlinedButton.icon(
+                    focusNode: _connectFocus,
+                    onPressed: _connecting ? null : _connect,
+                    icon: _connecting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.dns_outlined),
+                    label: Text(tr('Connect')),
+                  ),
+                  OutlinedButton.icon(
+                    focusNode: _phoneFocus,
+                    onPressed: _connecting ? null : _fromPhone,
+                    icon: const Icon(Icons.qr_code_2),
+                    label: Text(tr('From phone')),
+                  ),
+                ]),
+                const SizedBox(height: 16),
+                Text(
+                  tr('Your password is only sent to your server. VesperTV keeps the sign-in token the server gives back, not the password.'),
+                  style: const TextStyle(fontSize: 12, color: Colors.white60),
+                ),
+              ]),
         ],
       ),
     );
