@@ -565,8 +565,14 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   still unknown. (3) Merged in: text-field fix 10e5528, Receive keypad layout. (4) From two audits: back from the Home
   screen reopens live (`AppleTvComeback`: media_kit paused it forever), Tuliprox release in the preview / on close / before
   Multiview, Multiview from the tabs resumes in the guide, Dispatcharr source-pick reconnect on media_kit, User-Agent names
-  the device, Sports Trak remote hints, Vesper `sources` / settings gates, Settings > Remote rows hidden on Apple TV. Left
-  for later (ranked): dev-notes/apple-tv.md "Not on Apple TV yet". Swift only compiled by CI.
+  the device, Sports Trak remote hints, Vesper `sources` / settings gates. (5) Second pass (owner: "Why not adding them
+  now"; four parallel branches `claude/atv-*` merged in): mpv live pause & rewind (`DesktopTimeshift`, disk copy), live
+  timeline scrub, Settings > Remote arrows + holds in `DesktopPlayerScreen`, backup-server failover + frozen-picture
+  watchdog in `DesktopLiveRecovery` (`live_backup_servers.dart`, `mpv_freeze_guard.dart`), Recall after a relaunch, Sports
+  Trak Play in Multiview + the Multiview tip on media_kit, Live buffer tile, Read replies aloud (`VesperSpeech`), Tuliprox
+  server Recordings row, instant startup resume (Apple TV only). Generous Send-log lines everywhere (owner). Test build
+  **1050** (pushed branch, tvos-build run 46148429304); list + log prefixes: dev-notes/apple-tv.md "Second pass".
+  Next build > 1050.
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now

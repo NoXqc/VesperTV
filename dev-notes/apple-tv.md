@@ -326,35 +326,52 @@ gated off, fixes that went to the Android stack only), then:
   answered "No live channel is playing"); the settings tool lists Skip intro and
   Dispatcharr Sources everywhere and Match frame rate / 50-60 / Catch-up group
   on Apple TV (`_AiSetting.appleTv`).
-- Settings > Remote hides Remote buttons, the player arrows and Reset on Apple
-  TV (they did nothing there; the touch-surface row stays).
+- Settings > Remote hides Remote buttons on Apple TV (nothing to learn on a
+  Siri Remote); the player arrows work since the second pass below.
 - Also merged in: the text-field fix 10e5528 (TestFlight 962 only until now)
   and the Receive keypad layout (`claude/tvos-receive-keypad`, uncommitted
   until now; `test/transfer_keypad_fits_test.dart`).
 
-### Not on Apple TV yet (from the audits, biggest first)
+### Second pass, same day (owner: "Why not adding them now", one build to install)
 
-1. Scrub live back into catch-up on the bar's timeline (Android
-   `_LiveTimeline`, player_controls.dart; the Siri Remote has no Rewind key).
-2. Pause & rewind live without catch-up (Android `Timeshift.java`): mpv could
-   do it with a bigger back buffer + cache dir.
-3. The player's arrow actions and holds (`PlayerArrow`, `opt:<tile>`,
-   `HeldKeySwallow`) in `DesktopPlayerScreen`; then show Settings > Remote's
-   arrow rows again.
-4. Backup-server failover for live (`PlaybackService._retryOnBackupServers`;
-   `DesktopLiveRecovery` reopens the same address only).
-5. Right = last channel / Recall after a relaunch (`_DesktopLiveHistory` is
-   in memory, full screen only; `PlaybackService.recentlyPlayed` has the list).
-6. Sports Trak hold a game > Play in Multiview (`DesktopMultiviewScreen` takes
-   one `initialChannel`).
-7. A frozen-picture watchdog like `LiveFreezeGuard` on mpv properties.
-8. Live buffer tile in the options row; Multiview connections tip.
-   (Done 2026-11-28, `claude/atv-extras`, untested on a box: Read replies
-   aloud = `VesperSpeech` (AVSpeechSynthesizer, speaking only, `Speech:` log);
-   Recordings row for the Tuliprox server's part once its DVR is on
-   (`Tuliprox.serverDvr`, `TuliproxRec:` log), weekly rules in the IANA zone
-   (`vespertv/tvos` `timeZoneId`); instant full-screen resume at startup from
-   the history's copy (`StartupResume:` log).)
+All of the first pass's leftovers, built in parallel branches merged into
+`claude/appletv-catchup` (test build **1050**, analyze 16, 2845 tests), each
+with Send-log lines for the box test:
+
+1. **Live pause & rewind on mpv** (`services/desktop_timeshift.dart`,
+   `MpvKeptRange`; `claude/atv-timeshift`): `demuxer-seekable-cache`, a disk
+   copy in `<tmp>/vesper_timeshift` (`cache-on-disk` + `demuxer-cache-dir`,
+   `demuxer-donate-buffer=no`, back bytes = minutes x 2 MiB index), -N / +N /
+   LIVE + "-1:23" tag, Play after a pause goes on behind live, past the kept
+   range = catch-up on catch-up channels. Copy file limits: Apple TV 6 GiB,
+   iPhone 3, computers 16 (never above free space). `Timeshift:` lines.
+2. **Live timeline scrub** (`widgets/desktop_live_timeline.dart`, replaced
+   `_TvLiveProgress`): Up from the bar, Left / Right target, OK plays (kept
+   range, then catch-up), Back cancels. `LiveScrub:` lines.
+3. **Settings > Remote arrows + holds in the player** (`_runArrow`,
+   `_pressOptionTile`: direct actions, else the options row opens and presses
+   the tile); the rows show on Apple TV again (learned buttons stay hidden: the
+   Siri Remote has none spare). `RemoteArrow:` lines.
+4. **Backup-server failover** (`services/live_backup_servers.dart`, shared with
+   Android's PlaybackService; `DesktopLiveRecovery` from its 3rd try:
+   last-worked, primary, backups). `BackupServer:` / `DesktopLive:` lines.
+5. **Frozen-picture watchdog** (`services/mpv_freeze_guard.dart`: `time-pos`,
+   `demuxer-cache-duration`, `paused-for-cache`, `core-idle`, `fw-bytes`;
+   Android's thresholds; Multiview tiles too). `LiveFreeze:` lines every 10 s.
+6. **Recall / last channel after a relaunch** (saved live History merged in).
+   `Recall:` lines.
+7. **Sports Trak Play in Multiview** + the **Multiview tip** on media_kit
+   (`initialChannels`, `desktopMultiviewOpening`, screens connect one after
+   another, 4 s max each). `DesktopMultiview:` lines.
+8. **Live buffer tile**, **Read replies aloud** (`VesperSpeech`), the **Tuliprox
+   server Recordings row** (`Tuliprox.serverDvr`, IANA zone for weekly rules),
+   **instant full-screen resume at startup** (Apple TV only:
+   `_fullscreenResumePlanned`; computers / iPhone keep the old path until
+   tried). `LiveBuffer:`, `Speech:`, `TuliproxRec:`, `StartupResume:` lines.
+
+Also logged for #20: `DisplayMatch: tvOS Match Content on/off ...` once per run.
+Not done on Apple TV (can't be): recording / downloads, DRM, multi-connection
+read-ahead, Tuliprox's busy-video header.
 
 ## Sideloading (no Mac, no TestFlight review)
 
