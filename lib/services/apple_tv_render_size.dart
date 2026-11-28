@@ -413,8 +413,15 @@ class AppleTvRenderSize {
 
   /// The full-screen player's page shows the picture: never a cover
   /// ([coverObserver]). Set by `DesktopPlayerScreen`.
+  /// Also every page that shows the guide's player itself: Home's mini
+  /// player, Sports Trak's and its channels page's (1063: Sports Trak's
+  /// mini player "very laggy and slow": it was drawn at 480x270 and no
+  /// longer redrew the screen, LOG-NBEEZ8). Decided again if the page was
+  /// already counted as a cover.
   static void markVideoRoute(Route<dynamic>? route) {
-    if (route != null) _videoRoutes[route] = true;
+    if (route == null || _videoRoutes[route] == true) return;
+    _videoRoutes[route] = true;
+    (coverObserver as _CoverObserver)._soon();
   }
 
   static final _videoRoutes = Expando<bool>('videoRoute');

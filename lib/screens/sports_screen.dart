@@ -52,6 +52,7 @@ import '../services/sports_follows.dart';
 import '../services/sports_ranks.dart';
 import '../services/sports_service.dart';
 import '../services/storage_service.dart';
+import '../services/apple_tv_render_size.dart';
 import '../utils/time_format.dart';
 import '../utils/route_observer.dart';
 import '../utils/tv_theme.dart';
@@ -460,6 +461,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Apple TV: its mini player shows the guide's channel (never a cover).
+    AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
     if (context.watch<AppPreferences>().hideLiveTv && _liveOpen) {
       _liveOpen = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {

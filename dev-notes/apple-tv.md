@@ -547,6 +547,17 @@ channel behind, Ask before exiting as a double Menu (1055, off by default).
   session, -12903`, then decode errors until a keyframe); 1080p plays at 0 drops per 10 s otherwise.
   mpv's `frame-drop-count` is per stream and jumps at such moments (background, stalls, the TV's
   frame-rate switch).
+- **1065, Sports Trak's mini player "very laggy and slow"** (LOG-NBEEZ8, 16:01:06: `covered by a page:
+  drawn at 480x270, its frames no longer redraw the screen` on `opened page SportsScreen`): the cover
+  observer (1057) counted every opaque page as covering the guide's player, but Sports Trak, Home and
+  Sports Trak's channels page show that player themselves. They mark their route
+  (`AppleTvRenderSize.markVideoRoute`, which now decides again when a page already counted as a
+  cover). Same log: TVA Montreal (1080p) 15 min full screen at 0 drops.
+- **Play/Pause plays nothing on Home** (owner; it works full screen). Home's `_onPlayKey` plays the
+  card only when nothing plays, else turns the mini player off (owner's rule, 2026-11-10). Not in
+  the logs yet: 1065 logs `RemoteKey:` (every remote button but arrows / OK, as Flutter gets it, and
+  the focused widget), `HomeMini:` (Home's decision) and `AppleTvMenu: Menu pressed (Play/Pause,
+  engine recognizers for it on: N of M)` from `VesperViewController.pressesBegan`.
 
 ## Sideloading (no Mac, no TestFlight review)
 

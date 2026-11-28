@@ -56,6 +56,7 @@ import 'settings/settings_menu_screen.dart';
 import '../widgets/profile_card.dart';
 import 'sports_screen.dart';
 import '../services/vesper_ai/watch_list.dart';
+import '../services/apple_tv_render_size.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/ink_layer.dart';
 import '../widgets/desktop_video_status.dart';
@@ -321,6 +322,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Apple TV: Home's mini player shows the guide's channel (never a cover).
+    AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
     final hidden = context.watch<AppPreferences>().hideProfiles;
     if (hidden != _profilesHidden) {
       _profilesHidden = hidden;
@@ -1142,12 +1145,17 @@ class _HomeScreenState extends State<HomeScreen> {
     _miniTimer?.cancel();
     _miniTimer = null;
     final card = _inProfiles ? null : _focused?.preview;
+    final playing = _miniChannelId();
     if (key != LogicalKeyboardKey.mediaStop &&
         card != null &&
-        _miniChannelId() == null) {
+        playing == null) {
+      debugPrint('HomeMini: Play/Pause plays ${card.name}');
       _miniOff = false;
       unawaited(_miniPlay(card));
     } else {
+      debugPrint('HomeMini: Play/Pause turns the mini player off '
+          '(${playing == null ? 'nothing playing' : 'was playing'}, '
+          '${card == null ? 'not on a live card' : 'on ${card.name}'})');
       unawaited(_stopMini());
     }
   }

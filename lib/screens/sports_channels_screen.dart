@@ -14,6 +14,7 @@ import '../services/playlist_manager.dart';
 import '../services/sports_channel_library.dart';
 import '../services/sports_networks.dart';
 import '../services/storage_service.dart';
+import '../services/apple_tv_render_size.dart';
 import '../utils/time_format.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/player_controls.dart';
@@ -1197,6 +1198,8 @@ class _ChannelsHero extends StatelessWidget {
     final now = c == null ? null : epg.getCurrentProgram(c.epgId);
     final next = c == null ? null : epg.getNextProgram(c.epgId);
     final mini = usesMediaKit ? DesktopMiniPlayer.instance.controller : null;
+    // Apple TV: this page shows the guide's channel (never a cover).
+    if (mini != null) AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
     String hm(DateTime t) => TimeFormat.hm.format(t.toLocal());
     return SizedBox(
       height: height,

@@ -54,12 +54,34 @@ class AppleTvRemote {
     remote.init();
     if (!_guarding) {
       _guarding = true;
-      FocusManager.instance.addEarlyKeyEventHandler((e) =>
-          clickSlide(e) ? KeyEventResult.handled : KeyEventResult.ignored);
+      FocusManager.instance.addEarlyKeyEventHandler((e) {
+        noteButton(e);
+        return clickSlide(e) ? KeyEventResult.handled : KeyEventResult.ignored;
+      });
     }
   }
 
   static bool _guarding = false;
+
+  static final _quiet = {
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.enter,
+  };
+
+  /// Send log: every remote button other than the arrows and OK, as Flutter
+  /// gets it, with what has focus (owner, 1063: Play/Pause plays nothing on
+  /// Home; it works full screen). `RemoteKey:` lines.
+  static void noteButton(KeyEvent event) {
+    if (event is! KeyDownEvent || _quiet.contains(event.logicalKey)) return;
+    final focus = FocusManager.instance.primaryFocus;
+    debugPrint(
+        'RemoteKey: ${event.logicalKey.debugName ?? event.logicalKey.keyLabel} '
+        '(focus ${focus?.context?.widget.runtimeType ?? 'none'})');
+  }
 
   // --- A click on the touch surface that also slides ----------------------
   //

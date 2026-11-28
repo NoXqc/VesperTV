@@ -398,6 +398,25 @@ class VesperViewController: FlutterViewController {
     if !leaving.isEmpty { next?.pressesBegan(leaving, with: event) }
     let rest = presses.subtracting(leaving)
     if rest.contains(where: { $0.type == .menu }) { VesperMenu.notePress(self) }
+    if rest.contains(where: { $0.type == .playPause }) {
+      // Send log: Play/Pause reached the app's view, and whether any of the
+      // engine's recognizers take it (owner, 1063: nothing on Home).
+      let play = NSNumber(value: UIPress.PressType.playPause.rawValue)
+      var views: [UIView] = []
+      func collect(_ v: UIView) {
+        views.append(v)
+        v.subviews.forEach(collect)
+      }
+      if let root = viewIfLoaded { collect(root) }
+      if let window = viewIfLoaded?.window { views.append(window) }
+      let takers = views.flatMap { v in
+        (v.gestureRecognizers ?? []).filter { $0.allowedPressTypes.contains(play) }
+      }
+      VesperMenu.channel?.invokeMethod(
+        "menuPress",
+        arguments: "Play/Pause, engine recognizers for it on: "
+          + "\(takers.filter { $0.isEnabled }.count) of \(takers.count)")
+    }
     if !rest.isEmpty { super.pressesBegan(rest, with: event) }
   }
 
