@@ -12,6 +12,10 @@ Apple TV video output for `package:media_kit`, used by VesperTV
   (handle, quiet): a covered picture keeps rendering but stops calling
   `textureFrameAvailable` (each call redraws the whole Flutter scene). Keep it
   on a re-copy.
+- VesperTV's own file `tvos/Classes/common/VesperVideoPlane.swift` (methods
+  `VesperPlane.Show` / `VesperPlane.Hide`): a Metal layer behind the
+  transparent Flutter view that mpv draws into itself (`vo=gpu-next`,
+  MoltenVK), for the full-screen player (lib/services/apple_tv_video_plane.dart).
 - `tvos/Headers/mpv/`: libmpv's public headers from MPVKit 1.0.0 (mpv 0.41).
 - `tvos/Frameworks/Mpv.xcframework`: not committed. Built on the tvOS
   workflow by `tools/tvos/build_mpv_framework.sh` from MPVKit's LGPL static

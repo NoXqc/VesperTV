@@ -18,7 +18,7 @@ Pod::Spec.new do |s|
   s.source_files     = 'Classes/**/*.swift', 'Headers/**/*.h'
   s.public_header_files = 'Headers/**/*.h'
   s.vendored_frameworks = 'Frameworks/Mpv.xcframework'
-  s.frameworks       = 'OpenGLES', 'CoreVideo', 'UIKit'
+  s.frameworks       = 'OpenGLES', 'CoreVideo', 'UIKit', 'QuartzCore', 'Metal'
 
   # Like the fluttertv.dev ports: no dependency on the Flutter pod (it has no
   # tvOS support); Flutter.framework comes from the host app's Flutter folder.

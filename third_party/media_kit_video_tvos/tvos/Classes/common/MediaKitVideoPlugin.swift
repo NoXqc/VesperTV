@@ -57,6 +57,16 @@ public class MediaKitVideoPlugin: NSObject, FlutterPlugin {
       handleSetSizeMethodCall(call.arguments, result)
     case "VideoOutputManager.Dispose":
       handleDisposeMethodCall(call.arguments, result)
+    // VesperTV: the native video plane (VesperVideoPlane.swift).
+    case "VesperPlane.Show":
+      if let address = VesperVideoPlane.shared.show() {
+        result(["layer": address, "info": VesperVideoPlane.shared.describe()])
+      } else {
+        result(nil)
+      }
+    case "VesperPlane.Hide":
+      VesperVideoPlane.shared.hide()
+      result(nil)
     // VesperTV: a covered picture stops asking Flutter to redraw.
     case "VideoOutputManager.SetQuiet":
       let args = call.arguments as? [String: Any]

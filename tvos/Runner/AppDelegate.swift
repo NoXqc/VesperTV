@@ -199,7 +199,9 @@ enum VesperDisplay {
           let fps = (args["fps"] as? NSNumber)?.doubleValue ?? 0
           let width = (args["width"] as? NSNumber)?.int32Value ?? 1920
           let height = (args["height"] as? NSNumber)?.int32Value ?? 1080
-          result(match(fps: fps, width: width, height: height))
+          let range = args["range"] as? String ?? "sdr"
+          let codec = args["codec"] as? String ?? ""
+          result(match(fps: fps, width: width, height: height, range: range, codec: codec))
         case "reset":
           manager()?.preferredDisplayCriteria = nil
           result(nil)
@@ -227,27 +229,50 @@ enum VesperDisplay {
     return window?.avDisplayManager
   }
 
-  private static func match(fps: Double, width: Int32, height: Int32) -> String {
+  /// [range]: "sdr", or "pq" / "hlg" for an HDR10 / HLG stream that the native video plane
+  /// shows as HDR (lib/services/apple_tv_video_plane.dart): the TV switches to HDR with the
+  /// Apple TV's Match Dynamic Range (NuvioTVOS asks the same way). [codec]: mpv's name.
+  private static func match(
+    fps: Double, width: Int32, height: Int32, range: String, codec: String
+  ) -> String {
     guard fps > 0 else { return "no rate" }
     guard #available(tvOS 17.0, *) else { return "unsupported (tvOS 16 or older)" }
     guard let manager = manager() else { return "unsupported (no window)" }
     guard manager.isDisplayCriteriaMatchingEnabled else {
       return "off in the Apple TV's Settings (Match Content)"
     }
+    let hdr = range == "pq" || range == "hlg"
+    var primaries: CFString = kCVImageBufferColorPrimaries_ITU_R_709_2
+    var transfer: CFString = kCVImageBufferTransferFunction_ITU_R_709_2
+    var matrix: CFString = kCVImageBufferYCbCrMatrix_ITU_R_709_2
+    if hdr {
+      primaries = kCVImageBufferColorPrimaries_ITU_R_2020
+      transfer =
+        range == "hlg"
+        ? kCVImageBufferTransferFunction_ITU_R_2100_HLG
+        : kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ
+      matrix = kCVImageBufferYCbCrMatrix_ITU_R_2020
+    }
     let extensions: [String: Any] = [
-      kCVImageBufferColorPrimariesKey as String: kCVImageBufferColorPrimaries_ITU_R_709_2,
-      kCVImageBufferTransferFunctionKey as String: kCVImageBufferTransferFunction_ITU_R_709_2,
-      kCVImageBufferYCbCrMatrixKey as String: kCVImageBufferYCbCrMatrix_ITU_R_709_2,
+      kCVImageBufferColorPrimariesKey as String: primaries,
+      kCVImageBufferTransferFunctionKey as String: transfer,
+      kCVImageBufferYCbCrMatrixKey as String: matrix,
     ]
+    let codecType: CMVideoCodecType
+    switch codec.lowercased() {
+    case "hevc", "h265": codecType = kCMVideoCodecType_HEVC
+    case "av1", "av01": codecType = kCMVideoCodecType_AV1
+    default: codecType = hdr ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264
+    }
     var description: CMVideoFormatDescription?
     let status = CMVideoFormatDescriptionCreate(
-      allocator: kCFAllocatorDefault, codecType: kCMVideoCodecType_H264,
+      allocator: kCFAllocatorDefault, codecType: codecType,
       width: max(width, 16), height: max(height, 16),
       extensions: extensions as CFDictionary, formatDescriptionOut: &description)
     guard status == noErr, let format = description else { return "no format (\(status))" }
     manager.preferredDisplayCriteria = AVDisplayCriteria(
       refreshRate: Float(fps), formatDescription: format)
-    return String(format: "asked %.3f", fps)
+    return String(format: "asked %.3f", fps) + (hdr ? " " + range : "")
   }
 }
 

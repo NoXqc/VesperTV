@@ -559,6 +559,58 @@ channel behind, Ask before exiting as a double Menu (1055, off by default).
   the focused widget), `HomeMini:` (Home's decision) and `AppleTvMenu: Menu pressed (Play/Pause,
   engine recognizers for it on: N of M)` from `VesperViewController.pressesBegan`.
 
+### Native video plane, prototype (build 1066)
+
+Owner on 1065 (LOG-BFKPGV, TVA Sports 1080p "stuttering ... laggy" at 32 drops, 14 s buffer; "the screen
+is so much clearer on my Homatics box"; "none of them [other tvOS IPTV apps] is acting this way").
+The texture path has three costs no setting removes: no presentation timing (mpv renders into a
+CVPixelBuffer that Flutter shows on its own clock: judder at 0 drops), 10-bit HDR converted to 8-bit
+`nv12` for OpenGL ES (the fixed per-frame cost behind the 4K60 HDR drops) then tone-mapped to SDR, and a
+picture drawn at the stream's size (1920x1080 for a 4K one that fell behind) stretched bilinear by Flutter.
+
+Researched open-source tvOS players: **NuvioTVOS** (GPL-3.0, Live TV + MPVKit, the same engine) draws
+with `vo=gpu-next`, `gpu-api=vulkan`, `gpu-context=moltenvk`, `wid` = a `CAMetalLayer` under its SwiftUI
+(`MPVPlaybackController.swift`), `target-colorspace-hint=yes`, `hwdec=videotoolbox` without nv12, the
+same disk-cache timeshift as ours; its `MPVMetalLayer` ignores MoltenVK's 1x1 drawable size (flicker);
+its display-criteria code asks HDR10 / HLG (BT.2020 + PQ / HLG, HEVC) and turns mpv's video off
+(`vid=no`) while the TV switches modes: presenting Vulkan frames during an HDMI mode switch crashes
+MoltenVK. Others found: Leplayer (AVPlayer / VLC), BruTV and Apple-TV-Player (MIT), AetherEngine
+(`AVSampleBufferDisplayLayer`, tvOS 18+).
+
+1066 does the same for **full screen only** (`lib/services/apple_tv_video_plane.dart`, Swift
+`third_party/media_kit_video_tvos/.../VesperVideoPlane.swift`, methods `VesperPlane.Show` / `Hide` on the
+media_kit_video channel):
+- the plane = a UIView with a `VesperMetalLayer` at index 0 of the window, drawable = screen pixels
+  (`nativeScale`); the Flutter view turns non-opaque (`viewOpaque`) the first time; the full-screen
+  page leaves its video area clear (`Offstage` Video, transparent Scaffold) while
+  `AppleTvVideoPlane.showing` is its player.
+- `DesktopPlayerScreen._planeAfterMatch`: after a frame (`vo-configured`) and
+  `AppleTvDisplayMatch.settled()` (no switch in progress, none can start 1.2 s after an ask), mpv
+  switches: `appleTvPlaneDrawing` (hwdec-image-format no, catmull_rom scale, target-colorspace-hint,
+  keepaspect, gpu-api / gpu-context), `wid`, then `vo=gpu-next` (mpv rebuilds the video chain and its
+  decoder). No `vo-configured` with `current-vo` gpu-next within 4 s = back to the texture. Values
+  before are kept and given back on Back (`detach`: nv12, fast drawing, `vo=libmpv`) for the guide's
+  preview; a closing player sets `vid=no` before `dispose` (`playerClosing`, from
+  `disposeDesktopPlayer`) so two mpv never share the layer.
+- Display match: the ask carries the stream's range (`video-params/gamma` pq / hlg) and codec when the
+  plane is available, Swift builds BT.2020 + PQ / HLG HEVC criteria (`asked 59.940 pq`); a different
+  rate / range than the last ask = `holdForModeSwitch` (`vid=no`) before it, video back 250 ms after
+  tvOS's switch end (`settled`). Back from the background: `IosBackground` restores a plane player's
+  video only after `whenDisplaySafe` (tvOS switches back to the app's mode then).
+- Picture modes = mpv sizing: `planeFitProps` (`video-scale-x` / `-y` over mpv's fitted picture = the
+  box `VideoFit.sizeIn` gives the Flutter path; not `video-aspect-override`, which changes mpv's video
+  params and so media_kit's rect).
+- `RenderSizeGuard` cap 1 on the plane (`capForPlane`): only the decoder's step; cheaper HDR and 1080p
+  are texture steps. mpv's `vo` / Vulkan / libplacebo / hwdec warnings go to Send log on Apple TV
+  (`isVideoOutputLog`).
+- Safety: `vesper_atv_plane_starting` is set before each switch to the plane and each TV mode switch on
+  it, cleared seconds after; a run that ended with it set = the plane off for the next run (log
+  `VideoPlane: off for this run`), then tried again. `AppLog.step` names both moments.
+Send log: `VideoPlane:` (on after N ms with current-vo, hwdec, pixel format, gamma, display-fps; picture
+mode scales; picture off / back around the TV's switch; off and why), `DisplayMatch: ... pq`.
+Not done: the guide preview, Home / Sports Trak mini players and Multiview stay on the texture; a page
+over full screen doesn't stop mpv drawing behind it.
+
 ## Sideloading (no Mac, no TestFlight review)
 
 Every `tvos-build.yml` run (TestFlight or not) uploads the artifact

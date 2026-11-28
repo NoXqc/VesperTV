@@ -167,6 +167,26 @@ void main() {
     expect(g.level, 1);
   });
 
+  test(
+      'on the native video plane only the first step can be on: a remembered '
+      '1080p level comes off, more drops step no further', () async {
+    known[59.94] = 2;
+    mpv.stream(3840, 2160, 59.94);
+    await guard.tick();
+    expect(calls, ['+hdr', '+1080']);
+    await guard.setCap(1);
+    expect(guard.level, 1);
+    expect(calls, ['+hdr', '+1080', '-1080']);
+    expect(log.last, contains('on the native video plane'));
+    await windows(4, 250);
+    expect(guard.level, 1, reason: 'capped');
+    expect(log.last, contains('nothing cheaper left'));
+    // Back on the texture: steps go on again when it drops.
+    await guard.setCap(null);
+    await windows(2, 250);
+    expect(guard.level, 2);
+  });
+
   test('Apple TV starts with mpv fast drawing (bilinear, no dither)', () {
     expect(appleTvFastDrawing['scale'], 'bilinear');
     expect(appleTvFastDrawing['cscale'], 'bilinear');

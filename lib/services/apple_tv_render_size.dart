@@ -74,6 +74,7 @@ class RenderSizeGuard {
   static const minHeight = 1440;
 
   int _level = 0;
+  int? _cap;
   bool _covered = false;
   String? _path;
   int? _w;
@@ -86,6 +87,22 @@ class RenderSizeGuard {
 
   /// How many [steps] are on now.
   int get level => _level;
+
+  /// The most [steps] that can go on now (null = all). The native video
+  /// plane (AppleTvVideoPlane) keeps the decoder's step only: cheaper HDR
+  /// and the 1920x1080 texture belong to the texture path.
+  int get cap => _cap == null ? steps.length : _cap!.clamp(0, steps.length);
+
+  Future<void> setCap(int? cap) async {
+    _cap = cap;
+    _bad = 0;
+    _good = 0;
+    if (_level > this.cap) {
+      final from = _now;
+      await _setLevel(this.cap);
+      _log('RenderSize: "$label" on the native video plane: $from off');
+    }
+  }
 
   bool get covered => _covered;
 
@@ -204,7 +221,7 @@ class RenderSizeGuard {
     _good = 0;
     if (++_bad < windowsInARow) return;
     _bad = 0;
-    if (_level >= steps.length) {
+    if (_level >= cap) {
       _log('RenderSize: "$label" still dropping ${_pct(share)} with $_now: '
           'nothing cheaper left');
       _bad = -1000; // once per stream
@@ -250,7 +267,7 @@ class RenderSizeGuard {
     final first = _big(w, h) && fps != null ? (startLevel?.call(fps) ?? 0) : 0;
     final want = known > first ? known : first;
     final had = _level;
-    await _setLevel(want.clamp(0, steps.length));
+    await _setLevel(want.clamp(0, cap));
     final details = _big(w, h) ? await _details() : '';
     final size = '${w}x$h${fps == null ? '' : ' ${_fps(fps)} fps'}'
         '${details.isEmpty ? '' : ' ($details)'}';
@@ -366,6 +383,16 @@ class AppleTvRenderSize {
   /// back on screen, at the size its steps had.
   /// A page covers [player]'s picture now (Apple TV).
   static bool isCovered(Player player) => _guards[player]?.covered ?? false;
+
+  /// The native video plane draws [player] ([on]) or the texture again:
+  /// only the decoder's step on the plane ([RenderSizeGuard.setCap]).
+  static Future<void> capForPlane(Player player, bool on) async {
+    final guard = _guards[player];
+    if (guard == null) return;
+    try {
+      await guard.setCap(on ? 1 : null);
+    } catch (_) {}
+  }
 
   static Future<void> setCovered(Player? player, bool covered) async {
     if (player == null || !isAppleTv) return;

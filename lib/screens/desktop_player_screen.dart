@@ -32,6 +32,7 @@ import '../services/apple_tv_comeback.dart';
 import '../services/held_key_swallow.dart';
 import '../services/apple_tv_display.dart';
 import '../services/apple_tv_render_size.dart';
+import '../services/apple_tv_video_plane.dart';
 import '../services/archive_ready_watch.dart';
 import '../services/watch_tracker.dart';
 import '../l10n/l10n.dart';
@@ -882,6 +883,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     // Apple TV: menus over the playing picture without the costly glass
     // (GlassBlur.live; each video frame redraws the whole screen there).
     if (isAppleTv) GlassBlur.videoScreenOpened();
+    AppleTvVideoPlane.showing.addListener(_onPlaneChanged);
     _currentChannel = widget.channel;
     if (_tv) {
       // Remote: the bar shows the channel for 3 s, then the picture.
@@ -1206,19 +1208,32 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                 final box =
                     known ? fit.sizeIn(pane, rect.width / rect.height) : pane;
                 _logPictureFit(fit, rect, pane, box);
-                return OverflowBox(
-                  maxWidth: double.infinity,
-                  maxHeight: double.infinity,
-                  child: SizedBox.fromSize(
-                    size: box,
-                    child: Video(
-                        controller: _videoController,
-                        controls: NoVideoControls,
-                        fit: known ? BoxFit.fill : BoxFit.contain,
-                        pauseUponEnteringBackgroundMode:
-                            mediaKitPausesInBackground,
-                        subtitleViewConfiguration:
-                            const SubtitleViewConfiguration(visible: false)),
+                // Apple TV, native video plane: mpv draws the picture
+                // behind this clear area and sizes it for the mode.
+                final onPlane = _onPlane;
+                if (onPlane) {
+                  final ratio = known ? rect.width / rect.height : null;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    unawaited(
+                        AppleTvVideoPlane.applyFit(_player, fit, pane, ratio));
+                  });
+                }
+                return Offstage(
+                  offstage: onPlane,
+                  child: OverflowBox(
+                    maxWidth: double.infinity,
+                    maxHeight: double.infinity,
+                    child: SizedBox.fromSize(
+                      size: box,
+                      child: Video(
+                          controller: _videoController,
+                          controls: NoVideoControls,
+                          fit: known ? BoxFit.fill : BoxFit.contain,
+                          pauseUponEnteringBackgroundMode:
+                              mediaKitPausesInBackground,
+                          subtitleViewConfiguration:
+                              const SubtitleViewConfiguration(visible: false)),
+                    ),
                   ),
                 );
               },
@@ -1381,10 +1396,50 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
         mounted &&
         generation == _openGeneration &&
         _currentChannel.id == channel.id;
-    unawaited(AppleTvDisplayMatch.start(
-        context.read<StorageService>(), _player, current));
+    final match = AppleTvDisplayMatch.start(
+        context.read<StorageService>(), _player, current);
+    unawaited(match);
     unawaited(AppleTvDisplayMatch.logAudio(_player, current));
+    unawaited(_planeAfterMatch(match, current));
   }
+
+  /// Apple TV: mpv draws this picture itself on the native video plane
+  /// ([AppleTvVideoPlane]) once it shows a frame and the TV settled on the
+  /// stream's mode. A channel change on the plane stays there.
+  Future<void> _planeAfterMatch(
+      Future<void> match, bool Function() current) async {
+    if (!AppleTvVideoPlane.available) return;
+    if (AppleTvVideoPlane.isOn(_player)) return;
+    try {
+      await match;
+    } catch (_) {}
+    // A frame first (a slow channel takes seconds to open).
+    final native = _player.platform;
+    if (native is! NativePlayer) return;
+    final began = DateTime.now();
+    while (DateTime.now().difference(began) < const Duration(seconds: 30)) {
+      if (!mounted || !current() || native.disposed) return;
+      String configured;
+      try {
+        configured = (await native.getProperty('vo-configured')).trim();
+      } catch (_) {
+        configured = '';
+      }
+      if (configured == 'yes') break;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    await AppleTvDisplayMatch.settled();
+    if (!mounted || !current() || _handedOffToMiniPlayer) return;
+    if (_inPip || _pipStarting) return;
+    await AppleTvVideoPlane.attach(_player,
+        why: _isLive ? 'full screen, live' : 'full screen');
+  }
+
+  void _onPlaneChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _onPlane => identical(AppleTvVideoPlane.showing.value, _player);
 
   Future<void> _openMedia(Channel channel,
       {Duration? start, bool play = true}) async {
@@ -1485,6 +1540,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
   @override
   void dispose() {
     if (isAppleTv) GlassBlur.videoScreenClosed();
+    AppleTvVideoPlane.showing.removeListener(_onPlaneChanged);
+    // Handed to the guide's preview: its texture again (Back did it
+    // already; a player that closes lets go in disposeDesktopPlayer).
+    if (_handedOffToMiniPlayer) {
+      unawaited(AppleTvVideoPlane.detach(_player, why: 'full screen closed'));
+    }
     _comeback?.dispose();
     _endArrowHold();
     Tuliprox.instance.fallbackNotice.removeListener(_onTuliproxFallback);
@@ -1561,6 +1622,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     // Catch-up goes on in the guide's preview, like Android's (the
     // preview's OK takes it back full screen).
     if (_inCatchup) {
+      unawaited(AppleTvVideoPlane.detach(_player, why: 'back to the guide'));
       DesktopMiniPlayer.instance.minimize(
           _currentChannel, _player, _videoController,
           catchup: _catchupPlayer);
@@ -1578,6 +1640,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
         await openDesktopStream(player, channel);
         DesktopLiveRecovery.of(player).watch(channel);
       }));
+      unawaited(AppleTvVideoPlane.detach(_player, why: 'back to the guide'));
       DesktopMiniPlayer.instance
           .minimize(_currentChannel, _player, _videoController);
       _handedOffToMiniPlayer = true;
@@ -3545,7 +3608,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: Colors.black,
+        // Apple TV: the native video plane shows through.
+        backgroundColor: _onPlane ? Colors.transparent : Colors.black,
         body: Focus(
           focusNode: _rootFocus,
           autofocus: true,

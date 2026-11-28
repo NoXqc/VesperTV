@@ -11,6 +11,7 @@ import '../models/channel.dart';
 import '../models/stream_drm.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 import 'apple_tv_render_size.dart';
+import 'apple_tv_video_plane.dart';
 import 'desktop_audio.dart';
 import 'recording_service.dart';
 import 'live_stream_format.dart';
@@ -120,12 +121,19 @@ class _IosBackgroundVideo with WidgetsBindingObserver {
     if (_parked.isEmpty) return;
     final parked = Map.of(_parked);
     _parked.clear();
+    final back = DateTime.now();
     for (final MapEntry(key: player, value: track) in parked.entries) {
       // Closed while the app was away.
       if (!_openPlayers.contains(player)) continue;
-      unawaited(player
-          .setVideoTrack(track)
-          .catchError((Object e) => debugPrint('IosBackground: restore $e')));
+      // Apple TV, native video plane: tvOS switches the TV back to the
+      // app's mode now, and presenting meanwhile crashes MoltenVK.
+      final safe = AppleTvVideoPlane.isOn(player)
+          ? AppleTvVideoPlane.whenDisplaySafe(back)
+          : Future<void>.value();
+      unawaited(safe.then((_) {
+        if (!_openPlayers.contains(player)) return null;
+        return player.setVideoTrack(track);
+      }).catchError((Object e) => debugPrint('IosBackground: restore $e')));
     }
     debugPrint('IosBackground: video back for ${parked.length} player(s)');
   }
@@ -144,9 +152,14 @@ void _reportStreams() {
 
 /// Disposes [player] once: a screen closing after quitting already
 /// disposed it does nothing (media_kit throws on a second dispose).
-Future<void> disposeDesktopPlayer(Player player) {
+Future<void> disposeDesktopPlayer(Player player) async {
   if (_streamAccounts.remove(player) != null) _reportStreams();
-  if (!_openPlayers.remove(player)) return Future.value();
+  if (!_openPlayers.remove(player)) return;
+  // Apple TV: mpv lets go of the native video plane first.
+  if (AppleTvVideoPlane.isOn(player)) {
+    await AppleTvVideoPlane.playerClosing(player)
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
+  }
   return player.dispose();
 }
 
@@ -311,7 +324,9 @@ void configureDesktopStreamPlayer(Player player, String tag) {
       lastError = text;
       lastErrorAt = now;
       debugPrint('DesktopPlayer[$tag] mpv ${log.prefix}: $text');
-    } else if (log.level == 'warn' && isHlsTroubleLog(log.prefix, log.text)) {
+    } else if (log.level == 'warn' &&
+        (isHlsTroubleLog(log.prefix, log.text) ||
+            (isAppleTv && isVideoOutputLog(log.prefix)))) {
       // The same line again within 5 s (each segment retry) once is enough.
       final text = log.text.trim();
       final now = DateTime.now();
@@ -351,6 +366,17 @@ String desktopLavfOptions({required bool apple}) => [
       'rw_timeout=30000000',
       if (apple) 'http_multiple=0',
     ].join(',');
+
+/// An mpv warning from the video output (Apple TV's native video plane:
+/// `vo/gpu-next`, its Vulkan / libplacebo parts, the hardware decoder).
+bool isVideoOutputLog(String prefix) {
+  final p = prefix.toLowerCase();
+  return p.startsWith('vo') ||
+      p.contains('vulkan') ||
+      p.contains('placebo') ||
+      p.contains('moltenvk') ||
+      p.contains('hwdec');
+}
 
 /// An mpv warning worth Send log on the iPhone: the HLS reader giving up on
 /// a playlist reload or a segment, which ends or skips a live channel. The
