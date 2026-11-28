@@ -29,6 +29,7 @@ import 'screens/welcome_add_playlist_screen.dart';
 import 'screens/from_another_device_screen.dart';
 import 'screens/startup_profile_screen.dart';
 import 'services/app_log.dart';
+import 'services/apple_tv_comeback.dart' show appleTvRelaunchDue;
 import 'services/apple_tv_menu.dart';
 import 'services/apple_tv_render_size.dart';
 import 'services/apple_tv_storage.dart';
@@ -506,6 +507,53 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     }());
   }
 
+  /// Apple TV: when the app went off screen, and whether Menu took it there
+  /// (the viewer left it), for [_relaunchIfDue].
+  DateTime? _hiddenAt;
+  DateTime? _menuLeftAt;
+  AppLifecycleListener? _relaunchLifecycle;
+
+  /// One frame without the application (its Navigator and every page go),
+  /// then built again from its first route like a launch.
+  bool _relaunching = false;
+
+  /// Apple TV, back on screen: after Menu took the viewer out of the app,
+  /// or after [appleTvRelaunchAfter] away, it opens like a launch: Startup >
+  /// Open on (or Who's watching first when Launch with profiles selector
+  /// is on) and the Startup resume choice. A short trip out (the TV button,
+  /// Control Center) comes back where it was.
+  void _relaunchIfDue() {
+    final at = _hiddenAt;
+    final menuAt = _menuLeftAt;
+    _hiddenAt = null;
+    _menuLeftAt = null;
+    if (at == null || !_ready || _profileSelection != null || _relaunching) {
+      return;
+    }
+    final now = DateTime.now();
+    final away = now.difference(at);
+    final (:due, :byMenu) =
+        appleTvRelaunchDue(hiddenAt: at, backAt: now, menuLeftAt: menuAt);
+    if (!due) return;
+    debugPrint('Relaunch: back after ${away.inSeconds} s '
+        '(${byMenu ? 'left with Menu' : 'away a long time'}): opens like a '
+        'launch (${_preferences.launchWithProfiles ? "Who's watching, then " : ''}'
+        '${_preferences.effectiveStartSection})');
+    if (_preferences.launchWithProfiles) {
+      unawaited(_returnToProfiles());
+      return;
+    }
+    DesktopMiniPlayer.instance.clear();
+    _startupRoutes.reopen(_storage);
+    setState(() => _relaunching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _relaunching = false);
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => unawaited(_autoResumeLastChannel()));
+    });
+  }
+
   final _startupRoutes = StartupRoutes();
   GameReminders? _gameReminders;
   ProgrammeReminders? _programmeReminders;
@@ -645,6 +693,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     HardwareKeyboard.instance.removeHandler(_onVoiceKey);
     _syncLifecycle?.dispose();
     _lockLifecycle?.dispose();
+    _relaunchLifecycle?.dispose();
     _vesperLifecycle?.dispose();
     _launcherLifecycle?.dispose();
     McpBridge.instance.stop();
@@ -1051,6 +1100,17 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           onViewerChanged: _preferences.reloadPaletteForViewer);
       _lockLifecycle = AppLifecycleListener(
           onHide: () => _leftAt ??= DateTime.now(), onResume: _relockIfDue);
+      // Apple TV: tvOS keeps the app alive, so it never launched again and
+      // Startup > Open on never applied (owner, 2026-11-28: "Because the
+      // app never fully closed, we can never launch on home screen").
+      // After the relock above (which may show Who's watching first) and
+      // before the preview's own comeback (registered when it first plays).
+      if (isAppleTv) {
+        AppleTvMenu.onLeftApp = () => _menuLeftAt = DateTime.now();
+        _relaunchLifecycle = AppLifecycleListener(
+            onHide: () => _hiddenAt ??= DateTime.now(),
+            onResume: _relaunchIfDue);
+      }
 
       // From here sync only writes what these services re-read (the same
       // reload as a profile switch, no network); the rest waits for the
@@ -2115,6 +2175,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             home: StartupProfileScreen(onSelected: _finishProfileSelection),
           );
         }
+        // Apple TV relaunch ([_relaunchIfDue]): one frame without the
+        // application, so its Navigator is built again from the first route.
+        if (_relaunching) return const ColoredBox(color: Colors.black);
         return MaterialApp(
           key: const ValueKey('application'),
           title: AppConstants.appName,

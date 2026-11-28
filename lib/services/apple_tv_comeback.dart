@@ -5,6 +5,27 @@ import 'package:flutter/widgets.dart';
 
 import '../utils/desktop_platform.dart';
 
+/// Apple TV: away this long (the TV button, another app, the screen saver)
+/// and the app opens like a launch when it comes back (main.dart
+/// `_relaunchIfDue`; leaving with Menu always does). tvOS keeps apps alive,
+/// so Startup > Open on never applied (owner, 2026-11-28).
+const appleTvRelaunchAfter = Duration(minutes: 15);
+
+/// Whether coming back on screen opens like a launch: Menu took the viewer
+/// out (the press went to tvOS within 5 s of the app going off screen), or
+/// it was away [appleTvRelaunchAfter] or more.
+({bool due, bool byMenu}) appleTvRelaunchDue(
+    {required DateTime hiddenAt,
+    required DateTime backAt,
+    DateTime? menuLeftAt}) {
+  final byMenu = menuLeftAt != null &&
+      hiddenAt.difference(menuLeftAt).abs() <= const Duration(seconds: 5);
+  return (
+    due: byMenu || backAt.difference(hiddenAt) >= appleTvRelaunchAfter,
+    byMenu: byMenu
+  );
+}
+
 /// Apple TV: back on screen after the TV / Home button.
 ///
 /// media_kit's `Video` pauses its player when the app goes to the background

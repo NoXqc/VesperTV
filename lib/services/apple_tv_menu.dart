@@ -35,6 +35,7 @@ class AppleTvMenu {
         debugPrint(
             'AppleTvMenu: a Menu press went to tvOS (${call.arguments}), '
             'not to the app');
+        onLeftApp?.call();
       } else if (call.method == 'menuPress') {
         debugPrint('AppleTvMenu: Menu pressed (${call.arguments})');
       }
@@ -45,6 +46,10 @@ class AppleTvMenu {
     WidgetsBinding.instance.addPostFrameCallback(
         (_) => WidgetsBinding.instance.addObserver(_BackLogger()));
   }
+
+  /// The viewer left the app with Menu (the press went to tvOS): main.dart
+  /// opens the app like a launch when it comes back (Relaunch: lines).
+  static VoidCallback? onLeftApp;
 
   /// The routes open over the first page, oldest first (Send log).
   static final List<Route<dynamic>> _routes = [];

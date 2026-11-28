@@ -525,6 +525,28 @@ channel behind, Ask before exiting as a double Menu (1055, off by default).
   blur; `GlassBlur.backdrop` (live && !Apple TV) gates both BackdropFilters (the Watch game pill gets a
   darker tint). Every site wraps through the helper; test/apple_tv_no_blur_test.dart fails on a
   `boxShadow:` / `shadows:` outside it. Android / iPhone / computers unchanged.
+- **1064, Startup > Open on never applied on Apple TV** (owner: "Because the app never fully closed, we
+  can never launch on home screen"): tvOS keeps apps alive, Menu at the top only hides it, so the app
+  never launched again. Back on screen after Menu took the viewer out (`AppleTvMenu.onLeftApp`, within
+  5 s of the hide) or after 15 min away (`appleTvRelaunchAfter`), `_relaunchIfDue` (main.dart) opens it
+  like a launch: Who's watching first when Launch with profiles selector is on (`_returnToProfiles`),
+  else the preview stops, `StartupRoutes.reopen`, one frame without the application (its Navigator
+  goes), built again from the first route (Open on), then the Startup resume choice
+  (`_autoResumeLastChannel`). A short trip out keeps the app where it was. `Relaunch:` lines.
+  test/apple_tv_relaunch_test.dart.
+- **Open, 4K HDR at 60 fps** (LOG-JCT7GV, LOG-UJGFRE): with the decoder keeping up (0-3 skips), ESPN 4K /
+  ESPN 2 4K still drop after decoding: 3-9 % at 4K full screen, rising over time, and ~33 % (200 per
+  10 s) while covered and drawn at 480x270 behind Settings, so output size isn't the cost. 50 fps HDR
+  (Sky F1 UHD, TNT) 5-8 %, SDR 4K (TSN) 0, 1080p 0. Suspect: each 10-bit frame out of VideoToolbox as
+  8-bit `nv12` for mpv's OpenGL ES interop (a fixed per-frame cost, Instruments on a Mac would show).
+  A 1080p-first step for HDR was written and taken back (the covered case disproves it). Options put
+  to the owner: Apple's own player (AVPlayer, the provider's HLS) for 4K HDR channels, a steady 30 fps
+  for 4K60 HDR, or leave it.
+- Same logs: the 1080p "200 dropped frames after a couple of minutes" was one burst of 195 when the
+  app came back from 4 s off screen (tvOS ends the VideoToolbox session in the background: `invalid
+  session, -12903`, then decode errors until a keyframe); 1080p plays at 0 drops per 10 s otherwise.
+  mpv's `frame-drop-count` is per stream and jumps at such moments (background, stalls, the TV's
+  frame-rate switch).
 
 ## Sideloading (no Mac, no TestFlight review)
 
