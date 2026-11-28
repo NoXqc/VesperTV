@@ -879,6 +879,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
   @override
   void initState() {
     super.initState();
+    // Apple TV: menus over the playing picture without the costly glass
+    // (GlassBlur.live; each video frame redraws the whole screen there).
+    if (isAppleTv) GlassBlur.videoScreenOpened();
     _currentChannel = widget.channel;
     if (_tv) {
       // Remote: the bar shows the channel for 3 s, then the picture.
@@ -1481,6 +1484,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
 
   @override
   void dispose() {
+    if (isAppleTv) GlassBlur.videoScreenClosed();
     _comeback?.dispose();
     _endArrowHold();
     Tuliprox.instance.fallbackNotice.removeListener(_onTuliproxFallback);

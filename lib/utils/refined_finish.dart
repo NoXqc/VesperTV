@@ -15,8 +15,16 @@ class GlassBlur {
 
   static int _videoScreens = 0;
 
-  /// False while a moving-video screen is open (Multiview).
-  static bool get live => _videoScreens == 0;
+  /// False while a moving-video screen is open (Multiview, Apple TV's full
+  /// screen player) or [movingVideo] says video moves on screen.
+  static bool get live => _videoScreens == 0 && !movingVideo();
+
+  /// Apple TV: the guide's preview channel plays on screen (main.dart).
+  /// Every texture frame makes the engine draw the whole scene again, so a
+  /// hold menu's glass (big blurred shadow, frost, gradients) was drawn 60
+  /// times a second over ESPN 4K: 44 ms frames, up to 109 (owner, 1058:
+  /// "laggy and even froze", LOG-DUWFSK).
+  static bool Function() movingVideo = () => false;
 
   /// How long a menu's open / focus animation runs: none over moving video.
   /// With Multiview's tiles playing, the GPU puts 2-4 full-HD videos on

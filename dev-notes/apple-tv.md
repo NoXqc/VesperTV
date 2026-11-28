@@ -481,6 +481,24 @@ channel behind, Ask before exiting as a double Menu (1055, off by default).
    every SafeArea page was narrower (Content Overview wrapped under Login Details) and app bar
    titles were centred (iOS style). `TvCanvas` gives no padding; TV themes `centerTitle: false`.
 
+### Box test of 1058 (LOG-R2KF7F, LOG-DUWFSK) -> build 1060
+
+- **The decoder step works**: ESPN 2 4K (`hevc, nv12 as videotoolbox, pq`) 81 % dropped, then 25 %
+  + 36 % decoder skips, then kept up and was remembered; after that 0-15 drops per 10 s and 0 decoder
+  skips (it only skips while late). TNT Ultimate 4K 53 % -> 6 % -> 5-8 %. Every 4K 50 / 60 fps HDR
+  channel dropped 40-80 % for its first 10 s before the step (the TV's frame-rate switch leaves the
+  player behind and 10-bit decoding has no room to catch up). 1060: `startLevel` = the decoder's
+  step from the start for 1440+ lines at 45 fps and more.
+- **Hold menu (channel / group) laggy, froze once**: `Routes: opened popup DisplayFeatureSubScreen`
+  over the guide with ESPN 2 4K in the preview: 26 frames in 10 s, raster 44 ms average, 109 max (the
+  guide alone 1-4 ms). Each 60 fps texture frame redraws the whole scene, the menu's glass (28 px
+  blurred shadow, frost, gradients, clip) included. 1060: `GlassBlur.movingVideo` (main.dart: the
+  preview playing and not covered) and the full-screen player (`videoScreenOpened`) turn
+  `GlassBlur.live` off on Apple TV: menus without blurred shadow / frost, like over Multiview.
+- Menu back from Send log worked (`Back reached the app (top: floating page SendLogScreen)` ->
+  closed). No `AppleTvMenu: Menu pressed` lines: with the engine's recognizer on, presses don't reach
+  `pressesBegan` (the recovery path only matters when they're off).
+
 ## Sideloading (no Mac, no TestFlight review)
 
 Every `tvos-build.yml` run (TestFlight or not) uploads the artifact

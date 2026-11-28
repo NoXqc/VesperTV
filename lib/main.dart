@@ -207,6 +207,10 @@ Future<void> _main() async {
     AppleTvRemote.apply(prefs.getString(AppConstants.keyAppleTvTouch));
     AppleTvMenu.listen();
     AppleTvRenderSize.miniPlayer = () => DesktopMiniPlayer.instance.player;
+    GlassBlur.movingVideo = () {
+      final p = DesktopMiniPlayer.instance.player;
+      return p != null && p.state.playing && !AppleTvRenderSize.isCovered(p);
+    };
     await L10n.apply(prefs.getString(AppConstants.keyLanguage) ?? 'auto');
     await SplashGreeting.pickNext(prefs);
   } catch (_) {

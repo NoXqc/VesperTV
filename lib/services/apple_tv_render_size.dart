@@ -50,6 +50,7 @@ class RenderSizeGuard {
     required this.steps,
     required this.remembered,
     required this.remember,
+    this.startLevel,
     this.label = 'player',
     void Function(String line)? log,
   }) : _log = log ?? ((line) => debugPrint(line));
@@ -60,6 +61,10 @@ class RenderSizeGuard {
   /// The steps (count) this device needed at that frame rate, or 0.
   final int Function(double fps) remembered;
   final Future<void> Function(double fps, int level) remember;
+
+  /// The steps a big stream at that frame rate starts with anyway (Apple
+  /// TV: the decoder's, at 45 fps and more).
+  final int Function(double fps)? startLevel;
   final String label;
   final void Function(String line) _log;
 
@@ -81,6 +86,8 @@ class RenderSizeGuard {
 
   /// How many [steps] are on now.
   int get level => _level;
+
+  bool get covered => _covered;
 
   /// A page covers the picture (drawn tiny meanwhile): no measuring, and
   /// the next window starts afresh.
@@ -235,15 +242,17 @@ class RenderSizeGuard {
   }
 
   Future<void> _onStream(int w, int h, double? fps) async {
-    final want = _big(w, h) && fps != null ? remembered(fps) : 0;
+    final known = _big(w, h) && fps != null ? remembered(fps) : 0;
+    final first = _big(w, h) && fps != null ? (startLevel?.call(fps) ?? 0) : 0;
+    final want = known > first ? known : first;
     final had = _level;
     await _setLevel(want.clamp(0, steps.length));
     final details = _big(w, h) ? await _details() : '';
     final size = '${w}x$h${fps == null ? '' : ' ${_fps(fps)} fps'}'
         '${details.isEmpty ? '' : ' ($details)'}';
     if (want > 0) {
-      _log('RenderSize: "$label" $size: $_now from the start (this device '
-          'needed it at that frame rate before)');
+      _log('RenderSize: "$label" $size: $_now from the start '
+          '(${known >= first ? 'this device needed it at that frame rate before' : '4K at 50 / 60 fps starts with it'})');
     } else if (had > 0) {
       _log('RenderSize: "$label" $size: the usual drawing again');
     } else if (_big(w, h)) {
@@ -351,6 +360,9 @@ class AppleTvRenderSize {
   /// "slow setting UI ... only when the player was playing in the
   /// background"). Covered, it's drawn at [coveredWidth]x[coveredHeight];
   /// back on screen, at the size its steps had.
+  /// A page covers [player]'s picture now (Apple TV).
+  static bool isCovered(Player player) => _guards[player]?.covered ?? false;
+
   static Future<void> setCovered(Player? player, bool covered) async {
     if (player == null || !isAppleTv) return;
     final guard = _guards[player];
@@ -501,6 +513,11 @@ class AppleTvRenderSize {
       ],
       remembered: _remembered,
       remember: _remember,
+      // 1058 (LOG-R2KF7F, LOG-DUWFSK): with the decoder's step ESPN 4K and
+      // TNT 4K kept up (1-8 % dropped, decoder skips 0 once caught up);
+      // without it every 4K 50 / 60 fps HDR channel dropped 40-80 % for its
+      // first 10 s (the TV's frame-rate switch leaves it behind).
+      startLevel: (fps) => fps >= 45 ? 1 : 0,
       label: tag,
     );
     _guards[player] = guard;

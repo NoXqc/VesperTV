@@ -132,6 +132,35 @@ void main() {
     expect(calls, isEmpty);
   });
 
+  test(
+      'a start level: 4K at 50 / 60 fps starts with the first step, slower '
+      'or smaller streams do not (1058: TNT / Sky dropped their first 10 s)',
+      () async {
+    final starts = <String>[];
+    final g = RenderSizeGuard(
+      read: (name) async => mpv.props[name] ?? '',
+      steps: [
+        RenderStep('the decoder skipping frames while late',
+            () async => starts.add('+dec'), () async => starts.add('-dec')),
+      ],
+      remembered: (_) => 0,
+      remember: (_, __) async {},
+      startLevel: (fps) => fps >= 45 ? 1 : 0,
+      log: log.add,
+    );
+    mpv.stream(3840, 2160, 50);
+    await g.tick();
+    expect(g.level, 1);
+    expect(log.last, contains('4K at 50 / 60 fps starts with it'));
+    mpv.stream(3840, 2160, 25);
+    await g.tick();
+    expect(g.level, 0);
+    mpv.stream(1920, 1080, 60);
+    await g.tick();
+    expect(g.level, 0);
+    expect(starts, ['+dec', '-dec']);
+  });
+
   test('Apple TV starts with mpv fast drawing (bilinear, no dither)', () {
     expect(appleTvFastDrawing['scale'], 'bilinear');
     expect(appleTvFastDrawing['cscale'], 'bilinear');
