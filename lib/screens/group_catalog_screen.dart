@@ -18,6 +18,7 @@ import '../widgets/poster_card.dart';
 import 'movie_detail_screen.dart';
 import 'series_detail_screen.dart';
 import '../l10n/l10n.dart';
+import '../utils/refined_finish.dart';
 
 /// A single movies/TV-shows group expanded into its own full poster grid —
 /// "Expand catalog" on a group's hold-Select menu (see
@@ -613,10 +614,11 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
         child: Text(spot.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
-                shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
+                shadows: GlassBlur.shadows(
+                    [const Shadow(color: Colors.black, blurRadius: 8)]))),
       ),
       if (meta.isNotEmpty) ...[
         const SizedBox(width: 14),

@@ -5433,9 +5433,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 shape: BoxShape.circle,
                 color: Colors.white.withValues(alpha: 0.12),
                 border: Border.all(color: Colors.white24),
-                boxShadow: const [
+                boxShadow: GlassBlur.shadows(const [
                   BoxShadow(color: Colors.black45, blurRadius: 10),
-                ],
+                ]),
               ),
               child: const Icon(Icons.menu, color: Colors.white, size: 22),
             ),
@@ -8687,13 +8687,13 @@ class _SelectableRowState extends State<_SelectableRow> {
                       stops: const [0.0, 0.5, 1.0],
                     )
                   : null,
-              boxShadow: _focused
+              boxShadow: GlassBlur.shadows(_focused
                   ? [
                       BoxShadow(
                           color: scheme.primary.withValues(alpha: 0.35),
                           blurRadius: 10)
                     ]
-                  : const [],
+                  : const []),
             ),
             focused: _focused),
         // The stable wrapper adds focus blur only for the opt-in glass finish.
@@ -8793,11 +8793,11 @@ class _SelectableRowState extends State<_SelectableRow> {
                                               // behind it is. Harmless on the solid
                                               // backgrounds this row is also used
                                               // on (tabs, groups).
-                                              shadows: const [
+                                              shadows: GlassBlur.shadows(const [
                                                 Shadow(
                                                     color: Colors.black,
                                                     blurRadius: 4)
-                                              ],
+                                              ]),
                                             ),
                                           ),
                                         ),
@@ -9245,13 +9245,13 @@ class _GroupRowState extends State<_GroupRow> {
                             stops: const [0.0, 0.5, 1.0],
                           )
                         : null,
-                    boxShadow: _focused
+                    boxShadow: GlassBlur.shadows(_focused
                         ? [
                             BoxShadow(
                                 color: scheme.primary.withValues(alpha: 0.35),
                                 blurRadius: 10)
                           ]
-                        : const [],
+                        : const []),
                   ),
                   focused: _focused),
               // The stable wrapper adds focus blur only for the opt-in glass finish.
@@ -9304,13 +9304,14 @@ class _GroupRowState extends State<_GroupRow> {
                                           ? FontWeight.bold
                                           : FontWeight.normal,
                                       // Readable over a live style.
-                                      shadows: widget.liveStyleId == null
-                                          ? null
-                                          : const [
-                                              Shadow(
-                                                  color: Colors.black,
-                                                  blurRadius: 4)
-                                            ],
+                                      shadows: GlassBlur.shadows(
+                                          widget.liveStyleId == null
+                                              ? null
+                                              : const [
+                                                  Shadow(
+                                                      color: Colors.black,
+                                                      blurRadius: 4)
+                                                ]),
                                     ),
                                   ),
                                 ),
@@ -10299,9 +10300,8 @@ class _WhatsNewCarouselState<T> extends State<_WhatsNewCarousel<T>>
                   fontSize: 34 * s,
                   fontWeight: FontWeight.w800,
                   height: 1.1,
-                  shadows: const [
-                    Shadow(color: Colors.black87, blurRadius: 12)
-                  ],
+                  shadows: GlassBlur.shadows(
+                      const [Shadow(color: Colors.black87, blurRadius: 12)]),
                 ),
               ),
               if (rating != null || year != null) ...[
@@ -10332,7 +10332,8 @@ class _WhatsNewCarouselState<T> extends State<_WhatsNewCarousel<T>>
                     color: Colors.white.withValues(alpha: 0.82),
                     fontSize: 13.5 * s,
                     height: 1.4,
-                    shadows: const [Shadow(color: Colors.black, blurRadius: 8)],
+                    shadows: GlassBlur.shadows(
+                        const [Shadow(color: Colors.black, blurRadius: 8)]),
                   ),
                 ),
               ],
@@ -12881,7 +12882,7 @@ class _GuideRowDetailsState extends State<_GuideRowDetails> {
         color: Colors.white70,
         fontSize: small ? 11 : 12,
         height: 1.25,
-        shadows: shadows);
+        shadows: GlassBlur.shadows(shadows));
     final descStyle = lineStyle.copyWith(height: 1.3);
     return AnimatedOpacity(
       opacity: _shown ? 1 : 0,
@@ -12906,7 +12907,7 @@ class _GuideRowDetailsState extends State<_GuideRowDetails> {
                   fontSize: small ? 13 : 15,
                   height: 1.25,
                   fontWeight: FontWeight.w600,
-                  shadows: shadows),
+                  shadows: GlassBlur.shadows(shadows)),
             ),
             SizedBox(height: small ? 1 : 2),
             Row(
@@ -13860,13 +13861,13 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                         width: _focused ? 2 : (widget.isNow ? 1.5 : 1),
                       ),
                       borderRadius: BorderRadius.circular(6),
-                      boxShadow: _focused
+                      boxShadow: GlassBlur.shadows(_focused
                           ? [
                               BoxShadow(
                                   color: accent.withValues(alpha: 0.5),
                                   blurRadius: 10)
                             ]
-                          : const [],
+                          : const []),
                     ),
                     focused: _focused,
                     focusOnly: true),
@@ -13909,11 +13910,11 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                               ? FontStyle.italic
                               : FontStyle.normal,
                           // Readable over the video in full-video mode.
-                          shadows: widget.translucent
+                          shadows: GlassBlur.shadows(widget.translucent
                               ? const [
                                   Shadow(color: Colors.black, blurRadius: 4)
                                 ]
-                              : null),
+                              : null)),
                     );
                     // The marks only where they fit beside some title (a
                     // few-minute block at the window's edge is narrow).

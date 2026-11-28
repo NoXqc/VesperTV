@@ -1993,14 +1993,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                         Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            boxShadow: [
+                            boxShadow: GlassBlur.shadows([
                               BoxShadow(
                                 color: const Color(0xFFF0C75E)
                                     .withValues(alpha: glow),
                                 blurRadius: 40,
                                 spreadRadius: 6,
                               ),
-                            ],
+                            ]),
                           ),
                           child: Transform.scale(
                             scale: scale,

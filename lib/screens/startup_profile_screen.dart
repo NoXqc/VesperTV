@@ -14,6 +14,7 @@ import '../services/storage_service.dart';
 import '../services/viewer_profile_service.dart';
 import '../widgets/profile_card.dart';
 import '../widgets/settings_scaffold.dart';
+import '../utils/refined_finish.dart';
 
 /// A launch-only gate. The application routes and automatic playback are not
 /// created until [onSelected], after switchTo has applied the selected viewer.
@@ -351,12 +352,12 @@ class _StartupProfileScreenState extends State<StartupProfileScreen> {
                               math.max(0, bounds.maxHeight - padding * 2)),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(28),
-                        boxShadow: const [
+                        boxShadow: GlassBlur.shadows(const [
                           BoxShadow(
                               color: Colors.black54,
                               blurRadius: 48,
                               offset: Offset(0, 18)),
-                        ],
+                        ]),
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(28),

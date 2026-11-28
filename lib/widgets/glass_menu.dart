@@ -349,14 +349,14 @@ class GlassMenuSurface extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: borderRadius,
               // No blurred shadow over moving video (see GlassBlur).
-              boxShadow: GlassBlur.live
+              boxShadow: GlassBlur.shadows(GlassBlur.live
                   ? const [
                       BoxShadow(
                           color: Colors.black54,
                           blurRadius: 28,
                           offset: Offset(0, 10)),
                     ]
-                  : null,
+                  : null),
             ),
             child: ClipRRect(
               borderRadius: borderRadius,
@@ -538,10 +538,10 @@ class GlassPanel extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: borderRadius,
-          boxShadow: const [
+          boxShadow: GlassBlur.shadows(const [
             BoxShadow(
                 color: Colors.black45, blurRadius: 24, offset: Offset(0, 8)),
-          ],
+          ]),
         ),
         child: ClipRRect(borderRadius: borderRadius, child: glass),
       ),

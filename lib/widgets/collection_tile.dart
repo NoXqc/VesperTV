@@ -6,6 +6,7 @@ import '../utils/image_urls.dart';
 import 'hd_network_image.dart';
 import 'hold_to_activate.dart';
 import 'poster_card.dart';
+import '../utils/refined_finish.dart';
 
 /// One tile of a Media Hub collection row (owner, 2026-11-11, Nuvio's
 /// collections): the folder's still cover, its animated picture while
@@ -99,7 +100,7 @@ class _CollectionTileState extends State<CollectionTile> {
                       border: _focused
                           ? Border.all(color: scheme.primary, width: 3)
                           : null,
-                      boxShadow: _focused
+                      boxShadow: GlassBlur.shadows(_focused
                           ? [
                               BoxShadow(
                                 color: scheme.primary.withValues(alpha: 0.45),
@@ -107,7 +108,7 @@ class _CollectionTileState extends State<CollectionTile> {
                                 spreadRadius: 1,
                               ),
                             ]
-                          : null,
+                          : null),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Stack(

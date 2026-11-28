@@ -89,22 +89,26 @@ class WatchGameButton extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(40),
-          boxShadow: [
+          boxShadow: GlassBlur.shadows([
             BoxShadow(
                 color: Colors.black.withValues(alpha: 0.45),
                 blurRadius: 18,
                 offset: const Offset(0, 6)),
             if (focused)
               BoxShadow(color: gold.withValues(alpha: 0.35), blurRadius: 14),
-          ],
+          ]),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(40),
           child: BackdropFilter(
-            enabled: GlassBlur.live,
+            // Apple TV: a darker tint, never a live blur.
+            enabled: GlassBlur.backdrop,
             filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
             child: Material(
-              color: Colors.black.withValues(alpha: focused ? 0.62 : 0.48),
+              color: Colors.black.withValues(
+                  alpha: GlassBlur.backdrop
+                      ? (focused ? 0.62 : 0.48)
+                      : (focused ? 0.8 : 0.7)),
               shape: StadiumBorder(
                   side: BorderSide(
                       color: focused ? gold : gold.withValues(alpha: 0.45),

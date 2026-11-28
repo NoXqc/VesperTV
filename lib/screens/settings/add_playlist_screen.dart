@@ -22,6 +22,7 @@ import '../../widgets/tv_menu_tile.dart';
 import '../catalog_sync_screen.dart';
 import 'group_management_screen.dart';
 import '../../l10n/l10n.dart';
+import '../../utils/refined_finish.dart';
 
 /// `TextField`/`EditableText` scrolls itself into view on focus for free —
 /// plain buttons don't. Reported directly: once Smart Add's Stage 2 review
@@ -1476,14 +1477,14 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                               stops: const [0.0, 0.5, 1.0],
                                             )
                                           : null,
-                                      boxShadow: focused
+                                      boxShadow: GlassBlur.shadows(focused
                                           ? [
                                               BoxShadow(
                                                   color: scheme.primary
                                                       .withValues(alpha: 0.35),
                                                   blurRadius: 10)
                                             ]
-                                          : const [],
+                                          : const []),
                                     ),
                                     child: FilledButton(
                                       focusNode: _addButtonFocus,

@@ -45,6 +45,7 @@ import '../utils/desktop_platform.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/tv_dialog_option.dart';
 import '../utils/hub_title_order.dart';
+import '../utils/refined_finish.dart';
 
 /// The Archive tab: classic, public-domain films and series from the
 /// user's own sources (Settings > Archive sources, any server speaking the
@@ -1493,9 +1494,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         color: Colors.black,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: Colors.white24),
-        boxShadow: const [
+        boxShadow: GlassBlur.shadows(const [
           BoxShadow(color: Colors.black54, blurRadius: 12),
-        ],
+        ]),
       );
 
   Widget _railDivider() => Container(
@@ -2876,7 +2877,8 @@ class _FloatingPanel extends StatelessWidget {
           color: const Color(0xF20D0D10),
           borderRadius: BorderRadius.circular(28),
           border: Border.all(color: Colors.white24),
-          boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 24)],
+          boxShadow: GlassBlur.shadows(
+              const [BoxShadow(color: Colors.black87, blurRadius: 24)]),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

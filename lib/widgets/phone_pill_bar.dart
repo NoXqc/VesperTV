@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/refined_finish.dart';
 
 /// One slot of a [PhonePillBar].
 class PhonePillItem {
@@ -100,9 +101,9 @@ class PhonePillBar extends StatelessWidget {
             color: Colors.black,
             borderRadius: BorderRadius.circular(34),
             border: Border.all(color: Colors.white24),
-            boxShadow: const [
+            boxShadow: GlassBlur.shadows(const [
               BoxShadow(color: Colors.black54, blurRadius: 12),
-            ],
+            ]),
           ),
           child: Row(children: [for (final item in items) slot(item)]),
         ),

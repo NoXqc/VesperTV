@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../l10n/l10n.dart';
+import '../utils/refined_finish.dart';
 
 /// Computers: a horizontal row of posters the mouse can drag (hold the left
 /// button and move) and page with floating arrows at both ends. The arrows
@@ -260,9 +261,9 @@ class _RowArrowState extends State<_RowArrow> {
               color: Colors.black.withValues(alpha: _hover ? 0.85 : 0.65),
               border: Border.all(
                   color: _hover ? accent : Colors.white24, width: 1.5),
-              boxShadow: const [
+              boxShadow: GlassBlur.shadows(const [
                 BoxShadow(color: Colors.black54, blurRadius: 10),
-              ],
+              ]),
             ),
             child: Icon(
               widget.forward

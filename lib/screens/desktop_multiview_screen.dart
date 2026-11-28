@@ -26,6 +26,7 @@ import '../widgets/tv_text_field_gate.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/roll_down_menu.dart';
 import '../widgets/sports_mode_live_panel.dart';
+import '../utils/refined_finish.dart';
 import 'multiview_screen.dart'
     show
         swapRotation,
@@ -1501,12 +1502,13 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                       child: Row(
                         children: [
                           if (active) ...[
-                            const Icon(Icons.volume_up,
+                            Icon(Icons.volume_up,
                                 color: Colors.amber,
                                 size: 15,
-                                shadows: [
-                                  Shadow(color: Colors.black, blurRadius: 4)
-                                ]),
+                                shadows: GlassBlur.shadows([
+                                  const Shadow(
+                                      color: Colors.black, blurRadius: 4)
+                                ])),
                             const SizedBox(width: 4),
                           ],
                           Expanded(
@@ -1514,13 +1516,14 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                               cell.channel!.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  shadows: [
-                                    Shadow(color: Colors.black, blurRadius: 4)
-                                  ]),
+                                  shadows: GlassBlur.shadows([
+                                    const Shadow(
+                                        color: Colors.black, blurRadius: 4)
+                                  ])),
                             ),
                           ),
                           IconButton(

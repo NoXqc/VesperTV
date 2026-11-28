@@ -36,6 +36,7 @@ import 'settings_menu_screen.dart'
 import 'stream_badges_screen.dart';
 import 'stremio_import_screen.dart';
 import 'trackers_screen.dart';
+import '../../utils/refined_finish.dart';
 
 /// What the rail picks: a way to add, a filter of the list, or a tool.
 enum _Pane {
@@ -120,8 +121,8 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
     }
   }
 
-  FocusNode _railNode(_Pane p) =>
-      _railNodes.putIfAbsent(p, () => FocusNode(debugLabel: 'sources-${p.name}'));
+  FocusNode _railNode(_Pane p) => _railNodes.putIfAbsent(
+      p, () => FocusNode(debugLabel: 'sources-${p.name}'));
   FocusNode _rowNode(String key) =>
       _rowNodes.putIfAbsent(key, () => FocusNode(debugLabel: 'source-row'));
   FocusNode _moreNode(String key) =>
@@ -129,8 +130,8 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
   FocusNode _toolNode(String id) =>
       _toolNodes.putIfAbsent(id, () => FocusNode(debugLabel: 'sources-$id'));
 
-  List<HubEntry> _entries(ArchiveService service) => HubEntry.all(
-      service, AddonService(context.read<StorageService>()));
+  List<HubEntry> _entries(ArchiveService service) =>
+      HubEntry.all(service, AddonService(context.read<StorageService>()));
 
   static bool _inFilter(_Pane p, HubEntry e) => switch (p) {
         _Pane.all => true,
@@ -247,10 +248,12 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
       if (count(_Pane.servers) > 0)
         (_Pane.servers, Icons.dns_outlined, tr('Media servers')),
       if (count(_Pane.live) > 0) (_Pane.live, Icons.live_tv, tr('Live TV')),
-      if (addons)
-        (_Pane.subtitles, Icons.subtitles_outlined, tr('Subtitles')),
-      (_Pane.collections, Icons.dashboard_customize_outlined,
-          tr('Collections')),
+      if (addons) (_Pane.subtitles, Icons.subtitles_outlined, tr('Subtitles')),
+      (
+        _Pane.collections,
+        Icons.dashboard_customize_outlined,
+        tr('Collections')
+      ),
       // A badge pack pasted in Add a source lands here (owner: "I can't
       // toggle them off or on, I don't see it in the sources").
       if (addons)
@@ -280,8 +283,13 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
             children: [
               for (final (p, icon, title) in items) ...[
                 if (p == _Pane.all || p == _Pane.collections) divider,
-                _railEntry(p, icon, title,
-                    _isFilter(p) ? entries.where((e) => _inFilter(p, e)).length : null),
+                _railEntry(
+                    p,
+                    icon,
+                    title,
+                    _isFilter(p)
+                        ? entries.where((e) => _inFilter(p, e)).length
+                        : null),
               ],
             ],
           ),
@@ -364,8 +372,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
           sections: const []);
 
   Widget _listPane(List<HubEntry> entries) {
-    final item =
-        _railItems(entries).firstWhere((i) => i.$1 == _selected);
+    final item = _railItems(entries).firstWhere((i) => i.$1 == _selected);
     final shown = entries.where((e) => _inFilter(_selected, e)).toList();
     final on = shown.where((e) => e.enabled).length;
     return Column(
@@ -378,7 +385,8 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
           child: shown.isEmpty
               ? Padding(
                   padding: const EdgeInsets.all(20),
-                  child: Text(tr('No sources here yet. Add one with Add a source.'),
+                  child: Text(
+                      tr('No sources here yet. Add one with Add a source.'),
                       style: const TextStyle(color: Colors.white70)))
               // Non-lazy on purpose: the remote reaches the last row.
               : SingleChildScrollView(
@@ -459,7 +467,8 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
               if (url == null) {
                 return Padding(
                   padding: const EdgeInsets.all(20),
-                  child: Text(tr('Not available right now. Try again in a moment.'),
+                  child: Text(
+                      tr('Not available right now. Try again in a moment.'),
                       style: const TextStyle(color: Colors.white70)),
                 );
               }
@@ -512,7 +521,8 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SettingsPaneHeader(
-                category: _header(Icons.view_agenda_outlined,
+                category: _header(
+                    Icons.view_agenda_outlined,
                     tr('Customize Media Hub'),
                     tr('Hide a row without disabling its playback source.'))),
             for (final (type, label) in [
@@ -558,8 +568,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
                 : tr('Reads every add-on again: new catalogs, logos, versions'),
             onFocusChange: (f) {
               if (f) {
-                _help.value =
-                    tr('Refresh Media Hub after changing Other.');
+                _help.value = tr('Refresh Media Hub after changing Other.');
               }
             },
             onTap: () async {
@@ -679,14 +688,14 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
           trailing: const SettingValue(),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => SettingsScaffold(
-                  title: tr('Collections'),
-                  body: const HubCollectionsPane()))),
+                  title: tr('Collections'), body: const HubCollectionsPane()))),
         ),
         if (!appStoreBuild)
           SettingRow(
             icon: Icons.local_offer_outlined,
             title: tr('Stream badges'),
-            subtitle: tr('Picture badges on Media Hub sources (4K, HDR, Atmos…)'),
+            subtitle:
+                tr('Picture badges on Media Hub sources (4K, HDR, Atmos…)'),
             trailing: const SettingValue(),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => SettingsScaffold(
@@ -746,14 +755,17 @@ String _catalogSummary(HubEntry e) {
 String _entryHelp(HubEntry e) {
   final summary = _catalogSummary(e);
   final state = e.key == HubEntry.cinemetaKey
-      ? tr('Posters and episode details may still use Cinemeta when this is off.')
+      ? tr(
+          'Posters and episode details may still use Cinemeta when this is off.')
       : e.kind == HubKind.subtitles
           ? (e.enabled
               ? tr('On. OK turns it off, Right for its options.')
               : tr('Off. OK turns it on, Right for its options.'))
           : (e.enabled
-              ? tr('On for this profile. OK turns it off, Right for its options.')
-              : tr('Off for this profile. OK turns it on, Right for its options.'));
+              ? tr(
+                  'On for this profile. OK turns it off, Right for its options.')
+              : tr(
+                  'Off for this profile. OK turns it on, Right for its options.'));
   return [
     if (e.description.isNotEmpty) e.description,
     if (summary.isNotEmpty) summary,
@@ -781,7 +793,8 @@ class _SourceLogo extends StatelessWidget {
       ),
       child: Icon(
           switch (entry.kind) {
-            _ when entry.key == HubEntry.cinemetaKey => Icons.auto_awesome_outlined,
+            _ when entry.key == HubEntry.cinemetaKey =>
+              Icons.auto_awesome_outlined,
             HubKind.server => Icons.dns_outlined,
             HubKind.lists => Icons.playlist_add_check,
             HubKind.live => Icons.live_tv,
@@ -926,7 +939,9 @@ class _SourceRowState extends State<_SourceRow> {
       padding: EdgeInsets.symmetric(
           horizontal: compact ? 10 : 12, vertical: compact ? 6 : 8),
       child: Row(children: [
-        Opacity(opacity: dim, child: _SourceLogo(entry: e, size: compact ? 38 : 44)),
+        Opacity(
+            opacity: dim,
+            child: _SourceLogo(entry: e, size: compact ? 38 : 44)),
         SizedBox(width: compact ? 12 : 14),
         Expanded(
           child: Opacity(
@@ -935,24 +950,27 @@ class _SourceRowState extends State<_SourceRow> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic, children: [
-                  Flexible(
-                    child: Text(e.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: compact ? 15 : 16,
-                            fontWeight: FontWeight.w600,
-                            color: _focused ? scheme.primary : Colors.white)),
-                  ),
-                  if (version != null) ...[
-                    const SizedBox(width: 8),
-                    Text(version,
-                        style: const TextStyle(
-                            fontSize: 12, color: Colors.white54)),
-                  ],
-                ]),
+                Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(
+                        child: Text(e.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: compact ? 15 : 16,
+                                fontWeight: FontWeight.w600,
+                                color:
+                                    _focused ? scheme.primary : Colors.white)),
+                      ),
+                      if (version != null) ...[
+                        const SizedBox(width: 8),
+                        Text(version,
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.white54)),
+                      ],
+                    ]),
                 if (e.description.isNotEmpty)
                   Text(e.description,
                       maxLines: 1,
@@ -1037,9 +1055,9 @@ class _SourceRowState extends State<_SourceRow> {
                   onFocusChange: (f) {
                     setState(() => _moreFocused = f);
                     if (f) {
-                      widget.help?.value =
-                          tr('Options for {name}: Show under Other, TV add-on, its link and Remove.',
-                              {'name': e.name});
+                      widget.help?.value = tr(
+                          'Options for {name}: Show under Other, TV add-on, its link and Remove.',
+                          {'name': e.name});
                     }
                   },
                   child: Container(
@@ -1050,13 +1068,13 @@ class _SourceRowState extends State<_SourceRow> {
                       border: Border.all(
                           color: _moreFocused ? scheme.primary : Colors.white24,
                           width: 2),
-                      boxShadow: _moreFocused
+                      boxShadow: GlassBlur.shadows(_moreFocused
                           ? [
                               BoxShadow(
                                   color: scheme.primary.withValues(alpha: 0.35),
                                   blurRadius: 12)
                             ]
-                          : null,
+                          : null),
                     ),
                     child: Icon(Icons.more_horiz,
                         size: compact ? 20 : 22,
@@ -1385,7 +1403,9 @@ class _AddSourceState extends State<_AddSource> {
         if (badges != null) _link.clear();
         message = badges == null
             ? tr('No collections in that file.')
-            : tr('Stream badges saved: {n} badges. Turn them on or off under Stream badges.', {'n': badges});
+            : tr(
+                'Stream badges saved: {n} badges. Turn them on or off under Stream badges.',
+                {'n': badges});
       } catch (_) {
         message = tr("Couldn't reach that link.");
       }
@@ -1481,38 +1501,69 @@ class _AddSourceState extends State<_AddSource> {
     _addFocus.requestFocus();
   }
 
-  void _push(Widget page) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => page));
+  void _push(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
   @override
   Widget build(BuildContext context) {
     final addons = !appStoreBuild;
     final tools = <(String, IconData, String, String, VoidCallback)>[
       if (addons)
-        ('phone', Icons.qr_code_2, tr('From phone'),
-            tr('Scan, paste the link on your phone'), _fromPhone),
+        (
+          'phone',
+          Icons.qr_code_2,
+          tr('From phone'),
+          tr('Scan, paste the link on your phone'),
+          _fromPhone
+        ),
       if (addons && widget.onManageFromPhone != null)
-        ('manage', Icons.phonelink, tr('Manage from phone'),
-            tr('Your whole list on your phone'), widget.onManageFromPhone!),
+        (
+          'manage',
+          Icons.phonelink,
+          tr('Manage from phone'),
+          tr('Your whole list on your phone'),
+          widget.onManageFromPhone!
+        ),
       if (addons)
-        ('stremio', Icons.move_down, tr('Import from Stremio'),
-            tr('Sign in once, pick your add-ons'),
-            () => _push(const StremioImportScreen())),
-      ('server', Icons.dns_outlined, tr('Connect a media server'),
-          tr('Jellyfin, Emby or Plex'), () => _push(const MediaServerScreen())),
+        (
+          'stremio',
+          Icons.move_down,
+          tr('Import from Stremio'),
+          tr('Sign in once, pick your add-ons'),
+          () => _push(const StremioImportScreen())
+        ),
+      (
+        'server',
+        Icons.dns_outlined,
+        tr('Connect a media server'),
+        tr('Jellyfin, Emby or Plex'),
+        () => _push(const MediaServerScreen())
+      ),
       // Silo on its own (its own API and sign-in, not its Jellyfin port).
-      ('silo', Icons.storage_outlined, tr('Connect Silo'),
-          tr('Sign in with a code on this screen, then pick a profile'),
-          () => _push(const SiloConnectScreen())),
-      ('trackers', Icons.playlist_add_check, tr('Trakt & Simkl'),
-          tr('Your lists in the Media Hub'),
-          () => openSettingsPage(context, (_) => const TrackersScreen(),
-              floating: true)),
+      (
+        'silo',
+        Icons.storage_outlined,
+        tr('Connect Silo'),
+        tr('Sign in with a code on this screen, then pick a profile'),
+        () => _push(const SiloConnectScreen())
+      ),
+      (
+        'trackers',
+        Icons.playlist_add_check,
+        tr('Trakt & Simkl'),
+        tr('Your lists in the Media Hub'),
+        () => openSettingsPage(context, (_) => const TrackersScreen(),
+            floating: true)
+      ),
       if (addons)
-        ('subs', Icons.subtitles_outlined, tr('Online subtitles'),
-            tr('OpenSubtitles, or any subtitle add-on'),
-            () => openSettingsPage(context, (_) => const AddonsScreen(),
-                floating: true)),
+        (
+          'subs',
+          Icons.subtitles_outlined,
+          tr('Online subtitles'),
+          tr('OpenSubtitles, or any subtitle add-on'),
+          () => openSettingsPage(context, (_) => const AddonsScreen(),
+              floating: true)
+        ),
     ];
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),

@@ -2528,9 +2528,9 @@ class _MiniPlayer extends StatelessWidget {
               border: Border.all(
                   color: Colors.white.withValues(alpha: 0.7), width: 2),
               borderRadius: BorderRadius.circular(6),
-              boxShadow: const [
+              boxShadow: GlassBlur.shadows(const [
                 BoxShadow(color: Color(0x99000000), blurRadius: 14),
-              ],
+              ]),
             ),
             child: Padding(
               padding: const EdgeInsets.all(2),
@@ -2550,13 +2550,14 @@ class _MiniPlayer extends StatelessWidget {
                         child: Text(name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.white,
-                                shadows: [
-                                  Shadow(blurRadius: 4, color: Colors.black)
-                                ])),
+                                shadows: GlassBlur.shadows([
+                                  const Shadow(
+                                      blurRadius: 4, color: Colors.black)
+                                ]))),
                       ),
                     ]),
                   ),
@@ -2772,14 +2773,14 @@ class _HomeCardState extends State<_HomeCard> {
               border: Border.all(
                   color: _focused ? scheme.primary : Colors.white10,
                   width: _focused ? 3 : 1),
-              boxShadow: _focused
+              boxShadow: GlassBlur.shadows(_focused
                   ? [
                       BoxShadow(
                           color: scheme.primary.withValues(alpha: 0.35),
                           blurRadius: 18,
                           spreadRadius: 1)
                     ]
-                  : const [],
+                  : const []),
             ),
             focused: _focused,
             artwork: true),

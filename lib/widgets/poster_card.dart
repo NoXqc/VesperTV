@@ -386,7 +386,7 @@ class _PosterCardState extends State<PosterCard> {
                         // during scrolling. One shadow in a blended color keeps
                         // the "not just one flat accent" feel at half the
                         // compositing cost.
-                        boxShadow: _focused
+                        boxShadow: GlassBlur.shadows(_focused
                             ? [
                                 BoxShadow(
                                   color: Color.lerp(scheme.primary,
@@ -396,7 +396,7 @@ class _PosterCardState extends State<PosterCard> {
                                   spreadRadius: 1,
                                 ),
                               ]
-                            : null,
+                            : null),
                       ),
                       focused: _focused,
                       artwork: true),
@@ -506,9 +506,9 @@ class _PosterCardState extends State<PosterCard> {
                           child: Icon(Icons.check_circle,
                               color: scheme.primary,
                               size: 18,
-                              shadows: const [
+                              shadows: GlassBlur.shadows(const [
                                 Shadow(color: Colors.black, blurRadius: 4),
-                              ]),
+                              ])),
                         )
                       else if (widget.ready || widget.fetching)
                         Positioned(
@@ -525,9 +525,9 @@ class _PosterCardState extends State<PosterCard> {
                                   ? null
                                   : Border.all(color: scheme.primary),
                               borderRadius: BorderRadius.circular(4),
-                              boxShadow: const [
+                              boxShadow: GlassBlur.shadows(const [
                                 BoxShadow(color: Colors.black54, blurRadius: 4),
-                              ],
+                              ]),
                             ),
                             child: Text(
                               widget.ready ? tr('Ready') : tr('Fetching…'),
@@ -555,10 +555,10 @@ class _PosterCardState extends State<PosterCard> {
                                     ? scheme.primary
                                     : Colors.black.withValues(alpha: 0.85),
                                 borderRadius: BorderRadius.circular(4),
-                                boxShadow: const [
+                                boxShadow: GlassBlur.shadows(const [
                                   BoxShadow(
                                       color: Colors.black54, blurRadius: 4),
-                                ],
+                                ]),
                               ),
                               child: Text(
                                 widget.tag!,
@@ -601,12 +601,13 @@ class _PosterCardState extends State<PosterCard> {
                         Positioned(
                           top: widget.watched ? 26 : 4,
                           right: 4,
-                          child: const Icon(Icons.star,
+                          child: Icon(Icons.star,
                               color: Colors.amber,
                               size: 16,
-                              shadows: [
-                                Shadow(color: Colors.black, blurRadius: 4),
-                              ]),
+                              shadows: GlassBlur.shadows([
+                                const Shadow(
+                                    color: Colors.black, blurRadius: 4),
+                              ])),
                         ),
                       if (showProgress)
                         Positioned(

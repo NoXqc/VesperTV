@@ -254,12 +254,12 @@ class _MediaTitleCueState extends State<MediaTitleCue> {
                       widget.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Colors.white,
                         fontSize: 26,
                         height: 1.15,
                         fontWeight: FontWeight.w700,
-                        shadows: _shadows,
+                        shadows: GlassBlur.shadows(_shadows),
                       ),
                     ),
                     if (subtitle != null && subtitle.isNotEmpty) ...[
@@ -268,12 +268,12 @@ class _MediaTitleCueState extends State<MediaTitleCue> {
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white70,
                           fontSize: 17,
                           height: 1.2,
                           fontWeight: FontWeight.w500,
-                          shadows: _shadows,
+                          shadows: GlassBlur.shadows(_shadows),
                         ),
                       ),
                     ],

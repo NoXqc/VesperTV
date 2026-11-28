@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../utils/refined_finish.dart';
 
 /// Floating name bubbles for a title's cast, drawn over a detail page's
 /// artwork or its automatic trailer (the Cast button on the movie, show and
@@ -211,11 +212,11 @@ class _Bubble extends StatelessWidget {
         borderRadius: BorderRadius.circular(dot),
         border: Border.all(
             color: scheme.primary.withValues(alpha: 0.7), width: 1.2),
-        boxShadow: [
+        boxShadow: GlassBlur.shadows([
           BoxShadow(
               color: scheme.primary.withValues(alpha: 0.22),
               blurRadius: 14 * s),
-        ],
+        ]),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

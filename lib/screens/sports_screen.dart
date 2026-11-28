@@ -5220,13 +5220,13 @@ class _GuideRow extends StatelessWidget {
                             ? scheme.primary.withValues(alpha: 0.6)
                             : Colors.white10,
                     width: selected ? 2.5 : (previewing ? 1.5 : 1)),
-                boxShadow: selected
+                boxShadow: GlassBlur.shadows(selected
                     ? [
                         BoxShadow(
                             color: scheme.primary.withValues(alpha: 0.35),
                             blurRadius: 12)
                       ]
-                    : null,
+                    : null),
               ),
               focused: selected),
           child: content,
@@ -6011,14 +6011,14 @@ class _GameCardState extends State<_GameCard> {
                               width: _focused
                                   ? 2.5
                                   : (widget.previewing ? 1.5 : 1)),
-                          boxShadow: _focused
+                          boxShadow: GlassBlur.shadows(_focused
                               ? [
                                   BoxShadow(
                                       color: scheme.primary
                                           .withValues(alpha: 0.35),
                                       blurRadius: 16)
                                 ]
-                              : null,
+                              : null),
                         ),
                         focused: _focused),
                     child: Column(

@@ -24,6 +24,7 @@ import '../widgets/tv_menu_tile.dart';
 import '../widgets/tv_dialog_option.dart';
 import 'player_screen.dart';
 import '../widgets/ink_layer.dart';
+import '../utils/refined_finish.dart';
 
 /// The Recordings tab (Android): what's recording or downloading, what's
 /// scheduled, and what's been recorded or downloaded. Apple TV and other
@@ -925,13 +926,13 @@ class _DownloadCardState extends State<_DownloadCard> {
                 border: Border.all(
                     color: _focused ? scheme.primary : Colors.white10,
                     width: _focused ? 2.5 : 1),
-                boxShadow: _focused
+                boxShadow: GlassBlur.shadows(_focused
                     ? [
                         BoxShadow(
                             color: scheme.primary.withValues(alpha: 0.35),
                             blurRadius: 16)
                       ]
-                    : null,
+                    : null),
               ),
               child: Stack(children: [
                 if (poster != null) ...[
@@ -1176,13 +1177,13 @@ class _RecordingCardState extends State<_RecordingCard> {
                             ? Colors.redAccent.withValues(alpha: 0.6)
                             : Colors.white10,
                     width: _focused ? 2.5 : 1),
-                boxShadow: _focused
+                boxShadow: GlassBlur.shadows(_focused
                     ? [
                         BoxShadow(
                             color: scheme.primary.withValues(alpha: 0.35),
                             blurRadius: 16)
                       ]
-                    : null,
+                    : null),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1294,13 +1295,13 @@ class _SeriesCardState extends State<_SeriesCard> {
                 border: Border.all(
                     color: _focused ? scheme.primary : Colors.white10,
                     width: _focused ? 2.5 : 1),
-                boxShadow: _focused
+                boxShadow: GlassBlur.shadows(_focused
                     ? [
                         BoxShadow(
                             color: scheme.primary.withValues(alpha: 0.35),
                             blurRadius: 16)
                       ]
-                    : null,
+                    : null),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

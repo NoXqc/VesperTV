@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'desktop_platform.dart' show isAppleTv;
+
 /// Reversible glass finish. Existing stable focus wrappers supply bounded blur;
 /// decorations preserve geometry and never sample or reconfigure native video.
 /// Live blurs (BackdropFilter: glass menus, the focused glass row) are off
@@ -36,6 +38,44 @@ class GlassBlur {
 
   static void videoScreenClosed() =>
       _videoScreens = math.max(0, _videoScreens - 1);
+
+  /// Apple TV: no blur is drawn anywhere (owner, 2026-11-28: "investigate
+  /// every blur menu and fix them on tvOS"). Each video frame there makes
+  /// the engine draw the whole scene again (`textureFrameAvailable`), so
+  /// every blurred shadow and glow on screen was blurred again 50-60 times
+  /// a second with a channel playing: hold menus at 44 ms a frame, 109 at
+  /// worst (LOG-DUWFSK). Live backdrop blurs are off ([backdrop]) and
+  /// [shadows] makes shadows sharp.
+  static bool cheapShadows = isAppleTv;
+
+  /// A live BackdropFilter may run (not over moving video, never on Apple
+  /// TV: a tint shows instead).
+  static bool get backdrop => live && !cheapShadows;
+
+  /// [list] as drawn on this device. Apple TV ([cheapShadows]): a glow (no
+  /// offset) becomes a sharp ring of its colour, a drop shadow goes, a
+  /// text shadow keeps its offset without the blur. Elsewhere unchanged.
+  static List<T>? shadows<T extends Shadow>(List<T>? list) {
+    if (!cheapShadows || list == null || list.isEmpty) return list;
+    final out = <Shadow>[];
+    for (final s in list) {
+      if (s.blurRadius <= 0) {
+        out.add(s);
+      } else if (s is BoxShadow) {
+        if (s.offset == Offset.zero) {
+          out.add(BoxShadow(
+              color: s.color,
+              spreadRadius: s.spreadRadius + (s.blurRadius / 6).clamp(1.0, 3.0),
+              blurStyle: s.blurStyle));
+        }
+      } else {
+        out.add(Shadow(
+            color: s.color,
+            offset: s.offset == Offset.zero ? const Offset(0, 1) : s.offset));
+      }
+    }
+    return out.cast<T>();
+  }
 }
 
 class RefinedFinish extends ThemeExtension<RefinedFinish> {
@@ -118,7 +158,8 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
       {bool focused = false, bool artwork = false, bool focusOnly = false}) {
     if (!of(context) || (focusOnly && !focused)) return original;
     final translucent = RefinedFinishBackdrop.of(context);
-    final shadows = <BoxShadow>[
+    // Every glass row, tile and button: Apple TV draws them sharp.
+    final shadows = GlassBlur.shadows(<BoxShadow>[
       if (focused)
         BoxShadow(
             color: Theme.of(context)
@@ -134,7 +175,7 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
                   : (focused ? 0.65 : 0.4)),
           blurRadius: focused ? 18 : 11,
           offset: Offset(0, focused ? 7 : 4)),
-    ];
+    ])!;
     if (artwork || original.image != null) {
       return original.copyWith(boxShadow: shadows);
     }

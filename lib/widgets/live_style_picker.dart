@@ -9,6 +9,7 @@ import '../services/my_live_styles.dart';
 import 'glass_menu.dart';
 import 'live_style_view.dart';
 import 'tv_dialog_option.dart';
+import '../utils/refined_finish.dart';
 
 /// Colour… > Live styles… (owner, 2026-11-26): the bank, downloaded when
 /// this opens, by category; each row previews its style and moves while
@@ -239,9 +240,10 @@ class LiveStylePreview extends StatelessWidget {
                     style.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white,
-                      shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+                      shadows: GlassBlur.shadows(
+                          [const Shadow(color: Colors.black, blurRadius: 4)]),
                     ),
                   ),
                 ),
@@ -252,10 +254,11 @@ class LiveStylePreview extends StatelessWidget {
                       subtitle!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Colors.white70,
                         fontSize: 12,
-                        shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+                        shadows: GlassBlur.shadows(
+                            [const Shadow(color: Colors.black, blurRadius: 4)]),
                       ),
                     ),
                   ),

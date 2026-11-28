@@ -514,6 +514,17 @@ channel behind, Ask before exiting as a double Menu (1055, off by default).
   stall = empty, a pause not sampled, never with `audio-spdif`), started on every
   `openDesktopStream`; offered in the Live buffer list everywhere (`liveBufferChoices`). The 10 s
   player line has `in=… Mbit/s` (mpv `cache-speed`).
+- **1063, no blur on Apple TV** (owner: "investigate every blur menu and fix them on tvOS, I know there
+  is many"): each video frame redraws the whole scene there, so every blur on screen was redone 50-60
+  times a second with a channel playing. Inventory: 2 live BackdropFilters (Vesper panel, Watch game
+  pill), 2 one-time blurs (GlassFrost capture, SettingsBackdrop: kept, drawn as images), 73
+  `boxShadow:` / `shadows:` sites in 38 files (focus glows, panel / card drop shadows, text shadows)
+  plus `RefinedFinish.decorate` (every glass row / tile / button: a drop shadow, a glow focused).
+  `GlassBlur.cheapShadows` (= isAppleTv) + `GlassBlur.shadows(list)`: a glow becomes a sharp ring of
+  its colour (spread + blur / 6, 1-3 px), a drop shadow goes, a text shadow keeps its offset without
+  blur; `GlassBlur.backdrop` (live && !Apple TV) gates both BackdropFilters (the Watch game pill gets a
+  darker tint). Every site wraps through the helper; test/apple_tv_no_blur_test.dart fails on a
+  `boxShadow:` / `shadows:` outside it. Android / iPhone / computers unchanged.
 
 ## Sideloading (no Mac, no TestFlight review)
 
