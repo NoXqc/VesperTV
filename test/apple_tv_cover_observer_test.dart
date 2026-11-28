@@ -37,4 +37,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, [true, false], reason: 'back on the guide');
   });
+
+  testWidgets(
+      "the full-screen player's page shows the picture: never a cover "
+      '(1056 shrank it for a moment); a page over it still is', (tester) async {
+    final calls = <bool>[];
+    AppleTvRenderSize.debugCoverChanged = calls.add;
+    addTearDown(() => AppleTvRenderSize.debugCoverChanged = null);
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+        navigatorKey: nav,
+        navigatorObservers: [AppleTvRenderSize.coverObserver],
+        home: const Text('guide')));
+    nav.currentState!.push(MaterialPageRoute<void>(builder: (context) {
+      AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
+      return const Text('full screen');
+    }));
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+    nav.currentState!
+        .push(MaterialPageRoute<void>(builder: (_) => const Text('Sources')));
+    await tester.pumpAndSettle();
+    expect(calls, [true]);
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(calls, [true, false]);
+  });
 }

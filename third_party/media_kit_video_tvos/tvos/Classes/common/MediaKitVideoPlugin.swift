@@ -57,6 +57,16 @@ public class MediaKitVideoPlugin: NSObject, FlutterPlugin {
       handleSetSizeMethodCall(call.arguments, result)
     case "VideoOutputManager.Dispose":
       handleDisposeMethodCall(call.arguments, result)
+    // VesperTV: a covered picture stops asking Flutter to redraw.
+    case "VideoOutputManager.SetQuiet":
+      let args = call.arguments as? [String: Any]
+      if let handleStr = args?["handle"] as? String,
+        let handle = Int64(handleStr)
+      {
+        videoOutputManager.setQuiet(
+          handle: handle, quiet: (args?["quiet"] as? Bool) ?? false)
+      }
+      result(nil)
     case "Utils.EnterNativeFullscreen":
       handleEnterNativeFullscreenMethodCall(call.arguments, result)
     case "Utils.ExitNativeFullscreen":

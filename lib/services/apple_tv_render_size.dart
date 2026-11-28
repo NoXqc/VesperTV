@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -73,6 +74,7 @@ class RenderSizeGuard {
   int? _w;
   int? _h;
   double? _drops;
+  double? _decoderDrops;
   int _bad = 0;
   int _good = 0;
   bool _reportAfter = false;
@@ -85,6 +87,7 @@ class RenderSizeGuard {
   set covered(bool value) {
     _covered = value;
     _drops = null;
+    _decoderDrops = null;
     _bad = 0;
     _good = 0;
   }
@@ -128,6 +131,7 @@ class RenderSizeGuard {
     final w = (await _num('video-params/w'))?.round();
     final h = (await _num('video-params/h'))?.round();
     final drops = await _num('frame-drop-count');
+    final decoderDrops = await _num('decoder-frame-drop-count');
     String path;
     try {
       path = (await read('path')).trim();
@@ -151,6 +155,7 @@ class RenderSizeGuard {
       _w = w;
       _h = h;
       _drops = drops;
+      _decoderDrops = decoderDrops;
       _bad = 0;
       _good = 0;
       _reportAfter = false;
@@ -158,15 +163,21 @@ class RenderSizeGuard {
       return;
     }
     final before = _drops;
+    final decoderBefore = _decoderDrops;
     _drops = drops;
+    _decoderDrops = decoderDrops;
     if (before == null) return;
     if (fps == null || fps <= 0) return;
     final due = fps * window.inMilliseconds / 1000;
     final share = due <= 0 ? 0.0 : ((drops - before) / due).clamp(0.0, 1.0);
     if (_reportAfter) {
       _reportAfter = false;
+      final skipped = decoderDrops != null && decoderBefore != null && due > 0
+          ? ((decoderDrops - decoderBefore) / due).clamp(0.0, 1.0)
+          : null;
       _log('RenderSize: "$label" with $_now: ${_pct(share)} of the '
-          '${_fps(fps)} fps frames dropped');
+          '${_fps(fps)} fps frames dropped after decoding'
+          '${skipped == null ? '' : ', ${_pct(skipped)} skipped by the decoder'}');
     }
     if (!_big(w, h)) return;
     if (share < dropShare) {
@@ -196,11 +207,40 @@ class RenderSizeGuard {
         'with $from: now $_now');
   }
 
+  /// The stream's format, for Send log: ESPN 4K (HEVC 10-bit HDR) can't
+  /// keep up where TSN 4K does (1055).
+  Future<String> _details() async {
+    Future<String> p(String name) async {
+      try {
+        return (await read(name)).trim();
+      } catch (_) {
+        return '';
+      }
+    }
+
+    final format = await p('video-format');
+    final pixels = await p('video-params/pixelformat');
+    final hwPixels = await p('video-params/hw-pixelformat');
+    final hwdec = await p('hwdec-current');
+    final gamma = await p('video-params/gamma');
+    return [
+      format,
+      if (pixels.isNotEmpty)
+        hwPixels.isNotEmpty && hwPixels != pixels
+            ? '$hwPixels as $pixels'
+            : pixels,
+      if (hwdec.isNotEmpty) 'hwdec $hwdec',
+      gamma,
+    ].where((s) => s.isNotEmpty).join(', ');
+  }
+
   Future<void> _onStream(int w, int h, double? fps) async {
     final want = _big(w, h) && fps != null ? remembered(fps) : 0;
     final had = _level;
     await _setLevel(want.clamp(0, steps.length));
-    final size = '${w}x$h${fps == null ? '' : ' ${_fps(fps)} fps'}';
+    final details = _big(w, h) ? await _details() : '';
+    final size = '${w}x$h${fps == null ? '' : ' ${_fps(fps)} fps'}'
+        '${details.isEmpty ? '' : ' ($details)'}';
     if (want > 0) {
       _log('RenderSize: "$label" $size: $_now from the start (this device '
           'needed it at that frame rate before)');
@@ -214,29 +254,46 @@ class RenderSizeGuard {
 }
 
 class _CoverObserver extends NavigatorObserver {
-  final Set<Route<dynamic>> _covering = {};
+  final Set<Route<dynamic>> _pages = {};
+  bool _covered = false;
+  bool _pending = false;
 
-  bool _covers(Route<dynamic> route) =>
+  static bool _isPage(Route<dynamic> route) =>
       route is PageRoute && route.opaque && !route.isFirst;
 
-  void _changed() {
-    AppleTvRenderSize.debugCoverChanged?.call(_covering.isNotEmpty);
+  /// After the next frame: a page pushed now has built by then, so the
+  /// full-screen player's own page is known ([AppleTvRenderSize
+  /// .markVideoRoute]; 1056 shrank its picture for a moment).
+  void _soon() {
+    if (_pending) return;
+    _pending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pending = false;
+      _decide();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _decide() {
+    final covered =
+        _pages.any((r) => AppleTvRenderSize._videoRoutes[r] != true);
+    if (covered == _covered) return;
+    _covered = covered;
+    AppleTvRenderSize.debugCoverChanged?.call(covered);
     if (!isAppleTv) return;
-    unawaited(AppleTvRenderSize.setCovered(
-        AppleTvRenderSize.miniPlayer(), _covering.isNotEmpty));
+    unawaited(
+        AppleTvRenderSize.setCovered(AppleTvRenderSize.miniPlayer(), covered));
   }
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (!_covers(route)) return;
-    final was = _covering.isNotEmpty;
-    _covering.add(route);
-    if (!was) _changed();
+    if (!_isPage(route)) return;
+    _pages.add(route);
+    _soon();
   }
 
   void _gone(Route<dynamic> route) {
-    if (!_covering.remove(route)) return;
-    if (_covering.isEmpty) _changed();
+    if (_pages.remove(route)) _soon();
   }
 
   @override
@@ -249,9 +306,9 @@ class _CoverObserver extends NavigatorObserver {
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    if (oldRoute != null) _covering.remove(oldRoute);
-    if (newRoute != null && _covers(newRoute)) _covering.add(newRoute);
-    _changed();
+    if (oldRoute != null) _pages.remove(oldRoute);
+    if (newRoute != null && _isPage(newRoute)) _pages.add(newRoute);
+    _soon();
   }
 }
 
@@ -279,6 +336,9 @@ class AppleTvRenderSize {
   static final _guards = Expando<RenderSizeGuard>('renderSize');
   static final _sizers = Expando<VideoController>('renderSizeController');
 
+  /// The [RenderStep] count from which the picture is drawn at 1920x1080.
+  static const sizeLevel = 3;
+
   /// The small size a covered picture is drawn at.
   static const coveredWidth = 480;
   static const coveredHeight = 270;
@@ -300,15 +360,48 @@ class AppleTvRenderSize {
     try {
       if (covered) {
         await controller.setSize(width: coveredWidth, height: coveredHeight);
-      } else if (guard.level >= 2) {
+      } else if (guard.level >= sizeLevel) {
         await controller.setSize(width: 1920, height: 1080);
       } else {
         await controller.setSize();
       }
       debugPrint('RenderSize: "${guard.label}" '
-          '${covered ? 'covered by a page: drawn at ${coveredWidth}x$coveredHeight' : 'on screen again: drawn at ${guard.level >= 2 ? '1920x1080' : 'its own size'}'}');
+          '${covered ? 'covered by a page: drawn at ${coveredWidth}x$coveredHeight, its frames no longer redraw the screen' : 'on screen again: drawn at ${guard.level >= sizeLevel ? '1920x1080' : 'its own size'}'}');
     } catch (_) {}
+    await _quiet(player, covered);
   }
+
+  static const _videoChannel =
+      MethodChannel('com.alexmercerind/media_kit_video');
+  static bool _quietMissing = false;
+
+  /// Apple TV: while a page covers the picture, its new frames don't ask
+  /// Flutter to draw. The engine draws the whole last scene again for every
+  /// texture frame, so a 60 fps channel behind Settings redrew Settings 60
+  /// times a second, every panel and shadow: the page's own frames took
+  /// 16-28 ms (Group Management's Countries "fairly slow", owner, 1055,
+  /// LOG-4WVKHF). mpv keeps drawing the small picture; the vendored
+  /// media_kit_video_tvos plugin's `VideoOutputManager.SetQuiet`.
+  static Future<void> _quiet(Player player, bool quiet) async {
+    if (_quietMissing) return;
+    try {
+      final handle = await (player.platform as NativePlayer).handle;
+      await _videoChannel.invokeMethod(
+          'VideoOutputManager.SetQuiet', {'handle': '$handle', 'quiet': quiet});
+    } on MissingPluginException {
+      _quietMissing = true;
+    } catch (e) {
+      debugPrint('RenderSize: SetQuiet failed: $e');
+    }
+  }
+
+  /// The full-screen player's page shows the picture: never a cover
+  /// ([coverObserver]). Set by `DesktopPlayerScreen`.
+  static void markVideoRoute(Route<dynamic>? route) {
+    if (route != null) _videoRoutes[route] = true;
+  }
+
+  static final _videoRoutes = Expando<bool>('videoRoute');
 
   /// Apple TV: every full page pushed over the guide covers its playing
   /// channel (Settings, Group Management, a movie page, ...); back on the
@@ -334,7 +427,10 @@ class AppleTvRenderSize {
     _loaded = true;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(AppConstants.keyAppleTvRender1080) ?? '';
+      // 'v2:' since 1057: step 1 became the decoder's; older levels
+      // meant other steps.
+      final raw = prefs.getString(AppConstants.keyAppleTvRender1080) ?? '';
+      final saved = raw.startsWith('v2:') ? raw.substring(3) : '';
       final at = saved.indexOf('@');
       if (at > 0) {
         _knownLevel = int.tryParse(saved.substring(0, at)) ?? 0;
@@ -352,7 +448,7 @@ class AppleTvRenderSize {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(AppConstants.keyAppleTvRender1080,
-          '$level@${fps.toStringAsFixed(2)}');
+          'v2:$level@${fps.toStringAsFixed(2)}');
     } catch (_) {}
   }
 
@@ -363,6 +459,7 @@ class AppleTvRenderSize {
     if (native is! NativePlayer) return;
     // Taken back to what mpv had before (read when the step goes on).
     final hdrBefore = <String, String>{};
+    var framedropBefore = '';
     Future<void> setAll(Map<String, String> values) async {
       for (final e in values.entries) {
         await native.setProperty(e.key, e.value);
@@ -372,6 +469,20 @@ class AppleTvRenderSize {
     final guard = RenderSizeGuard(
       read: native.getProperty,
       steps: [
+        // 1055, LOG-4WVKHF: ESPN 4K (HEVC 10-bit HDR10, 59.94 fps) still
+        // dropped 73 % with cheaper HDR and 1080p drawing, its picture
+        // 8.5 s of video per 10 s of sound: decoding is what falls behind,
+        // not drawing (TSN 4K: 0 drops). mpv dropped the late frames after
+        // decoding them; with `decoder+vo` the decoder skips frames nothing
+        // depends on while it's late (`vd-lavc-framedrop`, nonref) and is
+        // left alone when it keeps up.
+        RenderStep('the decoder skipping frames while late', () async {
+          framedropBefore = await native.getProperty('framedrop');
+          await native.setProperty('framedrop', 'decoder+vo');
+        }, () async {
+          await native.setProperty(
+              'framedrop', framedropBefore.isEmpty ? 'vo' : framedropBefore);
+        }),
         RenderStep('cheaper HDR tone-mapping', () async {
           for (final k in ['tone-mapping', 'gamut-mapping-mode']) {
             hdrBefore[k] = await native.getProperty(k);

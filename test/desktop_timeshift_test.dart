@@ -476,7 +476,9 @@ void main() {
       expect(ts.state.value!.atLive, isTrue);
       ts.nudge(const Duration(seconds: -30), live: _live);
       ts.nudge(const Duration(seconds: -30), live: _live);
-      expect(ts.target.value, s(61));
+      // The picture 1 s behind the newest packet = mpv's read-ahead at
+      // live: shown as live, the seek still counts it.
+      expect(ts.target.value, s(60));
       expect(mpv.seeks, isEmpty);
       await tester.pump(const Duration(milliseconds: 750));
       expect(mpv.seeks, [s(1200 - 61)]);
@@ -500,7 +502,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 750));
       expect(mpv.seeks, isEmpty);
       expect(catchups, hasLength(1));
-      expect(now.difference(catchups.single), s(901));
+      expect(now.difference(catchups.single), s(900));
       await done(tester);
     });
 
@@ -512,7 +514,8 @@ void main() {
       await ts.readNow();
       ts.nudge(const Duration(minutes: -15), live: _live);
       // Without catch-up the target stops at what is kept.
-      expect(ts.target.value, s(600) - MpvKeptRange.startMargin);
+      // What's kept minus the 1 s read-ahead at live.
+      expect(ts.target.value, s(599) - MpvKeptRange.startMargin);
       await tester.pump(const Duration(milliseconds: 750));
       expect(catchups, isEmpty);
       expect(mpv.seeks.single, MpvKeptRange.startMargin);
@@ -531,7 +534,7 @@ void main() {
       now = now.add(const Duration(minutes: 5));
       mpv.cacheState = _state(start: 0, seekEnd: 1498, end: 1500);
       await ts.readNow();
-      expect(ts.state.value!.behind, s(301));
+      expect(ts.state.value!.behind, s(300));
       expect(ts.resume(live: _live), isTrue);
       expect(mpv.plays, 1);
       expect(mpv.seeks, isEmpty);
@@ -642,6 +645,10 @@ void main() {
         (tester) async {
       await arm(_live);
       mpv.cacheState = _state(start: 0, seekEnd: 1198, end: 1200);
+      mpv.position = s(1199);
+      await ts.readNow();
+      mpv.playing = false;
+      ts.notePause();
       mpv.position = s(900);
       await ts.readNow();
       var reopened = 0;
@@ -649,6 +656,41 @@ void main() {
       expect(mpv.seeks.single, s(1198) - MpvKeptRange.endMargin);
       expect(ts.armed, isFalse);
       expect(reopened, 0);
+      await done(tester);
+    });
+
+    testWidgets(
+        "a channel's read-ahead is live: no minus at the start, LIVE "
+        'lands back on it, leaving full screen leaves it alone',
+        (tester) async {
+      // Apple TV, 1055 (owner's photo): "-0:11" on a channel just opened,
+      // and after LIVE; mpv had read 7-18 s ahead of the picture.
+      await arm(_live);
+      mpv.cacheState = _state(start: 0, seekEnd: 598, end: 600);
+      mpv.position = s(589);
+      await ts.readNow();
+      expect(ts.state.value!.behind, Duration.zero);
+      expect(ts.state.value!.atLive, isTrue);
+      expect(ts.state.value!.available, s(589) - MpvKeptRange.startMargin);
+      // Back 60 s, then LIVE: 11 s behind the newest packet again.
+      ts.nudge(const Duration(seconds: -60), live: _live);
+      expect(ts.target.value, s(60));
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(mpv.seeks.single, s(600 - 71));
+      mpv.position = s(529);
+      await ts.readNow();
+      expect(ts.state.value!.behind, s(60));
+      await ts.toLive(why: 'LIVE button');
+      expect(mpv.seeks.last, s(589));
+      mpv.position = s(589.5);
+      mpv.cacheState = _state(start: 0, seekEnd: 599, end: 601);
+      await ts.readNow();
+      expect(ts.state.value!.atLive, isTrue);
+      // At live, leaving full screen doesn't jump to the newest packet.
+      final seeks = mpv.seeks.length;
+      await ts.leave(reopen: () async {});
+      expect(mpv.seeks, hasLength(seeks));
+      await tester.pump(const Duration(seconds: 1));
       await done(tester);
     });
 

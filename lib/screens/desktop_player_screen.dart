@@ -31,6 +31,7 @@ import '../services/app_log.dart';
 import '../services/apple_tv_comeback.dart';
 import '../services/held_key_swallow.dart';
 import '../services/apple_tv_display.dart';
+import '../services/apple_tv_render_size.dart';
 import '../services/archive_ready_watch.dart';
 import '../services/watch_tracker.dart';
 import '../l10n/l10n.dart';
@@ -866,6 +867,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
       return;
     }
     TopNotice.show(n.text, duration: const Duration(seconds: 6));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Apple TV: this page shows the picture, it never covers it.
+    AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
   }
 
   @override

@@ -425,6 +425,44 @@ Transfer from the owner's phone. Guide, live group styles, Update Content fine.
 7. LOG-TCJVLN: a leftover v3.17 diagnostic printed `BuildMovies at ...` on every Movies tab
    build (twice a second during the catalog warm-up): removed.
 
+Confirmed on 1053 / 1055 (owner): Back from full screen, +15, the skip pill, Connect a media
+server, no more "H@H@", Menu from the tabs leaves (other pages go back), Settings fast with a
+channel behind, Ask before exiting as a double Menu (1055, off by default).
+
+### Box test of 1055 (2026-11-28) -> build 1057
+
+1. **ESPN 4K still dropped 70-80 %** (LOG-4WVKHF): with cheaper HDR and then 1080p drawing too
+   (1053's session: 73 %). The picture got 8.5 s of video per 10 s of sound; TSN 4K (same size
+   and rate) 10.0 s and 0 drops. So decoding falls behind (ESPN 4K = HEVC 10-bit HDR10; Apple TV
+   decodes it to 8-bit `nv12`, `hwdec-image-format`), not drawing; mpv threw the late frames away
+   after decoding them. Step 1 is now `framedrop=decoder+vo`: while late the decoder skips frames
+   nothing depends on, and leaves them when it keeps up. Steps: decoder, cheaper HDR, 1080p
+   (`AppleTvRenderSize.sizeLevel` = 3); remembered levels became `v2:level@fps` (older ones
+   ignored). `RenderSize:` names the format (`video-format`, pixel formats, `hwdec-current`,
+   gamma) and after a step "N % dropped after decoding, M % skipped by the decoder".
+2. **Group Management > Countries slow** (and Settings pages in general with a channel behind:
+   raster 16-28 ms a frame, 3 ms on the TV home): the engine draws the whole last scene again for
+   every texture frame (`ScheduleFrame(false)` on `textureFrameAvailable`), so a 60 fps channel
+   behind a page redrew the page 60 times a second, hidden or not. While covered the vendored
+   plugin no longer tells Flutter (`VideoOutputManager.SetQuiet`, `AppleTvRenderSize._quiet`;
+   mpv keeps drawing at 480x270). The cover now follows every opaque page (`coverObserver`),
+   decided after the page's first frame so the full-screen player's own page
+   (`markVideoRoute`) never counts (1056 shrank its picture for a moment: never installed).
+3. **"-0:11" on every channel, LIVE too** (owner's photo, Pause & rewind on): `behind` was the
+   newest packet minus the picture, i.e. mpv's read-ahead (servers send the first seconds at
+   once; 7-18 s in the log), not the viewer's delay. `DesktopTimeshift._slack` = that read-ahead
+   while the viewer hasn't paused or gone back; shown behind / available are mpv's minus it,
+   LIVE and skips land with it on top (LIVE = where a fresh open plays), leaving full screen only
+   goes back to live after a pause or skip. Send log: `read-ahead` on the 10 s line.
+4. **Send log page that Menu couldn't close** (1053 and 1055; LOG-RZBHWV: no Menu press went to
+   tvOS meanwhile, arrows still moved). Cause not proven. Suspect: the engine's Menu recognizer
+   left off while Menu should go back, so presses reach nothing. 1057: each Menu press meant as
+   Back is reported (`AppleTvMenu: Menu pressed (engine Menu recognizers on: N of M)`); with all
+   of them off, `VesperViewController` switches them on and sends Back itself; every route change
+   re-syncs them (`setAtRoot(false, resync: true)`). Dart logs every Back it gets (`AppleTvMenu:
+   Back reached the app (top: ...)`, "closed nothing" when it closed nothing) and every route
+   (`Routes: opened floating page SendLogScreen (2 open)`).
+
 ## Sideloading (no Mac, no TestFlight review)
 
 Every `tvos-build.yml` run (TestFlight or not) uploads the artifact

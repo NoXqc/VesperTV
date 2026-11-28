@@ -115,6 +115,16 @@ class DesktopTimeshift {
   DateTime? _pausedAt;
   Duration? _nudgeFrom;
   Duration _nudgeDelta = Duration.zero;
+
+  /// mpv's read-ahead at live: how far the newest packet is ahead of the
+  /// picture while the viewer hasn't paused or gone back. Apple TV, 1055
+  /// (owner's photo): channels opened at "-0:11", LIVE too: a server sends
+  /// the first seconds at once and mpv keeps reading ahead (7-18 s in
+  /// LOG-4WVKHF). Behind live as shown = mpv's minus this.
+  Duration _slack = Duration.zero;
+
+  /// The viewer paused or went back since the channel opened or LIVE.
+  bool _shifted = false;
   StreamSubscription<PlayerLog>? _logs;
   bool _memoryNoted = false;
   Future<void> Function(DateTime at)? _onCatchup;
@@ -216,6 +226,8 @@ class DesktopTimeshift {
       _memoryNoted = false;
       _restartedAt = null;
       _pausedAt = null;
+      _slack = Duration.zero;
+      _shifted = false;
       _clearNudge();
       state.value = null;
       _startPoll();
@@ -278,11 +290,11 @@ class DesktopTimeshift {
     if (!_armed) return;
     final r = _range;
     final big = (r?.fileBytes ?? 0) > _leaveLimit;
-    if (r != null && !r.atLive && !big) {
-      debugPrint('Timeshift: leaving full screen ${_hms(r.behind)} behind '
-          'live, back to live first');
+    if (r != null && _shifted && !big) {
+      debugPrint('Timeshift: leaving full screen '
+          '${_hms(r.shown(_slack).behind)} behind live, back to live first');
       try {
-        await mpv.seek(r.liveSeek);
+        await mpv.seek(r.clampSeek(r.newest - _slack));
       } catch (_) {}
     }
     await disarm('leaving full screen');
@@ -329,13 +341,15 @@ class DesktopTimeshift {
       final r =
           MpvKeptRange.parse(raw, position: mpv.position, window: _window);
       _range = r;
-      state.value = r?.state;
+      if (r != null && r.inSync && !_shifted && mpv.playing) _slack = r.behind;
+      state.value = r?.shown(_slack);
       if (_reads++ % 10 == 0) {
         debugPrint(r == null
             ? 'Timeshift: nothing kept yet (mpv: '
                 '${raw.length > 140 ? '${raw.substring(0, 140)}…' : raw})'
             : 'Timeshift: kept ${r.describe()} · '
-                '${mpv.playing ? 'playing' : 'paused'}');
+                '${mpv.playing ? 'playing' : 'paused'} · read-ahead '
+                '${_hms(_slack)}${_shifted ? ', paused or went back' : ''}');
       }
       if (r != null && r.fileBytes == null && !_memoryNoted && _reads > 5) {
         _memoryNoted = true;
@@ -362,7 +376,7 @@ class DesktopTimeshift {
     final action = limitAction(
         fileBytes: file,
         budget: _budget,
-        atLive: r.atLive,
+        atLive: r.shown(_slack).atLive,
         playing: mpv.playing);
     if (action == TimeshiftLimit.keep) return;
     _restartedAt = _clock();
@@ -407,6 +421,7 @@ class DesktopTimeshift {
   void notePause() {
     if (!_armed) return;
     _pausedAt = _clock();
+    _shifted = true;
     final r = _range;
     debugPrint('Timeshift: pause at ${r == null ? '?' : _hms(r.behind)} '
         'behind live (kept ${r == null ? '?' : _hms(r.available)})');
@@ -496,7 +511,10 @@ class DesktopTimeshift {
       debugPrint('Timeshift: $why ignored (nothing kept yet)');
       return;
     }
-    final landing = r.landing(behindLive, hasCatchup: live.hasCatchup);
+    // [behindLive] as the viewer sees it: mpv's read-ahead ([_slack]) on
+    // top, so LIVE lands where a fresh open plays, buffer and all.
+    final landing = r.landing(behindLive + _slack, hasCatchup: live.hasCatchup);
+    _shifted = behindLive > const Duration(milliseconds: 500);
     switch (landing.kind) {
       case TimeshiftLandingKind.catchup:
         target.value = null;
@@ -907,6 +925,22 @@ class MpvKeptRange {
       available: available,
       window: window,
       memoryOnly: fileBytes == null);
+
+  /// [state] with mpv's read-ahead at live ([slack]) taken off: the
+  /// picture as far behind the newest packet as a fresh open is "live".
+  TimeshiftState shown(Duration slack) {
+    Duration less(Duration d) {
+      final v = d - slack;
+      return v.isNegative ? Duration.zero : v;
+    }
+
+    return TimeshiftState(
+        on: true,
+        behind: less(behind),
+        available: less(available),
+        window: window,
+        memoryOnly: fileBytes == null);
+  }
 
   /// Where [behindLive] behind live lands (Android's `_timeshiftLand`):
   /// near live = LIVE; more than 5 s past what's kept on a catch-up

@@ -317,6 +317,22 @@ enum VesperMenu {
     channel?.invokeMethod("menuToSystem", arguments: why)
   }
 
+  /// A Menu press meant as Back (not leaving). Owner, 1053 / 1055: the Send
+  /// log page Menu couldn't close, and no press went to tvOS meanwhile. If
+  /// the engine's Menu recognizers are off then, the press reaches nothing:
+  /// they're switched back on and Back is sent to Flutter here. Send log
+  /// either way (`AppleTvMenu: Menu pressed`).
+  static func notePress(_ controller: VesperViewController) {
+    let counts = controller.menuRecognizerCounts()
+    var note = "engine Menu recognizers on: \(counts.on) of \(counts.total)"
+    if counts.total > 0 && counts.on == 0 {
+      _ = controller.setMenuRecognizers(enabled: true)
+      controller.popRoute()
+      note += "; they were off: switched on, Back sent"
+    }
+    channel?.invokeMethod("menuPress", arguments: note)
+  }
+
   /// The app's Flutter view controller (set when it loads).
   static weak var controller: VesperViewController?
 
@@ -343,8 +359,8 @@ class VesperViewController: FlutterViewController {
   }
 
   /// Every gesture recognizer that takes Menu presses on this screen (the
-  /// engine's own), on or off. Returns how many changed.
-  func setMenuRecognizers(enabled: Bool) -> Int {
+  /// engine's own).
+  private func menuRecognizers() -> [UIGestureRecognizer] {
     let menu = NSNumber(value: UIPress.PressType.menu.rawValue)
     var views: [UIView] = []
     func collect(_ v: UIView) {
@@ -353,14 +369,22 @@ class VesperViewController: FlutterViewController {
     }
     if let root = viewIfLoaded { collect(root) }
     if let window = viewIfLoaded?.window { views.append(window) }
+    return views.flatMap { v in
+      (v.gestureRecognizers ?? []).filter { $0.allowedPressTypes.contains(menu) }
+    }
+  }
+
+  func menuRecognizerCounts() -> (on: Int, total: Int) {
+    let all = menuRecognizers()
+    return (all.filter { $0.isEnabled }.count, all.count)
+  }
+
+  /// Those recognizers on or off. Returns how many changed.
+  func setMenuRecognizers(enabled: Bool) -> Int {
     var changed = 0
-    for v in views {
-      for g in v.gestureRecognizers ?? [] where g.allowedPressTypes.contains(menu) {
-        if g.isEnabled != enabled {
-          g.isEnabled = enabled
-          changed += 1
-        }
-      }
+    for g in menuRecognizers() where g.isEnabled != enabled {
+      g.isEnabled = enabled
+      changed += 1
     }
     if changed > 0 {
       NSLog("VesperMenu: \(changed) Menu recognizer(s) \(enabled ? "on (Menu = Back)" : "off (Menu leaves)")")
@@ -373,6 +397,7 @@ class VesperViewController: FlutterViewController {
     toSystem.formUnion(leaving)
     if !leaving.isEmpty { next?.pressesBegan(leaving, with: event) }
     let rest = presses.subtracting(leaving)
+    if rest.contains(where: { $0.type == .menu }) { VesperMenu.notePress(self) }
     if !rest.isEmpty { super.pressesBegan(rest, with: event) }
   }
 

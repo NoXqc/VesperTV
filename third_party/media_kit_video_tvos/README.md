@@ -8,6 +8,10 @@ Apple TV video output for `package:media_kit`, used by VesperTV
   a CVPixelBuffer that Flutter shows as a texture (`TextureHW`); the simulator
   uses mpv's software renderer (`TextureSW`). Same method channel as the iOS
   plugin, so media_kit_video's own Dart code drives it. MIT, `LICENSE`.
+  One VesperTV addition (marked `VesperTV:`): `VideoOutputManager.SetQuiet`
+  (handle, quiet): a covered picture keeps rendering but stops calling
+  `textureFrameAvailable` (each call redraws the whole Flutter scene). Keep it
+  on a re-copy.
 - `tvos/Headers/mpv/`: libmpv's public headers from MPVKit 1.0.0 (mpv 0.41).
 - `tvos/Frameworks/Mpv.xcframework`: not committed. Built on the tvOS
   workflow by `tools/tvos/build_mpv_framework.sh` from MPVKit's LGPL static
