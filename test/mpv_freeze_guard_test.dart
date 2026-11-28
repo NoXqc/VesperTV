@@ -26,6 +26,7 @@ class FakeMpv {
       'audio-pts' => audio?.toString() ?? '',
       'video-params/h' => height > 0 ? '$height' : '',
       'demuxer-cache-duration' => '$cache',
+      'cache-speed' => '1250000',
       'paused-for-cache' => pausedForCache ? 'yes' : 'no',
       'core-idle' => coreIdle ? 'yes' : 'no',
       'demuxer-cache-state' => jsonEncode({
@@ -287,7 +288,7 @@ void main() {
     expect(
         watchLines.last,
         'LiveFreeze: watch "ESPN 4K" pos=+10.0s frames=+250 drops=+0/+0 '
-        'sound=+10.0s cache=15.0s pausedForCache=no coreIdle=no '
+        'sound=+10.0s cache=15.0s in=10.0Mbit/s pausedForCache=no coreIdle=no '
         'playing=yes buffering=no h=1080 fps=25.0 picture=yes');
     // Freeze + recovery: every line on its own second unless it's an action.
     await stuckFor(12);
