@@ -466,6 +466,11 @@ class MpvFreezeGuard {
     final coreIdle = await _flag('core-idle');
     final h = (await _num('video-params/h'))?.toInt();
     final fps = await _num('estimated-vf-fps');
+    // The download speed right now (`cache-speed`, bytes/s). Apple TV 1058,
+    // LOG-RH94RB: a provider channel's buffer drained to 0 and 0 KB came
+    // for 10 s while the same channel read from the PC on the same line
+    // stayed 9-13 s ahead: this says how fast the stream reached the box.
+    final speed = await _num('cache-speed');
     final now = _Report(pos, efn, drops, decoderDrops, audio);
     final was = _lastReport;
     _lastReport = now;
@@ -484,6 +489,7 @@ class MpvFreezeGuard {
         '${delta(decoderDrops, was?.decoderDrops, whole: true)} '
         'sound=${delta(audio, was?.audio)}s '
         'cache=${cached == null ? '?' : _f(cached)}s '
+        'in=${speed == null ? '?' : (speed * 8 / 1e6).toStringAsFixed(1)}Mbit/s '
         'pausedForCache=${_yn(pausedForCache)} coreIdle=${_yn(coreIdle)} '
         'playing=${_yn(t.playing)} buffering=${_yn(t.buffering)} '
         'h=${h ?? '?'} fps=${fps == null ? '?' : _f(fps)} '
