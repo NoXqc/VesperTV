@@ -247,6 +247,9 @@ ThemeData _tvTheme(CyberpunkPalette palette, bool refinedFinish) {
       ThemeData(
         colorScheme: scheme,
         useMaterial3: true,
+        // Titles on the left on every TV (Flutter centres them in Apple's
+        // style on Apple TV; owner's photos: Settings didn't look like Android).
+        appBarTheme: const AppBarTheme(centerTitle: false),
         // Stock Material widgets (ListTile, SwitchListTile, SegmentedButton,
         // plain InkWell) default to a barely-visible focus overlay — fine at
         // arm's length with a mouse, not from a couch with a D-pad. Reported

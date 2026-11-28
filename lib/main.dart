@@ -2212,6 +2212,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       useMaterial3: true,
       filledButtonTheme:
           tv ? FilledButtonThemeData(style: tvFilledButtonStyle(scheme)) : null,
+      // TVs: titles on the left (Apple TV centred them, iPhone style).
+      appBarTheme: tv ? const AppBarTheme(centerTitle: false) : null,
     );
   }
 

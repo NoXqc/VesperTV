@@ -476,6 +476,10 @@ channel behind, Ask before exiting as a double Menu (1055, off by default).
    Ultimate); the SDR ones play clean (TSN 4K 0, Sky F1 UHD 0-5 %). Suspect: getting 10-bit frames
    out of VideoToolbox as 8-bit `nv12` (`hwdec-image-format`, needed since 929: 10-bit textures
    don't map in OpenGL ES). 1057+ logs each 4K stream's formats to confirm.
+8. **(1059) Settings "zoomed in" next to the Homatics** (owner's photos, Playlist Manager): tvOS
+   reports a TV-safe area (60 / 80 pt; 30 / 40 in TvCanvas' 960x540) that Android TV doesn't, so
+   every SafeArea page was narrower (Content Overview wrapped under Login Details) and app bar
+   titles were centred (iOS style). `TvCanvas` gives no padding; TV themes `centerTitle: false`.
 
 ## Sideloading (no Mac, no TestFlight review)
 

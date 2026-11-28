@@ -47,11 +47,17 @@ class TvCanvas extends StatelessWidget {
       child: SizedBox.fromSize(
         size: size,
         child: MediaQuery(
+          // No TV-safe area: tvOS reports 60 / 80 pt (30 / 40 here) that
+          // Android TV doesn't, and every TV screen was laid out without it.
+          // Settings pages came out narrower than on the Homatics, a
+          // second column wrapped below (owner's photos, Playlist Manager,
+          // 2026-11-28: "tvOS is zoomed in"). A TV that overscans is set in
+          // tvOS (Zoom and Overscan) or on the TV, as on Android.
           data: mq.copyWith(
             size: size,
             devicePixelRatio: mq.devicePixelRatio * scale,
-            padding: mq.padding / scale,
-            viewPadding: mq.viewPadding / scale,
+            padding: EdgeInsets.zero,
+            viewPadding: EdgeInsets.zero,
             viewInsets: mq.viewInsets / scale,
             systemGestureInsets: mq.systemGestureInsets / scale,
           ),
