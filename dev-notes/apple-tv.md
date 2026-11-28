@@ -506,8 +506,14 @@ channel behind, Ask before exiting as a double Menu (1055, off by default).
 - Same log, **"buffer running to zero" in the first minute** (Sky Sports Football FHD, a provider
   stream, not Tuliprox): 16 s read-ahead on open, then 14.8 -> 12.7 -> 6.4 -> 0 s, then 10 s with
   0 KB arriving (`LiveFreeze: no picture for 10s ... 0 KB arrived`), then a burst and 17-20 s steady.
-  The source stopped sending; not changed in the app. Comparing the same channel on the Homatics
-  would separate the provider from the Apple TV's network.
+  Read from the owner's PC (blcktv.com -> CDN vm7.cdnbp.net): a chunk every ~4 s, 7-8 s gaps, and
+  the video received stayed 9-13 s ahead of the clock for 2 minutes. Owner: "We fixed that before
+  on android boxes": Live buffer > **Gradual** (Android `VideoPlayer.cushionTick`, 1.0.55: 96 %
+  speed while the last minute's lowest buffer is under 1.5 s, back at a whole minute above 3 s)
+  was hidden on mpv and played as Off. 1062: `MpvLiveCushion` (mpv `speed` 0.96, pitch kept; a
+  stall = empty, a pause not sampled, never with `audio-spdif`), started on every
+  `openDesktopStream`; offered in the Live buffer list everywhere (`liveBufferChoices`). The 10 s
+  player line has `in=… Mbit/s` (mpv `cache-speed`).
 
 ## Sideloading (no Mac, no TestFlight review)
 

@@ -14,6 +14,7 @@ import 'apple_tv_render_size.dart';
 import 'desktop_audio.dart';
 import 'recording_service.dart';
 import 'live_stream_format.dart';
+import 'mpv_live_cushion.dart';
 import 'vod_buffering.dart';
 
 /// mpv's forward cache (`demuxer-max-bytes`) for the full-screen and mini
@@ -407,7 +408,8 @@ Future<void> setDesktopSubtitle(Player player, SubtitleTrack? track) {
 /// Opens [channel] on [player] the way every Windows player does: the
 /// playlist's HLS stream format ([LiveStreamFormat]), and for live TV the
 /// Settings > Playback > Live buffer (mpv waits until that much is cached
-/// before it starts; Gradual has no mpv equivalent and plays as Off).
+/// before it starts; Gradual: [MpvLiveCushion], 96 % speed while the
+/// reserve is low, as on Android).
 Future<void> openDesktopStream(Player player, Channel channel,
     {Duration? start, bool play = true}) async {
   final native = player.platform as NativePlayer;
@@ -447,6 +449,8 @@ Future<void> openDesktopStream(Player player, Channel channel,
           httpHeaders:
               channel.httpHeaders.isEmpty ? null : channel.httpHeaders),
       play: play);
+  MpvLiveCushion.opened(player,
+      live: live, gradual: VodBuffering.liveBufferMs < 0, name: channel.name);
 }
 
 /// Settings > Playback > Software video (Windows; StorageService
