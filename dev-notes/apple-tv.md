@@ -373,7 +373,7 @@ Also logged for #20: `DisplayMatch: tvOS Match Content on/off ...` once per run.
 Not done on Apple TV (can't be): recording / downloads, DRM, multi-connection
 read-ahead, Tuliprox's busy-video header.
 
-### Box test of 1050 on the A1842 (2026-11-28) -> build 1051
+### Box test of 1050 on the A1842 (2026-11-28) -> build 1052
 
 Installed with atvloadly (spare Apple ID, PC on the TV's Wi-Fi); playlists came by
 Transfer from the owner's phone. Guide, live group styles, Update Content fine.
@@ -403,7 +403,21 @@ Transfer from the owner's phone. Guide, live group styles, Update Content fine.
    `_focusPlayingInGuide` / `_restoreLiveFocus` asked only PlaybackService (Android) for
    the playing channel; on media_kit it's the mini player's (`_playingLive`). Computers
    had the same. `GuideFocus: restore: nothing playing` when there really is none.
-4. **UI slow in Settings while a 1080p channel plays**: waiting for a log (`Frames:`).
+4. **UI slow in Settings only with a channel playing behind** (owner; LOG-B7D5U7: Settings over
+   Sky Sports F1 UHD drew 34 frames in 10 s at 29 ms, 5 ms without video): mpv kept drawing every
+   frame at the stream's size behind the page. `_pushOverLiveVideo` (Settings, Search, Sports
+   Trak) has the mini player drawn at 480x270 while covered (`AppleTvRenderSize.setCovered`;
+   `DesktopMiniPlayer.take` undoes it first), sound and stream unchanged.
+5. **+15 (any bar button) jumped focus sideways** (touch Siri Remote): a click on the pad
+   slides a little and the engine makes an arrow of it. `AppleTvRemote.clickSlide` (early key
+   handler, Apple TV only): arrows while OK is held and 250 ms after its release are dropped with
+   the rest of their press; arrows just before OK are only logged. `TouchSurface:` lines.
+6. Multiview (3 tiles, QC channels, LOG-9UG76P): every 16-28 s a tile's stream ended
+   ("Stream ends prematurely"), reconnected in ~2.5 s, and another tile froze 3 s (Pause/Play
+   fixed it): tiles taking the account's connections in turns (CLAUDE.md: one provider
+   connection per screen). Owner: better than the Homatics otherwise.
+7. LOG-TCJVLN: a leftover v3.17 diagnostic printed `BuildMovies at ...` on every Movies tab
+   build (twice a second during the catalog warm-up): removed.
 
 ## Sideloading (no Mac, no TestFlight review)
 

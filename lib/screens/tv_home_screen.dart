@@ -28,6 +28,7 @@ import '../services/perf_diagnostics.dart';
 import '../services/startup_quiet.dart';
 import '../services/app_exit.dart';
 import '../services/apple_tv_menu.dart';
+import '../services/apple_tv_render_size.dart';
 import '../services/desktop_live_recovery.dart';
 import '../widgets/desktop_quality_badges.dart';
 import '../widgets/desktop_reconnecting_badge.dart';
@@ -4314,7 +4315,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final hideVideo =
         !usesMediaKit && context.read<AppPreferences>().hideVideoOnSports;
     if (hideVideo) setState(() => _videoHiddenForSports = true);
+    // Apple TV: the guide's channel is drawn tiny while the page covers it
+    // (its drawing slowed Settings; AppleTvRenderSize.setCovered).
+    final mini = isAppleTv ? DesktopMiniPlayer.instance.player : null;
+    unawaited(AppleTvRenderSize.setCovered(mini, true));
     await Navigator.of(context).push(route);
+    unawaited(AppleTvRenderSize.setCovered(mini, false));
     if (mounted && hideVideo) setState(() => _videoHiddenForSports = false);
   }
 
@@ -7952,13 +7958,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   Widget _buildMoviesBrowse(PlaylistManager playlist) {
     if (_showFavorites) unawaited(playlist.ensureFavoriteCatalogLoaded());
-    // Temporary diagnostic — see PlaylistManager.ensureCategoryLoaded's
-    // matching comment. Pins down whether a ~10s gap seen between
-    // category-load batches is because this build method itself is only
-    // being re-entered every ~10s (a rebuild-triggering problem upstream
-    // of ensureCategoriesLoaded), or because it's called constantly but
-    // something inside the loading path is silently stalling.
-    debugPrint('BuildMovies at ${DateTime.now().toIso8601String()}');
     // !isHidden matters here, not just in the groups quick-jump column —
     // without it, a category filtered out via the content filter or Group
     // Management still showed up in the actual catalog, just missing from

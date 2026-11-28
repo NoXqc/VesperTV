@@ -7,6 +7,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../models/channel.dart';
 import 'apple_tv_comeback.dart';
 import 'apple_tv_display.dart';
+import 'apple_tv_render_size.dart';
 import 'desktop_catchup.dart';
 import 'epg_service.dart';
 import 'playlist_manager.dart';
@@ -230,6 +231,9 @@ class DesktopMiniPlayer {
     final player = _player;
     final controller = _controller;
     if (player == null || controller == null) return null;
+    // Taken full screen while a page covered it (Search's pick): its
+    // picture goes back to full size first.
+    unawaited(AppleTvRenderSize.setCovered(player, false));
     _completedSub?.cancel();
     _completedSub = null;
     _handover?.dispose();

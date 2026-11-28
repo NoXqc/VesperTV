@@ -108,6 +108,20 @@ void main() {
     expect(calls, hasLength(4), reason: 'nothing on');
   });
 
+  test('while a page covers the picture nothing is measured or changed',
+      () async {
+    mpv.stream(3840, 2160, 59.94);
+    await guard.tick();
+    guard.covered = true;
+    await windows(4, 250);
+    expect(calls, isEmpty);
+    guard.covered = false;
+    await windows(1, 250); // starts a fresh window
+    expect(calls, isEmpty);
+    await windows(2, 250);
+    expect(calls, ['+hdr']);
+  });
+
   test('never for small or non-16:9 pictures', () async {
     mpv.stream(1920, 1080, 59.94);
     await guard.tick();

@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/constants.dart';
+import '../utils/desktop_platform.dart' show isAppleTv;
 
 /// One mpv property of a player, as text ('' = none).
 typedef RenderPropertyRead = Future<String> Function(String name);
@@ -67,6 +68,7 @@ class RenderSizeGuard {
   static const minHeight = 1440;
 
   int _level = 0;
+  bool _covered = false;
   String? _path;
   int? _w;
   int? _h;
@@ -77,6 +79,15 @@ class RenderSizeGuard {
 
   /// How many [steps] are on now.
   int get level => _level;
+
+  /// A page covers the picture (drawn tiny meanwhile): no measuring, and
+  /// the next window starts afresh.
+  set covered(bool value) {
+    _covered = value;
+    _drops = null;
+    _bad = 0;
+    _good = 0;
+  }
 
   Future<double?> _num(String name) async {
     try {
@@ -113,6 +124,7 @@ class RenderSizeGuard {
 
   /// One [window]: called by the timer.
   Future<void> tick() async {
+    if (_covered) return;
     final w = (await _num('video-params/w'))?.round();
     final h = (await _num('video-params/h'))?.round();
     final drops = await _num('frame-drop-count');
@@ -132,7 +144,8 @@ class RenderSizeGuard {
     final newStream = path != _path ||
         w != _w ||
         h != _h ||
-        (_drops != null && drops < _drops!);
+        (_drops != null && drops < _drops!) ||
+        _path == null;
     if (newStream) {
       _path = path;
       _w = w;
@@ -144,8 +157,9 @@ class RenderSizeGuard {
       await _onStream(w, h, fps);
       return;
     }
-    final before = _drops!;
+    final before = _drops;
     _drops = drops;
+    if (before == null) return;
     if (fps == null || fps <= 0) return;
     final due = fps * window.inMilliseconds / 1000;
     final share = due <= 0 ? 0.0 : ((drops - before) / due).clamp(0.0, 1.0);
@@ -220,6 +234,40 @@ const appleTvFastDrawing = {
 class AppleTvRenderSize {
   AppleTvRenderSize._();
 
+  static final _guards = Expando<RenderSizeGuard>('renderSize');
+  static final _sizers = Expando<VideoController>('renderSizeController');
+
+  /// The small size a covered picture is drawn at.
+  static const coveredWidth = 480;
+  static const coveredHeight = 270;
+
+  /// Apple TV: a page (Settings, Search, Sports Trak) opens over the
+  /// guide's playing channel, which keeps playing with its sound. mpv kept
+  /// drawing every frame at the stream's size behind the page, and the
+  /// page's own frames waited for the graphics chip: Settings over Sky
+  /// Sports F1 UHD drew 34 frames in 10 s at 29 ms each (LOG-B7D5U7; owner:
+  /// "slow setting UI ... only when the player was playing in the
+  /// background"). Covered, it's drawn at [coveredWidth]x[coveredHeight];
+  /// back on screen, at the size its steps had.
+  static Future<void> setCovered(Player? player, bool covered) async {
+    if (player == null || !isAppleTv) return;
+    final guard = _guards[player];
+    final controller = _sizers[player];
+    if (guard == null || controller == null) return;
+    guard.covered = covered;
+    try {
+      if (covered) {
+        await controller.setSize(width: coveredWidth, height: coveredHeight);
+      } else if (guard.level >= 2) {
+        await controller.setSize(width: 1920, height: 1080);
+      } else {
+        await controller.setSize();
+      }
+      debugPrint('RenderSize: "${guard.label}" '
+          '${covered ? 'covered by a page: drawn at ${coveredWidth}x$coveredHeight' : 'on screen again: drawn at ${guard.level >= 2 ? '1920x1080' : 'its own size'}'}');
+    } catch (_) {}
+  }
+
   static int _knownLevel = 0;
   static double _knownFps = 0;
   static bool _loaded = false;
@@ -287,6 +335,8 @@ class AppleTvRenderSize {
       remember: _remember,
       label: tag,
     );
+    _guards[player] = guard;
+    _sizers[player] = controller;
     unawaited(_load());
     Timer.periodic(RenderSizeGuard.window, (timer) async {
       if (native.disposed) {
