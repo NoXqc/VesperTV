@@ -26,6 +26,20 @@ class AppleTvMenu {
   static const _channel = MethodChannel('vespertv/tvos');
   static bool _atRoot = false;
 
+  /// Once, at startup: the native side reports each Menu press it hands to
+  /// the system (Flutter never sees those), for Send log.
+  static void listen() {
+    if (!isAppleTv) return;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'menuToSystem') {
+        debugPrint(
+            'AppleTvMenu: a Menu press went to tvOS (${call.arguments}), '
+            'not to the app');
+      }
+      return null;
+    });
+  }
+
   static void setAtRoot(bool atRoot) {
     if (!isAppleTv || atRoot == _atRoot) return;
     _atRoot = atRoot;

@@ -260,11 +260,13 @@ enum VesperDisplay {
 enum VesperMenu {
   static var exits = false
   static var armedUntil: Date?
+  static var channel: FlutterMethodChannel?
 
   static func register(_ registry: FlutterPluginRegistry) {
     guard let registrar = registry.registrar(forPlugin: "VesperMenu") else { return }
     let channel = FlutterMethodChannel(
       name: "vespertv/tvos", binaryMessenger: registrar.messenger())
+    VesperMenu.channel = channel
     channel.setMethodCallHandler { call, result in
       switch call.method {
       case "setMenuExits":
@@ -297,12 +299,22 @@ enum VesperMenu {
       }
       return false
     }
-    if exits { return true }
+    if exits {
+      tell("top screen")
+      return true
+    }
     if let until = armedUntil, Date() < until {
       armedUntil = nil
+      tell("armed")
       return true
     }
     return false
+  }
+
+  /// Send log: a Menu press Flutter never sees (owner, build 1050: a page
+  /// that Menu couldn't close; if that's a stale "top screen", this says so).
+  private static func tell(_ why: String) {
+    channel?.invokeMethod("menuToSystem", arguments: why)
   }
 
   /// The app's Flutter view controller (set when it loads).

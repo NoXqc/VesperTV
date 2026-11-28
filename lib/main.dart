@@ -204,6 +204,7 @@ Future<void> _main() async {
     final prefs = await SharedPreferences.getInstance();
     // Apple TV: the Siri Remote's touch surface (a no-op elsewhere).
     AppleTvRemote.apply(prefs.getString(AppConstants.keyAppleTvTouch));
+    AppleTvMenu.listen();
     await L10n.apply(prefs.getString(AppConstants.keyLanguage) ?? 'auto');
     await SplashGreeting.pickNext(prefs);
   } catch (_) {
