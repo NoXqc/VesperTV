@@ -68,6 +68,33 @@ void main() {
     expect(appleTvPlaneDrawing['video-scale-x'], '1');
   });
 
+  test(
+      'back to the texture: nv12 first, then the output while wid still names '
+      'the plane, never wid / gpu-api / gpu-context / hwdec (1066: "WinID '
+      'missing", video off after every Back, LOG-7DNXMK)', () {
+    final before = {
+      for (final k in appleTvPlaneDrawing.keys) k: 'old-$k',
+      'hwdec-image-format': 'nv12',
+      'scale': 'bilinear',
+      'wid': '-1',
+      'vo': 'libmpv',
+      'deband': '',
+    };
+    final steps = planeDetachSteps(before);
+    final keys = [for (final (k, _) in steps) k];
+    expect(keys.take(2), ['hwdec-image-format', 'vo']);
+    expect(steps.first.$2, 'nv12');
+    expect(steps[1].$2, 'libmpv');
+    for (final k in ['wid', 'gpu-api', 'gpu-context', 'hwdec']) {
+      expect(keys, isNot(contains(k)), reason: k);
+    }
+    expect(keys, contains('scale'));
+    expect(keys, isNot(contains('deband')), reason: 'empty = unknown');
+    expect(keys.where((k) => k == 'vo'), hasLength(1));
+    // Nothing known: the texture's output all the same.
+    expect(planeDetachSteps({}), [('vo', 'libmpv')]);
+  });
+
   test("the TV's dynamic range follows mpv's transfer function", () {
     expect(dynamicRangeOf('pq'), 'pq');
     expect(dynamicRangeOf(' PQ\n'), 'pq');

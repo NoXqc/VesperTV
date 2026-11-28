@@ -42,9 +42,40 @@ const appleTvPlaneDrawing = <String, String>{
   'panscan': '0',
   'video-scale-x': '1',
   'video-scale-y': '1',
+  // VideoToolbox straight away (with the Vulkan output, `auto` first asked
+  // ffmpeg's Vulkan decoder: "Device does not support the
+  // VK_KHR_video_decode_queue extension!" on every stream), copy-back only
+  // if the direct path fails.
+  'hwdec': 'videotoolbox,videotoolbox-copy',
   'gpu-api': 'vulkan',
   'gpu-context': 'moltenvk',
 };
+
+/// What the plane's switch back never gives back: the texture's output
+/// doesn't use them, and changing them while the plane's output still runs
+/// rebuilds it with no window. 1066 restored `wid` first: "WinID missing",
+/// the output failed and mpv turned the video off on every Back to the
+/// guide (LOG-7DNXMK: black preview, sound on, black full screen again).
+const _keptOnDetach = {'vo', 'wid', 'gpu-api', 'gpu-context', 'hwdec'};
+
+/// The plane's switch back to the texture, in order, from mpv's values
+/// before the plane ([before]): (1) the decoder format the texture needs
+/// (nv12; the output switch makes a new decoder with it), (2) the texture's
+/// output while `wid` still names the plane, (3) the rest of its drawing
+/// (fast drawing, sizes), never [_keptOnDetach].
+List<(String, String)> planeDetachSteps(Map<String, String> before) {
+  final format = before['hwdec-image-format'] ?? '';
+  final vo = before['vo'] ?? '';
+  return [
+    if (format.isNotEmpty) ('hwdec-image-format', format),
+    ('vo', vo.isEmpty ? 'libmpv' : vo),
+    for (final e in before.entries)
+      if (!_keptOnDetach.contains(e.key) &&
+          e.key != 'hwdec-image-format' &&
+          e.value.isNotEmpty)
+        (e.key, e.value),
+  ];
+}
 
 /// A picture mode ([VideoFit]) as mpv's own sizing on the plane: mpv fits the
 /// picture to the screen (keepaspect), `video-scale-x` / `-y` then make it
@@ -114,6 +145,8 @@ class AppleTvVideoPlane {
 
   static Player? _attached;
   static final Map<String, String> _before = {};
+  static String _vidBefore = '';
+  static Timer? _watch;
   static Map<String, String> _fitApplied = const {};
   static bool _off = false;
   static bool _checked = false;
@@ -218,13 +251,15 @@ class AppleTvVideoPlane {
     for (final k in [...appleTvPlaneDrawing.keys, 'wid', 'vo']) {
       _before[k] = await _get(native, k);
     }
-    final vid = await _get(native, 'vid');
+    _vidBefore = await _get(native, 'vid');
     final started = DateTime.now();
     await _flagStarting(true);
     final step = AppLog.step('VideoPlane: mpv starting on the plane ($why)');
     _attached = player;
     _fitApplied = const {};
     for (final e in appleTvPlaneDrawing.entries) {
+      // Software video (hwdec no) stays as it is.
+      if (e.key == 'hwdec' && _before['hwdec'] == 'no') continue;
       await _set(native, e.key, e.value);
     }
     await _set(native, 'wid', '$layer');
@@ -247,13 +282,14 @@ class AppleTvVideoPlane {
       if (!identical(_attached, player)) return false;
       debugPrint('VideoPlane: no picture on the plane after $took ms '
           '(${await _describe(native)}): back to the texture');
-      await _detach(player, 'no picture on the plane', videoBack: vid);
+      await _detach(player, 'no picture on the plane');
       await _flagStarting(false);
       return false;
     }
     showing.value = player;
     debugPrint('VideoPlane: on for $why after $took ms '
         '(${shown?['info'] ?? ''}; ${await _describe(native)})');
+    _startWatch(player, native);
     // MoltenVK's own failures come with the first frames: the flag stays a
     // few seconds more.
     Timer(const Duration(seconds: 8), () {
@@ -285,32 +321,88 @@ class AppleTvVideoPlane {
   static Future<void> detach(Player player, {required String why}) =>
       _serial(() => _detach(player, why));
 
-  static Future<void> _detach(Player player, String why,
-      {String? videoBack}) async {
+  static Future<void> _detach(Player player, String why) async {
     if (!identical(_attached, player)) return;
     _attached = null;
+    _watch?.cancel();
+    _watch = null;
     if (identical(showing.value, player)) showing.value = null;
     final native = player.platform;
+    var result = '';
     if (native is NativePlayer && !native.disposed) {
-      // The texture's own settings first (nv12, fast drawing): the output
-      // made next decodes with them.
-      for (final e in _before.entries) {
-        if (e.key == 'vo' || e.value.isEmpty) continue;
-        await _set(native, e.key, e.value);
+      for (final (key, value) in planeDetachSteps(_before)) {
+        await _set(native, key, value);
       }
-      final vo = _before['vo'];
-      await _set(native, 'vo', vo == null || vo.isEmpty ? 'libmpv' : vo);
-      // A failed output turns mpv's video off.
-      if (videoBack != null && await _get(native, 'vid') == 'no') {
-        await _set(native, 'vid',
-            videoBack.isEmpty || videoBack == 'no' ? 'auto' : videoBack);
+      // An output that failed to start turned mpv's video off.
+      if (await _get(native, 'vid') == 'no' && _vidBefore != 'no') {
+        await _set(native, 'vid', _vidBefore.isEmpty ? 'auto' : _vidBefore);
+        result = ', video turned on again';
       }
+      result = ' -> ${await _get(native, 'current-vo')}$result';
       await AppleTvRenderSize.capForPlane(player, false);
     }
     _before.clear();
     _fitApplied = const {};
     await _hide();
-    debugPrint('VideoPlane: off ($why)');
+    debugPrint('VideoPlane: off ($why)$result');
+  }
+
+  /// Every 10 s on the plane, for Send log: frames mpv presented late and
+  /// dropped, and the graphics chip's time per frame (`vo-passes`, summed
+  /// over the frame's passes; the first line names the costliest). Tells a
+  /// chip too slow for the drawing from frame timing (1066, LOG-7DNXMK: TVA
+  /// Sports 1080p60 dropped 3-12 of 600 frames per 10 s).
+  static void _startWatch(Player player, NativePlayer native) {
+    _watch?.cancel();
+    double? lastLate;
+    double? lastDrops;
+    var first = true;
+    _watch = Timer.periodic(const Duration(seconds: 10), (t) async {
+      if (!identical(_attached, player) || native.disposed) {
+        t.cancel();
+        return;
+      }
+      final late =
+          double.tryParse(await _get(native, 'vo-delayed-frame-count'));
+      final drops = double.tryParse(await _get(native, 'frame-drop-count'));
+      final count =
+          int.tryParse(await _get(native, 'vo-passes/fresh/count')) ?? 0;
+      var avg = 0.0;
+      var peak = 0.0;
+      final passes = <({String desc, double avg})>[];
+      for (var i = 0; i < count && i < 32; i++) {
+        final a =
+            double.tryParse(await _get(native, 'vo-passes/fresh/$i/avg')) ?? 0;
+        final p =
+            double.tryParse(await _get(native, 'vo-passes/fresh/$i/peak')) ?? 0;
+        avg += a;
+        peak += p;
+        if (first) {
+          passes.add((
+            desc: await _get(native, 'vo-passes/fresh/$i/desc'),
+            avg: a,
+          ));
+        }
+      }
+      String delta(double? now, double? was) => now == null
+          ? '?'
+          : was == null || now < was
+              ? '${now.round()}'
+              : '+${(now - was).round()}';
+      String ms(double ns) => (ns / 1e6).toStringAsFixed(1);
+      var top = '';
+      if (first && passes.isNotEmpty) {
+        passes.sort((a, b) => b.avg.compareTo(a.avg));
+        top =
+            ': ${passes.take(4).map((p) => '${p.desc} ${ms(p.avg)}').join(', ')}';
+      }
+      debugPrint('VideoPlane: 10 s: late ${delta(late, lastLate)}, dropped '
+          '${delta(drops, lastDrops)}, GPU per frame ${ms(avg)} ms '
+          '(peak ${ms(peak)}, $count passes)$top');
+      lastLate = late;
+      lastDrops = drops;
+      first = false;
+    });
   }
 
   /// The player closes (disposeDesktopPlayer): mpv lets go of the plane
@@ -318,6 +410,8 @@ class AppleTvVideoPlane {
   static Future<void> playerClosing(Player player) => _serial(() async {
         if (!identical(_attached, player)) return;
         _attached = null;
+        _watch?.cancel();
+        _watch = null;
         if (identical(showing.value, player)) showing.value = null;
         final native = player.platform;
         if (native is NativePlayer && !native.disposed) {
@@ -405,6 +499,9 @@ class AppleTvVideoPlane {
   @visibleForTesting
   static void debugReset() {
     _attached = null;
+    _watch?.cancel();
+    _watch = null;
+    _vidBefore = '';
     showing.value = null;
     _before.clear();
     _fitApplied = const {};

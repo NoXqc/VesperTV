@@ -611,6 +611,27 @@ mode scales; picture off / back around the TV's switch; off and why), `DisplayMa
 Not done: the guide preview, Home / Sports Trak mini players and Multiview stay on the texture; a page
 over full screen doesn't stop mpv drawing behind it.
 
+**Box test of 1066 (LOG-7DNXMK, plus the live log over Wi-Fi, see "Live log and remote buttons over
+Wi-Fi" below).** The plane works on the A1842: `current-vo gpu-next, hwdec videotoolbox, hw-pixelformat
+p010, gamma pq`, drawable 3840x2160. ESPN 4K (HEVC 10-bit HDR10, 59.94) 598-600 of 600 frames per 10 s,
+1-5 dropped (texture path: 3-9 %, rising to 100+); Sky Sports F1 UHD (50 fps) 0; TVA Sports (1080p59.94
+SDR) 3-12 per 10 s. With Match frame rate on: `asked 59.940 pq`, the TV switched in 2.9 s, then the plane.
+Owner: "Plays really well". Bugs:
+- **Every Back to the guide turned the video off** (black preview, sound on; full screen black again
+  until a reload): `_detach` gave back `wid` (and gpu-api / gpu-context) while `vo` was still gpu-next,
+  so mpv rebuilt the plane's output with no window: `vo/gpu-next/vulkan: WinID missing`, `Error
+  opening/initializing the selected video_out`, the video track deselected, and the later `vo=libmpv`
+  had no output to rebuild. 1067: `planeDetachSteps` = nv12, then `vo`, then the rest, never `wid` /
+  `gpu-api` / `gpu-context` / `hwdec`; a video track left off by a failed switch is turned on again.
+- The second open of TVA after that failure decoded with `videotoolbox-copy`; `hwdec` on the plane is
+  now `videotoolbox,videotoolbox-copy` (with the Vulkan output `auto` first tried ffmpeg's Vulkan
+  decoder: `VK_KHR_video_decode_queue` error on every stream).
+- Each switch to the plane holds the UI ~1 s (`MainStall: max=967ms`): mpv builds the Vulkan output
+  inside the synchronous `setProperty('vo')` on the UI thread. Not fixed yet.
+- 1067 logs `VideoPlane: 10 s: late +N, dropped +N, GPU per frame X ms (peak, passes): costliest passes`
+  (`vo-delayed-frame-count`, `vo-passes/fresh/N/avg`) to tell a slow chip from frame timing for the
+  1080p60 drops.
+
 ## Sideloading (no Mac, no TestFlight review)
 
 Every `tvos-build.yml` run (TestFlight or not) uploads the artifact
@@ -633,6 +654,16 @@ tool's profile decides the entitlements); the player, remote, guide and
 settings are the real thing. Sideloadly lists Apple TV too but says its
 pairing is Mac-only. Download the artifact: run page > Artifacts, or
 `gh run download <run> -n VesperTV-tvOS-ipa`.
+
+## Live log and remote buttons over Wi-Fi (no ADB on tvOS)
+
+Set up 2026-11-28 on the PC (`C:\Users\aarse\atv-tools\.venv`, not in the repo): pymobiledevice3
+(`remote pair` with the Apple TV on Settings > Remotes and Devices > Remote App and Devices, PIN on
+the TV; `remote start-tunnel -t wifi --script-mode` as administrator prints `HOST PORT`; `syslog live
+--rsd HOST PORT -ei "runner|vespertv|flutter"` shows every `debugPrint` as `Runner{Flutter}[pid]
+... flutter: ...` live) and pyatv (`atvremote --id <id> --protocol companion pair`, PIN on the TV;
+`atvremote --id <id> up|down|left|right|select|menu|home|play_pause`). pyatv 0.18 needs `srptools<2`
+(2.0: "SRPClientSession.__init__() takes 2 positional arguments"). Send log still works as before.
 
 ## Test box
 
