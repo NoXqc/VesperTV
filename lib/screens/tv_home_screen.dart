@@ -3802,11 +3802,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   bool _gridFocusHasPrimary() =>
       _timelineGuideKey.currentState?.hasRowFocus ?? false;
 
+  /// The live channel playing. Apple TV / iPhone / iPad / computers: the
+  /// mini player's, where the full-screen player hands it on Back
+  /// (PlaybackService plays nothing there). Apple TV build 1050 (owner):
+  /// Back from full screen always landed on the tabs column with every
+  /// column open, because only PlaybackService was asked.
+  Channel? _playingLive(PlaybackService playback) =>
+      playback.liveChannel ??
+      (usesMediaKitTarget ? DesktopMiniPlayer.instance.channel.value : null);
+
   void _focusPlayingInGuide([int tries = 3]) {
     if (!mounted) return;
     final playback = context.read<PlaybackService>();
-    final channel = playback.liveChannel;
+    final channel = _playingLive(playback);
     if (channel == null) {
+      debugPrint('GuideFocus: restore: nothing playing, tabs column');
       _col0Scope.requestFocus();
       return;
     }
@@ -3857,7 +3867,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   Future<void> _restoreLiveFocus() async {
     final playback = context.read<PlaybackService>();
-    final channel = playback.liveChannel;
+    final channel = _playingLive(playback);
     // Every early return below used to just do nothing — fine in theory
     // (there's nothing *specific* to scroll/focus), but it left Flutter's
     // own implicit pop-focus-restoration to fend for itself with no

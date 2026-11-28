@@ -917,7 +917,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
       // real safety net is _completedSubscription below, which reacts at
       // the app level instead of depending on mpv's own reconnect logic.
       configureDesktopStreamPlayer(_player, 'player');
-      _videoController = desktopVideoController(_player);
+      _videoController = desktopVideoController(_player, tag: 'full screen');
       // The volume / mute set last time (a handed-over mini player
       // session already has it).
       final storage = context.read<StorageService>();

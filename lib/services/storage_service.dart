@@ -2053,6 +2053,8 @@ class StorageService {
     AppConstants.keyReadAhead,
     // The room for the copy differs from one device to the next.
     AppConstants.keyLiveRewindMinutes,
+    // What this box's graphics can draw.
+    AppConstants.keyAppleTvRender1080,
   ];
 
   static bool _transferable(String key) =>

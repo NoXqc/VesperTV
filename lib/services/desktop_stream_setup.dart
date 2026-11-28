@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../models/channel.dart';
 import '../models/stream_drm.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
+import 'apple_tv_render_size.dart';
 import 'desktop_audio.dart';
 import 'recording_service.dart';
 import 'live_stream_format.dart';
@@ -207,6 +208,9 @@ void configureDesktopStreamPlayer(Player player, String tag) {
   // Data pool showed it decoding (Apple TV tester, 2026-11-20). 8-bit
   // frames map; mpv still knows the stream is HDR10 and tone-maps it.
   if (Platform.isIOS) native.setProperty('hwdec-image-format', 'nv12');
+  // Apple TV: mpv's `fast` drawing from the start ([appleTvFastDrawing];
+  // 4K at 60 fps dropped 85 % of its frames with the default, LOG-B7D5U7).
+  if (isAppleTv) unawaited(_appleTvFastDrawing(native));
   native.setProperty(
       'demuxer-lavf-o', desktopLavfOptions(apple: Platform.isIOS));
   // mpv's network-timeout (media_kit sets 5 s) becomes ffmpeg's tcp
@@ -233,19 +237,61 @@ void configureDesktopStreamPlayer(Player player, String tag) {
   // track before the list naming its codec arrives (the selection alone
   // then reads as an unknown codec), and an Apple TV viewer had captions
   // on (Discord, 2026-11-20).
-  void captionsOff() {
-    if (desktopCaptionsWanted[player] == true) return;
+  //
+  // Apple TV, build 1050 (owner's photo, ESPN 4K): a row of "H@H@H@" over
+  // the picture with nobody picking captions. When mpv picks a track by
+  // itself media_kit can report it as `auto` (no codec), so the check above
+  // never matched: mpv is asked which track it really shows, and on Apple
+  // TV / iPhone every track list and choice goes to Send log (`Captions:`).
+  final logTracks = isAppleTv || Platform.isIOS;
+  String? lastTracks;
+  String? lastChoice;
+  Future<void> captionsOff() async {
+    if (logTracks) {
+      final list = [
+        for (final t in player.state.tracks.subtitle)
+          if (t.id != 'auto' && t.id != 'no')
+            '${t.id}:${t.codec ?? '?'}'
+                '${t.title == null ? '' : ' "${t.title}"'}'
+                '${t.language == null ? '' : ' ${t.language}'}'
+      ].join(', ');
+      if (list != lastTracks) {
+        lastTracks = list;
+        debugPrint('Captions[$tag]: tracks [${list.isEmpty ? 'none' : list}]');
+      }
+    }
     final current = player.state.track.subtitle;
+    if (logTracks && current.id != lastChoice) {
+      lastChoice = current.id;
+      debugPrint('Captions[$tag]: showing ${current.id}'
+          '${current.codec == null ? '' : ' (${current.codec})'}'
+          '${desktopCaptionsWanted[player] == true ? ', picked by the viewer' : ''}');
+    }
+    if (desktopCaptionsWanted[player] == true) return;
     if (current.id == 'no') return;
     final listed =
         player.state.tracks.subtitle.where((t) => t.id == current.id);
-    if (isClosedCaptionTrack(current) || listed.any(isClosedCaptionTrack)) {
-      unawaited(player.setSubtitleTrack(SubtitleTrack.no()));
+    var captions =
+        isClosedCaptionTrack(current) || listed.any(isClosedCaptionTrack);
+    var codec = current.codec;
+    if (!captions && (current.codec == null || current.id == 'auto')) {
+      try {
+        codec = (await native.getProperty('current-tracks/sub/codec')).trim();
+      } catch (_) {
+        codec = null;
+      }
+      captions = isClosedCaptionCodec(codec);
     }
+    if (!captions) return;
+    if (logTracks) {
+      debugPrint('Captions[$tag]: turned off ${current.id} (${codec ?? '?'}): '
+          'not picked by the viewer');
+    }
+    unawaited(player.setSubtitleTrack(SubtitleTrack.no()));
   }
 
-  player.stream.track.listen((_) => captionsOff());
-  player.stream.tracks.listen((_) => captionsOff());
+  player.stream.track.listen((_) => unawaited(captionsOff()));
+  player.stream.tracks.listen((_) => unawaited(captionsOff()));
   player.stream.error.listen((e) => debugPrint('DesktopPlayer[$tag]: $e'));
   String? lastWarning;
   var lastWarningAt = DateTime(0);
@@ -317,13 +363,40 @@ bool isHlsTroubleLog(String prefix, String text) {
       t.contains('eof');
 }
 
+bool _drawingLogged = false;
+
+Future<void> _appleTvFastDrawing(NativePlayer native) async {
+  final before = <String>[];
+  if (!_drawingLogged) {
+    for (final k in ['mpv-version', ...appleTvFastDrawing.keys]) {
+      try {
+        before.add('$k=${(await native.getProperty(k)).trim()}');
+      } catch (_) {}
+    }
+  }
+  for (final e in appleTvFastDrawing.entries) {
+    try {
+      await native.setProperty(e.key, e.value);
+    } catch (_) {}
+  }
+  if (_drawingLogged) return;
+  _drawingLogged = true;
+  debugPrint("RenderSize: Apple TV players draw with mpv's fast settings "
+      '(was ${before.join(' ')})');
+}
+
 /// The viewer picked the closed captions track on this player (set by the
 /// Subtitles menu and Vesper's subtitle command).
 final desktopCaptionsWanted = Expando<bool>('desktopCaptionsWanted');
 
 /// mpv's closed captions track ([configureDesktopStreamPlayer]).
-bool isClosedCaptionTrack(SubtitleTrack? t) =>
-    t?.codec?.toLowerCase() == 'eia_608';
+bool isClosedCaptionTrack(SubtitleTrack? t) => isClosedCaptionCodec(t?.codec);
+
+/// mpv / ffmpeg's names for broadcast captions (EIA-608 / CEA-708).
+bool isClosedCaptionCodec(String? codec) {
+  final c = codec?.toLowerCase() ?? '';
+  return c.contains('608') || c.contains('708') || c == 'cc_dec';
+}
 
 /// Shows [track] (null = off) and remembers whether captions were wanted.
 Future<void> setDesktopSubtitle(Player player, SubtitleTrack? track) {
@@ -401,7 +474,12 @@ String? get desktopSoftwareHwdec =>
 /// Every computer player's [VideoController] (full screen, mini player,
 /// Multiview, trailers). media_kit_video sets `hwdec` itself when the
 /// controller is created, so the software choice goes in here too.
-VideoController desktopVideoController(Player player) => VideoController(player,
-    configuration: VideoControllerConfiguration(
-        enableHardwareAcceleration: !desktopSoftwareVideo,
-        hwdec: desktopSoftwareHwdec));
+VideoController desktopVideoController(Player player, {String tag = 'player'}) {
+  final controller = VideoController(player,
+      configuration: VideoControllerConfiguration(
+          enableHardwareAcceleration: !desktopSoftwareVideo,
+          hwdec: desktopSoftwareHwdec));
+  // Apple TV / iPhone: a 4K picture the box can't draw in time goes to 1080p.
+  AppleTvRenderSize.attach(player, controller, tag);
+  return controller;
+}

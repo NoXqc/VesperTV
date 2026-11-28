@@ -405,7 +405,7 @@ class TrailerVideoState extends State<TrailerVideo> {
     try {
       if (usesMediaKitTarget) {
         final player = _windows = newDesktopPlayer();
-        _windowsVideo = desktopVideoController(player);
+        _windowsVideo = desktopVideoController(player, tag: 'trailer');
         _completed = player.stream.completed.listen((done) {
           if (done && _closed == null) widget.onFinished();
         });

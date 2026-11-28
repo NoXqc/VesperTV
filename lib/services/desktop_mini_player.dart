@@ -112,7 +112,7 @@ class DesktopMiniPlayer {
       // comment.
       configureDesktopStreamPlayer(created, 'mini');
       _player = created;
-      _controller = desktopVideoController(created);
+      _controller = desktopVideoController(created, tag: 'mini player');
     }
     return _player!;
   }

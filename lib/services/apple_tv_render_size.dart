@@ -1,0 +1,303 @@
+// Copyright (C) 2026 VesperTV contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../utils/constants.dart';
+
+/// One mpv property of a player, as text ('' = none).
+typedef RenderPropertyRead = Future<String> Function(String name);
+
+/// One way to make mpv's drawing cheaper, and how to take it back.
+class RenderStep {
+  const RenderStep(this.name, this.apply, this.undo);
+  final String name;
+  final Future<void> Function() apply;
+  final Future<void> Function() undo;
+}
+
+/// Apple TV / iPhone (libmpv through media_kit): a 4K stream the box can't
+/// draw in time gets cheaper drawing, one [steps] at a time.
+///
+/// The owner's borrowed Apple TV 4K 1st gen (A1842), build 1050, LOG-B7D5U7:
+/// ESPN 2 4K (3840x2160, 59.94 fps, HEVC HDR10) dropped 454-543 of ~600
+/// frames every 10 s (`frame-drop-count`; the decoder dropped none, the
+/// app's own frames took 1-3 ms), and its picture fell behind the sound;
+/// Sky Sports F1 UHD (same size, codec and HDR at 50 fps) dropped 3-5 %.
+/// mpv draws every 10-bit HDR frame as an SDR picture the size of the video
+/// output for Flutter's texture: just under 20 ms a frame on that box, too
+/// slow at 60 fps. The owner wants 4K at 60 fps kept where possible, so the
+/// cheap steps come before a smaller picture: Apple TV players already start
+/// with mpv's `fast` drawing (`appleTvFastDrawing`), then cheaper HDR
+/// tone-mapping, and only then 1920x1080 (`VideoController.setSize`).
+///
+/// A 16:9 stream of 1440 lines or more that drops [dropShare] of its frames
+/// for [windowsInARow] windows of [window] gets the next step. The steps
+/// that made it stop are remembered on the device with the frame rate
+/// ([AppConstants.keyAppleTvRender1080], `level@fps`) so later 4K streams at
+/// that rate start with them. Send log: `RenderSize:`.
+class RenderSizeGuard {
+  RenderSizeGuard({
+    required this.read,
+    required this.steps,
+    required this.remembered,
+    required this.remember,
+    this.label = 'player',
+    void Function(String line)? log,
+  }) : _log = log ?? ((line) => debugPrint(line));
+
+  final RenderPropertyRead read;
+  final List<RenderStep> steps;
+
+  /// The steps (count) this device needed at that frame rate, or 0.
+  final int Function(double fps) remembered;
+  final Future<void> Function(double fps, int level) remember;
+  final String label;
+  final void Function(String line) _log;
+
+  static const window = Duration(seconds: 5);
+  static const dropShare = 0.20;
+  static const windowsInARow = 2;
+  static const minHeight = 1440;
+
+  int _level = 0;
+  String? _path;
+  int? _w;
+  int? _h;
+  double? _drops;
+  int _bad = 0;
+  int _good = 0;
+  bool _reportAfter = false;
+
+  /// How many [steps] are on now.
+  int get level => _level;
+
+  Future<double?> _num(String name) async {
+    try {
+      return double.tryParse((await read(name)).trim());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _big(int w, int h) {
+    if (h < minHeight) return false;
+    final ratio = w / h;
+    // 16:9 only: a fixed 1920x1080 output would letterbox other shapes.
+    return ratio > 1.7 && ratio < 1.85;
+  }
+
+  static String _pct(double share) => '${(share * 100).round()}%';
+  static String _fps(double fps) => fps.toStringAsFixed(1);
+
+  String get _now => _level == 0
+      ? 'the usual drawing'
+      : steps.take(_level).map((s) => s.name).join(' + ');
+
+  Future<void> _setLevel(int level) async {
+    while (_level < level) {
+      await steps[_level].apply();
+      _level++;
+    }
+    while (_level > level) {
+      _level--;
+      await steps[_level].undo();
+    }
+  }
+
+  /// One [window]: called by the timer.
+  Future<void> tick() async {
+    final w = (await _num('video-params/w'))?.round();
+    final h = (await _num('video-params/h'))?.round();
+    final drops = await _num('frame-drop-count');
+    String path;
+    try {
+      path = (await read('path')).trim();
+    } catch (_) {
+      path = '';
+    }
+    var fps = await _num('estimated-vf-fps');
+    if (fps == null || fps <= 0) fps = await _num('container-fps');
+    if (w == null || h == null || w <= 0 || h <= 0 || drops == null) {
+      _drops = null;
+      _bad = 0;
+      return;
+    }
+    final newStream = path != _path ||
+        w != _w ||
+        h != _h ||
+        (_drops != null && drops < _drops!);
+    if (newStream) {
+      _path = path;
+      _w = w;
+      _h = h;
+      _drops = drops;
+      _bad = 0;
+      _good = 0;
+      _reportAfter = false;
+      await _onStream(w, h, fps);
+      return;
+    }
+    final before = _drops!;
+    _drops = drops;
+    if (fps == null || fps <= 0) return;
+    final due = fps * window.inMilliseconds / 1000;
+    final share = due <= 0 ? 0.0 : ((drops - before) / due).clamp(0.0, 1.0);
+    if (_reportAfter) {
+      _reportAfter = false;
+      _log('RenderSize: "$label" with $_now: ${_pct(share)} of the '
+          '${_fps(fps)} fps frames dropped');
+    }
+    if (!_big(w, h)) return;
+    if (share < dropShare) {
+      _bad = 0;
+      // Kept up for 10 s with these steps: remembered for this frame rate.
+      if (_level > 0 && ++_good == windowsInARow && remembered(fps) < _level) {
+        await remember(fps, _level);
+        _log('RenderSize: "$label" ${_fps(fps)} fps keeps up with $_now '
+            '(remembered on this device)');
+      }
+      return;
+    }
+    _good = 0;
+    if (++_bad < windowsInARow) return;
+    _bad = 0;
+    if (_level >= steps.length) {
+      _log('RenderSize: "$label" still dropping ${_pct(share)} with $_now: '
+          'nothing cheaper left');
+      _bad = -1000; // once per stream
+      return;
+    }
+    final from = _now;
+    await _setLevel(_level + 1);
+    _reportAfter = true;
+    _log('RenderSize: "$label" dropped ${_pct(share)} of its ${w}x$h '
+        '${_fps(fps)} fps frames for ${windowsInARow * window.inSeconds} s '
+        'with $from: now $_now');
+  }
+
+  Future<void> _onStream(int w, int h, double? fps) async {
+    final want = _big(w, h) && fps != null ? remembered(fps) : 0;
+    final had = _level;
+    await _setLevel(want.clamp(0, steps.length));
+    final size = '${w}x$h${fps == null ? '' : ' ${_fps(fps)} fps'}';
+    if (want > 0) {
+      _log('RenderSize: "$label" $size: $_now from the start (this device '
+          'needed it at that frame rate before)');
+    } else if (had > 0) {
+      _log('RenderSize: "$label" $size: the usual drawing again');
+    } else if (_big(w, h)) {
+      _log('RenderSize: "$label" $size: the usual drawing, watching for '
+          'dropped frames');
+    }
+  }
+}
+
+/// mpv's own `fast` profile plus bilinear chroma: Apple TV players start
+/// with it. mpv 0.37+ (the Apple TV build has 0.41) draws with lanczos /
+/// dither / linear and sigmoid scaling by default (the old `gpu-hq`), which a
+/// 2017 Apple TV pays for on every 4K frame; at a 1:1 picture they change
+/// little that can be seen.
+const appleTvFastDrawing = {
+  'scale': 'bilinear',
+  'dscale': 'bilinear',
+  'cscale': 'bilinear',
+  'dither': 'no',
+  'correct-downscaling': 'no',
+  'linear-downscaling': 'no',
+  'sigmoid-upscaling': 'no',
+  'hdr-compute-peak': 'no',
+  'deband': 'no',
+};
+
+/// The Apple TV / iPhone players' [RenderSizeGuard]s.
+class AppleTvRenderSize {
+  AppleTvRenderSize._();
+
+  static int _knownLevel = 0;
+  static double _knownFps = 0;
+  static bool _loaded = false;
+
+  static Future<void> _load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(AppConstants.keyAppleTvRender1080) ?? '';
+      final at = saved.indexOf('@');
+      if (at > 0) {
+        _knownLevel = int.tryParse(saved.substring(0, at)) ?? 0;
+        _knownFps = double.tryParse(saved.substring(at + 1)) ?? 0;
+      }
+    } catch (_) {}
+  }
+
+  static int _remembered(double fps) =>
+      _knownLevel > 0 && fps >= _knownFps - 1 ? _knownLevel : 0;
+
+  static Future<void> _remember(double fps, int level) async {
+    _knownLevel = level;
+    _knownFps = fps;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(AppConstants.keyAppleTvRender1080,
+          '$level@${fps.toStringAsFixed(2)}');
+    } catch (_) {}
+  }
+
+  /// Watches [player] for as long as it lives (iOS / tvOS only).
+  static void attach(Player player, VideoController controller, String tag) {
+    if (!Platform.isIOS) return;
+    final native = player.platform;
+    if (native is! NativePlayer) return;
+    // Taken back to what mpv had before (read when the step goes on).
+    final hdrBefore = <String, String>{};
+    Future<void> setAll(Map<String, String> values) async {
+      for (final e in values.entries) {
+        await native.setProperty(e.key, e.value);
+      }
+    }
+
+    final guard = RenderSizeGuard(
+      read: native.getProperty,
+      steps: [
+        RenderStep('cheaper HDR tone-mapping', () async {
+          for (final k in ['tone-mapping', 'gamut-mapping-mode']) {
+            hdrBefore[k] = await native.getProperty(k);
+          }
+          await setAll({'tone-mapping': 'clip', 'gamut-mapping-mode': 'clip'});
+        }, () async {
+          await setAll({
+            for (final e in hdrBefore.entries)
+              if (e.value.isNotEmpty) e.key: e.value
+          });
+        }),
+        RenderStep(
+            'drawing at 1920x1080',
+            () => controller.setSize(width: 1920, height: 1080),
+            () => controller.setSize()),
+      ],
+      remembered: _remembered,
+      remember: _remember,
+      label: tag,
+    );
+    unawaited(_load());
+    Timer.periodic(RenderSizeGuard.window, (timer) async {
+      if (native.disposed) {
+        timer.cancel();
+        return;
+      }
+      try {
+        await guard.tick();
+      } catch (_) {
+        timer.cancel();
+      }
+    });
+  }
+}

@@ -811,7 +811,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     // server that doesn't support it) to a fixed ceiling instead of
     // letting it hang forever, so ffmpeg's own reconnect loop can retry.
     configureDesktopStreamPlayer(player, 'multiview');
-    final controller = desktopVideoController(player);
+    final controller = desktopVideoController(player, tag: 'multiview');
     unawaited(openDesktopStream(player, channel)
         .then((_) => DesktopLiveRecovery.of(player).watch(channel)));
     player.setVolume(index == _activeCell ? 100 : 0);

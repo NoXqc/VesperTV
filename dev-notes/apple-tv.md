@@ -373,6 +373,38 @@ Also logged for #20: `DisplayMatch: tvOS Match Content on/off ...` once per run.
 Not done on Apple TV (can't be): recording / downloads, DRM, multi-connection
 read-ahead, Tuliprox's busy-video header.
 
+### Box test of 1050 on the A1842 (2026-11-28) -> build 1051
+
+Installed with atvloadly (spare Apple ID, PC on the TV's Wi-Fi); playlists came by
+Transfer from the owner's phone. Guide, live group styles, Update Content fine.
+
+1. **4K at 60 fps lagged** (LOG-B7D5U7): ESPN 2 4K, 3840x2160 59.94 fps HEVC HDR10,
+   dropped 454-543 of ~600 frames every 10 s (`frame-drop-count`; decoder drops 0, app
+   frames 1-3 ms, picture fell behind the sound); Sky Sports F1 UHD, same but 50 fps,
+   3-5 %; 4K 24 fps movies fine. tvOS Match Content off. mpv draws every frame
+   tone-mapped at the output size for Flutter's texture, and the Apple TV build's mpv
+   0.41 defaults to the old `gpu-hq` (lanczos scale / cscale, dither, linear + sigmoid
+   scaling). Owner: keep 4K at 60 fps if at all possible. So: (a) every Apple TV player
+   starts with mpv's `fast` drawing + bilinear chroma (`appleTvFastDrawing`, the old
+   values logged once: `RenderSize: Apple TV players draw with mpv's fast settings
+   (was ...)`); (b) `services/apple_tv_render_size.dart` (`RenderSizeGuard`, on every
+   `desktopVideoController` on iOS / tvOS): a 16:9 stream >= 1440 lines dropping >= 20 %
+   for two 5 s windows gets the next step: cheaper HDR (`tone-mapping=clip`,
+   `gamut-mapping-mode=clip`), then 1920x1080 (`VideoController.setSize`); the level that
+   kept up is kept on the device with the frame rate (`vesper_atv_render_1080` =
+   `level@fps`, transfer-only skip); other streams get the usual drawing back.
+   `RenderSize:` lines give each step's drop share.
+2. **"H@H@H@" across ESPN 4K**: broadcast captions shown though nobody picked them.
+   mpv picking a track itself can reach media_kit as `auto` with no codec, which the
+   check never matched: now mpv is asked (`current-tracks/sub/codec`), any 608 / 708
+   codec name counts (`isClosedCaptionCodec`), and on Apple TV / iPhone every subtitle
+   track list and choice is logged (`Captions[tag]:`). Not confirmed as the cause yet.
+3. **Back from full screen landed on the tabs column**, every column open:
+   `_focusPlayingInGuide` / `_restoreLiveFocus` asked only PlaybackService (Android) for
+   the playing channel; on media_kit it's the mini player's (`_playingLive`). Computers
+   had the same. `GuideFocus: restore: nothing playing` when there really is none.
+4. **UI slow in Settings while a 1080p channel plays**: waiting for a log (`Frames:`).
+
 ## Sideloading (no Mac, no TestFlight review)
 
 Every `tvos-build.yml` run (TestFlight or not) uploads the artifact
