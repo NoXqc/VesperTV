@@ -583,6 +583,8 @@ void main() {
       mpv.position = s(900);
       mpv.playing = false;
       await ts.readNow();
+      // Behind live by a pause (at live LIVE seeks nowhere).
+      ts.notePause();
       await ts.toLive(why: 'test');
       expect(mpv.seeks.single, s(1196) - MpvKeptRange.endMargin);
       expect(mpv.plays, 1);
@@ -691,6 +693,20 @@ void main() {
       await ts.leave(reopen: () async {});
       expect(mpv.seeks, hasLength(seeks));
       await tester.pump(const Duration(seconds: 1));
+      await done(tester);
+    });
+
+    testWidgets('at live, +15 and LIVE seek nowhere (it only rebuffered)',
+        (tester) async {
+      await arm(_live);
+      mpv.cacheState = _state(start: 0, seekEnd: 16.6, end: 25);
+      mpv.position = s(2);
+      await ts.readNow();
+      ts.nudge(const Duration(seconds: 15), live: _live);
+      await tester.pump(const Duration(milliseconds: 750));
+      await ts.toLive(why: 'LIVE button');
+      expect(mpv.seeks, isEmpty);
+      expect(ts.target.value, isNull);
       await done(tester);
     });
 

@@ -462,6 +462,20 @@ channel behind, Ask before exiting as a double Menu (1055, off by default).
    re-syncs them (`setAtRoot(false, resync: true)`). Dart logs every Back it gets (`AppleTvMenu:
    Back reached the app (top: ...)`, "closed nothing" when it closed nothing) and every route
    (`Routes: opened floating page SendLogScreen (2 open)`).
+5. **(1058) Back from full screen after zapping landed on the tabs** (LOG-BKABS4: TVA -> Unis TV ->
+   QUB with Down in full screen, "restore no row" x4): didPopNext's "back from full screen" group
+   reset asked only `PlaybackService.isFullscreenActive` (Android), so the guide kept the old
+   group without the channel. `DesktopMiniPlayer.takeJustMinimized()` (full screen handed the
+   channel back within 3 s) counts too, and the playing channel is `_playingLive`.
+6. **(1058) LIVE at live stalled** (LOG-BKABS4, Home Alone: 23 s read-ahead on open, LIVE seeked
+   to the newest keyframe 8 s before the newest packet, then "waits for data"): LIVE and a skip
+   ahead that stays at live seek nowhere when the viewer hasn't paused or gone back.
+7. Seen in LOG-BKABS4, not changed: **TNT Sports Ultimate 4K (50 fps)** dropped 30-90 % of its frames
+   though its picture kept pace with the sound (10.0 s per 10 s); cheaper HDR and 1080p made it no
+   better (36 % -> 73 % -> 90 %). The 4K channels that drop are the HDR ones (ESPN 4K, TNT
+   Ultimate); the SDR ones play clean (TSN 4K 0, Sky F1 UHD 0-5 %). Suspect: getting 10-bit frames
+   out of VideoToolbox as 8-bit `nv12` (`hwdec-image-format`, needed since 929: 10-bit textures
+   don't map in OpenGL ES). 1057+ logs each 4K stream's formats to confirm.
 
 ## Sideloading (no Mac, no TestFlight review)
 

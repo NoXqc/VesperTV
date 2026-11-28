@@ -3480,9 +3480,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (isAppleTv) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reportAppleTvRoot());
     }
+    // Back from full screen: Android's PlaybackService flag, or the
+    // media_kit player handing its channel to the guide's preview.
+    final fromFullScreen = context.read<PlaybackService>().isFullscreenActive ||
+        (usesMediaKitTarget && DesktopMiniPlayer.instance.takeJustMinimized());
     debugPrint('GuideFocus: back on the TV home (tab $_tab, depth '
-        '$_focusDepth, full screen '
-        '${context.read<PlaybackService>().isFullscreenActive}, '
+        '$_focusDepth, full screen $fromFullScreen, '
         'returnToTv $_returnToTv)');
     if (_instantColumns) {
       // The first frame on screen still jumps (it may be the one that
@@ -3562,7 +3565,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       // reset applied: closing Search after deliberately browsing a
       // group should land back on that same group, not jump away to
       // whatever's live.
-      if (context.read<PlaybackService>().isFullscreenActive) {
+      if (fromFullScreen) {
         // Reported directly: picking a channel from the pinned
         // "Favourites" entry (_favoritesGroupSentinel — a real channel's
         // *own* group is never this value, it's synthetic), going
@@ -3577,7 +3580,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         // always loses the selection outright. Keep it selected here
         // specifically when it's still true to what's actually playing.
         // liveChannel: a catch-up programme counts as its live channel.
-        final playing = context.read<PlaybackService>().liveChannel;
+        // media_kit: the guide preview's channel.
+        final playing = _playingLive(context.read<PlaybackService>());
         final stayOnFavorites = _selectedGroup == _favoritesGroupSentinel &&
             playing != null &&
             context

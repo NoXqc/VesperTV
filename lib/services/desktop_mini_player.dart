@@ -194,6 +194,7 @@ class DesktopMiniPlayer {
 
   void minimize(Channel ch, Player player, VideoController controller,
       {DesktopCatchup? catchup}) {
+    _minimizedAt = DateTime.now();
     _listenForComeback();
     _completedSub?.cancel();
     _completedSub = null;
@@ -227,6 +228,20 @@ class DesktopMiniPlayer {
   /// `DesktopPlayerScreen` instead of it creating a new `Player` — resuming
   /// fullscreen must not restart the stream. Clears this holder's own
   /// state since that screen now owns the session again.
+  DateTime? _minimizedAt;
+
+  /// Once, right after full screen handed its channel back ([minimize]):
+  /// the TV home's "back from full screen" (Android: PlaybackService
+  /// .isFullscreenActive). Apple TV 1055 (LOG-BKABS4): zapped in full
+  /// screen to a channel outside the guide's group, Back found no row and
+  /// landed on the tabs.
+  bool takeJustMinimized() {
+    final at = _minimizedAt;
+    _minimizedAt = null;
+    return at != null &&
+        DateTime.now().difference(at) < const Duration(seconds: 3);
+  }
+
   (Player, VideoController)? take() {
     final player = _player;
     final controller = _controller;

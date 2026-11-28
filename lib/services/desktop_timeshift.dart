@@ -489,7 +489,13 @@ class DesktopTimeshift {
     _commit = Timer(const Duration(milliseconds: 700), () {
       final t = target.value;
       _clearNudge();
-      if (t != null) unawaited(goTo(t, live: live, why: 'skip'));
+      if (t == null) return;
+      // Already live and staying there: no seek (it only rebuffered).
+      if (t == Duration.zero && !_shifted) {
+        target.value = null;
+        return;
+      }
+      unawaited(goTo(t, live: live, why: 'skip'));
     });
   }
 
@@ -537,6 +543,13 @@ class DesktopTimeshift {
     final live = _channel;
     if (!_armed || live == null) return;
     target.value = null;
+    // Already live: nothing to jump to (1055, LOG-BKABS4: LIVE at live
+    // seeked to the newest keyframe and the picture waited for data).
+    if (!_shifted) {
+      _clearNudge();
+      if (!mpv.playing) await mpv.play();
+      return;
+    }
     await goTo(Duration.zero, live: live, why: why);
     if (_armed && !mpv.playing) await mpv.play();
   }
