@@ -269,9 +269,13 @@ enum VesperMenu {
       switch call.method {
       case "setMenuExits":
         exits = (call.arguments as? Bool) ?? false
-        result(nil)
+        result(syncRecognizers())
       case "armMenuExit":
         armedUntil = Date().addingTimeInterval(10)
+        let switched = syncRecognizers()
+        NSLog("VesperMenu: armed for 10 s, engine Menu recognizers off: \(switched)")
+        // Back to Back after the 10 s, unless pressed meanwhile.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10.5) { _ = syncRecognizers() }
         result(true)
       case "timeZoneId":
         // The device's IANA zone ("Europe/Paris"): Tuliprox weekly
@@ -287,7 +291,10 @@ enum VesperMenu {
   /// button disarms [armedUntil].
   static func leaves(_ press: UIPress) -> Bool {
     guard press.type == .menu else {
-      armedUntil = nil
+      if armedUntil != nil {
+        armedUntil = nil
+        _ = syncRecognizers()
+      }
       return false
     }
     if exits { return true }
@@ -297,12 +304,57 @@ enum VesperMenu {
     }
     return false
   }
+
+  /// The app's Flutter view controller (set when it loads).
+  static weak var controller: VesperViewController?
+
+  /// Box test, build 1050 (owner): "Press Menu again" showed, the press did
+  /// nothing. The flutter-tvos engine catches Menu with its own gesture
+  /// recognizer (`menuPressRecognizer`, `allowedPressTypes` = menu), so
+  /// passing the press up the chain never reached tvOS's "leave the app".
+  /// While Menu should leave, that recognizer is off; it's back on as soon
+  /// as Menu means Back again. Returns how many recognizers were switched.
+  static func syncRecognizers() -> Int {
+    let armed = armedUntil.map { Date() < $0 } ?? false
+    return controller?.setMenuRecognizers(enabled: !(exits || armed)) ?? -1
+  }
 }
 
 /// The app's Flutter view (Main.storyboard). Menu presses [VesperMenu] lets
 /// go skip Flutter and go up the responder chain, where tvOS leaves the app.
 class VesperViewController: FlutterViewController {
   private var toSystem = Set<UIPress>()
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    VesperMenu.controller = self
+  }
+
+  /// Every gesture recognizer that takes Menu presses on this screen (the
+  /// engine's own), on or off. Returns how many changed.
+  func setMenuRecognizers(enabled: Bool) -> Int {
+    let menu = NSNumber(value: UIPress.PressType.menu.rawValue)
+    var views: [UIView] = []
+    func collect(_ v: UIView) {
+      views.append(v)
+      v.subviews.forEach(collect)
+    }
+    if let root = viewIfLoaded { collect(root) }
+    if let window = viewIfLoaded?.window { views.append(window) }
+    var changed = 0
+    for v in views {
+      for g in v.gestureRecognizers ?? [] where g.allowedPressTypes.contains(menu) {
+        if g.isEnabled != enabled {
+          g.isEnabled = enabled
+          changed += 1
+        }
+      }
+    }
+    if changed > 0 {
+      NSLog("VesperMenu: \(changed) Menu recognizer(s) \(enabled ? "on (Menu = Back)" : "off (Menu leaves)")")
+    }
+    return changed
+  }
 
   override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
     let leaving = presses.filter { VesperMenu.leaves($0) }

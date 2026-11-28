@@ -29,15 +29,28 @@ class AppleTvMenu {
   static void setAtRoot(bool atRoot) {
     if (!isAppleTv || atRoot == _atRoot) return;
     _atRoot = atRoot;
-    unawaited(_channel.invokeMethod<void>('setMenuExits', atRoot).catchError(
-        (Object e) => debugPrint('AppleTvMenu: setMenuExits failed: $e')));
+    unawaited(_channel
+        .invokeMethod<int>('setMenuExits', atRoot)
+        .then((switched) {
+      // The native side switches the engine's own Menu recognizer off here
+      // (it kept every Menu press from tvOS: build 1050 never left the
+      // app). 0 when nothing changed, -1 when the view wasn't ready.
+      if (atRoot) {
+        debugPrint('AppleTvMenu: Menu leaves the app from here (engine Menu '
+            'recognizers switched off: ${switched ?? '?'})');
+      }
+    }).catchError(
+            (Object e) => debugPrint('AppleTvMenu: setMenuExits failed: $e')));
   }
 
   /// True when the native side armed the next Menu press.
   static Future<bool> armExit() async {
     if (!isAppleTv) return false;
     try {
-      return await _channel.invokeMethod<bool>('armMenuExit') ?? false;
+      final armed = await _channel.invokeMethod<bool>('armMenuExit') ?? false;
+      debugPrint('AppleTvMenu: next Menu press within 10 s leaves the app '
+          '(armed: $armed)');
+      return armed;
     } catch (e) {
       debugPrint('AppleTvMenu: armMenuExit failed: $e');
       return false;

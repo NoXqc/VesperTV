@@ -78,8 +78,14 @@ Xcode only, so everything runs on the GitHub Mac runner
   above, no profile selector; `_reportAppleTvRoot`), any route push clears
   it (`AppleTvMenu.observer`), and Back reaching a top screen anyway
   (Sports Mode, Who's watching) arms the next Menu press for 10 s with a
-  hint (`AppExit.warm`). Not tried on a box yet: if `next?.pressesBegan`
-  doesn't leave, the fallback is the arm path only.
+  hint (`AppExit.warm`). **Box test 2026-11-28 (A1842, build 1050): the hint showed, the next
+  Menu did nothing.** The flutter-tvos engine catches Menu with its own gesture recognizer
+  (`menuPressRecognizer`, `allowedPressTypes` = menu; found in the Flutter.framework binary),
+  so the press never reached tvOS's leave-the-app path. Since 1053: while Menu should leave
+  (`exits` or armed), `VesperViewController.setMenuRecognizers` switches every Menu
+  recognizer under the view off (public UIKit), back on when Menu means Back again (after the
+  10 s too). Send log: `AppleTvMenu: Menu leaves the app from here (engine Menu recognizers
+  switched off: N)`; Xcode console `VesperMenu:`.
 
 ## Player (libmpv)
 
