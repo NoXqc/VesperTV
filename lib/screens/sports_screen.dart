@@ -78,6 +78,7 @@ import 'sports_standings_screen.dart';
 import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/desktop_video_status.dart';
+import '../widgets/plane_video.dart';
 
 // Keep UI and playback routing on the same Flutter target. This also lets
 // Android widget tests on a Windows development PC exercise the TV path.
@@ -5280,11 +5281,14 @@ class _HeroVideo extends StatelessWidget {
                     // Windows: media_kit renders the mini player's texture.
                     ? DesktopVideoWithSpinner(
                         player: miniController.player,
-                        video: Video(
-                            controller: miniController,
-                            controls: NoVideoControls,
-                            pauseUponEnteringBackgroundMode:
-                                mediaKitPausesInBackground))
+                        video: PlaneVideo(
+                            player: miniController.player,
+                            why: 'Sports Trak',
+                            child: Video(
+                                controller: miniController,
+                                controls: NoVideoControls,
+                                pauseUponEnteringBackgroundMode:
+                                    mediaKitPausesInBackground)))
                     : VideoPlayerPane(
                         key: ValueKey(playingChannel.id),
                         showEpgBar: false,

@@ -24,6 +24,7 @@ import '../widgets/tv_menu_tile.dart';
 import '../widgets/tv_text_field_gate.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/desktop_video_status.dart';
+import '../widgets/plane_video.dart';
 
 /// Shared all-channel picker: selection is independent of filters and paging.
 class SportsChannelPicker extends StatefulWidget {
@@ -1216,11 +1217,14 @@ class _ChannelsHero extends StatelessWidget {
                     ? (mini != null
                         ? DesktopVideoWithSpinner(
                             player: mini.player,
-                            video: Video(
-                                controller: mini,
-                                controls: NoVideoControls,
-                                pauseUponEnteringBackgroundMode:
-                                    mediaKitPausesInBackground))
+                            video: PlaneVideo(
+                                player: mini.player,
+                                why: 'Sports Trak channels',
+                                child: Video(
+                                    controller: mini,
+                                    controls: NoVideoControls,
+                                    pauseUponEnteringBackgroundMode:
+                                        mediaKitPausesInBackground)))
                         : const VideoPlayerPane(
                             showEpgBar: false, showControls: false))
                     : Center(

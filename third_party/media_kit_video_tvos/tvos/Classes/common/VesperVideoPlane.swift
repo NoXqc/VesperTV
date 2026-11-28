@@ -20,41 +20,46 @@ final class VesperMetalLayer: CAMetalLayer {
   }
 }
 
-/// Apple TV: the full-screen picture drawn by mpv itself (`vo=gpu-next`,
-/// Vulkan through MoltenVK) into this Metal layer, which sits *behind* the
+/// Apple TV: the guide's player drawn by mpv itself (`vo=gpu-next`, Vulkan
+/// through MoltenVK) into this Metal layer, which sits *behind* the
 /// transparent Flutter view, instead of a Flutter texture. mpv presents
-/// each frame in step with the screen, at the screen's resolution, and 10-bit
-/// HDR stays 10-bit: the texture path judders at 1080p60, softens the
-/// picture (two bilinear scales) and drops 4K60 HDR frames (owner's box
-/// test, 2026-11-28; NuvioTVOS and MPVKit's tvOS demo draw this way).
+/// each frame in step with the screen, and 10-bit HDR stays 10-bit: the
+/// texture path judders at 1080p60, softens the picture and drops 4K60 HDR
+/// frames (owner's box test, 2026-11-28; NuvioTVOS and MPVKit's tvOS demo
+/// draw this way).
 ///
 /// Dart (lib/services/apple_tv_video_plane.dart) asks for the layer
-/// (`VesperPlane.Show`), sets mpv's `wid` to it and switches `vo`;
-/// `VesperPlane.Hide` when the texture takes over again.
+/// (`VesperPlane.Show`) and sets mpv's `wid` to it, then places the plane
+/// where Flutter leaves a hole for the picture (`VesperPlane.Frame`: full
+/// screen, the guide's preview, Home's or Sports Trak's mini player) and
+/// hides it when no hole shows (`VesperPlane.Hide`). mpv always draws the
+/// screen's full size: moving between places only changes the layer's
+/// frame (Core Animation scales the picture), so mpv never rebuilds its
+/// output (1067: every switch between the plane and the texture restarted
+/// the decoder, a spinner at each step).
 final class VesperVideoPlane {
   static let shared = VesperVideoPlane()
 
   private var plane: UIView?
   private let layer = VesperMetalLayer()
-  private var lastDrawable = CGSize.zero
 
-  private static func keyWindow() -> UIWindow? {
+  static func keyWindow() -> UIWindow? {
     let windows = UIApplication.shared.connectedScenes
       .compactMap { $0 as? UIWindowScene }
       .flatMap { $0.windows }
     return windows.first { $0.isKeyWindow } ?? windows.first
   }
 
-  /// The layer's address for mpv's `wid`, with the plane shown full screen
-  /// behind the Flutter view; nil when there is no window yet.
+  /// The layer's address for mpv's `wid`; the plane stays hidden until
+  /// [frame] places it. Nil when there is no window yet.
   func show() -> Int64? {
     guard let window = VesperVideoPlane.keyWindow(),
       let root = window.rootViewController,
       let flutterView = root.view
     else { return nil }
     // The Flutter view lets the plane show through where Flutter paints
-    // nothing (the full-screen player's video area). FlutterViewController's
-    // own switch when the engine has it, else the view and its layer.
+    // nothing (the holes). FlutterViewController's own switch when the
+    // engine has it, else the view and its layer.
     let opaqueSetter = NSSelectorFromString("setViewOpaque:")
     if root.responds(to: opaqueSetter) {
       root.setValue(false, forKey: "viewOpaque")
@@ -68,13 +73,14 @@ final class VesperVideoPlane {
       let view = UIView(frame: window.bounds)
       view.backgroundColor = .black
       view.isUserInteractionEnabled = false
-      view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
       view.layer.masksToBounds = true
-      // mpv does the letterboxing / cropping (keepaspect, panscan,
-      // video-zoom); the layer only stretches its drawable to its frame.
+      view.isHidden = true
+      // mpv does the letterboxing / cropping (keepaspect, video-scale-x / y);
+      // the layer only scales its drawable to its frame.
       layer.contentsGravity = .resize
       layer.framebufferOnly = true
       layer.backgroundColor = UIColor.black.cgColor
+      layer.frame = view.bounds
       view.layer.addSublayer(layer)
       plane = view
     }
@@ -85,32 +91,44 @@ final class VesperVideoPlane {
       view.removeFromSuperview()
       window.insertSubview(view, at: 0)
     }
-    view.frame = window.bounds
-    layout(view.bounds.size)
-    view.isHidden = false
+    fixDrawable(window)
     return Int64(Int(bitPattern: Unmanaged.passUnretained(layer).toOpaque()))
   }
 
-  /// The texture shows the picture again (the guide's preview).
-  func hide() {
-    plane?.isHidden = true
-  }
-
-  /// The drawable at the screen's real pixels (4K on a 4K TV).
-  private func layout(_ size: CGSize) {
+  /// The drawable stays the screen's real pixels (4K on a 4K TV) whatever
+  /// the frame: mpv's output keeps one size.
+  private func fixDrawable(_ window: UIWindow) {
+    let size = window.bounds.size
     guard size.width > 1, size.height > 1 else { return }
     let scale = UIScreen.main.nativeScale
     let drawable = CGSize(
       width: (size.width * scale).rounded(.toNearestOrAwayFromZero),
       height: (size.height * scale).rounded(.toNearestOrAwayFromZero))
+    layer.contentsScale = scale
+    if layer.drawableSize != drawable {
+      layer.drawableSize = drawable
+    }
+  }
+
+  /// Shows the plane at [rect] (window points, where Flutter's hole is).
+  func frame(_ rect: CGRect, radius: CGFloat) {
+    guard let view = plane, let window = view.superview as? UIWindow else { return }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    layer.contentsScale = scale
-    layer.frame = CGRect(origin: .zero, size: size)
-    if drawable != lastDrawable {
-      layer.drawableSize = drawable
-      lastDrawable = drawable
-    }
+    view.frame = rect
+    view.layer.cornerRadius = radius
+    layer.frame = view.bounds
+    fixDrawable(window)
+    view.isHidden = false
+    CATransaction.commit()
+  }
+
+  /// No hole shows the picture.
+  func hide() {
+    guard let view = plane, !view.isHidden else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    view.isHidden = true
     CATransaction.commit()
   }
 

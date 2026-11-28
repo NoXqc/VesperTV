@@ -632,6 +632,34 @@ Owner: "Plays really well". Bugs:
   (`vo-delayed-frame-count`, `vo-passes/fresh/N/avg`) to tell a slow chip from frame timing for the
   1080p60 drops.
 
+**Box test of 1067 (live log): Back fixed, but a spinner at every step** (owner: "it just look like it's
+reconnecting between each transition"). Each switch between the plane and the texture rebuilt mpv's
+decoder mid-stream: HEVC `Could not find ref with POC` / H.264 `hardware accelerator failed to decode
+picture` until the next keyframe, `buffering=yes`, and once `hwdec-current no` (the 1067 `hwdec` list
+added a second decoder reset; the software fallback took over). `vo-passes` is empty with MoltenVK (no
+GPU timing); `vo-delayed-frame-count` stayed 0 (no late frames).
+
+**1068: one output, every place.** `PlaneVideo` (`lib/widgets/plane_video.dart`) replaces the texture
+`Video` of the guide's player in full screen, the guide's preview (TV home), Home's mini player and Sports
+Trak's two: it asks for the plane for its player (`AppleTvVideoPlane.want`, once; before the stream's
+first frame when it can) and, once mpv draws there (`showing`), paints a `BlendMode.clear` hole (own
+`RepaintBoundary`); a persistent frame callback sends the topmost visible hole's rect (window points,
+`getTransformTo(null)` through TvCanvas) to `VesperPlane.Frame`, which moves the plane's view (a hole on
+a route under an opaque page keeps the plane there; no hole = `VesperPlane.Hide`). The drawable stays the
+screen's pixels (Core Animation scales it into the frame), so mpv never rebuilds its output between
+places; full screen = the full-window hole with the picture mode as `video-scale-x / -y`, previews fitted.
+No more `detach` on Back; a player that closes still lets go first (`playerClosing`). `_attach` waits for
+`AppleTvDisplayMatch.settled()` and returns at once; `_confirm` waits for mpv's first frame on the plane
+(no frame 4 s after the stream plays = the texture for that player for good). The TV's switch back to its
+own mode (`_doReset`) holds the attached player's video too. `hwdec` is mpv's `auto` again. Multiview
+keeps its own texture players.
+- Same build: **see-through hold menus** (owner photo: the guide showed through "Move Up / Down", text over
+  text). `GlassMenuSurface` drew its "darker fill without the frost" as a BoxDecoration `color` beside a
+  `gradient`, which Flutter ignores: over moving video (`GlassBlur.live` false: Apple TV's playing
+  preview, Multiview) the panel was only the faint gradient. `glassMenuFill`: the gradient over the dark
+  fill there; the frosted look unchanged (the old colour only lent its 0xC2 opacity).
+  test/glass_menu_test.dart.
+
 ## Sideloading (no Mac, no TestFlight review)
 
 Every `tvos-build.yml` run (TestFlight or not) uploads the artifact

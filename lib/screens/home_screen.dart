@@ -60,6 +60,7 @@ import '../services/apple_tv_render_size.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/ink_layer.dart';
 import '../widgets/desktop_video_status.dart';
+import '../widgets/plane_video.dart';
 
 /// The Home page (top of the tabs column, or Settings > Startup > Open on:
 /// Home): the viewer's profiles strip, a hero for the focused card, then
@@ -2472,11 +2473,14 @@ class _MiniPlayer extends StatelessWidget {
             showName: channel.id != focusedChannelId,
             video: DesktopVideoWithSpinner(
                 player: controller.player,
-                video: Video(
-                    controller: controller,
-                    controls: NoVideoControls,
-                    pauseUponEnteringBackgroundMode:
-                        mediaKitPausesInBackground)),
+                video: PlaneVideo(
+                    player: controller.player,
+                    why: 'Home',
+                    child: Video(
+                        controller: controller,
+                        controls: NoVideoControls,
+                        pauseUponEnteringBackgroundMode:
+                            mediaKitPausesInBackground))),
             onTap: () => _HomeScreenState._playChannel(context, channel),
           );
         },

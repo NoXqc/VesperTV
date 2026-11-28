@@ -274,9 +274,21 @@ class AppleTvDisplayMatch {
     _askedKey = null;
     _lastAsk = DateTime.now();
     ++_generation;
-    unawaited(_channel.invokeMethod<void>('reset').then((_) {
-      debugPrint('DisplayMatch: back to the TV\'s mode');
-    }, onError: (Object _) {}));
+    unawaited(() async {
+      // The guide's preview may be on the native video plane: its video
+      // stops while the TV switches (MoltenVK, AppleTvVideoPlane).
+      final hold = await AppleTvVideoPlane.holdAttachedForModeSwitch();
+      _lastAsk = DateTime.now();
+      try {
+        await _channel.invokeMethod<void>('reset');
+        debugPrint('DisplayMatch: back to the TV\'s mode');
+      } catch (_) {}
+      if (hold != null) {
+        await settled();
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        await hold();
+      }
+    }());
   }
 
   /// The stream's size and frame rate, once mpv knows them: the declared

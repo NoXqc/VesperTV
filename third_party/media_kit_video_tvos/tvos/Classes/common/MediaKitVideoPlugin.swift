@@ -64,6 +64,15 @@ public class MediaKitVideoPlugin: NSObject, FlutterPlugin {
       } else {
         result(nil)
       }
+    case "VesperPlane.Frame":
+      let args = call.arguments as? [String: Any] ?? [:]
+      func number(_ key: String) -> CGFloat {
+        CGFloat((args[key] as? NSNumber)?.doubleValue ?? 0)
+      }
+      VesperVideoPlane.shared.frame(
+        CGRect(x: number("x"), y: number("y"), width: number("w"), height: number("h")),
+        radius: number("radius"))
+      result(nil)
     case "VesperPlane.Hide":
       VesperVideoPlane.shared.hide()
       result(nil)
