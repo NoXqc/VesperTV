@@ -30,6 +30,7 @@ import 'screens/from_another_device_screen.dart';
 import 'screens/startup_profile_screen.dart';
 import 'services/app_log.dart';
 import 'services/apple_tv_menu.dart';
+import 'services/apple_tv_render_size.dart';
 import 'services/apple_tv_storage.dart';
 import 'services/held_ok_repeat.dart';
 import 'services/app_exit.dart';
@@ -205,6 +206,7 @@ Future<void> _main() async {
     // Apple TV: the Siri Remote's touch surface (a no-op elsewhere).
     AppleTvRemote.apply(prefs.getString(AppConstants.keyAppleTvTouch));
     AppleTvMenu.listen();
+    AppleTvRenderSize.miniPlayer = () => DesktopMiniPlayer.instance.player;
     await L10n.apply(prefs.getString(AppConstants.keyLanguage) ?? 'auto');
     await SplashGreeting.pickNext(prefs);
   } catch (_) {
@@ -2115,7 +2117,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           debugShowCheckedModeBanner: false,
           scaffoldMessengerKey: _scaffoldMessengerKey,
           navigatorKey: _navigatorKey,
-          navigatorObservers: [appRouteObserver, AppleTvMenu.observer],
+          navigatorObservers: [
+            appRouteObserver,
+            AppleTvMenu.observer,
+            AppleTvRenderSize.coverObserver,
+          ],
           // macOS: Esc (Flutter's DismissIntent) is Back when nothing
           // closer handles it. Dialogs, menus and screens with their own
           // Esc key handling still win; maybePop honours every PopScope.

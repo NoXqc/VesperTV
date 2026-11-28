@@ -4,7 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -213,6 +213,48 @@ class RenderSizeGuard {
   }
 }
 
+class _CoverObserver extends NavigatorObserver {
+  final Set<Route<dynamic>> _covering = {};
+
+  bool _covers(Route<dynamic> route) =>
+      route is PageRoute && route.opaque && !route.isFirst;
+
+  void _changed() {
+    AppleTvRenderSize.debugCoverChanged?.call(_covering.isNotEmpty);
+    if (!isAppleTv) return;
+    unawaited(AppleTvRenderSize.setCovered(
+        AppleTvRenderSize.miniPlayer(), _covering.isNotEmpty));
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (!_covers(route)) return;
+    final was = _covering.isNotEmpty;
+    _covering.add(route);
+    if (!was) _changed();
+  }
+
+  void _gone(Route<dynamic> route) {
+    if (!_covering.remove(route)) return;
+    if (_covering.isEmpty) _changed();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _gone(route);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _gone(route);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (oldRoute != null) _covering.remove(oldRoute);
+    if (newRoute != null && _covers(newRoute)) _covering.add(newRoute);
+    _changed();
+  }
+}
+
 /// mpv's own `fast` profile plus bilinear chroma: Apple TV players start
 /// with it. mpv 0.37+ (the Apple TV build has 0.41) draws with lanczos /
 /// dither / linear and sigmoid scaling by default (the old `gpu-hq`), which a
@@ -267,6 +309,21 @@ class AppleTvRenderSize {
           '${covered ? 'covered by a page: drawn at ${coveredWidth}x$coveredHeight' : 'on screen again: drawn at ${guard.level >= 2 ? '1920x1080' : 'its own size'}'}');
     } catch (_) {}
   }
+
+  /// Apple TV: every full page pushed over the guide covers its playing
+  /// channel (Settings, Group Management, a movie page, ...); back on the
+  /// guide it's shown again. Owner, 1053: Settings was fast, Group
+  /// Management (opened inside Settings) "fairly slow"; only the pages the
+  /// TV home pushed through `_pushOverLiveVideo` covered it. Non-opaque
+  /// routes (menus, dialogs, floating panels) leave the picture visible
+  /// and full size; the full-screen player takes it back
+  /// (`DesktopMiniPlayer.take`).
+  static final NavigatorObserver coverObserver = _CoverObserver();
+  static Player? Function() miniPlayer = () => null;
+
+  /// Tests: what [coverObserver] decided.
+  @visibleForTesting
+  static void Function(bool covered)? debugCoverChanged;
 
   static int _knownLevel = 0;
   static double _knownFps = 0;
