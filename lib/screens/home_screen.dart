@@ -1354,6 +1354,21 @@ class _HomeScreenState extends State<HomeScreen> {
       if (event is KeyDownEvent) _onPlayKey(key);
       return KeyEventResult.handled;
     }
+    // No mini player on Home (switched off, as on the owner's Apple TV):
+    // Play / Play-Pause plays the card the remote is on, as OK does (1067,
+    // live log: the presses reached Home and did nothing).
+    if ((key == LogicalKeyboardKey.mediaPlayPause ||
+            key == LogicalKeyboardKey.mediaPlay) &&
+        !_inProfiles &&
+        _focused != null) {
+      if (event is KeyDownEvent) {
+        final item = _focused!;
+        debugPrint('HomeMini: Play/Pause opens ${item.title} '
+            '(no mini player on Home)');
+        unawaited(_open(item));
+      }
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.arrowUp ||
         key == LogicalKeyboardKey.arrowDown ||
         key == LogicalKeyboardKey.arrowLeft ||

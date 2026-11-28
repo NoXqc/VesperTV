@@ -552,8 +552,7 @@ class AppleTvVideoPlane {
 
   /// After each frame: the plane goes where the topmost visible hole of the
   /// player it shows is (the last registered wins: full screen over the
-  /// guide's preview). A hole on a route covered by an opaque page keeps
-  /// the plane where it was, beneath that page.
+  /// guide's preview); no visible hole, it hides.
   static void _afterFrame(Duration _) {
     final player = showing.value;
     PlaneVideoState? top;
@@ -567,10 +566,9 @@ class AppleTvVideoPlane {
     }
     final box = top?.box;
     if (top == null || box == null || !box.attached || !box.hasSize) {
-      if (_onScreen &&
-          _holes.any((h) => identical(h.player, player) && h.coveredByRoute)) {
-        return;
-      }
+      // Nothing shows the picture (a page covers the guide, Multiview): the
+      // plane hides and the Flutter view is opaque again (cheaper for every
+      // frame drawn meanwhile). The hole, back on screen, places it again.
       if (_onScreen) {
         _onScreen = false;
         _sentRect = null;

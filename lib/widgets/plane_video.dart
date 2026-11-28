@@ -47,7 +47,6 @@ class PlaneVideo extends StatefulWidget {
 class PlaneVideoState extends State<PlaneVideo> {
   final _key = GlobalKey();
   bool _tickerOn = true;
-  ModalRoute<dynamic>? _route;
   bool _registered = false;
 
   Player get player => widget.player;
@@ -61,15 +60,6 @@ class PlaneVideoState extends State<PlaneVideo> {
   /// Painted this frame (a route covered by an opaque one has its tickers
   /// off, like a hidden Visibility).
   bool get visible => mounted && _tickerOn;
-
-  /// On a route an opaque page covers (or is covering while it opens).
-  bool get coveredByRoute {
-    final route = _route;
-    if (!mounted || route == null || !route.isActive) return false;
-    return !route.isCurrent ||
-        (route.secondaryAnimation?.value ?? 0) > 0 ||
-        (route.secondaryAnimation?.isAnimating ?? false);
-  }
 
   @override
   void initState() {
@@ -91,7 +81,6 @@ class PlaneVideoState extends State<PlaneVideo> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _tickerOn = TickerMode.valuesOf(context).enabled;
-    _route = ModalRoute.of(context);
     if (_registered) SchedulerBinding.instance.scheduleFrame();
   }
 

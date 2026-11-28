@@ -53,20 +53,7 @@ final class VesperVideoPlane {
   /// The layer's address for mpv's `wid`; the plane stays hidden until
   /// [frame] places it. Nil when there is no window yet.
   func show() -> Int64? {
-    guard let window = VesperVideoPlane.keyWindow(),
-      let root = window.rootViewController,
-      let flutterView = root.view
-    else { return nil }
-    // The Flutter view lets the plane show through where Flutter paints
-    // nothing (the holes). FlutterViewController's own switch when the
-    // engine has it, else the view and its layer.
-    let opaqueSetter = NSSelectorFromString("setViewOpaque:")
-    if root.responds(to: opaqueSetter) {
-      root.setValue(false, forKey: "viewOpaque")
-    }
-    flutterView.isOpaque = false
-    flutterView.layer.isOpaque = false
-    flutterView.backgroundColor = .clear
+    guard let window = VesperVideoPlane.keyWindow() else { return nil }
     window.backgroundColor = .black
 
     if plane == nil {
@@ -110,9 +97,28 @@ final class VesperVideoPlane {
     }
   }
 
+  /// The Flutter view lets the plane show through where it paints nothing
+  /// (the holes) only while the plane shows: a see-through Flutter view is
+  /// blended over what's behind it on every frame, and 1066 / 1067 left it
+  /// so for the rest of the run once the plane had been used (owner: hold
+  /// menus slow again, Multiview "more laggy"). FlutterViewController's own
+  /// switch when the engine has it, else the view and its layer.
+  private func setFlutterOpaque(_ opaque: Bool) {
+    guard let root = VesperVideoPlane.keyWindow()?.rootViewController,
+      let flutterView = root.view, flutterView.layer.isOpaque != opaque
+    else { return }
+    if root.responds(to: NSSelectorFromString("setViewOpaque:")) {
+      root.setValue(opaque, forKey: "viewOpaque")
+    }
+    flutterView.isOpaque = opaque
+    flutterView.layer.isOpaque = opaque
+    flutterView.backgroundColor = opaque ? nil : .clear
+  }
+
   /// Shows the plane at [rect] (window points, where Flutter's hole is).
   func frame(_ rect: CGRect, radius: CGFloat) {
     guard let view = plane, let window = view.superview as? UIWindow else { return }
+    setFlutterOpaque(false)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     view.frame = rect
@@ -123,13 +129,14 @@ final class VesperVideoPlane {
     CATransaction.commit()
   }
 
-  /// No hole shows the picture.
+  /// No hole shows the picture: the Flutter view opaque again.
   func hide() {
     guard let view = plane, !view.isHidden else { return }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     view.isHidden = true
     CATransaction.commit()
+    setFlutterOpaque(true)
   }
 
   /// Send log: what the plane is (Dart logs it).

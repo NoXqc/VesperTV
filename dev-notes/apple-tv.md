@@ -659,6 +659,16 @@ keeps its own texture players.
   preview, Multiview) the panel was only the faint gradient. `glassMenuFill`: the gradient over the dark
   fill there; the frosted look unchanged (the old colour only lent its 0xC2 opacity).
   test/glass_menu_test.dart.
+- Same build, owner on 1067: hold menus slow again, Home slow, Multiview "more laggy". The live log: UI
+  frames 15-41 ms on average (`Frames: avgRaster`) over the playing preview. 1066 / 1067 made the Flutter view
+  see-through (`viewOpaque` false) the first time the plane was used and left it so for the run: every
+  frame Core Animation blended the whole 4K Flutter layer over what's behind, everywhere. Now `frame()`
+  makes it see-through and `hide()` opaque again; the plane hides whenever no hole is visible (a page over
+  the guide, Multiview), not only when none exists.
+- **Play/Pause on Home** (owner, again): the live log showed `RemoteKey: Media Play Pause` on Home and no
+  `HomeMini:` line. His Home has its mini player off (OK opened full screen at once), and Home took the
+  play keys only with the mini player on. Without it, Play / Play-Pause now opens the card the remote is
+  on, as OK does (`HomeMini: Play/Pause opens ...`).
 
 ## Sideloading (no Mac, no TestFlight review)
 
