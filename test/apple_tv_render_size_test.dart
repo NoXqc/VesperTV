@@ -159,6 +159,12 @@ void main() {
     await g.tick();
     expect(g.level, 0);
     expect(starts, ['+dec', '-dec']);
+    // A 50 fps channel whose estimate still reads 42.9 just after it
+    // opened (LOG-RH94RB): its own rate decides ("start twice").
+    mpv.stream(3840, 2160, 42.9);
+    mpv.props['container-fps'] = '50';
+    await g.tick();
+    expect(g.level, 1);
   });
 
   test('Apple TV starts with mpv fast drawing (bilinear, no dither)', () {

@@ -145,8 +145,12 @@ class RenderSizeGuard {
     } catch (_) {
       path = '';
     }
-    var fps = await _num('estimated-vf-fps');
-    if (fps == null || fps <= 0) fps = await _num('container-fps');
+    // The stream's own rate first: mpv's estimate read 42.9 / 48.5 fps on
+    // 50 fps channels just after they opened, under the remembered step's
+    // rate, so their first start had none ("I always have to start a
+    // channel twice", owner, 1058, LOG-RH94RB).
+    var fps = await _num('container-fps');
+    if (fps == null || fps <= 0) fps = await _num('estimated-vf-fps');
     if (w == null || h == null || w <= 0 || h <= 0 || drops == null) {
       _drops = null;
       _bad = 0;

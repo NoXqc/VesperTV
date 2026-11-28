@@ -498,6 +498,16 @@ channel behind, Ask before exiting as a double Menu (1055, off by default).
 - Menu back from Send log worked (`Back reached the app (top: floating page SendLogScreen)` ->
   closed). No `AppleTvMenu: Menu pressed` lines: with the engine's recognizer on, presses don't reach
   `pressesBegan` (the recovery path only matters when they're off).
+- **1061, LOG-RH94RB, "I always have to start a channel twice to stop the frame drops"**: just after a
+  50 fps channel opened mpv's `estimated-vf-fps` read 42.9 (48.5 in LOG-DUWFSK), under the remembered
+  step's rate, so the first start had no decoder step and the second (estimate settled) had it. The
+  guard reads `container-fps` first. Confirmed by the owner on 1058: Back after full-screen zaps,
+  no minus at live.
+- Same log, **"buffer running to zero" in the first minute** (Sky Sports Football FHD, a provider
+  stream, not Tuliprox): 16 s read-ahead on open, then 14.8 -> 12.7 -> 6.4 -> 0 s, then 10 s with
+  0 KB arriving (`LiveFreeze: no picture for 10s ... 0 KB arrived`), then a burst and 17-20 s steady.
+  The source stopped sending; not changed in the app. Comparing the same channel on the Homatics
+  would separate the provider from the Apple TV's network.
 
 ## Sideloading (no Mac, no TestFlight review)
 
