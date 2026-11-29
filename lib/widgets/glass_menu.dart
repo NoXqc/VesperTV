@@ -361,31 +361,36 @@ class GlassMenuSurface extends StatelessWidget {
             child: ClipRRect(
               borderRadius: borderRadius,
               child: _FrostedBackdrop(
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Ink(
-                    decoration: BoxDecoration(
-                      // Darker without the blur: the video or page behind
-                      // stays quiet under the text.
-                      color: frosted
-                          ? const Color(0xC20D1016)
-                          : const Color(0xEB0D1016),
-                      borderRadius: borderRadius,
-                      border: Border.all(color: Colors.white24),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Colors.white.withValues(alpha: 0.15),
-                          accent.withValues(alpha: 0.045),
-                          Colors.black.withValues(alpha: 0.10),
-                        ],
-                        stops: const [0, 0.35, 1],
+                // Without the frost (over Multiview's videos, or a page using
+                // the panel itself) a dark fill keeps the video or page
+                // behind quiet under the text. Its own layer: a decoration's
+                // colour is dropped when it also has a gradient, which let
+                // Multiview's tiles show straight through its menus (owner
+                // photo, Fire Stick, 2026-11-29: "Multiview is too
+                // transparent we can't see").
+                child: ColoredBox(
+                  color: frosted ? Colors.transparent : const Color(0xEB0D1016),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Ink(
+                      decoration: BoxDecoration(
+                        borderRadius: borderRadius,
+                        border: Border.all(color: Colors.white24),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.15),
+                            accent.withValues(alpha: 0.045),
+                            Colors.black.withValues(alpha: 0.10),
+                          ],
+                          stops: const [0, 0.35, 1],
+                        ),
                       ),
+                      // Own layer: a row's focus step repaints only the rows,
+                      // never the panel's frost, gradient and shadow.
+                      child: RepaintBoundary(child: child),
                     ),
-                    // Own layer: a row's focus step repaints only the rows,
-                    // never the panel's frost, gradient and shadow.
-                    child: RepaintBoundary(child: child),
                   ),
                 ),
               ),
