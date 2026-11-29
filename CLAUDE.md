@@ -539,6 +539,14 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-29 - Settings sections fold (`claude/settings-folds`, worktree `VesperTV-claude-settingsfolds`, from main
+  17835303):** owner: "a sub group has a drop down ... In appearance if I want to tweak my live tv I need to scroll through all
+  the tabs toggles". `settingsSectionWidgets` (TV pane + phone category page): a category with 2+ titled sections shows
+  each as a `SettingsFoldHeader` (title, the rows' names while folded, count; OK / tap opens, folds the open one; OK again
+  folds), one open per category (`_openSections`, kept while the app runs). Untitled sections and Start here always show;
+  Right from the rail lands on the first row on screen (a folded header gets `firstNode`). Search unchanged. Old tests turn
+  folding off (`debugFoldSettingsSections = false` in test/flutter_test_config.dart); test/settings_folds_test.dart (3) turns
+  it on. No new strings. remote.html + guide.json. Not box-tested.
 - **Claude, 2026-11-28 - Multiview presets (`claude/mv-presets`, worktree `VesperTV-claude-mvpresets`, from main
   d32d2d4):** owner (Apple TV 1069 test): "we should add *save preset* for multiview on all platform-up to 5 presets".
   Header **Presets** on Android `MultiviewScreen` and `DesktopMultiviewScreen` (computers / iPhone / Apple TV), one menu
