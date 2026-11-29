@@ -1376,6 +1376,14 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "5371638d1dfe000c",
+    "category": "Settings",
+    "title": "Open one part of a Settings page",
+    "answer": "A Settings page with several parts (Appearance has Look, Language and clock, Home, Tabs, Live TV, Movies & TV Shows) shows them folded, with what's inside written under each name. OK opens one, and the one that was open folds; OK again folds it. The open one is remembered until VesperTV closes. Search settings still finds any setting directly.",
+    "controls": "Settings: OK on a section (Look, Tabs, Live TV...)",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "e02a04861d2aa487",
     "category": "Settings",
     "title": "Find a setting by name",
