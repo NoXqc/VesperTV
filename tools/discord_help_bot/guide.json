@@ -371,7 +371,7 @@
     "id": "7dd60da1eb923f65",
     "category": "Full screen",
     "title": "Data pool",
-    "answer": "Stream info in the options row opens the stream details card for 10 seconds: resolution, frame rate, codecs, measured bitrate, buffer and playback state. On a phone or tablet, tap the picture, then the chart button (Stream info) in the player bar. It's on by default; turn it off in Settings › Advanced › Data pool display to remove the tile.",
+    "answer": "Stream info in the options row opens the stream details card for 10 seconds: resolution, frame rate, codecs, measured bitrate, buffer and playback state. On a phone or tablet, tap the picture, then Info in the player's pill. It's on by default; turn it off in Settings › Advanced › Data pool display to remove the tile.",
     "controls": "Options row: Stream info ANDROID",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
@@ -379,8 +379,16 @@
     "id": "5f71da8ddda39a6a",
     "category": "Full screen",
     "title": "More options",
-    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Audio track, Subtitles, Audio sync, linked channel, Multiview, Sources, Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player bar.",
+    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Audio track, Subtitles, Audio sync, linked channel, Multiview, Sources, Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player's pill.",
     "controls": "OK then ▼ TV",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "98912a8bd7597704",
+    "category": "Full screen",
+    "title": "The player's pill",
+    "answer": "On a phone or tablet the player's buttons sit in a pill at the bottom, like the tabs: Favourite, Recent (or Next episode on a series), Audio & subtitles, Info and More. Audio & subtitles and More swap the pill for their own buttons (Audio track, Subtitles, Audio sync; Start over, Reload, Skip buttons, Live buffer, Multiview...): slide it sideways when they don't all fit, and Back brings the first pill back. In catch-up the pill starts with LIVE, Previous and Next programme. Android phones, iPhone and iPad.",
+    "controls": "Phone: tap the picture PHONE",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {

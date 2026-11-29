@@ -44,6 +44,7 @@ import '../widgets/player_bar_title.dart';
 import '../utils/channel_name_matching.dart';
 import '../widgets/player_controls.dart';
 import '../widgets/player_options_order.dart';
+import '../widgets/player_pill.dart';
 import '../widgets/player_overlays.dart';
 import '../widgets/desktop_video_status.dart';
 import '../utils/scrub_steps.dart';
@@ -2652,12 +2653,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
               child: _LiveRemainingLabel(channelId: _currentChannel.epgId)),
       ],
     );
-    final buttons = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      reverse: true,
-      child: Row(
-          mainAxisSize: MainAxisSize.min, children: _touchButtons(playlist)),
-    );
+    final buttons =
+        PlayerPill(visible: _controlsVisible, slots: _touchPillSlots(playlist));
     return [
       Positioned(
         top: 0,
@@ -2798,16 +2795,19 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                   builder: (context, box) => box.maxWidth >= 560
                       ? Row(children: [
                           Expanded(child: info),
-                          Flexible(child: buttons),
+                          Flexible(
+                              flex: 2,
+                              child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: buttons)),
                         ])
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             info,
-                            Align(
-                                alignment: Alignment.centerRight,
-                                child: buttons),
+                            const SizedBox(height: 6),
+                            Center(child: buttons),
                           ],
                         ),
                 ),
@@ -2826,77 +2826,139 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     ];
   }
 
-  /// Touch: the bottom row's buttons (play/pause and +-10 s are in the
-  /// middle of the screen).
-  List<Widget> _touchButtons(PlaylistManager playlist) => [
-        if (_isLive && !_inCatchup)
-          IconButton(
-            icon: const Icon(Icons.history, color: Colors.white),
-            tooltip: tr('Recall — go back to a recent channel'),
-            onPressed: _openRecallPicker,
-          ),
-        IconButton(
-          icon: Icon(
-            _currentChannel.isFavorite ? Icons.star : Icons.star_border,
-            color: _currentChannel.isFavorite ? Colors.amber : Colors.white,
-          ),
-          tooltip: _currentChannel.isFavorite
-              ? tr('Remove from favorites')
-              : tr('Add to favorites'),
-          onPressed: () {
-            playlist.toggleFavorite(_currentChannel);
-            setState(() {});
-          },
-        ),
-        if (_isLive)
-          IconButton(
-            icon: const Icon(Icons.event_note, color: Colors.white),
-            tooltip: tr('Channel schedule'),
-            onPressed: _openSchedule,
-          ),
-        if (_inCatchup)
-          TextButton.icon(
-            icon: const Icon(Icons.fiber_manual_record,
-                color: Colors.redAccent, size: 14),
-            label:
-                Text(tr('LIVE'), style: const TextStyle(color: Colors.white)),
-            onPressed: () => unawaited(_catchupCtl.backToLive()),
-          ),
-        if (_isLive && !_inCatchup)
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            tooltip: tr('Reload channel'),
-            onPressed: _reload,
-          ),
-        if (_previousEpisode != null)
-          IconButton(
-            icon: const Icon(Icons.skip_previous, color: Colors.white),
-            tooltip: tr('Previous episode'),
-            onPressed: () => _switchTo(_previousEpisode!),
-          ),
-        if (_nextEpisode != null)
-          IconButton(
-            icon: const Icon(Icons.skip_next, color: Colors.white),
-            tooltip: tr('Next episode'),
-            onPressed: () => _switchTo(_nextEpisode!),
-          ),
-        if (context.watch<AppPreferences>().dataPool)
-          IconButton(
-            icon: Icon(Icons.analytics_outlined,
-                color: _dataPoolOpen ? Colors.amber : Colors.white),
-            tooltip: tr('Data pool'),
-            onPressed: _toggleDataPool,
-          ),
-        DesktopAudioButton(
-            key: ValueKey('audio-${_currentChannel.id}'),
-            player: _player,
-            channel: _currentChannel),
-        // Live too: closed captions (CC) on / off.
-        DesktopSubtitleButton(
-            key: ValueKey(_currentChannel.id),
-            player: _player,
-            channel: _currentChannel),
-      ];
+  /// iPhone / iPad: the bottom buttons in the player pill, as on Android
+  /// phones (`PlayerControls._pillSlots`, owner 2026-11-29; play/pause and
+  /// the skips are in the middle of the screen). First pill: Favourite,
+  /// Recent (live) / Next episode / LIVE (catch-up), Audio & subtitles,
+  /// Info (Data pool), More.
+  List<Widget> _touchPillSlots(PlaylistManager playlist) {
+    final prefs = context.watch<AppPreferences>();
+    final live = _isLive && !_inCatchup;
+    final isFavourite = _currentChannel.isFavorite;
+    final favourite = PlayerPill.slot(
+        icon: isFavourite ? Icons.star : Icons.star_border,
+        iconColor: isFavourite ? Colors.amber : null,
+        label: tr('Favourite'),
+        semanticLabel:
+            isFavourite ? tr('Remove from favorites') : tr('Add to favorites'),
+        onTap: () {
+          playlist.toggleFavorite(_currentChannel);
+          setState(() {});
+        });
+    final delay = prefs.audioDelayMs;
+    final audio = <Widget>[
+      DesktopAudioButton(
+          key: ValueKey('pill-audio-${_currentChannel.id}'),
+          player: _player,
+          channel: _currentChannel,
+          tile: (open) => PlayerPill.slot(
+              icon: Icons.multitrack_audio,
+              label: tr('Audio'),
+              semanticLabel: tr('Audio track'),
+              onTap: open)),
+      // Live too: closed captions (CC) on / off.
+      DesktopSubtitleButton(
+          key: ValueKey('pill-subs-${_currentChannel.id}'),
+          player: _player,
+          channel: _currentChannel,
+          tile: (open) => PlayerPill.slot(
+              icon: Icons.subtitles, label: tr('Subtitles'), onTap: open)),
+      PlayerPill.slot(
+          icon: Icons.av_timer,
+          label: tr('Audio sync'),
+          detail:
+              delay == 0 ? null : '${delay > 0 ? '+' : '-'}${delay.abs()} ms',
+          onTap: () => showAudioDelayAdjuster(context)),
+    ];
+    final link = playlist.channelLinkFor(_currentChannel);
+    final linked = link == null ? null : playlist.resolveChannelLink(link);
+    final first = <Widget>[
+      if (_inCatchup)
+        PlayerPill.slot(
+            icon: Icons.fiber_manual_record,
+            iconColor: Colors.redAccent,
+            label: tr('LIVE'),
+            onTap: () => unawaited(_catchupCtl.backToLive())),
+      favourite,
+      if (live)
+        PlayerPill.slot(
+            icon: Icons.history,
+            label: tr('Recent'),
+            semanticLabel: tr('Recall — go back to a recent channel'),
+            onTap: _openRecallPicker)
+      else if (!_isLive && _nextEpisode != null)
+        PlayerPill.slot(
+            icon: Icons.skip_next,
+            label: tr('Next episode'),
+            onTap: () => _switchTo(_nextEpisode!)),
+      PlayerPillPage(
+          id: 'audio',
+          icon: Icons.multitrack_audio,
+          label: tr('Audio & subtitles'),
+          slots: audio),
+      if (prefs.dataPool)
+        PlayerPill.slot(
+            icon: Icons.analytics_outlined,
+            label: tr('Info'),
+            semanticLabel: tr('Data pool'),
+            selected: _dataPoolOpen,
+            onTap: _toggleDataPool),
+    ];
+    final more = <Widget>[
+      if (_previousEpisode != null)
+        PlayerPill.slot(
+            icon: Icons.skip_previous,
+            label: tr('Previous episode'),
+            onTap: () => _switchTo(_previousEpisode!)),
+      if (_isLive)
+        PlayerPill.slot(
+            icon: Icons.event_note,
+            label: tr('Schedule'),
+            semanticLabel: tr('Channel schedule'),
+            onTap: _openSchedule),
+      if (live && _currentChannel.hasCatchup)
+        PlayerPill.slot(
+            icon: Icons.restart_alt,
+            label: tr('Start over'),
+            semanticLabel: tr('Watch from the start'),
+            onTap: _startOver),
+      if (live)
+        PlayerPill.slot(
+            icon: Icons.refresh,
+            label: tr('Reload'),
+            semanticLabel: tr('Reload channel'),
+            onTap: _reload),
+      if (!live)
+        PlayerPill.slot(
+            icon: Icons.fast_forward_outlined,
+            label: tr('Skip'),
+            semanticLabel: tr('Skip buttons'),
+            onTap: () async {
+              await showSkipStepPicker(context);
+              if (mounted) setState(() {});
+            }),
+      if (linked != null)
+        PlayerPill.slot(
+            icon: Icons.swap_horiz,
+            label: playlist.playlistNameFor(linked.playlistId),
+            semanticLabel: tr('Switch to {playlistName}: {name}', {
+              'playlistName': playlist.playlistNameFor(linked.playlistId),
+              'name': linked.name
+            }),
+            onTap: () => _switchTo(linked)),
+      if (live && !prefs.hideMultiview)
+        PlayerPill.slot(
+            icon: Icons.grid_view,
+            label: tr('Multiview'),
+            semanticLabel: tr('Open in Multiview'),
+            onTap: _openMultiview),
+    ];
+    return [
+      ...first,
+      PlayerPillPage(
+          id: 'more', icon: Icons.more_horiz, label: tr('More'), slots: more),
+    ];
+  }
 
   /// Touch: elapsed | seek bar | length. Dragging moves the thumb; the
   /// seek happens on release (one seek, not one per finger move).

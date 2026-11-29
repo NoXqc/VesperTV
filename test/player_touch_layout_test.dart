@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
+import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/playback_service.dart';
+import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/player_controls.dart';
 
@@ -125,6 +128,120 @@ void main() {
     // Data pool display off: PlayerScreen passes nothing, no button.
     await pump(tester, const Size(915, 412), bar());
     expect(find.byIcon(Icons.analytics_outlined), findsNothing);
+  });
+
+  // Owner, 2026-11-29: the bottom buttons in the main tabs' pill; More (and
+  // Audio & subtitles) swap the pill for their own, Back returns.
+  group('player pill', () {
+    late PlaybackService playback;
+
+    Widget movieBar({bool active = true}) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: playback),
+          ],
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: PlayerControls(
+              insetForSystemBars: true,
+              touchLayout: true,
+              showActions: true,
+              active: active,
+              controller: _Controller(),
+              title: 'Marshals',
+              channelId: 'c',
+              isLive: false,
+              isFavorite: true,
+              onToggleFavorite: () {},
+              onToggleMore: () {},
+              onNext: () {},
+              onPrevious: () {},
+              onStreamInfo: () {},
+            ),
+          ),
+        );
+
+    Future<void> pumpBar(WidgetTester tester, Size size,
+        {bool active = true}) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      playback =
+          PlaybackService(storage, PlaylistManager(storage, CatalogDatabase()));
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider.value(value: storage),
+          ChangeNotifierProvider.value(value: AppPreferences(storage)),
+        ],
+        child: MaterialApp(home: Scaffold(body: movieBar(active: active))),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> rebuild(WidgetTester tester, {required bool active}) async {
+      final storage = StorageService();
+      await storage.init();
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider.value(value: storage),
+          ChangeNotifierProvider.value(value: AppPreferences(storage)),
+        ],
+        child: MaterialApp(home: Scaffold(body: movieBar(active: active))),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    for (final size in const [Size(412, 900), Size(915, 412)]) {
+      testWidgets('movie at $size: first pill, More and Audio swap it',
+          (tester) async {
+        await pumpBar(tester, size);
+        expect(tester.takeException(), isNull);
+        for (final label in const [
+          'Favourite',
+          'Next episode',
+          'Audio & subtitles',
+          'Info',
+          'More'
+        ]) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        // A favourite: the gold star.
+        expect(
+            tester.widget<Icon>(find.byIcon(Icons.star)).color, Colors.amber);
+        expect(find.text('Previous episode'), findsNothing);
+
+        await tester.tap(find.text('More'));
+        await tester.pumpAndSettle();
+        expect(find.text('Back'), findsOneWidget);
+        expect(find.text('Previous episode'), findsOneWidget);
+        expect(find.text('Skip'), findsOneWidget);
+        expect(find.text('Favourite'), findsNothing);
+
+        await tester.tap(find.text('Back'));
+        await tester.pumpAndSettle();
+        expect(find.text('Favourite'), findsOneWidget);
+        expect(find.text('Back'), findsNothing);
+
+        await tester.tap(find.text('Audio & subtitles'));
+        await tester.pumpAndSettle();
+        expect(find.text('Audio sync'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('the first pill is back once the controls hide',
+        (tester) async {
+      await pumpBar(tester, const Size(915, 412));
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Back'), findsOneWidget);
+      await rebuild(tester, active: false);
+      await rebuild(tester, active: true);
+      expect(find.text('Back'), findsNothing);
+      expect(find.text('Favourite'), findsOneWidget);
+    });
   });
 
   testWidgets('TV keeps the one-row bar with the title and transport',
