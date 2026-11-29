@@ -4151,4 +4151,47 @@ const Map<String, String> kEl = {
       "Τα αργά πρόσθετα συχνά απαντούν τη δεύτερη φορά.",
   "OK: search again · Back: close":
       "OK: νέα αναζήτηση · Πίσω: κλείσιμο",
+  // Open by itself (Settings > Startup, 2026-11-27).
+  "Open by itself":
+      "Αυτόματο άνοιγμα",
+  "Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.":
+      "Ανοίγει το {app} όταν ξεκινά το κουτί ή και όταν ξυπνά από την αναμονή. Ανοίγει όπως πάντα: το Άνοιγμα σε και η Συνέχιση τελευταίου καναλιού ορίζουν πού.",
+  "When the box starts":
+      "Όταν ξεκινά το κουτί",
+  "After a restart or a power cut.":
+      "Μετά από επανεκκίνηση ή διακοπή ρεύματος.",
+  "When the box starts or wakes up":
+      "Όταν ξεκινά ή ξυπνά το κουτί",
+  "Waking up needs the free remote buttons add-on.":
+      "Το ξύπνημα χρειάζεται το δωρεάν πρόσθετο κουμπιών τηλεχειριστηρίου.",
+  "Done: {app} opens by itself when the box starts or wakes up.":
+      "Έτοιμο: το {app} ανοίγει μόνο του όταν το κουτί ξεκινά ή ξυπνά.",
+  "Done: {app} opens by itself when the box starts.":
+      "Έτοιμο: το {app} ανοίγει μόνο του όταν ξεκινά το κουτί.",
+  "Waking up needs the add-on":
+      "Το ξύπνημα χρειάζεται το πρόσθετο",
+  "Android doesn't tell a sleeping app that the box woke up. The free \"{name}\" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android's Accessibility settings.":
+      "Το Android δεν ειδοποιεί μια εφαρμογή σε αναμονή ότι το κουτί ξύπνησε. Το δωρεάν πρόσθετο «{name}» μπορεί: ανοίγει το {app} όταν το κουτί ξυπνά ή ξεκινά. Εγκαταστήστε το και ενεργοποιήστε το στις ρυθμίσεις προσβασιμότητας του Android.",
+  "Install the add-on":
+      "Εγκατάσταση του πρόσθετου",
+  "Update the add-on":
+      "Ενημέρωση του πρόσθετου",
+  "This needs the newest \"{name}\" add-on: it opens {app} when the box wakes up or starts.":
+      "Χρειάζεται η νεότερη έκδοση του πρόσθετου «{name}»: ανοίγει το {app} όταν το κουτί ξυπνά ή ξεκινά.",
+  "Turn on the add-on":
+      "Ενεργοποίηση του πρόσθετου",
+  "Turn on \"{name}\" in Android's Accessibility settings. If Android says it is a restricted setting, allow restricted settings in its App info first. Remote buttons has both.":
+      "Ενεργοποιήστε το «{name}» στις ρυθμίσεις προσβασιμότητας του Android. Αν το Android πει ότι είναι περιορισμένη ρύθμιση, επιτρέψτε πρώτα τις περιορισμένες ρυθμίσεις στις πληροφορίες εφαρμογής του. Τα Κουμπιά τηλεχειριστηρίου έχουν και τα δύο.",
+  "Open Remote buttons":
+      "Άνοιγμα Κουμπιών τηλεχειριστηρίου",
+  "Allow Display over other apps":
+      "Επιτρέψτε την εμφάνιση πάνω από άλλες εφαρμογές",
+  "To open by itself after a restart, Android needs {app} allowed to display over other apps: turn it on for {app} on the next screen. The free remote buttons add-on can open it instead.":
+      "Για να ανοίγει μόνο του μετά από επανεκκίνηση, το Android χρειάζεται να επιτρέπεται στο {app} η εμφάνιση πάνω από άλλες εφαρμογές: ενεργοποιήστε το για το {app} στην επόμενη οθόνη. Το δωρεάν πρόσθετο κουμπιών τηλεχειριστηρίου μπορεί να το ανοίξει αντί γι' αυτό.",
+  "Open the setting":
+      "Άνοιγμα της ρύθμισης",
+  "One more step":
+      "Ένα βήμα ακόμα",
+  "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
+      "Αυτό το κουτί κρύβει τη σελίδα του Android «Εμφάνιση πάνω από άλλες εφαρμογές». Το δωρεάν πρόσθετο «{name}» ανοίγει το {app} αντί γι' αυτό: Ρυθμίσεις > Αντίγραφα και συσκευές > Κουμπιά τηλεχειριστηρίου.",
 };

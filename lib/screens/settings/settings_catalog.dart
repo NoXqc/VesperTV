@@ -18,6 +18,8 @@ import '../../services/launcher_channels.dart';
 import '../../services/playback_service.dart';
 import '../../services/recording_service.dart';
 import '../../services/apple_tv_remote.dart';
+import '../../services/auto_start.dart';
+import '../../widgets/settings_scaffold.dart';
 import '../../services/remote_buttons.dart';
 import '../../services/storage_service.dart';
 import '../../services/subtitle_tracks.dart';
@@ -1544,6 +1546,26 @@ class SettingsCatalog {
                     await _storage.setResumeLastChannelAtStartup(v == 'full');
                     await _storage.setResumeLastChannelInGuide(v == 'guide');
                   })),
+          // Discord, 2026-11-27: open on Live TV after a restart / sleep.
+          if (AutoStart.supported && prefs.isTelevision)
+            SettingsChoice(
+                id: 'auto_start',
+                icon: Icons.power_settings_new,
+                title: tr('Open by itself'),
+                help: tr(
+                    'Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.',
+                    {'app': AppConstants.appName}),
+                options: [
+                  SettingsOption(AutoStart.off, tr('Off')),
+                  SettingsOption(AutoStart.boot, tr('When the box starts'),
+                      subtitle: tr('After a restart or a power cut.')),
+                  SettingsOption(
+                      AutoStart.wake, tr('When the box starts or wakes up'),
+                      subtitle: tr(
+                          'Waking up needs the free remote buttons add-on.')),
+                ],
+                selected: prefs.autoStart,
+                onPick: _pickAutoStart),
           SettingsToggle(
               id: 'fast_startup',
               icon: Icons.bolt,
@@ -1582,6 +1604,109 @@ class SettingsCatalog {
         ]),
       ],
     );
+  }
+
+  /// Open by itself: saves the choice, then says what this box still needs
+  /// for it (the add-on, or Android's Display over other apps), if anything.
+  Future<void> _pickAutoStart(String choice) async {
+    await _prefs.setAutoStart(choice);
+    if (choice == AutoStart.off) return;
+    final box = await RemoteKeys.status();
+    final device = await AutoStart.status();
+    final need = AutoStart.need(
+        choice: choice,
+        addon: box == null
+            ? null
+            : (
+                installed: box.installed,
+                connected: box.connected,
+                version: box.version,
+              ),
+        device: device);
+    if (!context.mounted) return;
+    const app = AppConstants.appName;
+    if (need == null) {
+      _tell(choice == AutoStart.wake
+          ? tr('Done: {app} opens by itself when the box starts or wakes up.',
+              {'app': app})
+          : tr('Done: {app} opens by itself when the box starts.',
+              {'app': app}));
+      return;
+    }
+    await _explainAutoStart(need);
+  }
+
+  void _tell(String text) => ScaffoldMessenger.maybeOf(context)
+      ?.showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _explainAutoStart(AutoStartNeed need) async {
+    const app = AppConstants.appName;
+    const name = '$app remote buttons';
+    final (title, text, action) = switch (need) {
+      AutoStartNeed.installAddon => (
+          tr('Waking up needs the add-on'),
+          tr('Android doesn\'t tell a sleeping app that the box woke up. The free "{name}" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android\'s Accessibility settings.',
+              {'name': name, 'app': app}),
+          tr('Install the add-on'),
+        ),
+      AutoStartNeed.updateAddon => (
+          tr('Update the add-on'),
+          tr('This needs the newest "{name}" add-on: it opens {app} when the box wakes up or starts.',
+              {'name': name, 'app': app}),
+          tr('Update the add-on'),
+        ),
+      AutoStartNeed.turnOnAddon => (
+          tr('Turn on the add-on'),
+          tr('Turn on "{name}" in Android\'s Accessibility settings. If Android says it is a restricted setting, allow restricted settings in its App info first. Remote buttons has both.',
+              {'name': name}),
+          tr('Open Remote buttons'),
+        ),
+      AutoStartNeed.allowOverlay => (
+          tr('Allow Display over other apps'),
+          tr('To open by itself after a restart, Android needs {app} allowed to display over other apps: turn it on for {app} on the next screen. The free remote buttons add-on can open it instead.',
+              {'app': app}),
+          tr('Open the setting'),
+        ),
+      AutoStartNeed.overlayHidden => (
+          tr('One more step'),
+          tr('This box hides Android\'s Display over other apps page. The free "{name}" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.',
+              {'name': name, 'app': app}),
+          tr('Open Remote buttons'),
+        ),
+    };
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(text),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(action),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr('Later')),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !context.mounted) return;
+    switch (need) {
+      case AutoStartNeed.installAddon || AutoStartNeed.updateAddon:
+        final message = addonInstallMessage(await RemoteKeys.installAddon());
+        if (message != null && context.mounted) _tell(message);
+      case AutoStartNeed.turnOnAddon || AutoStartNeed.overlayHidden:
+        await openSettingsPage<void>(
+            context, (_) => const RemoteButtonsScreen());
+      case AutoStartNeed.allowOverlay:
+        if (!await AutoStart.openOverlaySettings() && context.mounted) {
+          _tell(tr(
+              'This box hides Android\'s Display over other apps page. The free "{name}" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.',
+              {'name': name, 'app': app}));
+        }
+    }
   }
 
   // ------------------------------------------------------------- recordings

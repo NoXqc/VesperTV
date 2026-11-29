@@ -610,6 +610,13 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   again when nothing is listed, else a Search again row after the streams (Down). 3 strings x 8 languages; remote.html
   "No stream found? Search again" + guide.json. test/archive_search_again_test.dart (6). Log `ArchiveStreams: search
   again sources=N`.
+- **Claude, 2026-11-27 - Open by itself: VesperTV after a restart or waking up (`claude/auto-start`, worktree
+  `VesperTV-claude-autostart`, from main d32d2d4):** Discord request + owner "Build it". Settings > Profiles & startup >
+  Startup > **Open by itself** (TV boxes): Off / When the box starts / ...or wakes up (`vesper_auto_start`, device-only).
+  Restart: `BootReceiver` -> `AutoStart.kt` (needs Display over other apps; 1 px overlay for Android 15). Wake: the remote
+  buttons add-on **version 2** (`AutoStartWatch.kt`: SCREEN_ON, never over another app; also after a restart), told the
+  choice over the link. Settings explains what's missing (`AutoStart.need`). Details: dev-notes/remote-buttons.md "Open by
+  itself". Tests: test/auto_start_test.dart, AutoStartPolicyTest (app 3 + add-on 6).
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now

@@ -4189,4 +4189,47 @@ const Map<String, String> kIt = {
       "I componenti aggiuntivi lenti spesso rispondono la seconda volta.",
   "OK: search again · Back: close":
       "OK: cerca di nuovo · Indietro: chiudi",
+  // Open by itself (Settings > Startup, 2026-11-27).
+  "Open by itself":
+      "Apertura automatica",
+  "Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.":
+      "Apre {app} all'avvio del box, o anche quando esce dallo standby. Si apre come al solito: Apri su e Riprendi l'ultimo canale decidono dove.",
+  "When the box starts":
+      "All'avvio del box",
+  "After a restart or a power cut.":
+      "Dopo un riavvio o un'interruzione di corrente.",
+  "When the box starts or wakes up":
+      "All'avvio o all'uscita dallo standby",
+  "Waking up needs the free remote buttons add-on.":
+      "L'uscita dallo standby richiede il componente gratuito dei tasti del telecomando.",
+  "Done: {app} opens by itself when the box starts or wakes up.":
+      "Fatto: {app} si apre da solo all'avvio del box o all'uscita dallo standby.",
+  "Done: {app} opens by itself when the box starts.":
+      "Fatto: {app} si apre da solo all'avvio del box.",
+  "Waking up needs the add-on":
+      "L'uscita dallo standby richiede il componente",
+  "Android doesn't tell a sleeping app that the box woke up. The free \"{name}\" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android's Accessibility settings.":
+      "Android non avvisa un'app addormentata che il box si è svegliato. Il componente gratuito “{name}” invece sì: apre {app} quando il box si sveglia o si avvia. Installalo, poi attivalo nelle impostazioni di accessibilità di Android.",
+  "Install the add-on":
+      "Installa il componente",
+  "Update the add-on":
+      "Aggiorna il componente",
+  "This needs the newest \"{name}\" add-on: it opens {app} when the box wakes up or starts.":
+      "Serve l'ultima versione del componente “{name}”: apre {app} quando il box si sveglia o si avvia.",
+  "Turn on the add-on":
+      "Attiva il componente",
+  "Turn on \"{name}\" in Android's Accessibility settings. If Android says it is a restricted setting, allow restricted settings in its App info first. Remote buttons has both.":
+      "Attiva “{name}” nelle impostazioni di accessibilità di Android. Se Android dice che è un'impostazione con restrizioni, consenti prima le impostazioni con restrizioni nelle sue info app. Tasti del telecomando ha entrambe le cose.",
+  "Open Remote buttons":
+      "Apri Tasti del telecomando",
+  "Allow Display over other apps":
+      "Consenti Mostra sopra altre app",
+  "To open by itself after a restart, Android needs {app} allowed to display over other apps: turn it on for {app} on the next screen. The free remote buttons add-on can open it instead.":
+      "Per aprirsi da solo dopo un riavvio, Android deve consentire a {app} di mostrarsi sopra altre app: attivalo per {app} nella schermata successiva. Il componente gratuito dei tasti del telecomando può aprirlo al suo posto.",
+  "Open the setting":
+      "Apri l'impostazione",
+  "One more step":
+      "Ancora un passo",
+  "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
+      "Questo box nasconde la pagina Android “Mostra sopra altre app”. Il componente gratuito “{name}” apre {app} al suo posto: Impostazioni > Backup e dispositivi > Tasti del telecomando.",
 };

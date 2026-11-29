@@ -144,12 +144,23 @@ object RemoteKeysLink {
     }
 
     private fun pushState() {
+        val context = appContext
         send(
             Message.obtain(
                 null, STATE, if (onScreen?.get() != null) 1 else 0, if (learning) 1 else 0
-            ).apply { data = Bundle().apply { putIntArray("taken", taken) } }
+            ).apply {
+                data = Bundle().apply {
+                    putIntArray("taken", taken)
+                    // Open by itself (AutoStart.kt): the add-on (version 2+) keeps it and opens
+                    // VesperTV when the box wakes up or restarts; version 1 ignores it.
+                    if (context != null) putString("autoStart", AutoStart.mode(context))
+                }
+            }
         )
     }
+
+    /** Settings changed Open by itself: tell the add-on now (when it is linked). */
+    fun refresh() = pushState()
 
     /** `vespertv/remote_keys`, from Settings > Remote buttons (RemoteKeys in Dart). */
     fun handle(activity: Activity, call: MethodCall, result: MethodChannel.Result) {
@@ -174,6 +185,7 @@ object RemoteKeysLink {
                         "installed" to installed,
                         "enabled" to (installed && enabled(context)),
                         "connected" to (installed && connected),
+                        "version" to (if (installed) version(context) else 0),
                     )
                 )
             }
@@ -198,6 +210,19 @@ object RemoteKeysLink {
         true
     } catch (_: Exception) {
         false
+    }
+
+    /** The add-on's versionCode (2+ opens VesperTV by itself), 0 when unknown. */
+    private fun version(context: Context): Long = try {
+        val info = context.packageManager.getPackageInfo(ADDON, 0)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+    } catch (_: Exception) {
+        0L
     }
 
     private fun installed(context: Context): Boolean = try {

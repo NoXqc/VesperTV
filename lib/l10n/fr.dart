@@ -4200,4 +4200,47 @@ const Map<String, String> kFr = {
       "Les extensions lentes répondent souvent la deuxième fois.",
   "OK: search again · Back: close":
       "OK : rechercher à nouveau · Retour : fermer",
+  // Open by itself (Settings > Startup, 2026-11-27).
+  "Open by itself":
+      "Ouverture automatique",
+  "Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.":
+      "Ouvre {app} au démarrage du boîtier, ou aussi à sa sortie de veille. Il s'ouvre comme d'habitude : Ouvrir sur et Reprendre la dernière chaîne décident où.",
+  "When the box starts":
+      "Au démarrage du boîtier",
+  "After a restart or a power cut.":
+      "Après un redémarrage ou une coupure de courant.",
+  "When the box starts or wakes up":
+      "Au démarrage ou à la sortie de veille",
+  "Waking up needs the free remote buttons add-on.":
+      "La sortie de veille demande le module gratuit des boutons de la télécommande.",
+  "Done: {app} opens by itself when the box starts or wakes up.":
+      "C'est fait : {app} s'ouvre tout seul au démarrage du boîtier ou à sa sortie de veille.",
+  "Done: {app} opens by itself when the box starts.":
+      "C'est fait : {app} s'ouvre tout seul au démarrage du boîtier.",
+  "Waking up needs the add-on":
+      "La sortie de veille demande le module",
+  "Android doesn't tell a sleeping app that the box woke up. The free \"{name}\" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android's Accessibility settings.":
+      "Android ne prévient pas une appli endormie que le boîtier s'est réveillé. Le module gratuit « {name} », lui, le peut : il ouvre {app} quand le boîtier se réveille ou démarre. Installez-le, puis activez-le dans les paramètres d'accessibilité d'Android.",
+  "Install the add-on":
+      "Installer le module",
+  "Update the add-on":
+      "Mettre à jour le module",
+  "This needs the newest \"{name}\" add-on: it opens {app} when the box wakes up or starts.":
+      "Il faut la dernière version du module « {name} » : il ouvre {app} quand le boîtier se réveille ou démarre.",
+  "Turn on the add-on":
+      "Activer le module",
+  "Turn on \"{name}\" in Android's Accessibility settings. If Android says it is a restricted setting, allow restricted settings in its App info first. Remote buttons has both.":
+      "Activez « {name} » dans les paramètres d'accessibilité d'Android. Si Android parle de paramètre restreint, autorisez d'abord les paramètres restreints dans les infos de l'appli. Boutons de la télécommande propose les deux.",
+  "Open Remote buttons":
+      "Ouvrir Boutons de la télécommande",
+  "Allow Display over other apps":
+      "Autoriser l'affichage par-dessus d'autres applis",
+  "To open by itself after a restart, Android needs {app} allowed to display over other apps: turn it on for {app} on the next screen. The free remote buttons add-on can open it instead.":
+      "Pour s'ouvrir tout seul après un redémarrage, {app} doit être autorisé à s'afficher par-dessus d'autres applis : activez-le pour {app} sur l'écran suivant. Le module gratuit des boutons de la télécommande peut l'ouvrir à la place.",
+  "Open the setting":
+      "Ouvrir le réglage",
+  "One more step":
+      "Encore une étape",
+  "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
+      "Ce boîtier cache la page Android « Afficher par-dessus d'autres applis ». Le module gratuit « {name} » ouvre {app} à la place : Paramètres > Sauvegarde et appareils > Boutons de la télécommande.",
 };

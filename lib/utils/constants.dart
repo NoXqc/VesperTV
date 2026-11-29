@@ -538,6 +538,13 @@ class AppConstants {
   /// a full sync with the app closed — see `services/content_updates.dart`.
   static const String keyContentUpdates = 'vesper_content_updates';
 
+  /// Settings > Profiles & startup > Startup > Open by itself (Android TV
+  /// boxes, `services/auto_start.dart`): 'off', 'boot' (after a restart) or
+  /// 'wake' (after a restart or waking from sleep, with the remote buttons
+  /// add-on). Read natively (AutoStart.kt) and handed to the add-on.
+  /// Device-only: never transferred or synced, kept by a backup.
+  static const String keyAutoStart = 'vesper_auto_start';
+
   /// When that job next has something due (ms since epoch). Read natively,
   /// so a run with nothing due doesn't start a Flutter engine.
   static const String keyContentUpdatesNextDue = 'vesper_content_next_due';

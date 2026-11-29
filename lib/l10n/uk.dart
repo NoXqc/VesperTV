@@ -4009,4 +4009,47 @@ const Map<String, String> kUk = {
       "Повільні доповнення часто відповідають з другого разу.",
   "OK: search again · Back: close":
       "OK: шукати знову · «Назад»: закрити",
+  // Open by itself (Settings > Startup, 2026-11-27).
+  "Open by itself":
+      "Автоматичне відкриття",
+  "Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.":
+      "Відкриває {app}, коли пристрій вмикається, або також коли він виходить зі сну. Відкривається як завжди: «Відкривати на» і «Продовжувати останній канал» вирішують, де.",
+  "When the box starts":
+      "Коли пристрій вмикається",
+  "After a restart or a power cut.":
+      "Після перезапуску чи вимкнення світла.",
+  "When the box starts or wakes up":
+      "Коли пристрій вмикається чи прокидається",
+  "Waking up needs the free remote buttons add-on.":
+      "Для пробудження потрібен безкоштовний додаток кнопок пульта.",
+  "Done: {app} opens by itself when the box starts or wakes up.":
+      "Готово: {app} відкривається сам, коли пристрій вмикається чи прокидається.",
+  "Done: {app} opens by itself when the box starts.":
+      "Готово: {app} відкривається сам, коли пристрій вмикається.",
+  "Waking up needs the add-on":
+      "Для пробудження потрібен додаток",
+  "Android doesn't tell a sleeping app that the box woke up. The free \"{name}\" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android's Accessibility settings.":
+      "Android не повідомляє сплячому застосунку, що пристрій прокинувся. Безкоштовний додаток «{name}» це вміє: він відкриває {app}, коли пристрій прокидається чи вмикається. Установіть його, а потім увімкніть у налаштуваннях спеціальних можливостей Android.",
+  "Install the add-on":
+      "Установити додаток",
+  "Update the add-on":
+      "Оновити додаток",
+  "This needs the newest \"{name}\" add-on: it opens {app} when the box wakes up or starts.":
+      "Потрібна найновіша версія додатка «{name}»: він відкриває {app}, коли пристрій прокидається чи вмикається.",
+  "Turn on the add-on":
+      "Увімкнути додаток",
+  "Turn on \"{name}\" in Android's Accessibility settings. If Android says it is a restricted setting, allow restricted settings in its App info first. Remote buttons has both.":
+      "Увімкніть «{name}» у налаштуваннях спеціальних можливостей Android. Якщо Android каже, що це обмежене налаштування, спершу дозвольте обмежені налаштування в його «Про застосунок». У «Кнопки пульта» є обидва.",
+  "Open Remote buttons":
+      "Відкрити «Кнопки пульта»",
+  "Allow Display over other apps":
+      "Дозволити показ поверх інших додатків",
+  "To open by itself after a restart, Android needs {app} allowed to display over other apps: turn it on for {app} on the next screen. The free remote buttons add-on can open it instead.":
+      "Щоб відкриватися самому після перезапуску, Android має дозволити {app} показ поверх інших додатків: увімкніть це для {app} на наступному екрані. Безкоштовний додаток кнопок пульта може відкрити його замість цього.",
+  "Open the setting":
+      "Відкрити налаштування",
+  "One more step":
+      "Ще один крок",
+  "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
+      "Цей пристрій приховує сторінку Android «Показ поверх інших додатків». Безкоштовний додаток «{name}» відкриває {app} замість цього: Налаштування > Резервні копії та пристрої > Кнопки пульта.",
 };

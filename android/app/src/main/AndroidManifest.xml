@@ -150,6 +150,8 @@
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <!-- Some boxes' fast boot sends this instead. -->
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
         <!-- The network time arriving after a boot: background jobs scheduled while the box was

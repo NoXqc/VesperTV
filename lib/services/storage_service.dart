@@ -15,6 +15,7 @@ import '../utils/adult_groups.dart';
 import '../utils/app_store.dart';
 import '../utils/constants.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
+import 'auto_start.dart';
 
 /// Wraps [SharedPreferences] for small settings values, and the OS temp
 /// directory for larger cached payloads (parsed playlist/catalog JSON) —
@@ -797,6 +798,12 @@ class StorageService {
       _prefs.getBool(AppConstants.keyContentUpdates) ?? false;
   Future<void> setContentUpdates(bool value) =>
       _prefs.setBool(AppConstants.keyContentUpdates, value);
+
+  /// See [AppConstants.keyAutoStart].
+  String getAutoStart() =>
+      AutoStart.normalize(_prefs.getString(AppConstants.keyAutoStart));
+  Future<void> setAutoStart(String value) =>
+      _prefs.setString(AppConstants.keyAutoStart, AutoStart.normalize(value));
 
   /// See [AppConstants.keyContentUpdatesNextDue]. 0 = check at the next run.
   Future<void> setContentUpdatesNextDue(DateTime? at) => _prefs.setInt(
@@ -2053,6 +2060,8 @@ class StorageService {
     AppConstants.keyArchiveReadyWatch,
     AppConstants.keyContentUpdates,
     AppConstants.keyContentUpdatesNextDue,
+    // This box's own start (Open by itself).
+    AppConstants.keyAutoStart,
     // Not the Dispatcharr / Tuliprox sign-ins: Transfer and sync carry them,
     // encrypted like the playlists' passwords (owner, 2026-11-20).
   };

@@ -134,6 +134,8 @@ class BootReceiver : BroadcastReceiver() {
         RecorderScheduler.arm(context)
         // The box may still be on its firmware's date: the jobs' waits are checked again later.
         WorkClock.checkAfterBoot(context)
+        // Settings > Startup > Open by itself (finishes the broadcast when done; last).
+        AutoStart.onBoot(context, goAsync())
     }
 }
 
