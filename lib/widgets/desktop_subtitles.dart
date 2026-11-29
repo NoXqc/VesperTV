@@ -12,6 +12,7 @@ import '../services/app_preferences.dart';
 import '../services/storage_service.dart';
 import '../services/desktop_stream_setup.dart';
 import '../services/subtitle_tracks.dart';
+import '../utils/subtitle_style.dart';
 import '../utils/app_store.dart';
 import 'tv_menu_tile.dart';
 
@@ -297,10 +298,17 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
             subtitle: tr(AppPreferences.subtitleSizeName(
                 context.read<AppPreferences>().subtitleScale)),
             result: 'size'),
+        _option(sheet,
+            selected: false,
+            icon: Icons.format_color_text,
+            title: tr('Subtitle style'),
+            subtitle: context.read<AppPreferences>().subtitleStyle.summary,
+            result: 'style'),
       ],
     );
     if (chosen == null || chosen == 'keep' || !mounted) return;
     if (chosen == 'size') return _pickSize();
+    if (chosen == 'style') return _pickStyle();
     if (chosen == 'preferred') return _pickPreferred();
     if (chosen == 'online') return _searchOnline();
     if (chosen is ({String lang})) return _applyOnlineLang(chosen.lang);
@@ -358,6 +366,50 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
       messenger.showSnackBar(SnackBar(
           content:
               Text(tr('No {language} subtitles for this title.', language))));
+    }
+  }
+
+  /// Background, colour and font ([SubtitleStyle]); one pick per opening.
+  Future<void> _pickStyle() async {
+    final prefs = context.read<AppPreferences>();
+    final style = prefs.subtitleStyle;
+    Widget heading(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+        child: Text(text,
+            style: const TextStyle(
+                color: Colors.white60,
+                fontSize: 13,
+                fontWeight: FontWeight.w600)));
+    final picked = await _sheet<(String, String)>(
+      tr('Subtitle style'),
+      (sheet) => [
+        heading(tr('Subtitle background')),
+        for (final (id, name) in SubtitleStyle.backgrounds)
+          _option(sheet,
+              selected: id == style.background,
+              title: tr(name),
+              result: ('background', id)),
+        heading(tr('Subtitle colour')),
+        for (final (id, name) in SubtitleStyle.colours)
+          _option(sheet,
+              selected: id == style.colour,
+              title: tr(name),
+              result: ('colour', id)),
+        heading(tr('Subtitle font')),
+        for (final (id, name) in SubtitleStyle.fonts)
+          _option(sheet,
+              selected: id == style.font,
+              title: tr(name),
+              result: ('font', id)),
+      ],
+    );
+    switch (picked) {
+      case ('background', final id):
+        prefs.setSubtitleBackground(id);
+      case ('colour', final id):
+        prefs.setSubtitleColour(id);
+      case ('font', final id):
+        prefs.setSubtitleFont(id);
     }
   }
 

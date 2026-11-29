@@ -188,19 +188,21 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
     final text = raw.replaceAll(_tags, '').trim();
     if (text.isEmpty) return const SizedBox.shrink();
     final size = MediaQuery.sizeOf(context);
-    final scale = context.watch<AppPreferences>().subtitleScale;
+    final prefs = context.watch<AppPreferences>();
+    final scale = prefs.subtitleScale;
+    // Settings > Playback > Audio & subtitles: background, colour, font.
+    final look = prefs.subtitleStyle;
     final caption = Text(
       text,
       textAlign: TextAlign.center,
       // Broadcast snapshots already contain their row breaks. Wrapping a
       // 32-column CEA-608 row adds lines the broadcaster never intended.
       softWrap: !_closedCaptions,
-      style: TextStyle(
-        color: Colors.white,
+      style: look.apply(TextStyle(
         fontSize: (size.shortestSide / 22).clamp(16.0, 30.0) * scale,
         fontWeight: FontWeight.w600,
         height: 1.25,
-      ),
+      )),
     );
     return Center(
       child: Container(
@@ -208,7 +210,7 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
             maxWidth: size.width * (_closedCaptions ? 0.9 : 0.8)),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.55),
+          color: look.boxColour,
           borderRadius: BorderRadius.circular(6),
         ),
         // Fit the complete CC snapshot to the actual available width,

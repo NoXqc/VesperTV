@@ -4170,4 +4170,27 @@ const Map<String, String> kFr = {
   // Search: one result per movie / show, its copies in "Choose a source".
   "Choose a source · {n} available":
       "Choisir une source · {n} disponibles",
+  // Subtitle style (2026-11-29).
+  "Subtitle style":
+      "Style des sous-titres",
+  "Subtitle background":
+      "Fond des sous-titres",
+  "Subtitle colour":
+      "Couleur des sous-titres",
+  "Subtitle font":
+      "Police des sous-titres",
+  "Black box":
+      "Boîte noire",
+  "Faded box":
+      "Boîte estompée",
+  "Outline only":
+      "Contour seul",
+  "Shadow only":
+      "Ombre seule",
+  "Serif":
+      "Avec empattements",
+  "Monospace":
+      "Chasse fixe",
+  "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
+      "Sous-titres texte et sous-titres codés, sur cet appareil. Les sous-titres en image (DVB, PGS) gardent leur propre style. Aussi dans le menu Sous-titres du lecteur.",
 };

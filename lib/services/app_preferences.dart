@@ -18,6 +18,7 @@ import 'device_defaults.dart';
 import 'playback_service.dart';
 import 'storage_service.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/subtitle_style.dart';
 
 /// App-wide UI/behavior preferences (theme, clock, layout mode, whether
 /// this device is allowed to play anything right now).
@@ -396,6 +397,29 @@ class AppPreferences extends ChangeNotifier {
 
   void setSubtitleScale(double value) {
     _storage.setSubtitleScale(value);
+    notifyListeners();
+  }
+
+  /// Subtitle background, colour and font ([SubtitleStyle]): Settings >
+  /// Playback > Audio & subtitles or the player's Subtitles menu > Subtitle
+  /// style. Device-only, like the size.
+  SubtitleStyle get subtitleStyle => SubtitleStyle(
+      background: _storage.getSubtitleBackground(),
+      colour: _storage.getSubtitleColour(),
+      font: _storage.getSubtitleFont());
+
+  void setSubtitleBackground(String value) {
+    _storage.setSubtitleBackground(value);
+    notifyListeners();
+  }
+
+  void setSubtitleColour(String value) {
+    _storage.setSubtitleColour(value);
+    notifyListeners();
+  }
+
+  void setSubtitleFont(String value) {
+    _storage.setSubtitleFont(value);
     notifyListeners();
   }
 

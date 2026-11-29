@@ -4052,4 +4052,27 @@ const Map<String, String> kDe = {
   // Search: one result per movie / show, its copies in "Choose a source".
   "Choose a source · {n} available":
       "Quelle wählen · {n} verfügbar",
+  // Subtitle style (2026-11-29).
+  "Subtitle style":
+      "Untertitelstil",
+  "Subtitle background":
+      "Untertitel-Hintergrund",
+  "Subtitle colour":
+      "Untertitelfarbe",
+  "Subtitle font":
+      "Untertitel-Schrift",
+  "Black box":
+      "Schwarzer Kasten",
+  "Faded box":
+      "Blasser Kasten",
+  "Outline only":
+      "Nur Kontur",
+  "Shadow only":
+      "Nur Schatten",
+  "Serif":
+      "Serifenschrift",
+  "Monospace":
+      "Festbreitenschrift",
+  "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
+      "Text-Untertitel und Closed Captions, auf diesem Gerät. Bild-Untertitel (DVB, PGS) behalten ihr eigenes Aussehen. Auch im Untertitel-Menü des Players.",
 };

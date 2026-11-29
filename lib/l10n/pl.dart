@@ -3992,4 +3992,27 @@ const Map<String, String> kPl = {
   // Search: one result per movie / show, its copies in "Choose a source".
   "Choose a source · {n} available":
       "Wybierz źródło · dostępne: {n}",
+  // Subtitle style (2026-11-29).
+  "Subtitle style":
+      "Styl napisów",
+  "Subtitle background":
+      "Tło napisów",
+  "Subtitle colour":
+      "Kolor napisów",
+  "Subtitle font":
+      "Czcionka napisów",
+  "Black box":
+      "Czarne pole",
+  "Faded box":
+      "Przygaszone pole",
+  "Outline only":
+      "Tylko obrys",
+  "Shadow only":
+      "Tylko cień",
+  "Serif":
+      "Szeryfowa",
+  "Monospace":
+      "O stałej szerokości",
+  "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
+      "Napisy tekstowe i napisy dla niesłyszących, na tym urządzeniu. Napisy obrazkowe (DVB, PGS) zachowują swój wygląd. Także w menu Napisy odtwarzacza.",
 };

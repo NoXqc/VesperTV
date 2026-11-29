@@ -156,6 +156,31 @@ final List<_AiSetting> _aiSettings = [
       read: (b) => _subtitleSizeKey(b.prefs.subtitleScale),
       write: (b, v) async => b.prefs.setSubtitleScale(_subtitleScales[v]!)),
   _AiSetting(
+      'subtitle_background',
+      'playback',
+      'Subtitle background',
+      'Behind subtitles and captions: box (the black box), faded (a lighter '
+          'box), outline (no box, edged letters), shadow (no box).',
+      choices: [for (final c in SubtitleStyle.backgrounds) c],
+      read: (b) => b.prefs.subtitleStyle.background,
+      write: (b, v) async => b.prefs.setSubtitleBackground('$v')),
+  _AiSetting('subtitle_colour', 'playback', 'Subtitle colour',
+      'The colour of subtitles and captions.',
+      choices: [for (final c in SubtitleStyle.colours) c],
+      read: (b) => b.prefs.subtitleStyle.colour,
+      write: (b, v) async => b.prefs.setSubtitleColour('$v')),
+  _AiSetting('subtitle_font', 'playback', 'Subtitle font',
+      'The font of subtitles and captions.',
+      choices: [
+        for (final (id, name) in SubtitleStyle.fonts)
+          (id.isEmpty ? 'default' : id, name),
+      ],
+      read: (b) => b.prefs.subtitleStyle.font.isEmpty
+          ? 'default'
+          : b.prefs.subtitleStyle.font,
+      write: (b, v) async =>
+          b.prefs.setSubtitleFont(v == 'default' ? '' : '$v')),
+  _AiSetting(
       'audio_language',
       'playback',
       'Preferred audio language',

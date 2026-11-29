@@ -248,6 +248,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "4bdb8d191b1bc6f5",
+    "category": "Full screen",
+    "title": "Change how subtitles look",
+    "answer": "Subtitle background: Black box (as before), Faded box, Outline only (no box, a black edge round the letters) or Shadow only. Subtitle colour: white, yellow, aqua or green. Subtitle font: Default, Serif or Monospace. Subtitle size is there too. For text subtitles and closed captions on this device; picture subtitles (DVB, PGS) keep their own look. Phones, TV boxes, computers, iPhone and Apple TV.",
+    "controls": "Settings → Playback → Audio & subtitles, or the player's Subtitles → Subtitle style",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
     "id": "577e1f577d7de21e",
     "category": "Full screen",
     "title": "Lock touch controls",

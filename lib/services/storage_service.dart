@@ -819,6 +819,19 @@ class StorageService {
   Future<void> setSubtitleScale(double value) =>
       _prefs.setDouble(AppConstants.keySubtitleScale, value);
 
+  String getSubtitleBackground() =>
+      _prefs.getString(AppConstants.keySubtitleBackground) ?? 'box';
+  Future<void> setSubtitleBackground(String value) =>
+      _prefs.setString(AppConstants.keySubtitleBackground, value);
+  String getSubtitleColour() =>
+      _prefs.getString(AppConstants.keySubtitleColour) ?? 'white';
+  Future<void> setSubtitleColour(String value) =>
+      _prefs.setString(AppConstants.keySubtitleColour, value);
+  String getSubtitleFont() =>
+      _prefs.getString(AppConstants.keySubtitleFont) ?? '';
+  Future<void> setSubtitleFont(String value) =>
+      _prefs.setString(AppConstants.keySubtitleFont, value);
+
   bool getAudioPassthrough() =>
       _prefs.getBool(AppConstants.keyAudioPassthrough) ?? false;
   Future<void> setAudioPassthrough(bool value) =>
@@ -2290,6 +2303,9 @@ class StorageService {
     AppConstants.keyAutoTrailers,
     AppConstants.keyCardTrailers,
     AppConstants.keySubtitleScale,
+    AppConstants.keySubtitleBackground,
+    AppConstants.keySubtitleColour,
+    AppConstants.keySubtitleFont,
     AppConstants.keyLiveGroupSort,
     AppConstants.keyStartSection,
     AppConstants.keyLauncherRows,

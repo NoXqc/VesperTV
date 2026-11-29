@@ -1167,6 +1167,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
         SubtitleView(
             controller: _videoController,
             configuration: SubtitleViewConfiguration(
+                style: prefs.subtitleStyle.mediaKit(),
                 textScaler: TextScaler.linear(prefs.subtitleScale))),
       ],
     );
