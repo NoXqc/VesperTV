@@ -13720,123 +13720,125 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                 _node.requestFocus();
                 widget.onOpen();
               },
-              child: Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: RefinedFinish.decorate(
-                    context,
-                    BoxDecoration(
-                      color: _focused
-                          ? null
-                          : widget.isNow
-                              ? (widget.translucent
-                                  // Preserve the original cell contrast at
-                                  // 45%, and clear its dark fill at 100%.
-                                  ? Colors.black.withValues(
-                                      alpha: context
-                                              .read<AppPreferences>()
-                                              .guideOverlayOpacity *
-                                          (0.45 / 0.55))
-                                  : Colors.black87)
-                              : Colors.white.withValues(alpha: 0.06),
-                      // Same real diagonal sheen as `_SelectableRow`'s own focus
-                      // fix — see its doc comment for why a flat `black87` fill
-                      // photographed as more "filled" than it read live.
-                      gradient: _focused
-                          ? LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Colors.black,
-                                Color.lerp(Colors.black, gradientAccent, 0.4)!,
-                                Colors.black,
-                              ],
-                              stops: const [0.0, 0.5, 1.0],
-                            )
-                          : null,
-                      // Column lines (Settings > Appearance) colour the
-                      // grid's outlines too; the focused cell keeps its own.
-                      // Transparent lines: no outlines (withValues would
-                      // turn transparent black into a black line).
-                      border: Border.all(
+              // A block wider than the viewport (a long "now playing"
+              // programme, or one that started before the guide's visible
+              // window and got clamped to the left edge) used to render as
+              // a solid block of color with its title anchored at the
+              // block's own literal left edge, which is exactly what
+              // scrolls out of view first: "I can't see what's currently
+              // playing there." The whole box (fill, outline, focus ring,
+              // title) now starts where the view does: it moves right by
+              // however far the view has scrolled past this block's left
+              // edge, keeping at least 40 px - a plain sticky-header
+              // effect. Moving only the title left the focus ring's left
+              // side under the channel column (owner photo, Fire Stick,
+              // 2026-11-29: "The highlight is being cut").
+              child: ListenableBuilder(
+                listenable: widget.hScroll,
+                builder: (context, _) {
+                  final scrollX =
+                      widget.hScroll.hasClients ? widget.hScroll.offset : 0.0;
+                  final maxInset =
+                      (widget.blockWidth - 40.0).clamp(0.0, double.infinity);
+                  final inset =
+                      (scrollX - widget.blockLeft).clamp(0.0, maxInset);
+                  final title = Text(
+                    widget.program?.title ?? widget.placeholderLabel ?? '',
+                    // Compact UI's 40 px row holds one line.
+                    maxLines: _compactUi ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
                         color: _focused
                             ? accent
-                            : _columnLineColor?.a == 0
-                                ? Colors.transparent
+                            : widget.program == null
+                                ? Colors.white54
+                                : widget.ended
+                                    ? Colors.white60
+                                    : Colors.white,
+                        fontSize: 12,
+                        fontStyle: widget.program == null
+                            ? FontStyle.italic
+                            : FontStyle.normal,
+                        // Readable over the video in full-video mode.
+                        shadows: widget.translucent
+                            ? const [Shadow(color: Colors.black, blurRadius: 4)]
+                            : null),
+                  );
+                  // The marks only where they fit beside some title (a
+                  // few-minute block at the window's edge is narrow).
+                  final fits = widget.blockWidth - inset >= 56;
+                  final replay = widget.replayable && fits;
+                  final rec = fits &&
+                      RecordingService.supported &&
+                      !widget.ended &&
+                      widget.channel != null &&
+                      widget.program != null;
+                  return Padding(
+                    padding: EdgeInsets.only(left: inset),
+                    child: Container(
+                      clipBehavior: Clip.antiAlias,
+                      decoration: RefinedFinish.decorate(
+                          context,
+                          BoxDecoration(
+                            color: _focused
+                                ? null
                                 : widget.isNow
-                                    ? (_columnLineColor ?? accent)
-                                        .withValues(alpha: 0.85)
-                                    : _columnLineColor?.withValues(
-                                            alpha: 0.45) ??
-                                        Colors.white24,
-                        width: _focused ? 2 : (widget.isNow ? 1.5 : 1),
-                      ),
-                      borderRadius: BorderRadius.circular(6),
-                      boxShadow: _focused
-                          ? [
-                              BoxShadow(
-                                  color: accent.withValues(alpha: 0.5),
-                                  blurRadius: 10)
-                            ]
-                          : const [],
-                    ),
-                    focused: _focused,
-                    focusOnly: true),
-                alignment: Alignment.centerLeft,
-                // A block wider than the viewport (a long "now playing"
-                // programme, or one that started before the guide's visible
-                // window and got clamped to the left edge) used to render as
-                // a solid block of color with its title anchored at the
-                // block's own literal left edge — which is exactly what
-                // scrolls out of view first, leaving no visible label at
-                // all. Reported directly on real hardware: "I can't see
-                // what's currently playing there." This nudges the label
-                // right by however far the viewport has scrolled past this
-                // block's own left edge, clamped so it never pushes past the
-                // block's own right edge — a plain sticky-header effect.
-                child: ListenableBuilder(
-                  listenable: widget.hScroll,
-                  builder: (context, _) {
-                    final scrollX =
-                        widget.hScroll.hasClients ? widget.hScroll.offset : 0.0;
-                    final maxInset =
-                        (widget.blockWidth - 40.0).clamp(0.0, double.infinity);
-                    final inset =
-                        (scrollX - widget.blockLeft).clamp(0.0, maxInset);
-                    final title = Text(
-                      widget.program?.title ?? widget.placeholderLabel ?? '',
-                      // Compact UI's 40 px row holds one line.
-                      maxLines: _compactUi ? 1 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: _focused
-                              ? accent
-                              : widget.program == null
-                                  ? Colors.white54
-                                  : widget.ended
-                                      ? Colors.white60
-                                      : Colors.white,
-                          fontSize: 12,
-                          fontStyle: widget.program == null
-                              ? FontStyle.italic
-                              : FontStyle.normal,
-                          // Readable over the video in full-video mode.
-                          shadows: widget.translucent
-                              ? const [
-                                  Shadow(color: Colors.black, blurRadius: 4)
-                                ]
-                              : null),
-                    );
-                    // The marks only where they fit beside some title (a
-                    // few-minute block at the window's edge is narrow).
-                    final fits = widget.blockWidth - inset >= 56;
-                    final replay = widget.replayable && fits;
-                    final rec = fits &&
-                        RecordingService.supported &&
-                        !widget.ended &&
-                        widget.channel != null &&
-                        widget.program != null;
-                    return Padding(
-                      padding: EdgeInsets.fromLTRB(6 + inset, 2, 6, 2),
+                                    ? (widget.translucent
+                                        // Preserve the original cell contrast at
+                                        // 45%, and clear its dark fill at 100%.
+                                        ? Colors.black.withValues(
+                                            alpha: context
+                                                    .read<AppPreferences>()
+                                                    .guideOverlayOpacity *
+                                                (0.45 / 0.55))
+                                        : Colors.black87)
+                                    : Colors.white.withValues(alpha: 0.06),
+                            // Same real diagonal sheen as `_SelectableRow`'s own focus
+                            // fix — see its doc comment for why a flat `black87` fill
+                            // photographed as more "filled" than it read live.
+                            gradient: _focused
+                                ? LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Colors.black,
+                                      Color.lerp(
+                                          Colors.black, gradientAccent, 0.4)!,
+                                      Colors.black,
+                                    ],
+                                    stops: const [0.0, 0.5, 1.0],
+                                  )
+                                : null,
+                            // Column lines (Settings > Appearance) colour the
+                            // grid's outlines too; the focused cell keeps its own.
+                            // Transparent lines: no outlines (withValues would
+                            // turn transparent black into a black line).
+                            border: Border.all(
+                              color: _focused
+                                  ? accent
+                                  : _columnLineColor?.a == 0
+                                      ? Colors.transparent
+                                      : widget.isNow
+                                          ? (_columnLineColor ?? accent)
+                                              .withValues(alpha: 0.85)
+                                          : _columnLineColor?.withValues(
+                                                  alpha: 0.45) ??
+                                              Colors.white24,
+                              width: _focused ? 2 : (widget.isNow ? 1.5 : 1),
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                            boxShadow: _focused
+                                ? [
+                                    BoxShadow(
+                                        color: accent.withValues(alpha: 0.5),
+                                        blurRadius: 10)
+                                  ]
+                                : const [],
+                          ),
+                          focused: _focused,
+                          focusOnly: true),
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
                       child: replay || rec
                           ? Row(children: [
                               if (rec)
@@ -13852,9 +13854,9 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                               Expanded(child: title),
                             ])
                           : title,
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
             ),
           ),
