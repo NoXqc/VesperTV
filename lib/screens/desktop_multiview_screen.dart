@@ -13,6 +13,7 @@ import '../services/app_preferences.dart';
 import '../services/epg_service.dart';
 import '../services/multiview_presets.dart';
 import '../services/multiview_sports.dart';
+import '../services/live_sources.dart';
 import '../services/playlist_manager.dart';
 import '../services/storage_service.dart';
 import '../widgets/auto_hide_overlay.dart';
@@ -26,6 +27,8 @@ import '../widgets/tv_text_field_gate.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/multiview_presets_menu.dart';
 import '../widgets/roll_down_menu.dart';
+import '../widgets/top_notice_overlay.dart';
+import '../widgets/live_source_drawer.dart';
 import '../widgets/sports_mode_live_panel.dart';
 import 'multiview_screen.dart'
     show
@@ -520,6 +523,11 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
               value: 'change',
               icon: Icons.swap_horiz,
               label: tr('Change channel')),
+          if (cell.channel!.isLive)
+            RollDownMenuItem(
+                value: 'sources',
+                icon: Icons.layers_outlined,
+                label: tr('Stream sources')),
           RollDownMenuItem(
               value: 'pause',
               icon: playing ? Icons.pause : Icons.play_arrow,
@@ -559,6 +567,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
           await _openPicker(index);
         case 'change':
           await _tvOpenPicker(index);
+        case 'sources':
+          await _openSources(index);
         case 'pause':
           _togglePause(index);
         case 'main':
@@ -753,6 +763,41 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       cell.controller = controller;
       cell.completedSubscription = null;
     });
+  }
+
+  /// Hold menu > Stream sources (AMD, 2026-11-29): the player's Sources
+  /// list for this screen; a pick plays on this screen only and keeps the
+  /// channel's name and guide (Android: `MultiviewScreen._openSources`).
+  Future<void> _openSources(int index) async {
+    final playing = _cells[index].channel;
+    if (playing == null || !playing.isLive) return;
+    final manager = context.read<PlaylistManager>();
+    final (:rows, canAdd: _) = await liveSourceRows(manager, playing);
+    if (!mounted || rows.isEmpty || _cells[index].channel != playing) return;
+    final picked = await showLiveSourceDrawer(context,
+        entries: [for (final r in rows) r.$2]);
+    if (!mounted ||
+        picked == null ||
+        picked < 0 ||
+        _cells[index].channel != playing) {
+      return;
+    }
+    final source = rows[picked].$1;
+    if (source.url == playing.url) return;
+    final note = await playPickedLiveSource(
+        playing,
+        source,
+        (s) async => _assign(
+            index, playing.copyWith(url: s.url, httpHeaders: s.httpHeaders)),
+        playChannel: (c) async => _assign(index, c),
+        reconnect: (after, _, __) async {
+          await Future<void>.delayed(after);
+          if (mounted && _cells[index].channel?.id == playing.id) {
+            _reload(index);
+          }
+        });
+    if (note != null && mounted) TopNotice.show(note);
+    if (mounted) _cellFocus[index].requestFocus();
   }
 
   /// Same manual-relaunch idea as `DesktopPlayerScreen._reload`/

@@ -98,7 +98,8 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
       if ("setTimeshift".equals(call.method)) {
         Number minutes = call.argument("minutes");
         String why = player.setTimeshift(Boolean.TRUE.equals(call.argument("on")),
-            minutes == null ? 0 : minutes.intValue());
+            minutes == null ? 0 : minutes.intValue(),
+            Boolean.TRUE.equals(call.argument("tile")));
         Map<String, Object> r = new HashMap<>();
         r.put("on", why == null);
         if (why != null) r.put("reason", why);

@@ -1152,6 +1152,22 @@
     "url": "https://vespertv.app/remote.html#Multiview"
   },
   {
+    "id": "6444ce4f2f7bd914",
+    "category": "Multiview",
+    "title": "Pick a lighter stream for one screen",
+    "answer": "The same list as the player's Sources: the channel's other copies with their resolution, codec and frame rate (4K, 1080p, 720p...), Dispatcharr's streams and the same channel in your other playlists. Pick a 720p or HD copy for a screen you aren't listening to and the box has room for more screens. Only that screen changes, it keeps the channel's name and guide, and the automatic switch to a 720p copy leaves your choice alone.",
+    "controls": "Multiview: OK on a screen > Stream sources",
+    "url": "https://vespertv.app/remote.html#Multiview"
+  },
+  {
+    "id": "324b4fb3d7860909",
+    "category": "Multiview",
+    "title": "That screen's playback bar",
+    "answer": "In full screen OK opens the screen's menu, so ↓ opens a bar at the bottom: Pause / Play, skip back and ahead by your Skip buttons step (recordings, movies, and live channels with Pause & rewind live TV on: the screen keeps its copy from the moment it went full screen, LIVE jumps back to now, and leaving full screen returns it to live), Audio track and Subtitles when the stream has more than one, Stream sources, Reload and Exit full screen. ↑ or Back closes it; it also hides after a few seconds. Play/Pause on the remote works in full screen with or without the bar.",
+    "controls": "Multiview: a screen in full screen, ↓",
+    "url": "https://vespertv.app/remote.html#Multiview"
+  },
+  {
     "id": "5300574fc690cdc1",
     "category": "Multiview",
     "title": "Save your Multiview screens (presets)",

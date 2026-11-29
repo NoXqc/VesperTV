@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../services/held_key_swallow.dart';
 import '../services/channel_copy_fallback.dart';
 import '../utils/refined_finish.dart';
 import 'gold_tag.dart';
@@ -199,7 +200,14 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
     if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.escape ||
         key == LogicalKeyboardKey.goBack) {
-      if (event is KeyDownEvent) _dismiss();
+      if (event is KeyDownEvent) {
+        // The release too: Android acts on Back's release, and with the
+        // drawer gone it reached the page under it. Multiview left on it
+        // (owner, Fire Stick, 2026-11-29: "back from ... sources closes
+        // multiview. The back double fires").
+        HeldKeySwallow.restOfPress(key);
+        _dismiss();
+      }
     } else if (key == LogicalKeyboardKey.arrowDown ||
         key == LogicalKeyboardKey.arrowUp) {
       if (widget.rows > 0) {
@@ -537,7 +545,10 @@ class _LiveSourceSearchState extends State<_LiveSourceSearch> {
     } else if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.escape ||
         key == LogicalKeyboardKey.goBack) {
-      if (event is KeyDownEvent) _close();
+      if (event is KeyDownEvent) {
+        HeldKeySwallow.restOfPress(key);
+        _close();
+      }
     } else if (event is KeyDownEvent &&
         (key == LogicalKeyboardKey.select ||
             key == LogicalKeyboardKey.enter ||
