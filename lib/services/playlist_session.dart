@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' show ClientException;
 
@@ -23,6 +25,7 @@ import 'm3u_import.dart';
 import 'm3u_parser.dart';
 import 'storage_service.dart';
 import 'xtream_api_service.dart';
+import 'xtream_bulk_list.dart';
 import '../l10n/l10n.dart';
 import 'perf_diagnostics.dart';
 import 'playlist_edits.dart';
@@ -1035,12 +1038,34 @@ class PlaylistSession {
 
   // --- Xtream mode ----------------------------------------------------------
 
-  Future<void> _persistVodCategory(String categoryName, List<Channel> items) =>
-      catalogDb.upsertVodCategory(profile.id, categoryName, items);
+  /// True when written; false = [sig] says nothing changed.
+  Future<bool> _persistVodCategory(String categoryName, List<Channel> items,
+          {String? sig}) =>
+      catalogDb.upsertVodCategory(profile.id, categoryName, items, sig: sig);
 
-  Future<void> _persistSeriesCategory(
-          String categoryName, List<XtreamSeries> items) =>
-      catalogDb.upsertSeriesCategory(profile.id, categoryName, items);
+  Future<bool> _persistSeriesCategory(
+          String categoryName, List<XtreamSeries> items,
+          {String? sig}) =>
+      catalogDb.upsertSeriesCategory(profile.id, categoryName, items, sig: sig);
+
+  /// What a category's rows are made from: the provider's answer
+  /// ([source]: its MD5) plus what else a row holds (the stream links'
+  /// server and account, this viewer's favourites). The same as last time =
+  /// the category isn't rewritten (`CatalogDatabase.upsertVodCategory`).
+  static String _rowsSig(XtreamApiService api, String source,
+      String categoryName, Iterable<String> favorites) {
+    final favs = favorites.toList()..sort();
+    return md5
+        .convert(utf8.encode([
+          source,
+          categoryName,
+          api.server,
+          api.username,
+          api.password,
+          ...favs,
+        ].join('\u0000')))
+        .toString();
+  }
 
   Future<bool> _restoreXtreamCache() async {
     try {
@@ -1732,28 +1757,45 @@ class PlaylistSession {
   /// 10 s on the owner's Formuler, LOG-H63MUE).
   int _gentleLoads = 0;
 
+  /// [list]: Update Content's whole movie list, when it came; a category
+  /// it has is read from it, any other is asked for on its own.
   Future<void> _loadOneVodCategory(XtreamApiService api, XtreamCategory cat,
-      {bool force = false}) async {
+      {bool force = false, XtreamBulkList? list}) async {
     final key = _loadKey('vod', cat.name);
+    final fromList = list != null && list.countOf(cat.id) > 0;
     if ((!force && vodByCategoryName.containsKey(cat.name)) ||
         loadingCategoryNames.contains(key) ||
         (categoryFailureCounts[key] ?? 0) >= _maxCategoryFailures ||
-        serverDown) {
+        (serverDown && !fromList)) {
       return;
     }
     loadingCategoryNames.add(key);
     try {
       final fetch = Stopwatch()..start();
-      final items = await api.getVodStreams(cat.id, cat.name);
+      final List<Channel> items;
+      final String source;
+      if (fromList) {
+        items = await api.vodFromList(list, cat.id, cat.name);
+        source = 'list ${list.sigOf(cat.id)}';
+      } else {
+        final (got, sig) = await api.getVodStreamsSigned(cat.id, cat.name);
+        items = got;
+        source = 'one $sig';
+        _noteFetch(null);
+      }
       _syncFetchMs += fetch.elapsedMilliseconds;
       _syncItems += items.length;
-      _noteFetch(null);
       for (final channel in items) {
         channel.isFavorite = favoriteIds().contains(channel.id);
         channel.epgIdOverride = epgIdOverrides[channel.rawId];
       }
       final save = Stopwatch()..start();
-      await _persistVodCategory(cat.name, items);
+      final written = await _persistVodCategory(cat.name, items,
+          sig: _rowsSig(api, source, cat.name, [
+            for (final c in items)
+              if (c.isFavorite) c.id
+          ]));
+      if (!written) _syncUnchanged++;
       _syncSaveMs += save.elapsedMilliseconds;
       vodByCategoryName[cat.name] = sortCatalogChannels(items, _rowSort('vod'))
           .take(_maxItemsPerCategory)
@@ -1769,27 +1811,43 @@ class PlaylistSession {
     }
   }
 
+  /// [list]: as in [_loadOneVodCategory], the whole show list.
   Future<void> _loadOneSeriesCategory(XtreamApiService api, XtreamCategory cat,
-      {bool force = false}) async {
+      {bool force = false, XtreamBulkList? list}) async {
     final key = _loadKey('series', cat.name);
+    final fromList = list != null && list.countOf(cat.id) > 0;
     if ((!force && seriesByCategoryName.containsKey(cat.name)) ||
         loadingCategoryNames.contains(key) ||
         (categoryFailureCounts[key] ?? 0) >= _maxCategoryFailures ||
-        serverDown) {
+        (serverDown && !fromList)) {
       return;
     }
     loadingCategoryNames.add(key);
     try {
       final fetch = Stopwatch()..start();
-      final items = await api.getSeriesForCategory(cat.id);
+      final List<XtreamSeries> items;
+      final String source;
+      if (fromList) {
+        items = await api.seriesFromList(list, cat.id);
+        source = 'list ${list.sigOf(cat.id)}';
+      } else {
+        final (got, sig) = await api.getSeriesForCategorySigned(cat.id);
+        items = got;
+        source = 'one $sig';
+        _noteFetch(null);
+      }
       _syncFetchMs += fetch.elapsedMilliseconds;
       _syncItems += items.length;
-      _noteFetch(null);
       for (final series in items) {
         series.isFavorite = favoriteSeriesIds().contains(series.id);
       }
       final save = Stopwatch()..start();
-      await _persistSeriesCategory(cat.name, items);
+      final written = await _persistSeriesCategory(cat.name, items,
+          sig: _rowsSig(api, source, cat.name, [
+            for (final s in items)
+              if (s.isFavorite) s.id
+          ]));
+      if (!written) _syncUnchanged++;
       _syncSaveMs += save.elapsedMilliseconds;
       seriesByCategoryName[cat.name] =
           sortCatalogSeries(items, _rowSort('series'))
@@ -1886,12 +1944,14 @@ class PlaylistSession {
 
   /// True when this playlist hasn't had a *full* sync (every non-hidden
   /// category's items, not just category names/live channels) recently
-  /// enough.
-  bool needsFullSync() {
+  /// enough. [early]: due that much sooner (the closed-app job,
+  /// `ContentDue.earlyFor`).
+  bool needsFullSync({Duration? early}) {
     if (!isXtream) return false;
     final last = storage.getLastFullSyncAt(profile.id);
     if (last == null) return true;
-    return DateTime.now().difference(last) >= profile.syncInterval;
+    return DateTime.now().add(early ?? Duration.zero).difference(last) >=
+        profile.syncInterval;
   }
 
   /// The blocking "Updating..." pass established players like TiviMate and
@@ -1912,13 +1972,84 @@ class PlaylistSession {
   int _syncSaveMs = 0;
   int _syncItems = 0;
 
+  /// Categories that came back the same (not rewritten), and what the
+  /// one-request lists did (`CatalogSync:`).
+  int _syncUnchanged = 0;
+  String _syncLists = '';
+
+  /// A pass with this many categories asks for each whole list in one
+  /// request ([XtreamBulkList]); fewer (a few categories missing) are asked
+  /// one by one.
+  static const _listMinCategories = 10;
+
+  /// After a list failed on this server: per category for a week.
+  static const _listOffFor = Duration(days: 7);
+
+  /// Update Content's whole movie or show list ([action] `get_vod_streams` /
+  /// `get_series`) in one request, or null: lists off here for now (one
+  /// failed lately), stopped, or it didn't work (an error status, not a
+  /// list, empty, timed out). Null = one request per category, as before.
+  Future<XtreamBulkList?> _downloadList(
+      XtreamApiService api, String action, bool Function() stopped) async {
+    final failed = storage.getXtreamListFailedAt(profile.id);
+    if (failed != null && DateTime.now().difference(failed) < _listOffFor) {
+      _syncLists += ' $action=off';
+      return null;
+    }
+    if (stopped()) return null;
+    final watch = Stopwatch()..start();
+    var shownMb = -1;
+    try {
+      final list =
+          await api.downloadList(action, stop: stopped, progress: (bytes) {
+        final mb = bytes >> 20;
+        if (mb == shownMb) return;
+        shownMb = mb;
+        loadingPhase = tr('Downloading playlist... {mb} MB', {'mb': mb});
+        onNotify();
+      });
+      _noteFetch(null);
+      _syncLists += ' $action=${list.entries} in '
+          '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s '
+          '(${list.bytes >> 20} MB, ${list.categories} categories)';
+      if (failed != null) await storage.setXtreamListFailedAt(profile.id, null);
+      return list;
+    } on XtreamListStopped {
+      return null;
+    } on XtreamListUnavailable catch (e) {
+      _syncLists += ' $action=failed(${e.reason})';
+      // A full disk or no folder isn't the server's doing.
+      if (!e.reason.contains('FileSystem') &&
+          !e.reason.startsWith('no folder')) {
+        await storage.setXtreamListFailedAt(profile.id, DateTime.now());
+      }
+      return null;
+    } catch (e) {
+      // Never the update's end: one request per category instead.
+      _syncLists += ' $action=failed(${e.runtimeType})';
+      return null;
+    } finally {
+      loadingPhase = null;
+      onNotify();
+    }
+  }
+
   Future<bool> _warmCategories(
       {required bool force, bool Function()? stop}) async {
-    if (isWarmingCatalog) return false;
+    bool stopped() => stop?.call() ?? false;
+    if (isWarmingCatalog) {
+      if (!force) return false;
+      // Update Content / the hourly job while the launch's warm-up still
+      // loads (it goes on behind a hidden app): wait for it, then update.
+      // Giving up here returned at once without updating anything.
+      while (isWarmingCatalog) {
+        if (stopped()) return false;
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    }
 
     final api = xtreamApi;
     if (api == null) return false;
-    bool stopped() => stop?.call() ?? false;
 
     if (force) {
       categoryFailureCounts.clear();
@@ -1941,6 +2072,8 @@ class PlaylistSession {
       _syncFetchMs = 0;
       _syncSaveMs = 0;
       _syncItems = 0;
+      _syncUnchanged = 0;
+      _syncLists = '';
       if (total > 0) {
         isWarmingCatalog = true;
         warmCatalogDone = 0;
@@ -1951,45 +2084,75 @@ class PlaylistSession {
         seriesCatalogTotal = seriesTodo.length;
         _notifyWarmupProgress(force: true);
 
-        final maxConcurrent = _categoryConcurrency;
-        var vodIndex = 0;
-        Future<void> vodWorker() async {
-          while (!serverDown && !stopped() && vodIndex < vodTodo.length) {
-            final cat = vodTodo[vodIndex++];
-            await _loadOneVodCategory(api, cat, force: force);
-            vodCatalogDone++;
-            warmCatalogDone++;
-            _notifyWarmupProgress();
+        // A big pass asks for each whole list in one request: 445 movie
+        // categories took ~20 min one by one on the owner's Tuliprox (an
+        // account with 1 connection), the whole list 5.3 s. Anything wrong
+        // with a list = one request per category, as before; a category a
+        // list doesn't have is asked on its own.
+        final vodList = vodTodo.length >= _listMinCategories
+            ? await _downloadList(api, 'get_vod_streams', stopped)
+            : null;
+        final seriesList = seriesTodo.length >= _listMinCategories
+            ? await _downloadList(api, 'get_series', stopped)
+            : null;
+        try {
+          final maxConcurrent = _categoryConcurrency;
+          // From a list on disk: no connection used, so two at a time
+          // (one decodes while the other saves) whatever the account
+          // allows.
+          final vodWorkers =
+              vodList != null ? math.max(2, maxConcurrent) : maxConcurrent;
+          final seriesWorkers =
+              seriesList != null ? math.max(2, maxConcurrent) : maxConcurrent;
+          var vodIndex = 0;
+          Future<void> vodWorker() async {
+            while ((vodList != null || !serverDown) &&
+                !stopped() &&
+                vodIndex < vodTodo.length) {
+              final cat = vodTodo[vodIndex++];
+              await _loadOneVodCategory(api, cat, force: force, list: vodList);
+              vodCatalogDone++;
+              warmCatalogDone++;
+              _notifyWarmupProgress();
+            }
           }
-        }
 
-        var seriesIndex = 0;
-        Future<void> seriesWorker() async {
-          while (!serverDown && !stopped() && seriesIndex < seriesTodo.length) {
-            final cat = seriesTodo[seriesIndex++];
-            await _loadOneSeriesCategory(api, cat, force: force);
-            seriesCatalogDone++;
-            warmCatalogDone++;
-            _notifyWarmupProgress();
+          var seriesIndex = 0;
+          Future<void> seriesWorker() async {
+            while ((seriesList != null || !serverDown) &&
+                !stopped() &&
+                seriesIndex < seriesTodo.length) {
+              final cat = seriesTodo[seriesIndex++];
+              await _loadOneSeriesCategory(api, cat,
+                  force: force, list: seriesList);
+              seriesCatalogDone++;
+              warmCatalogDone++;
+              _notifyWarmupProgress();
+            }
           }
-        }
 
-        await Future.wait([
-          ...List.generate(
-              vodTodo.isEmpty ? 0 : maxConcurrent.clamp(1, vodTodo.length),
-              (_) => vodWorker()),
-          ...List.generate(
-              seriesTodo.isEmpty
-                  ? 0
-                  : maxConcurrent.clamp(1, seriesTodo.length),
-              (_) => seriesWorker()),
-        ]);
-        debugPrint('CatalogSync: $warmCatalogDone/$total categories, '
-            '$_syncItems titles in ${(pass.elapsedMilliseconds / 1000).toStringAsFixed(1)} s '
-            '(${maxConcurrent.clamp(1, 3)} at a time; downloads '
-            '${(_syncFetchMs / 1000).toStringAsFixed(1)} s, saves '
-            '${(_syncSaveMs / 1000).toStringAsFixed(1)} s, summed)'
-            '${serverDown ? ' server down' : ''}${stopped() ? ' stopped' : ''}');
+          await Future.wait([
+            ...List.generate(
+                vodTodo.isEmpty ? 0 : vodWorkers.clamp(1, vodTodo.length),
+                (_) => vodWorker()),
+            ...List.generate(
+                seriesTodo.isEmpty
+                    ? 0
+                    : seriesWorkers.clamp(1, seriesTodo.length),
+                (_) => seriesWorker()),
+          ]);
+          debugPrint('CatalogSync: $warmCatalogDone/$total categories, '
+              '$_syncItems titles in ${(pass.elapsedMilliseconds / 1000).toStringAsFixed(1)} s '
+              '(${vodWorkers.clamp(1, 3)} at a time; downloads '
+              '${(_syncFetchMs / 1000).toStringAsFixed(1)} s, saves '
+              '${(_syncSaveMs / 1000).toStringAsFixed(1)} s, summed; '
+              'unchanged $_syncUnchanged; lists:'
+              '${_syncLists.isEmpty ? ' none' : _syncLists})'
+              '${serverDown ? ' server down' : ''}${stopped() ? ' stopped' : ''}');
+        } finally {
+          await vodList?.dispose();
+          await seriesList?.dispose();
+        }
       }
       // Not a full sync when the server was down or it was stopped: try
       // again next launch.

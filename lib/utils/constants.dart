@@ -294,6 +294,10 @@ class AppConstants {
   /// migration. See PlaylistManager.needsFullSync/runFullCatalogSync.
   static const String keyLastFullSyncAt = 'nox_last_full_sync_at';
 
+  /// `_<playlistId>`: when Update Content's one-request list last failed on
+  /// that playlist's server (`PlaylistSession._downloadList`). Device-only.
+  static const String keyXtreamListFailed = 'vesper_xtream_list_failed';
+
   /// LEGACY global scalar — "how often" for the above. Per-playlist now,
   /// as `PlaylistProfile.syncFrequencyDays`; this bare key is only read
   /// once, during migration. The default remains days for old profiles;

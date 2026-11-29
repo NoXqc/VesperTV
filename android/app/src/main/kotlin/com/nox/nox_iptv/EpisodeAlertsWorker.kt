@@ -28,7 +28,8 @@ object EpisodeAlertsWork {
     const val NAME = "vespertv-episode-alerts"
     val gate = EpisodeWorkGate()
 
-    fun enqueue(context: Context) {
+    /** [again]: replaces a scheduled job (a new wait from the current clock, [WorkClock]). */
+    fun enqueue(context: Context, again: Boolean = false) {
         try {
             val request = PeriodicWorkRequest.Builder(
                 EpisodeAlertsWorker::class.java, 3, TimeUnit.HOURS
@@ -37,7 +38,10 @@ object EpisodeAlertsWork {
                 .setInitialDelay(3, TimeUnit.HOURS)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                NAME, ExistingPeriodicWorkPolicy.KEEP, request
+                NAME,
+                if (again) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
+                else ExistingPeriodicWorkPolicy.KEEP,
+                request
             )
         } catch (_: Exception) {
             record(context, "error(schedule)", 0, 0)
