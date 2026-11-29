@@ -1,5 +1,6 @@
 import '../widgets/native_video_hole.dart';
 import '../widgets/glass_menu.dart';
+import '../widgets/tv_top_pill.dart';
 import '../utils/hub_title_order.dart';
 import '../utils/refined_finish.dart';
 import 'dart:async';
@@ -71,7 +72,8 @@ import '../widgets/desktop_video_status.dart';
 /// D-pad: explicit dispatch like the Media Hub rows (one handler for the
 /// page, exact card slots, `jumpTo` only — CLAUDE.md §10).
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.embedded = false, this.phoneHeader});
+  const HomeScreen(
+      {super.key, this.embedded = false, this.phoneHeader, this.topPill});
 
   /// Shown inside the TV home's columns (the portrait phone's Home tab, or
   /// every content tab hidden), not as a pushed page: no Back arrow, Back
@@ -82,6 +84,11 @@ class HomeScreen extends StatefulWidget {
   /// draws that row itself: "Home", the profiles beside it (owner,
   /// 2026-11-13: no strip of their own), these buttons on the right.
   final Widget? phoneHeader;
+
+  /// Settings > Appearance > Look > Main tabs = Top pill: the TV home's pill
+  /// along Home's top too (Home is a page over it). Up from the profiles
+  /// (or the first row without them) reaches it, Down comes back.
+  final TopPillSpec? topPill;
 
   /// Narrower than this (a phone), Home has no mini player.
   static const miniPlayerMinWidth = 720.0;
@@ -232,6 +239,20 @@ class _HomeScreenState extends State<HomeScreen> {
   final _settingsNode = FocusNode(debugLabel: 'home settings');
   bool _gearShown = false;
   final _emptyFocus = FocusNode(debugLabel: 'home empty');
+
+  /// The top pill's own focus scope ([HomeScreen.topPill]).
+  final _pillScope = FocusScopeNode(debugLabel: 'home-top-pill');
+  bool _pillFocused = false;
+
+  /// Up at Home's top: the top pill when there is one.
+  bool _focusPill() {
+    if (widget.topPill == null) return false;
+    _pillScope.requestFocus();
+    return true;
+  }
+
+  /// Down from the top pill: the profiles (else the first row).
+  void _leavePill() => _focusProfiles();
   bool _profilesHidden = false;
   Timer? _hubProgressRefresh;
 
@@ -336,6 +357,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _focusTick.dispose();
+    _pillScope.dispose();
     HardwareKeyboard.instance.removeHandler(_noteKey);
     if (RemoteButtons.instance.home == _onRemoteAction) {
       RemoteButtons.instance.home = null;
@@ -1373,10 +1395,14 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         return KeyEventResult.handled;
       }
-      if (key == LogicalKeyboardKey.arrowUp) return KeyEventResult.handled;
+      if (key == LogicalKeyboardKey.arrowUp) {
+        _focusPill();
+        return KeyEventResult.handled;
+      }
       return KeyEventResult.ignored;
     }
     if (_rows.isEmpty) {
+      if (key == LogicalKeyboardKey.arrowUp) _focusPill();
       if (key == LogicalKeyboardKey.arrowLeft) Navigator.of(context).maybePop();
       if ([
         LogicalKeyboardKey.arrowLeft,
@@ -1400,7 +1426,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (key == LogicalKeyboardKey.arrowUp) {
       if (_row > 0) {
         _focusCard(_row - 1, _cardIndex[_rows[_row - 1].id] ?? 0);
-      } else {
+      } else if (!(context.read<AppPreferences>().hideProfiles &&
+          _focusPill())) {
         _focusProfiles();
       }
       return KeyEventResult.handled;
@@ -1732,6 +1759,36 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (widget.topPill case final pill?)
+                      // Top pill, slides away: folded while the remote is
+                      // below it (still built, so Up reaches it).
+                      ClipRect(
+                        child: AnimatedAlign(
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topCenter,
+                          heightFactor: pill.slides && !_pillFocused ? 0 : 1,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                            child: Center(
+                              child: TvTopPill(
+                                items: pill.items(context),
+                                scope: _pillScope,
+                                trailing: pill.trailing,
+                                slotWidth: prefs.compactUi
+                                    ? 64
+                                    : (prefs.largeUi ? 84 : 72),
+                                onDown: _leavePill,
+                                onFocusChange: (has) {
+                                  if (has != _pillFocused) {
+                                    setState(() => _pillFocused = has);
+                                  }
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (phoneMini != null)
                       Row(children: [
                         Expanded(

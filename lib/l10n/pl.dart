@@ -4084,4 +4084,15 @@ const Map<String, String> kPl = {
       "Inne urządzenie usunęło to z synchronizacji. Połącz je ponownie, aby synchronizować.",
   "Last synced: {time}":
       "Ostatnia synchronizacja: {time}",
+  // Settings > Appearance > Look > Main tabs (2026-11-29).
+  "Main tabs":
+      "Główne karty",
+  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
+      "Gdzie są główne karty: kolumna po lewej albo pigułka u góry (Ustawienia, Aktualizuj zawartość, Vesper AI i Wyjście są w jej Więcej). Pigułka może zostać widoczna albo chować się podczas przeglądania: strzałka w górę ją przywraca. Tylko dla tego profilu.",
+  "Left column":
+      "Kolumna po lewej",
+  "Top pill":
+      "Pigułka u góry",
+  "Top pill, slides away":
+      "Pigułka u góry, chowa się",
 };

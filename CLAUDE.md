@@ -563,6 +563,25 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   reloads after `reconnectDelay`). The pick keeps the channel (copyWith url / headers); Android adds it to `_lighterTried` so
   the automatic 720p copy never overrides it. No new strings. remote.html + guide.json. No widget test (tiles need a real
   player). Not box-tested. Same branch (owner, Fire Stick 1073): Back in the drawer closed Multiview (the release of Back) -> `HeldKeySwallow.restOfPress` in live_source_drawer.dart; and **full screen: Down = the screen's bar** (OK there opens the screen's menu): Pause/Play, skip back/ahead by `SkipStep` (recordings / movies seek; a live screen arms Live pause & rewind when it goes full screen: `LiveTimeshift.arm(c, tile: true)` -> native `setTimeshift(..., tile)` lets a texture player keep the copy, one screen at a time, `LiveTimeshift.switchOff` on leaving full screen = back to live; LIVE button + behind label), Audio track / Subtitles when the stream has them (`SubtitleOverlay` on the full tile), Stream sources (live), Reload, Exit full screen; Up / Back close it, 6 s idle hides it, Play/Pause key works in full screen (`_showBar`, `_buildFullscreenBar`, `_BarButton`). test/multiview_fullscreen_bar_test.dart, live_source_drawer_back_release_test.dart. Computers / Apple TV Multiview (`DesktopMultiviewScreen`) not done yet.
+- **Claude, 2026-11-29 - Main tabs: Top pill (`claude/top-pill`, worktree `VesperTV-claude-toppill`, from main 17835303):**
+  owner: "an optional Main tab style where our left tab becomes a top pill style (similar to our bottom one on phone)";
+  "Have both as option" (stays / slides away); "Exit and vesper AI inside more". Settings > Appearance > Look > **Main tabs**
+  (`vesper_main_tabs` per viewer: `column` / `pill` / `pill_auto`; `AppPreferences.topPill` / `topPillSlides`). Not on a
+  portrait phone (`_compact`). `widgets/tv_top_pill.dart` (`TvTopPill`: `PhonePillShell` + focusable slots, own Left / Right,
+  Down = `onDown`, scrolls with `ensureVisible` jumps; `TvPillItem`; `TopPillSpec` for Home). TV home: the pill is the top
+  bar (`_pillBar`: pill + clock / Updating spinner `_PillBarStatus`; app name dropped) on **`_col0Scope`** = depth 0 as the
+  tabs column was, so Back walks content -> groups -> pill and every "focus the tabs" path works; no tabs column / divider
+  (`_SlideSteadyWidth` counts none). Up at the top of the groups / list (`_upOrPill`: `focusInDirection(up)` else the pill),
+  from the Timeline search button, or above the first browse row (`_moveBrowseRowFocus`) = the pill (`_focusPill` keeps
+  `_pillReturnDepth`; Down = `_leavePillDown`). Left at depth 1 does nothing. Slides away = `AnimatedAlign` heightFactor 0
+  while depth > 0 (still built so the scope can take focus). More = Vesper AI, Sort groups (TV tab; its top-bar button is
+  off with the pill), Minimize / Windowed (computers), Exit; owner's 1077 photo: **Settings + Update Content moved into More**
+  so every slot fits, the pill a little shorter, the clock + Updating spinner INSIDE the pill's right end
+  (`PillBarStatus`, `TvTopPill.trailing`, also on Home's pill) because beside it the pill looked off centre. **Home stays a page** (video hand-off untouched) with its own
+  pill (`HomeScreen.topPill`: Up from the profiles, or the first row without them, = the pill; its slots leave Home first
+  via `_leaveHomeThen` = Home's own Back, then act). `_openMediaHub` split out of the column row. 5 strings x 8 languages
+  (l10n files NOT run through dart format: main's aren't format-clean). remote.html "Tabs in a pill along the top" +
+  guide.json. Tests: top_pill_test (4), home_top_pill_test. Not box-tested.
 - **Claude, 2026-11-28 - Multiview presets (`claude/mv-presets`, worktree `VesperTV-claude-mvpresets`, from main
   d32d2d4):** owner (Apple TV 1069 test): "we should add *save preset* for multiview on all platform-up to 5 presets".
   Header **Presets** on Android `MultiviewScreen` and `DesktopMultiviewScreen` (computers / iPhone / Apple TV), one menu

@@ -4251,4 +4251,15 @@ const Map<String, String> kIt = {
       "Un altro dispositivo ha rimosso questo dalla sincronizzazione. Collegalo di nuovo per sincronizzare.",
   "Last synced: {time}":
       "Ultima sincronizzazione: {time}",
+  // Settings > Appearance > Look > Main tabs (2026-11-29).
+  "Main tabs":
+      "Schede principali",
+  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
+      "Dove stanno le schede principali: la colonna a sinistra o una pillola in alto (Impostazioni, Agg. contenuti, Vesper AI ed Esci sono nel suo Altro). La pillola può restare visibile o nascondersi mentre navighi: Su la fa tornare. Solo per questo profilo.",
+  "Left column":
+      "Colonna a sinistra",
+  "Top pill":
+      "Pillola in alto",
+  "Top pill, slides away":
+      "Pillola in alto, si nasconde",
 };

@@ -4144,4 +4144,15 @@ const Map<String, String> kDe = {
       "Ein anderes Gerät hat dieses aus der Synchronisierung entfernt. Verknüpfe es erneut, um zu synchronisieren.",
   "Last synced: {time}":
       "Zuletzt synchronisiert: {time}",
+  // Settings > Appearance > Look > Main tabs (2026-11-29).
+  "Main tabs":
+      "Hauptreiter",
+  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
+      "Wo die Hauptreiter sitzen: die Spalte links oder eine Pille oben (Einstellungen, Inhalte aktualisieren, Vesper AI und Beenden sind in ihrem Mehr). Die Pille kann sichtbar bleiben oder beim Stöbern wegfahren: Hoch holt sie zurück. Nur für dieses Profil.",
+  "Left column":
+      "Spalte links",
+  "Top pill":
+      "Pille oben",
+  "Top pill, slides away":
+      "Pille oben, fährt weg",
 };

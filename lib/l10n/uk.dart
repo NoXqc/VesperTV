@@ -4071,4 +4071,15 @@ const Map<String, String> kUk = {
       "Інший пристрій видалив цей із синхронізації. Під'єднайте його знову, щоб синхронізувати.",
   "Last synced: {time}":
       "Остання синхронізація: {time}",
+  // Settings > Appearance > Look > Main tabs (2026-11-29).
+  "Main tabs":
+      "Головні вкладки",
+  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
+      "Де розташовані головні вкладки: колонка ліворуч або пігулка вгорі (Налаштування, Оновити вміст, Vesper AI і Вихід у її «Більше»). Пігулка може лишатися видимою або ховатися, поки ви переглядаєте: «Вгору» повертає її. Лише для цього профілю.",
+  "Left column":
+      "Колонка ліворуч",
+  "Top pill":
+      "Пігулка вгорі",
+  "Top pill, slides away":
+      "Пігулка вгорі, ховається",
 };

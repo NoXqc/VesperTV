@@ -1456,6 +1456,14 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "431a6005be7b36f0",
+    "category": "Settings",
+    "title": "Tabs in a pill along the top",
+    "answer": "Top pill puts the left column's tabs (Home, Search, Multiview, Sports Trak, TV, Movies, TV Shows, Media Hub, Recordings) in one pill along the top, with the clock at its right end, like the phone's bar, and the groups and guide get the whole width. ↑ at the top of the groups, the guide or the posters reaches the pill, ← → move along it, ↓ goes back where you were, and Back still walks back to it. Settings, Update Content, Vesper AI, Sort groups and Exit are in its More . Home shows the same pill. Top pill, slides away folds it while you browse below and brings it back with ↑ or Back. Per profile; Left column is the usual layout.",
+    "controls": "Settings > Appearance > Look > Main tabs",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "0e2f6bd54dce4806",
     "category": "Settings",
     "title": "Minimalist",

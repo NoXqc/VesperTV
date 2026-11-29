@@ -4262,4 +4262,15 @@ const Map<String, String> kFr = {
       "Un autre appareil a retiré celui-ci de la synchro. Reliez-le de nouveau pour synchroniser.",
   "Last synced: {time}":
       "Dernière synchro : {time}",
+  // Settings > Appearance > Look > Main tabs (2026-11-29).
+  "Main tabs":
+      "Onglets principaux",
+  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
+      "Où se trouvent les onglets principaux : la colonne à gauche, ou une pilule en haut (Paramètres, MAJ du contenu, Vesper AI et Quitter sont dans son Plus). La pilule peut rester affichée ou se replier pendant que vous naviguez : Haut la fait revenir. Pour ce profil seulement.",
+  "Left column":
+      "Colonne à gauche",
+  "Top pill":
+      "Pilule en haut",
+  "Top pill, slides away":
+      "Pilule en haut, se replie",
 };

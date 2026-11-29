@@ -408,6 +408,22 @@ class SettingsCatalog {
               ],
               selected: prefs.uiSize,
               onPick: prefs.setUiSize),
+          // Owner, 2026-11-29: "an optional Main tab style where our left
+          // tab becomes a top pill style (similar to our bottom one on
+          // phone)".
+          SettingsChoice(
+              id: 'main_tabs',
+              icon: Icons.view_week_outlined,
+              title: tr('Main tabs'),
+              help: tr(
+                  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile."),
+              options: [
+                SettingsOption('column', tr('Left column')),
+                SettingsOption('pill', tr('Top pill')),
+                SettingsOption('pill_auto', tr('Top pill, slides away')),
+              ],
+              selected: prefs.mainTabs,
+              onPick: prefs.setMainTabs),
           // Owner, 2026-11-25: users want the lines between the columns in
           // a colour (not background colours).
           SettingsChoice(

@@ -78,6 +78,7 @@ import '../services/real_4k_channels.dart';
 import '../widgets/real_4k_tag.dart';
 import '../widgets/rec_cue.dart';
 import '../widgets/roll_down_menu.dart';
+import '../widgets/tv_top_pill.dart';
 import '../widgets/section_label.dart';
 import '../widgets/update_prompt.dart';
 import '../widgets/sports_trak_name.dart';
@@ -3098,6 +3099,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   void _moveBrowseRowFocus(int delta) {
     final current = _focusedBrowseRowIndex ?? 0;
     final target = current + delta;
+    if (target < 0 && _topPill) {
+      _focusPill();
+      return;
+    }
     if (target < 0 || target >= _browseRowKeys.length) return;
     final key = _browseRowKeys[target];
     if (key == null) {
@@ -4311,6 +4316,239 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// See [_pushOverLiveVideo].
   bool _videoHiddenForSports = false;
 
+  // ------------------------------------------------------------ top pill --
+
+  /// Settings > Appearance > Look > Main tabs = Top pill (owner, 2026-11-29:
+  /// "our left tab becomes a top pill style (similar to our bottom one on
+  /// phone)"): the tabs column's entries in a pill along the top
+  /// ([TvTopPill]) on [_col0Scope], depth 0 as the column was, so Back, the
+  /// exit and every "focus the tabs" path work the same. Not on a portrait
+  /// phone: its bottom pill holds the tabs.
+  bool get _topPill => !_compact && context.read<AppPreferences>().topPill;
+
+  /// The depth Up came from: Down from the pill goes back there.
+  int _pillReturnDepth = 1;
+
+  void _focusPill() {
+    if (_focusDepth > 0) _pillReturnDepth = _focusDepth;
+    _col0Scope.requestFocus();
+  }
+
+  void _leavePillDown() => _moveColumnFocus(_pillReturnDepth.clamp(1, 2), 2);
+
+  /// Up in a column or the channel list: the row above when there is one,
+  /// else the pill.
+  void _upOrPill() {
+    final node = FocusManager.instance.primaryFocus;
+    if (node != null && node.focusInDirection(TraversalDirection.up)) return;
+    _focusPill();
+  }
+
+  /// Home's own pill: leave Home the way Back does (its video hand-off and
+  /// the return here), then [action] from here.
+  void _leaveHomeThen(BuildContext home, VoidCallback action) {
+    final route = ModalRoute.of(home);
+    if (route == null) {
+      action();
+      return;
+    }
+    unawaited(route.popped.then((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) action();
+      });
+    }));
+    unawaited(Navigator.of(home).maybePop());
+  }
+
+  /// The pill's slots, in the tabs column's order; [home] = Home's own pill
+  /// (its slots leave Home first, like Back then the tab). Settings and
+  /// Update Content are in More (owner, 1077: "Move update content and
+  /// settings inside More so everything fits inside").
+  List<TvPillItem> _pillItems({BuildContext? home}) {
+    final prefs = context.read<AppPreferences>();
+    final onHome = home != null;
+    void go(VoidCallback action) => _pillGo(home, action);
+
+    void openTab(String tab) {
+      _onTabChanged(tab);
+      _tabFocusNode(tab).requestFocus();
+    }
+
+    return [
+      if (!prefs.homeHidden)
+        TvPillItem(
+          id: 'Home',
+          icon: Icons.home_outlined,
+          label: tr('Home'),
+          selected: onHome,
+          focusNode: onHome ? null : _tabFocusNode('Home'),
+          onTap: (_) {
+            if (!onHome) _openHome();
+          },
+        ),
+      TvPillItem(
+          id: 'search',
+          icon: Icons.search,
+          label: tr('Search'),
+          onTap: (_) => go(_openSearch)),
+      if (!prefs.hideMultiview)
+        TvPillItem(
+            id: 'multiview',
+            icon: Icons.grid_view,
+            label: tr('Multiview'),
+            onTap: (_) => go(_openMultiview)),
+      if (!prefs.sportsTabHidden)
+        TvPillItem(
+            id: 'sports',
+            icon: Icons.sports_hockey,
+            label: AppConstants.sportsTabName,
+            onTap: (_) => go(_openSports)),
+      for (final tab in _tabs.where((t) => !prefs.isTabHidden(t)))
+        TvPillItem(
+          id: tab,
+          icon: _tabIcons[tab]!,
+          label: tr(tab),
+          selected: !onHome && _tab == tab,
+          focusNode: onHome ? null : _tabFocusNode(tab),
+          onTap: (_) => go(() => openTab(tab)),
+        ),
+      if (!prefs.hideArchive)
+        TvPillItem(
+            id: 'hub',
+            icon: Icons.local_movies_outlined,
+            label: tr('Media Hub'),
+            onTap: (_) => go(_openMediaHub)),
+      if (RecordingService.downloadsSupported && !prefs.hideRecordings)
+        TvPillItem(
+          id: 'recordings',
+          icon: RecordingService.supported
+              ? Icons.fiber_smart_record_outlined
+              : Icons.download_outlined,
+          label:
+              RecordingService.supported ? tr('Recordings') : tr('Downloads'),
+          onTap: (_) => go(() => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RecordingsScreen()))),
+        ),
+      TvPillItem(
+          id: 'more',
+          icon: Icons.more_horiz,
+          label: tr('More'),
+          onTap: (slot) => _openPillMore(slot, home: home)),
+    ];
+  }
+
+  /// A pill slot's action: from Home's own pill, leave Home first.
+  void _pillGo(BuildContext? home, VoidCallback action) {
+    if (home == null) {
+      action();
+    } else {
+      _leaveHomeThen(home, action);
+    }
+  }
+
+  /// The pill's More: Settings, Update Content, Vesper AI and Exit (owner:
+  /// "Exit and vesper AI inside more", then Settings and Update Content),
+  /// plus Sort groups (its button over the groups column has no room with
+  /// the pill) and a computer's window rows.
+  List<RollDownMenuItem<String>> _pillMoreItems({required bool onHome}) {
+    final prefs = context.read<AppPreferences>();
+    return [
+      RollDownMenuItem(
+          value: 'settings', icon: Icons.settings, label: tr('Settings')),
+      RollDownMenuItem(
+          value: 'update',
+          icon: Icons.playlist_add_check,
+          label: tr('Update Content')),
+      if (prefs.vesperShortcut)
+        const RollDownMenuItem(
+            value: 'vesper', icon: Icons.auto_awesome, label: 'Vesper AI'),
+      if (!onHome && _tab == 'TV')
+        RollDownMenuItem(
+            value: 'sort', icon: Icons.filter_list, label: tr('Sort groups')),
+      if (isDesktop) ...[
+        RollDownMenuItem(
+            value: 'minimize', icon: Icons.remove, label: tr('Minimize')),
+        RollDownMenuItem(
+            value: 'windowed',
+            icon: DesktopWindow.windowed.value
+                ? Icons.fullscreen
+                : Icons.fullscreen_exit,
+            label: DesktopWindow.windowed.value
+                ? tr('Full screen')
+                : tr('Windowed')),
+      ],
+      if (!Platform.isIOS)
+        RollDownMenuItem(
+            value: 'exit',
+            icon: Icons.power_settings_new,
+            label: tr('Exit {appName}', {'appName': AppConstants.appName})),
+    ];
+  }
+
+  Future<void> _openPillMore(BuildContext slot, {BuildContext? home}) async {
+    final box = slot.findRenderObject() as RenderBox?;
+    final anchor = box == null || !box.hasSize
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+    final pick = await showRollDownMenu<String>(slot,
+        anchor: anchor,
+        title: tr('More'),
+        items: _pillMoreItems(onHome: home != null));
+    if (!mounted || pick == null) return;
+    // From Home's pill: Home still open.
+    if (home != null && !home.mounted) return;
+    switch (pick) {
+      case 'settings':
+        _pillGo(home, _openSettings);
+      case 'update':
+        _pillGo(home, () => _refreshPlaylist(context));
+      case 'vesper':
+        VesperAi.instance.openPanel();
+      case 'sort':
+        unawaited(_showLiveGroupSort());
+      case 'minimize':
+        unawaited(_minimizeWindow());
+      case 'windowed':
+        unawaited(DesktopWindow.setWindowed(!DesktopWindow.windowed.value));
+      case 'exit':
+        _fullExit();
+    }
+  }
+
+  /// The top bar with the pill, centred; the clock (and the Updating…
+  /// spinner) inside it at its right end (owner, 1077: the clock beside it
+  /// made the pill look off centre). Top pill, slides away: folded while the
+  /// remote is below it (still built: [_col0Scope] keeps its place, so Up /
+  /// Back bring it back).
+  Widget _pillBar(AppPreferences prefs) {
+    final folded = prefs.topPillSlides && _focusDepth > 0;
+    return ClipRect(
+      child: AnimatedAlign(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        heightFactor: folded ? 0 : 1,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+              _fullVideo ? 16 : 0, 0, _fullVideo ? 16 : 0, 8),
+          child: Center(
+            child: TimedSubtree('tabs',
+                child: TvTopPill(
+                  items: _pillItems(),
+                  scope: _col0Scope,
+                  slotWidth: _compactUi ? 64 : (_largeUi ? 84 : 72),
+                  trailing: PillBarStatus(showClock: prefs.showClock),
+                  onDown: _leavePillDown,
+                  onFocusChange: (has) {
+                    if (has) _onColumnFocus(0);
+                  },
+                )),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Home parks a background live channel like Media Hub: it's a browse
   /// page, and its own cards start what plays next. With Home's mini player
   /// on (Settings > Interface > Tabs) the channel keeps playing there
@@ -4329,7 +4567,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     _returnToTv = true;
     _returnHomeToFavorites = true;
-    final route = MaterialPageRoute<void>(builder: (_) => const HomeScreen());
+    // Top pill: Home shows the same pill (Home is a page over this one).
+    final pill = _topPill
+        ? TopPillSpec(
+            items: (home) => _pillItems(home: home),
+            slides: context.read<AppPreferences>().topPillSlides,
+            trailing: PillBarStatus(
+                showClock: context.read<AppPreferences>().showClock))
+        : null;
+    final route =
+        MaterialPageRoute<void>(builder: (_) => HomeScreen(topPill: pill));
     if (HomeScreen.showsMiniPlayer(context)) {
       unawaited(_pushOverLiveVideo(route));
       return;
@@ -4776,6 +5023,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   children: [
                     _withGroupSort(
                       showSort: !_compact &&
+                          !_topPill &&
                           !isBrowseTab &&
                           _tab != 'Home' &&
                           _focusDepth <= 1 &&
@@ -4784,21 +5032,23 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                       // Always a Padding (only its size changes): the top
                       // bar keeps its place when full video drops the
                       // screen's side margins.
-                      topBar: Padding(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: _fullVideo ? 16 : 0),
-                        child: _TvTopBar(
-                            dense: _shortScreen || _compactUi,
-                            // Wide phones/tablets (including unfolded phones) use
-                            // columns too. Full-video mode hides passed columns
-                            // completely, so touch users need a visible way back.
-                            onBack: !_compact &&
-                                    !prefs.isTelevision &&
-                                    _focusDepth > 0
-                                ? _handleBack
-                                : null,
-                            showClock: prefs.showClock),
-                      ),
+                      topBar: _topPill
+                          ? _pillBar(prefs)
+                          : Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: _fullVideo ? 16 : 0),
+                              child: _TvTopBar(
+                                  dense: _shortScreen || _compactUi,
+                                  // Wide phones/tablets (including unfolded phones) use
+                                  // columns too. Full-video mode hides passed columns
+                                  // completely, so touch users need a visible way back.
+                                  onBack: !_compact &&
+                                          !prefs.isTelevision &&
+                                          _focusDepth > 0
+                                      ? _handleBack
+                                      : null,
+                                  showClock: prefs.showClock),
+                            ),
                     ),
                     const CatalogWarmupBanner(),
                     Expanded(
@@ -4890,14 +5140,23 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                             },
                                           1 =>
                                             <ShortcutActivator, VoidCallback>{
+                                              // Top pill: no column on the
+                                              // left; Up at the top = the pill.
                                               const SingleActivator(
                                                   LogicalKeyboardKey
-                                                      .arrowLeft): () =>
-                                                  _moveColumnFocus(-1, 2),
+                                                      .arrowLeft): () {
+                                                if (!_topPill) {
+                                                  _moveColumnFocus(-1, 2);
+                                                }
+                                              },
                                               const SingleActivator(
                                                       LogicalKeyboardKey
                                                           .arrowRight):
                                                   _enterBrowseColumn,
+                                              if (_topPill)
+                                                const SingleActivator(
+                                                    LogicalKeyboardKey
+                                                        .arrowUp): _upOrPill,
                                               ..._rowJumpBindings(),
                                             },
                                           _ =>
@@ -4942,8 +5201,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                               (_focusDepth == 2 &&
                                                       showTimelineGuide)
                                                   ? _handleTimelineLeft
-                                                  : () =>
-                                                      _moveColumnFocus(-1, 2),
+                                                  : () {
+                                                      // Top pill: nothing left
+                                                      // of the groups.
+                                                      if (!_topPill ||
+                                                          _focusDepth > 1) {
+                                                        _moveColumnFocus(-1, 2);
+                                                      }
+                                                    },
                                           // Already in the last column: Right has
                                           // nowhere further to go, so it becomes a
                                           // shortcut straight to fullscreen on
@@ -5004,10 +5269,28 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                                         ?.moveVertical(1),
                                             const SingleActivator(
                                                     LogicalKeyboardKey.arrowUp):
-                                                () => _timelineGuideKey
-                                                    .currentState
-                                                    ?.moveVertical(-1),
+                                                () {
+                                              // Top pill: Up from the guide's
+                                              // search button.
+                                              if (_topPill &&
+                                                  _timelineFilterButtonFocusNode
+                                                      .hasFocus) {
+                                                _focusPill();
+                                                return;
+                                              }
+                                              _timelineGuideKey.currentState
+                                                  ?.moveVertical(-1);
+                                            },
                                           },
+                                          // Top pill: Up at the top of the
+                                          // groups or the channel list.
+                                          if (_topPill &&
+                                              (_focusDepth == 1 ||
+                                                  (_focusDepth == 2 &&
+                                                      !showTimelineGuide)))
+                                            const SingleActivator(
+                                                    LogicalKeyboardKey.arrowUp):
+                                                _upOrPill,
                                           // Fast-forward / rewind: 10 groups
                                           // or channels at a time.
                                           if (_focusDepth > 0)
@@ -5022,25 +5305,27 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                        _collapsible(
-                                          depth: 0,
-                                          expandedWidth: _tabsWidth,
-                                          child: _fullVideoScrim(_tabsScope(
-                                              collapsed: _focusDepth > 0)),
-                                        ),
-                                        // A hidden column takes its divider
-                                        // along: the guide starts at the
-                                        // screen's edge in full video.
-                                        VerticalDivider(
-                                            width: _hidesPassedColumns &&
-                                                    _focusDepth > 0
-                                                ? 0
-                                                : 1,
-                                            color: (_hidesPassedColumns ||
-                                                        _fullArt) &&
-                                                    _focusDepth > 0
-                                                ? Colors.transparent
-                                                : _columnLineColor),
+                                        if (!_topPill) ...[
+                                          _collapsible(
+                                            depth: 0,
+                                            expandedWidth: _tabsWidth,
+                                            child: _fullVideoScrim(_tabsScope(
+                                                collapsed: _focusDepth > 0)),
+                                          ),
+                                          // A hidden column takes its divider
+                                          // along: the guide starts at the
+                                          // screen's edge in full video.
+                                          VerticalDivider(
+                                              width: _hidesPassedColumns &&
+                                                      _focusDepth > 0
+                                                  ? 0
+                                                  : 1,
+                                              color: (_hidesPassedColumns ||
+                                                          _fullArt) &&
+                                                      _focusDepth > 0
+                                                  ? Colors.transparent
+                                                  : _columnLineColor),
+                                        ],
                                         if (_tab == 'Home')
                                           Expanded(child: _homeScope())
                                         else ...[
@@ -5071,15 +5356,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                                   // + the two dividers (0 when
                                                   // their column is hidden), so
                                                   // a slide lands exactly.
-                                                  columnsWidth: _columnWidth(
-                                                          0, _tabsWidth) +
+                                                  columnsWidth: (_topPill
+                                                          ? 0
+                                                          : _columnWidth(0,
+                                                                  _tabsWidth) +
+                                                              (_hidesPassedColumns &&
+                                                                      _focusDepth >
+                                                                          0
+                                                                  ? 0
+                                                                  : 1)) +
                                                       _columnWidth(
                                                           1, _groupsWidth,
                                                           held: groupsHeld) +
-                                                      (_hidesPassedColumns &&
-                                                              _focusDepth > 0
-                                                          ? 0
-                                                          : 1) +
                                                       (_hidesPassedColumns &&
                                                               _focusDepth > 1 &&
                                                               !groupsHeld
@@ -5595,13 +5883,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         label: tr('Media Hub'),
         selected: false,
         collapsed: collapsed,
-        onTap: () {
-          _returnToTv = true;
-          _parkLiveChannel(resumeOnReturn: true);
-          Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const ArchiveScreen()));
-        },
+        onTap: _openMediaHub,
       );
+
+  void _openMediaHub() {
+    _returnToTv = true;
+    _parkLiveChannel(resumeOnReturn: true);
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const ArchiveScreen()));
+  }
 
   /// Multiview from the tabs column or the phone's gear menu.
   void _openMultiview() {
@@ -10312,6 +10602,39 @@ class _WhatsNewCarouselState<T> extends State<_WhatsNewCarousel<T>>
 /// pinned at the very top of it, "at the top and accessible from
 /// everywhere" the way a search entry point should be — costs nothing and
 /// actually works with a remote.
+/// Top pill: the clock and the Updating… spinner inside the pill, after a
+/// thin line (nothing when neither shows). Home's pill shows it too.
+class PillBarStatus extends StatelessWidget {
+  const PillBarStatus({super.key, required this.showClock});
+
+  final bool showClock;
+
+  @override
+  Widget build(BuildContext context) {
+    final isLoading = context.select<PlaylistManager, bool>((p) => p.isLoading);
+    if (!showClock && !isLoading) return const SizedBox.shrink();
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 1, height: 26, color: Colors.white24),
+      const SizedBox(width: 14),
+      if (isLoading)
+        const SizedBox(
+          width: 14,
+          height: 14,
+          child:
+              CircularProgressIndicator(strokeWidth: 2, color: Colors.white70),
+        ),
+      if (isLoading && showClock) const SizedBox(width: 10),
+      if (showClock)
+        const _TvClockText(
+            style: TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w600)),
+      const SizedBox(width: 18),
+    ]);
+  }
+}
+
 class _TvTopBar extends StatelessWidget {
   const _TvTopBar({required this.showClock, this.onBack, this.dense = false});
 
