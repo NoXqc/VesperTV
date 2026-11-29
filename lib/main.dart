@@ -517,6 +517,37 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// then built again from its first route like a launch.
   bool _relaunching = false;
 
+  /// Menu took the viewer out and the app was built again from its first
+  /// route at once ([_relaunchOnLeave]): back on screen, only the Startup
+  /// resume choice is left.
+  bool _relaunchedOnLeave = false;
+
+  /// Apple TV, Menu leaves the app: the start page (Startup > Open on) is
+  /// built now, while the app is still on screen, so the picture tvOS keeps
+  /// of it and shows on the way back is that page. Built on the way back
+  /// (1064), the guide showed first and Home replaced it (owner, 1069: "It
+  /// shows the main tab then switch to home"). The guide's preview stops
+  /// now; the Startup resume choice waits for the return.
+  void _relaunchOnLeave() {
+    _menuLeftAt = DateTime.now();
+    if (!_ready ||
+        _profileSelection != null ||
+        _relaunching ||
+        _preferences.launchWithProfiles) {
+      return;
+    }
+    debugPrint('Relaunch: Menu left the app: built again from '
+        '${_preferences.effectiveStartSection} now, the resume waits for the '
+        'return');
+    DesktopMiniPlayer.instance.clear();
+    _startupRoutes.reopen(_storage);
+    _relaunchedOnLeave = true;
+    setState(() => _relaunching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _relaunching = false);
+    });
+  }
+
   /// Apple TV, back on screen: after Menu took the viewer out of the app,
   /// or after [appleTvRelaunchAfter] away, it opens like a launch: Startup >
   /// Open on (or Who's watching first when Launch with profiles selector
@@ -527,6 +558,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     final menuAt = _menuLeftAt;
     _hiddenAt = null;
     _menuLeftAt = null;
+    if (_relaunchedOnLeave) {
+      _relaunchedOnLeave = false;
+      debugPrint('Relaunch: back after Menu: the start page is up, Startup '
+          'resume now');
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => unawaited(_autoResumeLastChannel()));
+      return;
+    }
     if (at == null || !_ready || _profileSelection != null || _relaunching) {
       return;
     }
@@ -1106,7 +1145,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // After the relock above (which may show Who's watching first) and
       // before the preview's own comeback (registered when it first plays).
       if (isAppleTv) {
-        AppleTvMenu.onLeftApp = () => _menuLeftAt = DateTime.now();
+        AppleTvMenu.onLeftApp = _relaunchOnLeave;
         _relaunchLifecycle = AppLifecycleListener(
             onHide: () => _hiddenAt ??= DateTime.now(),
             onResume: _relaunchIfDue);

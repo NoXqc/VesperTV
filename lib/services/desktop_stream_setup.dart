@@ -260,7 +260,10 @@ void configureDesktopStreamPlayer(Player player, String tag) {
   final logTracks = isAppleTv || Platform.isIOS;
   String? lastTracks;
   String? lastChoice;
+  var autoLooks = 0;
+  Timer? lookAgain;
   Future<void> captionsOff() async {
+    if (native.disposed) return;
     if (logTracks) {
       final list = [
         for (final t in player.state.tracks.subtitle)
@@ -295,6 +298,19 @@ void configureDesktopStreamPlayer(Player player, String tag) {
         codec = null;
       }
       captions = isClosedCaptionCodec(codec);
+      // mpv picks its default track (the captions, often) a moment after
+      // the list arrives and media_kit still says `auto`: look again, up
+      // to 5 s (1069, owner: captions on the first channel until the
+      // Subtitles menu was opened).
+      if (!captions &&
+          current.id == 'auto' &&
+          (codec == null || codec.isEmpty) &&
+          autoLooks < 10) {
+        autoLooks++;
+        lookAgain?.cancel();
+        lookAgain = Timer(
+            const Duration(milliseconds: 500), () => unawaited(captionsOff()));
+      }
     }
     if (!captions) return;
     if (logTracks) {
@@ -305,7 +321,10 @@ void configureDesktopStreamPlayer(Player player, String tag) {
   }
 
   player.stream.track.listen((_) => unawaited(captionsOff()));
-  player.stream.tracks.listen((_) => unawaited(captionsOff()));
+  player.stream.tracks.listen((_) {
+    autoLooks = 0;
+    unawaited(captionsOff());
+  });
   player.stream.error.listen((e) => debugPrint('DesktopPlayer[$tag]: $e'));
   String? lastWarning;
   var lastWarningAt = DateTime(0);

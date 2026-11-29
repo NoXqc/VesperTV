@@ -152,6 +152,15 @@ class AppleTvVideoPlane {
 
   static Player? _attached;
   static final _failed = Expando<bool>('planeFailed');
+
+  /// mpv's display aspect for [_aspectOf], read at [_aspectAt].
+  static Player? _aspectOf;
+  static double? _aspect;
+  static DateTime _aspectAt = DateTime(0);
+
+  /// The last picture mode asked for (the 10 s watch applies it again once
+  /// a new stream's shape is known).
+  static (VideoFit, Size)? _lastFit;
   static final Map<String, String> _before = {};
   static String _vidBefore = '';
   static Timer? _watch;
@@ -278,6 +287,7 @@ class AppleTvVideoPlane {
     final step = AppLog.step('VideoPlane: mpv starting on the plane ($why)');
     _attached = player;
     _fitApplied = const {};
+    _lastFit = null;
     for (final e in appleTvPlaneDrawing.entries) {
       await _set(native, e.key, e.value);
     }
@@ -379,6 +389,7 @@ class AppleTvVideoPlane {
     }
     _before.clear();
     _fitApplied = const {};
+    _lastFit = null;
     await _hide();
     debugPrint('VideoPlane: off ($why)$result');
   }
@@ -435,6 +446,11 @@ class AppleTvVideoPlane {
       debugPrint('VideoPlane: 10 s: late ${delta(late, lastLate)}, dropped '
           '${delta(drops, lastDrops)}'
           '${count == 0 ? '' : ', GPU per frame ${ms(avg)} ms (peak ${ms(peak)}, $count passes)$top'}');
+      // A channel change on the plane: its shape, for the picture mode.
+      final last = _lastFit;
+      if (last != null) {
+        unawaited(applyFit(player, last.$1, last.$2, null));
+      }
       lastLate = late;
       lastDrops = drops;
       first = false;
@@ -456,6 +472,7 @@ class AppleTvVideoPlane {
         }
         _before.clear();
         _fitApplied = const {};
+        _lastFit = null;
         await _flagStarting(false);
         await _hide();
         debugPrint('VideoPlane: off (the player closed)');
@@ -473,6 +490,22 @@ class AppleTvVideoPlane {
   static Future<void> applyFit(
       Player player, VideoFit fit, Size pane, double? ratio) async {
     if (!identical(_attached, player)) return;
+    final native0 = player.platform;
+    if (native0 is! NativePlayer || native0.disposed) return;
+    _lastFit = (fit, pane);
+    // On the plane media_kit's video rect stays empty (its texture gets no
+    // frames): mpv's own display aspect (1069: no picture mode zoomed,
+    // owner). Read at most once a second (this runs after each frame).
+    if (ratio == null || !ratio.isFinite || ratio <= 0) {
+      final now = DateTime.now();
+      if (!identical(_aspectOf, player) ||
+          now.difference(_aspectAt) > const Duration(seconds: 1)) {
+        _aspectOf = player;
+        _aspectAt = now;
+        _aspect = double.tryParse(await _get(native0, 'video-params/aspect'));
+      }
+      ratio = _aspect;
+    }
     final props = planeFitProps(fit, pane, ratio);
     if (mapEquals(props, _fitApplied)) return;
     _fitApplied = props;
@@ -623,6 +656,7 @@ class AppleTvVideoPlane {
     showing.value = null;
     _before.clear();
     _fitApplied = const {};
+    _lastFit = null;
     _off = false;
     _checked = false;
     _queue = Future.value();

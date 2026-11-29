@@ -682,6 +682,22 @@ plane keeps the window's size and the layer its bounds; a transform (scale + mov
 on the hole. Driving the box over Wi-Fi makes the Apple TV the TV's active input (HDMI-CEC) even when awake:
 only with the owner's OK (or Control TVs and Receivers off).
 
+**Box test of 1069 on the owner's own Apple TV ("Game Room", 10.0.0.149, tvOS 26.6.1, output Dolby Vision 60 Hz):**
+"Mini player full screen very smooth"; zaps, hold menus, Home, Sports Trak, Multiview, live pause, VOD,
+Settings over the preview all good; ESPN 4K HDR10 drops creep slowly, picture fine. The owner: "that 2017 box
+is way faster than any other devices I've tried". 1070 fixes:
+- **Picture modes did nothing on the plane**: `ratio` came from media_kit's video rect, empty on the plane
+  (its texture gets no frames), so every mode was Fit. `applyFit` reads mpv's `video-params/aspect` (at most
+  once a second) when the rect is empty; the 10 s watch re-applies the last mode after a channel change.
+- **Captions on the first channel** until the Subtitles menu was opened: `captionsOff` ran when the track
+  list arrived, mpv picked its default (CC) track a moment later while media_kit still said `auto`. It now
+  looks again every 500 ms (up to 10 times per track list) while the choice is `auto` with no codec.
+- **The main tab, then Home, on the way back after Menu** (Open on Home): the app rebuilt on the return,
+  after tvOS had shown its picture of the guide. `_relaunchOnLeave` (AppleTvMenu.onLeftApp) rebuilds from
+  Startup > Open on as Menu leaves (the preview stops then); the Startup resume runs on the return.
+- Owner's request, not in this build: **Multiview presets** (save up to 5 layouts + channels, every
+  platform).
+
 ## Sideloading (no Mac, no TestFlight review)
 
 Every `tvos-build.yml` run (TestFlight or not) uploads the artifact
