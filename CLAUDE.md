@@ -548,6 +548,21 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   id + name, found by name when the id is gone), equal / 1 + 3, the screen with the sound; per viewer
   `vesper_multiview_presets`, synced (ids remapped). 8 languages; remote.html + guide.json; dev-notes/features.md
   (Multiview). test/multiview_presets_test.dart (11). Not box-tested.
+- **Claude, 2026-11-29 - phone player pill (`claude/phone-player-pill`, worktree `VesperTV-claude-playerpill`, from
+  `claude/phone-data-pool`):** owner: "a menu option bar ... keeping the pill" of the main tabs / Media Hub; option 1
+  (5 slots + More) with "More just swaps the first pill with a new one ... scrolling left or right". `widgets/player_pill.dart`
+  (`PlayerPill`, `PlayerPillPage`: a slot that swaps the pill for Back + its slots, sideways scroll, back to the first pill
+  when the controls hide); `phone_pill_bar.dart` split into `PhonePillSlot` / `PhonePillShell` (tabs look unchanged).
+  Android `PlayerControls._pillSlots` (touch bar; `LabeledIconButton` draws as a slot under `PlayerPill.inPill`): live
+  Favourite / Recent / Audio & subtitles (Audio, Subtitles, Audio sync) / Info / More (the rest of the bar's actions);
+  catch-up LIVE / Previous / Next programme / Audio & subtitles / More; movies Favourite / Next episode / ... iPhone
+  `DesktopPlayerScreen._touchPillSlots` the same (gains Audio sync, Start over, Skip, Multiview, linked channel).
+  remote.html "The player's pill". test/player_touch_layout_test.dart (pill group). Not tested on a phone.
+- **Claude, 2026-11-29 - Data pool on Android phones (`claude/phone-data-pool`, worktree `VesperTV-claude-phonepool`,
+  from main d32d2d4):** owner (phone, landscape): Data pool display on, no card. Android opens it with OK or the
+  options row's Stream info, and the touch bar has neither. Touch bar: Stream info (chart) button at the end while
+  the setting is on (`PlayerControls.onStreamInfo`, `PlayerScreen._toggleTouchDataPool`). iPhone already had its
+  Data pool button. remote.html Data pool row, bugs-and-fixes row, test/player_touch_layout_test.dart.
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now
