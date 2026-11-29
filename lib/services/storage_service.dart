@@ -1282,6 +1282,12 @@ class StorageService {
   Future<void> setMultiviewMain(bool value) =>
       _prefs.setBool(AppConstants.keyMultiviewMain, value);
 
+  /// Multiview presets (per viewer): `MultiviewPresets.encode`'s JSON.
+  String? getMultiviewPresets() =>
+      _prefs.getString(_vk(AppConstants.keyMultiviewPresets));
+  Future<void> setMultiviewPresets(String value) =>
+      _prefs.setString(_vk(AppConstants.keyMultiviewPresets), value);
+
   /// Falls back to the first entry (Minimalist) when unset or when the
   /// stored id doesn't match a known palette — no migration attempted from
   /// the old single-seed-color storage, a fresh sensible default is simpler
@@ -2324,6 +2330,8 @@ class StorageService {
     AppConstants.keyPaletteId,
     // Read from storage on every use (ArchiveService._historyEntries).
     AppConstants.keyArchiveHistory,
+    // Read when Multiview's Presets menu opens.
+    AppConstants.keyMultiviewPresets,
   ];
 
   /// Cloud sync's view of the setup (`SyncData`, cloud_sync.dart): the

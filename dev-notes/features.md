@@ -11,6 +11,25 @@ Read before changing guide/Multiview/profiles/palettes/backup-server logic.
   retain Show All / Hide All. Search fields use TvTextFieldGate; submit focuses Show results or
   Clear search for no matches. Number-key tab shortcuts are inactive while search has focus, so
   numeric group prefixes can be entered. Existing deferred initial-download behavior is preserved.
+- **Search: one result per movie / show + "Choose a source" (2026-11-28, `claude/search-sources`,
+  Discord request):** a provider's copies of one title ("4K: X (2026)", "4KDV: X (2026)", "X (2026)")
+  are one result in Search's Movies / TV Shows rows (`SearchScreen._buildTitleRow` / `_buildSeriesRow`).
+  `services/search_title_groups.dart`: `groupSearchTitles` groups by `searchTitleKey` (`searchTitleParts`
+  = `cleanDisplayTitle` + a " - 2026" year, folded by `TitleSearch.key`: case / accents / punctuation)
+  and year ("(2026)" / "[2026]" / " - 2026", else the catalog's release year); different years stay
+  apart, and so does a copy without a year when the others have different years. Language-tagged
+  copies ("EN - X", "FR - X") group too (the row shows the full name). `titleQualityOf` = the tag:
+  4K DV > 4K HDR > 4K > HDR > FHD > HD > SD > none (DV / DoVi / Dolby Vision, 4K / UHD / 2160p,
+  HDR / HDR10(+), FHD / 1080p / Full HD, HD / 720p, SD / 480p / 576p; HD / SD / DV in capitals only).
+  `cleanDisplayTitle` also drops "HD:", "SD:", "1080p:", "H265:", "DOLBY VISION:" prefixes and a
+  trailing "Dolby Vision" now (title pages show the same clean title). Card with 2+ copies: clean title
+  + year, "N sources", best tag; OK / tap = `showSearchSourceMenu` (`widgets/search_source_menu.dart`,
+  `showGlassMenu` + `TvDialogOption`, first row focused): gold tag, playlist name (only when the
+  copies span playlists, else "IPTV"), the provider's full name; the copy in `PlaybackService
+  .recentlyPlayed` (episodes by `seriesId`) first, then best picture. One copy = the card and OK as
+  before. Grouping runs only on the shown results (DB search max 200 per row), cached per result
+  list (`_grouped`); Live TV and Media Hub results are never grouped. Tests: search_title_groups_test,
+  search_source_menu_test.
 - **Timeline guide** (Settings > Theme > Live TV guide = `guideViewMode` 'live'|'timeline'):
   `_TimelineGuide*` in tv_home_screen.dart. Left/Right step 30-minute slots (`moveHorizontal`),
   Up/Down keep the time column (live "now" for a currently-airing block), entering from groups and
@@ -55,6 +74,18 @@ Read before changing guide/Multiview/profiles/palettes/backup-server logic.
   Select = move audio (volume only), hold Select = Full screen / Reload / Change channel / Remove.
   Keeps the screen awake. Channel picker: group list + search + the current programme under each
   channel; Right from a group lands on the first channel (not the search field — Fire OS keyboard).
+  **Presets (2026-11-28, owner: "save preset for multiview on all platform - up to 5 presets"):**
+  header **Presets** (Android `MultiviewScreen`, computers / iPhone / Apple TV `DesktopMultiviewScreen`,
+  same menu: `widgets/multiview_presets_menu.dart` `showMultiviewPresets`). A preset
+  (`services/multiview_presets.dart`, `MultiviewPreset`) = channel ids + names (live only), equal screens
+  (closed up) or 1 + 3 (the four places, null = empty), the screen with the sound. OK opens one: channels
+  already playing keep their player (moved, no reconnect), the others close before the new ones open one at
+  a time; ids missing = found by name, else left out ("N of this preset's channels weren't found"). Hold
+  (`HoldToActivate`: remote repeats, mouse hold, touch long-press) = Rename… / Replace with these screens /
+  Delete. 5 max: Save asks which one to replace. Opening Multiview empty (no channel, no handover) with
+  presets shows the menu first. Stored per viewer in `vesper_multiview_presets` (JSON object
+  `{"presets": [...]}`), live-sync key, ids remapped by sync (`_SyncPlaylistRemap._json`). Portrait phone:
+  first 2 channels, equal screens. Log `MultiviewPresets:`. test/multiview_presets_test.dart.
 - **Settings > General** (`general_settings_screen.dart`): Android-only "Resume last channel at
   startup" (default on, `vesper_resume_last_channel_at_startup`) and "Show the Multiview tip"; on
   every platform a **History** section: "Clear search & channel history" (recent searches + live

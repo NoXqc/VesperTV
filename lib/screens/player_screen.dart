@@ -1776,6 +1776,18 @@ class _PlayerScreenState extends State<PlayerScreen>
     });
   }
 
+  /// Touch: the bar's Stream info button (phones had no OK and no options
+  /// row, so no way to the card). Opens it like the options row's tile
+  /// (the bars step aside for 10 s); pressed again while it shows, hides it.
+  void _toggleTouchDataPool() {
+    if (_dataPoolVisible) {
+      _dataPoolTimer?.cancel();
+      setState(() => _dataPoolVisible = false);
+      return;
+    }
+    _showDataPool();
+  }
+
   void _toggleInfoCard() {
     if (_panelOpen || _scheduleOpen) return;
     final current = _playback.currentChannel ?? widget.channel;
@@ -2485,6 +2497,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                                         playFocusNode: _playFocus,
                                         showActions: _touch,
                                         touchLayout: _touch,
+                                        onStreamInfo: _touch && prefs.dataPool
+                                            ? _toggleTouchDataPool
+                                            : null,
                                         onOpenMultiview:
                                             _multiviewable(channel) &&
                                                     !prefs.hideMultiview

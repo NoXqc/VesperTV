@@ -34,10 +34,8 @@ const Map<String, String> kPt = {
   "Live TV guide layout, full-screen video, compact rows":
       "Disposição do guia de TV em direto, vídeo em ecrã inteiro, linhas compactas",
   "{n} titles": "{n} títulos",
-  "No game at this time":
-      "Sem jogo neste momento",
-  "Wide cards":
-      "Cartões largos",
+  "No game at this time": "Sem jogo neste momento",
+  "Wide cards": "Cartões largos",
   "Movies and TV Shows rows show bigger 16:9 cards with the backdrop. A title without one shows its poster until the provider sends it.":
       "As linhas de Filmes e Séries mostram cartões 16:9 maiores com a imagem de fundo. Um título sem imagem de fundo mostra o seu póster até o fornecedor a enviar.",
   "Open groups as expanded catalog": "Abrir grupos como catálogo expandido",
@@ -152,24 +150,17 @@ const Map<String, String> kPt = {
       'Aparece enquanto o teu perfil está destacado. Requer Iniciar com seletor de perfis (Definições > Perfis e arranque).',
   "Choose a profile after the splash, before the app opens. Applies from the next start.":
       "Escolhe um perfil depois do ecrã de abertura, antes de a aplicação abrir. Aplica-se a partir do próximo arranque.",
-  "Lock":
-      "Bloquear",
-  "Lock with PIN":
-      "Bloquear com PIN",
+  "Lock": "Bloquear",
+  "Lock with PIN": "Bloquear com PIN",
   "Opening this profile asks for the parental PIN. After VesperTV starts or was left for a while, it shows \"Who is watching?\" instead.":
       "Abrir este perfil pede o PIN parental. Depois de o VesperTV arrancar ou de ter sido deixado durante algum tempo, mostra antes «Quem está a ver?».",
-  "Lock profiles again":
-      "Voltar a bloquear perfis",
+  "Lock profiles again": "Voltar a bloquear perfis",
   "For profiles with Lock with PIN on: how long VesperTV can be left before it shows \"Who is watching?\" again.":
       "Para perfis com Bloquear com PIN ativado: durante quanto tempo o VesperTV pode ser deixado antes de voltar a mostrar «Quem está a ver?».",
-  "Every time VesperTV is left":
-      "Sempre que se sai do VesperTV",
-  "After 1 minute":
-      "Após 1 minuto",
-  "After {n} minutes":
-      "Após {n} minutos",
-  "After 1 hour":
-      "Após 1 hora",
+  "Every time VesperTV is left": "Sempre que se sai do VesperTV",
+  "After 1 minute": "Após 1 minuto",
+  "After {n} minutes": "Após {n} minutos",
+  "After 1 hour": "Após 1 hora",
   "Who is watching?": "Quem está a ver?",
   "Choose your profile to get started.": "Escolhe o teu perfil para começar.",
   "Welcome, {name}": "Bem-vindo, {name}",
@@ -200,8 +191,7 @@ const Map<String, String> kPt = {
   "Discover titles here; playback comes from your sources above.":
       "Descobre títulos aqui; a reprodução vem das tuas fontes acima.",
   "Popular · New · Featured": "Populares · Novos · Em destaque",
-  "Catalogs for stream-only sources":
-      "Catálogos para fontes só de streams",
+  "Catalogs for stream-only sources": "Catálogos para fontes só de streams",
   "Posters and episode details may still use Cinemeta when this is off.":
       "Os pósteres e os detalhes dos episódios podem continuar a usar o Cinemeta quando isto está desativado.",
   "Hold OK on Enabled to remove a source.":
@@ -214,9 +204,9 @@ const Map<String, String> kPt = {
       "Reproduzir automaticamente o maior ficheiro",
   "Use the largest known file size when starting a title. Resume keeps your selected stream.":
       "Usa o maior tamanho de ficheiro conhecido ao iniciar um título. Retomar mantém a stream selecionada.",
-  "IPTV copies in Sources":
-      "Cópias IPTV em Fontes",
-  "Faster downloads for big files": "Transferências mais rápidas para ficheiros grandes",
+  "IPTV copies in Sources": "Cópias IPTV em Fontes",
+  "Faster downloads for big files":
+      "Transferências mais rápidas para ficheiros grandes",
   "Big movie files (4K remuxes) download over up to 3 connections at once when one connection is slower than the movie needs, so a slow server doesn't freeze the picture.":
       "Os ficheiros de filmes grandes (remuxes 4K) são transferidos com até 3 ligações em simultâneo quando uma ligação é mais lenta do que o filme necessita, para que um servidor lento não congele a imagem.",
   "When you start a Media Hub movie or episode, its Sources list also offers the same title from your IPTV playlists (matched by name and year, or TMDB id). Off by default.":
@@ -314,8 +304,7 @@ const Map<String, String> kPt = {
   'Layout': "Disposição",
   '2 channels': "2 canais",
   '4 channels': "4 canais",
-  '= audio — click a channel to switch':
-      "= áudio — clica num canal para mudar",
+  '= audio — click a channel to switch': "= áudio — clica num canal para mudar",
   'Reload': "Recarregar",
   'Change channel': "Mudar de canal",
   'Remove': "Remover",
@@ -332,16 +321,12 @@ const Map<String, String> kPt = {
       "Para 3 ou 4 ecrãs, os canais em 720p são reproduzidos com mais fluidez.",
   'Screen {n} now plays a 720p copy: {name}':
       "O ecrã {n} reproduz agora uma cópia em 720p: {name}",
-  'Multiview frame saver':
-      "Poupança de fotogramas do Multiview",
+  'Multiview frame saver': "Poupança de fotogramas do Multiview",
   'Silent Multiview screens skip every other frame (a 50 fps channel plays at 25), so the box can decode more screens at once. The screen with the sound always plays every frame. Auto: only when the box can\'t keep up.':
       "Os ecrãs silenciosos do Multiview saltam um fotograma em cada dois (um canal de 50 fps passa a 25), para a box conseguir descodificar mais ecrãs ao mesmo tempo. O ecrã com som reproduz sempre todos os fotogramas. Auto: só quando a box não aguenta.",
-  'Always':
-      "Sempre",
-  'Auto (on)':
-      "Auto (ativado)",
-  'Frame saver':
-      "Poupança de fotogramas",
+  'Always': "Sempre",
+  'Auto (on)': "Auto (ativado)",
+  'Frame saver': "Poupança de fotogramas",
   'Frame saver on: silent screens skip every other frame so this box can keep up.':
       "Poupança de fotogramas ativada: os ecrãs silenciosos saltam um fotograma em cada dois para esta box aguentar.",
   'Full screen': "Ecrã inteiro",
@@ -533,29 +518,41 @@ const Map<String, String> kPt = {
   'Season {season}': "Temporada {season}",
   'Expand catalog': "Expandir catálogo",
   'Expand collection': "Expandir coleção",
-  'Draw the menus inside the app window': "Desenhar os menus dentro da janela da aplicação",
-  'On by default. Off gives the menus their own layer, which some boxes draw more smoothly, but others then show half-drawn frames (a black lower part with a jagged edge) while a channel plays in the guide or on Home. Restart the app after changing it.': "Ativado por predefinição. Desativado dá aos menus uma camada própria, que algumas boxes desenham com mais fluidez, mas outras mostram então fotogramas a meio (uma parte inferior preta com um bordo irregular) enquanto um canal é reproduzido no guia ou no Início. Reinicia a aplicação depois de alterares.",
+  'Draw the menus inside the app window':
+      "Desenhar os menus dentro da janela da aplicação",
+  'On by default. Off gives the menus their own layer, which some boxes draw more smoothly, but others then show half-drawn frames (a black lower part with a jagged edge) while a channel plays in the guide or on Home. Restart the app after changing it.':
+      "Ativado por predefinição. Desativado dá aos menus uma camada própria, que algumas boxes desenham com mais fluidez, mas outras mostram então fotogramas a meio (uma parte inferior preta com um bordo irregular) enquanto um canal é reproduzido no guia ou no Início. Reinicia a aplicação depois de alterares.",
   'Keep groups open': "Manter os grupos abertos",
-  'The TV tab\'s groups stay open beside the channels after you pick one.': "Os grupos do separador TV ficam abertos ao lado dos canais depois de escolheres um.",
-  'Show channels while moving through groups': "Mostrar canais ao percorrer os grupos",
-  'The channels of the group you move onto show right away, without pressing OK.': "Os canais do grupo para onde te moves aparecem logo, sem premir OK.",
+  'The TV tab\'s groups stay open beside the channels after you pick one.':
+      "Os grupos do separador TV ficam abertos ao lado dos canais depois de escolheres um.",
+  'Show channels while moving through groups':
+      "Mostrar canais ao percorrer os grupos",
+  'The channels of the group you move onto show right away, without pressing OK.':
+      "Os canais do grupo para onde te moves aparecem logo, sem premir OK.",
   'Quality on the preview': "Qualidade na pré-visualização",
-  'HD, FHD or 4K and the frame rate in a corner of the guide\'s preview.': "HD, FHD ou 4K e a frequência de imagem num canto da pré-visualização do guia.",
+  'HD, FHD or 4K and the frame rate in a corner of the guide\'s preview.':
+      "HD, FHD ou 4K e a frequência de imagem num canto da pré-visualização do guia.",
   'Keep the side panel open': "Manter o painel lateral aberto",
-  'Left in the full-screen player opens the side panel (Last channels, My Teams, Live now). On: it stays open after you pick a channel. Back closes it.': "Esquerda no reprodutor em ecrã inteiro abre o painel lateral (Últimos canais, As Minhas Equipas, Em direto agora). Ativado: continua aberto depois de escolheres um canal. Voltar fecha-o.",
-  'Switch channels while moving in the side panel': "Mudar de canal ao percorrer o painel lateral",
-  'The channel changes when the highlight stops on it, without pressing OK. The side panel stays open.': "O canal muda quando o destaque pára nele, sem premir OK. O painel lateral continua aberto.",
+  'Left in the full-screen player opens the side panel (Last channels, My Teams, Live now). On: it stays open after you pick a channel. Back closes it.':
+      "Esquerda no reprodutor em ecrã inteiro abre o painel lateral (Últimos canais, As Minhas Equipas, Em direto agora). Ativado: continua aberto depois de escolheres um canal. Voltar fecha-o.",
+  'Switch channels while moving in the side panel':
+      "Mudar de canal ao percorrer o painel lateral",
+  'The channel changes when the highlight stops on it, without pressing OK. The side panel stays open.':
+      "O canal muda quando o destaque pára nele, sem premir OK. O painel lateral continua aberto.",
   'NFL RedZone button': "Botão NFL RedZone",
-  'The RedZone button beside Standings, shown when a playlist has an NFL RedZone channel. Saved for this viewer.': "O botão RedZone ao lado de Classificações, mostrado quando uma lista tem um canal NFL RedZone. Guardado para este perfil.",
+  'The RedZone button beside Standings, shown when a playlist has an NFL RedZone channel. Saved for this viewer.':
+      "O botão RedZone ao lado de Classificações, mostrado quando uma lista tem um canal NFL RedZone. Guardado para este perfil.",
   'Hide this button': "Ocultar este botão",
   'Settings > {tab} brings it back.': "Definições > {tab} volta a mostrá-lo.",
-  'Enter a full http(s):// link to an XMLTV file.': "Introduz uma ligação http(s):// completa para um ficheiro XMLTV.",
+  'Enter a full http(s):// link to an XMLTV file.':
+      "Introduz uma ligação http(s):// completa para um ficheiro XMLTV.",
   'This guide is already in the list.': "Este guia já está na lista.",
   'Five extra guides at most.': "No máximo cinco guias extra.",
   'Guide added. Updating the guide…': "Guia adicionado. A atualizar o guia…",
   'Guide removed.': "Guia removido.",
   'More guides for this playlist': "Mais guias para esta lista",
-  'They load after the guide of the playlist, in this order. A channel an earlier guide already fills keeps it, so these only fill the gaps. A channel is filled when the ids in the feed match it, or once you assign it a guide channel.': "Carregam depois do guia da lista, por esta ordem. Um canal que um guia anterior já preenche mantém-no, por isso estes só preenchem as lacunas. Um canal é preenchido quando os IDs na fonte coincidem com ele, ou depois de lhe atribuíres um canal do guia.",
+  'They load after the guide of the playlist, in this order. A channel an earlier guide already fills keeps it, so these only fill the gaps. A channel is filled when the ids in the feed match it, or once you assign it a guide channel.':
+      "Carregam depois do guia da lista, por esta ordem. Um canal que um guia anterior já preenche mantém-no, por isso estes só preenchem as lacunas. Um canal é preenchido quando os IDs na fonte coincidem com ele, ou depois de lhe atribuíres um canal do guia.",
   'Another guide (XMLTV) URL': "URL de outro guia (XMLTV)",
   'Add guide': "Adicionar guia",
   'Oldest': "Mais antigos",
@@ -565,8 +562,10 @@ const Map<String, String> kPt = {
   'Decade': "Década",
   'Clear filters': "Limpar filtros",
   'Loading every title…': "A carregar todos os títulos…",
-  'These titles carry nothing to filter by.': "Estes títulos não têm nada por onde filtrar.",
-  'No titles match these filters.': "Nenhum título corresponde a estes filtros.",
+  'These titles carry nothing to filter by.':
+      "Estes títulos não têm nada por onde filtrar.",
+  'No titles match these filters.':
+      "Nenhum título corresponde a estes filtros.",
   '{n}s': "{n} s",
   'Browse': "Explorar",
   'Playlist': "Lista",
@@ -574,7 +573,8 @@ const Map<String, String> kPt = {
   'Next': "Seguinte",
   'Loading...': "A carregar...",
   'Loading…': "A carregar…",
-  'No recently added movies yet': "Ainda não há filmes adicionados recentemente",
+  'No recently added movies yet':
+      "Ainda não há filmes adicionados recentemente",
   'Loading movie categories...': "A carregar categorias de filmes...",
   'No recently added shows yet': "Ainda não há séries adicionadas recentemente",
   'Loading TV show categories...': "A carregar categorias de séries...",
@@ -602,7 +602,8 @@ const Map<String, String> kPt = {
   'this team': "esta equipa",
   'My Teams': "As Minhas Equipas",
   'Last channels': "Últimos canais",
-  'No other source found for this game.': "Não foi encontrada outra fonte para este jogo.",
+  'No other source found for this game.':
+      "Não foi encontrada outra fonte para este jogo.",
   '◀ ▶ tabs  ·  OK to watch  ·  Back to close':
       "◀ ▶ separadores  ·  OK para ver  ·  Voltar para fechar",
   'None of your teams play today.': "Nenhuma das tuas equipas joga hoje.",
@@ -615,15 +616,15 @@ const Map<String, String> kPt = {
   'Add team': "Adicionar equipa",
   'Follow one from Standings': "Segue uma a partir de Classificações",
   'Could not load': "Não foi possível carregar",
-  'Follow your teams to see them here': "Segue as tuas equipas para as veres aqui",
+  'Follow your teams to see them here':
+      "Segue as tuas equipas para as veres aqui",
   'Follow another team': "Seguir outra equipa",
   'Add team opens Standings: hold OK on a team to follow it.':
       "Adicionar equipa abre Classificações: mantém OK premido numa equipa para a seguir.",
   'This team could not be loaded. Check the connection.':
       "Não foi possível carregar esta equipa. Verifica a ligação.",
   'Next 2 weeks': "Próximas 2 semanas",
-  'No games in the next two weeks.':
-      "Sem jogos nas próximas duas semanas.",
+  'No games in the next two weeks.': "Sem jogos nas próximas duas semanas.",
   'vs': "vs",
   'at': "em",
   'Today {time}': "Hoje {time}",
@@ -767,8 +768,7 @@ const Map<String, String> kPt = {
   "Show": "Mostrar",
   "Hide": "Ocultar",
   "Hidden here · {n} groups": "Oculto aqui · {n} grupos",
-  "At least one playlist stays shown.":
-      "Pelo menos uma lista fica visível.",
+  "At least one playlist stays shown.": "Pelo menos uma lista fica visível.",
   "{name} hidden in {tab}": "{name} oculto em {tab}",
   "{name} shown in {tab}": "{name} visível em {tab}",
   "Playlists": "Listas",
@@ -807,18 +807,12 @@ const Map<String, String> kPt = {
   "Automatic backup": "Cópia de segurança automática",
   "When VesperTV starts. Keeps the last {n}.":
       "Quando o VesperTV arranca. Mantém as últimas {n}.",
-  "How often":
-      "Com que frequência",
-  "Every day":
-      "Todos os dias",
-  "Every 3 days":
-      "A cada 3 dias",
-  "Every week":
-      "Todas as semanas",
-  "Every 2 weeks":
-      "De 2 em 2 semanas",
-  "Every month":
-      "Todos os meses",
+  "How often": "Com que frequência",
+  "Every day": "Todos os dias",
+  "Every 3 days": "A cada 3 dias",
+  "Every week": "Todas as semanas",
+  "Every 2 weeks": "De 2 em 2 semanas",
+  "Every month": "Todos os meses",
   "Restore from a file": "Restaurar a partir de um ficheiro",
   "Pick a backup file, e.g. after reinstalling VesperTV":
       "Escolhe um ficheiro de cópia, por exemplo depois de reinstalares o VesperTV",
@@ -840,7 +834,8 @@ const Map<String, String> kPt = {
       "O VesperTV precisa de acesso ao armazenamento para guardar cópias.",
   "Couldn't read the backup folder: {error}":
       "Não foi possível ler a pasta de cópias: {error}",
-  "Couldn't read this backup: {error}": "Não foi possível ler esta cópia: {error}",
+  "Couldn't read this backup: {error}":
+      "Não foi possível ler esta cópia: {error}",
   "Couldn't delete this backup.": "Não foi possível eliminar esta cópia.",
   "This device has no file picker. Copy the backup into {path} on this device instead.":
       "Este dispositivo não tem seletor de ficheiros. Copia antes a cópia de segurança para {path} neste dispositivo.",
@@ -941,7 +936,8 @@ const Map<String, String> kPt = {
       "URL do servidor (ex.: http://host:porta)",
   'Username': "Nome de utilizador",
   'Password': "Palavra-passe",
-  'Custom EPG (XMLTV) URL — optional': "URL de EPG (XMLTV) personalizado — opcional",
+  'Custom EPG (XMLTV) URL — optional':
+      "URL de EPG (XMLTV) personalizado — opcional",
   'Leave blank to use the panel\'s own xmltv.php. Set this if your provider\'s EPG is empty or unreliable (e.g. a third-party feed like EPGgenius) — it only fills in a channel if that feed\'s ids match this panel\'s.':
       "Deixa em branco para usar o xmltv.php do próprio painel. Define isto se o EPG do teu fornecedor estiver vazio ou for pouco fiável (por exemplo, um feed de terceiros como o EPGgenius) — só preenche um canal se os IDs desse feed coincidirem com os deste painel.",
   'Paste different text': "Colar outro texto",
@@ -1008,7 +1004,8 @@ const Map<String, String> kPt = {
       "Ainda não foi carregado nenhum feed de EPG nesta sessão da aplicação — volta atrás e executa primeiro «Atualizar EPG agora».",
   'Now: {title}': "Agora: {title}",
   'No current program data': "Sem dados do programa atual",
-  'Channels are pairing, please wait…': "Os canais estão a ser emparelhados, aguarda…",
+  'Channels are pairing, please wait…':
+      "Os canais estão a ser emparelhados, aguarda…",
   'No new matches found — anything still unmatched needs a manual pick.':
       "Não foram encontradas novas correspondências — o que continuar sem correspondência precisa de uma escolha manual.",
   'Paired {paired} channel{s} automatically.':
@@ -1083,12 +1080,10 @@ const Map<String, String> kPt = {
       "Remove as tuas pesquisas recentes e a lista do Histórico de canais em direto.",
   'Search and channel history cleared.':
       "Histórico de pesquisas e canais limpo.",
-  'Clear Movies & TV Shows history?':
-      "Limpar o histórico de Filmes e Séries?",
+  'Clear Movies & TV Shows history?': "Limpar o histórico de Filmes e Séries?",
   'Removes Continue Watching and the saved progress of every movie and episode.':
       "Remove Continuar a Ver e o progresso guardado de todos os filmes e episódios.",
-  'Movies & TV Shows history cleared.':
-      "Histórico de Filmes e Séries limpo.",
+  'Movies & TV Shows history cleared.': "Histórico de Filmes e Séries limpo.",
   'Language': "Idioma",
   'Follows the device language': "Segue o idioma do dispositivo",
   'Automatic': "Automático",
@@ -1124,7 +1119,8 @@ const Map<String, String> kPt = {
   'Recent searches and the live channel History':
       "Pesquisas recentes e o Histórico de canais em direto",
   'Clear Movies & TV Shows history': "Limpar histórico de Filmes e Séries",
-  'Continue Watching and saved progress': "Continuar a Ver e progresso guardado",
+  'Continue Watching and saved progress':
+      "Continuar a Ver e progresso guardado",
 
   // ── Group management / hidden channels ───────────────────────────────
   'Leave group selection?': "Sair da seleção de grupos?",
@@ -1150,8 +1146,10 @@ const Map<String, String> kPt = {
   "No groups here.": "Não há grupos aqui.",
   "Hide every group": "Ocultar todos os grupos",
   "Then select the countries to keep.": "Depois seleciona os países a manter.",
-  "All hidden. Select the countries to keep.": "Todos ocultos. Seleciona os países a manter.",
-  "Found at the start of the group names. Select one to show or hide all its groups at once.": "Encontrado no início dos nomes dos grupos. Seleciona um para mostrar ou ocultar todos os seus grupos de uma vez.",
+  "All hidden. Select the countries to keep.":
+      "Todos ocultos. Seleciona os países a manter.",
+  "Found at the start of the group names. Select one to show or hide all its groups at once.":
+      "Encontrado no início dos nomes dos grupos. Seleciona um para mostrar ou ocultar todos os seus grupos de uma vez.",
   "1 group": "1 grupo",
   "{count} groups": "{count} grupos",
   "{shown} of {total} shown": "{shown} de {total} visíveis",
@@ -1316,7 +1314,8 @@ const Map<String, String> kPt = {
   // ── TMDB ─────────────────────────────────────────────────────────────
   'Cleared — TMDB sorting is now off':
       "Limpo — a ordenação TMDB está agora desativada",
-  'Saved — key verified with TMDB ✓': "Guardado — chave verificada com o TMDB ✓",
+  'Saved — key verified with TMDB ✓':
+      "Guardado — chave verificada com o TMDB ✓",
   'Saved, but TMDB rejected this key — double-check it\'s correct':
       "Guardado, mas o TMDB rejeitou esta chave — verifica se está correta",
   'What\'s New refreshed from TMDB': "Novidades atualizadas a partir do TMDB",
@@ -1429,8 +1428,7 @@ const Map<String, String> kPt = {
   'Your setup is encrypted on this device and uploaded. Any device that enters the code can copy it until it expires — even with this device turned off. How long should it stay available?':
       "A tua configuração é encriptada neste dispositivo e enviada. Qualquer dispositivo que introduza o código pode copiá-la até expirar — mesmo com este dispositivo desligado. Durante quanto tempo deve ficar disponível?",
   'Encrypting and uploading…': "A encriptar e a enviar…",
-  'Works on any network until {time}':
-      "Funciona em qualquer rede até {time}",
+  'Works on any network until {time}': "Funciona em qualquer rede até {time}",
   'Anyone with this code can copy your setup, playlist logins included. Changes made after this upload aren\'t in it — upload again to update it.':
       "Quem tiver este código pode copiar a tua configuração, incluindo os inícios de sessão das listas. As alterações feitas depois deste envio não estão incluídas — envia novamente para a atualizar.",
   'Upload again': "Enviar novamente",
@@ -1462,15 +1460,15 @@ const Map<String, String> kPt = {
   'Send from this device': "Enviar deste dispositivo",
   'Shows a code to enter on the other device':
       "Mostra um código para introduzir no outro dispositivo",
-  'Both devices on the same Wi-Fi?': "Os dois dispositivos na mesma rede Wi-Fi?",
+  'Both devices on the same Wi-Fi?':
+      "Os dois dispositivos na mesma rede Wi-Fi?",
   'Send directly, without uploading': "Enviar diretamente, sem fazer upload",
   'Receive on this device': "Receber neste dispositivo",
   'Replaces this device\'s setup with the other one\'s':
       "Substitui a configuração deste dispositivo pela do outro",
   'This device isn\'t on a Wi-Fi or wired home network.':
       "Este dispositivo não está numa rede doméstica Wi-Fi ou com fios.",
-  'Sent! Finish on the other device.':
-      "Enviado! Termina no outro dispositivo.",
+  'Sent! Finish on the other device.': "Enviado! Termina no outro dispositivo.",
   'This code has expired. Go back and start again.':
       "Este código expirou. Volta atrás e começa de novo.",
   'On the other device, open Settings > Backup & devices > Transfer to another device > Receive, and enter:':
@@ -1544,8 +1542,7 @@ const Map<String, String> kPt = {
   'Later': "Mais tarde",
   'See all · stats': "Ver tudo · estatísticas",
   'Live games': "Jogos em direto",
-  'Click a game for its stats':
-      "Clica num jogo para ver as suas estatísticas",
+  'Click a game for its stats': "Clica num jogo para ver as suas estatísticas",
   'No games are live right now': "Não há jogos em direto neste momento",
   'RED ZONE': "RED ZONE",
   'No channel': "Sem canal",
@@ -1609,9 +1606,11 @@ const Map<String, String> kPt = {
       "Escrever uma chave com um comando é uma maçada. Lê este código com a câmara do telemóvel e cola lá a chave — aparece aqui para a verificares e guardares.",
   "Typing a long link with a remote is painful. Scan this code with your phone camera and paste the link there — it appears here for you to check and save.":
       "Escrever uma ligação longa com um comando é uma maçada. Lê este código com a câmara do telemóvel e cola lá a ligação — aparece aqui para a verificares e guardares.",
-  "Paste the key and tap Send to TV.": "Cola a chave e toca em Enviar para a TV.",
+  "Paste the key and tap Send to TV.":
+      "Cola a chave e toca em Enviar para a TV.",
   "Check it here, then press Save.": "Verifica aqui e prime Guardar.",
-  "Paste the link and tap Send to TV.": "Cola a ligação e toca em Enviar para a TV.",
+  "Paste the link and tap Send to TV.":
+      "Cola a ligação e toca em Enviar para a TV.",
   "Removes the Movies tab and movie search results.":
       "Remove o separador Filmes e os resultados de pesquisa de filmes.",
   "Removes the TV Shows tab and show search results.":
@@ -1694,7 +1693,8 @@ const Map<String, String> kPt = {
   'Connect': 'Ligar',
   'Enter the server address and your user name.':
       'Introduz o endereço do servidor e o teu nome de utilizador.',
-  'Wrong user name or password.': 'Nome de utilizador ou palavra-passe errados.',
+  'Wrong user name or password.':
+      'Nome de utilizador ou palavra-passe errados.',
   'This account has no movie or TV library.':
       'Esta conta não tem biblioteca de filmes ou TV.',
   'Couldn\'t find a Jellyfin or Emby server at that address.':
@@ -1858,7 +1858,8 @@ const Map<String, String> kPt = {
   // Fast startup
   "Press Back to use the app now. Movies and TV Shows keep updating behind it.":
       "Prime Voltar para usar a aplicação já. Filmes e Séries continuam a atualizar em segundo plano.",
-  "Update while VesperTV is closed": "Atualizar enquanto o VesperTV está fechado",
+  "Update while VesperTV is closed":
+      "Atualizar enquanto o VesperTV está fechado",
   "The guide and your playlists update on their usual schedule even when the app is closed, so they are ready when you open it. Some boxes pause this in standby.":
       "O guia e as tuas listas atualizam-se no horário habitual mesmo com a aplicação fechada, para estarem prontos quando a abrires. Algumas boxes suspendem isto em modo de espera.",
   "Update in the background": "Atualizar em segundo plano",
@@ -1910,24 +1911,18 @@ const Map<String, String> kPt = {
   "Recorded": "Gravado",
   "{used} of {cap} GB used": "{used} de {cap} GB usados",
   "{size} in the network folder": "{size} na pasta de rede",
-  "Copy to this device":
-      "Copiar para este dispositivo",
-  "{size}, to watch without the network":
-      "{size}, para ver sem a rede",
-  "Play from the network folder":
-      "Reproduzir a partir da pasta de rede",
+  "Copy to this device": "Copiar para este dispositivo",
+  "{size}, to watch without the network": "{size}, para ver sem a rede",
+  "Play from the network folder": "Reproduzir a partir da pasta de rede",
   "Copying to this device. It shows under Downloading.":
       "A copiar para este dispositivo. Aparece em A transferir.",
-  "On the network folder":
-      "Na pasta de rede",
-  "Looking in the network folder…":
-      "A procurar na pasta de rede…",
+  "On the network folder": "Na pasta de rede",
+  "Looking in the network folder…": "A procurar na pasta de rede…",
   "The network folder can't be reached: {reason}":
       "Não foi possível aceder à pasta de rede: {reason}",
   "Nothing new there. Downloads and recordings that another device saves there show up here.":
       "Nada de novo aí. As transferências e gravações que outro dispositivo guarda aí aparecem aqui.",
-  "Save only":
-      "Apenas guardar",
+  "Save only": "Apenas guardar",
   "Saved. Its files show in Recordings; this device keeps saving to itself.":
       "Guardado. Os seus ficheiros aparecem em Gravações; este dispositivo continua a guardar localmente.",
   "Taking a tablet on a trip? Set up the same folder on it with Save only, then copy what the TV saved there: Recordings > On the network folder.":
@@ -1963,12 +1958,14 @@ const Map<String, String> kPt = {
   "{title} will be recorded": "{title} vai ser gravado",
   "No longer recording every {team} game":
       "Já não se gravam todos os jogos de {team}",
-  "Every {team} game will be recorded": "Todos os jogos de {team} vão ser gravados",
+  "Every {team} game will be recorded":
+      "Todos os jogos de {team} vão ser gravados",
   "Waiting for a channel in the guide": "A aguardar um canal no guia",
   "Record": "Gravar",
   "{channel} · starts now": "{channel} · começa agora",
   "{channel} · from {time}": "{channel} · a partir das {time}",
-  "Stop recording every {team} game": "Parar de gravar todos os jogos de {team}",
+  "Stop recording every {team} game":
+      "Parar de gravar todos os jogos de {team}",
   "Record every {team} game": "Gravar todos os jogos de {team}",
   "Recordings already made are kept": "As gravações já feitas são mantidas",
   "One team at a time, on the channel {tab} picks":
@@ -1994,10 +1991,8 @@ const Map<String, String> kPt = {
       "Esta página não adiciona filmes nem séries",
   "To watch with your Real-Debrid or TorBox account, add a Media Hub source that uses it, such as Torrentio or AIOStreams set up with your debrid key. Its movies and shows then appear in the Media Hub.":
       "Para ver com a tua conta Real-Debrid ou TorBox, adiciona uma fonte do Media Hub que a use, como o Torrentio ou o AIOStreams configurado com a tua chave debrid. Os seus filmes e séries aparecem depois no Media Hub.",
-  "Open Media Hub sources":
-      "Abrir fontes do Media Hub",
-  "What these keys do":
-      "Para que servem estas chaves",
+  "Open Media Hub sources": "Abrir fontes do Media Hub",
+  "What these keys do": "Para que servem estas chaves",
   "Optional. Some debrid sources answer Play with a short \"being downloaded\" video while your account fetches the title. With your key here, VesperTV asks your account directly and puts a \"Ready\" tag on the poster as soon as the title is there. Without a key it still works: VesperTV asks the source again every minute.":
       "Opcional. Algumas fontes debrid respondem a Reproduzir com um curto vídeo «a ser transferido» enquanto a tua conta obtém o título. Com a tua chave aqui, o VesperTV pergunta diretamente à tua conta e coloca uma etiqueta «Pronto» no póster assim que o título lá está. Sem chave também funciona: o VesperTV volta a perguntar à fonte a cada minuto.",
   "Only for the \"Ready\" tag. Add content in Media Hub sources":
@@ -2056,8 +2051,7 @@ const Map<String, String> kPt = {
       "Não foi possível ler as tuas extensões do Stremio. Tenta novamente.",
   "Copy the add-ons from your Stremio account. Nothing is changed on your Stremio account.":
       "Copia as extensões da tua conta Stremio. Nada é alterado na tua conta Stremio.",
-  "On your phone, scan the code or open":
-      "No telemóvel, lê o código ou abre",
+  "On your phone, scan the code or open": "No telemóvel, lê o código ou abre",
   "Code": "Código",
   "Then sign in to Stremio there. This page continues on its own.":
       "Depois inicia sessão no Stremio aí. Esta página continua sozinha.",
@@ -2170,7 +2164,8 @@ const Map<String, String> kPt = {
       "Lê com o telemóvel para adicionar uma foto",
   "Choose a photo": "Escolher uma foto",
   "Remove photo": "Remover foto",
-  "Choose a photo and tap Send to TV.": "Escolhe uma foto e toca em Enviar para a TV.",
+  "Choose a photo and tap Send to TV.":
+      "Escolhe uma foto e toca em Enviar para a TV.",
   "Your photo appears here automatically.":
       "A tua foto aparece aqui automaticamente.",
   "Could not read photo. Choose a JPEG or PNG under 2 MB.":
@@ -2206,8 +2201,7 @@ const Map<String, String> kPt = {
   "Channel numbers": "Números dos canais",
   "Show a number before each channel in the guide.":
       "Mostra um número antes de cada canal no guia.",
-  "Long channel names on two lines":
-      "Nomes de canais longos em duas linhas",
+  "Long channel names on two lines": "Nomes de canais longos em duas linhas",
   "Channel names that don't fit go on a second line in the guide.":
       "Os nomes de canais que não cabem passam para uma segunda linha no guia.",
   "Programme details in the guide": "Detalhes dos programas no guia",
@@ -2328,7 +2322,8 @@ const Map<String, String> kPt = {
 
   // Match-specific score alerts.
   "Remove goals alert for {league}": "Remover o alerta de golos de {league}",
-  "Goals alert for all of {league}": "Alerta de golos para todos os jogos de {league}",
+  "Goals alert for all of {league}":
+      "Alerta de golos para todos os jogos de {league}",
   "Notify me of every goal in this league (while VesperTV is open). Hide scores pauses alerts.":
       "Avisa-me de cada golo nesta liga (enquanto o VesperTV estiver aberto). Ocultar resultados pausa os alertas.",
   "Watch game button": "Botão Ver jogo",
@@ -2345,13 +2340,12 @@ const Map<String, String> kPt = {
   "Never": "Nunca",
   "{when}. On TV show episodes, the Up Next card counts down and the next episode starts by itself. Never: no countdown; the episode plays to its end.":
       "{when}. Nos episódios de séries, o cartão A seguir faz a contagem decrescente e o próximo episódio começa sozinho. Nunca: sem contagem decrescente; o episódio é reproduzido até ao fim.",
-  "Set goals alert for this match":
-      "Definir alerta de golos para este jogo",
-  "Remove goals alert for this match":
-      "Remover alerta de golos deste jogo",
+  "Set goals alert for this match": "Definir alerta de golos para este jogo",
+  "Remove goals alert for this match": "Remover alerta de golos deste jogo",
   "Notify me when either team scores (while VesperTV is open). Hide scores pauses alerts.":
       "Avisa-me quando qualquer das equipas marcar (enquanto o VesperTV estiver aberto). Ocultar resultados pausa os alertas.",
-  "Could not save score alert.": "Não foi possível guardar o alerta de resultado.",
+  "Could not save score alert.":
+      "Não foi possível guardar o alerta de resultado.",
   // Game reminder timing.
   "1 hour before": "1 hora antes",
   "1 day before": "1 dia antes",
@@ -2378,7 +2372,8 @@ const Map<String, String> kPt = {
   "Newest": "Mais recentes",
   'What happens when a catch-up programme ends':
       "O que acontece quando um programa em diferido termina",
-  'Keep playing after the programme': "Continuar a reproduzir depois do programa",
+  'Keep playing after the programme':
+      "Continuar a reproduzir depois do programa",
   "Off: catch-up pauses when the programme you picked ends, so the next one doesn't start on its own; press Play to carry on. On: it keeps going like the channel did.":
       "Desativado: o diferido pausa quando o programa escolhido termina, para que o seguinte não comece sozinho; prime Reproduzir para continuar. Ativado: continua como o canal fazia.",
   "Channel schedule": "Programação do canal",
@@ -2456,7 +2451,8 @@ const Map<String, String> kPt = {
   "Selected countries have equal priority. Match evidence comes before country, then video quality within each group. Saved for this viewer.":
       "Os países selecionados têm igual prioridade. A correspondência vem antes do país e depois a qualidade de vídeo em cada grupo. Guardado para este perfil.",
   "No country preference": "Sem preferência de país",
-  "Keep the current automatic ranking": "Manter a classificação automática atual",
+  "Keep the current automatic ranking":
+      "Manter a classificação automática atual",
   "Canada": "Canadá",
   "United States": "Estados Unidos",
   "United Kingdom": "Reino Unido",
@@ -2560,13 +2556,13 @@ const Map<String, String> kPt = {
       "Muda nomes, altera logótipos, oculta cópias e streams mortas, define canais alternativos e limpa o guia, a partir do telemóvel ou do PC. A lista do teu fornecedor nunca é alterada: as edições ficam neste dispositivo e são aplicadas de novo em cada atualização de conteúdo.",
   "Could not open the editor: {e}": "Não foi possível abrir o editor: {e}",
   "Phone: scan the code.": "Telemóvel: lê o código.",
-  "PC: open this address in a browser":
-      "PC: abre este endereço num navegador",
+  "PC: open this address in a browser": "PC: abre este endereço num navegador",
   "and enter the code": "e introduz o código",
   "Same Wi-Fi or network as this device. The editor closes when you leave this screen.":
       "Na mesma rede Wi-Fi ou rede que este dispositivo. O editor fecha quando sais deste ecrã.",
   "Open in browser": "Abrir no navegador",
-  "Saved from your phone or PC: {name}": "Guardado a partir do telemóvel ou do PC: {name}",
+  "Saved from your phone or PC: {name}":
+      "Guardado a partir do telemóvel ou do PC: {name}",
   "Stream test {done}/{total}: {name}":
       "Teste de streams {done}/{total}: {name}",
   "Stream test: {done}/{total} tested.":
@@ -2605,7 +2601,8 @@ const Map<String, String> kPt = {
   "Hide short dropouts on live channels":
       "Esconder pequenas quebras nos canais em direto",
   "Small (1.5 seconds)": "Pequeno (1,5 segundos)",
-  "Gradual (starts fast, builds up)": "Gradual (arranca depressa, vai aumentando)",
+  "Gradual (starts fast, builds up)":
+      "Gradual (arranca depressa, vai aumentando)",
   "building at 96 % speed": "a aumentar a 96 % da velocidade",
   "4 seconds": "4 segundos",
   "8 seconds": "8 segundos",
@@ -2642,8 +2639,7 @@ const Map<String, String> kPt = {
   "Software video": "Vídeo por software",
   "Turn on if channels or movies stay black while the sound or the stream plays. Draws the video without the graphics card path. Uses more CPU on 4K. Applies from the next video.":
       "Ativa se os canais ou filmes ficarem pretos enquanto o som ou a stream é reproduzido. Desenha o vídeo sem passar pela placa gráfica. Usa mais CPU em 4K. Aplica-se a partir do próximo vídeo.",
-  "For PCs where video stays black":
-      "Para PCs onde o vídeo fica preto",
+  "For PCs where video stays black": "Para PCs onde o vídeo fica preto",
 
   // Cloud sync settings.
   "Sync": "Sincronização",
@@ -2693,8 +2689,7 @@ const Map<String, String> kPt = {
       "Repor o código de sincronização remove todos os teus dados encriptados do servidor. Todos os outros dispositivos deixam de sincronizar e têm de ser associados de novo com um novo código. Guarda o novo código de recuperação.",
   "This code works for one device, once. Create a new code to link another device.":
       "Este código funciona para um dispositivo, uma só vez. Cria um novo código para associar outro dispositivo.",
-  "Sync a phone? Scan the QR code":
-      "Sincronizar um telemóvel? Lê o código QR",
+  "Sync a phone? Scan the QR code": "Sincronizar um telemóvel? Lê o código QR",
   "This device already syncs. To link it with the scanned code, stop syncing here first.":
       "Este dispositivo já sincroniza. Para o associar com o código lido, pára primeiro de sincronizar aqui.",
   "Join the sync of the device that showed this code? From then on both keep the same playlists, favourites and settings.":
@@ -2750,23 +2745,16 @@ const Map<String, String> kPt = {
   "The overlay test could not run on this device.":
       "O teste de sobreposição não pôde ser executado neste dispositivo.",
   "VesperTV overlay test": "Teste de sobreposição do VesperTV",
-  "This test closes after 6 seconds.":
-      "Este teste fecha após 6 segundos.",
+  "This test closes after 6 seconds.": "Este teste fecha após 6 segundos.",
   "Overlay tests": "Testes de sobreposição",
-  "No delay":
-      "Sem atraso",
-  "{value} · sound later":
-      "{value} · som mais tarde",
-  "{value} · sound earlier":
-      "{value} · som mais cedo",
-  "Audio sync":
-      "Sincronização de áudio",
+  "No delay": "Sem atraso",
+  "{value} · sound later": "{value} · som mais tarde",
+  "{value} · sound earlier": "{value} · som mais cedo",
+  "Audio sync": "Sincronização de áudio",
   "Sound ahead of the picture? Press Right. Sound late? Press Left. OK when it matches.":
       "O som está adiantado em relação à imagem? Prime Direita. Som atrasado? Prime Esquerda. OK quando coincidir.",
-  "Reset":
-      "Repor",
-  "Audio delay":
-      "Atraso do áudio",
+  "Reset": "Repor",
+  "Audio delay": "Atraso do áudio",
   "For sound that is ahead of or behind the picture. Also in the player: Audio sync.":
       "Para um som que está adiantado ou atrasado em relação à imagem. Também no reprodutor: Sincronização de áudio.",
 
@@ -2785,8 +2773,7 @@ const Map<String, String> kPt = {
   "{home} vs {away}": "{home} vs {away}",
   "Channels list": "Lista de canais",
   "Stream info": "Informação da stream",
-  "TV add-on":
-      "Extensão de TV",
+  "TV add-on": "Extensão de TV",
   "TV add-on lists a source of live channels under Media Hub > Live TV (on by itself for TV-type add-ons).":
       "A extensão de TV lista uma fonte de canais em direto em Media Hub > TV em Direto (ativada por si própria nas extensões do tipo TV).",
   "No live channels. In Media Hub sources, turn on TV add-on for a source of live channels.":
@@ -2798,16 +2785,14 @@ const Map<String, String> kPt = {
       "Isto remove-o de todos os perfis neste dispositivo. Para o ocultar apenas neste perfil, desativa antes Ativado.",
   "Enabled and Show under Other are your own for each profile; sources are shared on this device.":
       "Ativado e Mostrar em Outros são próprios de cada perfil; as fontes são partilhadas neste dispositivo.",
-  "Downloading playlist... {mb} MB":
-      "A transferir a lista... {mb} MB",
+  "Downloading playlist... {mb} MB": "A transferir a lista... {mb} MB",
   "The server stopped sending the playlist after {mb} MB. Try again later.":
       "O servidor deixou de enviar a lista após {mb} MB. Tenta mais tarde.",
   "The server did not answer within {s} seconds.":
       "O servidor não respondeu em {s} segundos.",
   "The server closed the connection without answering.":
       "O servidor fechou a ligação sem responder.",
-  "This is a VesperTV backup.":
-      "Esta é uma cópia de segurança do VesperTV.",
+  "This is a VesperTV backup.": "Esta é uma cópia de segurança do VesperTV.",
   "Only add its Media Hub sources":
       "Adicionar apenas as suas fontes do Media Hub",
   "Add M3U playlists, Media Hub sources or a backup from USB or external storage":
@@ -2819,46 +2804,27 @@ const Map<String, String> kPt = {
   "Goal disallowed after review": "Golo anulado após revisão",
   "Score overturned after review": "Resultado anulado após revisão",
   // Vesper AI
-  "I did not hear anything.":
-      "Não ouvi nada.",
+  "I did not hear anything.": "Não ouvi nada.",
   "I did not understand \"{text}\". Try \"play TSN 1\", \"what's on\" or \"open the movies\". Add your own AI in Settings > Vesper AI for anything else.":
       "Não percebi «{text}». Experimenta «põe a TSN 1», «o que está a dar» ou «abre os filmes». Adiciona a tua própria IA em Definições > Vesper AI para tudo o resto.",
-  "Opened {title}":
-      "{title} aberto",
-  "Playing {title}":
-      "A reproduzir {title}",
-  "Playing {game} on {title}":
-      "A reproduzir {game} em {title}",
-  "Playing":
-      "A reproduzir",
-  "Stopped":
-      "Parado",
-  "Nothing is playing.":
-      "Nada está a ser reproduzido.",
-  "now: {title}":
-      "agora: {title}",
-  "next: {title} at {time}":
-      "a seguir: {title} às {time}",
-  "No guide for {title}.":
-      "Sem guia para {title}.",
-  "That is not in the guide.":
-      "Isso não está no guia.",
-  "No favourites yet.":
-      "Ainda não há favoritos.",
-  "Added {title} to Favourites":
-      "{title} adicionado aos Favoritos",
-  "Removed {title} from Favourites":
-      "{title} removido dos Favoritos",
-  "Nothing watched yet.":
-      "Ainda não viste nada.",
-  "No games today.":
-      "Sem jogos hoje.",
-  "today":
-      "hoje",
-  "tomorrow":
-      "amanhã",
-  "yesterday":
-      "ontem",
+  "Opened {title}": "{title} aberto",
+  "Playing {title}": "A reproduzir {title}",
+  "Playing {game} on {title}": "A reproduzir {game} em {title}",
+  "Playing": "A reproduzir",
+  "Stopped": "Parado",
+  "Nothing is playing.": "Nada está a ser reproduzido.",
+  "now: {title}": "agora: {title}",
+  "next: {title} at {time}": "a seguir: {title} às {time}",
+  "No guide for {title}.": "Sem guia para {title}.",
+  "That is not in the guide.": "Isso não está no guia.",
+  "No favourites yet.": "Ainda não há favoritos.",
+  "Added {title} to Favourites": "{title} adicionado aos Favoritos",
+  "Removed {title} from Favourites": "{title} removido dos Favoritos",
+  "Nothing watched yet.": "Ainda não viste nada.",
+  "No games today.": "Sem jogos hoje.",
+  "today": "hoje",
+  "tomorrow": "amanhã",
+  "yesterday": "ontem",
   "I could not find \"{title}\" in your playlists.":
       "Não encontrei «{title}» nas tuas listas.",
   "I could not find \"{title}\" in Media Hub.":
@@ -2867,39 +2833,32 @@ const Map<String, String> kPt = {
       "Nenhum canal mostra um jogo de {title} hoje.",
   "I could not find the channel \"{title}\".":
       "Não encontrei o canal «{title}».",
-  "That section is hidden.":
-      "Essa secção está oculta.",
-  "This channel cannot be rewound.":
-      "Este canal não pode ser recuado.",
-  "Not available on Windows yet.":
-      "Ainda não disponível no Windows.",
+  "That section is hidden.": "Essa secção está oculta.",
+  "This channel cannot be rewound.": "Este canal não pode ser recuado.",
+  "Not available on Windows yet.": "Ainda não disponível no Windows.",
   "No next episode.": "Não há próximo episódio.",
   "No previous episode.": "Não há episódio anterior.",
   "No subtitles in this file.": "Sem legendas neste ficheiro.",
-  "This stream has no audio tracks to choose from.": "Esta stream não tem faixas de áudio para escolher.",
+  "This stream has no audio tracks to choose from.":
+      "Esta stream não tem faixas de áudio para escolher.",
   "That language is not in this stream.": "Esse idioma não está nesta stream.",
-  "This channel has no closed captions.": "Este canal não tem legendas ocultas.",
+  "This channel has no closed captions.":
+      "Este canal não tem legendas ocultas.",
   "No subtitles in that language.": "Sem legendas nesse idioma.",
-  "That did not work.":
-      "Isso não funcionou.",
-  "Talk from my phone":
-      "Falar a partir do telemóvel",
+  "That did not work.": "Isso não funcionou.",
+  "Talk from my phone": "Falar a partir do telemóvel",
   "Scan with your phone. Works on any network, and the page has its own microphone button.":
       "Lê com o telemóvel. Funciona em qualquer rede, e a página tem o seu próprio botão de microfone.",
   "Scan with your phone on the same Wi-Fi as this TV, then type or tap the microphone on your phone's keyboard.":
       "Lê com o telemóvel na mesma rede Wi-Fi que esta TV e depois escreve ou toca no microfone do teclado do telemóvel.",
   "This TV is not on a Wi-Fi or wired network.":
       "Esta TV não está numa rede Wi-Fi nem com fios.",
-  "Same Wi-Fi instead":
-      "Antes, a mesma rede Wi-Fi",
-  "Phone not on this Wi-Fi?":
-      "O telemóvel não está nesta rede Wi-Fi?",
-  "AI app":
-      "Aplicação de IA",
+  "Same Wi-Fi instead": "Antes, a mesma rede Wi-Fi",
+  "Phone not on this Wi-Fi?": "O telemóvel não está nesta rede Wi-Fi?",
+  "AI app": "Aplicação de IA",
   "VesperTV may not use the microphone. Allow it in Android Settings > Apps > VesperTV, or type instead.":
       "O VesperTV pode não usar o microfone. Permite-o em Definições do Android > Aplicações > VesperTV, ou escreve.",
-  "Voice needs the internet.":
-      "A voz precisa de Internet.",
+  "Voice needs the internet.": "A voz precisa de Internet.",
   "The microphone is busy. Try again.":
       "O microfone está ocupado. Tenta novamente.",
   "Voice is not available on this device. Type, or talk from your phone.":
@@ -2908,54 +2867,38 @@ const Map<String, String> kPt = {
       "Prime Falar e diz o que queres ver.",
   "Type what you want, or talk from your phone.":
       "Escreve o que queres, ou fala a partir do telemóvel.",
-  "Listening...":
-      "A ouvir...",
-  "Thinking...":
-      "A pensar...",
-  "Built-in commands":
-      "Comandos integrados",
-  "Or type here":
-      "Ou escreve aqui",
-  "Talk":
-      "Falar",
+  "Listening...": "A ouvir...",
+  "Thinking...": "A pensar...",
+  "Built-in commands": "Comandos integrados",
+  "Or type here": "Ou escreve aqui",
+  "Talk": "Falar",
   "Try: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"open the movies\", \"put on the Habs game\".":
       "Experimenta: «põe a TSN 1», «o que está a dar», «pausa», «recua 30 segundos», «abre os filmes», «põe o jogo do Benfica».",
-  "Learned: {key}":
-      "Aprendido: {key}",
+  "Learned: {key}": "Aprendido: {key}",
   "Vesper uses its built-in commands only.":
       "O Vesper usa apenas os seus comandos integrados.",
   "Saved. Add the model name (and the key for OpenAI).":
       "Guardado. Adiciona o nome do modelo (e a chave, no caso do OpenAI).",
   "Saved. Add your key to use it.":
       "Guardado. Adiciona a tua chave para o usar.",
-  "Saved — it answered: {text}":
-      "Guardado — respondeu: {text}",
-  "Your AI key":
-      "A tua chave de IA",
+  "Saved — it answered: {text}": "Guardado — respondeu: {text}",
+  "Your AI key": "A tua chave de IA",
   "Tell VesperTV what you want: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"put on the Habs game\". Everyday commands work without any AI. Add your own AI below for anything else (\"make me a movie night list\", \"hide every Turkish group\"), or link the AI app you already use.":
       "Diz ao VesperTV o que queres: «põe a TSN 1», «o que está a dar», «pausa», «recua 30 segundos», «põe o jogo do Benfica». Os comandos do dia a dia funcionam sem qualquer IA. Adiciona abaixo a tua própria IA para tudo o resto («faz-me uma lista de filmes para sexta-feira», «oculta todos os grupos turcos»), ou liga a aplicação de IA que já usas.",
-  "Talk to Vesper now":
-      "Falar com o Vesper agora",
-  "Opens the Vesper panel":
-      "Abre o painel do Vesper",
-  "Voice":
-      "Voz",
-  "Remote voice button opens Vesper":
-      "O botão de voz do comando abre o Vesper",
+  "Talk to Vesper now": "Falar com o Vesper agora",
+  "Opens the Vesper panel": "Abre o painel do Vesper",
+  "Voice": "Voz",
+  "Remote voice button opens Vesper": "O botão de voz do comando abre o Vesper",
   "The microphone / search button of your remote, while VesperTV is open. Off: it opens the device's own assistant.":
       "O botão de microfone / pesquisa do teu comando, enquanto o VesperTV está aberto. Desativado: abre o assistente do próprio dispositivo.",
-  "Press your remote's button now...":
-      "Prime agora o botão do teu comando...",
-  "Teach it your remote's button":
-      "Ensinar o botão do teu comando",
+  "Press your remote's button now...": "Prime agora o botão do teu comando...",
+  "Teach it your remote's button": "Ensinar o botão do teu comando",
   "For a remote whose button is not found by itself":
       "Para um comando cujo botão não é encontrado sozinho",
-  "Forget the learned button":
-      "Esquecer o botão aprendido",
+  "Forget the learned button": "Esquecer o botão aprendido",
   "If nothing happens, your TV keeps that button for its own assistant (Fire TV always does). Use Talk to Vesper, the mic in Search, or your phone.":
       "Se nada acontecer, a tua TV guarda esse botão para o seu próprio assistente (a Fire TV faz sempre isso). Usa Falar com o Vesper, o microfone na Pesquisa ou o telemóvel.",
-  "Read replies aloud":
-      "Ler as respostas em voz alta",
+  "Read replies aloud": "Ler as respostas em voz alta",
   "A QR code for your phone: type or speak there":
       "Um código QR para o telemóvel: escreve ou fala aí",
   "Make Vesper the TV's assistant (advanced)":
@@ -2964,32 +2907,22 @@ const Map<String, String> kPt = {
       "Em algumas boxes Android TV, o botão de assistente do comando pode abrir o Vesper mesmo fora do VesperTV. A partir de um computador com ADB ligado à box, executa:",
   "To undo it, pick your assistant again in the TV's settings (Apps > Default apps > Assistant), or run: adb shell settings delete secure assistant. Google TV and Fire TV may ignore it.":
       "Para desfazer, escolhe novamente o teu assistente nas definições da TV (Aplicações > Aplicações predefinidas > Assistente), ou executa: adb shell settings delete secure assistant. A Google TV e a Fire TV podem ignorá-lo.",
-  "Your AI":
-      "A tua IA",
+  "Your AI": "A tua IA",
   "Bring your own AI key: VesperTV sends what you say and what it finds in your playlists straight to that AI, never through us. You pay the AI service for what you use.":
       "Traz a tua própria chave de IA: o VesperTV envia o que dizes e o que encontra nas tuas listas diretamente para essa IA, nunca por nós. Pagas ao serviço de IA pelo que usares.",
-  "OpenAI-compatible":
-      "Compatível com OpenAI",
+  "OpenAI-compatible": "Compatível com OpenAI",
   "Key from console.anthropic.com. Models: {list}.":
       "Chave de console.anthropic.com. Modelos: {list}.",
-  "Key from aistudio.google.com.":
-      "Chave de aistudio.google.com.",
+  "Key from aistudio.google.com.": "Chave de aistudio.google.com.",
   "OpenAI, or any service with the same API (OpenRouter, Groq, Mistral, a local Ollama or LM Studio): its address, model name and key.":
       "OpenAI, ou qualquer serviço com a mesma API (OpenRouter, Groq, Mistral, um Ollama ou LM Studio local): o seu endereço, nome do modelo e chave.",
-  "Model":
-      "Modelo",
-  "Default: {model}":
-      "Predefinição: {model}",
-  "API key":
-      "Chave da API",
-  "Address":
-      "Endereço",
-  "Save and test":
-      "Guardar e testar",
-  "Key from phone":
-      "Chave a partir do telemóvel",
-  "AI apps":
-      "Aplicações de IA",
+  "Model": "Modelo",
+  "Default: {model}": "Predefinição: {model}",
+  "API key": "Chave da API",
+  "Address": "Endereço",
+  "Save and test": "Guardar e testar",
+  "Key from phone": "Chave a partir do telemóvel",
+  "AI apps": "Aplicações de IA",
   "Use VesperTV from the AI app you already have (Claude, ChatGPT or any app with MCP connectors), on your phone or computer, by voice or text, with your own subscription. Plays and changes are confirmed on the TV.":
       "Usa o VesperTV a partir da aplicação de IA que já tens (Claude, ChatGPT ou qualquer aplicação com conectores MCP), no telemóvel ou no computador, por voz ou texto, com a tua própria subscrição. As reproduções e alterações são confirmadas na TV.",
   "Let AI apps control VesperTV":
@@ -3000,30 +2933,23 @@ const Map<String, String> kPt = {
       "Lê com o telemóvel para copiar o endereço deste conector e depois adiciona-o na tua aplicação de IA:",
   "Claude: Settings > Connectors > Add custom connector. ChatGPT: Settings > Connectors > Create (developer mode, no authentication).":
       "Claude: Definições > Conectores > Adicionar conector personalizado. ChatGPT: Definições > Conectores > Criar (modo de programador, sem autenticação).",
-  "Connecting to the relay...":
-      "A ligar ao retransmissor...",
-  "Connected to the relay":
-      "Ligado ao retransmissor",
+  "Connecting to the relay...": "A ligar ao retransmissor...",
+  "Connected to the relay": "Ligado ao retransmissor",
   "Keep this address private: anyone with it can control VesperTV while it is open.":
       "Mantém este endereço privado: qualquer pessoa que o tenha pode controlar o VesperTV enquanto está aberto.",
-  "Ask on the TV first":
-      "Perguntar primeiro na TV",
+  "Ask on the TV first": "Perguntar primeiro na TV",
   "Playing, hiding, changing settings or clearing history from an AI app waits for OK on the TV.":
       "Reproduzir, ocultar, alterar definições ou limpar o histórico a partir de uma aplicação de IA espera por OK na TV.",
-  "Reset the address":
-      "Repor o endereço",
+  "Reset the address": "Repor o endereço",
   "The old address stops working; add the new one":
       "O endereço antigo deixa de funcionar; adiciona o novo",
-  "Recent requests":
-      "Pedidos recentes",
+  "Recent requests": "Pedidos recentes",
   "Talk to VesperTV with your remote's microphone, your phone or by typing. Bring your own AI for more, or link the AI app you already use.":
       "Fala com o VesperTV com o microfone do comando, o telemóvel ou escrevendo. Traz a tua própria IA para mais, ou liga a aplicação de IA que já usas.",
-  "Voice, your own AI, AI apps":
-      "Voz, a tua própria IA, aplicações de IA",
+  "Voice, your own AI, AI apps": "Voz, a tua própria IA, aplicações de IA",
   "An AI app wants to play {title}.":
       "Uma aplicação de IA quer reproduzir {title}.",
-  "An AI app wants to open {title}.":
-      "Uma aplicação de IA quer abrir {title}.",
+  "An AI app wants to open {title}.": "Uma aplicação de IA quer abrir {title}.",
   "An AI app wants to hide {count} groups ({words}).":
       "Uma aplicação de IA quer ocultar {count} grupos ({words}).",
   "An AI app wants to delete your group {group}.":
@@ -3054,20 +2980,13 @@ const Map<String, String> kPt = {
       "Uma aplicação de IA quer editar a tua lista: {what}.",
   "An AI app wants to undo its playlist change: {what}.":
       "Uma aplicação de IA quer anular a sua alteração à lista: {what}.",
-  "{n} channels hidden":
-      "{n} canais ocultos",
-  "{n} channels shown again":
-      "{n} canais mostrados de novo",
-  "{n} channels renamed":
-      "{n} canais com o nome mudado",
-  "fallback channels changed":
-      "canais alternativos alterados",
-  "rules changed":
-      "regras alteradas",
-  "settings changed":
-      "definições alteradas",
-  "Nothing found.":
-      "Nada encontrado.",
+  "{n} channels hidden": "{n} canais ocultos",
+  "{n} channels shown again": "{n} canais mostrados de novo",
+  "{n} channels renamed": "{n} canais com o nome mudado",
+  "fallback channels changed": "canais alternativos alterados",
+  "rules changed": "regras alteradas",
+  "settings changed": "definições alteradas",
+  "Nothing found.": "Nada encontrado.",
   "No channel in your playlists carries {game}.":
       "Nenhum canal das tuas listas transmite {game}.",
   "Main guide": "Guia principal",
@@ -3092,49 +3011,38 @@ const Map<String, String> kPt = {
       "A TV está a carregar o guia. Pesquisa novamente quando terminar.",
   "No matching guide channels. Try fewer words or Update EPG Now.":
       "Nenhum canal do guia corresponde. Experimenta menos palavras ou Atualizar EPG agora.",
-  "Decoder":
-      "Descodificador",
-  "Software":
-      "Software",
-  "Hardware ({api})":
-      "Hardware ({api})",
+  "Decoder": "Descodificador",
+  "Software": "Software",
+  "Hardware ({api})": "Hardware ({api})",
   "Stream details from a button in the player bar":
       "Detalhes da stream a partir de um botão na barra do reprodutor",
   "Adds a Data pool button to the player bar (or press I) that opens a card with the stream's details: resolution, frame rate, codecs, bitrate, quality variants, audio tracks, buffer, HDR and decoder.":
       "Adiciona um botão Data pool à barra do reprodutor (ou prime I) que abre um cartão com os detalhes da stream: resolução, frequência de imagem, codecs, débito, variantes de qualidade, faixas de áudio, buffer, HDR e descodificador.",
   "Arrows or a click swap · Esc to finish":
       "Setas ou um clique trocam · Esc para terminar",
-  "Recent":
-      "Recentes",
-  "Start over":
-      "Recomeçar",
+  "Recent": "Recentes",
+  "Start over": "Recomeçar",
   "Stretched": "Esticado",
   "Crop": "Cortar",
   "Fit height": "Ajustar à altura",
   "Fit width": "Ajustar à largura",
   "Slight zoom": "Zoom ligeiro",
   "Cinema zoom": "Zoom cinema",
-  "Fit":
-      "Ajustar",
-  "Fill":
-      "Preencher",
+  "Fit": "Ajustar",
+  "Fill": "Preencher",
   // Vesper AI
-  "Your watch list is empty.":
-      "A tua lista para ver está vazia.",
-  "Added {title} to your watch list":
-      "{title} adicionado à tua lista para ver",
+  "Your watch list is empty.": "A tua lista para ver está vazia.",
+  "Added {title} to your watch list": "{title} adicionado à tua lista para ver",
   "{title} is already on your watch list":
       "{title} já está na tua lista para ver",
   "Ask me anything about what's on: \"play TSN 1\", \"what's on tonight\", \"put on the Habs game\", \"make me a movie night list for Friday\", \"hide every Turkish group\", \"go back 30 seconds\".":
       "Pergunta-me o que quiseres sobre o que está a dar: «põe a TSN 1», «o que está a dar esta noite», «põe o jogo do Benfica», «faz-me uma lista de filmes para sexta-feira», «oculta todos os grupos turcos», «recua 30 segundos».",
   "Try: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"open the movies\", \"put on the Habs game\", \"add this to my watch list\". Add your own AI in Settings > Vesper AI for anything else.":
       "Experimenta: «põe a TSN 1», «o que está a dar», «pausa», «recua 30 segundos», «abre os filmes», «põe o jogo do Benfica», «adiciona isto à minha lista para ver». Adiciona a tua própria IA em Definições > Vesper AI para tudo o resto.",
-  "Vesper shortcut":
-      "Atalho do Vesper",
+  "Vesper shortcut": "Atalho do Vesper",
   "A ✨ Vesper 🎙️ row in the TV menu, under Search (a mic in the phone header).":
       "Uma linha ✨ Vesper 🎙️ no menu da TV, por baixo de Pesquisa (um microfone no cabeçalho do telemóvel).",
-  "Things to ask":
-      "Coisas para perguntar",
+  "Things to ask": "Coisas para perguntar",
   "Without any AI (remote, typing or phone):":
       "Sem qualquer IA (comando, escrita ou telemóvel):",
   "\"play TSN 1\" · \"mets RDS\" · \"pause\" · \"go back 30 seconds\" · \"next channel\" · \"next episode\" · \"back to live\" · \"what's on\" · \"what's on TSN 1\" · \"when is the Simpsons on\" · \"open the movies\" · \"search for Dune\" · \"put on the Habs game\" · \"today's games\" · \"add this to my watch list\" · \"my favourites\" · \"help\"":
@@ -3143,40 +3051,29 @@ const Map<String, String> kPt = {
       "Com a tua IA, ou a partir do Claude / ChatGPT:",
   "\"make me a movie night list for Friday\" (it goes on your watch list on Home) · \"hide every Turkish group\" · \"what crime shows do I have?\" · \"is the Leafs game on, and on which channel?\" · \"play the newest episode of something like Severance\" · \"pause the TV\" · \"tell the TV dinner is ready\"":
       "«faz-me uma lista de filmes para sexta-feira» (vai para a tua lista para ver no Início) · «oculta todos os grupos turcos» · «que séries policiais tenho?» · «o jogo do Benfica está a dar, e em que canal?» · «põe o episódio mais recente de algo parecido com Severance» · «pausa a TV» · «diz à TV que o jantar está pronto»",
-  "Added to watch list":
-      "Adicionado à lista para ver",
-  "Removed from watch list":
-      "Removido da lista para ver",
+  "Added to watch list": "Adicionado à lista para ver",
+  "Removed from watch list": "Removido da lista para ver",
   "This title's Media Hub source is not available.":
       "A fonte do Media Hub deste título não está disponível.",
   "Nothing on your watch list yet. Open a movie or show and choose Watch list.":
       "Ainda não há nada na tua lista para ver. Abre um filme ou uma série e escolhe Lista para ver.",
   "Hold OK on a title to take it off the list.":
       "Mantém OK premido num título para o retirar da lista.",
-  "Watch list":
-      "Lista para ver",
-  "Remove from watch list":
-      "Remover da lista para ver",
-  "turn on":
-      "ligar",
-  "turn off":
-      "desligar",
-  "Hide scores":
-      "Ocultar resultados",
-  "Clear Media Hub history":
-      "Limpar o histórico do Media Hub",
+  "Watch list": "Lista para ver",
+  "Remove from watch list": "Remover da lista para ver",
+  "turn on": "ligar",
+  "turn off": "desligar",
+  "Hide scores": "Ocultar resultados",
+  "Clear Media Hub history": "Limpar o histórico do Media Hub",
   "An AI app wants to change settings: {what}.":
       "Uma aplicação de IA quer alterar definições: {what}.",
-  "An AI app wants to: {what}.":
-      "Uma aplicação de IA quer: {what}.",
+  "An AI app wants to: {what}.": "Uma aplicação de IA quer: {what}.",
   "An AI app wants to clear your watch list.":
       "Uma aplicação de IA quer limpar a tua lista para ver.",
-  "Game card size":
-      "Tamanho dos cartões de jogos",
+  "Game card size": "Tamanho dos cartões de jogos",
   "Smaller cards for sitting closer to the TV":
       "Cartões mais pequenos para quem se senta mais perto da TV",
-  "Medium":
-      "Médio",
+  "Medium": "Médio",
   "The original size, for watching from across the room":
       "O tamanho original, para ver do outro lado da sala",
   "Smaller cards, more games on screen":
@@ -3189,14 +3086,11 @@ const Map<String, String> kPt = {
       "Esta TV está numa VPN, por isso este código passa pela Internet.",
   "Page does not open? A VPN on this TV can block it: use \"Phone not on this Wi-Fi?\" below.":
       "A página não abre? Uma VPN nesta TV pode bloqueá-la: usa «O telemóvel não está nesta rede Wi-Fi?» abaixo.",
-  "Games layout":
-      "Disposição dos jogos",
+  "Games layout": "Disposição dos jogos",
   "Game cards, or a TV guide-style list":
       "Cartões de jogos, ou uma lista ao estilo de guia de TV",
-  "Cards":
-      "Cartões",
-  "Game cards in rows":
-      "Cartões de jogos em linhas",
+  "Cards": "Cartões",
+  "Game cards in rows": "Cartões de jogos em linhas",
   "A TV guide-style list, one game per row":
       "Uma lista ao estilo de guia de TV, um jogo por linha",
   "Guide lists the day's games under the matchup, one per row, with the league, the score or start time and the channel. Moving through the leagues on the left shows their games. OK watches, OK again is full screen, hold OK opens the game menu. Cards stays the default. Saved for this viewer.":
@@ -3207,120 +3101,79 @@ const Map<String, String> kPt = {
   "Revert to original order": "Voltar à ordem original",
   "the app's own storage": "o armazenamento da própria aplicação",
   "Export a backup": "Exportar uma cópia de segurança",
-  "Save a backup file anywhere on this Mac": "Guardar um ficheiro de cópia em qualquer lugar deste Mac",
+  "Save a backup file anywhere on this Mac":
+      "Guardar um ficheiro de cópia em qualquer lugar deste Mac",
   "Backup exported.": "Cópia de segurança exportada.",
-  "TV home screen":
-      "Ecrã inicial da TV",
-  "Show on the TV home screen":
-      "Mostrar no ecrã inicial da TV",
+  "TV home screen": "Ecrã inicial da TV",
+  "Show on the TV home screen": "Mostrar no ecrã inicial da TV",
   "Continue watching and your Watch list in the launcher's Watch Next row, plus a row of your favourite channels. For Android TV launchers such as Projectivy.":
       "Continuar a ver e a tua Lista para ver na linha Watch Next do launcher, mais uma linha dos teus canais favoritos. Para launchers do Android TV como o Projectivy.",
   "Continue watching and favourites on the TV launcher":
       "Continuar a ver e favoritos no launcher da TV",
   // iPhone picture-in-picture (2026-11-09).
-  "Picture-in-picture":
-      "Imagem em imagem",
+  "Picture-in-picture": "Imagem em imagem",
   "Picture-in-picture isn't available for this stream. It works with live channels from Xtream playlists and MP4 files.":
       "A imagem em imagem não está disponível para esta stream. Funciona com canais em direto de listas Xtream e ficheiros MP4.",
   "Picture-in-picture couldn't open this stream.":
       "A imagem em imagem não conseguiu abrir esta stream.",
-  "Opening picture-in-picture…":
-      "A abrir a imagem em imagem…",
-  "Playing in picture-in-picture":
-      "A reproduzir em imagem em imagem",
-  "Watch here":
-      "Ver aqui",
+  "Opening picture-in-picture…": "A abrir a imagem em imagem…",
+  "Playing in picture-in-picture": "A reproduzir em imagem em imagem",
+  "Watch here": "Ver aqui",
   "VesperTV may not use the microphone. Allow Microphone and Speech Recognition in Settings > VesperTV, or type instead.":
       "O VesperTV pode não usar o microfone. Permite Microfone e Reconhecimento de Voz em Definições > VesperTV, ou escreve.",
   // Downloads and the network folder (recording_service.dart).
-  "Like watching":
-      "Como ao ver",
-  "No limit":
-      "Sem limite",
-  "{n} Mbit/s":
-      "{n} Mbit/s",
-  "Tonight at {time}":
-      "Esta noite às {time}",
-  "Today at {time}":
-      "Hoje às {time}",
-  "Tomorrow at {time}":
-      "Amanhã às {time}",
+  "Like watching": "Como ao ver",
+  "No limit": "Sem limite",
+  "{n} Mbit/s": "{n} Mbit/s",
+  "Tonight at {time}": "Esta noite às {time}",
+  "Today at {time}": "Hoje às {time}",
+  "Tomorrow at {time}": "Amanhã às {time}",
   "Download set for {when}. It shows in Recordings.":
       "Transferência agendada para {when}. Aparece em Gravações.",
-  "Downloading. It shows in Recordings.":
-      "A transferir. Aparece em Gravações.",
-  "About {size}":
-      "Cerca de {size}",
+  "Downloading. It shows in Recordings.": "A transferir. Aparece em Gravações.",
+  "About {size}": "Cerca de {size}",
   "about {time} at your speed limit ({speed})":
       "cerca de {time} ao teu limite de velocidade ({speed})",
-  "Network folder":
-      "Pasta de rede",
-  "{free} free":
-      "{free} livres",
-  "Download \"{title}\"":
-      "Transferir «{title}»",
-  "Download {n} episodes":
-      "Transferir {n} episódios",
+  "Network folder": "Pasta de rede",
+  "{free} free": "{free} livres",
+  "Download \"{title}\"": "Transferir «{title}»",
+  "Download {n} episodes": "Transferir {n} episódios",
   "A download uses one connection to your provider. On an account with only one, it waits while you watch. It can slow your stream on Wi-Fi, and some providers don't allow downloads.":
       "Uma transferência usa uma ligação ao teu fornecedor. Numa conta com apenas uma, espera enquanto vês. Pode abrandar a tua stream em Wi-Fi, e alguns fornecedores não permitem transferências.",
   "It can slow what you watch on Wi-Fi while it runs.":
       "Pode abrandar o que estás a ver em Wi-Fi enquanto decorre.",
-  "Best: download overnight.":
-      "O melhor: transferir durante a noite.",
-  "Saves to {where}":
-      "Guarda em {where}",
-  "◀ ▶ change the time":
-      "◀ ▶ mudar a hora",
-  "Tap the arrows to change the time":
-      "Toca nas setas para mudar a hora",
-  "Download now":
-      "Transferir agora",
+  "Best: download overnight.": "O melhor: transferir durante a noite.",
+  "Saves to {where}": "Guarda em {where}",
+  "◀ ▶ change the time": "◀ ▶ mudar a hora",
+  "Tap the arrows to change the time": "Toca nas setas para mudar a hora",
+  "Download now": "Transferir agora",
   "Waits while you watch, if your account has one connection":
       "Espera enquanto vês, se a tua conta tiver uma ligação",
-  "Download":
-      "Transferir",
-  "Download at {time}":
-      "Transferir às {time}",
-  "Waiting to download":
-      "A aguardar transferência",
-  "Downloading {pct}%":
-      "A transferir {pct}%",
-  "Downloading {size}":
-      "A transferir {size}",
-  "Downloaded":
-      "Transferido",
-  "Download stopped":
-      "Transferência parada",
-  "Play what's downloaded":
-      "Reproduzir o que foi transferido",
-  "{done} of {total}":
-      "{done} de {total}",
-  "Resume download":
-      "Retomar transferência",
-  "Instead of {time}":
-      "Em vez de {time}",
-  "Cancel download":
-      "Cancelar transferência",
-  "Stop download":
-      "Parar transferência",
-  "Keeps what has been downloaded":
-      "Mantém o que já foi transferido",
-  "Delete download":
-      "Eliminar transferência",
-  "Not enough storage space":
-      "Espaço de armazenamento insuficiente",
+  "Download": "Transferir",
+  "Download at {time}": "Transferir às {time}",
+  "Waiting to download": "A aguardar transferência",
+  "Downloading {pct}%": "A transferir {pct}%",
+  "Downloading {size}": "A transferir {size}",
+  "Downloaded": "Transferido",
+  "Download stopped": "Transferência parada",
+  "Play what's downloaded": "Reproduzir o que foi transferido",
+  "{done} of {total}": "{done} de {total}",
+  "Resume download": "Retomar transferência",
+  "Instead of {time}": "Em vez de {time}",
+  "Cancel download": "Cancelar transferência",
+  "Stop download": "Parar transferência",
+  "Keeps what has been downloaded": "Mantém o que já foi transferido",
+  "Delete download": "Eliminar transferência",
+  "Not enough storage space": "Espaço de armazenamento insuficiente",
   "Bigger than the space left for recordings":
       "Maior do que o espaço que resta para gravações",
   "The source sent a short clip, not the file. Try again later or pick another stream.":
       "A fonte enviou um clipe curto, não o ficheiro. Tenta mais tarde ou escolhe outra stream.",
   "This stream is a playlist (HLS), not a file. It can't be downloaded.":
       "Esta stream é uma lista (HLS), não um ficheiro. Não pode ser transferida.",
-  "Connecting…":
-      "A ligar…",
-  "Connected. {free} free.":
-      "Ligado. {free} livres.",
-  "Connected.":
-      "Ligado.",
+  "Connecting…": "A ligar…",
+  "Connected. {free} free.": "Ligado. {free} livres.",
+  "Connected.": "Ligado.",
   "Couldn't use this folder: {reason}":
       "Não foi possível usar esta pasta: {reason}",
   "Saved. Recordings and downloads go to the network folder.":
@@ -3329,26 +3182,21 @@ const Map<String, String> kPt = {
       "Grava e transfere para uma pasta partilhada num computador ou NAS da tua rede, em vez deste dispositivo. No Windows: clica com o botão direito numa pasta > Propriedades > Partilha.",
   "The user name and password stay on this device. Wi-Fi carries the video twice (in, then to the folder), so a wired connection or overnight downloads work best.":
       "O nome de utilizador e a palavra-passe ficam neste dispositivo. O Wi-Fi transporta o vídeo duas vezes (a entrar e depois para a pasta), por isso uma ligação com fios ou transferências durante a noite funcionam melhor.",
-  "Shared folder":
-      "Pasta partilhada",
+  "Shared folder": "Pasta partilhada",
   "Folder inside it (made if missing)":
       "Pasta dentro dela (criada se não existir)",
   "User name (empty for a guest share)":
       "Nome de utilizador (vazio para partilha de convidado)",
-  "Test":
-      "Testar",
-  "Save and use it":
-      "Guardar e usar",
+  "Test": "Testar",
+  "Save and use it": "Guardar e usar",
   "Network folders don't work on this device":
       "As pastas de rede não funcionam neste dispositivo",
   "Wrong user name or password, or no access to this folder":
       "Nome de utilizador ou palavra-passe errados, ou sem acesso a esta pasta",
   "No shared folder with that name":
       "Não existe nenhuma pasta partilhada com esse nome",
-  "The computer didn't answer":
-      "O computador não respondeu",
-  "Address not found":
-      "Endereço não encontrado",
+  "The computer didn't answer": "O computador não respondeu",
+  "Address not found": "Endereço não encontrado",
   "Can't reach the computer (is it on, and sharing turned on?)":
       "Não foi possível contactar o computador (está ligado e com a partilha ativada?)",
   "Address and shared folder are needed":
@@ -3357,46 +3205,30 @@ const Map<String, String> kPt = {
       "Ao ritmo do próprio débito do vídeo: para o fornecedor, parece alguém a ver. A escolha mais segura.",
   "As fast as the source sends. Some providers don't allow this.":
       "Tão depressa quanto a fonte enviar. Alguns fornecedores não permitem isto.",
-  "At most this speed.":
-      "No máximo a esta velocidade.",
-  "Downloads":
-      "Transferências",
-  "Speed limit: {speed}":
-      "Limite de velocidade: {speed}",
+  "At most this speed.": "No máximo a esta velocidade.",
+  "Downloads": "Transferências",
+  "Speed limit: {speed}": "Limite de velocidade: {speed}",
   "Always slower while you watch something.":
       "Sempre mais lento enquanto vês algo.",
-  "Suggested start: {time}":
-      "Início sugerido: {time}",
+  "Suggested start: {time}": "Início sugerido: {time}",
   "What Download offers first: overnight, while nobody watches":
       "O que Transferir oferece primeiro: durante a noite, enquanto ninguém vê",
-  "Save recordings and downloads to":
-      "Guardar gravações e transferências em",
-  "Set up a network folder":
-      "Configurar uma pasta de rede",
-  "Network folder settings":
-      "Definições da pasta de rede",
+  "Save recordings and downloads to": "Guardar gravações e transferências em",
+  "Set up a network folder": "Configurar uma pasta de rede",
+  "Network folder settings": "Definições da pasta de rede",
   "A shared folder on a computer or NAS (SMB)":
       "Uma pasta partilhada num computador ou NAS (SMB)",
   "Downloads: the Download button on a movie or show page.":
       "Transferências: o botão Transferir na página de um filme ou série.",
-  "Downloading":
-      "A transferir",
-  "Waiting":
-      "A aguardar",
-  "Waits for a free connection":
-      "Espera por uma ligação livre",
-  "Waiting its turn":
-      "À espera da sua vez",
-  "Downloaded · {size}":
-      "Transferido · {size}",
-  "Interrupted · {pct}":
-      "Interrompido · {pct}",
-  "Stopped · {pct}":
-      "Parado · {pct}",
-  "This episode: {code}":
-      "Este episódio: {code}",
-  "{season}: all {n} episodes":
-      "{season}: todos os {n} episódios",
+  "Downloading": "A transferir",
+  "Waiting": "A aguardar",
+  "Waits for a free connection": "Espera por uma ligação livre",
+  "Waiting its turn": "À espera da sua vez",
+  "Downloaded · {size}": "Transferido · {size}",
+  "Interrupted · {pct}": "Interrompido · {pct}",
+  "Stopped · {pct}": "Parado · {pct}",
+  "This episode: {code}": "Este episódio: {code}",
+  "{season}: all {n} episodes": "{season}: todos os {n} episódios",
   "{season}: the {n} not downloaded yet":
       "{season}: os {n} ainda não transferidos",
   "{n} without a downloadable stream, left out.":
@@ -3405,30 +3237,23 @@ const Map<String, String> kPt = {
       "Escrever o endereço e a palavra-passe de uma pasta com um comando é uma maçada. Lê este código com a câmara do telemóvel e preenche-os lá — aparecem aqui para os verificares e guardares.",
   "Check the details here, then press Save and use it.":
       "Verifica os dados aqui e prime Guardar e usar.",
-  "Home wallpaper":
-      "Fundo do Início",
+  "Home wallpaper": "Fundo do Início",
   "Shows behind Home when the card you are on has no picture of its own, instead of the live channels' colours.":
       "Aparece por trás do Início quando o cartão em que estás não tem imagem própria, em vez das cores dos canais em direto.",
   "Could not read the picture. Choose a JPEG or PNG under 15 MB.":
       "Não foi possível ler a imagem. Escolhe um JPEG ou PNG com menos de 15 MB.",
   "On: your picture shows behind Home.":
       "Ativado: a tua imagem aparece por trás do Início.",
-  "A picture of your own behind Home.":
-      "Uma imagem tua por trás do Início.",
-  "Hide Downloads":
-      "Ocultar Transferências",
-  "Removes the Downloads tab.":
-      "Remove o separador Transferências.",
+  "A picture of your own behind Home.": "Uma imagem tua por trás do Início.",
+  "Hide Downloads": "Ocultar Transferências",
+  "Removes the Downloads tab.": "Remove o separador Transferências.",
   "Speed, space and where downloads are saved":
       "Velocidade, espaço e onde as transferências são guardadas",
-  "Space for downloads: {gb} GB":
-      "Espaço para transferências: {gb} GB",
+  "Space for downloads: {gb} GB": "Espaço para transferências: {gb} GB",
   "{used} used. Downloads stop when this is full or the drive has less than 1 GB left.":
       "{used} usados. As transferências param quando isto estiver cheio ou o disco tiver menos de 1 GB livre.",
-  "Save downloads to":
-      "Guardar transferências em",
-  "This computer":
-      "Este computador",
+  "Save downloads to": "Guardar transferências em",
+  "This computer": "Este computador",
   "Download set for {when}. It shows in Downloads.":
       "Transferência agendada para {when}. Aparece em Transferências.",
   "Downloading. It shows in Downloads.":
@@ -3436,28 +3261,21 @@ const Map<String, String> kPt = {
   "VesperTV has to be open then (minimized is fine).":
       "O VesperTV tem de estar aberto nessa altura (minimizado serve).",
   // Series recording (2026-11-10).
-  "Record this show":
-      "Gravar esta série",
-  "Record series…":
-      "Gravar série…",
-  "Record series":
-      "Gravar série",
+  "Record this show": "Gravar esta série",
+  "Record series…": "Gravar série…",
+  "Record series": "Gravar série",
   "Every showing of {title} on this channel":
       "Todas as emissões de {title} neste canal",
   "Every showing of {title} on {channel}":
       "Todas as emissões de {title} em {channel}",
-  "Stop series recording":
-      "Parar a gravação da série",
+  "Stop series recording": "Parar a gravação da série",
   "Series recording stopped. Recordings made stay.":
       "Gravação da série parada. As gravações feitas ficam.",
-  "Recordings made stay.":
-      "As gravações feitas ficam.",
+  "Recordings made stay.": "As gravações feitas ficam.",
   "Cancels {count} scheduled. Recordings made stay.":
       "Cancela {count} agendadas. As gravações feitas ficam.",
-  "Every airing":
-      "Todas as emissões",
-  "Skip repeats":
-      "Saltar repetições",
+  "Every airing": "Todas as emissões",
+  "Skip repeats": "Saltar repetições",
   "Not an episode it already has (same guide description)":
       "Não é um episódio que já tenha (mesma descrição no guia)",
   "Series recording on. Airings are added as the guide lists them.":
@@ -3466,159 +3284,110 @@ const Map<String, String> kPt = {
       "Gravação da série ativada: {count} agendadas",
   "{count} skipped (no free connection)":
       "{count} ignoradas (sem ligação livre)",
-  "Series recordings":
-      "Gravações de séries",
-  "Waiting for the guide":
-      "A aguardar o guia",
-  "{count} scheduled":
-      "{count} agendadas",
-  "Next: {when}":
-      "Seguinte: {when}",
-  "No repeats":
-      "Sem repetições",
+  "Series recordings": "Gravações de séries",
+  "Waiting for the guide": "A aguardar o guia",
+  "{count} scheduled": "{count} agendadas",
+  "Next: {when}": "Seguinte: {when}",
+  "No repeats": "Sem repetições",
   // Compact UI (2026-11-10).
-  "Compact UI":
-      "Interface compacta",
+  "Compact UI": "Interface compacta",
   "Smaller tabs, groups and channel rows so more fit on screen. Just for this profile.":
       "Separadores, grupos e linhas de canais mais pequenos para caber mais no ecrã. Só para este perfil.",
   // Settings rework (2026-11-10).
-  "Playlists & sources":
-      "Listas e fontes",
+  "Playlists & sources": "Listas e fontes",
   "Where your channels, movies and shows come from.":
       "De onde vêm os teus canais, filmes e séries.",
-  "TV guide (EPG)":
-      "Guia de TV (EPG)",
-  "Appearance":
-      "Aspeto",
+  "TV guide (EPG)": "Guia de TV (EPG)",
+  "Appearance": "Aspeto",
   "Colours, language, Home, tabs and how lists look.":
       "Cores, idioma, Início, separadores e o aspeto das listas.",
-  "Look":
-      "Estilo",
+  "Look": "Estilo",
   "The colour of the focus outline, the selected tab and badges. Each profile has its own.":
       "A cor do contorno de foco, do separador selecionado e dos emblemas. Cada perfil tem a sua.",
-  "Language and clock":
-      "Idioma e relógio",
+  "Language and clock": "Idioma e relógio",
   "A picture of your own behind Home and Settings, just for this profile.":
       "Uma imagem tua por trás do Início e das Definições, só para este perfil.",
-  "Profiles row on Home":
-      "Linha de perfis no Início",
+  "Profiles row on Home": "Linha de perfis no Início",
   "The profile cards at the top of Home.":
       "Os cartões de perfil no topo do Início.",
-  "Catch-up group":
-      "Grupo Diferido",
+  "Catch-up group": "Grupo Diferido",
   "The TV tab's Catch-up row (every channel you can replay).":
       "A linha Diferido do separador TV (todos os canais que podes rever).",
-  "Movies & TV Shows":
-      "Filmes e Séries",
-  "Audio & subtitles":
-      "Áudio e legendas",
+  "Movies & TV Shows": "Filmes e Séries",
+  "Audio & subtitles": "Áudio e legendas",
   "On TV show episodes, the Up Next card counts down and the next episode starts by itself. Never: no countdown; the episode plays to its end.":
       "Nos episódios de séries, o cartão A seguir faz a contagem decrescente e o próximo episódio começa sozinho. Nunca: sem contagem decrescente; o episódio é reproduzido até ao fim.",
-  "Profiles & startup":
-      "Perfis e arranque",
+  "Profiles & startup": "Perfis e arranque",
   "Who is watching, and what happens when the app opens.":
       "Quem está a ver e o que acontece quando a aplicação abre.",
-  "Resume last channel":
-      "Retomar o último canal",
+  "Resume last channel": "Retomar o último canal",
   "What plays after the splash.":
       "O que é reproduzido depois do ecrã de abertura.",
   "What plays after the splash. Off: nothing plays at startup (a \"Hold > to resume\" reminder instead).":
       "O que é reproduzido depois do ecrã de abertura. Desativado: nada é reproduzido no arranque (aparece antes um lembrete «Manter > para retomar»).",
-  "With the guide open":
-      "Com o guia aberto",
-  "Recordings & downloads":
-      "Gravações e transferências",
-  "Backup & devices":
-      "Cópia e dispositivos",
-  "Help":
-      "Ajuda",
-  "Tips, support and how to reach us.":
-      "Dicas, suporte e como falar connosco.",
-  "Advanced":
-      "Avançado",
+  "With the guide open": "Com o guia aberto",
+  "Recordings & downloads": "Gravações e transferências",
+  "Backup & devices": "Cópia e dispositivos",
+  "Help": "Ajuda",
+  "Tips, support and how to reach us.": "Dicas, suporte e como falar connosco.",
+  "Advanced": "Avançado",
   "Fixes for some devices and extra tools. Most people never need these.":
       "Correções para alguns dispositivos e ferramentas extra. A maioria das pessoas nunca precisa delas.",
-  "Device fixes":
-      "Correções de dispositivo",
+  "Device fixes": "Correções de dispositivo",
   "Hide the picture behind other pages":
       "Ocultar a imagem por trás de outras páginas",
-  "Info and tips":
-      "Informação e dicas",
-  "Keys and services":
-      "Chaves e serviços",
-  "Start here":
-      "Começa aqui",
+  "Info and tips": "Informação e dicas",
+  "Keys and services": "Chaves e serviços",
+  "Start here": "Começa aqui",
   "An M3U link or an Xtream Codes login":
       "Uma ligação M3U ou um início de sessão Xtream Codes",
-  "Start early":
-      "Começar mais cedo",
-  "Keep recording":
-      "Continuar a gravar",
-  "Speed limit":
-      "Limite de velocidade",
-  "Suggested start":
-      "Início sugerido",
-  "Storage":
-      "Armazenamento",
-  "Space for recordings":
-      "Espaço para gravações",
-  "Space for downloads":
-      "Espaço para transferências",
-  "{min} min":
-      "{min} min",
-  "Search settings":
-      "Pesquisar nas definições",
+  "Start early": "Começar mais cedo",
+  "Keep recording": "Continuar a gravar",
+  "Speed limit": "Limite de velocidade",
+  "Suggested start": "Início sugerido",
+  "Storage": "Armazenamento",
+  "Space for recordings": "Espaço para gravações",
+  "Space for downloads": "Espaço para transferências",
+  "{min} min": "{min} min",
+  "Search settings": "Pesquisar nas definições",
   "Type a word, like subtitles, clock or Atmos. OK on a result changes it right there.":
       "Escreve uma palavra, como legendas, relógio ou Atmos. OK num resultado altera-o logo ali.",
   "No setting matches \"{query}\".":
       "Nenhuma definição corresponde a «{query}».",
   // Media Hub sources as one list, Manage from phone, row eye (2026-11-11).
-  "Streams":
-      "Streams",
-  "Media servers":
-      "Servidores multimédia",
-  "Manage from phone":
-      "Gerir a partir do telemóvel",
-  "{n} sources · {on} on":
-      "{n} fontes · {on} ativas",
+  "Streams": "Streams",
+  "Media servers": "Servidores multimédia",
+  "Manage from phone": "Gerir a partir do telemóvel",
+  "{n} sources · {on} on": "{n} fontes · {on} ativas",
   "No sources here yet. Add one with Add a source.":
       "Ainda não há fontes aqui. Adiciona uma com Adicionar uma fonte.",
   "Add, remove, turn on or off and copy links from your phone.":
       "Adiciona, remove, liga ou desliga e copia ligações a partir do telemóvel.",
-  "Show the code":
-      "Mostrar o código",
-  "Scan it with your phone's camera":
-      "Lê-o com a câmara do telemóvel",
+  "Show the code": "Mostrar o código",
+  "Scan it with your phone's camera": "Lê-o com a câmara do telemóvel",
   "Your phone gets this TV's list of sources: add, remove, turn on or off, copy a link. From any network.":
       "O teu telemóvel recebe a lista de fontes desta TV: adicionar, remover, ligar ou desligar, copiar uma ligação. A partir de qualquer rede.",
   "Not available right now. Try again in a moment.":
       "Não disponível neste momento. Tenta novamente daqui a pouco.",
-  "Scan with your phone's camera.":
-      "Lê com a câmara do telemóvel.",
+  "Scan with your phone's camera.": "Lê com a câmara do telemóvel.",
   "Works from any network while VesperTV is open, for an hour after its last use. On and Under Other are for the profile in use here.":
       "Funciona a partir de qualquer rede enquanto o VesperTV está aberto, durante uma hora após o último uso. Ativado e Em Outros são do perfil em uso aqui.",
   "Order, rename, pin or hide its rows":
       "Ordenar, mudar o nome, fixar ou ocultar as suas linhas",
   "The rows of the Media Hub tab. Hiding a row keeps its source.":
       "As linhas do separador Media Hub. Ocultar uma linha mantém a sua fonte.",
-  "Refresh Media Hub":
-      "Atualizar o Media Hub",
+  "Refresh Media Hub": "Atualizar o Media Hub",
   "Reads every add-on again: new catalogs, logos, versions":
       "Volta a ler todas as extensões: novos catálogos, logótipos, versões",
-  "Media Hub refreshed.":
-      "Media Hub atualizado.",
+  "Media Hub refreshed.": "Media Hub atualizado.",
   "A link, Stremio, a media server or Trakt / Simkl":
       "Uma ligação, o Stremio, um servidor multimédia ou o Trakt / Simkl",
-  "Catalogs":
-      "Catálogos",
+  "Catalogs": "Catálogos",
   'Discover': 'Descobrir',
   "More catalogs": "Mais catálogos",
-  "Lists":
-      "Listas",
-  "Built in":
-      "Integrado",
-  "Under Other":
-      "Em Outros",
+  "Lists": "Listas",
+  "Built in": "Integrado",
+  "Under Other": "Em Outros",
   "On. OK turns it off, Right for its options.":
       "Ligado. OK desliga, Direita para as opções.",
   "Off. OK turns it on, Right for its options.":
@@ -3629,52 +3398,35 @@ const Map<String, String> kPt = {
       "Desligado para este perfil. OK liga, Direita para as opções.",
   "Options for {name}: Show under Other, TV add-on, its link and Remove.":
       "Opções de {name}: Mostrar em Outros, Extensão de TV, a sua ligação e Remover.",
-  "This removes it from this device.":
-      "Isto remove-a deste dispositivo.",
-  "On this device":
-      "Neste dispositivo",
-  "Just for this profile":
-      "Só para este perfil",
+  "This removes it from this device.": "Isto remove-a deste dispositivo.",
+  "On this device": "Neste dispositivo",
+  "Just for this profile": "Só para este perfil",
   "Its channels in Media Hub > Live TV":
       "Os seus canais em Media Hub > TV em Direto",
-  "See and copy its link":
-      "Ver e copiar a sua ligação",
-  "From this device":
-      "A partir deste dispositivo",
-  "For every profile on this device":
-      "Para todos os perfis neste dispositivo",
+  "See and copy its link": "Ver e copiar a sua ligação",
+  "From this device": "A partir deste dispositivo",
+  "For every profile on this device": "Para todos os perfis neste dispositivo",
   "Scan, paste the link on your phone":
       "Lê o código e cola a ligação no telemóvel",
-  "Your whole list on your phone":
-      "Toda a tua lista no telemóvel",
+  "Your whole list on your phone": "Toda a tua lista no telemóvel",
   "Sign in once, pick your add-ons":
       "Inicia sessão uma vez, escolhe as tuas extensões",
-  "Your own media server":
-      "O teu próprio servidor multimédia",
-  "Your lists in the Media Hub":
-      "As tuas listas no Media Hub",
+  "Your own media server": "O teu próprio servidor multimédia",
+  "Your lists in the Media Hub": "As tuas listas no Media Hub",
   "OpenSubtitles, or any subtitle add-on":
       "OpenSubtitles, ou qualquer extensão de legendas",
   "An add-on link ends with manifest.json.":
       "A ligação de uma extensão termina em manifest.json.",
-  "Checks the link, then adds it":
-      "Verifica a ligação e depois adiciona-a",
-  "Other ways":
-      "Outras formas",
-  "Show this row":
-      "Mostrar esta linha",
-  "Hidden":
-      "Ocultas",
-  "OK shows them":
-      "OK mostra-as",
-  "Tap to show them":
-      "Toca para as mostrar",
-  "Collections":
-      "Coleções",
+  "Checks the link, then adds it": "Verifica a ligação e depois adiciona-a",
+  "Other ways": "Outras formas",
+  "Show this row": "Mostrar esta linha",
+  "Hidden": "Ocultas",
+  "OK shows them": "OK mostra-as",
+  "Tap to show them": "Toca para as mostrar",
+  "Collections": "Coleções",
   "Rows of tiles on the Media Hub tab, like Nuvio: each tile opens a page of catalogs from your add-ons.":
       "Linhas de mosaicos no separador Media Hub, como o Nuvio: cada mosaico abre uma página de catálogos das tuas extensões.",
-  "Add from a link":
-      "Adicionar a partir de uma ligação",
+  "Add from a link": "Adicionar a partir de uma ligação",
   "A Nuvio collections file (.json)":
       "Um ficheiro de coleções do Nuvio (.json)",
   "Tiles need their catalogs in your add-ons (AIOMetadata with the same catalogs). Missing ones are left out.":
@@ -3687,8 +3439,7 @@ const Map<String, String> kPt = {
       "Streaming, géneros, estúdios, décadas… feito para os catálogos AIOMetadata da mesma configuração",
   "By luckynumb3rs (stremio-perfect-setup). Its tiles show once your AIOMetadata has the same catalogs.":
       "Por luckynumb3rs (stremio-perfect-setup). Os seus mosaicos aparecem quando o teu AIOMetadata tiver os mesmos catálogos.",
-  "Hide their catalogs from the rows":
-      "Ocultar os seus catálogos das linhas",
+  "Hide their catalogs from the rows": "Ocultar os seus catálogos das linhas",
   "A catalog in a collection shows only on its tile's page":
       "Um catálogo numa coleção só aparece na página do seu mosaico",
   "{found} of {n} tiles found in your add-ons":
@@ -3697,30 +3448,20 @@ const Map<String, String> kPt = {
       "Nenhum dos seus catálogos está nas tuas extensões: adiciona a configuração AIOMetadata para a qual foi feito.",
   "OK for its options: on or off, Home, order, update, remove.":
       "OK para as suas opções: ligar ou desligar, Início, ordem, atualizar, remover.",
-  "Turn on":
-      "Ligar",
-  "Update from its link":
-      "Atualizar a partir da sua ligação",
+  "Turn on": "Ligar",
+  "Update from its link": "Atualizar a partir da sua ligação",
   "{n} collections added. They show on the Media Hub tab.":
       "{n} coleções adicionadas. Aparecem no separador Media Hub.",
-  "No collections in that file.":
-      "Não há coleções nesse ficheiro.",
-  "Collections file link":
-      "Ligação do ficheiro de coleções",
-  "Rows of tiles, like Nuvio":
-      "Linhas de mosaicos, como o Nuvio",
+  "No collections in that file.": "Não há coleções nesse ficheiro.",
+  "Collections file link": "Ligação do ficheiro de coleções",
+  "Rows of tiles, like Nuvio": "Linhas de mosaicos, como o Nuvio",
   "This tile's catalogs aren't in your add-ons. Add the add-on its collection was made for (AIOMetadata) with the same catalogs.":
       "Os catálogos deste mosaico não estão nas tuas extensões. Adiciona a extensão para a qual a coleção foi feita (AIOMetadata) com os mesmos catálogos.",
-  "{n} catalogs":
-      "{n} catálogos",
-  "Show on Home":
-      "Mostrar no Início",
-  "Remove from Home":
-      "Remover do Início",
-  "On Home":
-      "No Início",
-  "Turn off this collection":
-      "Desligar esta coleção",
+  "{n} catalogs": "{n} catálogos",
+  "Show on Home": "Mostrar no Início",
+  "Remove from Home": "Remover do Início",
+  "On Home": "No Início",
+  "Turn off this collection": "Desligar esta coleção",
   "{name} is off. Settings > Media Hub sources > Collections turns it back on.":
       "{name} está desligada. Definições > Fontes do Media Hub > Coleções volta a ligá-la.",
   "Streaming is on. Turn on the other collections here when you want them.":
@@ -3731,81 +3472,46 @@ const Map<String, String> kPt = {
   "Compact fits more on screen. Large has bigger text and rows, easier to read. Just for this profile.":
       "Compacto cabe mais coisas no ecrã. Grande tem texto e linhas maiores, mais fáceis de ler. Só para este perfil.",
   // Remote buttons (Settings > Backup & devices > Remote)
-  "Play / Pause":
-      "Reproduzir / Pausa",
-  "Stop playback":
-      "Parar a reprodução",
-  "Full screen on the playing channel":
-      "Ecrã inteiro no canal em reprodução",
-  "Previous channel":
-      "Canal anterior",
-  "Channel up":
-      "Subir canal",
-  "Channel down":
-      "Descer canal",
-  "Channel info":
-      "Informação do canal",
-  "Live guide":
-      "Guia em direto",
-  "Next audio track":
-      "Faixa de áudio seguinte",
-  "Subtitles on / off":
-      "Legendas ligadas / desligadas",
-  "Picture mode":
-      "Modo de imagem",
-  "Record this channel":
-      "Gravar este canal",
-  "Player options":
-      "Opções do reprodutor",
-  "Side drawer":
-      "Painel lateral",
-  "Last channel":
-      "Último canal",
-  "Player bar":
-      "Barra do reprodutor",
+  "Play / Pause": "Reproduzir / Pausa",
+  "Stop playback": "Parar a reprodução",
+  "Full screen on the playing channel": "Ecrã inteiro no canal em reprodução",
+  "Previous channel": "Canal anterior",
+  "Channel up": "Subir canal",
+  "Channel down": "Descer canal",
+  "Channel info": "Informação do canal",
+  "Live guide": "Guia em direto",
+  "Next audio track": "Faixa de áudio seguinte",
+  "Subtitles on / off": "Legendas ligadas / desligadas",
+  "Picture mode": "Modo de imagem",
+  "Record this channel": "Gravar este canal",
+  "Player options": "Opções do reprodutor",
+  "Side drawer": "Painel lateral",
+  "Last channel": "Último canal",
+  "Player bar": "Barra do reprodutor",
   "Back to the guide": "Voltar ao guia",
-  "Nothing":
-      "Nada",
-  "Fast forward":
-      "Avançar rápido",
-  "Rewind":
-      "Recuar",
-  "Last":
-      "Último",
-  "Info":
-      "Info",
-  "Bookmark":
-      "Marcador",
-  "Assistant":
-      "Assistente",
-  "Green":
-      "Verde",
-  "Yellow":
-      "Amarelo",
-  "Input":
-      "Entrada",
-  "Not available here":
-      "Não disponível aqui",
-  "This stream has one audio track.":
-      "Esta stream tem uma faixa de áudio.",
-  "Audio: {name}":
-      "Áudio: {name}",
-  "Subtitles off":
-      "Legendas desligadas",
-  "Subtitles on":
-      "Legendas ligadas",
-  "No subtitles in this stream":
-      "Sem legendas nesta stream",
-  "Subtitles: {name}":
-      "Legendas: {name}",
+  "Nothing": "Nada",
+  "Fast forward": "Avançar rápido",
+  "Rewind": "Recuar",
+  "Last": "Último",
+  "Info": "Info",
+  "Bookmark": "Marcador",
+  "Assistant": "Assistente",
+  "Green": "Verde",
+  "Yellow": "Amarelo",
+  "Input": "Entrada",
+  "Not available here": "Não disponível aqui",
+  "This stream has one audio track.": "Esta stream tem uma faixa de áudio.",
+  "Audio: {name}": "Áudio: {name}",
+  "Subtitles off": "Legendas desligadas",
+  "Subtitles on": "Legendas ligadas",
+  "No subtitles in this stream": "Sem legendas nesta stream",
+  "Subtitles: {name}": "Legendas: {name}",
   "No live channel is playing.":
       "Nenhum canal em direto está a ser reproduzido.",
-  "Button {key}":
-      "Botão {key}",
+  "Button {key}": "Botão {key}",
   "Nothing arrived. If you pressed a button, your device keeps it for itself.":
       "Não chegou nada. Se premiste um botão, o teu dispositivo guarda-o para si.",
-  "Buttons your box keeps":
-      "Botões que a tua box guarda",
+  "Buttons your box keeps": "Botões que a tua box guarda",
   "On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.":
       "Ativado: o {app} consegue aprender botões como TV, YouTube ou Prime. Mantêm a sua função habitual fora do {app}.",
   "Off: to use buttons like TV, YouTube or Prime, turn on \"{name}\" in Android's Accessibility settings.":
@@ -3816,64 +3522,43 @@ const Map<String, String> kPt = {
       "Abre a Informação da aplicação do {app}, permite as definições restritas e volta a ativá-la.",
   "Nothing arrived. Your device keeps that button for itself: turn on Buttons your box keeps below, then try again.":
       "Não chegou nada. O teu dispositivo guarda esse botão para si: ativa Botões que a tua box guarda abaixo e tenta novamente.",
-  "{button}: short press":
-      "{button}: toque curto",
+  "{button}: short press": "{button}: toque curto",
   "{button} set. Hold it too? Open the button below.":
       "{button} definido. Manter premido também? Abre o botão abaixo.",
-  "{button}: hold":
-      "{button}: manter premido",
-  "Short press: {action}":
-      "Toque curto: {action}",
-  "Hold: {action}":
-      "Manter premido: {action}",
-  "Forget this button":
-      "Esquecer este botão",
-  "Remote buttons":
-      "Botões do comando",
+  "{button}: hold": "{button}: manter premido",
+  "Short press: {action}": "Toque curto: {action}",
+  "Hold: {action}": "Manter premido: {action}",
+  "Forget this button": "Esquecer este botão",
+  "Remote buttons": "Botões do comando",
   "Give your remote's spare buttons a job in {app}: a short press and a hold each. They work while {app} is open, for this profile on this device.":
       "Dá uma função aos botões livres do teu comando no {app}: um toque curto e um manter premido para cada. Funcionam enquanto o {app} está aberto, para este perfil neste dispositivo.",
   "Press the button on your remote now...":
       "Prime agora o botão no teu comando...",
-  "Add a button":
-      "Adicionar um botão",
-  "OK cancels":
-      "OK cancela",
-  "Then choose what it does":
-      "Depois escolhe o que faz",
-  "Press: {action}":
-      "Premir: {action}",
+  "Add a button": "Adicionar um botão",
+  "OK cancels": "OK cancela",
+  "Then choose what it does": "Depois escolhe o que faz",
+  "Press: {action}": "Premir: {action}",
   "OK, Back and the arrows keep their jobs. A button set here only does what you set: a hold you leave on Nothing does nothing.":
       "OK, Voltar e as setas mantêm as suas funções. Um botão definido aqui só faz o que definires: um manter premido deixado em Nada não faz nada.",
   "Move your whole setup to another device, keep a backup of it, update VesperTV and set up your remote.":
       "Passa toda a tua configuração para outro dispositivo, mantém uma cópia dela, atualiza o VesperTV e configura o teu comando.",
-  "Remote":
-      "Comando",
-  "Give spare buttons a job":
-      "Dar uma função aos botões livres",
+  "Remote": "Comando",
+  "Give spare buttons a job": "Dar uma função aos botões livres",
   "Press a button on your remote, then choose what a short press and a hold do: open Favourites or the guide, change the audio track, record... For this profile on this device.":
       "Prime um botão do teu comando e depois escolhe o que faz um toque curto e um manter premido: abrir os Favoritos ou o guia, mudar a faixa de áudio, gravar... Para este perfil neste dispositivo.",
-  "Left in the player":
-      "Esquerda no reprodutor",
-  "Right in the player":
-      "Direita no reprodutor",
-  "Up in the player":
-      "Cima no reprodutor",
-  "Down in the player":
-      "Baixo no reprodutor",
-  "Hold Left in the player":
-      "Manter Esquerda no reprodutor",
-  "Hold Right in the player":
-      "Manter Direita no reprodutor",
-  "Hold Up in the player":
-      "Manter Cima no reprodutor",
-  "Hold Down in the player":
-      "Manter Baixo no reprodutor",
+  "Left in the player": "Esquerda no reprodutor",
+  "Right in the player": "Direita no reprodutor",
+  "Up in the player": "Cima no reprodutor",
+  "Down in the player": "Baixo no reprodutor",
+  "Hold Left in the player": "Manter Esquerda no reprodutor",
+  "Hold Right in the player": "Manter Direita no reprodutor",
+  "Hold Up in the player": "Manter Cima no reprodutor",
+  "Hold Down in the player": "Manter Baixo no reprodutor",
   "Held about half a second. With one set, the normal press waits until you let go.":
       "Premido cerca de meio segundo. Com um definido, o toque normal espera até largares.",
   "In the full-screen player on a live channel, with nothing on screen.":
       "No reprodutor em ecrã inteiro num canal em direto, sem nada no ecrã.",
-  "Reset remote buttons":
-      "Repor botões do comando",
+  "Reset remote buttons": "Repor botões do comando",
   "Forget every button and put the arrows back":
       "Esquecer todos os botões e repor as setas",
   "Forget every button you set and put the player's arrows back as they were?":
@@ -3889,23 +3574,16 @@ const Map<String, String> kPt = {
       "Uma aplicação de IA quer desassociar {count} canais do guia de TV.",
   "An AI app wants to undo its TV guide change.":
       "Uma aplicação de IA quer anular a sua alteração ao guia de TV.",
-  "Goals alert delay":
-      "Atraso do alerta de golos",
+  "Goals alert delay": "Atraso do alerta de golos",
   "Wait before showing a goal, so the popup doesn't come before you see it. Streams in HLS often run 20 to 30 seconds behind. Saved for this viewer.":
       "Espera antes de mostrar um golo, para que a janela não apareça antes de o veres. As streams em HLS ficam muitas vezes 20 a 30 segundos atrás. Guardado para este perfil.",
-  "{n} seconds":
-      "{n} segundos",
+  "{n} seconds": "{n} segundos",
   // Hold menu on movie / show posters (2026-11-13).
-  "Mark every episode watched":
-      "Marcar todos os episódios como vistos",
-  "Mark every episode unwatched":
-      "Marcar todos os episódios como não vistos",
-  "Mark as watched":
-      "Marcar como visto",
-  "Mark as unwatched":
-      "Marcar como não visto",
-  "Couldn't load the episodes":
-      "Não foi possível carregar os episódios",
+  "Mark every episode watched": "Marcar todos os episódios como vistos",
+  "Mark every episode unwatched": "Marcar todos os episódios como não vistos",
+  "Mark as watched": "Marcar como visto",
+  "Mark as unwatched": "Marcar como não visto",
+  "Couldn't load the episodes": "Não foi possível carregar os episódios",
   "{count} episodes marked as watched":
       "{count} episódios marcados como vistos",
   "{count} episodes marked as unwatched":
@@ -3919,8 +3597,7 @@ const Map<String, String> kPt = {
   "Closed captions are not available in this player.":
       "As legendas ocultas não estão disponíveis neste reprodutor.",
   // App Store build (media servers and Trakt / Simkl only)
-  "Reads your sources again":
-      "Volta a ler as tuas fontes",
+  "Reads your sources again": "Volta a ler as tuas fontes",
   "A media server or Trakt / Simkl":
       "Um servidor multimédia ou o Trakt / Simkl",
   "Your own media server, or your Trakt / Simkl lists.":
@@ -3937,8 +3614,7 @@ const Map<String, String> kPt = {
       "Traz as tuas próprias coleções para o teu servidor",
   "Bring your own collections for your server: rows of tiles on the Media Hub tab, each opening a page of your server's libraries.":
       "Traz as tuas próprias coleções para o teu servidor: linhas de mosaicos no separador Media Hub, cada uma a abrir uma página das bibliotecas do teu servidor.",
-  "A collections file (.json)":
-      "Um ficheiro de coleções (.json)",
+  "A collections file (.json)": "Um ficheiro de coleções (.json)",
   "Tiles need their catalogs as libraries on your server. Missing ones are left out.":
       "Os mosaicos precisam dos seus catálogos como bibliotecas no teu servidor. Os que faltam ficam de fora.",
   "{found} of {n} tiles found on your server":
@@ -3948,36 +3624,27 @@ const Map<String, String> kPt = {
   "This tile's catalogs aren't libraries on your server yet.":
       "Os catálogos deste mosaico ainda não são bibliotecas no teu servidor.",
   // Minimalist (Settings > Appearance)
-  "Minimalist":
-      "Minimalista",
+  "Minimalist": "Minimalista",
   "A plain IPTV player: the classic compact guide, groups that fold away, no Refined finish, and no Home, profiles, Sports Trak or Media Hub. Turn it off to put everything back as it was. Tabs can also be turned back on one by one.":
       "Um reprodutor IPTV simples: o guia compacto clássico, grupos que se recolhem, sem Acabamento refinado, sem Início, perfis, Sports Trak nem Media Hub. Desativa para repor tudo como estava. Os separadores também podem ser reativados um a um.",
-  "Removes the Home tab.":
-      "Remove o separador Início.",
+  "Removes the Home tab.": "Remove o separador Início.",
   "Press Menu again to go to the Apple TV Home screen.":
       "Prime Menu outra vez para ir para o ecrã inicial da Apple TV.",
   // Vesper AI settings tool + guide order (2026-11-14).
-  "Hide Home":
-      "Ocultar Início",
+  "Hide Home": "Ocultar Início",
   "An AI app wants to change the order of the TV guides of {playlist}.":
       "Uma aplicação de IA quer mudar a ordem dos guias de TV de {playlist}.",
-  "No other source for this channel.":
-      "Não há outra fonte para este canal.",
-  "Add another source":
-      "Adicionar outra fonte",
+  "No other source for this channel.": "Não há outra fonte para este canal.",
+  "Add another source": "Adicionar outra fonte",
   "Any channel, any playlist: tried first if this one fails":
       "Qualquer canal, qualquer lista: tentada primeiro se esta falhar",
-  "Another source for {channel}":
-      "Outra fonte para {channel}",
-  "That source is already on the list.":
-      "Essa fonte já está na lista.",
-  "Type a channel name.":
-      "Escreve o nome de um canal.",
+  "Another source for {channel}": "Outra fonte para {channel}",
+  "That source is already on the list.": "Essa fonte já está na lista.",
+  "Type a channel name.": "Escreve o nome de um canal.",
   "Showing the first {n}. Type more to narrow it down.":
       "A mostrar os primeiros {n}. Escreve mais para restringir.",
   // Stream badges (2026-11-16).
-  "Stream badges":
-      "Emblemas de stream",
+  "Stream badges": "Emblemas de stream",
   "Picture badges on Media Hub sources (4K, HDR, Atmos…)":
       "Emblemas de imagem nas fontes do Media Hub (4K, HDR, Atmos…)",
   "Saved. Media Hub sources now show these badges.":
@@ -3990,95 +3657,72 @@ const Map<String, String> kPt = {
       "Mostra emblemas de imagem como 4K, Dolby Vision ou Atmos nas fontes do Media Hub. Cola o endereço de um pacote de emblemas feito para o Nuvio ou o Fusion (o seu URL de emblemas).",
   "Without a pack, sources show VesperTV's own tags. Leave empty to turn it off.":
       "Sem um pacote, as fontes mostram as etiquetas do próprio VesperTV. Deixa vazio para desativar.",
-  "Badge pack address":
-      "Endereço do pacote de emblemas",
-  "{n} badges in this pack":
-      "{n} emblemas neste pacote",
+  "Badge pack address": "Endereço do pacote de emblemas",
+  "{n} badges in this pack": "{n} emblemas neste pacote",
   "{n} could not be read and are left out.":
       "{n} não puderam ser lidos e ficam de fora.",
   "Stream badges saved: {n} badges. Turn them on or off under Stream badges.":
       "Emblemas de stream guardados: {n} emblemas. Liga-os ou desliga-os em Emblemas de stream.",
   "Badge pack removed: sources show VesperTV's own tags.":
       "Pacote de emblemas removido: as fontes mostram as etiquetas do próprio VesperTV.",
-  "Show stream badges":
-      "Mostrar emblemas de stream",
-  "Change badge pack":
-      "Mudar o pacote de emblemas",
-  "Add a badge pack":
-      "Adicionar um pacote de emblemas",
+  "Show stream badges": "Mostrar emblemas de stream",
+  "Change badge pack": "Mudar o pacote de emblemas",
+  "Add a badge pack": "Adicionar um pacote de emblemas",
   "Its address, typed or from your phone":
       "O seu endereço, escrito ou a partir do telemóvel",
-  "Remove badge pack":
-      "Remover o pacote de emblemas",
+  "Remove badge pack": "Remover o pacote de emblemas",
   "Sources show VesperTV's own tags":
       "As fontes mostram as etiquetas do próprio VesperTV",
   "Every stream of a channel in the player's Sources":
       "Todas as streams de um canal nas Fontes do reprodutor",
-  "Dispatcharr switched the channel to {stream}.": "O Dispatcharr mudou o canal para {stream}.",
+  "Dispatcharr switched the channel to {stream}.":
+      "O Dispatcharr mudou o canal para {stream}.",
   "Dispatcharr refused the saved sign-in. Sign in again.":
       "O Dispatcharr recusou o início de sessão guardado. Inicia sessão novamente.",
   "Dispatcharr doesn't answer right now.":
       "O Dispatcharr não responde neste momento.",
   "Couldn't find a Dispatcharr server at that address.":
       "Não foi encontrado um servidor Dispatcharr nesse endereço.",
-  "Connected to {server} as {user}":
-      "Ligado a {server} como {user}",
+  "Connected to {server} as {user}": "Ligado a {server} como {user}",
   "No playlist loads from this server yet.":
       "Ainda não há nenhuma lista a carregar deste servidor.",
-  "Playlists on this server: {names}":
-      "Listas neste servidor: {names}",
+  "Playlists on this server: {names}": "Listas neste servidor: {names}",
   "In the player, Sources lists every stream Dispatcharr has for the channel. Picking one plays it for you only: other viewers keep theirs.":
       "No reprodutor, as Fontes listam todas as streams que o Dispatcharr tem para o canal. Escolher uma reproduz-a só para ti: os outros espectadores mantêm a sua.",
-  "Add as a playlist":
-      "Adicionar como lista",
-  "Sources in the player":
-      "Fontes no reprodutor",
+  "Add as a playlist": "Adicionar como lista",
+  "Sources in the player": "Fontes no reprodutor",
   "Which streams Sources lists for a Dispatcharr channel":
       "Que streams as Fontes listam para um canal do Dispatcharr",
-  "Dispatcharr's first":
-      "Primeiro as do Dispatcharr",
+  "Dispatcharr's first": "Primeiro as do Dispatcharr",
   "Then VesperTV's matches: quality copies, fallbacks, other playlists":
       "Depois as correspondências do VesperTV: cópias de qualidade, alternativas, outras listas",
-  "Only Dispatcharr's":
-      "Só as do Dispatcharr",
+  "Only Dispatcharr's": "Só as do Dispatcharr",
   "The channel and the streams you assigned to it in Dispatcharr":
       "O canal e as streams que lhe atribuíste no Dispatcharr",
-  "Only VesperTV's":
-      "Só as do VesperTV",
+  "Only VesperTV's": "Só as do VesperTV",
   "Quality copies, fallbacks and other playlists, as without Dispatcharr":
       "Cópias de qualidade, alternativas e outras listas, como sem o Dispatcharr",
   "An AI app wants to save the network folder {folder}.":
       "Uma aplicação de IA quer guardar a pasta de rede {folder}.",
   "An AI app wants to forget the network folder {folder}.":
       "Uma aplicação de IA quer esquecer a pasta de rede {folder}.",
-  "Select…":
-      "Selecionar…",
-  "Stop selecting":
-      "Parar de selecionar",
-  "{count} added to Favourites":
-      "{count} adicionados aos Favoritos",
-  "{count} removed from Favourites":
-      "{count} removidos dos Favoritos",
-  "Add to group…":
-      "Adicionar ao grupo…",
-  "Add {count} channels to":
-      "Adicionar {count} canais a",
-  "{count} added to {group}":
-      "{count} adicionados a {group}",
+  "Select…": "Selecionar…",
+  "Stop selecting": "Parar de selecionar",
+  "{count} added to Favourites": "{count} adicionados aos Favoritos",
+  "{count} removed from Favourites": "{count} removidos dos Favoritos",
+  "Add to group…": "Adicionar ao grupo…",
+  "Add {count} channels to": "Adicionar {count} canais a",
+  "{count} added to {group}": "{count} adicionados a {group}",
   "{count} selected · OK: tick · Hold OK: add them · Back: done":
       "{count} selecionados · OK: marcar · Manter OK: adicioná-los · Voltar: concluído",
-  "Subscription ended":
-      "Subscrição terminada",
-  "Subscription ends today":
-      "A subscrição termina hoje",
-  "Subscription ends tomorrow":
-      "A subscrição termina amanhã",
+  "Subscription ended": "Subscrição terminada",
+  "Subscription ends today": "A subscrição termina hoje",
+  "Subscription ends tomorrow": "A subscrição termina amanhã",
   "Subscription ends in {days} days":
       "A subscrição termina dentro de {days} dias",
   "Renew with your provider so it keeps playing.":
       "Renova junto do teu fornecedor para continuar a reproduzir.",
-  "Add another playlist from it":
-      "Adicionar outra lista a partir dele",
+  "Add another playlist from it": "Adicionar outra lista a partir dele",
   "Dispatcharr merges several provider streams into each channel. Sign in to load its channels and to pick those streams from the player's Sources.":
       "O Dispatcharr junta várias streams de fornecedores em cada canal. Inicia sessão para carregar os seus canais e escolher essas streams nas Fontes do reprodutor.",
   "Your password is only sent to your server, once. VesperTV keeps your Dispatcharr API key (an existing one is reused, never replaced), not the password.":
@@ -4091,8 +3735,7 @@ const Map<String, String> kPt = {
       "Introduz o endereço do servidor e depois o teu nome de utilizador e palavra-passe ou a tua chave de API.",
   "Dispatcharr refused this API key.":
       "O Dispatcharr recusou esta chave de API.",
-  "Or your API key":
-      "Ou a tua chave de API",
+  "Or your API key": "Ou a tua chave de API",
   "Instead of the user name and password":
       "Em vez do nome de utilizador e da palavra-passe",
   "Your Dispatcharr only allows the password sign-in from some networks. Use your API key instead.":
@@ -4114,26 +3757,19 @@ const Map<String, String> kPt = {
       "Não foi encontrada uma interface Web do Tuliprox nesse endereço. Adiciona o seu caminho, por exemplo /admin.",
   "Tuliprox refused the sign-in (HTTP {code}).":
       "O Tuliprox recusou o início de sessão (HTTP {code}).",
-  "Watching now: {n}":
-      "A ver agora: {n}",
-  "Provider connections in use":
-      "Ligações de fornecedor em uso",
+  "Watching now: {n}": "A ver agora: {n}",
+  "Provider connections in use": "Ligações de fornecedor em uso",
   "In the player, Sources lists the providers Tuliprox merged into the channel and the one on air. Picking one switches the stream on the server, for everyone watching that channel.":
       "No reprodutor, as Fontes listam os fornecedores que o Tuliprox juntou no canal e o que está no ar. Escolher um muda a stream no servidor, para todos os que veem esse canal.",
   "Tuliprox can merge the same channel from several providers into one and switch between them on the server. Sign in with your Tuliprox Web UI login to see and switch those sources from the player's Sources.":
       "O Tuliprox pode juntar o mesmo canal de vários fornecedores num só e alternar entre eles no servidor. Inicia sessão com o teu acesso à interface Web do Tuliprox para ver e mudar essas fontes nas Fontes do reprodutor.",
-  "Web UI address":
-      "Endereço da interface Web",
+  "Web UI address": "Endereço da interface Web",
   "Your password is only sent to your server, once. VesperTV keeps a sign-in token, not the password.":
       "A tua palavra-passe só é enviada ao teu servidor, uma vez. O VesperTV guarda um token de sessão, não a palavra-passe.",
-  "Changing source to {stream}…":
-      "A mudar a fonte para {stream}…",
-  "Source changed to {stream}.":
-      "Fonte mudada para {stream}.",
-  "Source {n}":
-      "Fonte {n}",
-  "Not working right now":
-      "Não funciona neste momento",
+  "Changing source to {stream}…": "A mudar a fonte para {stream}…",
+  "Source changed to {stream}.": "Fonte mudada para {stream}.",
+  "Source {n}": "Fonte {n}",
+  "Not working right now": "Não funciona neste momento",
   "Someone else is watching this channel on the server, so its source can't be switched just for you.":
       "Mais alguém está a ver este canal no servidor, por isso a sua fonte não pode ser mudada só para ti.",
   "Tuliprox is already switching. Try again in a moment.":
@@ -4160,38 +3796,28 @@ const Map<String, String> kPt = {
       "Esta fonte está em manutenção. Tenta mais tarde.",
   "Playing now on the server, ready to join (in Sources): {channels}":
       "A reproduzir agora no servidor, pronto para entrares (em Fontes): {channels}",
-  "Playing now on the server":
-      "A reproduzir agora no servidor",
-  "Tuliprox didn't switch the source.":
-      "O Tuliprox não mudou a fonte.",
+  "Playing now on the server": "A reproduzir agora no servidor",
+  "Tuliprox didn't switch the source.": "O Tuliprox não mudou a fonte.",
   "Switch a channel's providers from the player's Sources":
       "Muda os fornecedores de um canal nas Fontes do reprodutor",
-  "Add a playlist from this server":
-      "Adicionar uma lista deste servidor",
-  "Use an existing user":
-      "Usar um utilizador existente",
+  "Add a playlist from this server": "Adicionar uma lista deste servidor",
+  "Use an existing user": "Usar um utilizador existente",
   "Pick a user, then type its password":
       "Escolhe um utilizador e escreve a sua palavra-passe",
-  "Create a user for this TV":
-      "Criar um utilizador para esta TV",
+  "Create a user for this TV": "Criar um utilizador para esta TV",
   "A new user with 1 connection and a password VesperTV picks":
       "Um novo utilizador com 1 ligação e uma palavra-passe escolhida pelo VesperTV",
   "This login can't manage the server's users.":
       "Este início de sessão não pode gerir os utilizadores do servidor.",
-  "Pick a user":
-      "Escolhe um utilizador",
-  "Which playlist?":
-      "Que lista?",
-  "Create {user} on {playlist}?":
-      "Criar {user} em {playlist}?",
+  "Pick a user": "Escolhe um utilizador",
+  "Which playlist?": "Que lista?",
+  "Create {user} on {playlist}?": "Criar {user} em {playlist}?",
   "1 connection, a password VesperTV picks. You can delete the user in the Tuliprox Web UI.":
       "1 ligação, com uma palavra-passe escolhida pelo VesperTV. Podes eliminar o utilizador na interface Web do Tuliprox.",
   "Tuliprox didn't create the user (HTTP {code}).":
       "O Tuliprox não criou o utilizador (HTTP {code}).",
-  "Tuliprox's first":
-      "Primeiro as do Tuliprox",
-  "Only Tuliprox's":
-      "Só as do Tuliprox",
+  "Tuliprox's first": "Primeiro as do Tuliprox",
+  "Only Tuliprox's": "Só as do Tuliprox",
   "The channel and the providers Tuliprox merged into it":
       "O canal e os fornecedores que o Tuliprox juntou nele",
   "Quality copies, fallbacks and other playlists, as without Tuliprox":
@@ -4206,14 +3832,10 @@ const Map<String, String> kPt = {
   // Update channel (2026-11-21).
   "Test build {version} is available":
       "Está disponível a versão de teste {version}",
-  "Update channel":
-      "Canal de atualização",
-  "Stable":
-      "Estável",
-  "Test builds":
-      "Versões de teste",
-  "One tested update a week.":
-      "Uma atualização testada por semana.",
+  "Update channel": "Canal de atualização",
+  "Stable": "Estável",
+  "Test builds": "Versões de teste",
+  "One tested update a week.": "Uma atualização testada por semana.",
   "Fixes as soon as they are made, before the weekly update. A test build can have new bugs: send a log if something breaks.":
       "Correções assim que são feitas, antes da atualização semanal. Uma versão de teste pode ter novos erros: envia um registo se algo falhar.",
   "Player": "Reprodutor",
@@ -4224,12 +3846,9 @@ const Map<String, String> kPt = {
   "The row of buttons you open with Down (Channels, Subtitles, Multiview...). 0% is solid, 15% as before, 100% is clear.":
       "A linha de botões que abres com Baixo (Canais, Legendas, Multiview...). 0% é opaco, 15% como antes, 100% é transparente.",
   // Silo connector (2026-11-21).
-  "Connect a media server":
-      "Ligar um servidor multimédia",
-  "Jellyfin, Emby or Plex":
-      "Jellyfin, Emby ou Plex",
-  "Connect Silo":
-      "Ligar o Silo",
+  "Connect a media server": "Ligar um servidor multimédia",
+  "Jellyfin, Emby or Plex": "Jellyfin, Emby ou Plex",
+  "Connect Silo": "Ligar o Silo",
   "Sign in with a code on this screen, then pick a profile":
       "Inicia sessão com um código neste ecrã e depois escolhe um perfil",
   "Sign in to your Silo server: its movie and TV libraries show up in the Media Hub. Files play as they are stored on the server.":
@@ -4238,24 +3857,18 @@ const Map<String, String> kPt = {
       "Não foi encontrado um servidor Silo nesse endereço.",
   "On your phone, scan the QR code, or open {url} and enter this code:":
       "No telemóvel, lê o código QR ou abre {url} e introduz este código:",
-  "Sign in with a password instead":
-      "Iniciar sessão com palavra-passe",
-  "Sign in with a code instead":
-      "Iniciar sessão com código",
+  "Sign in with a password instead": "Iniciar sessão com palavra-passe",
+  "Sign in with a code instead": "Iniciar sessão com código",
   "Sign-in was refused on the server.":
       "O início de sessão foi recusado pelo servidor.",
   "Could not connect to Silo. Try again.":
       "Não foi possível ligar ao Silo. Tenta novamente.",
   "Too many tries. Try again in a few minutes.":
       "Demasiadas tentativas. Tenta novamente dentro de alguns minutos.",
-  "Choose a profile":
-      "Escolher um perfil",
-  "PIN for {name}":
-      "PIN de {name}",
-  "Wrong PIN.":
-      "PIN errado.",
-  "Sign in":
-      "Iniciar sessão",
+  "Choose a profile": "Escolher um perfil",
+  "PIN for {name}": "PIN de {name}",
+  "Wrong PIN.": "PIN errado.",
+  "Sign in": "Iniciar sessão",
   "The server sign-in has expired. Connect the server again in Settings.":
       "O início de sessão no servidor expirou. Liga o servidor novamente em Definições.",
   "The server can't play this file: {reason}":
@@ -4263,32 +3876,25 @@ const Map<String, String> kPt = {
   "The server can't play this file right now.":
       "O servidor não consegue reproduzir este ficheiro neste momento.",
   // Apple TV touch surface (2026-11-21).
-  "Touch surface":
-      "Superfície tátil",
+  "Touch surface": "Superfície tátil",
   "How lightly a swipe on the Siri Remote moves the selection. This device only.":
       "Com que leveza um deslize no Siri Remote move a seleção. Só neste dispositivo.",
-  "Less sensitive":
-      "Menos sensível",
-  "Very sensitive":
-      "Muito sensível",
+  "Less sensitive": "Menos sensível",
+  "Very sensitive": "Muito sensível",
   // First launch > From another device (2026-11-22).
-  "From another device":
-      "A partir de outro dispositivo",
+  "From another device": "A partir de outro dispositivo",
   "Already use VesperTV on another device? Bring your playlists, favourites and settings here.":
       "Já usas o VesperTV noutro dispositivo? Traz para aqui as tuas listas, favoritos e definições.",
   "Both devices stay up to date. On the other device: Settings > Backup & devices > Sync > Link a device, then enter its code here.":
       "Os dois dispositivos mantêm-se atualizados. No outro dispositivo: Definições > Cópia e dispositivos > Sincronização > Associar um dispositivo e depois introduz aqui o respetivo código.",
-  "Receive a transfer":
-      "Receber uma transferência",
+  "Receive a transfer": "Receber uma transferência",
   "Copies everything once. On the other device: Settings > Backup & devices > Transfer to another device > Send from this device.":
       "Copia tudo uma só vez. No outro dispositivo: Definições > Cópia e dispositivos > Transferir para outro dispositivo > Enviar deste dispositivo.",
-  "Restore a backup":
-      "Restaurar uma cópia de segurança",
+  "Restore a backup": "Restaurar uma cópia de segurança",
   "From a backup file VesperTV saved":
       "A partir de um ficheiro de cópia guardado pelo VesperTV",
   // Backup folder (iPhone / iPad) + iCloud backups (2026-11-22).
-  "this Apple TV":
-      "esta Apple TV",
+  "this Apple TV": "esta Apple TV",
   "Sign in to iCloud in this device's Settings to keep backups in iCloud.":
       "Inicia sessão no iCloud nas Definições deste dispositivo para guardar cópias no iCloud.",
   "iCloud is restricted on this device.":
@@ -4297,64 +3903,47 @@ const Map<String, String> kPt = {
       "As cópias no iCloud ainda não estão disponíveis nesta versão.",
   "iCloud can't be reached right now. Try again later.":
       "Não foi possível contactar o iCloud neste momento. Tenta mais tarde.",
-  "Your iCloud storage is full.":
-      "O teu armazenamento do iCloud está cheio.",
-  "Restore from iCloud":
-      "Restaurar a partir do iCloud",
+  "Your iCloud storage is full.": "O teu armazenamento do iCloud está cheio.",
+  "Restore from iCloud": "Restaurar a partir do iCloud",
   "Backups your iPhone, iPad or Apple TV saved to iCloud with this Apple ID. Each device keeps its newest one there.":
       "Cópias que o teu iPhone, iPad ou Apple TV guardou no iCloud com este Apple ID. Cada dispositivo mantém lá a sua mais recente.",
   "No backups in iCloud yet. On the other device: Settings > Backup & devices > Backup & restore > Also save to iCloud.":
       "Ainda não há cópias no iCloud. No outro dispositivo: Definições > Cópia e dispositivos > Cópia de segurança e restauro > Guardar também no iCloud.",
   "Backup saved to {path}, but not to iCloud: {error}":
       "Cópia guardada em {path}, mas não no iCloud: {error}",
-  "Backup folder":
-      "Pasta de cópias",
-  "Backups now go to {name}.":
-      "As cópias passam agora para {name}.",
+  "Backup folder": "Pasta de cópias",
+  "Backups now go to {name}.": "As cópias passam agora para {name}.",
   "On this device. Choose iCloud Drive, OneDrive or a network share in Files instead.":
       "Neste dispositivo. Escolhe antes o iCloud Drive, o OneDrive ou uma partilha de rede em Ficheiros.",
-  "Also save to iCloud":
-      "Guardar também no iCloud",
+  "Also save to iCloud": "Guardar também no iCloud",
   "Each backup also goes to your iCloud, so your other Apple devices (Apple TV too) can restore it. iCloud keeps the newest one from this device.":
       "Cada cópia também vai para o teu iCloud, para que os teus outros dispositivos Apple (a Apple TV também) a possam restaurar. O iCloud mantém a mais recente deste dispositivo.",
   "From a backup your iPhone, iPad or Apple TV saved to iCloud":
       "A partir de uma cópia que o teu iPhone, iPad ou Apple TV guardou no iCloud",
   "Switches the TV to the video's frame rate when it starts (50 Hz for UK and European channels, 24 Hz for films), for smooth motion. Also turn on Match Frame Rate in the Apple TV's Settings > Video and Audio > Match Content (tvOS 17 or newer). The screen goes black for a second or two while the TV switches; channels with the same rate don't switch again.":
       "Muda a TV para a frequência de imagem do vídeo quando começa (50 Hz para canais britânicos e europeus, 24 Hz para filmes), para um movimento fluido. Ativa também Corresponder à Frequência de Imagem nas Definições > Vídeo e Áudio > Corresponder Conteúdo da Apple TV (tvOS 17 ou posterior). O ecrã fica preto durante um ou dois segundos enquanto a TV muda; os canais com a mesma frequência não voltam a mudar.",
-  "Frame rate":
-      "Frequência de imagem",
-  "Sound out":
-      "Saída de áudio",
+  "Frame rate": "Frequência de imagem",
+  "Sound out": "Saída de áudio",
   "Continue watching, new episodes, your Watch list and your favourite channels above the Apple TV's home screen when VesperTV is in its top row (Top Shelf).":
       "Continuar a ver, novos episódios, a tua Lista para ver e os teus canais favoritos acima do ecrã inicial da Apple TV quando o VesperTV está na sua linha de topo (Top Shelf).",
-  "Rename group":
-      "Mudar o nome do grupo",
+  "Rename group": "Mudar o nome do grupo",
   "You already have a group named {group}.":
       "Já tens um grupo com o nome {group}.",
   "{group} now holds both groups. Hold OK on it > Use the provider's name to split them.":
       "{group} contém agora os dois grupos. Mantém OK premido nele > Usar o nome do fornecedor para os separar.",
-  "{group} is now called {name}.":
-      "{group} chama-se agora {name}.",
-  "I could not find the group \"{title}\".":
-      "Não encontrei o grupo «{title}».",
+  "{group} is now called {name}.": "{group} chama-se agora {name}.",
+  "I could not find the group \"{title}\".": "Não encontrei o grupo «{title}».",
   "An AI app wants to rename your group {group} to {name}.":
       "Uma aplicação de IA quer mudar o nome do teu grupo {group} para {name}.",
-  "No profile":
-      "Nenhum perfil",
-  "Every profile":
-      "Todos os perfis",
-  "Only this profile ({name})":
-      "Só este perfil ({name})",
-  "Which profiles get it?":
-      "Que perfis o recebem?",
-  "Only this profile":
-      "Só este perfil",
-  "This profile":
-      "Este perfil",
+  "No profile": "Nenhum perfil",
+  "Every profile": "Todos os perfis",
+  "Only this profile ({name})": "Só este perfil ({name})",
+  "Which profiles get it?": "Que perfis o recebem?",
+  "Only this profile": "Só este perfil",
+  "This profile": "Este perfil",
   "Already added, now also on for the profiles you picked: {names}":
       "Já adicionado, agora também ativado para os perfis que escolheste: {names}",
-  "Added, off for this profile":
-      "Adicionado, desativado para este perfil",
+  "Added, off for this profile": "Adicionado, desativado para este perfil",
   "{name} was already added for other profiles. It is on for the profiles you picked now.":
       "{name} já tinha sido adicionado para outros perfis. Está ativado para os perfis que escolheste agora.",
   "Always hidden on a Kids profile": "Sempre oculto num perfil infantil",
@@ -4364,8 +3953,7 @@ const Map<String, String> kPt = {
       "Desativado desliga todas as funcionalidades de desporto neste dispositivo: o separador, o Modo Desporto, os jogos no Início e no ecrã inicial da TV, os alertas de golos, os lembretes de jogos e os separadores de jogos do reprodutor. As tuas ligas, equipas e escolhas são mantidas. Para ocultar só o separador, usa Definições > Interface > Separadores.",
   "Allow {app} to install apps on the next screen, then come back and press this again.":
       "Permite que o {app} instale aplicações no ecrã seguinte, volta e prime isto outra vez.",
-  "Downloading…":
-      "A transferir…",
+  "Downloading…": "A transferir…",
   "To use buttons like TV, YouTube or Prime, add the free \"{name}\" add-on, a small separate app. Press OK to download and install it.":
       "Para usar botões como TV, YouTube ou Prime, adiciona o complemento gratuito «{name}», uma pequena aplicação separada. Prime OK para o transferir e instalar.",
 
@@ -4377,48 +3965,35 @@ const Map<String, String> kPt = {
       "Uma gravação no servidor Tuliprox está pronta.",
   "Another device on your account took over this stream.":
       "Outro dispositivo da tua conta ficou com este stream.",
-  "Channel {id}":
-      "Canal {id}",
-  "Delete from the server":
-      "Eliminar do servidor",
-  "Every {day} at {time}":
-      "Todas as semanas, {day} às {time}",
+  "Channel {id}": "Canal {id}",
+  "Delete from the server": "Eliminar do servidor",
+  "Every {day} at {time}": "Todas as semanas, {day} às {time}",
   "Not working right now · tried again in {n} s":
       "Não está a funcionar agora · nova tentativa daqui a {n} s",
-  "On the Tuliprox server":
-      "No servidor Tuliprox",
-  "On the Tuliprox server ({server})":
-      "No servidor Tuliprox ({server})",
+  "On the Tuliprox server": "No servidor Tuliprox",
+  "On the Tuliprox server ({server})": "No servidor Tuliprox ({server})",
   "On your own connection now. Pick a source in Sources to switch just for you.":
       "Agora estás na tua própria ligação. Escolhe uma fonte em Fontes para mudar só para ti.",
   "Only a .ts stream can get its own connection. This one plays as HLS.":
       "Só um stream .ts pode ter a sua própria ligação. Esta é reproduzida em HLS.",
-  "Record on the server":
-      "Gravar no servidor",
-  "Record weekly on the server":
-      "Gravar semanalmente no servidor",
+  "Record on the server": "Gravar no servidor",
+  "Record weekly on the server": "Gravar semanalmente no servidor",
   "Recording is switched off on this server.":
       "A gravação está desativada neste servidor.",
   "Someone else is watching this channel on the server. Pick \"Your own connection\" in Sources first, then the source.":
       "Outra pessoa está a ver este canal no servidor. Escolhe primeiro \"A tua própria ligação\" em Fontes e depois a fonte.",
-  "Stop it and cancel the ones coming up":
-      "Parar e cancelar as próximas",
-  "Stop weekly recording":
-      "Parar a gravação semanal",
-  "Stopping":
-      "A parar",
-  "The server didn't take the recording.":
-      "O servidor não aceitou a gravação.",
+  "Stop it and cancel the ones coming up": "Parar e cancelar as próximas",
+  "Stop weekly recording": "Parar a gravação semanal",
+  "Stopping": "A parar",
+  "The server didn't take the recording.": "O servidor não aceitou a gravação.",
   "The server is already recording as many shows as you are allowed at that time.":
       "O servidor já está a gravar tantos programas quantos te são permitidos nessa altura.",
   "The server is already recording this show.":
       "O servidor já está a gravar este programa.",
   "The server records {title} every week.":
       "O servidor vai gravar {title} todas as semanas.",
-  "The server records {title}.":
-      "O servidor vai gravar {title}.",
-  "The server's disk is full.":
-      "O disco do servidor está cheio.",
+  "The server records {title}.": "O servidor vai gravar {title}.",
+  "The server's disk is full.": "O disco do servidor está cheio.",
   "This Tuliprox version can only record weekly. A one-time recording needs a newer Tuliprox.":
       "Esta versão do Tuliprox só pode gravar semanalmente. Uma gravação única precisa de um Tuliprox mais recente.",
   "This account may not record on the server.":
@@ -4431,98 +4006,66 @@ const Map<String, String> kPt = {
       "O Tuliprox passou este canal para outra das suas fontes.",
   "Tuliprox records it, even with this box off.":
       "O Tuliprox grava-o, mesmo com esta box desligada.",
-  "Unstable":
-      "Instável",
-  "Uses one more provider connection":
-      "Usa mais uma ligação do fornecedor",
-  "Waiting for a connection":
-      "A aguardar uma ligação",
-  "Weekly":
-      "Semanal",
+  "Unstable": "Instável",
+  "Uses one more provider connection": "Usa mais uma ligação do fornecedor",
+  "Waiting for a connection": "A aguardar uma ligação",
+  "Weekly": "Semanal",
   "You have as many weekly recordings on the server as you are allowed.":
       "Já tens no servidor tantas gravações semanais quantas te são permitidas.",
   "You're the only one watching it on the server: pick the source you want directly.":
       "És o único a vê-lo no servidor: escolhe diretamente a fonte que queres.",
-  "Your own connection":
-      "A tua própria ligação",
+  "Your own connection": "A tua própria ligação",
   "Your recording space on the server is full.":
       "O teu espaço de gravação no servidor está cheio.",
-  "{n} % reliable":
-      "{n} % fiável",
-  "{title} · every {day} at {time}":
-      "{title} · semanalmente, {day} às {time}",
-  "{used} of {cap} used on the server":
-      "{used} de {cap} usados no servidor",
-  "{used} used on the server":
-      "{used} usados no servidor",
-  "Delete from the network folder":
-      "Eliminar da pasta de rede",
+  "{n} % reliable": "{n} % fiável",
+  "{title} · every {day} at {time}": "{title} · semanalmente, {day} às {time}",
+  "{used} of {cap} used on the server": "{used} de {cap} usados no servidor",
+  "{used} used on the server": "{used} usados no servidor",
+  "Delete from the network folder": "Eliminar da pasta de rede",
   "Gone for every device that uses this folder.":
       "Desaparece para todos os dispositivos que usam esta pasta.",
   "Delete {title} from the network folder?":
       "Eliminar {title} da pasta de rede?",
-  "Keep it":
-      "Manter",
-  "Deleted from the network folder.":
-      "Eliminado da pasta de rede.",
+  "Keep it": "Manter",
+  "Deleted from the network folder.": "Eliminado da pasta de rede.",
   "Couldn't delete it from the network folder.":
       "Não foi possível eliminá-lo da pasta de rede.",
-  "Orange":
-      "Laranja",
-  "Purple":
-      "Roxo",
-  "Pink":
-      "Rosa",
-  "No colour":
-      "Sem cor",
-  "Colour…":
-      "Cor…",
-  "Group colour":
-      "Cor do grupo",
-  "Find games in hidden groups":
-      "Procurar jogos nos grupos ocultos",
+  "Orange": "Laranja",
+  "Purple": "Roxo",
+  "Pink": "Rosa",
+  "No colour": "Sem cor",
+  "Colour…": "Cor…",
+  "Group colour": "Cor do grupo",
+  "Find games in hidden groups": "Procurar jogos nos grupos ocultos",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Os canais dos jogos também podem vir dos grupos em direto que ocultaste, por isso um grupo oculto para manter a TV arrumada continua a ter os seus jogos. Os canais que ocultaste um a um ficam de fora. Nunca num perfil Infantil. Guardado para este espectador.",
-  "White":
-      "Branco",
-  "Column lines":
-      "Linhas das colunas",
+  "White": "Branco",
+  "Column lines": "Linhas das colunas",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "A cor das linhas entre as colunas e no guia. Só para este perfil.",
-  "Back {seconds} s":
-      "Recuar {seconds} s",
-  "Ahead {seconds} s":
-      "Avançar {seconds} s",
-  "◀ Rewind":
-      "◀ Voltar Atrás",
-  "Skip buttons":
-      "Botões de salto",
+  "Back {seconds} s": "Recuar {seconds} s",
+  "Ahead {seconds} s": "Avançar {seconds} s",
+  "◀ Rewind": "◀ Voltar Atrás",
+  "Skip buttons": "Botões de salto",
   "How far one press of the back / ahead buttons and the remote's Rewind / Fast-forward jumps, on movies, episodes, catch-up and paused live TV. Holding them still jumps further and further.":
       "Quanto salta um toque nos botões recuar / avançar e nas teclas Recuar / Avançar rápido do comando, em filmes, episódios, diferido e TV em direto em pausa. Mantê-los premidos salta cada vez mais longe.",
-  "Pause & rewind live TV":
-      "Pausa & voltar atrás na TV em direto",
+  "Pause & rewind live TV": "Pausa & voltar atrás na TV em direto",
   "Live channels keep their last minutes on this device while you watch, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons and Rewind go back and forward in it (a replay), LIVE jumps to now. Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel); with little free space it keeps about 30 seconds in memory. Channels in the HLS format (.m3u8) don't have it. Applies from the next channel.":
       "Os canais em direto guardam os últimos minutos neste dispositivo enquanto vês, na mesma ligação: Pausa pára a imagem, não o stream, e Reproduzir continua onde paraste. Os botões recuar / avançar e Voltar Atrás andam para trás e para a frente nele (uma repetição), EM DIRETO salta para agora. Usa armazenamento enquanto vês (cerca de 2 GB por 30 minutos de um canal HD, apagados quando mudas de canal); com pouco espaço livre guarda cerca de 30 segundos em memória. Os canais no formato HLS (.m3u8) não têm isto. Aplica-se a partir do próximo canal.",
   "The update to {version} didn't install: this device still has the version above. Try again; if it fails again, free some storage or install it with the Downloader app.":
       "A atualização para {version} não foi instalada: este dispositivo ainda tem a versão acima. Tenta novamente; se voltar a falhar, liberta algum espaço ou instala-a com a aplicação Downloader.",
-  "Episodes":
-      "Episódios",
+  "Episodes": "Episódios",
   "Up/Down: browse · Left/Right: season · OK: play · Back: close":
       "Cima/Baixo: navegar · Esquerda/Direita: temporada · OK: reproduzir · Voltar: fechar",
   "Up/Down: browse · OK: play · Back: close":
       "Cima/Baixo: navegar · OK: reproduzir · Voltar: fechar",
-  "Select more groups…":
-      "Selecionar mais grupos…",
-  "Colour for {count} groups":
-      "Cor para {count} grupos",
-  "Choose a colour ({count})":
-      "Escolher uma cor ({count})",
+  "Select more groups…": "Selecionar mais grupos…",
+  "Colour for {count} groups": "Cor para {count} grupos",
+  "Choose a colour ({count})": "Escolher uma cor ({count})",
   "OK: tick · Back: cancel · Right: choose the colour":
       "OK: marcar · Voltar: cancelar · Direita: escolher a cor",
-  "My groups":
-      "Os meus grupos",
-  "Skip":
-      "Saltar",
+  "My groups": "Os meus grupos",
+  "Skip": "Saltar",
 
   // Media Hub: a source that found torrent links only (no debrid service).
   "Torrents only": "Só torrents",
@@ -4534,28 +4077,19 @@ const Map<String, String> kPt = {
       "O YouTube não reproduz trailers nesta ligação: pede para confirmares que não és um robô. Usas uma VPN? Experimenta outro servidor ou desliga-a.",
 
   // Live group styles + the Favourites / History / Catch-up hold menu (2026-11-26).
-  "Live styles…":
-      "Estilos animados…",
-  "Live styles":
-      "Estilos animados",
-  "Live style for {count} groups":
-      "Estilo animado para {count} grupos",
-  "Getting live styles…":
-      "A obter estilos animados…",
+  "Live styles…": "Estilos animados…",
+  "Live styles": "Estilos animados",
+  "Live style for {count} groups": "Estilo animado para {count} grupos",
+  "Getting live styles…": "A obter estilos animados…",
   "Couldn't get the live styles. Check the connection and try again.":
       "Não foi possível obter os estilos animados. Verifica a ligação e tenta novamente.",
-  "Seasonal":
-      "Sazonais",
-  "Fun":
-      "Divertidos",
-  "Clear favourites…":
-      "Limpar favoritos…",
-  "Delete watched history…":
-      "Apagar histórico de visualizados…",
+  "Seasonal": "Sazonais",
+  "Fun": "Divertidos",
+  "Clear favourites…": "Limpar favoritos…",
+  "Delete watched history…": "Apagar histórico de visualizados…",
 
   // Your live styles (import your own, 2026-11-27).
-  "Your live styles":
-      "Os teus estilos animados",
+  "Your live styles": "Os teus estilos animados",
   "Moving group backgrounds you make yourself: bring them in by link or from your phone, then pick them in Colour… > Live styles….":
       "Fundos animados para os grupos feitos por ti: adiciona-os por ligação ou a partir do telemóvel e escolhe-os em Cor… > Estilos animados….",
   "Scan this code with your phone camera and paste a link to your style file, or the style itself — it appears here for you to check and import.":
@@ -4580,33 +4114,47 @@ const Map<String, String> kPt = {
       "Cria os teus próprios fundos animados para os grupos e adiciona-os aqui: a ligação de um ficheiro de estilo, ou o próprio estilo.",
   "How to make one, with a starter file: {address}. An AI app connected to VesperTV can also make one for you.":
       "Como criar um, com um ficheiro inicial: {address}. Uma app de IA ligada ao VesperTV também o pode criar por ti.",
-  "Link or style":
-      "Ligação ou estilo",
-  "No styles of your own yet.":
-      "Ainda não tens estilos teus.",
-  "Your styles":
-      "Os teus estilos",
-  "OK on a style removes it.":
-      "OK num estilo remove-o.",
-  "Your own styles…":
-      "Os teus próprios estilos…",
+  "Link or style": "Ligação ou estilo",
+  "No styles of your own yet.": "Ainda não tens estilos teus.",
+  "Your styles": "Os teus estilos",
+  "OK on a style removes it.": "OK num estilo remove-o.",
+  "Your own styles…": "Os teus próprios estilos…",
   // Trakt & Simkl: an account per profile; the phone's Connect window.
   "Connected as {name} ({profiles}) — press OK for options":
       "Ligado como {name} ({profiles}) — prime OK para ver opções",
   "Each profile can have its own account: connect it while that profile is in use.":
       "Cada perfil pode ter a sua própria conta: liga-a enquanto esse perfil estiver em uso.",
-  "Use {name} ({profiles})":
-      "Usar {name} ({profiles})",
-  "Sign in with another account":
-      "Iniciar sessão com outra conta",
-  "Profiles: {profiles}":
-      "Perfis: {profiles}",
-  "Use another account on this profile":
-      "Usar outra conta neste perfil",
+  "Use {name} ({profiles})": "Usar {name} ({profiles})",
+  "Sign in with another account": "Iniciar sessão com outra conta",
+  "Profiles: {profiles}": "Perfis: {profiles}",
+  "Use another account on this profile": "Usar outra conta neste perfil",
   "Every profile that uses it is disconnected: {profiles}.":
       "Todos os perfis que a usam ficam desligados: {profiles}.",
-  "Copied":
-      "Copiado",
-  "Copy code":
-      "Copiar código",
+  "Copied": "Copiado",
+  "Copy code": "Copiar código",
+
+  // Multiview presets (2026-11-28).
+  "Presets": "Predefinições",
+  "Multiview presets": "Predefinições do Multiview",
+  "Save these screens as a preset": "Guardar estes ecrãs como predefinição",
+  "No presets yet. Save the screens on show to bring them back in one step.":
+      "Ainda não há predefinições. Guarde os ecrãs visíveis para os recuperar num só passo.",
+  "Hold a preset to rename, replace or delete it":
+      "Mantenha premida uma predefinição para mudar o nome, substituir ou eliminar",
+  "Replace with these screens": "Substituir por estes ecrãs",
+  "Rename preset": "Mudar o nome da predefinição",
+  "Preset name": "Nome da predefinição",
+  "Saved as a preset: {name}": "Guardado como predefinição: {name}",
+  "Replace which preset?": "Que predefinição substituir?",
+  "You can keep 5 presets. Pick the one these screens replace.":
+      "Pode guardar 5 predefinições. Escolha a que estes ecrãs vão substituir.",
+  "{n} of this preset's channels weren't found":
+      "{n} canais desta predefinição não foram encontrados",
+  "This preset's channels weren't found":
+      "Os canais desta predefinição não foram encontrados",
+  "1 screen": "1 ecrã",
+  "{n} screens": "{n} ecrãs",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Escolher uma fonte · {n} disponíveis",
 };
