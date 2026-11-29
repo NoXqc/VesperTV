@@ -7,6 +7,7 @@ import '../models/channel.dart';
 import '../models/xtream_series.dart';
 import '../utils/adult_groups.dart';
 import '../utils/title_search.dart';
+import 'app_database_open.dart';
 import 'perf_diagnostics.dart';
 
 /// Local database of VOD/series catalog items, keyed by category — the
@@ -93,7 +94,7 @@ class CatalogDatabase {
   }
 
   Future<Database> _open(String path) async {
-    final db = await openDatabase(
+    final db = await openAppDatabase(
       path,
       version: 11,
       // Write-ahead log: a commit appends to one file instead of copying

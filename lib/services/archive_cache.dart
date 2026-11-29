@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../models/archive_models.dart';
+import 'app_database_open.dart';
 
 /// SQLite cache of Archive catalog rows, so the Archive tab's grid draws
 /// at once from disk on startup and refreshes from the network behind it.
@@ -31,7 +32,7 @@ class ArchiveCache {
     return _db!;
   }
 
-  Future<Database> _open(String path) => openDatabase(
+  Future<Database> _open(String path) => openAppDatabase(
         path,
         version: _version,
         onCreate: (db, _) async {

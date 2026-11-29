@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'app_database_open.dart';
 import 'perf_diagnostics.dart';
 
 /// One programme row as stored in [EpgDatabase] — times are epoch
@@ -50,7 +51,7 @@ class EpgDatabase {
     return _db!;
   }
 
-  Future<Database> _open(String path) => openDatabase(
+  Future<Database> _open(String path) => openAppDatabase(
         path,
         version: 3,
         // Write-ahead log, as CatalogDatabase: a commit appends to one file
