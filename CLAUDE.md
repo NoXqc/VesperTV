@@ -569,6 +569,11 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   tabs column / under the preview / the guide's hours, no programme outlines (space kept, focused cell keeps its
   ring). Vesper AI `column_lines` value `none`. 8 languages; remote.html + guide.json; dev-notes/group-colours.md.
   tv_group_colors_test, vesper_settings_tool_test. Not box-tested.
+- **Claude, 2026-11-29 - network folder missing from Save to (`claude/network-folder-picker`, worktree
+  `VesperTV-claude-netpicker`, from main d32d2d4):** AMD (Discord photo): Network folder settings showed his NAS,
+  "Save recordings and downloads to" offered only This device. Settings loaded the places once at open; the
+  `_RecordingVolumes` mixin reloads them when `RecordingService`'s network folder changes. Row in
+  dev-notes/bugs-and-fixes.md. No widget test (the service is a singleton on the real app folder). Not box-tested.
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now
