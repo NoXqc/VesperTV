@@ -74,6 +74,16 @@ class AppPreferences extends ChangeNotifier {
   bool get compactUi => uiSize == 'compact';
   bool get largeUi => uiSize == 'large';
 
+  /// Where the TV home's main tabs sit (per viewer): 'column', 'pill' or
+  /// 'pill_auto' ([AppConstants.keyMainTabs]).
+  late String mainTabs;
+
+  /// The tabs in a pill along the top instead of the left column.
+  bool get topPill => mainTabs == 'pill' || mainTabs == 'pill_auto';
+
+  /// The top pill slides away while the remote is below it.
+  bool get topPillSlides => mainTabs == 'pill_auto';
+
   /// Live list / Timeline guide: the channel the remote stops on plays in
   /// the preview (opt-in, per viewer like the other guide settings).
   late bool guideFocusPreview;
@@ -569,6 +579,7 @@ class AppPreferences extends ChangeNotifier {
     guideTwoLineNames = _storage.getGuideTwoLineNames();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
+    mainTabs = _storage.getMainTabs();
     columnLines = _storage.getColumnLines();
     guideFocusPreview = _storage.getGuideFocusPreview();
     expandedBrowse = _storage.getExpandedBrowse();
@@ -640,6 +651,7 @@ class AppPreferences extends ChangeNotifier {
     guideTwoLineNames = _storage.getGuideTwoLineNames();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
+    mainTabs = _storage.getMainTabs();
     columnLines = _storage.getColumnLines();
     guideFocusPreview = _storage.getGuideFocusPreview();
     // The Tabs switches (and Minimalist, read from storage) are per viewer.
@@ -750,6 +762,12 @@ class AppPreferences extends ChangeNotifier {
   void setUiSize(String value) {
     uiSize = value;
     _storage.setUiSize(value);
+    notifyListeners();
+  }
+
+  void setMainTabs(String value) {
+    mainTabs = value;
+    _storage.setMainTabs(value);
     notifyListeners();
   }
 

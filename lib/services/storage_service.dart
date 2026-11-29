@@ -1427,6 +1427,15 @@ class StorageService {
         setCompactUi(value == 'compact'),
       ]);
 
+  /// See [AppConstants.keyMainTabs].
+  String getMainTabs() {
+    final v = _prefs.getString(_vk(AppConstants.keyMainTabs));
+    return v == 'pill' || v == 'pill_auto' ? v! : 'column';
+  }
+
+  Future<void> setMainTabs(String value) =>
+      _prefs.setString(_vk(AppConstants.keyMainTabs), value);
+
   /// See [AppConstants.keyColumnLines]; '' = the theme's lines.
   String getColumnLines() =>
       _prefs.getString(_vk(AppConstants.keyColumnLines)) ?? '';

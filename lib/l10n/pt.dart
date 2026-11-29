@@ -4232,4 +4232,15 @@ const Map<String, String> kPt = {
       "Mais um passo",
   "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
       "Esta box esconde a página do Android «Sobrepor a outras aplicações». O complemento gratuito «{name}» abre o {app} em vez disso: Definições > Cópia e dispositivos > Botões do comando.",
+  // Settings > Appearance > Look > Main tabs (2026-11-29).
+  "Main tabs":
+      "Separadores principais",
+  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
+      "Onde ficam os separadores principais: a coluna à esquerda ou uma pílula no topo (Definições, Atualizar Conteúdo, o Vesper AI e Sair estão no seu Mais). A pílula pode ficar visível ou recolher-se enquanto navega: Cima trá-la de volta. Só para este perfil.",
+  "Left column":
+      "Coluna à esquerda",
+  "Top pill":
+      "Pílula no topo",
+  "Top pill, slides away":
+      "Pílula no topo, recolhe-se",
 };

@@ -539,6 +539,25 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-29 - Main tabs: Top pill (`claude/top-pill`, worktree `VesperTV-claude-toppill`, from main 17835303):**
+  owner: "an optional Main tab style where our left tab becomes a top pill style (similar to our bottom one on phone)";
+  "Have both as option" (stays / slides away); "Exit and vesper AI inside more". Settings > Appearance > Look > **Main tabs**
+  (`vesper_main_tabs` per viewer: `column` / `pill` / `pill_auto`; `AppPreferences.topPill` / `topPillSlides`). Not on a
+  portrait phone (`_compact`). `widgets/tv_top_pill.dart` (`TvTopPill`: `PhonePillShell` + focusable slots, own Left / Right,
+  Down = `onDown`, scrolls with `ensureVisible` jumps; `TvPillItem`; `TopPillSpec` for Home). TV home: the pill is the top
+  bar (`_pillBar`: pill + clock / Updating spinner `_PillBarStatus`; app name dropped) on **`_col0Scope`** = depth 0 as the
+  tabs column was, so Back walks content -> groups -> pill and every "focus the tabs" path works; no tabs column / divider
+  (`_SlideSteadyWidth` counts none). Up at the top of the groups / list (`_upOrPill`: `focusInDirection(up)` else the pill),
+  from the Timeline search button, or above the first browse row (`_moveBrowseRowFocus`) = the pill (`_focusPill` keeps
+  `_pillReturnDepth`; Down = `_leavePillDown`). Left at depth 1 does nothing. Slides away = `AnimatedAlign` heightFactor 0
+  while depth > 0 (still built so the scope can take focus). More = Vesper AI, Sort groups (TV tab; its top-bar button is
+  off with the pill), Minimize / Windowed (computers), Exit; owner's 1077 photo: **Settings + Update Content moved into More**
+  so every slot fits, the pill a little shorter, the clock + Updating spinner INSIDE the pill's right end
+  (`PillBarStatus`, `TvTopPill.trailing`, also on Home's pill) because beside it the pill looked off centre. **Home stays a page** (video hand-off untouched) with its own
+  pill (`HomeScreen.topPill`: Up from the profiles, or the first row without them, = the pill; its slots leave Home first
+  via `_leaveHomeThen` = Home's own Back, then act). `_openMediaHub` split out of the column row. 5 strings x 8 languages
+  (l10n files NOT run through dart format: main's aren't format-clean). remote.html "Tabs in a pill along the top" +
+  guide.json. Tests: top_pill_test (4), home_top_pill_test. Not box-tested.
 - **Claude, 2026-11-28 - Multiview presets (`claude/mv-presets`, worktree `VesperTV-claude-mvpresets`, from main
   d32d2d4):** owner (Apple TV 1069 test): "we should add *save preset* for multiview on all platform-up to 5 presets".
   Header **Presets** on Android `MultiviewScreen` and `DesktopMultiviewScreen` (computers / iPhone / Apple TV), one menu

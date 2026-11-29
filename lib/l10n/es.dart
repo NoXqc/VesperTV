@@ -4219,4 +4219,15 @@ const Map<String, String> kEs = {
       "Un paso más",
   "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
       "Este equipo oculta la página de Android «Mostrar sobre otras aplicaciones». El complemento gratuito «{name}» abre {app} en su lugar: Ajustes > Copia y dispositivos > Botones del mando.",
+  // Settings > Appearance > Look > Main tabs (2026-11-29).
+  "Main tabs":
+      "Pestañas principales",
+  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
+      "Dónde están las pestañas principales: la columna de la izquierda o una píldora arriba (Ajustes, Act. contenido, Vesper AI y Salir están en su Más). La píldora puede quedarse visible o esconderse mientras navegas: Arriba la trae de vuelta. Solo para este perfil.",
+  "Left column":
+      "Columna izquierda",
+  "Top pill":
+      "Píldora arriba",
+  "Top pill, slides away":
+      "Píldora arriba, se esconde",
 };

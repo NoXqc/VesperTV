@@ -4125,4 +4125,15 @@ const Map<String, String> kDe = {
       "Noch ein Schritt",
   "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
       "Diese Box versteckt die Android-Seite „Über anderen Apps einblenden“. Das kostenlose Add-on „{name}“ öffnet {app} stattdessen: Einstellungen > Sicherung & Geräte > Fernbedienungstasten.",
+  // Settings > Appearance > Look > Main tabs (2026-11-29).
+  "Main tabs":
+      "Hauptreiter",
+  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
+      "Wo die Hauptreiter sitzen: die Spalte links oder eine Pille oben (Einstellungen, Inhalte aktualisieren, Vesper AI und Beenden sind in ihrem Mehr). Die Pille kann sichtbar bleiben oder beim Stöbern wegfahren: Hoch holt sie zurück. Nur für dieses Profil.",
+  "Left column":
+      "Spalte links",
+  "Top pill":
+      "Pille oben",
+  "Top pill, slides away":
+      "Pille oben, fährt weg",
 };

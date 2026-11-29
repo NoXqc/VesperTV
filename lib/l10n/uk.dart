@@ -4052,4 +4052,15 @@ const Map<String, String> kUk = {
       "Ще один крок",
   "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
       "Цей пристрій приховує сторінку Android «Показ поверх інших додатків». Безкоштовний додаток «{name}» відкриває {app} замість цього: Налаштування > Резервні копії та пристрої > Кнопки пульта.",
+  // Settings > Appearance > Look > Main tabs (2026-11-29).
+  "Main tabs":
+      "Головні вкладки",
+  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
+      "Де розташовані головні вкладки: колонка ліворуч або пігулка вгорі (Налаштування, Оновити вміст, Vesper AI і Вихід у її «Більше»). Пігулка може лишатися видимою або ховатися, поки ви переглядаєте: «Вгору» повертає її. Лише для цього профілю.",
+  "Left column":
+      "Колонка ліворуч",
+  "Top pill":
+      "Пігулка вгорі",
+  "Top pill, slides away":
+      "Пігулка вгорі, ховається",
 };

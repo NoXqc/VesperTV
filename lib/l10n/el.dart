@@ -4194,4 +4194,15 @@ const Map<String, String> kEl = {
       "Ένα βήμα ακόμα",
   "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
       "Αυτό το κουτί κρύβει τη σελίδα του Android «Εμφάνιση πάνω από άλλες εφαρμογές». Το δωρεάν πρόσθετο «{name}» ανοίγει το {app} αντί γι' αυτό: Ρυθμίσεις > Αντίγραφα και συσκευές > Κουμπιά τηλεχειριστηρίου.",
+  // Settings > Appearance > Look > Main tabs (2026-11-29).
+  "Main tabs":
+      "Κύριες καρτέλες",
+  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
+      "Πού βρίσκονται οι κύριες καρτέλες: η στήλη αριστερά ή μια μπάρα επάνω (οι Ρυθμίσεις, η Ενημέρωση περιεχομένου, το Vesper AI και η Έξοδος είναι στο Περισσότερα της). Η μπάρα μπορεί να μένει ορατή ή να κρύβεται όσο περιηγείστε: το Πάνω την επαναφέρει. Μόνο για αυτό το προφίλ.",
+  "Left column":
+      "Στήλη αριστερά",
+  "Top pill":
+      "Μπάρα επάνω",
+  "Top pill, slides away":
+      "Μπάρα επάνω, κρύβεται",
 };
