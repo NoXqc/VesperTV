@@ -1416,6 +1416,14 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "387d1bcc176db023",
+    "category": "Settings",
+    "title": "Open VesperTV when the box turns on",
+    "answer": "When the box starts: VesperTV opens after a restart or a power cut. Android asks for one permission first, Display over other apps, and the button there takes you to it. When the box starts or wakes up: also after sleep, through the free VesperTV remote buttons add-on (install it from the same message, then turn it on in Android's Accessibility settings; it also does the restart part without that permission). VesperTV opens as usual, so set Open on to TV and Resume last channel to land on live TV. If a remote button opened another app as the box woke up (Netflix, YouTube), that app stays.",
+    "controls": "Settings > Profiles & startup > Startup > Open by itself ANDROID TV",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "84dcb061f3168727",
     "category": "Sync",
     "title": "Set up sync without an account",

@@ -4196,4 +4196,48 @@ const Map<String, String> kPl = {
       "Skopiowano",
   "Copy code":
       "Kopiuj kod",
+
+  // Open by itself (Settings > Startup, 2026-11-27).
+  "Open by itself":
+      "Automatyczne otwieranie",
+  "Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.":
+      "Otwiera {app} po uruchomieniu dekodera albo także po wybudzeniu go z uśpienia. Otwiera się jak zwykle: Otwieraj na i Wznów ostatni kanał decydują, gdzie.",
+  "When the box starts":
+      "Po uruchomieniu dekodera",
+  "After a restart or a power cut.":
+      "Po ponownym uruchomieniu lub zaniku prądu.",
+  "When the box starts or wakes up":
+      "Po uruchomieniu lub wybudzeniu dekodera",
+  "Waking up needs the free remote buttons add-on.":
+      "Wybudzanie wymaga darmowego dodatku przycisków pilota.",
+  "Done: {app} opens by itself when the box starts or wakes up.":
+      "Gotowe: {app} otwiera się samo po uruchomieniu lub wybudzeniu dekodera.",
+  "Done: {app} opens by itself when the box starts.":
+      "Gotowe: {app} otwiera się samo po uruchomieniu dekodera.",
+  "Waking up needs the add-on":
+      "Wybudzanie wymaga dodatku",
+  "Android doesn't tell a sleeping app that the box woke up. The free \"{name}\" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android's Accessibility settings.":
+      "Android nie mówi uśpionej aplikacji, że dekoder się wybudził. Darmowy dodatek „{name}” to potrafi: otwiera {app}, gdy dekoder się wybudza lub uruchamia. Zainstaluj go, a potem włącz w ustawieniach ułatwień dostępu Androida.",
+  "Install the add-on":
+      "Zainstaluj dodatek",
+  "Update the add-on":
+      "Zaktualizuj dodatek",
+  "This needs the newest \"{name}\" add-on: it opens {app} when the box wakes up or starts.":
+      "Potrzebna jest najnowsza wersja dodatku „{name}”: otwiera {app}, gdy dekoder się wybudza lub uruchamia.",
+  "Turn on the add-on":
+      "Włącz dodatek",
+  "Turn on \"{name}\" in Android's Accessibility settings. If Android says it is a restricted setting, allow restricted settings in its App info first. Remote buttons has both.":
+      "Włącz „{name}” w ustawieniach ułatwień dostępu Androida. Jeśli Android mówi, że to ustawienie z ograniczeniami, najpierw zezwól na ustawienia z ograniczeniami w informacjach o aplikacji. Przyciski pilota mają oba.",
+  "Open Remote buttons":
+      "Otwórz Przyciski pilota",
+  "Allow Display over other apps":
+      "Zezwól na wyświetlanie nad innymi aplikacjami",
+  "To open by itself after a restart, Android needs {app} allowed to display over other apps: turn it on for {app} on the next screen. The free remote buttons add-on can open it instead.":
+      "Aby otwierać się samo po ponownym uruchomieniu, {app} musi mieć zgodę na wyświetlanie nad innymi aplikacjami: włącz to dla {app} na następnym ekranie. Darmowy dodatek przycisków pilota może je otworzyć zamiast tego.",
+  "Open the setting":
+      "Otwórz ustawienie",
+  "One more step":
+      "Jeszcze jeden krok",
+  "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
+      "Ten dekoder ukrywa stronę Androida „Wyświetlanie nad innymi aplikacjami”. Darmowy dodatek „{name}” otwiera {app} zamiast tego: Ustawienia > Kopia zapasowa i urządzenia > Przyciski pilota.",
 };

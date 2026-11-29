@@ -4505,4 +4505,48 @@ const Map<String, String> kDe = {
       "Kopiert",
   "Copy code":
       "Code kopieren",
+
+  // Open by itself (Settings > Startup, 2026-11-27).
+  "Open by itself":
+      "Von selbst öffnen",
+  "Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.":
+      "Öffnet {app}, wenn die Box startet, oder auch, wenn sie aus dem Standby aufwacht. Es öffnet wie gewohnt: Öffnen mit und Letzten Sender fortsetzen bestimmen, wo.",
+  "When the box starts":
+      "Wenn die Box startet",
+  "After a restart or a power cut.":
+      "Nach einem Neustart oder Stromausfall.",
+  "When the box starts or wakes up":
+      "Wenn die Box startet oder aufwacht",
+  "Waking up needs the free remote buttons add-on.":
+      "Für das Aufwachen braucht es das kostenlose Fernbedienungstasten-Add-on.",
+  "Done: {app} opens by itself when the box starts or wakes up.":
+      "Fertig: {app} öffnet sich von selbst, wenn die Box startet oder aufwacht.",
+  "Done: {app} opens by itself when the box starts.":
+      "Fertig: {app} öffnet sich von selbst, wenn die Box startet.",
+  "Waking up needs the add-on":
+      "Das Aufwachen braucht das Add-on",
+  "Android doesn't tell a sleeping app that the box woke up. The free \"{name}\" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android's Accessibility settings.":
+      "Android sagt einer schlafenden App nicht, dass die Box aufgewacht ist. Das kostenlose Add-on „{name}“ kann es: Es öffnet {app}, wenn die Box aufwacht oder startet. Installiere es und schalte es dann in den Bedienungshilfen von Android ein.",
+  "Install the add-on":
+      "Add-on installieren",
+  "Update the add-on":
+      "Add-on aktualisieren",
+  "This needs the newest \"{name}\" add-on: it opens {app} when the box wakes up or starts.":
+      "Dafür braucht es die neueste Version des Add-ons „{name}“: Es öffnet {app}, wenn die Box aufwacht oder startet.",
+  "Turn on the add-on":
+      "Add-on einschalten",
+  "Turn on \"{name}\" in Android's Accessibility settings. If Android says it is a restricted setting, allow restricted settings in its App info first. Remote buttons has both.":
+      "Schalte „{name}“ in den Bedienungshilfen von Android ein. Wenn Android von einer eingeschränkten Einstellung spricht, erlaube zuerst eingeschränkte Einstellungen in der App-Info. Fernbedienungstasten hat beides.",
+  "Open Remote buttons":
+      "Fernbedienungstasten öffnen",
+  "Allow Display over other apps":
+      "Über anderen Apps einblenden erlauben",
+  "To open by itself after a restart, Android needs {app} allowed to display over other apps: turn it on for {app} on the next screen. The free remote buttons add-on can open it instead.":
+      "Um sich nach einem Neustart von selbst zu öffnen, muss {app} über anderen Apps eingeblendet werden dürfen: Schalte es auf dem nächsten Bildschirm für {app} ein. Das kostenlose Fernbedienungstasten-Add-on kann es stattdessen öffnen.",
+  "Open the setting":
+      "Einstellung öffnen",
+  "One more step":
+      "Noch ein Schritt",
+  "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
+      "Diese Box versteckt die Android-Seite „Über anderen Apps einblenden“. Das kostenlose Add-on „{name}“ öffnet {app} stattdessen: Einstellungen > Sicherung & Geräte > Fernbedienungstasten.",
 };

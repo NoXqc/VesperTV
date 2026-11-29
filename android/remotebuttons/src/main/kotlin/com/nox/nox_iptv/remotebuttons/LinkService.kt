@@ -35,6 +35,11 @@ class LinkService : Service() {
                 Link.onScreen = m.arg1 == 1
                 Link.learning = m.arg2 == 1
                 Link.taken = m.data?.getIntArray("taken")?.toSet() ?: emptySet()
+                // Open by itself (VesperTV 1.0.74+): kept here, it outlives VesperTV.
+                val mode = m.data?.getString("autoStart")
+                if (mode != null && AutoStartStore.set(this, mode)) {
+                    Link.autoStart?.applyScope()
+                }
             }
         }
         true
@@ -69,6 +74,10 @@ object Link {
     /** The accessibility service is running (enabled and allowed). */
     @Volatile
     var connected = false
+
+    /** The running service's Open by itself part (null while it isn't running). */
+    @Volatile
+    var autoStart: AutoStartWatch? = null
 
     fun send(message: Message): Boolean {
         val to = client ?: return false

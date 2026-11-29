@@ -539,6 +539,13 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-27 - Open by itself: VesperTV after a restart or waking up (`claude/auto-start`, worktree
+  `VesperTV-claude-autostart`, from main d32d2d4):** Discord request + owner "Build it". Settings > Profiles & startup >
+  Startup > **Open by itself** (TV boxes): Off / When the box starts / ...or wakes up (`vesper_auto_start`, device-only).
+  Restart: `BootReceiver` -> `AutoStart.kt` (needs Display over other apps; 1 px overlay for Android 15). Wake: the remote
+  buttons add-on **version 2** (`AutoStartWatch.kt`: SCREEN_ON, never over another app; also after a restart), told the
+  choice over the link. Settings explains what's missing (`AutoStart.need`). Details: dev-notes/remote-buttons.md "Open by
+  itself". Tests: test/auto_start_test.dart, AutoStartPolicyTest (app 3 + add-on 6).
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now

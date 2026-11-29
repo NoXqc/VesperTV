@@ -5,8 +5,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import '../utils/constants.dart';
+import 'app_update_service.dart';
 import 'storage_service.dart';
 
 /// What a remote button can do (Settings > Backup & devices > Remote
@@ -582,8 +584,12 @@ class RemoteKeys {
 
   static const _channel = MethodChannel('vespertv/remote_keys');
 
+  /// Tests stand in for Android (the add-on's state, Open by itself).
+  @visibleForTesting
+  static bool? debugSupported;
+
   static Future<T?> _call<T>(String method, [Object? arguments]) async {
-    if (!Platform.isAndroid) return null;
+    if (!(debugSupported ?? Platform.isAndroid)) return null;
     try {
       return await _channel.invokeMethod<T>(method, arguments);
     } catch (_) {
@@ -626,8 +632,9 @@ class RemoteKeys {
 
   /// Null off Android. installed = the add-on is on this device; enabled =
   /// switched on in Android's settings; connected = running (on but not
-  /// running: Android blocked it).
-  static Future<({bool installed, bool enabled, bool connected})?>
+  /// running: Android blocked it); version = its versionCode (2+ opens
+  /// VesperTV by itself, `AutoStart`), 0 when unknown.
+  static Future<({bool installed, bool enabled, bool connected, int version})?>
       status() async {
     final map = await _call<Map<Object?, Object?>>('status');
     if (map == null) return null;
@@ -635,7 +642,33 @@ class RemoteKeys {
       installed: map['installed'] == true,
       enabled: map['enabled'] == true,
       connected: map['connected'] == true,
+      version: (map['version'] as num?)?.toInt() ?? 0,
     );
+  }
+
+  /// Downloads the add-on and hands it to Android's installer, like Check for
+  /// Updates does with VesperTV itself (Settings > Remote buttons, and Open by
+  /// itself, which needs version 2). [AddonInstall.needsPermission]: Android
+  /// must allow VesperTV to install apps first (this opens that page).
+  static Future<AddonInstall> installAddon() async {
+    final updates = AppUpdateService();
+    if (!await updates.canRequestInstalls()) {
+      await updates.requestInstallPermission();
+      return AddonInstall.needsPermission;
+    }
+    try {
+      final head = await http
+          .head(Uri.parse(addonUrl))
+          .timeout(const Duration(seconds: 15));
+      final size = int.tryParse(head.headers['content-length'] ?? '') ?? 0;
+      if (head.statusCode != 200 || size <= 0) return AddonInstall.failed;
+      final file =
+          await updates.downloadUpdate(addonUrl, expectedSizeBytes: size);
+      await updates.installApk(file.path);
+      return AddonInstall.started;
+    } catch (_) {
+      return AddonInstall.failed;
+    }
   }
 
   static Future<bool> openSettings() async =>
@@ -644,6 +677,9 @@ class RemoteKeys {
   static Future<bool> openAppInfo() async =>
       await _call<bool>('openAppInfo') ?? false;
 }
+
+/// [RemoteKeys.installAddon]'s outcome.
+enum AddonInstall { needsPermission, started, failed }
 
 class _Held {
   _Held(this.binding);

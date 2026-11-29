@@ -132,6 +132,8 @@ class BootReceiver : BroadcastReceiver() {
         SportsNotifications.arm(context)
         EpisodeAlertsWork.enqueue(context)
         RecorderScheduler.arm(context)
+        // Settings > Startup > Open by itself (finishes the broadcast when done).
+        AutoStart.onBoot(context, goAsync())
     }
 }
 

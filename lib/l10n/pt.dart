@@ -4609,4 +4609,48 @@ const Map<String, String> kPt = {
       "Copiado",
   "Copy code":
       "Copiar código",
+
+  // Open by itself (Settings > Startup, 2026-11-27).
+  "Open by itself":
+      "Abrir automaticamente",
+  "Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.":
+      "Abre o {app} quando a box arranca, ou também quando sai do modo de suspensão. Abre como sempre: Abrir em e Retomar o último canal decidem onde.",
+  "When the box starts":
+      "Quando a box arranca",
+  "After a restart or a power cut.":
+      "Depois de um reinício ou de uma falha de energia.",
+  "When the box starts or wakes up":
+      "Quando a box arranca ou acorda",
+  "Waking up needs the free remote buttons add-on.":
+      "Acordar precisa do complemento gratuito dos botões do comando.",
+  "Done: {app} opens by itself when the box starts or wakes up.":
+      "Feito: o {app} abre sozinho quando a box arranca ou acorda.",
+  "Done: {app} opens by itself when the box starts.":
+      "Feito: o {app} abre sozinho quando a box arranca.",
+  "Waking up needs the add-on":
+      "Acordar precisa do complemento",
+  "Android doesn't tell a sleeping app that the box woke up. The free \"{name}\" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android's Accessibility settings.":
+      "O Android não avisa uma aplicação adormecida de que a box acordou. O complemento gratuito «{name}» consegue: abre o {app} quando a box acorda ou arranca. Instala-o e depois ativa-o nas definições de Acessibilidade do Android.",
+  "Install the add-on":
+      "Instalar o complemento",
+  "Update the add-on":
+      "Atualizar o complemento",
+  "This needs the newest \"{name}\" add-on: it opens {app} when the box wakes up or starts.":
+      "É preciso a versão mais recente do complemento «{name}»: abre o {app} quando a box acorda ou arranca.",
+  "Turn on the add-on":
+      "Ativar o complemento",
+  "Turn on \"{name}\" in Android's Accessibility settings. If Android says it is a restricted setting, allow restricted settings in its App info first. Remote buttons has both.":
+      "Ativa «{name}» nas definições de Acessibilidade do Android. Se o Android disser que é uma definição restrita, permite primeiro as definições restritas na Informação da aplicação. Botões do comando tem as duas coisas.",
+  "Open Remote buttons":
+      "Abrir Botões do comando",
+  "Allow Display over other apps":
+      "Permitir sobrepor a outras aplicações",
+  "To open by itself after a restart, Android needs {app} allowed to display over other apps: turn it on for {app} on the next screen. The free remote buttons add-on can open it instead.":
+      "Para abrir sozinho depois de um reinício, o Android precisa que o {app} possa sobrepor-se a outras aplicações: ativa isso para o {app} no ecrã seguinte. O complemento gratuito dos botões do comando pode abri-lo em vez disso.",
+  "Open the setting":
+      "Abrir a definição",
+  "One more step":
+      "Mais um passo",
+  "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
+      "Esta box esconde a página do Android «Sobrepor a outras aplicações». O complemento gratuito «{name}» abre o {app} em vez disso: Definições > Cópia e dispositivos > Botões do comando.",
 };

@@ -10,6 +10,7 @@ import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
 import '../utils/video_fit.dart';
 import 'audio_delay.dart';
+import 'auto_start.dart';
 import 'content_updates.dart';
 import 'desktop_audio.dart';
 import 'apple_tv_display.dart';
@@ -494,6 +495,15 @@ class AppPreferences extends ChangeNotifier {
     await _storage.setContentUpdates(value);
     notifyListeners();
     await ContentUpdates.schedule(_storage);
+  }
+
+  /// Settings > Startup > Open by itself (Android TV boxes): see [AutoStart].
+  String get autoStart => _storage.getAutoStart();
+
+  Future<void> setAutoStart(String value) async {
+    await _storage.setAutoStart(value);
+    notifyListeners();
+    await AutoStart.changed();
   }
 
   /// Read once after the splash; changing it applies on the next launch.
