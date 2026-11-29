@@ -371,7 +371,7 @@
     "id": "7dd60da1eb923f65",
     "category": "Full screen",
     "title": "Data pool",
-    "answer": "Stream info in the options row opens the stream details card for 10 seconds: resolution, frame rate, codecs, measured bitrate, buffer and playback state. It's on by default; turn it off in Settings › Advanced › Data pool display to remove the tile.",
+    "answer": "Stream info in the options row opens the stream details card for 10 seconds: resolution, frame rate, codecs, measured bitrate, buffer and playback state. On a phone or tablet, tap the picture, then the chart button (Stream info) in the player bar. It's on by default; turn it off in Settings › Advanced › Data pool display to remove the tile.",
     "controls": "Options row: Stream info ANDROID",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },

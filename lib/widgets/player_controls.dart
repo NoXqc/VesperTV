@@ -520,6 +520,7 @@ class PlayerControls extends StatelessWidget {
     this.showMore = false,
     this.onToggleMore,
     this.onOpenMultiview,
+    this.onStreamInfo,
     this.playFocusNode,
     this.showActions = true,
     this.optionsRow = false,
@@ -655,6 +656,11 @@ class PlayerControls extends StatelessWidget {
   /// file stays navigation-agnostic — [PlayerScreen] owns the actual
   /// `Navigator.push`.
   final VoidCallback? onOpenMultiview;
+
+  /// [touchLayout]: the Data pool card (Settings > Advanced > Info and tips >
+  /// Data pool display). A remote opens it from the options row's Stream
+  /// info; a phone had no way to (owner, 2026-11-29). Null hides it.
+  final VoidCallback? onStreamInfo;
 
   /// Play/Pause's node, so the caller can land the remote's focus on it
   /// when the bar opens (PlayerScreen._focusBottomBar).
@@ -1347,6 +1353,15 @@ class PlayerControls extends StatelessWidget {
                   ),
                 if (onToggleMore != null && showActions)
                   ..._actionButtons(context, playback),
+                if (onStreamInfo != null)
+                  LabeledIconButton(
+                    icon: Icons.analytics_outlined,
+                    label: tr('Stream info'),
+                    onPressed: () {
+                      onActivity?.call();
+                      onStreamInfo!();
+                    },
+                  ),
               ],
             ),
           );

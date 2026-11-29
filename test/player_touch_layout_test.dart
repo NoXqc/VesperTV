@@ -98,6 +98,35 @@ void main() {
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
   });
 
+  // Owner, 2026-11-29 (phone, landscape): Data pool on, no way to open it -
+  // a remote reaches it from the options row's Stream info, a phone had none.
+  testWidgets('touch bar: Stream info opens the Data pool card',
+      (tester) async {
+    var opened = 0;
+    await pump(
+        tester,
+        const Size(915, 412),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: PlayerControls(
+            insetForSystemBars: true,
+            touchLayout: true,
+            controller: _Controller(),
+            title: 'Transporter 3',
+            channelId: 'c',
+            isLive: false,
+            onStreamInfo: () => opened++,
+          ),
+        ));
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byIcon(Icons.analytics_outlined));
+    expect(opened, 1);
+
+    // Data pool display off: PlayerScreen passes nothing, no button.
+    await pump(tester, const Size(915, 412), bar());
+    expect(find.byIcon(Icons.analytics_outlined), findsNothing);
+  });
+
   testWidgets('TV keeps the one-row bar with the title and transport',
       (tester) async {
     await pump(
