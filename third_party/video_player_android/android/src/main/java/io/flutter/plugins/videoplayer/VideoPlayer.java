@@ -595,7 +595,7 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
    * on, else why not. Main player, live, progressive only (Dart asks for live channels).
    */
   @Nullable
-  String setTimeshift(boolean on, int minutes) {
+  String setTimeshift(boolean on, int minutes, boolean tile) {
     StreamStats stats = streamStats;
     Timeshift t = stats == null ? null : stats.timeshift;
     if (t == null) return "not a single stream (HLS)";
@@ -603,7 +603,9 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
       t.switchOff();
       return "switched off";
     }
-    if (!reconnectLiveStreams()) return "not the main player";
+    // [tile]: the Multiview screen that is full screen (Dart arms one at a time). The copy
+    // takes the open connection over and reopens it itself, like on the main player.
+    if (!tile && !reconnectLiveStreams()) return "not the main player";
     if (stats.onDemand || stats.finite) return "not live";
     return t.arm(minutes);
   }

@@ -555,6 +555,14 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   Remove. Relay: `GET /api/sync/<id>/devices`, `DELETE /api/sync/<id>/devices/<slot>`, meta `lbl` + `gone`. Details:
   dev-notes/cloud-sync.md "Devices on this sync". 9 strings x 8 languages; remote.html + guide.json. Tests:
   test_sync.py (+4), test/sync_devices_test.dart (5), sync_screen_test.
+- **Claude, 2026-11-29 - Multiview: Stream sources per screen (`claude/mv-sources`, worktree `VesperTV-claude-mvsources`,
+  from main 17835303):** AMD (Discord photo of the player's Stream sources): "a menu like this but in multiview ... select a
+  lower quality stream to allow for more multiview streams". A screen's OK menu > **Stream sources** (live) on Android
+  `MultiviewScreen._openSources` and `DesktopMultiviewScreen._openSources`: `liveSourceRows` + `showLiveSourceDrawer` +
+  `playPickedLiveSource` (Tuliprox / Dispatcharr paths as in the player; Dispatcharr's in-channel switch = that screen
+  reloads after `reconnectDelay`). The pick keeps the channel (copyWith url / headers); Android adds it to `_lighterTried` so
+  the automatic 720p copy never overrides it. No new strings. remote.html + guide.json. No widget test (tiles need a real
+  player). Not box-tested. Same branch (owner, Fire Stick 1073): Back in the drawer closed Multiview (the release of Back) -> `HeldKeySwallow.restOfPress` in live_source_drawer.dart; and **full screen: Down = the screen's bar** (OK there opens the screen's menu): Pause/Play, skip back/ahead by `SkipStep` (recordings / movies seek; a live screen arms Live pause & rewind when it goes full screen: `LiveTimeshift.arm(c, tile: true)` -> native `setTimeshift(..., tile)` lets a texture player keep the copy, one screen at a time, `LiveTimeshift.switchOff` on leaving full screen = back to live; LIVE button + behind label), Audio track / Subtitles when the stream has them (`SubtitleOverlay` on the full tile), Stream sources (live), Reload, Exit full screen; Up / Back close it, 6 s idle hides it, Play/Pause key works in full screen (`_showBar`, `_buildFullscreenBar`, `_BarButton`). test/multiview_fullscreen_bar_test.dart, live_source_drawer_back_release_test.dart. Computers / Apple TV Multiview (`DesktopMultiviewScreen`) not done yet.
 - **Claude, 2026-11-28 - Multiview presets (`claude/mv-presets`, worktree `VesperTV-claude-mvpresets`, from main
   d32d2d4):** owner (Apple TV 1069 test): "we should add *save preset* for multiview on all platform-up to 5 presets".
   Header **Presets** on Android `MultiviewScreen` and `DesktopMultiviewScreen` (computers / iPhone / Apple TV), one menu
