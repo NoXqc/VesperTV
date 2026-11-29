@@ -41,7 +41,8 @@ class SettingsMenuScreen extends StatefulWidget {
   State<SettingsMenuScreen> createState() => _SettingsMenuScreenState();
 }
 
-class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
+class _SettingsMenuScreenState extends State<SettingsMenuScreen>
+    with _RecordingVolumes {
   final _railScope = FocusScopeNode(debugLabel: 'settings-rail');
   final _paneScope = FocusScopeNode(debugLabel: 'settings-pane');
   final List<FocusNode> _railNodes = [];
@@ -54,7 +55,6 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
   int _selected = 1;
   bool _inPane = false;
   String? _nativeStatus;
-  List<RecordingVolume> _volumes = const [];
 
   @override
   void initState() {
@@ -66,9 +66,6 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
         if (mounted) setState(() => _nativeStatus = s);
       }, onError: (_) {});
     }
-    loadRecordingVolumes().then((v) {
-      if (mounted) setState(() => _volumes = v);
-    });
   }
 
   /// The category the remote stopped on: its page is built after a short
@@ -422,6 +419,58 @@ Future<List<RecordingVolume>> loadRecordingVolumes() async {
   }
 }
 
+/// The Settings screens' copy of [loadRecordingVolumes], loaded again when
+/// the network folder is set up, changed or removed while Settings stays
+/// open (AMD, 2026-11-29: a folder just set up was missing from "Save
+/// recordings and downloads to", which offered and ticked This device even
+/// after Save and use it, until Settings was opened again).
+mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
+  List<RecordingVolume> _volumes = const [];
+  bool _volumesLoading = false;
+
+  /// The network folder the list was loaded with (null = none).
+  String? _volumesNetwork;
+
+  static String? get _networkNow => RecordingService.downloadsSupported
+      ? RecordingService.instance.settings.network?.base
+      : null;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVolumes();
+    if (RecordingService.downloadsSupported) {
+      RecordingService.instance.addListener(_onRecordingSettings);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (RecordingService.downloadsSupported) {
+      RecordingService.instance.removeListener(_onRecordingSettings);
+    }
+    super.dispose();
+  }
+
+  void _loadVolumes() {
+    if (_volumesLoading) return;
+    _volumesLoading = true;
+    loadRecordingVolumes().then((v) {
+      _volumesLoading = false;
+      _volumesNetwork = _networkNow;
+      if (mounted) setState(() => _volumes = v);
+    });
+  }
+
+  /// The service notifies on every change (downloads too): reload only when
+  /// the network folder isn't the one the list has.
+  void _onRecordingSettings() {
+    if (mounted && !_volumesLoading && _networkNow != _volumesNetwork) {
+      _loadVolumes();
+    }
+  }
+}
+
 /// Every row matching [query] (title, description, help, choices, its
 /// category and section; accents and case ignored), each a working row:
 /// a switch flips right in the results.
@@ -521,18 +570,15 @@ class SettingsSearchScreen extends StatefulWidget {
   State<SettingsSearchScreen> createState() => _SettingsSearchScreenState();
 }
 
-class _SettingsSearchScreenState extends State<SettingsSearchScreen> {
+class _SettingsSearchScreenState extends State<SettingsSearchScreen>
+    with _RecordingVolumes {
   final _query = TextEditingController();
   final _focus = FocusNode(debugLabel: 'settings-search-phone');
-  List<RecordingVolume> _volumes = const [];
 
   @override
   void initState() {
     super.initState();
     _query.addListener(_refresh);
-    loadRecordingVolumes().then((v) {
-      if (mounted) setState(() => _volumes = v);
-    });
   }
 
   @override
@@ -864,17 +910,8 @@ class SettingsCategoryScreen extends StatefulWidget {
   State<SettingsCategoryScreen> createState() => _SettingsCategoryScreenState();
 }
 
-class _SettingsCategoryScreenState extends State<SettingsCategoryScreen> {
-  List<RecordingVolume> _volumes = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    loadRecordingVolumes().then((v) {
-      if (mounted) setState(() => _volumes = v);
-    });
-  }
-
+class _SettingsCategoryScreenState extends State<SettingsCategoryScreen>
+    with _RecordingVolumes {
   void _refresh() {
     if (mounted) setState(() {});
   }

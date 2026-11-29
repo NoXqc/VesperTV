@@ -539,6 +539,11 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-29 - network folder missing from Save to (`claude/network-folder-picker`, worktree
+  `VesperTV-claude-netpicker`, from main d32d2d4):** AMD (Discord photo): Network folder settings showed his NAS,
+  "Save recordings and downloads to" offered only This device. Settings loaded the places once at open; the
+  `_RecordingVolumes` mixin reloads them when `RecordingService`'s network folder changes. Row in
+  dev-notes/bugs-and-fixes.md. No widget test (the service is a singleton on the real app folder). Not box-tested.
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now
