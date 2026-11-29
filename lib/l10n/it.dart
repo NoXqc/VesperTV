@@ -4609,4 +4609,7 @@ const Map<String, String> kIt = {
       "Copiato",
   "Copy code":
       "Copia codice",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Scegli una fonte · {n} disponibili",
 };

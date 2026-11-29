@@ -4074,4 +4074,7 @@ const Map<String, String> kUk = {
       "Скопійовано",
   "Copy code":
       "Копіювати код",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Виберіть джерело · доступно: {n}",
 };

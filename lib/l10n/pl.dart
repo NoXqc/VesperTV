@@ -4196,4 +4196,7 @@ const Map<String, String> kPl = {
       "Skopiowano",
   "Copy code":
       "Kopiuj kod",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Wybierz źródło · dostępne: {n}",
 };

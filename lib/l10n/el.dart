@@ -4564,4 +4564,7 @@ const Map<String, String> kEl = {
       "Αντιγράφηκε",
   "Copy code":
       "Αντιγραφή κωδικού",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Επιλέξτε πηγή · {n} διαθέσιμες",
 };

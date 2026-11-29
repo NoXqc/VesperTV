@@ -4609,4 +4609,7 @@ const Map<String, String> kPt = {
       "Copiado",
   "Copy code":
       "Copiar código",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Escolher uma fonte · {n} disponíveis",
 };

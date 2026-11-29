@@ -4505,4 +4505,7 @@ const Map<String, String> kDe = {
       "Kopiert",
   "Copy code":
       "Code kopieren",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Quelle wählen · {n} verfügbar",
 };

@@ -4602,4 +4602,7 @@ const Map<String, String> kEs = {
       "Copiado",
   "Copy code":
       "Copiar código",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Elegir una fuente · {n} disponibles",
 };

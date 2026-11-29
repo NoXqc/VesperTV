@@ -4615,4 +4615,7 @@ const Map<String, String> kFr = {
       "Copié",
   "Copy code":
       "Copier le code",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Choisir une source · {n} disponibles",
 };
