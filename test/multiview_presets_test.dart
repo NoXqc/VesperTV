@@ -139,7 +139,7 @@ void main() {
           'xtreamPassword': 'fixture-only',
         };
     final preset =
-        MultiviewPreset(id: 'x', name: 'Games', main: false, screens: [
+        const MultiviewPreset(id: 'x', name: 'Games', main: false, screens: [
       MultiviewPresetScreen(id: 'local::live_1', name: 'ESPN 4K'),
     ]);
     final local = {
