@@ -7,6 +7,7 @@ import '../models/channel.dart';
 import '../models/xtream_series.dart';
 import '../utils/adult_groups.dart';
 import '../utils/title_search.dart';
+import 'app_database_open.dart';
 import 'perf_diagnostics.dart';
 
 /// Local database of VOD/series catalog items, keyed by category — the
@@ -93,7 +94,7 @@ class CatalogDatabase {
   }
 
   Future<Database> _open(String path) async {
-    final db = await openDatabase(
+    final db = await openAppDatabase(
       path,
       version: 11,
       // Write-ahead log: a commit appends to one file instead of copying
@@ -388,7 +389,74 @@ class CatalogDatabase {
         debugPrint('CatalogDatabase: $table index cleanup skipped: $e');
       }
     }
+    _sigsReady = await _createSigTable(db);
     return db;
+  }
+
+  /// What each Xtream category's last saved download was made from
+  /// (`category_sigs`, `PlaylistSession._rowsSig`): Update Content doesn't
+  /// rewrite a category that came back the same. Optional: without the
+  /// table every category is written, as before.
+  bool _sigsReady = false;
+
+  static Future<bool> _createSigTable(Database db) async {
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS category_sigs (
+          playlist_id TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          category_name TEXT NOT NULL,
+          sig TEXT NOT NULL,
+          PRIMARY KEY (playlist_id, kind, category_name)
+        )''');
+      return true;
+    } catch (e) {
+      debugPrint('CatalogDatabase: category_sigs skipped: $e');
+      return false;
+    }
+  }
+
+  /// [sig] is the last one saved for the category and it still has [count]
+  /// rows (a row count that moved = something else changed them).
+  Future<bool> _unchanged(Database db, String kind, String table,
+      String playlistId, String categoryName, String sig, int count) async {
+    if (!_sigsReady) return false;
+    try {
+      final saved = await db.rawQuery(
+          'SELECT sig FROM category_sigs '
+          'WHERE playlist_id = ? AND kind = ? AND category_name = ?',
+          [playlistId, kind, categoryName]);
+      if (saved.isEmpty || saved.first['sig'] != sig) return false;
+      final rows = await db.rawQuery(
+          'SELECT COUNT(*) AS n FROM $table '
+          'WHERE playlist_id = ? AND category_name = ?',
+          [playlistId, categoryName]);
+      return rows.first['n'] == count;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// In the category's write: its new [sig], or none (a write without one
+  /// is never skipped next time).
+  void _noteSig(Batch batch, String kind, String playlistId,
+      String categoryName, String? sig) {
+    if (!_sigsReady) return;
+    if (sig == null) {
+      batch.delete('category_sigs',
+          where: 'playlist_id = ? AND kind = ? AND category_name = ?',
+          whereArgs: [playlistId, kind, categoryName]);
+    } else {
+      batch.insert(
+          'category_sigs',
+          {
+            'playlist_id': playlistId,
+            'kind': kind,
+            'category_name': categoryName,
+            'sig': sig,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
   }
 
   /// A trivial query: how long it waits = the database's queue
@@ -813,14 +881,18 @@ class CatalogDatabase {
     };
   }
 
-  Future<void> upsertVodCategory(
-          String playlistId, String categoryName, List<Channel> items) =>
+  /// Replaces one category's movies. [sig]: what they were made from; when
+  /// it's the last write's and the category still has as many rows, nothing
+  /// is rewritten (the kept TMDB / artwork values are still copied onto
+  /// [items]). True when written.
+  Future<bool> upsertVodCategory(
+          String playlistId, String categoryName, List<Channel> items,
+          {String? sig}) =>
       PerfDiagnostics.timed('upsertVod n=${items.length}',
-          () => _upsertVodCategory(playlistId, categoryName, items));
+          () => _upsertVodCategory(playlistId, categoryName, items, sig));
 
-  Future<void> _upsertVodCategory(
-      String playlistId, String categoryName, List<Channel> items) async {
-    writeGeneration++;
+  Future<bool> _upsertVodCategory(String playlistId, String categoryName,
+      List<Channel> items, String? sig) async {
     final db = await _database;
     final kept = await _keptValues(db, 'vod_channels',
         'category_name = ? AND playlist_id = ?', [categoryName, playlistId]);
@@ -834,6 +906,12 @@ class CatalogDatabase {
         c.tmdbCheckedMs ??= old['tmdb_checked'] as int?;
       }
     }
+    if (sig != null &&
+        await _unchanged(db, 'vod', 'vod_channels', playlistId, categoryName,
+            sig, items.length)) {
+      return false;
+    }
+    writeGeneration++;
     final batch = db.batch();
     batch.delete('vod_channels',
         where: 'category_name = ? AND playlist_id = ?',
@@ -843,7 +921,9 @@ class CatalogDatabase {
     // 164k movies: 541 ms per 1,610; 2.4x faster measured, 2026-11-23).
     _insertMany(batch, 'vod_channels',
         [for (final c in items) _channelToRow(categoryName, c)]);
+    _noteSig(batch, 'vod', playlistId, categoryName, sig);
     await batch.commit(noResult: true);
+    return true;
   }
 
   /// [orderBy]: `CatalogSort.orderBy` (the saved Expand catalog sort), so
@@ -998,14 +1078,15 @@ class CatalogDatabase {
     return rows.map(_rowToChannel).toList();
   }
 
-  Future<void> upsertSeriesCategory(
-          String playlistId, String categoryName, List<XtreamSeries> items) =>
+  /// Replaces one category's shows; [sig] as in [upsertVodCategory].
+  Future<bool> upsertSeriesCategory(
+          String playlistId, String categoryName, List<XtreamSeries> items,
+          {String? sig}) =>
       PerfDiagnostics.timed('upsertSeries n=${items.length}',
-          () => _upsertSeriesCategory(playlistId, categoryName, items));
+          () => _upsertSeriesCategory(playlistId, categoryName, items, sig));
 
-  Future<void> _upsertSeriesCategory(
-      String playlistId, String categoryName, List<XtreamSeries> items) async {
-    writeGeneration++;
+  Future<bool> _upsertSeriesCategory(String playlistId, String categoryName,
+      List<XtreamSeries> items, String? sig) async {
     final db = await _database;
     final kept = await _keptValues(db, 'series_items',
         'category_name = ? AND playlist_id = ?', [categoryName, playlistId]);
@@ -1018,13 +1099,21 @@ class CatalogDatabase {
         s.tmdbCheckedMs ??= old['tmdb_checked'] as int?;
       }
     }
+    if (sig != null &&
+        await _unchanged(db, 'series', 'series_items', playlistId, categoryName,
+            sig, items.length)) {
+      return false;
+    }
+    writeGeneration++;
     final batch = db.batch();
     batch.delete('series_items',
         where: 'category_name = ? AND playlist_id = ?',
         whereArgs: [categoryName, playlistId]);
     _insertMany(batch, 'series_items',
         [for (final s in items) _seriesToRow(categoryName, s)]);
+    _noteSig(batch, 'series', playlistId, categoryName, sig);
     await batch.commit(noResult: true);
+    return true;
   }
 
   Future<List<XtreamSeries>> getSeriesCategory(

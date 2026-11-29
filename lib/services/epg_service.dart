@@ -309,6 +309,9 @@ class EpgService extends ChangeNotifier {
   bool isLoading = false;
   String? error;
 
+  /// The refresh running now ([_runRefresh]): [refreshOnce] waits for it.
+  Future<void>? _running;
+
   Timer? _refreshTimer;
 
   /// Evaluated fresh on every auto-refresh tick (not a frozen snapshot
@@ -510,10 +513,21 @@ class EpgService extends ChangeNotifier {
   }
 
   /// One refresh of [sources], no timer: content updates with the app
-  /// closed (ContentUpdates). True when a source refreshed.
+  /// closed (ContentUpdates). True when the guide was updated, by this call
+  /// or by the refresh already running when it came. The app's own refresh
+  /// timer and the hourly job wake together when Android lets a hidden app
+  /// run again: this used to give up at once ("guide=failed took=0s" every
+  /// hour in Send logs), the job ended and Android 14 froze the app again
+  /// mid-download, so neither finished.
   Future<bool> refreshOnce(List<EpgSource> sources) async {
-    if (isLoading || sources.isEmpty) return false;
     final before = lastUpdated;
+    while (_running != null) {
+      try {
+        await _running;
+      } catch (_) {}
+    }
+    if (lastUpdated != before) return true;
+    if (sources.isEmpty) return false;
     await _runRefresh(sources);
     return lastUpdated != before;
   }
@@ -533,7 +547,17 @@ class EpgService extends ChangeNotifier {
   /// others keep the channels they filled (the guides' order is still the
   /// priority) and [lastUpdated] stays (their next update stays due).
   Future<void> _runRefresh(List<EpgSource> sources,
-      {bool countsAsUpdate = true, Set<String>? only}) async {
+      {bool countsAsUpdate = true, Set<String>? only}) {
+    final run =
+        _refreshSources(sources, countsAsUpdate: countsAsUpdate, only: only);
+    _running = run;
+    return run.whenComplete(() {
+      if (identical(_running, run)) _running = null;
+    });
+  }
+
+  Future<void> _refreshSources(List<EpgSource> sources,
+      {required bool countsAsUpdate, Set<String>? only}) async {
     isLoading = true;
     notifyListeners();
     try {

@@ -1799,6 +1799,22 @@ class StorageService {
       _prefs.setString('${AppConstants.keyLastFullSyncAt}_$playlistId',
           time.toIso8601String());
 
+  /// When Update Content's one-request list last failed on this playlist's
+  /// server: one request per category for a week after (no wasted wait at
+  /// every update). Null = never, or it worked since.
+  DateTime? getXtreamListFailedAt(String playlistId) {
+    final raw =
+        _prefs.getString('${AppConstants.keyXtreamListFailed}_$playlistId');
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> setXtreamListFailedAt(String playlistId, DateTime? time) {
+    final key = '${AppConstants.keyXtreamListFailed}_$playlistId';
+    return time == null
+        ? _prefs.remove(key)
+        : _prefs.setString(key, time.toIso8601String());
+  }
+
   // --- Resume playback (per viewer) ---------------------------------------
 
   String? getLastChannelId() =>
@@ -2050,6 +2066,7 @@ class StorageService {
   /// Formuler, LOG-9CQQJ4).
   static const _transferSkipPrefixes = [
     AppConstants.keyLastFullSyncAt,
+    AppConstants.keyXtreamListFailed,
     AppConstants.keyGameReminders,
     AppConstants.keyProgrammeReminders,
     AppConstants.keyMatchScoreAlerts,

@@ -101,20 +101,28 @@ class ContentUpdates {
   /// while the app is hidden instead of starting a second engine. Also
   /// keeps the next-due time current each time the app goes away (it may
   /// have updated by itself, or a schedule may have changed).
+  ///
+  /// [syncPlaylists] gets the stop check: [budget] here too (the job gives
+  /// up after 9 minutes; what's left stays due for the next run).
   static void attachApp({
     required StorageService storage,
     required Future<bool> Function() refreshGuide,
-    required Future<(int, int)> Function() syncPlaylists,
+    required Future<(int, int)> Function(bool Function() stop) syncPlaylists,
   }) {
     if (!supported) return;
     channel.setMethodCallHandler((call) async {
       if (call.method != 'runInApp') throw MissingPluginException();
+      final started = DateTime.now();
+      String? stopReason() =>
+          DateTime.now().difference(started) >= budget ? 'time' : null;
       final outcome = await ContentUpdateRunner(
         storage: storage,
         refreshGuide: refreshGuide,
-        syncPlaylists: syncPlaylists,
+        syncPlaylists: () => syncPlaylists(() => stopReason() != null),
+        stopReason: stopReason,
       ).run();
-      debugPrint('ContentUpdates: in the app ${outcome.describe()}');
+      debugPrint('ContentUpdates: in the app ${outcome.describe()} '
+          'took=${DateTime.now().difference(started).inSeconds}s');
       await saveNextDue(storage);
       return outcome.toJson();
     });
@@ -144,12 +152,26 @@ class ContentDue {
         : last.add(Duration(minutes: storage.getRefreshInterval()));
   }
 
-  /// Playlist id -> when its full sync is next due. Only enabled Xtream
-  /// playlists sync (`PlaylistSession.needsFullSync`).
+  /// How much earlier than due the job syncs a playlist: a quarter of its
+  /// interval, at most 3 hours. Each sync starts the next interval, so a
+  /// playlist updated at launch came due again right around the next launch,
+  /// and the hourly job rarely got there first: "Update content now?" at
+  /// launch anyway (owner, 2026-11-27).
+  static Duration earlyFor(Duration interval) {
+    final quarter = interval ~/ 4;
+    const most = Duration(hours: 3);
+    return quarter < most ? quarter : most;
+  }
+
+  /// Playlist id -> when the job syncs it next: [earlyFor] before its full
+  /// sync is due. Only enabled Xtream playlists sync
+  /// (`PlaylistSession.needsFullSync`).
   static Map<String, DateTime> playlists(StorageService storage) => {
         for (final p in storage.getPlaylists())
           if (p.enabled && p.isXtream)
-            p.id: storage.getLastFullSyncAt(p.id)?.add(p.syncInterval) ??
+            p.id: storage
+                    .getLastFullSyncAt(p.id)
+                    ?.add(p.syncInterval - earlyFor(p.syncInterval)) ??
                 _overdue,
       };
 
@@ -298,8 +320,8 @@ void contentUpdateBackgroundMain() {
           await m.ensureLiveChannelsLoaded();
           return service.refreshOnce(m.epgSources());
         },
-        syncPlaylists: () =>
-            manager!.runDueCatalogSync(stop: () => stopReason() != null),
+        syncPlaylists: () => manager!
+            .runDueCatalogSync(stop: () => stopReason() != null, early: true),
       ).run();
       await ContentUpdates.saveNextDue(storage);
       await bridge.invokeMethod<void>('finish', outcome.toJson());

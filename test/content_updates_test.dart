@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,7 @@ import 'package:nox_iptv/models/playlist_profile.dart';
 import 'package:nox_iptv/models/xtream_category.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/content_updates.dart';
+import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/playlist_session.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/xtream_api_service.dart';
@@ -59,18 +61,56 @@ void main() {
       ]);
       await storage.setEpgLastUpdated(now.subtract(const Duration(hours: 1)));
       await storage.setLastFullSyncAt(
-          'a', now.subtract(const Duration(hours: 5)));
+          'a', now.subtract(const Duration(hours: 3)));
       await storage.setLastFullSyncAt(
           'b', now.subtract(const Duration(hours: 1)));
       expect(ContentDue.guideDue(storage, now), isFalse);
       expect(ContentDue.playlistsDue(storage, now), 0);
-      // a: 6 h after its sync = 1 h from now; the guide: 2 h; b: 5 h.
-      expect(ContentDue.next(storage, now), now.add(const Duration(hours: 1)));
+      // a: 6 h after its sync less 1.5 h early (a quarter of 6 h) = 1.5 h
+      // from now; the guide: 2 h; b: 3.5 h.
+      expect(ContentDue.next(storage, now),
+          now.add(const Duration(hours: 1, minutes: 30)));
       expect(
           ContentDue.playlistsDue(storage, now.add(const Duration(hours: 2))),
           1);
       expect(ContentDue.guideDue(storage, now.add(const Duration(hours: 2))),
           isTrue);
+    });
+
+    // Owner, 2026-11-27: "I still get the update content prompt on launch".
+    // A sync starts the next interval, so one done at launch came due again
+    // right around the next launch: the job syncs a little before.
+    test('the job syncs a playlist before it is due, not at launch', () async {
+      expect(ContentDue.earlyFor(const Duration(hours: 1)),
+          const Duration(minutes: 15));
+      expect(ContentDue.earlyFor(const Duration(hours: 6)),
+          const Duration(hours: 1, minutes: 30));
+      expect(ContentDue.earlyFor(const Duration(days: 1)),
+          const Duration(hours: 3));
+      expect(ContentDue.earlyFor(const Duration(days: 7)),
+          const Duration(hours: 3));
+
+      await storage.setPlaylists([
+        PlaylistProfile(
+            id: 'daily',
+            name: 'daily',
+            mode: 'xtream',
+            enabled: true,
+            sortOrder: 0,
+            syncFrequencyHours: 24,
+            createdAt: DateTime(2026)),
+      ]);
+      // Synced at last night's launch, 22 h ago: the launch check says not
+      // due for 2 more hours; the job already takes it.
+      await storage.setLastFullSyncAt(
+          'daily', now.subtract(const Duration(hours: 22)));
+      expect(ContentDue.playlistsDue(storage, now), 1);
+      expect(ContentDue.next(storage, now),
+          now.subtract(const Duration(hours: 1)));
+      // 20 h ago: not yet (the job's time is 1 h away).
+      await storage.setLastFullSyncAt(
+          'daily', now.subtract(const Duration(hours: 20)));
+      expect(ContentDue.playlistsDue(storage, now), 0);
     });
 
     test('disabled playlists and M3U playlists never sync', () async {
@@ -210,6 +250,65 @@ void main() {
       expect(await s.refreshAllCategories(stop: () => false), isTrue);
       expect(storage.getLastFullSyncAt('p'), isNotNull);
       expect(s.needsFullSync(), isFalse);
+    });
+
+    test('due early for the job: needsFullSync(early:)', () async {
+      final s = session();
+      await storage.setLastFullSyncAt(
+          'p', DateTime.now().subtract(const Duration(hours: 5)));
+      expect(s.needsFullSync(), isFalse);
+      expect(s.needsFullSync(early: const Duration(hours: 1, minutes: 30)),
+          isTrue);
+    });
+
+    // Send logs (onn 4K Pro, SHIELD): "app result=partial playlists=0/1
+    // took=0s" every hour. With the app hidden, the launch's catalog warm-up
+    // was still going and a forced pass gave up at once.
+    test('a forced pass waits for the warm-up running, then updates', () async {
+      final s = session();
+      s.isWarmingCatalog = true;
+      final pass = s.refreshAllCategories(stop: () => false);
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      expect(storage.getLastFullSyncAt('p'), isNull);
+      s.isWarmingCatalog = false;
+      expect(await pass, isTrue);
+      expect(storage.getLastFullSyncAt('p'), isNotNull);
+    });
+
+    test('stopped while it waits for the warm-up: not a full sync', () async {
+      final s = session();
+      s.isWarmingCatalog = true;
+      var asked = 0;
+      expect(await s.refreshAllCategories(stop: () => ++asked > 2), isFalse);
+      expect(storage.getLastFullSyncAt('p'), isNull);
+    });
+  });
+
+  group('in the app (Back left it running)', () {
+    test('the job waits for the full sync already running', () async {
+      final manager = PlaylistManager(storage, CatalogDatabase());
+      addTearDown(manager.dispose);
+      final release = Completer<void>();
+      final running = manager.debugRunAsFullSync(() => release.future);
+      var done = false;
+      final job = manager
+          .runDueCatalogSync(stop: () => false)
+          .whenComplete(() => done = true);
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      expect(done, isFalse, reason: 'it gave up at once before');
+      release.complete();
+      await running;
+      expect(await job, (0, 0));
+    });
+
+    test('the job stopping while it waits returns', () async {
+      final manager = PlaylistManager(storage, CatalogDatabase());
+      addTearDown(manager.dispose);
+      final release = Completer<void>();
+      final running = manager.debugRunAsFullSync(() => release.future);
+      expect(await manager.runDueCatalogSync(stop: () => true), (0, 0));
+      release.complete();
+      await running;
     });
   });
 }
