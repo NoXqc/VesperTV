@@ -4141,4 +4141,7 @@ const Map<String, String> kEs = {
       "No se encontraron los canales de este preajuste",
   "1 screen": "1 pantalla",
   "{n} screens": "{n} pantallas",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Elegir una fuente · {n} disponibles",
 };

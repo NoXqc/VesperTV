@@ -3974,4 +3974,7 @@ const Map<String, String> kUk = {
   "This preset's channels weren't found": "Канали цього набору не знайдено",
   "1 screen": "1 екран",
   "{n} screens": "Екранів: {n}",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Виберіть джерело · доступно: {n}",
 };

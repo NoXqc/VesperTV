@@ -3987,4 +3987,7 @@ const Map<String, String> kPl = {
   "This preset's channels weren't found": "Nie znaleziono kanałów tego zestawu",
   "1 screen": "1 ekran",
   "{n} screens": "Ekrany: {n}",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Wybierz źródło · dostępne: {n}",
 };

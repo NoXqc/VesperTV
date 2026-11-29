@@ -11,6 +11,25 @@ Read before changing guide/Multiview/profiles/palettes/backup-server logic.
   retain Show All / Hide All. Search fields use TvTextFieldGate; submit focuses Show results or
   Clear search for no matches. Number-key tab shortcuts are inactive while search has focus, so
   numeric group prefixes can be entered. Existing deferred initial-download behavior is preserved.
+- **Search: one result per movie / show + "Choose a source" (2026-11-28, `claude/search-sources`,
+  Discord request):** a provider's copies of one title ("4K: X (2026)", "4KDV: X (2026)", "X (2026)")
+  are one result in Search's Movies / TV Shows rows (`SearchScreen._buildTitleRow` / `_buildSeriesRow`).
+  `services/search_title_groups.dart`: `groupSearchTitles` groups by `searchTitleKey` (`searchTitleParts`
+  = `cleanDisplayTitle` + a " - 2026" year, folded by `TitleSearch.key`: case / accents / punctuation)
+  and year ("(2026)" / "[2026]" / " - 2026", else the catalog's release year); different years stay
+  apart, and so does a copy without a year when the others have different years. Language-tagged
+  copies ("EN - X", "FR - X") group too (the row shows the full name). `titleQualityOf` = the tag:
+  4K DV > 4K HDR > 4K > HDR > FHD > HD > SD > none (DV / DoVi / Dolby Vision, 4K / UHD / 2160p,
+  HDR / HDR10(+), FHD / 1080p / Full HD, HD / 720p, SD / 480p / 576p; HD / SD / DV in capitals only).
+  `cleanDisplayTitle` also drops "HD:", "SD:", "1080p:", "H265:", "DOLBY VISION:" prefixes and a
+  trailing "Dolby Vision" now (title pages show the same clean title). Card with 2+ copies: clean title
+  + year, "N sources", best tag; OK / tap = `showSearchSourceMenu` (`widgets/search_source_menu.dart`,
+  `showGlassMenu` + `TvDialogOption`, first row focused): gold tag, playlist name (only when the
+  copies span playlists, else "IPTV"), the provider's full name; the copy in `PlaybackService
+  .recentlyPlayed` (episodes by `seriesId`) first, then best picture. One copy = the card and OK as
+  before. Grouping runs only on the shown results (DB search max 200 per row), cached per result
+  list (`_grouped`); Live TV and Media Hub results are never grouped. Tests: search_title_groups_test,
+  search_source_menu_test.
 - **Timeline guide** (Settings > Theme > Live TV guide = `guideViewMode` 'live'|'timeline'):
   `_TimelineGuide*` in tv_home_screen.dart. Left/Right step 30-minute slots (`moveHorizontal`),
   Up/Down keep the time column (live "now" for a currently-airing block), entering from groups and

@@ -4154,4 +4154,7 @@ const Map<String, String> kIt = {
   "This preset's channels weren't found": "Canali di questo preset non trovati",
   "1 screen": "1 schermo",
   "{n} screens": "{n} schermi",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Scegli una fonte · {n} disponibili",
 };

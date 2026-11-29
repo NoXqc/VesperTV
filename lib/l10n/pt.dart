@@ -4154,4 +4154,7 @@ const Map<String, String> kPt = {
       "Os canais desta predefinição não foram encontrados",
   "1 screen": "1 ecrã",
   "{n} screens": "{n} ecrãs",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Escolher uma fonte · {n} disponíveis",
 };

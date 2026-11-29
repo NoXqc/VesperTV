@@ -4116,4 +4116,7 @@ const Map<String, String> kEl = {
       "Δεν βρέθηκαν τα κανάλια αυτής της προρρύθμισης",
   "1 screen": "1 οθόνη",
   "{n} screens": "{n} οθόνες",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Επιλέξτε πηγή · {n} διαθέσιμες",
 };

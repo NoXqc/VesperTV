@@ -4047,4 +4047,7 @@ const Map<String, String> kDe = {
       "Die Sender dieser Voreinstellung wurden nicht gefunden",
   "1 screen": "1 Bildschirm",
   "{n} screens": "{n} Bildschirme",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Quelle wählen · {n} verfügbar",
 };

@@ -4165,4 +4165,7 @@ const Map<String, String> kFr = {
       "Les chaînes de ce préréglage sont introuvables",
   "1 screen": "1 écran",
   "{n} screens": "{n} écrans",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Choisir une source · {n} disponibles",
 };
