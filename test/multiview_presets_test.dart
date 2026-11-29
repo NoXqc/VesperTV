@@ -138,8 +138,8 @@ void main() {
           'xtreamUsername': 'Viewer',
           'xtreamPassword': 'fixture-only',
         };
-    final preset =
-        const MultiviewPreset(id: 'x', name: 'Games', main: false, screens: [
+    const preset =
+        MultiviewPreset(id: 'x', name: 'Games', main: false, screens: [
       MultiviewPresetScreen(id: 'local::live_1', name: 'ESPN 4K'),
     ]);
     final local = {
