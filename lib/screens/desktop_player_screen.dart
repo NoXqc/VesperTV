@@ -2790,28 +2790,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
               children: [
                 if (_inCatchup) _catchupBar(),
                 if (!_isLive) _touchSeekBar(),
-                LayoutBuilder(
-                  // Landscape: badges and buttons share a row. Portrait:
-                  // the buttons get their own row.
-                  builder: (context, box) => box.maxWidth >= 560
-                      ? Row(children: [
-                          Expanded(child: info),
-                          Flexible(
-                              flex: 2,
-                              child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: buttons)),
-                        ])
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            info,
-                            const SizedBox(height: 6),
-                            Center(child: buttons),
-                          ],
-                        ),
-                ),
+                // Landscape: badges left, the pill in the middle. Portrait:
+                // the pill gets its own row.
+                PlayerPillRow(info: info, pill: buttons, wideFrom: 560),
               ],
             ),
           ),

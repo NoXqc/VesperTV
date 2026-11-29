@@ -9,6 +9,8 @@ import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/player_controls.dart';
+import 'package:nox_iptv/widgets/player_pill.dart';
+import 'package:nox_iptv/widgets/phone_pill_bar.dart';
 
 // Phones / tablets: the full-screen player in the iPhone player's look
 // (owner, 2026-11-09). The bar keeps the seek bar with both times, the
@@ -230,6 +232,39 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    // cillfog, 2026-11-29 (phone in portrait): the gap after More was
+    // smaller than the one before Favourite: five 70 px slots didn't fit
+    // and the scroll cut the last one.
+    testWidgets('a narrow phone: the first pill fits, even gaps at both ends',
+        (tester) async {
+      await pumpBar(tester, const Size(340, 760));
+      expect(tester.takeException(), isNull);
+      final shell = tester.getRect(find.byType(PhonePillShell));
+      Rect slot(String label) => tester.getRect(find
+          .ancestor(of: find.text(label), matching: find.byType(PhonePillSlot))
+          .first);
+      final first = slot('Favourite'), last = slot('More');
+      expect(first.left, greaterThanOrEqualTo(shell.left));
+      expect(last.right, lessThanOrEqualTo(shell.right));
+      expect(((first.left - shell.left) - (shell.right - last.right)).abs(),
+          lessThan(2));
+      expect(last.width, greaterThanOrEqualTo(PlayerPill.minSlotWidth));
+      // A wide screen: wider slots.
+      await pumpBar(tester, const Size(915, 412));
+      expect(slot('More').width, PlayerPill.wideSlotWidth);
+    });
+
+    // Owner, 2026-11-29 (phone on its side): "the pill could be more
+    // centered or take up more space".
+    testWidgets('a phone on its side: the pill in the middle, wider slots',
+        (tester) async {
+      await pumpBar(tester, const Size(915, 412));
+      expect(tester.takeException(), isNull);
+      final shell = tester.getRect(find.byType(PhonePillShell));
+      expect((shell.center.dx - 915 / 2).abs(), lessThan(8));
+      expect(shell.width, greaterThan(915 * 0.4));
+    });
 
     testWidgets('the first pill is back once the controls hide',
         (tester) async {
