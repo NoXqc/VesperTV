@@ -4609,4 +4609,27 @@ const Map<String, String> kIt = {
       "Copiato",
   "Copy code":
       "Copia codice",
+  // Subtitle style (2026-11-29).
+  "Subtitle style":
+      "Stile sottotitoli",
+  "Subtitle background":
+      "Sfondo sottotitoli",
+  "Subtitle colour":
+      "Colore sottotitoli",
+  "Subtitle font":
+      "Carattere sottotitoli",
+  "Black box":
+      "Riquadro nero",
+  "Faded box":
+      "Riquadro sfumato",
+  "Outline only":
+      "Solo contorno",
+  "Shadow only":
+      "Solo ombra",
+  "Serif":
+      "Con grazie",
+  "Monospace":
+      "Monospaziato",
+  "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
+      "Sottotitoli di testo e sottotitoli per non udenti, su questo dispositivo. I sottotitoli a immagine (DVB, PGS) mantengono il loro aspetto. Anche nel menu Sottotitoli del lettore.",
 };

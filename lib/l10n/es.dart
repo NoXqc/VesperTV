@@ -4602,4 +4602,27 @@ const Map<String, String> kEs = {
       "Copiado",
   "Copy code":
       "Copiar código",
+  // Subtitle style (2026-11-29).
+  "Subtitle style":
+      "Estilo de subtítulos",
+  "Subtitle background":
+      "Fondo de subtítulos",
+  "Subtitle colour":
+      "Color de subtítulos",
+  "Subtitle font":
+      "Fuente de subtítulos",
+  "Black box":
+      "Caja negra",
+  "Faded box":
+      "Caja atenuada",
+  "Outline only":
+      "Solo contorno",
+  "Shadow only":
+      "Solo sombra",
+  "Serif":
+      "Con serifa",
+  "Monospace":
+      "Monoespaciada",
+  "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
+      "Subtítulos de texto y subtítulos ocultos, en este dispositivo. Los subtítulos de imagen (DVB, PGS) mantienen su propio aspecto. También en el menú Subtítulos del reproductor.",
 };

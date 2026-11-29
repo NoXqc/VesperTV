@@ -478,6 +478,13 @@ class AppConstants {
 
   static const String keySubtitleScale = 'vesper_subtitle_scale';
 
+  /// Subtitle background / colour / font (device-only like the size;
+  /// `SubtitleStyle`): 'box' / 'faded' / 'outline' / 'shadow', 'white' /
+  /// 'yellow' / 'aqua' / 'green', '' / 'serif' / 'mono'.
+  static const String keySubtitleBackground = 'vesper_subtitle_background';
+  static const String keySubtitleColour = 'vesper_subtitle_colour';
+  static const String keySubtitleFont = 'vesper_subtitle_font';
+
   /// Settings > General > Startup > Open on (device-only;
   /// AppPreferences.startSection).
   static const String keyStartSection = 'vesper_start_section';

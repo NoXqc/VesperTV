@@ -539,6 +539,16 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-29 - subtitle style (`claude/subtitle-style`, worktree `VesperTV-claude-substyle`, from main
+  d32d2d4):** a user via the owner: "customize subtitles? Such as font or removing the black box". Settings > Playback >
+  Audio & subtitles: Subtitle size (was only in the player), **Subtitle background** (Black box / Faded box / Outline only /
+  Shadow only), **Subtitle colour** (white / yellow / aqua / green), **Subtitle font** (Default / Serif / Monospace); the
+  player's Subtitles menu > **Subtitle style** (both players). `utils/subtitle_style.dart` (`SubtitleStyle`: ids saved,
+  device-only keys `vesper_subtitle_background|colour|font`, kept out of sync like the size); Android `SubtitleOverlay`
+  (box = decoration, outline = 8 shadows ~1/16 of the text size), media_kit `SubtitleView` style (computers, iPhone, Apple
+  TV). Fonts by name: Android / Linux generic `serif` / `monospace`, else Georgia / Consolas (Windows) / Menlo (Apple).
+  Picture subtitles unchanged. Vesper AI keys subtitle_background / colour / font. 8 languages; remote.html "Change how
+  subtitles look" + guide.json. test/subtitle_style_test.dart. Not box-tested.
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now

@@ -4074,4 +4074,27 @@ const Map<String, String> kUk = {
       "Скопійовано",
   "Copy code":
       "Копіювати код",
+  // Subtitle style (2026-11-29).
+  "Subtitle style":
+      "Стиль субтитрів",
+  "Subtitle background":
+      "Фон субтитрів",
+  "Subtitle colour":
+      "Колір субтитрів",
+  "Subtitle font":
+      "Шрифт субтитрів",
+  "Black box":
+      "Чорна плашка",
+  "Faded box":
+      "Бліда плашка",
+  "Outline only":
+      "Лише контур",
+  "Shadow only":
+      "Лише тінь",
+  "Serif":
+      "Із засічками",
+  "Monospace":
+      "Моноширинний",
+  "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
+      "Текстові субтитри та приховані субтитри, на цьому пристрої. Субтитри-зображення (DVB, PGS) зберігають власний вигляд. Також у меню «Субтитри» плеєра.",
 };

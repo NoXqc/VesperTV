@@ -120,6 +120,42 @@ void main() {
     expect(AppPreferences.subtitleSizeName(0.95), 'Normal');
   });
 
+  // A user via the owner, 2026-11-29: "font or removing the black box".
+  testWidgets('Subtitle style: no box, outline, colour and font',
+      (tester) async {
+    await pump(tester);
+    await cue(tester, 'Styled caption', cc: false);
+    Text text() => tester.widget<Text>(find.text('Styled caption'));
+    Color? box() => (tester
+            .widget<Container>(find
+                .ancestor(
+                    of: find.text('Styled caption'),
+                    matching: find.byType(Container))
+                .first)
+            .decoration as BoxDecoration)
+        .color;
+    // As before: white on the black box, no edge.
+    expect(text().style!.color, Colors.white);
+    expect(box(), Colors.black.withValues(alpha: 0.55));
+    expect(text().style!.shadows, isEmpty);
+
+    final prefs =
+        tester.element(find.byType(SubtitleOverlay)).read<AppPreferences>();
+    prefs.setSubtitleBackground('outline');
+    prefs.setSubtitleColour('yellow');
+    prefs.setSubtitleFont('serif');
+    await tester.pump();
+    expect(box(), isNull);
+    expect(text().style!.shadows, hasLength(8));
+    expect(text().style!.color, const Color(0xFFFFE14D));
+    // The test host is Android: the generic name.
+    expect(text().style!.fontFamily, 'serif');
+
+    prefs.setSubtitleBackground('faded');
+    await tester.pump();
+    expect(box(), Colors.black.withValues(alpha: 0.28));
+  });
+
   testWidgets(
       'CC blank grace prevents flashes and repeated blanks do not extend it',
       (tester) async {

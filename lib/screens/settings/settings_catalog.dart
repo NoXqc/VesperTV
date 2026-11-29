@@ -24,6 +24,7 @@ import '../../services/subtitle_tracks.dart';
 import '../../services/vod_buffering.dart';
 import '../../services/live_timeshift.dart';
 import '../../utils/skip_step.dart';
+import '../../utils/subtitle_style.dart';
 import '../../utils/app_store.dart';
 import '../../utils/constants.dart';
 import '../../utils/desktop_platform.dart';
@@ -835,6 +836,9 @@ class SettingsCatalog {
     final player = Platform.isAndroid || usesMediaKit;
     final audio = _storage.getPreferredAudioLanguage();
     final subtitles = _storage.getPreferredSubtitleLanguage();
+    final subtitleLook = prefs.subtitleStyle;
+    final styleHelp = tr(
+        'Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player\'s Subtitles menu.');
     final archive = context.watch<ArchiveService?>();
     return SettingsCategory(
       id: 'playback',
@@ -927,6 +931,54 @@ class SettingsCatalog {
                 selected: subtitles,
                 onPick: (v) => _saveViewer(
                     () => _storage.setPreferredSubtitleLanguage(v))),
+            // A user via the owner, 2026-11-29: "customize subtitles? Such
+            // as font or removing the black box". Device-only (a TV and a
+            // phone differ), like the size.
+            SettingsChoice(
+                id: 'subtitle_size',
+                icon: Icons.format_size,
+                title: tr('Subtitle size'),
+                help: styleHelp,
+                options: [
+                  for (final (value, name) in AppPreferences.subtitleSizes)
+                    SettingsOption('$value', tr(name)),
+                ],
+                selected:
+                    '${AppPreferences.subtitleSizes.firstWhere((s) => s.$2 == AppPreferences.subtitleSizeName(prefs.subtitleScale)).$1}',
+                onPick: (v) => prefs.setSubtitleScale(double.parse(v))),
+            SettingsChoice(
+                id: 'subtitle_background',
+                icon: Icons.branding_watermark_outlined,
+                title: tr('Subtitle background'),
+                help: styleHelp,
+                options: [
+                  for (final (id, name) in SubtitleStyle.backgrounds)
+                    SettingsOption(id, tr(name)),
+                ],
+                selected: subtitleLook.background,
+                onPick: prefs.setSubtitleBackground),
+            SettingsChoice(
+                id: 'subtitle_colour',
+                icon: Icons.format_color_text,
+                title: tr('Subtitle colour'),
+                help: styleHelp,
+                options: [
+                  for (final (id, name) in SubtitleStyle.colours)
+                    SettingsOption(id, tr(name)),
+                ],
+                selected: subtitleLook.colour,
+                onPick: prefs.setSubtitleColour),
+            SettingsChoice(
+                id: 'subtitle_font',
+                icon: Icons.font_download_outlined,
+                title: tr('Subtitle font'),
+                help: styleHelp,
+                options: [
+                  for (final (id, name) in SubtitleStyle.fonts)
+                    SettingsOption(id, tr(name)),
+                ],
+                selected: subtitleLook.font,
+                onPick: prefs.setSubtitleFont),
             SettingsAction(
                 id: 'audio_delay',
                 icon: Icons.av_timer,

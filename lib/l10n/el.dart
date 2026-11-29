@@ -4564,4 +4564,27 @@ const Map<String, String> kEl = {
       "Αντιγράφηκε",
   "Copy code":
       "Αντιγραφή κωδικού",
+  // Subtitle style (2026-11-29).
+  "Subtitle style":
+      "Στυλ υποτίτλων",
+  "Subtitle background":
+      "Φόντο υποτίτλων",
+  "Subtitle colour":
+      "Χρώμα υποτίτλων",
+  "Subtitle font":
+      "Γραμματοσειρά υποτίτλων",
+  "Black box":
+      "Μαύρο πλαίσιο",
+  "Faded box":
+      "Αχνό πλαίσιο",
+  "Outline only":
+      "Μόνο περίγραμμα",
+  "Shadow only":
+      "Μόνο σκιά",
+  "Serif":
+      "Με πατούρες",
+  "Monospace":
+      "Σταθερού πλάτους",
+  "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
+      "Υπότιτλοι κειμένου και κλειστοί υπότιτλοι, σε αυτή τη συσκευή. Οι υπότιτλοι εικόνας (DVB, PGS) κρατούν τη δική τους εμφάνιση. Και στο μενού Υπότιτλοι του προγράμματος αναπαραγωγής.",
 };

@@ -4609,4 +4609,27 @@ const Map<String, String> kPt = {
       "Copiado",
   "Copy code":
       "Copiar código",
+  // Subtitle style (2026-11-29).
+  "Subtitle style":
+      "Estilo das legendas",
+  "Subtitle background":
+      "Fundo das legendas",
+  "Subtitle colour":
+      "Cor das legendas",
+  "Subtitle font":
+      "Tipo de letra das legendas",
+  "Black box":
+      "Caixa preta",
+  "Faded box":
+      "Caixa esbatida",
+  "Outline only":
+      "Só contorno",
+  "Shadow only":
+      "Só sombra",
+  "Serif":
+      "Com serifa",
+  "Monospace":
+      "Monoespaçado",
+  "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
+      "Legendas de texto e legendas ocultas, neste dispositivo. As legendas em imagem (DVB, PGS) mantêm o seu próprio aspeto. Também no menu Legendas do leitor.",
 };
