@@ -280,6 +280,7 @@ void main() {
     expect(columnLineColorOf('', scheme), isNull);
     expect(columnLineColorOf('accent', scheme), Colors.amber);
     expect(columnLineColorOf('white', scheme), Colors.white70);
+    expect(columnLineColorOf('none', scheme), Colors.transparent);
     expect(columnLineColorOf('blue', scheme), GroupColor.of('blue'));
     expect(columnLineColorOf('mauve', scheme), isNull);
   });
@@ -299,6 +300,24 @@ void main() {
       for (final d in tester.widgetList<Divider>(find.byType(Divider))) d.color
     ];
     expect(across, contains(GroupColor.of('red')));
+  });
+
+  // uzumaki, 2026-11-29: "add transparent option to seperator lines".
+  testWidgets('Transparent hides every line, the space stays', (tester) async {
+    await pumpHome(tester, columnLines: 'none');
+    final down = [
+      for (final d
+          in tester.widgetList<VerticalDivider>(find.byType(VerticalDivider)))
+        d
+    ];
+    expect(down, isNotEmpty);
+    expect(down.map((d) => d.color).toSet(), {Colors.transparent});
+    expect(down.where((d) => d.width == 1), isNotEmpty);
+    final across = [
+      for (final d in tester.widgetList<Divider>(find.byType(Divider))) d.color
+    ];
+    expect(across, contains(Colors.transparent));
+    expect(across, isNot(contains(Colors.white24)));
   });
 
   testWidgets("Default keeps the theme's lines", (tester) async {

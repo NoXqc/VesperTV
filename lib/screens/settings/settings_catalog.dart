@@ -419,6 +419,7 @@ class SettingsCatalog {
                 SettingsOption('white', tr('White')),
                 for (final c in GroupColor.presets)
                   SettingsOption(c.id, tr(c.name)),
+                SettingsOption('none', tr('Transparent')),
               ],
               selected: prefs.columnLines,
               onPick: prefs.setColumnLines),

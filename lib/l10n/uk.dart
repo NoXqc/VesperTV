@@ -3862,6 +3862,8 @@ const Map<String, String> kUk = {
   // Settings > Appearance > Column lines (2026-11-25).
   "White": "Білий",
   "Column lines": "Лінії колонок",
+  // Column lines > Transparent (2026-11-29).
+  "Transparent": "Прозорий",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "Колір ліній між колонками та в програмі передач. Лише для цього профілю.",
   "Back {seconds} s": "Назад {seconds} с",

@@ -354,6 +354,11 @@ void main() {
         'settings', {'action': 'set', 'key': 'column_lines', 'value': 'red'});
     expect(r['error'], isNull, reason: '$r');
     expect(prefs.columnLines, 'red');
+    // Transparent (2026-11-29).
+    expect(setting(list, 'column_lines')['choices'], contains('none'));
+    await box.call(
+        'settings', {'action': 'set', 'key': 'column_lines', 'value': 'none'});
+    expect(prefs.columnLines, 'none');
     await box.call('settings',
         {'action': 'set', 'key': 'column_lines', 'value': 'default'});
     expect(prefs.columnLines, '');

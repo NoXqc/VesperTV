@@ -563,6 +563,12 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   options row's Stream info, and the touch bar has neither. Touch bar: Stream info (chart) button at the end while
   the setting is on (`PlayerControls.onStreamInfo`, `PlayerScreen._toggleTouchDataPool`). iPhone already had its
   Data pool button. remote.html Data pool row, bugs-and-fixes row, test/player_touch_layout_test.dart.
+- **Claude, 2026-11-29 - Column lines: Transparent (`claude/column-lines-clear`, worktree `VesperTV-claude-linesclear`,
+  from main d32d2d4):** uzumaki (Discord, via the owner's screenshot): "add transparent option to seperator lines".
+  Settings > Appearance > Look > Column lines > **Transparent** (id `none`): no lines between the columns, across the
+  tabs column / under the preview / the guide's hours, no programme outlines (space kept, focused cell keeps its
+  ring). Vesper AI `column_lines` value `none`. 8 languages; remote.html + guide.json; dev-notes/group-colours.md.
+  tv_group_colors_test, vesper_settings_tool_test. Not box-tested.
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now

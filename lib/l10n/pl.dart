@@ -3876,6 +3876,8 @@ const Map<String, String> kPl = {
   // Settings > Appearance > Column lines (2026-11-25).
   "White": "Biały",
   "Column lines": "Linie kolumn",
+  // Column lines > Transparent (2026-11-29).
+  "Transparent": "Przezroczysty",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "Kolor linii między kolumnami i w przewodniku. Tylko dla tego profilu.",
   "Back {seconds} s": "Wstecz {seconds} s",

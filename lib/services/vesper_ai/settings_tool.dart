@@ -457,12 +457,13 @@ final List<_AiSetting> _aiSettings = [
       'look',
       'Column lines',
       'The colour of the lines between the TV home\'s columns and in the '
-          'guide (this profile).',
+          'guide (this profile); none = transparent, no lines.',
       choices: [
         ('default', 'Default'),
         ('accent', 'Theme color'),
         ('white', 'White'),
         for (final c in GroupColor.presets) (c.id, c.name),
+        ('none', 'Transparent'),
       ],
       read: (b) =>
           b.prefs.columnLines.isEmpty ? 'default' : b.prefs.columnLines,
