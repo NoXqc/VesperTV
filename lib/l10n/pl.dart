@@ -4196,4 +4196,12 @@ const Map<String, String> kPl = {
       "Skopiowano",
   "Copy code":
       "Kopiuj kod",
+
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Szukaj ponownie",
+  "Slow add-ons often answer the second time.":
+      "Wolne dodatki często odpowiadają za drugim razem.",
+  "OK: search again · Back: close":
+      "OK: szukaj ponownie · Wstecz: zamknij",
 };

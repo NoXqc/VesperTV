@@ -4564,4 +4564,12 @@ const Map<String, String> kEl = {
       "Αντιγράφηκε",
   "Copy code":
       "Αντιγραφή κωδικού",
+
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Νέα αναζήτηση",
+  "Slow add-ons often answer the second time.":
+      "Τα αργά πρόσθετα συχνά απαντούν τη δεύτερη φορά.",
+  "OK: search again · Back: close":
+      "OK: νέα αναζήτηση · Πίσω: κλείσιμο",
 };

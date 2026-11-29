@@ -179,30 +179,73 @@ class _ArchiveSourceDrawerState extends State<_ArchiveSourceDrawer> {
     }
   }
 
+  /// Some source failed or found nothing: Search again asks those once more
+  /// (the stream list's Search again). With nothing listed it's the only
+  /// thing on the drawer ([_canSearchAgain]); otherwise a row after the
+  /// streams ([_searchRow]).
+  bool get _searchable => !_loading && (_session?.canSearchAgain ?? false);
+  bool get _canSearchAgain => _options.isEmpty && _searchable;
+  bool get _searchRow => _options.isNotEmpty && _searchable;
+  int get _rows => _options.length + (_searchRow ? 1 : 0);
+  bool get _onSearchRow => _searchRow && _index == _options.length;
+
+  void _searchAgain() {
+    if (_session?.searchAgain() == true) setState(() => _error = null);
+  }
+
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.handled;
     final key = event.logicalKey;
+    final ok = key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter;
     if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.escape ||
         key == LogicalKeyboardKey.goBack) {
       if (event is KeyDownEvent) _dismiss();
+    } else if (_canSearchAgain) {
+      if (event is KeyDownEvent && ok) _searchAgain();
     } else if (!_loading && !_selecting && _options.isNotEmpty) {
       if (key == LogicalKeyboardKey.arrowDown ||
           key == LogicalKeyboardKey.arrowUp) {
         setState(() => _index =
             (_index + (key == LogicalKeyboardKey.arrowDown ? 1 : -1))
-                .clamp(0, _options.length - 1));
+                .clamp(0, _rows - 1));
         _reveal();
-      } else if (event is KeyDownEvent &&
-          (key == LogicalKeyboardKey.select ||
-              key == LogicalKeyboardKey.enter ||
-              key == LogicalKeyboardKey.numpadEnter)) {
-        _select(_index);
+      } else if (event is KeyDownEvent && ok) {
+        _onSearchRow ? _searchAgain() : _select(_index);
       }
     }
     // Keep arrows inside this drawer; never search the underlying poster grid.
     return KeyEventResult.handled;
   }
+
+  /// Search again as the drawer draws a row: [focused] = where Up / Down is.
+  Widget _searchAgainBox(ColorScheme scheme, {required bool focused}) =>
+      GestureDetector(
+        key: const ValueKey('archive-drawer-search-again'),
+        onTap: _searchAgain,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+              color: focused
+                  ? scheme.primary.withValues(alpha: 0.2)
+                  : Colors.white.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: focused ? scheme.primary : Colors.white24,
+                  width: focused ? 2 : 1)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.refresh),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(tr('Search again'),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ]),
+        ),
+      );
 
   @override
   void dispose() {
@@ -243,7 +286,10 @@ class _ArchiveSourceDrawerState extends State<_ArchiveSourceDrawer> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-              child: Text(tr('Up/Down: browse · OK: switch · Back: close'),
+              child: Text(
+                  _canSearchAgain || _onSearchRow
+                      ? tr('OK: search again · Back: close')
+                      : tr('Up/Down: browse · OK: switch · Back: close'),
                   style: TextStyle(
                       color: Colors.white70, fontSize: _compact ? 10 : 12)),
             ),
@@ -261,18 +307,36 @@ class _ArchiveSourceDrawerState extends State<_ArchiveSourceDrawer> {
                       ? Center(
                           child: Padding(
                               padding: const EdgeInsets.all(24),
-                              child: Text(
-                                  _session?.onlyTorrentsFound == true
-                                      ? torrentsOnlyMessage()
-                                      : tr(
-                                          'No playable stream for this title.'),
-                                  textAlign: TextAlign.center)))
+                              child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                        _session?.onlyTorrentsFound == true
+                                            ? torrentsOnlyMessage()
+                                            : tr(
+                                                'No playable stream for this title.'),
+                                        textAlign: TextAlign.center),
+                                    if (_canSearchAgain) ...[
+                                      const SizedBox(height: 16),
+                                      // Drawn focused: the drawer keeps the
+                                      // remote itself, OK presses it.
+                                      _searchAgainBox(scheme, focused: true),
+                                    ],
+                                  ])))
                       : ListView.builder(
                           controller: _scroll,
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           itemExtent: _rowHeight,
-                          itemCount: _options.length,
+                          itemCount: _rows,
                           itemBuilder: (_, index) {
+                            if (index >= _options.length) {
+                              return Align(
+                                  alignment: Alignment.topCenter,
+                                  child: Padding(
+                                      padding: const EdgeInsets.only(top: 10),
+                                      child: _searchAgainBox(scheme,
+                                          focused: index == _index)));
+                            }
                             final option = _options[index];
                             final info = archiveMediaFileInfo(option);
                             final current = index == _currentIndex;

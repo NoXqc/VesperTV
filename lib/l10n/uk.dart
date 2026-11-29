@@ -4074,4 +4074,12 @@ const Map<String, String> kUk = {
       "Скопійовано",
   "Copy code":
       "Копіювати код",
+
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Шукати знову",
+  "Slow add-ons often answer the second time.":
+      "Повільні доповнення часто відповідають з другого разу.",
+  "OK: search again · Back: close":
+      "OK: шукати знову · «Назад»: закрити",
 };

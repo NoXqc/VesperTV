@@ -539,6 +539,17 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-27 - Media Hub: Search again when no stream was found (`claude/hub-search-again`, worktree
+  `VesperTV-claude-searchagain`, from main d32d2d4):** Discord (Kal-el23): "no stream available" often (a slow add-on
+  past its own time limit, AIOStreams 7 s by default, answers with nothing) and the source chip's Retry couldn't be
+  reached with the remote ("I'm never able to get to that toggle"). The stream list's empty state now has a focused
+  **Search again** tile (`ArchiveStreamSession.searchAgain`: every source that failed or found nothing asks again;
+  `canSearchAgain`), it keeps the remote while they answer and the first stream that comes takes it (`_searchNode`); a
+  chip of a source that found nothing asks it again (it only filtered to an empty list); the picker's key-listening
+  `Focus` wrapper is `canRequestFocus: false, skipTraversal: true` (§10). Player Stream sources drawer: OK = Search
+  again when nothing is listed, else a Search again row after the streams (Down). 3 strings x 8 languages; remote.html
+  "No stream found? Search again" + guide.json. test/archive_search_again_test.dart (6). Log `ArchiveStreams: search
+  again sources=N`.
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now

@@ -4602,4 +4602,12 @@ const Map<String, String> kEs = {
       "Copiado",
   "Copy code":
       "Copiar código",
+
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Buscar de nuevo",
+  "Slow add-ons often answer the second time.":
+      "Los complementos lentos suelen responder la segunda vez.",
+  "OK: search again · Back: close":
+      "OK: buscar de nuevo · Atrás: cerrar",
 };

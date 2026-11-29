@@ -4505,4 +4505,12 @@ const Map<String, String> kDe = {
       "Kopiert",
   "Copy code":
       "Code kopieren",
+
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Erneut suchen",
+  "Slow add-ons often answer the second time.":
+      "Langsame Add-ons antworten oft beim zweiten Mal.",
+  "OK: search again · Back: close":
+      "OK: erneut suchen · Zurück: schließen",
 };

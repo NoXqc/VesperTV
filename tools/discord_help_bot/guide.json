@@ -696,6 +696,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "9c9a1e5f1428bde2",
+    "category": "Media Hub",
+    "title": "No stream found? Search again",
+    "answer": "When the stream list says No playable stream for this title, Search again is already selected: press OK. It asks every source that found nothing or failed once more. A slow add-on that ran past its own time limit (AIOStreams waits 7 seconds by default) answers with nothing, and the second time it often has the streams. In the stream list, OK on a source that says No streams or Retry asks just that one again. In the player, Stream sources ( → ) has Search again at the end of the list when a source found nothing.",
+    "controls": "Media Hub › a title › Play",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "5af6f645926e8d53",
     "category": "Media Hub",
     "title": "Watch with Real-Debrid or TorBox",

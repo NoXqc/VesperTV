@@ -4609,4 +4609,12 @@ const Map<String, String> kIt = {
       "Copiato",
   "Copy code":
       "Copia codice",
+
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Cerca di nuovo",
+  "Slow add-ons often answer the second time.":
+      "I componenti aggiuntivi lenti spesso rispondono la seconda volta.",
+  "OK: search again · Back: close":
+      "OK: cerca di nuovo · Indietro: chiudi",
 };
