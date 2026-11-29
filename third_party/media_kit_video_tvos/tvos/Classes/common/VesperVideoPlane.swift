@@ -116,15 +116,30 @@ final class VesperVideoPlane {
   }
 
   /// Shows the plane at [rect] (window points, where Flutter's hole is).
+  /// The plane keeps the window's size and the Metal layer its bounds: a
+  /// transform scales and moves it there. 1068 resized the layer itself:
+  /// MoltenVK takes the layer's bounds as the surface size, so mpv's
+  /// swapchain was rebuilt at the guide preview's size and, back in full
+  /// screen, drew the picture preview-sized in the top-left corner of a 4K
+  /// drawable, rebuilding over and over (owner's photo: "the mini player
+  /// does not expand", ESPN 4K dropping 160 frames per 10 s). [radius] is
+  /// unused (Flutter's clip rounds the hole).
   func frame(_ rect: CGRect, radius: CGFloat) {
     guard let view = plane, let window = view.superview as? UIWindow else { return }
+    let full = window.bounds
+    guard full.width > 1, full.height > 1, rect.width > 0, rect.height > 0 else { return }
     setFlutterOpaque(false)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    view.frame = rect
-    view.layer.cornerRadius = radius
-    layer.frame = view.bounds
-    fixDrawable(window)
+    if view.bounds.size != full.size {
+      view.transform = .identity
+      view.frame = full
+      layer.frame = view.bounds
+      fixDrawable(window)
+    }
+    view.transform = CGAffineTransform(
+      translationX: rect.midX - full.midX, y: rect.midY - full.midY
+    ).scaledBy(x: rect.width / full.width, y: rect.height / full.height)
     view.isHidden = false
     CATransaction.commit()
   }

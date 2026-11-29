@@ -670,6 +670,18 @@ keeps its own texture players.
   play keys only with the mini player on. Without it, Play / Play-Pause now opens the card the remote is
   on, as OK does (`HomeMini: Play/Pause opens ...`).
 
+**Box test of 1068 (owner's photo + live log; Claude drove the box over Wi-Fi first, pyatv + DDI screenshots):**
+guide preview on the plane ("mpv switched to the plane for the guide (before its stream)", picture after
+1.1 s, at 562x314 35,87), full screen and Back moved it with no decoder restart (CBC Montreal 720p30, 0-2
+drops). Then ESPN 4K in full screen showed the picture preview-sized in the top-left corner of a black screen
+("the mini player does not expand") and dropped ~160 of 600 frames per 10 s, while the log said the plane was
+at 1920x1080 0,0. Cause: `frame()` resized the Metal layer to the hole; MoltenVK takes the layer's bounds as
+the surface size, so mpv's swapchain was rebuilt at the preview's size while `fixDrawable` set the 4K drawable
+back: mpv drew a preview-sized picture into the corner of 4K drawables and rebuilt again and again. 1069: the
+plane keeps the window's size and the layer its bounds; a transform (scale + move about the centre) puts it
+on the hole. Driving the box over Wi-Fi makes the Apple TV the TV's active input (HDMI-CEC) even when awake:
+only with the owner's OK (or Control TVs and Receivers off).
+
 ## Sideloading (no Mac, no TestFlight review)
 
 Every `tvos-build.yml` run (TestFlight or not) uploads the artifact
