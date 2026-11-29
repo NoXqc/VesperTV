@@ -23,6 +23,10 @@ Server half of Add Playlist > **From my phone** when the phone is *not* on the T
   Each sync has **4 device slots** identified by hashed random `X-Sync-Device` ids.
   A fourth device gets 403 plus `X-Sync-Error: device-limit` / `X-Sync-Max-Devices: 3`.
   `DELETE /api/sync/<id>/device` frees the caller's slot; 30 days idle frees it automatically.
+  **Devices on this sync (2026-11-29):** `GET /api/sync/<id>/devices` (X-Vault-Token) lists the live
+  slots (hash, last check-in, `you`, and the device's `X-Sync-Label`: its name sealed with the sync key,
+  kept as is, unreadable here); `DELETE /api/sync/<id>/devices/<slot>` frees another device's slot and
+  refuses that device for 30 days (`X-Sync-Error: device-removed`). Same nginx `/api/sync/` location.
   Reset (`X-Sync-Revoke: 1`) overwrites the old encrypted snapshot, drops its slots and leaves
   only an opaque reset marker for 30 days. Later PUTs on the old id return 410; GETs do not
   extend the marker's expiry. The relay never decrypts the snapshot or marker.

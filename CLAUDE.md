@@ -547,6 +547,14 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   Right from the rail lands on the first row on screen (a folded header gets `firstNode`). Search unchanged. Old tests turn
   folding off (`debugFoldSettingsSections = false` in test/flutter_test_config.dart); test/settings_folds_test.dart (3) turns
   it on. No new strings. remote.html + guide.json. Not box-tested.
+- **Claude, 2026-11-29 - Devices on this sync (`claude/sync-devices`, worktree `VesperTV-claude-syncdevices`, from
+  main 17835303):** Reddit (Individual-Room27): "How can I see which devices are limited ... avoid waiting 30 days";
+  owner: "Add it". Settings > Backup & devices > Sync > **Devices on this sync**: name, icon, last synced, Remove (frees
+  the place; that device gets `device-removed` and stops). Names travel sealed with the sync key (`X-Sync-Label`), the
+  relay keeps them beside the slot without reading them; a device refused for the limit lists them too and joins after a
+  Remove. Relay: `GET /api/sync/<id>/devices`, `DELETE /api/sync/<id>/devices/<slot>`, meta `lbl` + `gone`. Details:
+  dev-notes/cloud-sync.md "Devices on this sync". 9 strings x 8 languages; remote.html + guide.json. Tests:
+  test_sync.py (+4), test/sync_devices_test.dart (5), sync_screen_test.
 - **Claude, 2026-11-28 - Multiview presets (`claude/mv-presets`, worktree `VesperTV-claude-mvpresets`, from main
   d32d2d4):** owner (Apple TV 1069 test): "we should add *save preset* for multiview on all platform-up to 5 presets".
   Header **Presets** on Android `MultiviewScreen` and `DesktopMultiviewScreen` (computers / iPhone / Apple TV), one menu

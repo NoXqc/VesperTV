@@ -1488,6 +1488,14 @@
     "url": "https://vespertv.app/remote.html#Sync"
   },
   {
+    "id": "6f16c535afa49a8d",
+    "category": "Sync",
+    "title": "See which devices sync and free a place",
+    "answer": "A sync takes up to 4 devices. Devices on this sync lists each one with its name and when it last synced; OK on another device and Remove frees its place at once (it stops syncing, and keeps what's on it). A device that was told the sync is full shows the list too, under the message: remove one there and it joins. Names show from VesperTV 1.0.74; older devices appear as \"A device without a name\". The names are encrypted with your sync code: our server can't read them.",
+    "controls": "Settings > Backup & devices > Sync > Devices on this sync",
+    "url": "https://vespertv.app/remote.html#Sync"
+  },
+  {
     "id": "8b2b16db2844665d",
     "category": "Sync",
     "title": "Sync now and last sync time",

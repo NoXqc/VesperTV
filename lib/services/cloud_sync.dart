@@ -6,6 +6,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:http/http.dart' as http;
 
 import 'cloud_transfer.dart';
@@ -141,6 +142,83 @@ class SyncDeviceLimit implements Exception {
 /// when its answer doesn't say.
 const int kSyncMaxDevices = 4;
 
+/// Another device removed this one in Devices on this sync: it stops
+/// syncing (linked again, it gets a new id and a place).
+class SyncRemoved implements Exception {
+  const SyncRemoved();
+}
+
+/// The relay's id for a device's place: what it keeps of the device id
+/// (relay.py `_device_hash`), never the id itself.
+String syncDeviceSlot(String deviceId) =>
+    sha256.convert(ascii.encode(deviceId)).toString().substring(0, 32);
+
+/// What a device says about itself in Devices on this sync (Reddit user,
+/// 2026-11-29: "How can I see which devices are limited"). It travels
+/// sealed with the sync's key (`X-Sync-Label`): the relay keeps it beside
+/// the place without being able to read it.
+class SyncDeviceLabel {
+  const SyncDeviceLabel(
+      {required this.name, this.kind = 'other', this.app = ''});
+
+  /// "onn 4K Pro Streaming Device", "Apple TV", "Windows · DESKTOP-1".
+  final String name;
+
+  /// 'tv', 'phone', 'computer' or 'other': the row's icon.
+  final String kind;
+
+  /// VesperTV's version on it ("1.0.74").
+  final String app;
+
+  String encode() => jsonEncode({
+        'n': name.length > 60 ? name.substring(0, 60) : name,
+        'k': kind,
+        if (app.isNotEmpty) 'a': app,
+      });
+
+  static SyncDeviceLabel? decode(String text) {
+    try {
+      final m = jsonDecode(text);
+      if (m is! Map || m['n'] is! String) return null;
+      return SyncDeviceLabel(
+          name: m['n'] as String,
+          kind: m['k'] is String ? m['k'] as String : 'other',
+          app: m['a'] is String ? m['a'] as String : '');
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// One place on the sync as the relay lists it.
+class SyncDeviceSlot {
+  const SyncDeviceSlot(
+      {required this.id, required this.seen, this.you = false, this.label});
+
+  /// [syncDeviceSlot] of the device's id.
+  final String id;
+
+  /// Its last check-in (the relay notes it at most once an hour).
+  final DateTime seen;
+
+  /// The device asking.
+  final bool you;
+
+  /// Null: a device that sends no name yet (1.0.73 and older).
+  final SyncDeviceLabel? label;
+}
+
+/// Devices on this sync: the places in use, most recently seen first.
+class SyncDeviceSlots {
+  const SyncDeviceSlots(this.max, this.devices);
+  final int max;
+  final List<SyncDeviceSlot> devices;
+}
+
+/// Sealed labels by sync id + text: sealing gives new bytes each time,
+/// and a new label makes the relay rewrite its notes.
+final _sealedLabels = <String, String>{};
+
 /// A random id for this device's slot on the relay (not tied to the
 /// hardware; a new one after Stop syncing).
 String newSyncDeviceId() => base64Url
@@ -155,7 +233,7 @@ class SyncConflict implements Exception {
 
 /// Talks to `/api/sync/<id>` for one secret.
 class SyncClient {
-  SyncClient(this.keys, {this.deviceId, http.Client? client})
+  SyncClient(this.keys, {this.deviceId, this.label, http.Client? client})
       : _http = client ?? http.Client();
 
   final VaultKeys keys;
@@ -163,19 +241,89 @@ class SyncClient {
   /// This device's slot id ([SyncState.deviceId]); null only for states
   /// saved before the device limit (they get one at their next sync).
   final String? deviceId;
+
+  /// This device's [SyncDeviceLabel], sealed (`X-Sync-Label`).
+  final String? label;
   final http.Client _http;
 
+  /// [label]: the plain [SyncDeviceLabel.encode] text; sealed here.
   static Future<SyncClient> forSecret(List<int> secret,
-          {String? deviceId, http.Client? client}) async =>
-      SyncClient(await VaultKeys.fromMaster(secret),
-          deviceId: deviceId, client: client);
+      {String? deviceId, String? label, http.Client? client}) async {
+    final keys = await VaultKeys.fromMaster(secret);
+    String? sealed;
+    if (label != null && deviceId != null) {
+      final cacheKey = '${keys.id}|$label';
+      sealed = _sealedLabels[cacheKey] ??= base64Url
+          .encode(await sealVaultBlob(keys, utf8.encode(label)))
+          .replaceAll('=', '');
+    }
+    return SyncClient(keys, deviceId: deviceId, label: sealed, client: client);
+  }
 
   Uri get _uri => Uri.parse('$cloudTransferBase/api/sync/${keys.id}');
 
   Map<String, String> get _headers => {
         ...kRelayAppHeaders,
         if (deviceId != null) 'X-Sync-Device': deviceId!,
+        if (deviceId != null && label != null) 'X-Sync-Label': label!,
       };
+
+  Uri get _devicesUri =>
+      Uri.parse('$cloudTransferBase/api/sync/${keys.id}/devices');
+
+  /// The places in use and the names the devices sealed. Throws
+  /// [TransferException] or [SyncRevoked].
+  Future<SyncDeviceSlots> devices() async {
+    final res = await _call(() => _http
+        .get(_devicesUri, headers: {..._headers, 'X-Vault-Token': keys.token}));
+    // 404: a relay without the list yet (the sync itself exists while a
+    // device asks), never "no devices".
+    if (res.statusCode == 410) throw const SyncRevoked();
+    if (res.statusCode != 200) {
+      throw const TransferException(TransferError.unreachable);
+    }
+    final Map<String, Object?> body;
+    try {
+      body = (jsonDecode(res.body) as Map).cast<String, Object?>();
+    } catch (_) {
+      throw const TransferException(TransferError.invalid);
+    }
+    final slots = <SyncDeviceSlot>[];
+    for (final d in body['devices'] as List? ?? const []) {
+      if (d is! Map || d['id'] is! String || d['seen'] is! num) continue;
+      slots.add(SyncDeviceSlot(
+          id: d['id'] as String,
+          seen: DateTime.fromMillisecondsSinceEpoch(
+              ((d['seen'] as num) * 1000).round()),
+          you: d['you'] == true,
+          label: d['label'] is String
+              ? await _openLabel(d['label'] as String)
+              : null));
+    }
+    return SyncDeviceSlots(
+        (body['max'] as num?)?.toInt() ?? kSyncMaxDevices, slots);
+  }
+
+  Future<SyncDeviceLabel?> _openLabel(String sealed) async {
+    try {
+      final clear = await openVaultBlob(
+          keys, base64Url.decode(base64Url.normalize(sealed)));
+      return clear == null ? null : SyncDeviceLabel.decode(utf8.decode(clear));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Frees another device's place ([SyncDeviceSlot.id]); that device stops
+  /// at its next sync. Missing counts as freed.
+  Future<void> removeDevice(String slot) async {
+    final res = await _call(() => _http.delete(Uri.parse('$_devicesUri/$slot'),
+        headers: {...kRelayAppHeaders, 'X-Vault-Token': keys.token}));
+    if (res.statusCode == 410) throw const SyncRevoked();
+    if (res.statusCode != 204 && res.statusCode != 404) {
+      throw const TransferException(TransferError.unreachable);
+    }
+  }
 
   /// The server's snapshot; version 0 + empty when there is none (new, or
   /// deleted after 3 months unused). [knownVersion]: answer "unchanged"
@@ -304,10 +452,16 @@ class SyncClient {
             int.tryParse(res.headers['x-sync-max-devices'] ?? '') ??
                 kSyncMaxDevices);
       }
+      if (res.statusCode == 403 &&
+          res.headers['x-sync-error'] == 'device-removed') {
+        throw const SyncRemoved();
+      }
       return res;
     } on TransferException {
       rethrow;
     } on SyncDeviceLimit {
+      rethrow;
+    } on SyncRemoved {
       rethrow;
     } catch (_) {
       throw const TransferException(TransferError.unreachable);
@@ -605,6 +759,10 @@ class SyncEngine {
 
   Future<void>? _running;
 
+  /// This device's [SyncDeviceLabel.encode] text, sent sealed with every
+  /// sync call (Devices on this sync); null = none.
+  String? deviceLabel;
+
   /// Starts syncing with a new secret (first device) or a linked/recovered
   /// one (joining device). The next [sync] does the work. [deviceId] keeps
   /// this device's id (Reset sync code); null = a new one.
@@ -771,7 +929,7 @@ class SyncEngine {
     final client = offline
         ? null
         : await SyncClient.forSecret(state.secret,
-            deviceId: state.deviceId, client: httpClient);
+            deviceId: state.deviceId, label: deviceLabel, client: httpClient);
     try {
       for (var attempt = 0;; attempt++) {
         final remote = client == null

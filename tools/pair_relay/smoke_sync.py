@@ -4,6 +4,8 @@ Creates a random test-only blob, checks conditional requests, then deletes it.
 No user data, sync secrets or ids are printed. Never run against production
 without the owner's approval. Usage: python smoke_sync.py BASE_URL
 """
+import hashlib
+import json
 import secrets
 import sys
 import urllib.error
@@ -61,6 +63,18 @@ def smoke(base):
             raise RuntimeError("test device could not leave")
         if request("GET", **{"X-Sync-Device": extra})[0] != 200:
             raise RuntimeError("leaving did not free the test slot")
+        # Devices on this sync: list the places, free one, that device is
+        # told it was removed.
+        status, _, body = request("GET", suffix="/devices")
+        listing = json.loads(body) if status == 200 else {}
+        if len(listing.get("devices", [])) != MAX_DEVICES:
+            raise RuntimeError(f"device list: expected {MAX_DEVICES} places, got {status}")
+        gone = hashlib.sha256(extra.encode("ascii")).hexdigest()[:32]
+        if request("DELETE", suffix="/devices/" + gone)[0] != 204:
+            raise RuntimeError("removing a test device failed")
+        status, headers, _ = request("GET", **{"X-Sync-Device": extra})
+        if status != 403 or headers.get("X-Sync-Error") != "device-removed":
+            raise RuntimeError("removed test device was not refused")
         marker = b"\x01" + secrets.token_bytes(63)
         if request("PUT", marker, **{"If-Match": '"2"', "X-Sync-Revoke": "1"})[0] != 204:
             raise RuntimeError("test reset marker was not accepted")
@@ -73,7 +87,7 @@ def smoke(base):
             raise RuntimeError("test blob cleanup failed")
     if request("GET")[0] != 404:
         raise RuntimeError("deleted test blob did not return 404")
-    print("Sync smoke passed: >8 KB, 304/412, device limit/leave, reset/410, cleanup/404.")
+    print("Sync smoke passed: >8 KB, 304/412, device limit/leave, devices list/remove, reset/410, cleanup/404.")
 
 
 if __name__ == "__main__":

@@ -4052,4 +4052,23 @@ const Map<String, String> kUk = {
       "Ще один крок",
   "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
       "Цей пристрій приховує сторінку Android «Показ поверх інших додатків». Безкоштовний додаток «{name}» відкриває {app} замість цього: Налаштування > Резервні копії та пристрої > Кнопки пульта.",
+  // Settings > Sync > Devices on this sync (2026-11-29).
+  "Devices on this sync":
+      "Пристрої цієї синхронізації",
+  "{used} of {max} places used. A device unused for 30 days frees its place on its own.":
+      "Зайнято місць: {used} з {max}. Пристрій, що не використовувався 30 днів, сам звільняє місце.",
+  "Remove one to make room for this device.":
+      "Видаліть один, щоб звільнити місце для цього пристрою.",
+  "A device without a name":
+      "Пристрій без назви",
+  "Its name shows once it has VesperTV 1.0.74 or newer.":
+      "Його назва з'явиться, коли на ньому буде VesperTV 1.0.74 або новіша.",
+  "Remove {name}":
+      "Видалити {name}",
+  "It stops syncing and its place is freed. What is on it stays there. To sync it again, link it with a new code.":
+      "Він припиняє синхронізацію, а його місце звільняється. Те, що на ньому, лишається. Щоб синхронізувати його знову, під'єднайте його новим кодом.",
+  "Another device removed this one from the sync. Link it again to sync.":
+      "Інший пристрій видалив цей із синхронізації. Під'єднайте його знову, щоб синхронізувати.",
+  "Last synced: {time}":
+      "Остання синхронізація: {time}",
 };

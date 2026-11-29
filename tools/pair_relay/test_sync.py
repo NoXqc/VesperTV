@@ -281,6 +281,94 @@ class SyncApiTests(unittest.TestCase):
         self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[1]})[2], self.blob)
         self.assertEqual(self.meta()["ver"], 1)
 
+    def test_devices_lists_live_slots_and_marks_the_caller(self):
+        self.fill_devices()
+        path = f"/api/sync/{self.sid}/devices"
+        status, headers, body = self.request(path=path, headers={
+            "X-Vault-Token": self.token, "X-Sync-Device": self.devices[2]})
+        self.assertEqual(status, 200)
+        listing = json.loads(body)
+        self.assertEqual(listing["max"], 4)
+        self.assertEqual(len(listing["devices"]), 4)
+        mine = relay._device_hash(self.devices[2])
+        self.assertEqual([d["id"] for d in listing["devices"] if d["you"]], [mine])
+        self.assertTrue(all(d["seen"] == self.now for d in listing["devices"]))
+        # Only hashes: no device id ever comes back.
+        for device in self.devices:
+            self.assertNotIn(device.encode(), body)
+        self.assertEqual(self.request(path=path, headers={"X-Vault-Token": self.wrong_token})[0], 403)
+        self.assertEqual(self.request(path=path)[0], 400)
+        self.assertEqual(self.request(path=f"/api/sync/another_fixture_0123456789/devices",
+                                      headers={"X-Vault-Token": self.token})[0], 404)
+        # Idle slots are left out like the limit leaves them out.
+        self.now += relay.SYNC_DEVICE_IDLE
+        listing = json.loads(self.request(path=path, headers={"X-Vault-Token": self.token})[2])
+        self.assertEqual(listing["devices"], [])
+
+    def test_remove_frees_a_slot_and_refuses_that_device_for_30_days(self):
+        self.fill_devices()
+        gone = relay._device_hash(self.devices[1])
+        remove = f"/api/sync/{self.sid}/devices/{gone}"
+        self.assertEqual(self.delete(path=remove, token=self.wrong_token)[0], 403)
+        self.assertEqual(len(self.meta()["dev"]), 4)
+        self.assertEqual(self.delete(path=remove)[0], 204)
+        self.assertNotIn(gone, self.meta()["dev"])
+        self.assertEqual(self.meta()["gone"], {gone: self.now})
+        # The removed device is told so, on GET and PUT, and takes no place.
+        for result in [self.request(headers={"X-Sync-Device": self.devices[1]}),
+                       self.put(1, headers={"X-Sync-Device": self.devices[1]})]:
+            self.assertEqual(result[0], 403)
+            self.assertEqual(result[1]["X-Sync-Error"], "device-removed")
+        self.assertEqual(len(self.meta()["dev"]), 3)
+        # Its place is free for a new device (a re-link gets a new id).
+        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[4]})[0], 200)
+        # An upload keeps the marker; after 30 days it's gone.
+        self.assertEqual(self.put(1, headers={"X-Sync-Device": self.devices[0]})[0], 204)
+        self.assertIn(gone, self.meta()["gone"])
+        self.now += relay.SYNC_DEVICE_IDLE
+        self.assertEqual(self.put(2, headers={"X-Sync-Device": self.devices[0]})[0], 204)
+        self.assertNotIn("gone", self.meta())
+        # Malformed slot ids never match the route.
+        self.assertEqual(self.delete(path=f"/api/sync/{self.sid}/devices/XYZ")[0], 404)
+
+    def test_sealed_labels_kept_beside_slots_listed_and_dropped(self):
+        label_a = "A" * 60
+        label_b = "b_" * 30
+        self.assertEqual(self.put(headers={"X-Sync-Device": self.devices[0],
+                                           "X-Sync-Label": label_a})[0], 204)
+        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[1],
+                                               "X-Sync-Label": label_b})[0], 200)
+        h0, h1 = (relay._device_hash(d) for d in self.devices[:2])
+        self.assertEqual(self.meta()["lbl"], {h0: label_a, h1: label_b})
+        # A label that isn't base64url (or too short) is ignored.
+        self.request(headers={"X-Sync-Device": self.devices[2], "X-Sync-Label": "x y"})
+        self.assertEqual(set(self.meta()["lbl"]), {h0, h1})
+        listing = json.loads(self.request(path=f"/api/sync/{self.sid}/devices",
+                                          headers={"X-Vault-Token": self.token})[2])
+        labels = {d["id"]: d.get("label") for d in listing["devices"]}
+        self.assertEqual(labels, {h0: label_a, h1: label_b, relay._device_hash(self.devices[2]): None})
+        # A new name replaces the old one at once (not only at the hourly touch).
+        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[0],
+                                               "X-Sync-Label": label_b})[0], 200)
+        self.assertEqual(self.meta()["lbl"][h0], label_b)
+        # An upload keeps the others' labels.
+        self.assertEqual(self.put(1, headers={"X-Sync-Device": self.devices[1]})[0], 204)
+        self.assertEqual(set(self.meta()["lbl"]), {h0, h1})
+        # Leaving and removal drop the label with the slot.
+        self.delete(path=f"/api/sync/{self.sid}/device", headers={"X-Sync-Device": self.devices[0]})
+        self.assertEqual(set(self.meta()["lbl"]), {h1})
+        self.delete(path=f"/api/sync/{self.sid}/devices/{h1}")
+        self.assertNotIn("lbl", self.meta())
+
+    def test_reset_drops_removed_markers(self):
+        self.fill_devices()
+        gone = relay._device_hash(self.devices[3])
+        self.assertEqual(self.delete(path=f"/api/sync/{self.sid}/devices/{gone}")[0], 204)
+        self.put(1, headers={"X-Sync-Revoke": "1", "X-Sync-Device": self.devices[0]})
+        self.assertNotIn("gone", self.meta())
+        self.assertEqual(self.request(path=f"/api/sync/{self.sid}/devices",
+                                      headers={"X-Vault-Token": self.token})[0], 410)
+
     def test_slot_expires_exactly_after_30_days_idle(self):
         self.assertEqual(relay.SYNC_DEVICE_IDLE, 30 * 24 * 3600)
         self.fill_devices()

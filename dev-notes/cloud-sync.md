@@ -186,6 +186,30 @@ Deploying the relay change needs the owner's OK (back up the service, restart on
 - Limitation (no accounts): a modified build could reuse another device's id. Fine for the
   normal app / casual sharing.
 
+## Devices on this sync (Claude, 2026-11-29)
+Reddit (Individual-Room27): "How can I see which devices are limited so I can manage them and avoid
+waiting 30 days for a slot?" Settings > Backup & devices > Sync > **Devices on this sync**
+(`_SyncDevicesScreen`): every place in use, most recently seen first, with the device's name, an icon
+(TV / phone / computer), "This device" or "Last synced: <time>"; OK on another device = **Remove**.
+- **Names never reach the server in clear:** each device sends `X-Sync-Label` on its sync calls =
+  `SyncDeviceLabel` JSON (`n` name, `k` kind, `a` app version) sealed with the sync's vault key
+  (`sealVaultBlob`, AAD = sync id), base64url. The relay keeps it beside the slot hash (`lbl` in the
+  meta, dropped with the slot) and returns it in the list; any device holding the secret opens it.
+  The sealed text is cached per sync + text (`_sealedLabels`): a new one each call would rewrite the
+  meta each time. `describeSyncDevice`: Android `ro.product.manufacturer` + `model` (`syncDeviceName`
+  drops a repeated maker), TV = `DeviceTypeService.isTelevision`; Apple TV; iPhone / iPad; computers
+  `Windows · <hostname>`. 1.0.73 and older send no label: "A device without a name".
+- **Relay:** `GET /api/sync/<id>/devices` (X-Vault-Token; X-Sync-Device marks `you`) -> `{max, idle,
+  now, devices: [{id, seen, you, label?}]}`; `DELETE /api/sync/<id>/devices/<slot>` (X-Vault-Token)
+  frees the slot and puts its hash in `gone` for 30 days: that device's next GET / PUT gets **403 +
+  `X-Sync-Error: device-removed`** -> `SyncRemoved` -> `SyncStatus.removed` (engine stopped; linking
+  it again gives it a new device id). Reset drops `gone` with everything else.
+- **A device refused for the limit can make room:** `CloudSyncService._refused` keeps the secret it
+  tried (memory only) so the Sync page shows Devices on this sync under the limit message; Remove ->
+  `joinAgain()` -> back to the Sync page when it got the place.
+- Tests: tools/pair_relay/test_sync.py (list, remove + gone, labels, reset), test/sync_devices_test.dart
+  (sealed names against a local relay, removed device, refused device makes room, names).
+
 ### CODEX PICKUP (sync device limit — completed 2026-11-04)
 Done by Claude (committed on `claude/cloud-sync`): relay (`tools/pair_relay/relay.py`), client
 (`cloud_sync.dart`, `cloud_sync_service.dart`, `cloud_transfer.dart`), the link-code test updated.
