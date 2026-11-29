@@ -539,6 +539,15 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-28 - Multiview presets (`claude/mv-presets`, worktree `VesperTV-claude-mvpresets`, from main
+  d32d2d4):** owner (Apple TV 1069 test): "we should add *save preset* for multiview on all platform-up to 5 presets".
+  Header **Presets** on Android `MultiviewScreen` and `DesktopMultiviewScreen` (computers / iPhone / Apple TV), one menu
+  `widgets/multiview_presets_menu.dart`: OK opens a preset (playing channels keep their player, the rest close before the
+  new ones open), hold = Rename… / Replace with these screens / Delete, Save these screens as a preset (5 max: asks which
+  to replace); opening Multiview empty shows the presets first. `services/multiview_presets.dart`: channels (live only,
+  id + name, found by name when the id is gone), equal / 1 + 3, the screen with the sound; per viewer
+  `vesper_multiview_presets`, synced (ids remapped). 8 languages; remote.html + guide.json; dev-notes/features.md
+  (Multiview). test/multiview_presets_test.dart (11). Not box-tested.
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now

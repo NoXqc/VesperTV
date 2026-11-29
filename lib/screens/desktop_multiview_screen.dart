@@ -11,6 +11,7 @@ import '../utils/desktop_platform.dart';
 import '../models/channel.dart';
 import '../services/app_preferences.dart';
 import '../services/epg_service.dart';
+import '../services/multiview_presets.dart';
 import '../services/multiview_sports.dart';
 import '../services/playlist_manager.dart';
 import '../services/storage_service.dart';
@@ -23,6 +24,7 @@ import '../widgets/glass_menu.dart';
 import '../widgets/tv_dialog_option.dart';
 import '../widgets/tv_text_field_gate.dart';
 import '../widgets/hold_to_activate.dart';
+import '../widgets/multiview_presets_menu.dart';
 import '../widgets/roll_down_menu.dart';
 import '../widgets/sports_mode_live_panel.dart';
 import 'multiview_screen.dart'
@@ -180,6 +182,11 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         _cellFocus[0].requestFocus();
         await showMultiviewTips(context);
         if (mounted) _cellFocus[0].requestFocus();
+        if (mounted && first == null) await _presetsOnOpen();
+      });
+    } else if (first == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_presetsOnOpen());
       });
     }
     if (first != null) {
@@ -187,6 +194,103 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         if (mounted) _assign(0, first);
       });
     }
+  }
+
+  /// Opened empty: the saved presets first (Back = empty screens).
+  Future<void> _presetsOnOpen() async {
+    if (MultiviewPresets.read(context.read<StorageService>()).isEmpty) return;
+    await _openPresets();
+  }
+
+  /// Screens a preset can hold here: equal screens on a remote = the
+  /// [_slots] on show; a computer's 2 or 4 channels; 1 + 3 = all four places.
+  int get _placesShown => _main
+      ? _cellCount
+      : _tv
+          ? _slots
+          : _layout == _MultiviewLayout.dual
+              ? 2
+              : _cellCount;
+
+  /// Header > Presets: the viewer's saved screens (`showMultiviewPresets`).
+  Future<void> _openPresets() async {
+    final preset = await showMultiviewPresets(context, now: (
+      channels: [
+        for (var i = 0; i < _placesShown; i++) _cells[i].channel,
+      ],
+      main: _main,
+      audio: _activeCell,
+    ));
+    if (preset == null || !mounted) {
+      if (mounted && _tv) _cellFocus[_activeCell].requestFocus();
+      return;
+    }
+    _openPreset(preset);
+  }
+
+  /// Puts [preset]'s channels on the screens. A channel already playing
+  /// keeps its player (it moves to its place, nothing reconnects); the
+  /// others close before the new ones open.
+  void _openPreset(MultiviewPreset preset) {
+    final found = MultiviewPresets.resolve(preset,
+        context.read<PlaylistManager>().visibleChannels(category: 'tv'));
+    tellMissingPresetChannels(context, found.missing, preset.count);
+    final main = preset.main;
+    final soundChannel = preset.audio < found.channels.length
+        ? found.channels[preset.audio]
+        : null;
+    final List<Channel?> wanted = main
+        ? found.channels.take(_cellCount).toList()
+        : found.channels.whereType<Channel>().take(_cellCount).toList();
+    if (wanted.every((c) => c == null)) return;
+    var sound = soundChannel == null ? -1 : wanted.indexOf(soundChannel);
+    if (sound < 0) sound = wanted.indexWhere((c) => c != null);
+    debugPrint('MultiviewPresets: opening "${preset.name}" '
+        '(${main ? '1 + 3' : 'equal'}, ${wanted.whereType<Channel>().length} '
+        'of ${preset.count} found)');
+    final playing = <String, _MultiviewCell>{
+      for (final c in _cells)
+        if (c.channel != null && c.player != null) c.channel!.id: c,
+    };
+    final placed = List<_MultiviewCell?>.generate(
+        _cellCount,
+        (i) => i < wanted.length && wanted[i] != null
+            ? playing.remove(wanted[i]!.id)
+            : null);
+    final layout = main
+        ? _MultiviewLayout.main
+        : _tv || wanted.length > 2
+            ? _MultiviewLayout.quad
+            : _MultiviewLayout.dual;
+    setState(() {
+      _swapMode = false;
+      _enlarged = null;
+      _fullscreen = null;
+      _layout = layout;
+      _slots = main ? _cellCount : math.max(1, wanted.length);
+      for (var i = 0; i < _cellCount; i++) {
+        _cells[i] = placed[i] ?? _MultiviewCell();
+      }
+      _activeCell = sound;
+    });
+    for (final cell in playing.values) {
+      cell.completedSubscription?.cancel();
+      DesktopLiveRecovery.disposePlayer(cell.player);
+    }
+    final storage = context.read<StorageService>();
+    unawaited(storage.setMultiviewMain(main));
+    if (!main) {
+      unawaited(
+          storage.setMultiviewQuad(!_tv && layout == _MultiviewLayout.quad));
+    }
+    for (var i = 0; i < _cellCount; i++) {
+      _cells[i].player?.setVolume(i == sound ? 100 : 0);
+    }
+    for (var i = 0; i < wanted.length; i++) {
+      final channel = wanted[i];
+      if (channel != null && _cells[i].channel == null) _assign(i, channel);
+    }
+    if (_tv) _cellFocus[sound].requestFocus();
   }
 
   void _revealHeader({bool focus = false}) {
@@ -827,6 +931,13 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                                         ? _enterSwapMode
                                         : null,
                               ),
+                            TextButton.icon(
+                              icon: const Icon(Icons.bookmarks_outlined,
+                                  color: Colors.white, size: 18),
+                              label: Text(tr('Presets'),
+                                  style: const TextStyle(color: Colors.white)),
+                              onPressed: () => unawaited(_openPresets()),
+                            ),
                             const Spacer(),
                             if (_swapMode)
                               const _DesktopSwapPill()
@@ -1035,6 +1146,15 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 icon: const Icon(Icons.add_box_outlined,
                     color: Colors.white, size: 18),
                 label: Text(tr('Add screen'),
+                    style: const TextStyle(color: Colors.white)),
+              ),
+            if (_fullscreen == null)
+              TextButton.icon(
+                style: buttonStyle,
+                onPressed: () => unawaited(_openPresets()),
+                icon: const Icon(Icons.bookmarks_outlined,
+                    color: Colors.white, size: 18),
+                label: Text(tr('Presets'),
                     style: const TextStyle(color: Colors.white)),
               ),
             const Spacer(),

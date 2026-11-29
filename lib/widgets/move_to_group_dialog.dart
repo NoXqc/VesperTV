@@ -167,3 +167,9 @@ Future<String?> _askNewName(BuildContext context, String current,
 /// assertion, caught by test/tv_group_rename_menu_test.dart).
 void _disposeAfterClose(TextEditingController controller) =>
     Future.delayed(const Duration(seconds: 1), controller.dispose);
+
+/// Multiview > Presets > hold a preset > Rename…. Returns the new name (''
+/// for a cleared field), or null.
+Future<String?> askPresetName(BuildContext context, String current) =>
+    _askNewName(context, current,
+        title: tr('Rename preset'), label: tr('Preset name'));

@@ -55,6 +55,18 @@ Read before changing guide/Multiview/profiles/palettes/backup-server logic.
   Select = move audio (volume only), hold Select = Full screen / Reload / Change channel / Remove.
   Keeps the screen awake. Channel picker: group list + search + the current programme under each
   channel; Right from a group lands on the first channel (not the search field — Fire OS keyboard).
+  **Presets (2026-11-28, owner: "save preset for multiview on all platform - up to 5 presets"):**
+  header **Presets** (Android `MultiviewScreen`, computers / iPhone / Apple TV `DesktopMultiviewScreen`,
+  same menu: `widgets/multiview_presets_menu.dart` `showMultiviewPresets`). A preset
+  (`services/multiview_presets.dart`, `MultiviewPreset`) = channel ids + names (live only), equal screens
+  (closed up) or 1 + 3 (the four places, null = empty), the screen with the sound. OK opens one: channels
+  already playing keep their player (moved, no reconnect), the others close before the new ones open one at
+  a time; ids missing = found by name, else left out ("N of this preset's channels weren't found"). Hold
+  (`HoldToActivate`: remote repeats, mouse hold, touch long-press) = Rename… / Replace with these screens /
+  Delete. 5 max: Save asks which one to replace. Opening Multiview empty (no channel, no handover) with
+  presets shows the menu first. Stored per viewer in `vesper_multiview_presets` (JSON object
+  `{"presets": [...]}`), live-sync key, ids remapped by sync (`_SyncPlaylistRemap._json`). Portrait phone:
+  first 2 channels, equal screens. Log `MultiviewPresets:`. test/multiview_presets_test.dart.
 - **Settings > General** (`general_settings_screen.dart`): Android-only "Resume last channel at
   startup" (default on, `vesper_resume_last_channel_at_startup`) and "Show the Multiview tip"; on
   every platform a **History** section: "Clear search & channel history" (recent searches + live

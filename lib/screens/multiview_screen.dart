@@ -14,6 +14,7 @@ import '../services/playlist_edits.dart';
 import '../services/stream_probe.dart';
 import '../services/display_match.dart';
 import '../services/epg_service.dart';
+import '../services/multiview_presets.dart';
 import '../services/multiview_sports.dart';
 import '../services/playback_service.dart'
     show PlaybackService, learnHlsHost, streamController, unlearnHlsUrl;
@@ -26,6 +27,7 @@ import '../services/vod_buffering.dart';
 import '../widgets/auto_hide_overlay.dart';
 import '../widgets/game_channel_chooser.dart';
 import '../widgets/hold_to_activate.dart';
+import '../widgets/multiview_presets_menu.dart';
 import '../widgets/ink_layer.dart';
 import '../widgets/native_video_hole.dart';
 import '../widgets/roll_down_menu.dart';
@@ -588,6 +590,90 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     if (!mounted || _cells[index].channel != null) return;
     if (_slots == index + 1) setState(() => _slots--);
     _cells[math.max(0, index - 1)].focusNode.requestFocus();
+  }
+
+  /// Header > Presets (and on opening Multiview empty when presets exist):
+  /// the viewer's saved screens (`showMultiviewPresets`).
+  Future<void> _openPresets() async {
+    final preset = await showMultiviewPresets(context, now: (
+      channels: [
+        for (var i = 0; i < (_main ? _cellCount : _slots); i++)
+          _cells[i].channel,
+      ],
+      main: _main,
+      audio: _activeCell,
+    ));
+    if (preset == null || !mounted) return;
+    await _openPreset(preset);
+  }
+
+  /// Puts [preset]'s channels on the screens. A channel already playing
+  /// keeps its stream (it moves to its place, nothing reconnects); the
+  /// others close first, then the new ones open one at a time (one
+  /// connection each, like opening Multiview with several channels).
+  Future<void> _openPreset(MultiviewPreset preset) async {
+    final found = MultiviewPresets.resolve(preset,
+        context.read<PlaylistManager>().visibleChannels(category: 'tv'));
+    tellMissingPresetChannels(context, found.missing, preset.count);
+    // 1 + 3 needs the landscape grid; a phone held upright gets the first
+    // two channels as equal screens.
+    final main = preset.main && !_portrait;
+    final soundChannel = preset.audio < found.channels.length
+        ? found.channels[preset.audio]
+        : null;
+    final List<Channel?> wanted = main
+        ? found.channels.take(_cellCount).toList()
+        : found.channels.whereType<Channel>().take(_maxSlots).toList();
+    if (wanted.every((c) => c == null)) return;
+    var sound = soundChannel == null ? -1 : wanted.indexOf(soundChannel);
+    if (sound < 0) sound = wanted.indexWhere((c) => c != null);
+    debugPrint('MultiviewPresets: opening "${preset.name}" '
+        '(${main ? '1 + 3' : 'equal'}, ${wanted.whereType<Channel>().length} '
+        'of ${preset.count} found)');
+    final playing = <String, (Channel, VideoPlayerHdrController)>{
+      for (final c in _cells)
+        if (c.channel != null && c.controller != null)
+          c.channel!.id: (c.channel!, c.controller!),
+    };
+    final placed = List<(Channel, VideoPlayerHdrController)?>.generate(
+        _cellCount,
+        (i) => i < wanted.length && wanted[i] != null
+            ? playing.remove(wanted[i]!.id)
+            : null);
+    setState(() {
+      _swapMode = false;
+      _enlarged = null;
+      _fullscreen = null;
+      _othersHidden = false;
+      _main = main;
+      _slots = main ? _cellCount : math.max(1, wanted.length);
+      for (var i = 0; i < _cellCount; i++) {
+        _cells[i]
+          ..channel = placed[i]?.$1
+          ..controller = placed[i]?.$2;
+      }
+      _activeCell = sound;
+    });
+    final storage = context.read<StorageService>();
+    unawaited(storage.setMultiviewMain(main));
+    unawaited(storage.setMultiviewQuad(false));
+    // Closed before any new one opens: an account's connections are few.
+    for (final (_, controller) in playing.values) {
+      await controller.dispose();
+    }
+    if (!mounted) return;
+    for (var i = 0; i < _cellCount; i++) {
+      unawaited(_cells[i].controller?.setVolume(i == sound ? 1.0 : 0.0));
+    }
+    _cells[sound].focusNode.requestFocus();
+    _reportTiles();
+    _applyFrameSaver();
+    for (var i = 0; i < wanted.length; i++) {
+      final channel = wanted[i];
+      if (channel == null || _cells[i].controller != null) continue;
+      if (!mounted) return;
+      await _assign(i, channel);
+    }
   }
 
   /// Remove screen: closes it and moves the later screens up one place
@@ -1517,6 +1603,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       if (handover != null && _fullscreen == 0) _exitFullscreen();
       await _showTips();
       if (mounted) _cells[0].focusNode.requestFocus();
+      // Opened empty: the saved presets first (Back = empty screens).
+      if (mounted &&
+          initial.isEmpty &&
+          handover == null &&
+          MultiviewPresets.read(context.read<StorageService>()).isNotEmpty) {
+        await _openPresets();
+      }
     });
   }
 
@@ -1729,6 +1822,15 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
                 icon: const Icon(Icons.add_box_outlined,
                     color: Colors.white, size: 18),
                 label: Text(tr('Add screen'),
+                    style: const TextStyle(color: Colors.white)),
+              ),
+            if (_fullscreen == null)
+              TextButton.icon(
+                style: buttonStyle,
+                onPressed: () => unawaited(_openPresets()),
+                icon: const Icon(Icons.bookmarks_outlined,
+                    color: Colors.white, size: 18),
+                label: Text(tr('Presets'),
                     style: const TextStyle(color: Colors.white)),
               ),
             if (_fullscreen == null)
