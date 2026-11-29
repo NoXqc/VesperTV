@@ -1350,27 +1350,7 @@ class PlayerControls extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(_formatDuration(duration), style: time),
                 ]),
-              LayoutBuilder(
-                builder: (context, box) => box.maxWidth >= 600
-                    ? Row(children: [
-                        Expanded(child: info),
-                        Flexible(
-                            flex: 2,
-                            child: Align(
-                                alignment: Alignment.centerRight,
-                                child: buttons)),
-                      ])
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: 4),
-                          info,
-                          const SizedBox(height: 6),
-                          Center(child: buttons),
-                        ],
-                      ),
-              ),
+              PlayerPillRow(info: info, pill: buttons, narrowTopGap: 4),
             ],
           );
         },
