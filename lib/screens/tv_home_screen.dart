@@ -13755,14 +13755,19 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                           : null,
                       // Column lines (Settings > Appearance) colour the
                       // grid's outlines too; the focused cell keeps its own.
+                      // Transparent lines: no outlines (withValues would
+                      // turn transparent black into a black line).
                       border: Border.all(
                         color: _focused
                             ? accent
-                            : widget.isNow
-                                ? (_columnLineColor ?? accent)
-                                    .withValues(alpha: 0.85)
-                                : _columnLineColor?.withValues(alpha: 0.45) ??
-                                    Colors.white24,
+                            : _columnLineColor?.a == 0
+                                ? Colors.transparent
+                                : widget.isNow
+                                    ? (_columnLineColor ?? accent)
+                                        .withValues(alpha: 0.85)
+                                    : _columnLineColor?.withValues(
+                                            alpha: 0.45) ??
+                                        Colors.white24,
                         width: _focused ? 2 : (widget.isNow ? 1.5 : 1),
                       ),
                       borderRadius: BorderRadius.circular(6),

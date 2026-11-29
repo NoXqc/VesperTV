@@ -4479,6 +4479,8 @@ const Map<String, String> kEs = {
   // Settings > Appearance > Column lines (2026-11-25).
   "White":
       "Blanco",
+  // Column lines > Transparent (2026-11-29).
+  "Transparent": "Transparente",
   "Column lines":
       "Líneas de las columnas",
   "The colour of the lines between the columns and in the guide. Just for this profile.":

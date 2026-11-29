@@ -4486,6 +4486,8 @@ const Map<String, String> kIt = {
   // Settings > Appearance > Column lines (2026-11-25).
   "White":
       "Bianco",
+  // Column lines > Transparent (2026-11-29).
+  "Transparent": "Trasparente",
   "Column lines":
       "Linee delle colonne",
   "The colour of the lines between the columns and in the guide. Just for this profile.":

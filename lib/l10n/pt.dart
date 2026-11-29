@@ -4485,6 +4485,8 @@ const Map<String, String> kPt = {
       "Os canais dos jogos também podem vir dos grupos em direto que ocultaste, por isso um grupo oculto para manter a TV arrumada continua a ter os seus jogos. Os canais que ocultaste um a um ficam de fora. Nunca num perfil Infantil. Guardado para este espectador.",
   "White":
       "Branco",
+  // Column lines > Transparent (2026-11-29).
+  "Transparent": "Transparente",
   "Column lines":
       "Linhas das colunas",
   "The colour of the lines between the columns and in the guide. Just for this profile.":

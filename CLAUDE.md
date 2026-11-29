@@ -539,6 +539,12 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-29 - Column lines: Transparent (`claude/column-lines-clear`, worktree `VesperTV-claude-linesclear`,
+  from main d32d2d4):** uzumaki (Discord, via the owner's screenshot): "add transparent option to seperator lines".
+  Settings > Appearance > Look > Column lines > **Transparent** (id `none`): no lines between the columns, across the
+  tabs column / under the preview / the guide's hours, no programme outlines (space kept, focused cell keeps its
+  ring). Vesper AI `column_lines` value `none`. 8 languages; remote.html + guide.json; dev-notes/group-colours.md.
+  tv_group_colors_test, vesper_settings_tool_test. Not box-tested.
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now

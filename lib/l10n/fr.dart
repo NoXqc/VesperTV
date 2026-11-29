@@ -4492,6 +4492,8 @@ const Map<String, String> kFr = {
   // Settings > Appearance > Column lines (2026-11-25).
   "White":
       "Blanc",
+  // Column lines > Transparent (2026-11-29).
+  "Transparent": "Transparent",
   "Column lines":
       "Lignes des colonnes",
   "The colour of the lines between the columns and in the guide. Just for this profile.":

@@ -171,7 +171,7 @@
     "id": "51cf9906f6abedb4",
     "category": "Live TV",
     "title": "Colour the lines between the columns",
-    "answer": "The thin lines between the tabs, groups and channels columns, across the tabs column, under the preview and in the guide (its hours line and the programme outlines) can take a colour: the theme colour, white, or red, orange, yellow, green, aqua, blue, purple or pink. Default keeps the usual lines. Just for this profile.",
+    "answer": "The thin lines between the tabs, groups and channels columns, across the tabs column, under the preview and in the guide (its hours line and the programme outlines) can take a colour: the theme colour, white, or red, orange, yellow, green, aqua, blue, purple or pink, or Transparent for no lines at all. Default keeps the usual lines. Just for this profile.",
     "controls": "Settings → Appearance → Look → Column lines",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
