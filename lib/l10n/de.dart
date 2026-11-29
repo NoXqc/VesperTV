@@ -4075,4 +4075,11 @@ const Map<String, String> kDe = {
       "Festbreitenschrift",
   "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
       "Text-Untertitel und Closed Captions, auf diesem Gerät. Bild-Untertitel (DVB, PGS) behalten ihr eigenes Aussehen. Auch im Untertitel-Menü des Players.",
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Erneut suchen",
+  "Slow add-ons often answer the second time.":
+      "Langsame Add-ons antworten oft beim zweiten Mal.",
+  "OK: search again · Back: close":
+      "OK: erneut suchen · Zurück: schließen",
 };

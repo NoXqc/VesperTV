@@ -4015,4 +4015,11 @@ const Map<String, String> kPl = {
       "O stałej szerokości",
   "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
       "Napisy tekstowe i napisy dla niesłyszących, na tym urządzeniu. Napisy obrazkowe (DVB, PGS) zachowują swój wygląd. Także w menu Napisy odtwarzacza.",
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Szukaj ponownie",
+  "Slow add-ons often answer the second time.":
+      "Wolne dodatki często odpowiadają za drugim razem.",
+  "OK: search again · Back: close":
+      "OK: szukaj ponownie · Wstecz: zamknij",
 };

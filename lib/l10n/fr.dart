@@ -4193,4 +4193,11 @@ const Map<String, String> kFr = {
       "Chasse fixe",
   "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
       "Sous-titres texte et sous-titres codés, sur cet appareil. Les sous-titres en image (DVB, PGS) gardent leur propre style. Aussi dans le menu Sous-titres du lecteur.",
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Rechercher à nouveau",
+  "Slow add-ons often answer the second time.":
+      "Les extensions lentes répondent souvent la deuxième fois.",
+  "OK: search again · Back: close":
+      "OK : rechercher à nouveau · Retour : fermer",
 };

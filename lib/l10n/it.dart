@@ -4182,4 +4182,11 @@ const Map<String, String> kIt = {
       "Monospaziato",
   "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
       "Sottotitoli di testo e sottotitoli per non udenti, su questo dispositivo. I sottotitoli a immagine (DVB, PGS) mantengono il loro aspetto. Anche nel menu Sottotitoli del lettore.",
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Cerca di nuovo",
+  "Slow add-ons often answer the second time.":
+      "I componenti aggiuntivi lenti spesso rispondono la seconda volta.",
+  "OK: search again · Back: close":
+      "OK: cerca di nuovo · Indietro: chiudi",
 };

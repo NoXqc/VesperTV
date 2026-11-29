@@ -599,6 +599,17 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   remembered 7 days) + **no rewrite of a category that came back the same** (`category_sigs`, `upsertVodCategory(sig:)`).
   Owner's Tuliprox ("Dom", 1 connection) from the PC: ~20 min one by one -> 12.9-17.5 s, nothing new 10 s, sampled
   categories identical. Details: dev-notes/catalog-save-speed.md (last section).
+- **Claude, 2026-11-27 - Media Hub: Search again when no stream was found (`claude/hub-search-again`, worktree
+  `VesperTV-claude-searchagain`, from main d32d2d4):** Discord (Kal-el23): "no stream available" often (a slow add-on
+  past its own time limit, AIOStreams 7 s by default, answers with nothing) and the source chip's Retry couldn't be
+  reached with the remote ("I'm never able to get to that toggle"). The stream list's empty state now has a focused
+  **Search again** tile (`ArchiveStreamSession.searchAgain`: every source that failed or found nothing asks again;
+  `canSearchAgain`), it keeps the remote while they answer and the first stream that comes takes it (`_searchNode`); a
+  chip of a source that found nothing asks it again (it only filtered to an empty list); the picker's key-listening
+  `Focus` wrapper is `canRequestFocus: false, skipTraversal: true` (§10). Player Stream sources drawer: OK = Search
+  again when nothing is listed, else a Search again row after the streams (Down). 3 strings x 8 languages; remote.html
+  "No stream found? Search again" + guide.json. test/archive_search_again_test.dart (6). Log `ArchiveStreams: search
+  again sources=N`.
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now

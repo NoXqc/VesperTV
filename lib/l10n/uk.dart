@@ -4002,4 +4002,11 @@ const Map<String, String> kUk = {
       "Моноширинний",
   "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
       "Текстові субтитри та приховані субтитри, на цьому пристрої. Субтитри-зображення (DVB, PGS) зберігають власний вигляд. Також у меню «Субтитри» плеєра.",
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Шукати знову",
+  "Slow add-ons often answer the second time.":
+      "Повільні доповнення часто відповідають з другого разу.",
+  "OK: search again · Back: close":
+      "OK: шукати знову · «Назад»: закрити",
 };

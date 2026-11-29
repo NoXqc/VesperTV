@@ -4144,4 +4144,11 @@ const Map<String, String> kEl = {
       "Σταθερού πλάτους",
   "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
       "Υπότιτλοι κειμένου και κλειστοί υπότιτλοι, σε αυτή τη συσκευή. Οι υπότιτλοι εικόνας (DVB, PGS) κρατούν τη δική τους εμφάνιση. Και στο μενού Υπότιτλοι του προγράμματος αναπαραγωγής.",
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Νέα αναζήτηση",
+  "Slow add-ons often answer the second time.":
+      "Τα αργά πρόσθετα συχνά απαντούν τη δεύτερη φορά.",
+  "OK: search again · Back: close":
+      "OK: νέα αναζήτηση · Πίσω: κλείσιμο",
 };

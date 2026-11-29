@@ -4182,4 +4182,11 @@ const Map<String, String> kPt = {
       "Monoespaçado",
   "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
       "Legendas de texto e legendas ocultas, neste dispositivo. As legendas em imagem (DVB, PGS) mantêm o seu próprio aspeto. Também no menu Legendas do leitor.",
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Procurar novamente",
+  "Slow add-ons often answer the second time.":
+      "Os add-ons lentos respondem muitas vezes à segunda tentativa.",
+  "OK: search again · Back: close":
+      "OK: procurar novamente · Voltar: fechar",
 };

@@ -4169,4 +4169,11 @@ const Map<String, String> kEs = {
       "Monoespaciada",
   "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
       "Subtítulos de texto y subtítulos ocultos, en este dispositivo. Los subtítulos de imagen (DVB, PGS) mantienen su propio aspecto. También en el menú Subtítulos del reproductor.",
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Buscar de nuevo",
+  "Slow add-ons often answer the second time.":
+      "Los complementos lentos suelen responder la segunda vez.",
+  "OK: search again · Back: close":
+      "OK: buscar de nuevo · Atrás: cerrar",
 };

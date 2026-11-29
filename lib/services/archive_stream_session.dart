@@ -57,6 +57,37 @@ class ArchiveStreamSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Done, and some source failed or found nothing: Search again can ask
+  /// those once more.
+  bool get canSearchAgain =>
+      retrySource != null &&
+      active &&
+      !loading &&
+      statuses.values.any((s) =>
+          s == ArchiveSourceStatus.failed || s == ArchiveSourceStatus.empty);
+
+  /// Search again (Discord, Kal-el23, 2026-11-27: "no stream available"
+  /// often, and the source's Retry couldn't be reached with the remote):
+  /// every source that failed or found nothing asks again. An add-on that
+  /// ran past its own time limit (AIOStreams: 7 s by default) answers with
+  /// nothing; asked again, it often has the streams from its cache. False
+  /// when there's nothing to ask.
+  bool searchAgain() {
+    final retry = retrySource;
+    if (retry == null || !canSearchAgain) return false;
+    final keys = [
+      for (final e in statuses.entries)
+        if (e.value == ArchiveSourceStatus.failed ||
+            e.value == ArchiveSourceStatus.empty)
+          e.key
+    ];
+    debugPrint('ArchiveStreams: search again sources=${keys.length}');
+    for (final key in keys) {
+      unawaited(retry(key));
+    }
+    return true;
+  }
+
   void startRetry(String key) {
     if (!active) return;
     completedAt = null;
