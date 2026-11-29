@@ -1,13 +1,18 @@
 import 'dart:async';
 
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'cloud_sync.dart';
 import 'cloud_transfer.dart' show CloudTransfer;
+import 'device_memory_service.dart' show DeviceTypeService;
 import 'device_transfer.dart' show TransferException;
 import 'perf_diagnostics.dart';
 import '../utils/constants.dart';
+import '../utils/desktop_platform.dart' show isAppleTv;
 import 'storage_service.dart';
 
 /// What Settings > Sync shows (dev-notes/cloud-sync.md).
@@ -23,8 +28,75 @@ enum SyncStatus {
 
   /// The sync already has [kSyncMaxDevices] devices, so this one was
   /// refused (joining, or its slot expired after 30 days unused). It
-  /// doesn't sync; one of the others must stop syncing first.
+  /// doesn't sync; one of the others must stop syncing first, or it
+  /// removes one in Devices on this sync ([CloudSyncService.canListDevices]).
   full,
+
+  /// Another device removed this one in Devices on this sync: link it
+  /// again to sync.
+  removed,
+}
+
+/// This device as Devices on this sync shows it: the model on Android,
+/// the computer's name, else the kind of device.
+Future<SyncDeviceLabel> describeSyncDevice() async {
+  var app = '';
+  try {
+    app = (await PackageInfo.fromPlatform()).version;
+  } catch (_) {}
+  if (isAppleTv) return SyncDeviceLabel(name: 'Apple TV', kind: 'tv', app: app);
+  if (Platform.isAndroid) {
+    Future<String> prop(String name) async {
+      try {
+        return '${(await Process.run('getprop', [name])).stdout}'.trim();
+      } catch (_) {
+        return '';
+      }
+    }
+
+    final maker = await prop('ro.product.manufacturer');
+    final model = await prop('ro.product.model');
+    var tv = false;
+    try {
+      tv = await DeviceTypeService.isTelevision();
+    } catch (_) {}
+    return SyncDeviceLabel(
+        name: syncDeviceName(maker, model,
+            fallback: tv ? 'Android TV' : 'Android'),
+        kind: tv ? 'tv' : 'phone',
+        app: app);
+  }
+  if (Platform.isIOS) {
+    return SyncDeviceLabel(name: 'iPhone / iPad', kind: 'phone', app: app);
+  }
+  final os = Platform.isWindows
+      ? 'Windows'
+      : Platform.isMacOS
+          ? 'Mac'
+          : Platform.isLinux
+              ? 'Linux'
+              : Platform.operatingSystem;
+  var host = '';
+  try {
+    host = Platform.localHostname.split('.').first;
+  } catch (_) {}
+  return SyncDeviceLabel(
+      name: host.isEmpty || host == 'localhost' ? os : '$os · $host',
+      kind: 'computer',
+      app: app);
+}
+
+/// "onn" + "onn 4K Pro Streaming Device" -> the model alone; a model
+/// without its maker gets it in front ("Homatics Box R 4K Plus").
+@visibleForTesting
+String syncDeviceName(String maker, String model, {required String fallback}) {
+  maker = maker.trim();
+  model = model.trim();
+  if (model.isEmpty) return maker.isEmpty ? fallback : maker;
+  if (maker.isEmpty || model.toLowerCase().startsWith(maker.toLowerCase())) {
+    return model;
+  }
+  return '${maker[0].toUpperCase()}${maker.substring(1)} $model';
 }
 
 /// The app's cloud sync: owns the [SyncEngine], keeps its state in the
@@ -59,6 +131,25 @@ class CloudSyncService extends ChangeNotifier {
   /// The last sync's error, cleared by the next success.
   TransferException? _lastError;
   TransferException? get lastError => _lastError;
+
+  /// The sync that refused this device for the limit (memory only, until
+  /// the app closes): Devices on this sync can still list it and make
+  /// room, then [joinAgain].
+  ({List<int> secret, String? deviceId})? _refused;
+
+  /// Whether Settings can show Devices on this sync.
+  bool get canListDevices =>
+      _status == SyncStatus.on ||
+      (_status == SyncStatus.full && _refused != null);
+
+  /// Tests: what [describeSyncDevice] gives.
+  @visibleForTesting
+  static Future<SyncDeviceLabel> Function() describe = describeSyncDevice;
+
+  Future<String?>? _label;
+  Future<String?> _deviceLabel() => _label ??= describe()
+      .then<String?>((l) => l.encode())
+      .catchError((Object _) => null);
 
   Future<SyncEngine> _ensureEngine() async {
     final existing = _engine;
@@ -115,6 +206,64 @@ class CloudSyncService extends ChangeNotifier {
     if (_status == SyncStatus.full) {
       throw const SyncDeviceLimit(kSyncMaxDevices);
     }
+  }
+
+  /// Devices on this sync: its places, most recently seen first, with the
+  /// names the devices sealed. Throws [TransferException].
+  Future<SyncDeviceSlots> devices() async {
+    final who = await _devicesAccess();
+    if (who == null) return const SyncDeviceSlots(kSyncMaxDevices, []);
+    final label = await _deviceLabel();
+    final client = await SyncClient.forSecret(who.secret,
+        deviceId: who.deviceId, label: _status == SyncStatus.on ? label : null);
+    try {
+      return await client.devices();
+    } on SyncRevoked {
+      await _onRevokedOutsideSync();
+      return const SyncDeviceSlots(kSyncMaxDevices, []);
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Frees another device's place ([SyncDeviceSlot.id]): it stops syncing
+  /// at its next sync. Throws [TransferException].
+  Future<void> removeDevice(String slot) async {
+    final who = await _devicesAccess();
+    if (who == null) return;
+    final client = await SyncClient.forSecret(who.secret);
+    try {
+      await client.removeDevice(slot);
+      debugPrint('Sync: removed a device from this sync');
+    } on SyncRevoked {
+      await _onRevokedOutsideSync();
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Joins the sync that refused this device again, once a place is free.
+  /// Throws [SyncDeviceLimit] when it's still full.
+  Future<void> joinAgain() async {
+    final refused = _refused;
+    if (refused == null) return;
+    await _join(refused.secret);
+  }
+
+  Future<({List<int> secret, String? deviceId})?> _devicesAccess() async {
+    if (_status == SyncStatus.full) return _refused;
+    if (_status != SyncStatus.on) return null;
+    final state = await (await _ensureEngine()).store.load();
+    return state == null
+        ? null
+        : (secret: state.secret, deviceId: state.deviceId);
+  }
+
+  Future<void> _onRevokedOutsideSync() async {
+    if (_status != SyncStatus.on) return;
+    await (await _ensureEngine()).stop();
+    _status = SyncStatus.revoked;
+    notifyListeners();
   }
 
   /// A 16-digit code (10 minutes) for linking another device; null when
@@ -178,6 +327,7 @@ class CloudSyncService extends ChangeNotifier {
     notifyListeners();
     final watch = Stopwatch()..start();
     try {
+      engine.deviceLabel = await _deviceLabel();
       // Checked per key when the merge decides, so a sync that started
       // before the services loaded still holds what they now own.
       final result = await PerfDiagnostics.task(
@@ -190,6 +340,7 @@ class CloudSyncService extends ChangeNotifier {
                   StorageService.isLiveSyncKey(key)));
       _lastError = null;
       _lastSync = DateTime.now();
+      _refused = null;
       if (result == null) return 0;
       _restartNeeded = _appLoaded && result.deferred > 0;
       debugPrint('Sync: ${result.pulled} in, ${result.deferred} held, '
@@ -207,8 +358,18 @@ class CloudSyncService extends ChangeNotifier {
       return 0;
     } on SyncDeviceLimit catch (e) {
       debugPrint('Sync: refused, the sync already has ${e.max} devices');
+      final state = await engine.store.load();
+      _refused = state == null
+          ? null
+          : (secret: state.secret, deviceId: state.deviceId);
       await engine.stop();
       _status = SyncStatus.full;
+      return 0;
+    } on SyncRemoved {
+      debugPrint('Sync: removed on another device');
+      await engine.stop();
+      _status = SyncStatus.removed;
+      _refused = null;
       return 0;
     } on TransferException catch (e) {
       debugPrint('Sync: failed (${e.kind.name}) after '

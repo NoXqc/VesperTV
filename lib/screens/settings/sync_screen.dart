@@ -8,7 +8,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../l10n/l10n.dart';
 import '../../services/app_restart.dart';
 import '../../services/cloud_sync_service.dart';
-import '../../services/cloud_sync.dart' show SyncDeviceLimit, kSyncMaxDevices;
+import '../../services/cloud_sync.dart'
+    show SyncDeviceLimit, SyncDeviceSlot, SyncDeviceSlots, kSyncMaxDevices;
 import '../../services/cloud_transfer.dart';
 import '../../services/device_transfer.dart';
 import '../../services/parental_pin.dart';
@@ -88,6 +89,16 @@ class _SyncScreenState extends State<SyncScreen> {
     }
   }
 
+  /// Reddit user, 2026-11-29: which devices hold the places, and free one.
+  Widget _devicesTile() => _tile(
+      'devices',
+      Icons.devices_other,
+      tr('Devices on this sync'),
+      () => _run('devices', () async {
+            await Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const _SyncDevicesScreen()));
+          }));
+
   Future<bool> _unlock() async {
     if (!context.read<ParentalPin>().isSet) return true;
     return promptForPin(context);
@@ -130,8 +141,16 @@ class _SyncScreenState extends State<SyncScreen> {
     final on = sync.status == SyncStatus.on;
     final restart = on && sync.restartNeeded;
     final ids = on
-        ? [if (restart) 'restart', 'now', 'link', 'recovery', 'reset', 'stop']
-        : ['setup', 'join'];
+        ? [
+            if (restart) 'restart',
+            'now',
+            'devices',
+            'link',
+            'recovery',
+            'reset',
+            'stop'
+          ]
+        : [if (sync.canListDevices) 'devices', 'setup', 'join'];
     if (_shown != sync.status || restart != _restartShown) {
       _shown = sync.status;
       _restartShown = restart;
@@ -166,6 +185,12 @@ class _SyncScreenState extends State<SyncScreen> {
                   if (sync.status == SyncStatus.full) ...[
                     const SizedBox(height: 16),
                     Text(_syncDeviceLimitText()),
+                    if (sync.canListDevices) _devicesTile(),
+                  ],
+                  if (sync.status == SyncStatus.removed) ...[
+                    const SizedBox(height: 16),
+                    Text(tr(
+                        'Another device removed this one from the sync. Link it again to sync.')),
                   ],
                   if (sync.status == SyncStatus.revoked) ...[
                     const SizedBox(height: 16),
@@ -196,6 +221,7 @@ class _SyncScreenState extends State<SyncScreen> {
                         () => _run('now', () async {
                               if (!sync.syncing) await sync.syncNow();
                             })),
+                    _devicesTile(),
                     _tile(
                         'link',
                         Icons.add_to_queue,
@@ -347,6 +373,189 @@ class _SyncNavigation extends StatelessWidget {
         },
         child: child,
       );
+}
+
+/// Settings > Sync > Devices on this sync: the relay's places with the names
+/// the devices sealed (`SyncDeviceLabel`), most recently seen first; OK on
+/// another device = Remove (it stops at its next sync). On a device refused
+/// for the limit it makes room, then joins.
+class _SyncDevicesScreen extends StatefulWidget {
+  const _SyncDevicesScreen();
+
+  @override
+  State<_SyncDevicesScreen> createState() => _SyncDevicesScreenState();
+}
+
+class _SyncDevicesScreenState extends State<_SyncDevicesScreen> {
+  final _back = FocusNode();
+  final _retry = FocusNode();
+  final _rows = <String, FocusNode>{};
+  SyncDeviceSlots? _slots;
+  String? _error;
+  bool _busy = false;
+
+  FocusNode _row(String id) => _rows.putIfAbsent(id, FocusNode.new);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _back.dispose();
+    _retry.dispose();
+    for (final n in _rows.values) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
+  void _focusLater(FocusNode node) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && node.context != null) node.requestFocus();
+      });
+
+  Future<void> _load() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final slots = await context.read<CloudSyncService>().devices();
+      if (!mounted) return;
+      setState(() => _slots = slots);
+      final first = slots.devices.where((d) => !d.you).firstOrNull ??
+          slots.devices.firstOrNull;
+      _focusLater(first == null ? _back : _row(first.id));
+    } on TransferException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _syncError(e));
+      _focusLater(_retry);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _name(SyncDeviceSlot d) =>
+      d.label?.name ?? tr('A device without a name');
+
+  IconData _icon(SyncDeviceSlot d) => switch (d.label?.kind) {
+        'tv' => Icons.tv,
+        'phone' => Icons.smartphone,
+        'computer' => Icons.computer,
+        _ => Icons.devices_other,
+      };
+
+  Future<void> _remove(SyncDeviceSlot d) async {
+    if (d.you || _busy) return;
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+            builder: (_) => _SyncConfirmScreen(
+                title: tr('Remove {name}', {'name': _name(d)}),
+                detail: tr(
+                    'It stops syncing and its place is freed. What is on it stays there. To sync it again, link it with a new code.')))) ??
+        false;
+    if (!ok || !mounted) return;
+    final sync = context.read<CloudSyncService>();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await sync.removeDevice(d.id);
+      if (sync.status == SyncStatus.full) {
+        // This device was the one refused: take the place just freed.
+        try {
+          await sync.joinAgain();
+        } on SyncDeviceLimit {
+          // Still full (another device took it): the list says so.
+        }
+        if (!mounted) return;
+        if (sync.status == SyncStatus.on) {
+          Navigator.of(context).pop();
+          return;
+        }
+      }
+      if (mounted) await _load();
+    } on TransferException catch (e) {
+      if (mounted) setState(() => _error = _syncError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sync = context.watch<CloudSyncService>();
+    final slots = _slots;
+    final devices = slots?.devices ?? const <SyncDeviceSlot>[];
+    return withTvThemeIfNeeded(
+      context,
+      (context) => _SyncNavigation(
+        nodes: [
+          _back,
+          for (final d in devices) _row(d.id),
+          if (_error != null) _retry,
+        ],
+        child: SettingsScaffold(
+          title: tr('Devices on this sync'),
+          backFocusNode: _back,
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (slots != null)
+                    Text(
+                        tr('{used} of {max} places used. A device unused for 30 days frees its place on its own.',
+                            {'used': devices.length, 'max': slots.max}),
+                        style: const TextStyle(color: Colors.white70)),
+                  if (sync.status == SyncStatus.full) ...[
+                    const SizedBox(height: 8),
+                    Text(tr('Remove one to make room for this device.'),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w600)),
+                  ],
+                  const SizedBox(height: 12),
+                  for (final d in devices)
+                    TvMenuTile(
+                      key: ValueKey('sync-device-${d.id}'),
+                      focusNode: _row(d.id),
+                      icon: _icon(d),
+                      title: _name(d),
+                      subtitle: [
+                        d.you
+                            ? tr('This device')
+                            : tr('Last synced: {time}', {
+                                'time': TimeFormat.dateTime(d.seen.toLocal())
+                              }),
+                        if (d.label == null)
+                          tr('Its name shows once it has VesperTV 1.0.74 or newer.'),
+                      ].join('\n'),
+                      onTap: () => unawaited(_remove(d)),
+                    ),
+                  if (_busy) const LinearProgressIndicator(),
+                  if (_error != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(_error!,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error)),
+                    ),
+                    TvMenuTile(
+                        focusNode: _retry,
+                        icon: Icons.refresh,
+                        title: tr('Try again'),
+                        onTap: () => unawaited(_load())),
+                  ],
+                ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _SyncConfirmScreen extends StatefulWidget {

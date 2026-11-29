@@ -4219,4 +4219,23 @@ const Map<String, String> kEs = {
       "Un paso más",
   "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
       "Este equipo oculta la página de Android «Mostrar sobre otras aplicaciones». El complemento gratuito «{name}» abre {app} en su lugar: Ajustes > Copia y dispositivos > Botones del mando.",
+  // Settings > Sync > Devices on this sync (2026-11-29).
+  "Devices on this sync":
+      "Dispositivos de esta sincronización",
+  "{used} of {max} places used. A device unused for 30 days frees its place on its own.":
+      "{used} de {max} plazas en uso. Un dispositivo sin usar durante 30 días libera su plaza solo.",
+  "Remove one to make room for this device.":
+      "Quita uno para hacer sitio a este dispositivo.",
+  "A device without a name":
+      "Un dispositivo sin nombre",
+  "Its name shows once it has VesperTV 1.0.74 or newer.":
+      "Su nombre aparece cuando tenga VesperTV 1.0.74 o posterior.",
+  "Remove {name}":
+      "Quitar {name}",
+  "It stops syncing and its place is freed. What is on it stays there. To sync it again, link it with a new code.":
+      "Deja de sincronizar y su plaza queda libre. Lo que tiene se queda en él. Para sincronizarlo de nuevo, vincúlalo con un código nuevo.",
+  "Another device removed this one from the sync. Link it again to sync.":
+      "Otro dispositivo quitó este de la sincronización. Vincúlalo de nuevo para sincronizar.",
+  "Last synced: {time}":
+      "Última sincronización: {time}",
 };

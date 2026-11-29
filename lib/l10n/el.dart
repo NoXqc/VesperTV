@@ -4194,4 +4194,23 @@ const Map<String, String> kEl = {
       "Ένα βήμα ακόμα",
   "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
       "Αυτό το κουτί κρύβει τη σελίδα του Android «Εμφάνιση πάνω από άλλες εφαρμογές». Το δωρεάν πρόσθετο «{name}» ανοίγει το {app} αντί γι' αυτό: Ρυθμίσεις > Αντίγραφα και συσκευές > Κουμπιά τηλεχειριστηρίου.",
+  // Settings > Sync > Devices on this sync (2026-11-29).
+  "Devices on this sync":
+      "Συσκευές αυτού του συγχρονισμού",
+  "{used} of {max} places used. A device unused for 30 days frees its place on its own.":
+      "{used} από {max} θέσεις σε χρήση. Μια συσκευή που δεν χρησιμοποιείται για 30 ημέρες ελευθερώνει τη θέση της μόνη της.",
+  "Remove one to make room for this device.":
+      "Αφαιρέστε μία για να κάνετε χώρο σε αυτή τη συσκευή.",
+  "A device without a name":
+      "Μια συσκευή χωρίς όνομα",
+  "Its name shows once it has VesperTV 1.0.74 or newer.":
+      "Το όνομά της εμφανίζεται μόλις έχει VesperTV 1.0.74 ή νεότερο.",
+  "Remove {name}":
+      "Αφαίρεση {name}",
+  "It stops syncing and its place is freed. What is on it stays there. To sync it again, link it with a new code.":
+      "Σταματά να συγχρονίζει και η θέση της ελευθερώνεται. Ό,τι έχει μένει εκεί. Για να τη συγχρονίσετε ξανά, συνδέστε τη με νέο κωδικό.",
+  "Another device removed this one from the sync. Link it again to sync.":
+      "Μια άλλη συσκευή αφαίρεσε αυτή από τον συγχρονισμό. Συνδέστε τη ξανά για να συγχρονίσει.",
+  "Last synced: {time}":
+      "Τελευταίος συγχρονισμός: {time}",
 };
