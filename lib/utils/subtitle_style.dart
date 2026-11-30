@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import 'refined_finish.dart';
 
 /// Subtitle background, colour and font (a user via the owner, 2026-11-29:
 /// "customize subtitles? Such as font or removing the black box"). Settings >
@@ -132,7 +133,8 @@ class SubtitleStyle {
   TextStyle apply(TextStyle base, {TargetPlatform? platform}) => base.copyWith(
         color: textColour,
         fontFamily: fontFamilyFor(platform ?? defaultTargetPlatform),
-        shadows: shadowsFor(base.fontSize ?? 24),
+        // Apple TV: the edge / shadow drawn sharp (GlassBlur).
+        shadows: GlassBlur.shadows(shadowsFor(base.fontSize ?? 24)),
       );
 
   /// media_kit's `SubtitleView` style: its default (32 px, white on

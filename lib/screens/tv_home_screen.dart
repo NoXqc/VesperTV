@@ -3345,6 +3345,22 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     FocusManager.instance.addListener(_scheduleFocusRecovery);
     HardwareKeyboard.instance.addHandler(_noteKey);
     WatchList.instance.changes.addListener(_watchListChanged);
+    // A Home opened without its pill (Startup > Open on = Home) asks here.
+    HomeScreen.rootPill.value = _homePill;
+    // Apple TV (no recording, no downloads): the Tuliprox server's
+    // Recordings show once a server says its DVR is on. The tabs column's
+    // row asked the servers itself; with the top pill that row isn't built,
+    // so the screen asks (once a run) and the pill follows the answer.
+    if (RecordingService.serverRecordingsOnly) {
+      Tuliprox.instance.serverDvr.addListener(_serverDvrChanged);
+      final manager = context.read<PlaylistManager>();
+      unawaited(() async {
+        await manager.ensureLiveChannelsLoaded();
+        if (!mounted) return;
+        await Tuliprox.instance
+            .checkServerDvrOnce(manager.visibleChannels(category: 'tv'));
+      }());
+    }
     final handOver = _remountHandOver;
     _remountHandOver = null;
     _returnToTv = widget.startupBrowseCovered ||
@@ -3471,6 +3487,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _groupFollowTimer?.cancel();
     _focusPreviewHistory?.cancel();
     WatchList.instance.changes.removeListener(_watchListChanged);
+    if (HomeScreen.rootPill.value == _homePill) {
+      HomeScreen.rootPill.value = null;
+    }
+    Tuliprox.instance.serverDvr.removeListener(_serverDvrChanged);
     _returnBackGuard?.cancel();
     _remountHandOver = null;
     appRouteObserver.unsubscribe(this);
@@ -4398,6 +4418,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   void _leavePillDown() => _moveColumnFocus(_pillReturnDepth.clamp(1, 2), 2);
 
+  /// A Tuliprox server's DVR turned on / off: the pill's Recordings slot
+  /// (Apple TV) comes or goes. The tabs column's row listens by itself.
+  void _serverDvrChanged() {
+    debugPrint('TuliproxRec: pill Recordings '
+        '${Tuliprox.instance.serverDvr.value ? 'shown' : 'hidden'}');
+    if (mounted && _topPill) setState(() {});
+  }
+
   /// Up in a column or the channel list: the row above when there is one,
   /// else the pill.
   void _upOrPill() {
@@ -4490,6 +4518,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               RecordingService.supported ? tr('Recordings') : tr('Downloads'),
           onTap: (_) => go(() => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const RecordingsScreen()))),
+        )
+      // Apple TV (no recording, no downloads): the Tuliprox server's
+      // recordings, once a server says its DVR is on (_ServerRecordingsRow
+      // in the tabs column).
+      else if (RecordingService.serverRecordingsOnly &&
+          !prefs.hideRecordings &&
+          Tuliprox.instance.serverDvr.value)
+        TvPillItem(
+          id: 'recordings',
+          icon: Icons.fiber_smart_record_outlined,
+          label: tr('Recordings'),
+          onTap: (_) => go(() => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RecordingsScreen()))),
         ),
       TvPillItem(
           id: 'more',
@@ -4548,10 +4589,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   Future<void> _openPillMore(BuildContext slot, {BuildContext? home}) async {
-    final box = slot.findRenderObject() as RenderBox?;
-    final anchor = box == null || !box.hasSize
-        ? null
-        : box.localToGlobal(Offset.zero) & box.size;
+    // In the menu's own space: Apple TV draws the app at 2x (TvCanvas), and
+    // the screen position put the menu at twice the slot's place, off to the
+    // right under the pill.
+    final anchor = rollDownAnchorOf(slot);
     final pick = await showRollDownMenu<String>(slot,
         anchor: anchor,
         title: tr('More'),
@@ -4630,13 +4671,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _returnToTv = true;
     _returnHomeToFavorites = true;
     // Top pill: Home shows the same pill (Home is a page over this one).
-    final pill = _topPill
-        ? TopPillSpec(
-            items: (home) => _pillItems(home: home),
-            slides: context.read<AppPreferences>().topPillSlides,
-            trailing: PillBarStatus(
-                showClock: context.read<AppPreferences>().showClock))
-        : null;
+    final pill = _homePill();
     final route =
         MaterialPageRoute<void>(builder: (_) => HomeScreen(topPill: pill));
     if (HomeScreen.showsMiniPlayer(context)) {
@@ -4646,6 +4681,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _parkLiveChannel(resumeOnReturn: true);
     Navigator.of(context).push(route);
   }
+
+  /// Top pill: the pill Home shows along its top, Home being a page over
+  /// this one; null with the left column. Also Home's when Startup > Open
+  /// on = Home built it without one ([HomeScreen.rootPill]).
+  TopPillSpec? _homePill() => _topPill
+      ? TopPillSpec(
+          items: (home) => _pillItems(home: home),
+          slides: context.read<AppPreferences>().topPillSlides,
+          trailing: PillBarStatus(
+              showClock: context.read<AppPreferences>().showClock))
+      : null;
 
   Future<void> _openSearch() => _pushOverLiveVideo(
       MaterialPageRoute(builder: (_) => SearchScreen(initialScope: _tab)));

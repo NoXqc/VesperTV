@@ -93,6 +93,13 @@ class HomeScreen extends StatefulWidget {
   /// (or the first row without them) reaches it, Down comes back.
   final TopPillSpec? topPill;
 
+  /// The TV home's pill for a Home built without [topPill]: Startup > Open
+  /// on = Home builds Home with the app (and Apple TV builds it again when
+  /// the viewer comes back from the Home screen), before any TV home could
+  /// hand its pill over. Set by the TV home while it's mounted; null = no
+  /// pill (Main tabs = left column, or no TV home).
+  static final rootPill = ValueNotifier<TopPillSpec? Function()?>(null);
+
   /// Narrower than this (a phone), Home has no mini player.
   static const miniPlayerMinWidth = 720.0;
 
@@ -257,10 +264,25 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _pillFocused = false;
 
   /// Up at Home's top: the top pill when there is one.
+  /// This Home's pill: the one it was opened with, else the TV home's.
+  TopPillSpec? get _pill => widget.topPill ?? HomeScreen.rootPill.value?.call();
+
   bool _focusPill() {
-    if (widget.topPill == null) return false;
+    if (_pill == null) return false;
     _pillScope.requestFocus();
     return true;
+  }
+
+  /// The TV home under this Home came or went (a profile switch remounts
+  /// it): its pill with it.
+  void _rootPillChanged() {
+    if (!mounted || widget.topPill != null) return;
+    // The TV home sets it in its initState, during a build (a profile switch
+    // remounts it under this Home): rebuild after that frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   /// Down from the top pill: the profiles (else the first row).
@@ -333,6 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _playback = context.read<PlaybackService>()..addListener(_historyChanged);
     _historyLoads = _playback.historyLoads;
     WatchList.instance.changes.addListener(_watchListChanged);
+    HomeScreen.rootPill.addListener(_rootPillChanged);
     HomeWallpaper.instance.changes.addListener(_loadWallpaper);
     unawaited(_loadWallpaper());
     _hub = context.read<ArchiveService?>()?..addListener(_hubChanged);
@@ -375,6 +398,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _spotPlay.dispose();
     _spotUp.dispose();
     _pillScope.dispose();
+    HomeScreen.rootPill.removeListener(_rootPillChanged);
     HardwareKeyboard.instance.removeHandler(_noteKey);
     if (RemoteButtons.instance.home == _onRemoteAction) {
       RemoteButtons.instance.home = null;
@@ -1468,6 +1492,23 @@ class _HomeScreenState extends State<HomeScreen> {
       if (event is KeyDownEvent) Navigator.of(context).maybePop();
       return KeyEventResult.handled;
     }
+    // On the What's New slideshow or Home's pill the cards below aren't what
+    // the remote is on: Play / Play-Pause there opened (or played in the mini
+    // player) the card left focused in the rows. On the slideshow they press
+    // its focused button, as OK does; on the pill they do nothing.
+    if (_playKeys.contains(key) &&
+        (_spotScope.hasFocus || _pillScope.hasFocus)) {
+      if (event is KeyDownEvent &&
+          _spotScope.hasFocus &&
+          (key == LogicalKeyboardKey.mediaPlayPause ||
+              key == LogicalKeyboardKey.mediaPlay)) {
+        final button = FocusManager.instance.primaryFocus?.context;
+        debugPrint('HomeMini: Play/Pause on the slideshow presses its '
+            'focused button');
+        if (button != null) Actions.maybeInvoke(button, const ActivateIntent());
+      }
+      return KeyEventResult.handled;
+    }
     if (_playKeys.contains(key) && HomeScreen.showsMiniPlayer(context)) {
       if (event is KeyDownEvent) _onPlayKey(key);
       return KeyEventResult.handled;
@@ -1897,7 +1938,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (widget.topPill case final pill?)
+                    if (_pill case final pill?)
                       // Top pill, slides away: folded while the remote is
                       // below it (still built, so Up reaches it).
                       ClipRect(
@@ -2007,95 +2048,123 @@ class _HomeScreenState extends State<HomeScreen> {
                           onFocus: _onProfileFocus,
                         ),
                     ],
-                    if (!phone)
-                      ValueListenableBuilder<bool>(
-                        valueListenable: _spotUp,
-                        builder: (context, up, _) => spotOn && up
-                            // Full width: Home's top while it's up.
-                            ? SizedBox(
-                                height: spotHeight,
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                      _sidePad, 8, _sidePad, 12),
-                                  child: FocusScope(
-                                    node: _spotScope,
-                                    child: HubSpotlight(
-                                      items: _spotItems,
-                                      height: spotHeight - 20,
-                                      playFocusNode: _spotPlay,
-                                      onUp: () {
-                                        if (context
-                                            .read<AppPreferences>()
-                                            .hideProfiles) {
-                                          _focusPill();
-                                        } else {
-                                          _focusProfiles();
-                                        }
-                                      },
-                                      onDown: () {
-                                        if (_rows.isNotEmpty) {
-                                          _focusCard(0,
-                                              _cardIndex[_rows.first.id] ?? 0);
-                                        }
-                                      },
-                                      onOpen: _openSpotlight,
-                                      onPlay: _playSpotlight,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : SizedBox(
-                                height: heroHeight,
-                                child: Row(children: [
-                                  Expanded(
-                                      child: ValueListenableBuilder<int>(
-                                          valueListenable: _focusTick,
-                                          builder: (_, __, ___) => _Hero(
-                                              item: _focused, scheme: scheme))),
-                                  if (mini)
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                          0, 8, _sidePad, 8),
-                                      child: ValueListenableBuilder<int>(
-                                          valueListenable: _focusTick,
-                                          builder: (_, __, ___) => _MiniPlayer(
-                                              width: miniWidth,
-                                              height: miniHeight,
-                                              focusedChannelId:
-                                                  _focused?.preview?.id)),
-                                    ),
-                                ]),
-                              ),
-                      ),
                     Expanded(
-                      child: SingleChildScrollView(
-                        controller: _pageScroll,
-                        padding: const EdgeInsets.only(bottom: 40),
-                        child: Column(
+                      child: LayoutBuilder(builder: (context, box) {
+                        // The slideshow takes what the top pill and the
+                        // profiles leave (the profiles grow while the
+                        // remote is on them or the pill): at 58 % beside
+                        // both, Home overflowed a 540 high TV by ~50 px
+                        // and the rows had no room. A row's worth stays.
+                        final spot = math.min(
+                            spotHeight, math.max(200.0, box.maxHeight - 150));
+                        return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (_rows.isEmpty)
-                              Padding(
-                                padding: EdgeInsets.symmetric(
-                                    horizontal: pad, vertical: 24),
-                                child: _loading
-                                    ? const SizedBox(
-                                        width: 28,
-                                        height: 28,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2.5))
-                                    : Text(
-                                        tr(
-                                            'Nothing here yet. Watch a channel, a movie or a show and it shows up on Home.'),
-                                        style: const TextStyle(
-                                            color: Colors.white70,
-                                            fontSize: 16)),
+                            if (!phone)
+                              ValueListenableBuilder<bool>(
+                                valueListenable: _spotUp,
+                                builder: (context, up, _) => spotOn && up
+                                    // Full width: Home's top while it's up.
+                                    ? SizedBox(
+                                        height: spot,
+                                        child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                              _sidePad, 8, _sidePad, 12),
+                                          child: FocusScope(
+                                            node: _spotScope,
+                                            child: HubSpotlight(
+                                              items: _spotItems,
+                                              height: spot - 20,
+                                              playFocusNode: _spotPlay,
+                                              onUp: () {
+                                                if (context
+                                                    .read<AppPreferences>()
+                                                    .hideProfiles) {
+                                                  _focusPill();
+                                                } else {
+                                                  _focusProfiles();
+                                                }
+                                              },
+                                              onDown: () {
+                                                if (_rows.isNotEmpty) {
+                                                  _focusCard(
+                                                      0,
+                                                      _cardIndex[
+                                                              _rows.first.id] ??
+                                                          0);
+                                                }
+                                              },
+                                              onOpen: _openSpotlight,
+                                              onPlay: _playSpotlight,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : SizedBox(
+                                        height: heroHeight,
+                                        child: Row(children: [
+                                          Expanded(
+                                              child:
+                                                  ValueListenableBuilder<int>(
+                                                      valueListenable:
+                                                          _focusTick,
+                                                      builder: (_, __, ___) =>
+                                                          _Hero(
+                                                              item: _focused,
+                                                              scheme: scheme))),
+                                          if (mini)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.fromLTRB(
+                                                      0, 8, _sidePad, 8),
+                                              child: ValueListenableBuilder<
+                                                      int>(
+                                                  valueListenable: _focusTick,
+                                                  builder: (_, __, ___) =>
+                                                      _MiniPlayer(
+                                                          width: miniWidth,
+                                                          height: miniHeight,
+                                                          focusedChannelId:
+                                                              _focused?.preview
+                                                                  ?.id)),
+                                            ),
+                                        ]),
+                                      ),
                               ),
-                            for (var r = 0; r < _rows.length; r++)
-                              _buildRow(r, scheme, pad),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                controller: _pageScroll,
+                                padding: const EdgeInsets.only(bottom: 40),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (_rows.isEmpty)
+                                      Padding(
+                                        padding: EdgeInsets.symmetric(
+                                            horizontal: pad, vertical: 24),
+                                        child: _loading
+                                            ? const SizedBox(
+                                                width: 28,
+                                                height: 28,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                        strokeWidth: 2.5))
+                                            : Text(
+                                                tr(
+                                                    'Nothing here yet. Watch a channel, a movie or a show and it shows up on Home.'),
+                                                style: const TextStyle(
+                                                    color: Colors.white70,
+                                                    fontSize: 16)),
+                                      ),
+                                    for (var r = 0; r < _rows.length; r++)
+                                      _buildRow(r, scheme, pad),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ],
-                        ),
-                      ),
+                        );
+                      }),
                     ),
                   ],
                 ),

@@ -13,6 +13,7 @@ import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/widgets/hub_spotlight.dart';
+import 'package:nox_iptv/widgets/tv_top_pill.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,7 +42,8 @@ class _Hub extends ArchiveService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<void> open(WidgetTester tester, {required bool on}) async {
+  Future<PlaybackService> open(WidgetTester tester,
+      {required bool on, TopPillSpec? pill}) async {
     SharedPreferences.setMockInitialValues({});
     final storage = ZapStorage();
     await storage.init();
@@ -86,10 +88,11 @@ void main() {
                     body: TextButton(
                         onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                                builder: (_) => const HomeScreen())),
+                                builder: (_) => HomeScreen(topPill: pill))),
                         child: const Text('Open Home')))))));
     await tester.tap(find.text('Open Home'));
     await tester.pumpAndSettle();
+    return playback;
   }
 
   String? focused() => FocusManager.instance.primaryFocus?.debugLabel;
@@ -128,6 +131,37 @@ void main() {
     expect(focused(), 'home profile 0');
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(focused(), 'home-spotlight-play');
+  });
+
+  testWidgets(
+      'Play / Pause on the pill above the slideshow plays nothing: the card '
+      'left in the rows is not what the remote is on', (tester) async {
+    final playback = await open(tester,
+        on: true,
+        pill: TopPillSpec(
+            items: (_) => [
+                  TvPillItem(
+                      id: 'Home',
+                      icon: Icons.home,
+                      label: 'Home',
+                      selected: true,
+                      onTap: (_) {}),
+                ]));
+    expect(focused(), 'home-spotlight-play');
+    // Slideshow -> profiles -> the pill.
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(focused(), 'top-pill-Home');
+    for (final key in [
+      LogicalKeyboardKey.mediaPlayPause,
+      LogicalKeyboardKey.mediaPlay,
+    ]) {
+      await press(tester, key);
+      expect(playback.currentChannel, isNull,
+          reason: '${key.debugName} started the card under the slideshow');
+      expect(find.byType(HubSpotlight), findsOneWidget);
+      expect(focused(), 'top-pill-Home');
+    }
   });
 
   testWidgets('off (the default): no slideshow, Home as before',

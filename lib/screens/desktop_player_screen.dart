@@ -1833,6 +1833,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
       case 'stream_info' when context.read<AppPreferences>().dataPool:
         _showTvDataPool();
         return;
+      // Settings > Remote: an arrow set to Show / hide the Data pool
+      // overlay flips it at once (Android's row stays hidden too); through
+      // the options row it opened the row and left it up.
+      case 'data_overlay' when context.read<AppPreferences>().dataOverlay:
+        context.read<AppPreferences>().toggleDataOverlayShown();
+        return;
       case 'multiview' when live:
         unawaited(_openMultiview());
         return;

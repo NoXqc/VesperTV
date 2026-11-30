@@ -157,7 +157,7 @@ void main() {
     });
     tearDown(() => Tuliprox.instance.serverDvr.value = false);
 
-    Future<void> pumpHome(WidgetTester tester) async {
+    Future<void> pumpHome(WidgetTester tester, {bool pill = false}) async {
       tester.view.physicalSize = const Size(1280, 720);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -169,6 +169,7 @@ void main() {
       await prefs.init();
       prefs.isTelevision = true;
       prefs.guideViewMode = 'live';
+      if (pill) prefs.setMainTabs('pill');
       final playlist = _Live(storage);
       final playback = PlaybackService(storage, playlist);
       final epg = _NoGuide(storage);
@@ -219,6 +220,25 @@ void main() {
           findsOneWidget);
       expect(find.textContaining('Downloads:'), findsNothing);
       expect(find.text('Downloads'), findsNothing);
+    });
+
+    testWidgets(
+        'Main tabs = Top pill: the pill gets Recordings once a server DVR is '
+        'on (the tabs column with its row is not built)', (tester) async {
+      await pumpHome(tester, pill: true);
+      final slot = find.byKey(const ValueKey('top-pill-recordings'));
+      expect(slot, findsNothing);
+
+      Tuliprox.instance.serverDvr.value = true;
+      await tester.pumpAndSettle();
+      expect(slot, findsOneWidget);
+
+      await tester.tap(slot);
+      await tester.pumpAndSettle();
+      expect(
+          find.text(
+              'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.'),
+          findsOneWidget);
     });
   });
 }

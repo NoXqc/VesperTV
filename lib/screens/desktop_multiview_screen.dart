@@ -296,27 +296,45 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     }
   }
 
-  /// The longest a screen of [DesktopMultiviewScreen.initialChannels] waits
-  /// for the one before it to show a picture ([_openInitial]).
+  /// The longest a screen of [DesktopMultiviewScreen.initialChannels] or a
+  /// preset waits for the one before it to show a picture ([_openOneByOne]).
   static const _openGap = Duration(seconds: 4);
 
-  /// The channels Multiview opened with, one screen each in order, one at a
-  /// time like Android's: the next screen connects once the one before
-  /// shows a picture (at most [_openGap]), as a 1-connection account or a
-  /// weak device chokes on several streams opening together. A screen the
-  /// viewer filled meanwhile, or that is no longer on show, is skipped.
+  /// Bumped by each [_openOneByOne]: an older one still connecting its
+  /// screens stops (a preset picked while the last one was opening).
+  int _openRun = 0;
+
+  /// The channels Multiview opened with, one screen each in order.
+  Future<void> _openInitial(List<Channel> channels) =>
+      _openOneByOne([for (final (i, channel) in channels.indexed) (i, channel)],
+          what: 'open');
+
+  /// [screens] (place, channel) one at a time like Android's: the next
+  /// screen connects once the one before shows a picture (at most
+  /// [_openGap]), as a 1-connection account or a weak device (Apple TV)
+  /// chokes on several streams opening together. A screen the viewer filled
+  /// meanwhile, or that is no longer on show, is skipped. [what] = `open`
+  /// (Multiview's first channels: screen 1 always takes its channel) or
+  /// `preset`.
   ///
   /// Send log: one `DesktopMultiview: screen i/n ...` line per screen when
   /// it connects (ms since Multiview started opening them) and one when its
   /// first picture came, it timed out or it closed first (ms since it
   /// connected); the last screen's wait is watched without holding anything.
-  Future<void> _openInitial(List<Channel> channels) async {
+  Future<void> _openOneByOne(List<(int, Channel)> screens,
+      {required String what}) async {
+    final run = ++_openRun;
     final opening = Stopwatch()..start();
-    final n = channels.length;
-    for (final (i, channel) in channels.indexed) {
+    final n = screens.length;
+    for (final (k, (i, channel)) in screens.indexed) {
       if (!mounted) return;
-      final screen = '${i + 1}/$n';
-      if (i > 0 && _cells[i].channel != null) {
+      final screen = '${k + 1}/$n';
+      if (run != _openRun) {
+        debugPrint('DesktopMultiview: $what stopped before screen $screen: '
+            'a newer one started');
+        return;
+      }
+      if ((what != 'open' || i > 0) && _cells[i].channel != null) {
         debugPrint('DesktopMultiview: screen $screen skipped: the viewer '
             'filled it (${_cells[i].channel!.name})');
         continue;
@@ -326,12 +344,12 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
             '(${_layout.name}, $_placesShown screen(s))');
         continue;
       }
-      debugPrint('DesktopMultiview: screen $screen connecting at '
-          '+${opening.elapsedMilliseconds} ms: ${channel.name}'
+      debugPrint('DesktopMultiview: screen $screen ($what, place ${i + 1}) '
+          'connecting at +${opening.elapsedMilliseconds} ms: ${channel.name}'
           '${i == _activeCell ? ' (sound)' : ''}');
       final player = _assign(i, channel);
-      final picture = _firstPicture(screen, player, last: i == n - 1);
-      if (i < n - 1) {
+      final picture = _firstPicture(screen, player, last: k == n - 1);
+      if (k < n - 1) {
         await picture;
       } else {
         unawaited(picture);
@@ -451,16 +469,19 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     final storage = context.read<StorageService>();
     unawaited(storage.setMultiviewMain(main));
     if (!main) {
-      unawaited(
-          storage.setMultiviewQuad(!_tv && layout == DesktopMultiviewLayout.quad));
+      unawaited(storage
+          .setMultiviewQuad(!_tv && layout == DesktopMultiviewLayout.quad));
     }
     for (var i = 0; i < _cellCount; i++) {
       _cells[i].player?.setVolume(i == sound ? 100 : 0);
     }
-    for (var i = 0; i < wanted.length; i++) {
-      final channel = wanted[i];
-      if (channel != null && _cells[i].channel == null) _assign(i, channel);
-    }
+    // The screens the preset adds connect one by one (a channel it kept
+    // plays on); Android's preset waits for each screen the same way.
+    unawaited(_openOneByOne([
+      for (var i = 0; i < wanted.length; i++)
+        if (wanted[i] case final channel? when _cells[i].channel == null)
+          (i, channel),
+    ], what: 'preset'));
     if (_tv) _cellFocus[sound].requestFocus();
   }
 
@@ -1217,7 +1238,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   bool _playing(_MultiviewCell c) => c.channel != null && c.player != null;
 
   bool get _canSwap =>
-      _layout == DesktopMultiviewLayout.main && _cells.where(_playing).length >= 2;
+      _layout == DesktopMultiviewLayout.main &&
+      _cells.where(_playing).length >= 2;
 
   void _enterSwapMode() {
     if (!_canSwap) return;
@@ -1312,7 +1334,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     final storage = context.read<StorageService>();
     unawaited(storage.setMultiviewMain(layout == DesktopMultiviewLayout.main));
     if (layout != DesktopMultiviewLayout.main) {
-      unawaited(storage.setMultiviewQuad(layout == DesktopMultiviewLayout.quad));
+      unawaited(
+          storage.setMultiviewQuad(layout == DesktopMultiviewLayout.quad));
       _swapMode = false;
     }
     if (layout == DesktopMultiviewLayout.dual) {
@@ -1577,17 +1600,20 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                                   itemBuilder: (context) => [
                                     CheckedPopupMenuItem(
                                       value: DesktopMultiviewLayout.dual,
-                                      checked: _layout == DesktopMultiviewLayout.dual,
+                                      checked: _layout ==
+                                          DesktopMultiviewLayout.dual,
                                       child: Text(tr('2 channels')),
                                     ),
                                     CheckedPopupMenuItem(
                                       value: DesktopMultiviewLayout.quad,
-                                      checked: _layout == DesktopMultiviewLayout.quad,
+                                      checked: _layout ==
+                                          DesktopMultiviewLayout.quad,
                                       child: Text(tr('4 channels')),
                                     ),
                                     CheckedPopupMenuItem(
                                       value: DesktopMultiviewLayout.main,
-                                      checked: _layout == DesktopMultiviewLayout.main,
+                                      checked: _layout ==
+                                          DesktopMultiviewLayout.main,
                                       child: Text(tr('1 + 3 screens')),
                                     ),
                                   ],
@@ -2011,8 +2037,13 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 subtitleViewConfiguration: SubtitleViewConfiguration(
                     style:
                         context.read<AppPreferences>().subtitleStyle.mediaKit(),
-                    textScaler: TextScaler.linear(
-                        context.read<AppPreferences>().subtitleScale))),
+                    // The viewer's size in full screen only: a screen of the
+                    // grid keeps media_kit's own fit to its size (pinned, two
+                    // caption lines covered a third of a 2 x 2 screen).
+                    textScaler: full
+                        ? TextScaler.linear(
+                            context.read<AppPreferences>().subtitleScale)
+                        : null)),
         active: index == _activeCell && cell.channel != null,
         onTap: onTap,
         onLongPress: cell.channel == null ? null : onHold,
