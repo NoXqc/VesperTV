@@ -30,6 +30,7 @@ import '../widgets/game_channel_chooser.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/multiview_presets_menu.dart';
 import '../widgets/ink_layer.dart';
+import '../widgets/multiview_bar_button.dart';
 import '../widgets/native_video_hole.dart';
 import '../widgets/live_source_drawer.dart';
 import '../widgets/roll_down_menu.dart';
@@ -1038,25 +1039,25 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         ? _shift!.behind
         : Duration.zero;
     final buttons = <Widget>[
-      _BarButton(
+      MultiviewBarButton(
         focusNode: _barFirst,
         icon: Icon(playing ? Icons.pause : Icons.play_arrow),
         label: playing ? tr('Pause') : tr('Play'),
         onPressed: () => _togglePause(index),
       ),
       if (_canSkip(index)) ...[
-        _BarButton(
+        MultiviewBarButton(
           icon: const SkipIcon(forward: false),
           label: tr('Back {seconds} s', {'seconds': '${SkipStep.seconds}'}),
           onPressed: () => _skip(index, -SkipStep.tap),
         ),
-        _BarButton(
+        MultiviewBarButton(
           icon: const SkipIcon(forward: true),
           label: tr('Ahead {seconds} s', {'seconds': '${SkipStep.seconds}'}),
           onPressed: () => _skip(index, SkipStep.tap),
         ),
         if (behind > Duration.zero)
-          _BarButton(
+          MultiviewBarButton(
             icon: const Icon(Icons.skip_next),
             label: tr('LIVE'),
             // Far ahead = live.
@@ -1064,19 +1065,19 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
           ),
       ],
       if (_barAudio.length > 1)
-        _BarButton(
+        MultiviewBarButton(
           icon: const Icon(Icons.multitrack_audio),
           label: tr('Audio track'),
           onPressed: () => _pickBarAudio(index),
         ),
       if (_barSubs.isNotEmpty)
-        _BarButton(
+        MultiviewBarButton(
           icon: const Icon(Icons.closed_caption_outlined),
           label: tr('Subtitles'),
           onPressed: () => _pickBarSubtitles(index),
         ),
       if (live)
-        _BarButton(
+        MultiviewBarButton(
           icon: const Icon(Icons.layers_outlined),
           label: tr('Stream sources'),
           onPressed: () {
@@ -1084,12 +1085,12 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             _openSources(index);
           },
         ),
-      _BarButton(
+      MultiviewBarButton(
         icon: const Icon(Icons.refresh),
         label: tr('Reload'),
         onPressed: () => _reload(index),
       ),
-      _BarButton(
+      MultiviewBarButton(
         icon: const Icon(Icons.fullscreen_exit),
         label: tr('Exit full screen'),
         onPressed: _exitFullscreen,
@@ -2603,78 +2604,6 @@ class _LighterBadge extends StatelessWidget {
                   fontWeight: FontWeight.w600)),
         ),
       );
-}
-
-/// A button of the full-screen bar: a round icon over its name, gold when
-/// the remote is on it (like the player's options row).
-class _BarButton extends StatefulWidget {
-  const _BarButton({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.focusNode,
-  });
-
-  final Widget icon;
-  final String label;
-  final VoidCallback onPressed;
-  final FocusNode? focusNode;
-
-  @override
-  State<_BarButton> createState() => _BarButtonState();
-}
-
-class _BarButtonState extends State<_BarButton> {
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return InkLayer(
-      child: InkWell(
-        focusNode: widget.focusNode,
-        onTap: widget.onPressed,
-        onFocusChange: (f) => setState(() => _focused = f),
-        borderRadius: BorderRadius.circular(16),
-        focusColor: Colors.transparent,
-        hoverColor: Colors.transparent,
-        child: SizedBox(
-          width: 76,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color:
-                      _focused ? accent : Colors.white.withValues(alpha: 0.08),
-                  border: Border.all(
-                      color: _focused ? accent : Colors.white38, width: 1),
-                ),
-                child: IconTheme(
-                  data: IconThemeData(
-                      color: _focused ? Colors.black : Colors.white, size: 22),
-                  child: Center(child: widget.icon),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(widget.label,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: _focused ? accent : Colors.white,
-                      fontSize: 11,
-                      fontWeight:
-                          _focused ? FontWeight.w700 : FontWeight.w500)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// The order Swap mode moves the playing [slots] (cell indices, big one
