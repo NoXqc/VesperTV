@@ -4273,4 +4273,22 @@ const Map<String, String> kFr = {
       "Pilule en haut",
   "Top pill, slides away":
       "Pilule en haut, se replie",
+  // Media Hub > Movies > What's New (digital releases).
+  "Movies out on digital in the last 30 days":
+      "Films sortis en numérique ces 30 derniers jours",
+  // What's New spotlight (Media Hub / Home).
+  "TV Show":
+      "Série",
+  "New series":
+      "Nouvelle série",
+  "New season {n}":
+      "Nouvelle saison {n}",
+  "More info":
+      "Plus d'infos",
+  "What's New on Home":
+      "Nouveautés sur l'Accueil",
+  "A slideshow of new movies and shows":
+      "Un diaporama de nouveaux films et séries",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
+      "Le diaporama Nouveautés du Media Hub en haut de l'Accueil : les films tout juste sortis en numérique (location, achat ou streaming) et les séries avec une nouvelle saison, les plus regardés d'abord. Lire ou Plus d'infos sur chacun ; ils jouent avec vos extensions de flux du Media Hub.",
 };

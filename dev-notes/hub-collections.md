@@ -189,3 +189,52 @@ kept per tile / row for the app run. Old cached rows get the dates at their next
 - The pack's ~130 AIOMetadata catalogs: the tab's refresh still fetches every catalog (2 pages
   each) as before; with that many it takes a while, the page fetches its own first.
 - Nuvio's other source providers (non add-on) are skipped.
+
+## What's New: films just out on digital (Claude, 2026-11-29, `claude/hub-whats-new`)
+Owner: "a what's new to media hub but we'd need to target the digital releases not what's in theater", then "The media
+hub uses catalogs such as cinemata can't this be used instead of having a user adding a TMDB API key?".
+- **Source: Trakt's public streaming calendar**, keyless for the viewer: `GET https://api.trakt.tv/calendars/all/
+  streaming/{today-30}/31?extended=full` with only the app's own Trakt client id (`kTraktClientId`, already shipped for
+  Trakt sign-in; `trakt-api-version: 2`, no Authorization). Checked live 2026-11-29: 221 films in the last 31 days, each
+  `{released: <streaming date>, movie: {title, year, ids.imdb, overview, runtime, genres (slugs), votes, released
+  (theatrical)…}}`. The `dvd` calendar is disc + digital and full of old 4K re-releases; `countries=` filters by where
+  a film was MADE, not where it's released (countries=ca -> Canadian films), so it isn't used.
+- Why not Cinemeta: its `dvdRelease` is empty for every 2026 film in its `top` catalog (only old films have one).
+  First version (TMDB `discover/movie?with_release_type=4` with the viewer's key) replaced the same day.
+- `services/hub_digital_releases.dart` (`HubDigitalReleases.pick`): films of this year and last year only (a service
+  adding an old film, e.g. The Hobbit, isn't a new release), IMDb id needed (stream add-ons look titles up by it), most
+  Trakt votes first, 40 at most; posters / backdrops by IMDb id from images.metahub.space (as the Trakt rows; checked
+  200 for 2026 films); `released` = the streaming date (NEW tag), `year` = the film's; genres "science-fiction" ->
+  "Science Fiction"; no rating (Trakt's isn't IMDb's). Once a day in memory; the row cache (12 h) across starts.
+- `ArchiveService`: a virtual list-only source `vesper:digital-releases` (never saved, never in `sources` / the Media Hub
+  sources list) FIRST in `enabledSources` while `_digitalOn`: the Trakt client id is set, not a kids profile, not the App
+  Store build, "Show Cinemeta catalog" on (a built-in row like Cinemeta's Popular), and something can play its titles (an add-on with IMDb streams, or IPTV copies in Sources). `_page`
+  routes it (no search, no next page). As a list-only source: Cinemeta title pages, Play asks every stream-only add-on,
+  Customize (hide / pin / move / rename) by its row key, Recently watched keeps its titles while the row is on.
+- Dates are Trakt's (US-centric); no per-country list.
+- **TV Shows** (owner: "Build it for tv show also"): `calendars/all/shows/premieres/{start}/31` (new seasons + new
+  series, ~96 a month; `shows/new` is only series premieres, ~19), one card per show, most votes first;
+  `HubReleaseNote` (season, network) per IMDb id for the slide's line ("TV Show · New season 3 · Prime Video"). Logos
+  `images.metahub.space/logo/medium/{imdb}/img` (checked 200 for 2026 titles).
+- **Spotlight slideshow** (owner's Netflix photo: "it's a slide show ... add an option to show it on home"):
+  `widgets/hub_spotlight.dart` (`HubSpotlight`): framed card, backdrop, logo (name if none), "Movie · Drama · 2026",
+  plot, Play / More info, dots; 8 s per slide (`Timer.periodic`, re-armed after a manual change, stopped while
+  `TickerMode` is off = a page over it); Left on Play / Right on More info = previous / next slide; `onUp` /
+  `onDown`; scales with its height (TV box 540 points); `cut` = no crossfade (Home + native mini player, §10 (16)).
+  Media Hub (`archive_screen.dart`): in the hero's place (`_buildSpotlight`, the old hero = `_buildHero`) while
+  `_spotUp` (rail / bar / spotlight focus; `_focusCard` clears it, `_setType` sets it); bar Down / rail Right =
+  `_enterContent`; Up from row 0 = spotlight; Left on Play (one slide) = rail; the page's full-screen backdrop steps
+  aside while it's up; not on phones / short screens / with a search, genre or Newest filter. Play = a film's best
+  stream (`playArchiveTitle`), a show's page; More info = the page. `ArchiveService.whatsNew(type)` /
+  `whatsNewSource`.
+  Home (`home_screen.dart`, Settings > Appearance > Home > **What's New on Home**, `vesper_home_whats_new` per viewer,
+  off, in profile_copy): films and shows taking turns (10); opens on it (first focus, and when its titles arrive before
+  the remote moved); Down from profiles / Up from row 0 = spotlight, its Up = profiles (pill when hidden), Down = row 0.
+  Owner's 1085 photo ("needs to be bigger and take over the score behind it. If a mini player start it can disappear"):
+  Home's spotlight is full width, 58 % of the height, Home's `_Backdrop` (a game's art + score) blank while it's up, and
+  `_spotlightOn` needs no channel in the mini player (`_miniChannelId() == null`). APK 1087 also made Home's slides = the
+  playlists' New movies / New TV shows rows (`whatsNewVod` / `whatsNewSeries`), from the owner's "There is already what's
+  new rows in home ... we may have over complicated things with the Trakt": that was a question, not a decision, and those
+  rows hold old films a provider added recently (1990s titles on the owner's box). Reverted in 1088: Home keeps Trakt's list.
+- Tests: test/hub_digital_releases_test.dart (7), hub_spotlight_test.dart (5: slides, keys, auto-advance, the Media
+  Hub flow), home_whats_new_test.dart (2).

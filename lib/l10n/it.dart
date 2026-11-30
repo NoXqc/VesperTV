@@ -4262,4 +4262,22 @@ const Map<String, String> kIt = {
       "Pillola in alto",
   "Top pill, slides away":
       "Pillola in alto, si nasconde",
+  // Media Hub > Movies > What's New (digital releases).
+  "Movies out on digital in the last 30 days":
+      "Film usciti in digitale negli ultimi 30 giorni",
+  // What's New spotlight (Media Hub / Home).
+  "TV Show":
+      "Serie TV",
+  "New series":
+      "Nuova serie",
+  "New season {n}":
+      "Nuova stagione {n}",
+  "More info":
+      "Altre info",
+  "What's New on Home":
+      "Novità sulla Home",
+  "A slideshow of new movies and shows":
+      "Una presentazione di nuovi film e serie",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
+      "La presentazione Novità del Media Hub in cima alla Home: film appena usciti in digitale (noleggio, acquisto o streaming) e serie con una nuova stagione, i più visti prima. Riproduci o Altre info su ognuno; si riproducono con i tuoi add-on di stream del Media Hub.",
 };

@@ -4082,4 +4082,22 @@ const Map<String, String> kUk = {
       "Пігулка вгорі",
   "Top pill, slides away":
       "Пігулка вгорі, ховається",
+  // Media Hub > Movies > What's New (digital releases).
+  "Movies out on digital in the last 30 days":
+      "Фільми, що вийшли в цифрі за останні 30 днів",
+  // What's New spotlight (Media Hub / Home).
+  "TV Show":
+      "Серіал",
+  "New series":
+      "Новий серіал",
+  "New season {n}":
+      "Новий сезон {n}",
+  "More info":
+      "Докладніше",
+  "What's New on Home":
+      "«Що нового» на Головній",
+  "A slideshow of new movies and shows":
+      "Слайд-шоу нових фільмів і серіалів",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
+      "Слайд-шоу «Що нового» з Media Hub угорі Головної: фільми, що щойно вийшли в цифрі (оренда, купівля чи стримінг), і серіали з новим сезоном, найпопулярніші спершу. Відтворити або Докладніше на кожному; вони грають із ваших доповнень потоків у Media Hub.",
 };

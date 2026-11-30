@@ -4095,4 +4095,22 @@ const Map<String, String> kPl = {
       "Pigułka u góry",
   "Top pill, slides away":
       "Pigułka u góry, chowa się",
+  // Media Hub > Movies > What's New (digital releases).
+  "Movies out on digital in the last 30 days":
+      "Filmy wydane cyfrowo w ostatnich 30 dniach",
+  // What's New spotlight (Media Hub / Home).
+  "TV Show":
+      "Serial",
+  "New series":
+      "Nowy serial",
+  "New season {n}":
+      "Nowy sezon {n}",
+  "More info":
+      "Więcej informacji",
+  "What's New on Home":
+      "Nowości na stronie głównej",
+  "A slideshow of new movies and shows":
+      "Pokaz slajdów z nowymi filmami i serialami",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
+      "Pokaz slajdów Nowości z Media Hub na górze strony głównej: filmy właśnie wydane cyfrowo (wypożyczenie, kupno lub streaming) i seriale z nowym sezonem, najczęściej oglądane najpierw. Odtwórz lub Więcej informacji przy każdym; grają z Twoich dodatków ze strumieniami w Media Hub.",
 };

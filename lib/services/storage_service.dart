@@ -1103,6 +1103,13 @@ class StorageService {
   Future<void> setHomeMiniPlayer(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHomeMiniPlayer), value);
 
+  /// Home's What's New spotlight (Media Hub's, `HubSpotlight`): per viewer,
+  /// off by default.
+  bool getHomeWhatsNew() =>
+      _prefs.getBool(_vk(AppConstants.keyHomeWhatsNew)) ?? false;
+  Future<void> setHomeWhatsNew(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyHomeWhatsNew), value);
+
   /// Home page rows for the active viewer (see `HomeRows`).
   List<String>? getHomeRows() =>
       _prefs.getStringList(_vk(AppConstants.keyHomeRows));

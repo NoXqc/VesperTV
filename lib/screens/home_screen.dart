@@ -46,6 +46,7 @@ import '../widgets/tv_dialog_option.dart';
 import '../widgets/video_tap_layer.dart';
 import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
+import '../widgets/hub_spotlight.dart';
 import 'archive_catalog_screen.dart';
 import 'hub_folder_screen.dart';
 import 'desktop_player_screen.dart';
@@ -218,6 +219,15 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Media Hub's +762).
   final _focusTick = ValueNotifier<int>(0);
 
+  /// Settings > Appearance > Home > What's New on Home: Media Hub's spotlight
+  /// (HubSpotlight) in the hero's place while the remote is above the rows
+  /// (profiles, the spotlight itself); a card brings the hero back.
+  final _spotScope = FocusScopeNode(debugLabel: 'home-spotlight');
+  final _spotPlay = FocusNode(debugLabel: 'home-spotlight-play');
+  final _spotUp = ValueNotifier<bool>(true);
+  List<ArchiveMeta> _spotItems = const [];
+  bool _spotAsked = false;
+
   /// Fades the page out and back in around a profile switch.
   bool _switching = false;
 
@@ -357,6 +367,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _focusTick.dispose();
+    _spotScope.dispose();
+    _spotPlay.dispose();
+    _spotUp.dispose();
     _pillScope.dispose();
     HardwareKeyboard.instance.removeHandler(_noteKey);
     if (RemoteButtons.instance.home == _onRemoteAction) {
@@ -564,14 +577,20 @@ class _HomeScreenState extends State<HomeScreen> {
       _row = 0;
       _focused = _rows.first.items.first;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_userMoved) _focusCard(0, 0);
+        if (!mounted || _userMoved) return;
+        // What's New on Home: the page opens on the spotlight (Netflix's).
+        _spotlightOn ? _focusSpotlight() : _focusCard(0, 0);
       });
     } else if (focusFirst && !hadFocus && _rows.isNotEmpty) {
       // The profiles strip only held the remote because no row was there
       // yet (the launch, see below): the first row takes it once it comes.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && (!_inProfiles || !_userMoved)) {
-          _focusCard(_row, _cardIndex[_rows[_row].id] ?? 0);
+          if (_spotlightOn && !_userMoved) {
+            _focusSpotlight();
+          } else {
+            _focusCard(_row, _cardIndex[_rows[_row].id] ?? 0);
+          }
         }
       });
     } else if (focusFirst && _rows.isEmpty && !_inProfiles) {
@@ -1280,6 +1299,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _focusCard(int r, int i) {
     if (_rows.isEmpty) return;
+    _spotUp.value = false;
     r = r.clamp(0, _rows.length - 1);
     final row = _rows[r];
     i = i.clamp(0, row.items.length - 1);
@@ -1314,6 +1334,82 @@ class _HomeScreenState extends State<HomeScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focusWhenBuilt(node, framesLeft - 1);
       });
+    }
+  }
+
+  /// Home shows What's New's spotlight: the switch on, a Media Hub that
+  /// offers it (a stream add-on, not a kids profile), titles loaded and no
+  /// channel in the mini player (owner, 2026-11-29: "If a mini player start
+  /// it can disappear").
+  bool get _spotlightOn =>
+      context.read<AppPreferences>().homeWhatsNew &&
+      _spotItems.isNotEmpty &&
+      _hub?.whatsNewSource != null &&
+      _miniChannelId() == null;
+
+  /// Films and shows taking turns, most watched first.
+  void _loadSpotlight() {
+    final hub = _hub;
+    if (_spotAsked ||
+        hub == null ||
+        !context.read<AppPreferences>().homeWhatsNew ||
+        hub.whatsNewSource == null) {
+      return;
+    }
+    _spotAsked = true;
+    () async {
+      final movies = await hub.whatsNew(ArchiveType.movie);
+      final shows = await hub.whatsNew(ArchiveType.series);
+      final mixed = <ArchiveMeta>[];
+      for (var i = 0;
+          i < math.max(movies.length, shows.length) &&
+              mixed.length < HubSpotlight.maxSlides;
+          i++) {
+        if (i < movies.length) mixed.add(movies[i]);
+        if (i < shows.length && mixed.length < HubSpotlight.maxSlides) {
+          mixed.add(shows[i]);
+        }
+      }
+      if (!mounted || mixed.isEmpty) return;
+      setState(() => _spotItems = mixed);
+      // Came after the first row took the remote: the spotlight takes it
+      // while nobody has moved yet (Home opens on it).
+      if (!_userMoved && !_inProfiles && _spotlightOn) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_userMoved) _focusSpotlight();
+        });
+      }
+    }();
+  }
+
+  void _focusSpotlight() {
+    _spotUp.value = true;
+    if (_inProfiles) setState(() => _inProfiles = false);
+    if (_pageScroll.hasClients) _pageScroll.jumpTo(0);
+    _focusWhenBuilt(_spotPlay);
+  }
+
+  /// More info: the title's page (a show's page lists its episodes).
+  Future<void> _openSpotlight(ArchiveMeta meta) async {
+    final source = _hub?.whatsNewSource;
+    if (source == null) return;
+    if (meta.type == ArchiveType.series) {
+      await openArchiveSeries(context, source, meta);
+    } else {
+      await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ArchiveDetailScreen(source: source, preview: meta)));
+    }
+  }
+
+  /// Play: a film's best stream (the picker as on its page); a show opens
+  /// its page (no episode to start yet).
+  void _playSpotlight(ArchiveMeta meta) {
+    final source = _hub?.whatsNewSource;
+    if (source == null) return;
+    if (meta.type == ArchiveType.series) {
+      unawaited(_openSpotlight(meta));
+    } else {
+      unawaited(playArchiveTitle(context, source: source, meta: meta));
     }
   }
 
@@ -1373,6 +1469,14 @@ class _HomeScreenState extends State<HomeScreen> {
         key == LogicalKeyboardKey.arrowRight) {
       _userMoved = true;
     }
+    if (_spotScope.hasFocus) {
+      // Left on Play stays, like a row's first card; the spotlight moves its
+      // own slides and Up / Down; Play <-> More info is the usual traversal.
+      if (key == LogicalKeyboardKey.arrowLeft && _spotPlay.hasFocus) {
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
     if (_inProfiles) {
       final count = context.read<ViewerProfileService>().profiles.length;
       if (key == LogicalKeyboardKey.arrowRight) {
@@ -1390,7 +1494,9 @@ class _HomeScreenState extends State<HomeScreen> {
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.arrowDown) {
-        if (_rows.isNotEmpty) {
+        if (_spotlightOn) {
+          _focusSpotlight();
+        } else if (_rows.isNotEmpty) {
           _focusCard(0, _cardIndex[_rows.first.id] ?? 0);
         }
         return KeyEventResult.handled;
@@ -1426,6 +1532,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (key == LogicalKeyboardKey.arrowUp) {
       if (_row > 0) {
         _focusCard(_row - 1, _cardIndex[_rows[_row - 1].id] ?? 0);
+      } else if (_spotlightOn) {
+        _focusSpotlight();
       } else if (!(context.read<AppPreferences>().hideProfiles &&
           _focusPill())) {
         _focusProfiles();
@@ -1721,6 +1829,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _gearShown =
         !hideProfiles && phoneMini == null && widget.phoneHeader == null;
     final miniHeight = heroHeight - 16;
+    _loadSpotlight();
+    final spotOn = !phone && _spotlightOn;
+    // Bigger than the Media Hub's: it IS the top of Home while it's up
+    // (owner's 1085 photo: "needs to be bigger and take over the score
+    // behind it").
+    final spotHeight = (size.height * 0.58).clamp(240.0, 620.0);
     final miniWidth = math.min(miniHeight * 16 / 9, size.width * 0.38);
     return Scaffold(
       backgroundColor: Colors.black,
@@ -1734,10 +1848,10 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             // Its own layer: a live card's glow animates 600 ms per step.
             RepaintBoundary(
-              child: ValueListenableBuilder<int>(
-                valueListenable: _focusTick,
-                builder: (_, __, ___) => _Backdrop(
-                    item: phone ? null : _focused,
+              child: ListenableBuilder(
+                listenable: Listenable.merge([_focusTick, _spotUp]),
+                builder: (_, __) => _Backdrop(
+                    item: phone || (spotOn && _spotUp.value) ? null : _focused,
                     wallpaper: _wallpaper,
                     // A cut, not a crossfade, while the mini player's video
                     // plays on the native surface: two full-screen pictures
@@ -1870,26 +1984,64 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                     ],
                     if (!phone)
-                      SizedBox(
-                        height: heroHeight,
-                        child: Row(children: [
-                          Expanded(
-                              child: ValueListenableBuilder<int>(
-                                  valueListenable: _focusTick,
-                                  builder: (_, __, ___) =>
-                                      _Hero(item: _focused, scheme: scheme))),
-                          if (mini)
-                            Padding(
-                              padding:
-                                  const EdgeInsets.fromLTRB(0, 8, _sidePad, 8),
-                              child: ValueListenableBuilder<int>(
-                                  valueListenable: _focusTick,
-                                  builder: (_, __, ___) => _MiniPlayer(
-                                      width: miniWidth,
-                                      height: miniHeight,
-                                      focusedChannelId: _focused?.preview?.id)),
-                            ),
-                        ]),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: _spotUp,
+                        builder: (context, up, _) => spotOn && up
+                            // Full width: Home's top while it's up.
+                            ? SizedBox(
+                                height: spotHeight,
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      _sidePad, 8, _sidePad, 12),
+                                  child: FocusScope(
+                                    node: _spotScope,
+                                    child: HubSpotlight(
+                                      items: _spotItems,
+                                      height: spotHeight - 20,
+                                      playFocusNode: _spotPlay,
+                                      onUp: () {
+                                        if (context
+                                            .read<AppPreferences>()
+                                            .hideProfiles) {
+                                          _focusPill();
+                                        } else {
+                                          _focusProfiles();
+                                        }
+                                      },
+                                      onDown: () {
+                                        if (_rows.isNotEmpty) {
+                                          _focusCard(0,
+                                              _cardIndex[_rows.first.id] ?? 0);
+                                        }
+                                      },
+                                      onOpen: _openSpotlight,
+                                      onPlay: _playSpotlight,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : SizedBox(
+                                height: heroHeight,
+                                child: Row(children: [
+                                  Expanded(
+                                      child: ValueListenableBuilder<int>(
+                                          valueListenable: _focusTick,
+                                          builder: (_, __, ___) => _Hero(
+                                              item: _focused, scheme: scheme))),
+                                  if (mini)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          0, 8, _sidePad, 8),
+                                      child: ValueListenableBuilder<int>(
+                                          valueListenable: _focusTick,
+                                          builder: (_, __, ___) => _MiniPlayer(
+                                              width: miniWidth,
+                                              height: miniHeight,
+                                              focusedChannelId:
+                                                  _focused?.preview?.id)),
+                                    ),
+                                ]),
+                              ),
                       ),
                     Expanded(
                       child: SingleChildScrollView(

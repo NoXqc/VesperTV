@@ -4249,4 +4249,22 @@ const Map<String, String> kEs = {
       "Píldora arriba",
   "Top pill, slides away":
       "Píldora arriba, se esconde",
+  // Media Hub > Movies > What's New (digital releases).
+  "Movies out on digital in the last 30 days":
+      "Películas estrenadas en digital en los últimos 30 días",
+  // What's New spotlight (Media Hub / Home).
+  "TV Show":
+      "Serie",
+  "New series":
+      "Serie nueva",
+  "New season {n}":
+      "Nueva temporada {n}",
+  "More info":
+      "Más info",
+  "What's New on Home":
+      "Novedades en Inicio",
+  "A slideshow of new movies and shows":
+      "Una presentación de películas y series nuevas",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
+      "La presentación de Novedades del Media Hub arriba en Inicio: películas recién estrenadas en digital (alquiler, compra o streaming) y series con nueva temporada, las más vistas primero. Reproducir o Más info en cada una; se reproducen con tus complementos de streams del Media Hub.",
 };

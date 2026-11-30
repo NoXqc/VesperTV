@@ -24,6 +24,7 @@ import '../widgets/archive_row_settings.dart';
 import '../widgets/collection_tile.dart';
 import '../widgets/desktop_row_scroller.dart';
 import '../widgets/trimmed_logo.dart';
+import '../widgets/hub_spotlight.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/live_resume_hint.dart';
 import '../widgets/phone_pill_bar.dart';
@@ -78,6 +79,18 @@ class ArchiveScreen extends StatefulWidget {
 class _ArchiveScreenState extends State<ArchiveScreen>
     with WidgetsBindingObserver, RouteAware {
   ArchiveType _type = ArchiveType.movie;
+
+  /// What's New's spotlight (HubSpotlight) at the top of Movies / TV Shows:
+  /// its titles per type, asked once a page.
+  final _spotItems = <ArchiveType, List<ArchiveMeta>>{};
+  final _spotAsked = <ArchiveType>{};
+  final _spotScope = FocusScopeNode(debugLabel: 'hub-spotlight');
+  final _spotPlay = FocusNode(debugLabel: 'hub-spotlight-play');
+
+  /// The spotlight fills the top while the remote is above the rows (rail,
+  /// bar or the spotlight itself); a card in the rows brings the usual hero
+  /// back, Up from the first row the spotlight.
+  final _spotUp = ValueNotifier<bool>(true);
   final _railScope = FocusScopeNode(debugLabel: 'archive-rail');
   final _contentScope = FocusScopeNode(debugLabel: 'archive-content');
   final _firstRailNode = FocusNode(debugLabel: 'archive-rail-first');
@@ -528,6 +541,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       }
     }
     _focusTick.dispose();
+    _spotUp.dispose();
+    _spotScope.dispose();
+    _spotPlay.dispose();
     WidgetsBinding.instance.removeObserver(this);
     appRouteObserver.unsubscribe(this);
     _widePreviewTimer?.cancel();
@@ -768,6 +784,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// Reveal before focusing so lazy cards exist; reconcile after layout
   /// when a previously expanded card collapses or a row reaches its end.
   void _focusCard(ArchiveRow row, int i) {
+    _spotUp.value = false;
     final wideBefore = _extentBuilders[row.key]?.$1;
     if (!(_nodes[row.key]?[i]?.hasFocus ?? false) && _clearWidePreview()) {
       _keepPlaceAfterCollapse(row, i, wideBefore);
@@ -1053,6 +1070,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     setState(() {
       _clearWidePreview();
       _type = type;
+      _spotUp.value = true;
       _focusedRow = 0;
       _focusedRowKey = null;
       _focused = null;
@@ -1061,6 +1079,45 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       _hoverTimer?.cancel();
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  /// What's New's spotlight shows at the top of [_type]: Movies / TV Shows on
+  /// a TV / computer / tablet (phones have no hero), no search, genre or
+  /// Newest filter on, and the titles loaded.
+  bool _spotlightOn(ArchiveService service) =>
+      !_phoneLayout &&
+      service.whatsNewSource != null &&
+      service.searchQuery(_type) == null &&
+      service.genre(_type) == null &&
+      !service.newest(_type) &&
+      (_spotItems[_type]?.isNotEmpty ?? false);
+
+  void _loadSpotlight(ArchiveService service) {
+    final type = _type;
+    if (_spotAsked.contains(type) || service.whatsNewSource == null) return;
+    _spotAsked.add(type);
+    service.whatsNew(type).then((items) {
+      if (mounted && items.isNotEmpty) {
+        setState(() => _spotItems[type] = items);
+      }
+    });
+  }
+
+  void _focusSpotlight() {
+    _spotUp.value = true;
+    _spotPlay.requestFocus();
+  }
+
+  /// Down from the bar / Right from the rail: the spotlight when it is up,
+  /// else the rows as before.
+  void _enterContent(ArchiveService service, List<ArchiveRow> rows) {
+    if (_spotUp.value && _spotlightOn(service)) {
+      _focusSpotlight();
+    } else if (rows.isNotEmpty) {
+      _focusRow(rows, _focusedRow);
+    } else if (_emptyActionNode.context != null) {
+      _emptyActionNode.requestFocus();
+    }
   }
 
   /// Focuses row [r]'s remembered card and scrolls the row into view.
@@ -1101,6 +1158,16 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       return KeyEventResult.ignored;
     }
     if (rows.isEmpty) return KeyEventResult.ignored;
+    if (_spotScope.hasFocus) {
+      // Left on Play (one slide, or the first) = the rail; the rest is the
+      // spotlight's own (slides, Up / Down) or the usual traversal.
+      if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+          _spotPlay.hasFocus) {
+        _railScope.requestFocus();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
     _rowKeyQuiet?.cancel();
     _rowKeyQuiet = Timer(const Duration(milliseconds: 600), () {});
     _hoverTimer?.cancel();
@@ -1122,6 +1189,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         _focusEye(rows, _focusedRow);
       } else if (_focusedRow > 0) {
         _focusRow(rows, _focusedRow - 1);
+      } else if (_spotlightOn(context.read<ArchiveService>())) {
+        _focusSpotlight();
       } else {
         _focusBar();
       }
@@ -1193,6 +1262,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     if (keptRow >= 0 && _contentScope.hasFocus) _focusedRow = keptRow;
     final narrow = MediaQuery.sizeOf(context).width < 700;
     final scheme = Theme.of(context).colorScheme;
+    _loadSpotlight(service);
+    final spotOn = _spotlightOn(service);
 
     return PopScope(
       // Back from the rows (or the bar) goes to the rail first, then leaves.
@@ -1220,9 +1291,13 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           body: Stack(
             children: [
               Positioned.fill(
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _focusTick,
-                  builder: (context, _, __) {
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([_focusTick, _spotUp]),
+                  builder: (context, _) {
+                    // The spotlight draws its own picture in its frame.
+                    if (spotOn && _spotUp.value) {
+                      return const SizedBox.shrink();
+                    }
                     final focused = _focused;
                     final backdrop =
                         focused?.backgroundUrl ?? focused?.posterUrl;
@@ -1347,13 +1422,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           const SingleActivator(LogicalKeyboardKey.arrowUp): () => move(-1),
           const SingleActivator(LogicalKeyboardKey.arrowDown): () => move(1),
           const SingleActivator(LogicalKeyboardKey.arrowLeft): () {},
-          const SingleActivator(LogicalKeyboardKey.arrowRight): () {
-            if (rows.isNotEmpty) {
-              _focusRow(rows, _focusedRow);
-            } else if (_emptyActionNode.context != null) {
-              _emptyActionNode.requestFocus();
-            }
-          },
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+              _enterContent(service, rows),
         },
         // The same floating glass pill as the top bar (owner, 2026-11-01),
         // stood up: Search (pulls out Movies / TV Shows), the two
@@ -2032,13 +2102,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   move(-1),
               const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
                   move(1),
-              const SingleActivator(LogicalKeyboardKey.arrowDown): () {
-                if (rows.isNotEmpty) {
-                  _focusRow(rows, _focusedRow);
-                } else if (_emptyActionNode.context != null) {
-                  _emptyActionNode.requestFocus();
-                }
-              },
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  _enterContent(service, rows),
               const SingleActivator(LogicalKeyboardKey.arrowUp): () {},
             },
             child: Container(
@@ -2250,79 +2315,15 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             // title logo, one info line with the IMDb rating, 4 lines of
             // description. Sized so a TV shows one row plus the next one's
             // top, which tells the user there is more below.
-            if (!phone)
-              SizedBox(
-                height: narrow ? 150 : (short ? 96 : 200),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: _focusTick,
-                    builder: (context, _, __) {
-                      final focused = _focused;
-                      return focused == null
-                          ? const SizedBox.shrink()
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (_focusedFolder?.logoUrl case final logo?)
-                                  SizedBox(
-                                    height: narrow || short ? 36 : 64,
-                                    child: Align(
-                                      alignment: Alignment.bottomLeft,
-                                      child: TrimmedLogo(
-                                        key: ValueKey(logo),
-                                        url: logo,
-                                        height: narrow || short ? 36 : 64,
-                                        maxWidth: 360,
-                                        tint: TrimmedLogo.brandColor(
-                                            focused.name),
-                                        fallback: Text(focused.name,
-                                            style: const TextStyle(
-                                                fontSize: 30,
-                                                fontWeight: FontWeight.w700)),
-                                      ),
-                                    ),
-                                  )
-                                else
-                                  _HeroTitle(
-                                      key: ValueKey(focused.id),
-                                      meta: focused,
-                                      height: narrow || short ? 36 : 64),
-                                const SizedBox(height: 8),
-                                if (_focusedFolder case final folder?)
-                                  Text(
-                                      '${_focusedLabel ?? ''} · ${tr('{n} catalogs', {
-                                            'n': folder.sources.length
-                                          })}',
-                                      style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white))
-                                else
-                                  _HeroInfoLine(
-                                      meta: focused,
-                                      sourceLabel: _focusedLabel,
-                                      imdbRating: !_focusedFromServer),
-                                const SizedBox(height: 8),
-                                if (focused.description != null && !short)
-                                  Flexible(
-                                    child: SizedBox(
-                                      width: 520,
-                                      child: Text(focused.description!,
-                                          maxLines: narrow ? 2 : 4,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                              fontSize: 13,
-                                              height: 1.35,
-                                              color: Colors.white70)),
-                                    ),
-                                  ),
-                              ],
-                            );
-                    },
-                  ),
-                ),
-              ),
+            if (!phone && !short && _spotlightOn(service))
+              ValueListenableBuilder<bool>(
+                valueListenable: _spotUp,
+                builder: (context, up, hero) =>
+                    up ? _buildSpotlight(service, narrow: narrow) : hero!,
+                child: _buildHero(narrow, short),
+              )
+            else if (!phone)
+              _buildHero(narrow, short),
             Expanded(
               child: ListView.builder(
                 controller: _scroll,
@@ -2340,6 +2341,112 @@ class _ArchiveScreenState extends State<ArchiveScreen>
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// The focused title (Nuvio style, owner 2026-11-01): logo, one info line
+  /// with the IMDb rating, 4 lines of description. Sized so a TV shows one
+  /// row plus the next one's top.
+  Widget _buildHero(bool narrow, bool short) => SizedBox(
+        height: narrow ? 150 : (short ? 96 : 200),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+          child: ValueListenableBuilder<int>(
+            valueListenable: _focusTick,
+            builder: (context, _, __) {
+              final focused = _focused;
+              return focused == null
+                  ? const SizedBox.shrink()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_focusedFolder?.logoUrl case final logo?)
+                          SizedBox(
+                            height: narrow || short ? 36 : 64,
+                            child: Align(
+                              alignment: Alignment.bottomLeft,
+                              child: TrimmedLogo(
+                                key: ValueKey(logo),
+                                url: logo,
+                                height: narrow || short ? 36 : 64,
+                                maxWidth: 360,
+                                tint: TrimmedLogo.brandColor(focused.name),
+                                fallback: Text(focused.name,
+                                    style: const TextStyle(
+                                        fontSize: 30,
+                                        fontWeight: FontWeight.w700)),
+                              ),
+                            ),
+                          )
+                        else
+                          _HeroTitle(
+                              key: ValueKey(focused.id),
+                              meta: focused,
+                              height: narrow || short ? 36 : 64),
+                        const SizedBox(height: 8),
+                        if (_focusedFolder case final folder?)
+                          Text(
+                              '${_focusedLabel ?? ''} · ${tr('{n} catalogs', {
+                                    'n': folder.sources.length
+                                  })}',
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white))
+                        else
+                          _HeroInfoLine(
+                              meta: focused,
+                              sourceLabel: _focusedLabel,
+                              imdbRating: !_focusedFromServer),
+                        const SizedBox(height: 8),
+                        if (focused.description != null && !short)
+                          Flexible(
+                            child: SizedBox(
+                              width: 520,
+                              child: Text(focused.description!,
+                                  maxLines: narrow ? 2 : 4,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      height: 1.35,
+                                      color: Colors.white70)),
+                            ),
+                          ),
+                      ],
+                    );
+            },
+          ),
+        ),
+      );
+
+  /// What's New's spotlight in the hero's place, taller: Netflix's framed
+  /// slideshow (owner's photo, 2026-11-29). Play: a movie plays its best
+  /// stream (the picker as on its page), a show opens its page (no episode
+  /// to play yet); More info opens the page.
+  Widget _buildSpotlight(ArchiveService service, {required bool narrow}) {
+    final source = service.whatsNewSource!;
+    final height =
+        (MediaQuery.sizeOf(context).height * 0.46).clamp(210.0, 460.0);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(narrow ? 12 : 24, 8, narrow ? 12 : 24, 12),
+      child: FocusScope(
+        node: _spotScope,
+        child: HubSpotlight(
+          key: ValueKey('spotlight-${_type.wire}'),
+          items: _spotItems[_type] ?? const [],
+          height: height,
+          playFocusNode: _spotPlay,
+          onUp: _focusBar,
+          onDown: () {
+            final rows = _rowsOf(service);
+            if (rows.isNotEmpty) _focusRow(rows, 0);
+          },
+          onOpen: (meta) => _open(source, meta),
+          onPlay: (meta) => meta.type == ArchiveType.series
+              ? _open(source, meta)
+              : playArchiveTitle(context, source: source, meta: meta),
         ),
       ),
     );
