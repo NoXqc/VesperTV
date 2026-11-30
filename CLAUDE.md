@@ -46,6 +46,42 @@ hand tasks to Codex or write Codex prompts. All 157 `codex/*` branches were merg
 that day. `AGENTS.md`, the `cdx` / `cdx-do` tags and the "cdx, …" entries in this file and HANDOFF are
 history: read them as notes about past work, and treat any open `cdx-do` item as Claude's.
 
+## 1c. Android and Apple together (owner, 2026-11-30)
+Owner: "We need to be more efficient at adding things to Apple at the same time as we do android", and "double verify
+apple builds to be compatible and not assume a android code will just work".
+- **One codebase:** since 2026-11-30 the Apple TV branch (`claude/appletv-catchup`) is merged into main. Android, Apple
+  TV, iPhone and computers all build from main; new work starts from main. Don't start another long-lived platform branch.
+- **Every feature gets its Apple side in the same change.** Android plays through ExoPlayer (`PlaybackService`,
+  `PlayerScreen`, `MultiviewScreen`, the vendored plugin's Java, app Kotlin); Apple TV, iPhone and computers play
+  through media_kit / mpv (`DesktopPlayerScreen`, `DesktopMiniPlayer`, `DesktopMultiviewScreen`, `desktop_*` services).
+  A change on one stack does nothing on the other. The report says what each platform got.
+- **Never assume Android code works on Apple: double-verify every Apple build.**
+  1. Gates (lib/utils/desktop_platform.dart): `isAppleTv` = tvOS only, `isIosTarget` = iPhone / iPad only,
+     `usesMediaKit` = computers + iPhone + Apple TV. Apple TV's Dart VM also says `Platform.isIOS`: never use
+     `Platform.isIOS` alone to mean "iPhone". Android-only MethodChannels (vendored plugin, Kotlin) have no handler on
+     Apple: gate the call or catch `MissingPluginException`.
+  2. tvOS is not Android TV: Siri Remote (Menu = Back, touch surface, held OK repeats, no number keys), its focus
+     engine, a full-screen system keyboard (§10 text fields), safe area, `TvCanvas` scaling, the native video plane
+     (`plane_video.dart`, `apple_tv_video_plane.dart`), App Store rules (`appStoreBuild`), no ADB (live log via
+     pymobiledevice3, buttons via pyatv: dev-notes/apple-tv.md).
+  3. Before calling an Apple build ready: analyze + tests, then the tvOS CI build (`gh workflow run tvos-build.yml
+     --ref <branch> -f testflight=false`): Swift is only compiled there. Every push to main runs the iPhone and Mac
+     builds (ios-build.yml, macos-build.yml): check they pass.
+  4. Say what was only tested on Android.
+- **Builds:** a Homatics APK for each change as before; **one bigger Apple TV test build after 1-5 Android-tested
+  features** (owner: an Apple TV build is 20-40 min, one per change isn't worth it), with the list of what's in it so
+  he tests everything at once. Install on Game Room (atvloadly IPA URL, dev-notes/apple-tv.md "Sideloading") only when
+  he says.
+- **Two sessions as a team (optional):** one session on Android, one on Apple, each in its own worktree and named
+  (`claude --name android` / `claude --name apple`, or `/rename`). They message each other by name (`@apple ...`):
+  Claude Code's cross-session messaging (2.1.234+ on native Windows, on by default; `/peers` lists the sessions;
+  setting `crossSessionInbound` accept / hold / refuse). Messages are plain text and never approve permission prompts.
+  Split: the Android session builds the feature, the shared Dart and the APK, then tells the Apple session the branch;
+  the Apple session writes the media_kit / tvOS side on that branch (after the Android session is done with it, or on
+  a branch made from it) and makes the batched Apple TV build. Each worktree reads CLAUDE.md from its own branch:
+  commit shared notes to main. Agent teams (one lead + teammates, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`) exist
+  too, but are experimental, and two teammates editing one file overwrite each other.
+
 ## 2. Start-here checklist for a clean session
 1. `git pull`, then `git status` (ignore the untracked `*-windows-x64.zip` and
    `third_party/video_player_android/pubspec.lock` — local artifacts).
@@ -546,6 +582,17 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-30 - the Apple TV branch is in main (`claude/appletv-catchup` merged, owner: "Yes" to "one branch
+  for both"):** 51 commits (mpv live pause + timeline, native video plane, Apple TV remote / Menu / comeback, render
+  size steps, backup-server failover + freeze watchdog on mpv, Top Shelf / display match / no-blur pieces). Two review
+  passes on what main gained (player stack; app shell / settings / widgets) for gates that let Apple TV-only code
+  reach Android, computers or iPhone. Fixed from the review: the preview's open survives a quick second OK (full screen
+  took the player: `DesktopMiniPlayer._openToken`), `Tuliprox.release` leaves a newer start of the same link alone (it
+  could forget or end the new stream: test in tuliprox_player_routes_test), `GlassBlur.movingVideo` Apple TV only (menus
+  lost their glass on computers / iPhone while the preview played), the mpv live copy on Linux in the app's cache folder
+  (`/tmp` is RAM on Fedora / Arch). Shared on purpose, untested on computers / iPhone: the mpv live pause copy (on by
+  default, 30 min), the frozen-picture watchdog, backup-server failover, Tuliprox release on preview zaps. New rules in
+  §1c (Android and Apple together, double-verify Apple builds, batched Apple TV builds, two sessions as a team).
 - **Claude, 2026-11-30 - catch-up carries on where it was left (`claude/catchup-resume`, worktree
   `VesperTV-claude-catchupresume`, from main aedea300):** owner: "is there a way for the player to remember its last
   position when resuming on that catch-up" + "Another progress line colour maybe ?". `services/catchup_resume.dart`

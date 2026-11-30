@@ -765,6 +765,12 @@ first). Remote: layout button Equal -> 1 + 3 -> Picture-in-picture, Add screen, 
 small ones, Up / Down among them, Left = big, Up past the top = the header; hold OK / Move to the big screen / Swap
 mode as 1 + 3. Analyze 16, 3084 tests. Not box-tested.
 
+### Merged into main (2026-11-30)
+
+The owner asked for Apple work to land with the Android work instead of being carried over: `claude/appletv-catchup`
+(1103) is merged into main, so main builds Apple TV too. From now on: Apple side in the same change, one bigger Apple TV
+test build after a few Android-tested features, and every Apple build double-checked (CLAUDE.md §1c).
+
 ## Sideloading (no Mac, no TestFlight review)
 
 Every `tvos-build.yml` run (TestFlight or not) uploads the artifact
