@@ -422,12 +422,13 @@ class NativeMultiviewTiles {
         'top': (origin.dy * dpr).round(),
         'width': (box.size.width * dpr).round(),
         'height': (box.size.height * dpr).round(),
+        'overlay': hole.widget.overlay ? 1 : 0,
       };
     }
     final list = tiles.values.toList();
     final key = list
         .map((t) => '${t['playerId']}:${t['left']},${t['top']},'
-            '${t['width']}x${t['height']}')
+            '${t['width']}x${t['height']}${t['overlay'] == 1 ? '^' : ''}')
         .join(';');
     if (key == _sent) return;
     _sent = key;
@@ -441,10 +442,15 @@ class NativeMultiviewTiles {
 /// Where a native Multiview tile's video shows: a transparent hole its
 /// SurfaceView behind Flutter shows through. See [NativeMultiviewTiles].
 class NativeTileHole extends StatefulWidget {
-  const NativeTileHole({super.key, required this.playerId});
+  const NativeTileHole(
+      {super.key, required this.playerId, this.overlay = false});
 
   /// The plugin's player id (`VideoPlayerHdrController.textureId`).
   final int playerId;
+
+  /// Drawn over the other tiles (a picture in picture screen): the native
+  /// side puts its SurfaceView in the media overlay layer.
+  final bool overlay;
 
   @override
   State<NativeTileHole> createState() => _NativeTileHoleState();

@@ -336,6 +336,9 @@ class AppConstants {
   static const String keyMultiviewQuad = 'vesper_multiview_quad';
   static const String keyMultiviewMain = 'vesper_multiview_main';
 
+  /// Multiview's picture in picture layout (remembered like 1 + 3).
+  static const String keyMultiviewPip = 'vesper_multiview_pip';
+
   /// Multiview presets (per viewer, JSON: `MultiviewPresets.encode`).
   static const String keyMultiviewPresets = 'vesper_multiview_presets';
   static const String keyResumeLastChannelAtStartup =

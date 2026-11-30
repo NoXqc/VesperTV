@@ -113,6 +113,69 @@ void main() {
     expect(big.width / r[1]!.width, closeTo(2, 0.1));
   });
 
+  test(
+      'picture in picture: screen 1 over everything, the small ones on its '
+      'right edge from the bottom up', () {
+    final r = multiviewSlotRects(tv, 4, pip: [1, 2, 3]);
+    expect(r[0], Offset.zero & tv);
+    final small = [r[1]!, r[2]!, r[3]!];
+    for (final s in small) {
+      expect16x9(s);
+      expect(s.width, closeTo(small.first.width, 0.01));
+      expect(s.height, closeTo(small.first.height, 0.01));
+      expect((Offset.zero & tv).intersect(s), s, reason: 'inside the screen');
+      expect(s.right, closeTo(tv.width - 24, 0.5));
+      expect(s.width, lessThan(tv.width / 3));
+    }
+    expect(r[1]!.bottom, closeTo(tv.height - 24, 0.5));
+    expect(r[2]!.bottom, lessThan(r[1]!.top));
+    expect(r[3]!.bottom, lessThan(r[2]!.top));
+    expect(r[3]!.top, greaterThan(0));
+  });
+
+  test('picture in picture: only the small screens listed get a place', () {
+    final r = multiviewSlotRects(tv, 4, pip: [3]);
+    expect(r[0], Offset.zero & tv);
+    expect([r[1], r[2]], everyElement(isNull));
+    // The first small screen on show takes the bottom place.
+    expect(r[3]!.bottom, closeTo(tv.height - 24, 0.5));
+    expect(multiviewSlotRects(tv, 4, pip: const []).whereType<Rect>(),
+        hasLength(1));
+    // Full screen still shows one screen alone.
+    final full = multiviewSlotRects(tv, 4, fullscreen: 2, pip: [1, 2, 3]);
+    expect(full[2], Offset.zero & tv);
+    expect([full[0], full[1], full[3]], everyElement(isNull));
+  });
+
+  testWidgets('picture in picture comes back: one screen over the whole area',
+      (tester) async {
+    tester.view.physicalSize = tv;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      AppConstants.keyMultiviewHideTips: true,
+      AppConstants.keyMultiviewPip: true,
+    });
+    final storage = StorageService();
+    await storage.init();
+    final prefs = AppPreferences(storage);
+    await prefs.init();
+    prefs.isTelevision = true;
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        Provider.value(value: storage),
+        ChangeNotifierProvider.value(value: prefs),
+      ],
+      child: const MaterialApp(home: MultiviewScreen()),
+    ));
+    await tester.pump(const Duration(seconds: 5));
+    // No empty boxes over the picture: the big screen alone.
+    expect(find.byIcon(Icons.add_circle_outline), findsOneWidget);
+    expect(tester.getRect(find.byType(MultiviewCellTile)), Offset.zero & tv);
+    expect(find.text('Picture-in-picture'), findsOneWidget);
+    expect(find.text('Add screen'), findsOneWidget);
+  });
+
   test('Swap mode rotates playing screens through the big one', () {
     expect(swapRotation([0, 1, 2, 3], 1), [1, 2, 3, 0]);
     expect(swapRotation([0, 1, 2, 3], -1), [3, 0, 1, 2]);

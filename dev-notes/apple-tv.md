@@ -754,6 +754,17 @@ pill, every Android-only row hidden (Open by itself, Faster downloads, closed-ap
 test catches `boxShadow:` / `shadows:` only (not `BackdropFilter` / `elevation:`); main added none. Analyze 16,
 3056+ tests; tvOS CI build of 1092. Not box-tested.
 
+### Multiview picture-in-picture (build 1103, 2026-11-30)
+
+Owner: "Put it on the Homatic and build TvOS" after the picture-in-picture layout (`claude/multiview-pip` c08661b2, from
+main aedea300; dev-notes/features.md Multiview). Merged into `claude/appletv-catchup`; `DesktopMultiviewScreen` was
+redone on this branch's version (public `DesktopMultiviewLayout` + `pip`, `desktopMultiviewOpening`: a remote with no
+channel handed over opens picture in picture when it was chosen last, 4 places; `_openingWhy` says so). Apple TV's
+Multiview draws textures (media_kit `Video`, no plane), so the small screens sit on top by paint order alone (screen 1
+first). Remote: layout button Equal -> 1 + 3 -> Picture-in-picture, Add screen, Right / Down from the big screen = the
+small ones, Up / Down among them, Left = big, Up past the top = the header; hold OK / Move to the big screen / Swap
+mode as 1 + 3. Analyze 16, 3084 tests. Not box-tested.
+
 ## Sideloading (no Mac, no TestFlight review)
 
 Every `tvos-build.yml` run (TestFlight or not) uploads the artifact

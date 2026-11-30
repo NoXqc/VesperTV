@@ -141,11 +141,16 @@ class MultiviewScreen extends StatefulWidget {
 /// [NativeMultiviewTiles]) instead of a Flutter texture.
 final _tileControllers = Expando<bool>();
 
-/// A screen's video: the native tile's hole, or the texture.
-Widget multiviewVideo(VideoPlayerHdrController controller) =>
+/// A screen's video: the native tile's hole, or the texture. [overlay]: a
+/// small screen over another one (picture in picture): a native tile then
+/// sits in Android's media overlay layer, above the plain ones (native
+/// surfaces have no order among themselves otherwise).
+Widget multiviewVideo(VideoPlayerHdrController controller,
+        {bool overlay = false}) =>
     _tileControllers[controller] == true
         ? NativeTileHole(
             playerId: SubtitleTracks.playerIdOf(controller),
+            overlay: overlay,
             key: ObjectKey(controller))
         : VideoPlayerHdr(controller, key: ObjectKey(controller));
 
@@ -178,12 +183,19 @@ class _MultiviewCell {
 /// [main] = 1 + 3: one big 16:9 screen on the left two thirds, three small
 /// ones stacked on the right (all 4 slots, kept for users who like it with
 /// Swap mode, owner 2026-11-03).
+///
+/// [pip] = picture in picture (.r.o.m.a.n., Discord 2026-11-30: "a PiP mode
+/// with up to 3 PiP's on the right overlaying a full screen"): cell 0 over
+/// the whole area and the small screens listed (cells 1-3, in order) on
+/// its right edge, over it: the first at the bottom, the next ones above.
+/// Only the listed ones get a place (no empty boxes over the picture).
 /// Shared with the Apple TV Multiview (DesktopMultiviewScreen on a remote).
 List<Rect?> multiviewSlotRects(Size area, int slots,
     {int? enlarged,
     int? fullscreen,
     bool portrait = false,
-    bool main = false}) {
+    bool main = false,
+    List<int>? pip}) {
   const m = 12.0, g = 10.0;
   final out = List<Rect?>.filled(4, null);
   final w0 = area.width, h0 = area.height;
@@ -201,6 +213,19 @@ List<Rect?> multiviewSlotRects(Size area, int slots,
     for (var i = 0; i < n; i++) {
       out[i] = at((w0 - w) / 2, top, w);
       top += h + g;
+    }
+    return out;
+  }
+  if (pip != null) {
+    out[0] = Offset.zero & area;
+    // About a quarter of the width; three stacked fit a 16:9 screen.
+    final w = math.min(w0 * 0.24, (h0 - 4 * m - 2 * g) / 3 * 16 / 9);
+    final h = w * 9 / 16;
+    var top = h0 - 2 * m - h;
+    for (final i in pip.take(3)) {
+      if (i < 1 || i > 3) continue;
+      out[i] = Rect.fromLTWH(w0 - 2 * m - w, top, w, h);
+      top -= h + g;
     }
     return out;
   }
@@ -393,6 +418,24 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// first one big. Swap mode lives here.
   bool _main = false;
 
+  /// Picture in picture (header switch, remembered; .r.o.m.a.n., Discord
+  /// 2026-11-30): screen 1 over the whole area, the others small over it on
+  /// the right ([multiviewSlotRects] `pip`). Like 1 + 3, the 4 places stay
+  /// (screen 1 = the big one), Swap mode and Move to the big screen work.
+  bool _pip = false;
+
+  /// The small screen being picked (Add screen): its place shows meanwhile.
+  int? _pipPicking;
+
+  /// Picture in picture's small screens on show, bottom first.
+  List<int> get _pipShown => [
+        for (var i = 1; i < _cellCount; i++)
+          if (_cells[i].channel != null || _pipPicking == i) i
+      ];
+
+  /// 1 + 3 or picture in picture: screen 1 is the big one.
+  bool get _bigLayout => (_main || _pip) && !_portrait;
+
   /// Last layout, for "is this screen in the top row" (Up opens the header).
   List<Rect?> _rects = List.filled(4, null);
 
@@ -438,6 +481,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// Up from a top-row screen opens the header (nothing is above it).
   KeyEventResult _onGridKey(FocusNode node, KeyEvent e) {
     if (_swapMode) return _onSwapKey(e);
+    if (_pip &&
+        !_portrait &&
+        _fullscreen == null &&
+        (e is KeyDownEvent || e is KeyRepeatEvent)) {
+      final moved = _pipKey(e.logicalKey);
+      if (moved != null) return moved;
+    }
     final full = _fullscreen;
     if (full != null && e is KeyDownEvent) {
       final key = e.logicalKey;
@@ -461,6 +511,42 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     final top = _rects.whereType<Rect>().map((r) => r.top).reduce(math.min);
     if (_rects[i]!.top > top + 1) return KeyEventResult.ignored;
     _revealHeader(focus: true);
+    return KeyEventResult.handled;
+  }
+
+  /// Picture in picture: the small screens sit over the big one, so the
+  /// D-pad finds them by no direction. Right (or Down) from the big one =
+  /// the small screens, the bottom one first; Up / Down among them (Up past
+  /// the top one = the header); Left = the big one. Null = not handled here
+  /// (Up on the big one opens the header as in every layout).
+  KeyEventResult? _pipKey(LogicalKeyboardKey key) {
+    final i = _cells.indexWhere((c) => c.focusNode.hasFocus);
+    if (i < 0) return null;
+    final small = [
+      for (final j in _pipShown)
+        if (_rects[j] != null) j
+    ];
+    void focus(int j) => _cells[j].focusNode.requestFocus();
+    if (i == 0) {
+      if (key == LogicalKeyboardKey.arrowRight ||
+          key == LogicalKeyboardKey.arrowDown) {
+        if (small.isNotEmpty) focus(small.first);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowLeft) return KeyEventResult.handled;
+      return null;
+    }
+    final k = small.indexOf(i);
+    if (k < 0) return null;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      focus(0);
+    } else if (key == LogicalKeyboardKey.arrowUp) {
+      k + 1 < small.length ? focus(small[k + 1]) : _revealHeader(focus: true);
+    } else if (key == LogicalKeyboardKey.arrowDown) {
+      if (k > 0) focus(small[k - 1]);
+    } else if (key != LogicalKeyboardKey.arrowRight) {
+      return null;
+    }
     return KeyEventResult.handled;
   }
 
@@ -488,15 +574,20 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
 
   int get _maxSlots => _portrait ? 2 : _cellCount;
 
-  /// Grid <-> 1 + 3 (remembered). Back to the grid, the playing screens move
-  /// to the front (nothing reconnects).
-  void _toggleMainLayout() {
-    final main = !_main;
+  /// Equal -> 1 + 3 -> picture in picture -> equal (header switch,
+  /// remembered). 1 + 3 and picture in picture keep the 4 places (screen 1
+  /// = the big one); back to equal, the playing screens move to the front
+  /// (nothing reconnects).
+  void _nextLayout() {
+    final main = !_main && !_pip;
+    final pip = _main;
     setState(() {
       _main = main;
+      _pip = pip;
+      _pipPicking = null;
       _swapMode = false;
       _enlarged = null;
-      if (main) {
+      if (main || pip) {
         _slots = _cellCount;
       } else {
         final active = _cells[_activeCell].controller;
@@ -516,11 +607,28 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     });
     final storage = context.read<StorageService>();
     unawaited(storage.setMultiviewMain(main));
+    unawaited(storage.setMultiviewPip(pip));
     unawaited(storage.setMultiviewQuad(false));
+    debugPrint('Multiview: layout '
+        '${pip ? 'picture in picture' : main ? '1 + 3' : 'equal'}');
   }
 
-  /// 1 + 3: swaps a small screen with the big one (streams, sound and all;
-  /// nothing reconnects).
+  /// Picture in picture's Add screen: picks a channel for the first free
+  /// place (the big one when empty, else a small one); the place shows while
+  /// the picker is open and goes again when nothing was picked.
+  Future<void> _addPipScreen() async {
+    final index = _cells.indexWhere((c) => c.channel == null);
+    if (index < 0) return;
+    setState(() => _pipPicking = index);
+    _cells[index].focusNode.requestFocus();
+    await _openPicker(index);
+    if (!mounted) return;
+    setState(() => _pipPicking = null);
+    if (_cells[index].channel == null) _cells[0].focusNode.requestFocus();
+  }
+
+  /// 1 + 3 / picture in picture: swaps a small screen with the big one
+  /// (streams, sound and all; nothing reconnects).
   void _moveToMain(int index) {
     if (index == 0) return;
     final a = _cells[0], b = _cells[index];
@@ -550,8 +658,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   int _swapCount = 0;
 
   bool get _canSwap =>
-      _main &&
-      !_portrait &&
+      _bigLayout &&
       _cells.where((c) => c.channel != null && c.controller != null).length >=
           2;
 
@@ -639,10 +746,11 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   Future<void> _openPresets() async {
     final preset = await showMultiviewPresets(context, now: (
       channels: [
-        for (var i = 0; i < (_main ? _cellCount : _slots); i++)
+        for (var i = 0; i < (_main || _pip ? _cellCount : _slots); i++)
           _cells[i].channel,
       ],
       main: _main,
+      pip: _pip,
       audio: _activeCell,
     ));
     if (preset == null || !mounted) return;
@@ -657,20 +765,22 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     final found = MultiviewPresets.resolve(preset,
         context.read<PlaylistManager>().visibleChannels(category: 'tv'));
     tellMissingPresetChannels(context, found.missing, preset.count);
-    // 1 + 3 needs the landscape grid; a phone held upright gets the first
-    // two channels as equal screens.
+    // 1 + 3 / picture in picture need the landscape grid; a phone held
+    // upright gets the first two channels as equal screens.
     final main = preset.main && !_portrait;
+    final pip = preset.pip && !_portrait;
     final soundChannel = preset.audio < found.channels.length
         ? found.channels[preset.audio]
         : null;
-    final List<Channel?> wanted = main
+    final List<Channel?> wanted = main || pip
         ? found.channels.take(_cellCount).toList()
         : found.channels.whereType<Channel>().take(_maxSlots).toList();
     if (wanted.every((c) => c == null)) return;
     var sound = soundChannel == null ? -1 : wanted.indexOf(soundChannel);
     if (sound < 0) sound = wanted.indexWhere((c) => c != null);
     debugPrint('MultiviewPresets: opening "${preset.name}" '
-        '(${main ? '1 + 3' : 'equal'}, ${wanted.whereType<Channel>().length} '
+        '(${pip ? 'picture in picture' : main ? '1 + 3' : 'equal'}, '
+        '${wanted.whereType<Channel>().length} '
         'of ${preset.count} found)');
     final playing = <String, (Channel, VideoPlayerHdrController)>{
       for (final c in _cells)
@@ -688,7 +798,9 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       _fullscreen = null;
       _othersHidden = false;
       _main = main;
-      _slots = main ? _cellCount : math.max(1, wanted.length);
+      _pip = pip;
+      _pipPicking = null;
+      _slots = main || pip ? _cellCount : math.max(1, wanted.length);
       for (var i = 0; i < _cellCount; i++) {
         _cells[i]
           ..channel = placed[i]?.$1
@@ -698,6 +810,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     });
     final storage = context.read<StorageService>();
     unawaited(storage.setMultiviewMain(main));
+    unawaited(storage.setMultiviewPip(pip));
     unawaited(storage.setMultiviewQuad(false));
     // Closed before any new one opens: an account's connections are few.
     for (final (_, controller) in playing.values) {
@@ -722,7 +835,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// (their streams keep playing, nothing reconnects).
   void _removeScreen(int index) {
     final old = _cells[index].controller;
-    if (_main) {
+    if (_main || _pip) {
       setState(() {
         _cells[index]
           ..channel = null
@@ -734,6 +847,15 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         }
       });
       unawaited(old?.dispose());
+      // Picture in picture: no empty full screen under the small ones.
+      if (_pip && index == 0) {
+        if (_pipShown.firstOrNull case final next?) {
+          _moveToMain(next);
+          unawaited(_setActive(0));
+        }
+      } else if (_pip) {
+        _cells[0].focusNode.requestFocus();
+      }
       return;
     }
     final wasActive = index == _activeCell;
@@ -772,7 +894,9 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   }
 
   void _toggleEnlarge(int index) {
-    if (_slots < 2 || _portrait || _fullscreen != null || _main) return;
+    if (_slots < 2 || _portrait || _fullscreen != null || _main || _pip) {
+      return;
+    }
     setState(() => _enlarged = _enlarged == index ? null : index);
   }
 
@@ -1914,7 +2038,10 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       width: width,
       title: cell.channel!.name,
       items: [
-        if (_slots < _maxSlots && !full)
+        if ((_pip && !_portrait
+                ? _cells.any((c) => c.channel == null)
+                : _slots < _maxSlots) &&
+            !full)
           RollDownMenuItem(
               value: 'add',
               icon: Icons.add_box_outlined,
@@ -1949,7 +2076,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
               icon: Icons.forward_30,
               label: tr('Forward 30 s')),
         ],
-        if (_main && !_portrait && index != 0 && !full)
+        if (_bigLayout && index != 0 && !full)
           RollDownMenuItem(
               value: 'main',
               icon: Icons.open_in_full,
@@ -1957,7 +2084,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         if (_canSwap && !_swapMode && !full)
           RollDownMenuItem(
               value: 'swapMode', icon: Icons.swap_vert, label: tr('Swap mode')),
-        if (_slots >= 2 && !_portrait && !full && !_main)
+        if (_slots >= 2 && !_portrait && !full && !_main && !_pip)
           RollDownMenuItem(
               value: 'enlarge',
               icon: _enlarged == index ? Icons.grid_view : Icons.open_in_full,
@@ -1977,7 +2104,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     if (!mounted) return;
     switch (action) {
       case 'add':
-        await _addScreen();
+        await (_pip && !_portrait ? _addPipScreen() : _addScreen());
       case 'search':
         await _searchAndAdd(index);
       case 'change':
@@ -2043,8 +2170,12 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       if (widget.initialChannel case final c?) c,
       ...widget.initialChannels,
     ].take(_cellCount).toList();
-    if (initial.isEmpty && context.read<StorageService>().getMultiviewMain()) {
+    final storage = context.read<StorageService>();
+    if (initial.isEmpty && storage.getMultiviewMain()) {
       _main = true;
+      _slots = _cellCount;
+    } else if (initial.isEmpty && storage.getMultiviewPip()) {
+      _pip = true;
       _slots = _cellCount;
     }
     if (initial.length > 1) _slots = initial.length;
@@ -2270,13 +2401,24 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             if (!_portrait && _fullscreen == null)
               TextButton.icon(
                 style: buttonStyle,
-                onPressed: _toggleMainLayout,
-                icon: Icon(_main ? Icons.view_quilt : Icons.grid_view,
-                    color: Colors.white, size: 18),
-                label: Text(_main ? tr('1 + 3 screens') : tr('Equal screens'),
+                onPressed: _nextLayout,
+                icon: Icon(
+                    _pip
+                        ? Icons.picture_in_picture_alt
+                        : _main
+                            ? Icons.view_quilt
+                            : Icons.grid_view,
+                    color: Colors.white,
+                    size: 18),
+                label: Text(
+                    _pip
+                        ? tr('Picture-in-picture')
+                        : _main
+                            ? tr('1 + 3 screens')
+                            : tr('Equal screens'),
                     style: const TextStyle(color: Colors.white)),
               ),
-            if (_main && _canSwap && _fullscreen == null)
+            if (_bigLayout && _canSwap && _fullscreen == null)
               TextButton.icon(
                 style: buttonStyle,
                 onPressed: _enterSwapMode,
@@ -2285,7 +2427,19 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
                 label: Text(tr('Swap mode'),
                     style: const TextStyle(color: Colors.white)),
               ),
-            if (_slots < _maxSlots && _fullscreen == null && !_main)
+            if (_pip &&
+                !_portrait &&
+                _fullscreen == null &&
+                _cells.any((c) => c.channel == null))
+              TextButton.icon(
+                style: buttonStyle,
+                onPressed: () => unawaited(_addPipScreen()),
+                icon: const Icon(Icons.add_box_outlined,
+                    color: Colors.white, size: 18),
+                label: Text(tr('Add screen'),
+                    style: const TextStyle(color: Colors.white)),
+              ),
+            if (_slots < _maxSlots && _fullscreen == null && !_main && !_pip)
               TextButton.icon(
                 style: buttonStyle,
                 onPressed: _addScreen,
@@ -2346,7 +2500,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
                   enlarged: _enlarged,
                   fullscreen: _fullscreen,
                   portrait: _portrait,
-                  main: _main && !_portrait);
+                  main: _main && !_portrait,
+                  pip: _pip && !_portrait ? _pipShown : null);
               if (_othersHidden && _fullscreen == null) {
                 // Shrinking back: only the former full-screen tile for now.
                 final keep = _shrinking;
@@ -2503,8 +2658,9 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     // Hold OK: enlarge / back to equal screens (one screen: full screen).
     void onHold() {
       if (cell.channel == null || _swapMode) return;
-      if (_main && !_portrait) {
-        // 1 + 3: a small screen moves to the big one; the big one goes full.
+      if (_bigLayout) {
+        // 1 + 3 / picture in picture: a small screen moves to the big one;
+        // the big one goes full.
         index == 0
             ? (full ? _exitFullscreen() : _enterFullscreen(index))
             : _moveToMain(index);
@@ -2524,7 +2680,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
           focusNode: cell.focusNode,
           channel: cell.channel,
           video: cell.controller != null && cell.controller!.value.isInitialized
-              ? multiviewVideo(cell.controller!)
+              ? multiviewVideo(cell.controller!,
+                  overlay: _pip && !_portrait && index != 0 && !full)
               : null,
           aspectRatio: cell.controller?.value.aspectRatio,
           active: index == activeCell && cell.channel != null,

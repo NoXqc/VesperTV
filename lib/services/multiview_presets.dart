@@ -43,6 +43,7 @@ class MultiviewPreset {
     required this.main,
     required this.screens,
     this.audio = 0,
+    this.pip = false,
   });
 
   /// Stable, for Rename / Replace / Delete.
@@ -51,6 +52,10 @@ class MultiviewPreset {
 
   /// The 1 + 3 layout (one big screen, three small); else equal screens.
   final bool main;
+
+  /// Picture in picture: screen 1 full, the others small over it. Kept in
+  /// places like [main] (screen 1 = the big one).
+  final bool pip;
 
   /// In screen order. Equal screens: the playing ones, no gaps. 1 + 3: the
   /// four places, null = an empty place.
@@ -65,6 +70,7 @@ class MultiviewPreset {
       id: id,
       name: name ?? this.name,
       main: main,
+      pip: pip,
       screens: screens,
       audio: audio);
 
@@ -72,6 +78,8 @@ class MultiviewPreset {
         'id': id,
         'name': name,
         'main': main,
+        // Older apps leave it out: equal screens there.
+        if (pip) 'pip': true,
         'audio': audio,
         'screens': [for (final s in screens) s?.toJson()],
       };
@@ -94,6 +102,7 @@ class MultiviewPreset {
           ? name
           : MultiviewPresets.autoName([for (final s in screens) s?.name]),
       main: json['main'] == true,
+      pip: json['pip'] == true,
       screens: screens,
       audio: audio is int && audio >= 0 && audio < screens.length ? audio : 0,
     );
@@ -154,14 +163,15 @@ class MultiviewPresets {
   }
 
   /// A preset of the screens on show. Equal screens drop the empty ones
-  /// (the screens close up like Remove screen does); 1 + 3 keeps the
-  /// places. Only live channels are kept (a recording or a movie on a
+  /// (the screens close up like Remove screen does); 1 + 3 and picture in
+  /// picture ([pip]) keep the places. Only live channels are kept (a recording or a movie on a
   /// screen can't come back from a channel list). Null when nothing live
   /// plays.
   static MultiviewPreset? fromScreens({
     required List<Channel?> channels,
     required bool main,
     required int audio,
+    bool pip = false,
     String? id,
     String? name,
   }) {
@@ -171,7 +181,7 @@ class MultiviewPresets {
     if (kept.every((c) => c == null)) return null;
     final List<Channel?> placed;
     var sound = audio;
-    if (main) {
+    if (main || pip) {
       placed = [...kept, for (var i = kept.length; i < screens; i++) null];
       if (sound < 0 || sound >= placed.length || placed[sound] == null) {
         sound = placed.indexWhere((c) => c != null);
@@ -186,7 +196,8 @@ class MultiviewPresets {
     return MultiviewPreset(
       id: id ?? newId(),
       name: name ?? autoName([for (final c in placed) c?.name]),
-      main: main,
+      main: main && !pip,
+      pip: pip,
       screens: [
         for (final c in placed)
           c == null ? null : MultiviewPresetScreen(id: c.id, name: c.name),

@@ -63,6 +63,30 @@ void main() {
           1);
     });
 
+    test('picture in picture keeps the places; older presets stay as saved',
+        () {
+      final p = MultiviewPresets.fromScreens(
+          channels: [espn, null, tsn, null], main: true, pip: true, audio: 2)!;
+      expect(p.pip, isTrue);
+      expect(p.main, isFalse, reason: 'one layout: picture in picture');
+      expect(p.screens.length, 4);
+      expect(p.screens[1], isNull);
+      expect(p.screens[2]!.id, tsn.id);
+      expect(p.audio, 2);
+      final back = MultiviewPresets.decode(MultiviewPresets.encode([p])).single;
+      expect(back.pip, isTrue);
+      expect(back.screens[2]!.id, tsn.id);
+      expect(back.copyWith(name: 'Mine').pip, isTrue);
+      // Saved by an app before picture in picture: no 'pip' = as saved.
+      final old =
+          MultiviewPresets.fromScreens(channels: [espn], main: true, audio: 0)!;
+      expect(old.toJson().containsKey('pip'), isFalse);
+      final oldBack =
+          MultiviewPresets.decode(MultiviewPresets.encode([old])).single;
+      expect(oldBack.pip, isFalse);
+      expect(oldBack.main, isTrue);
+    });
+
     test('only live channels are saved; nothing live = no preset', () {
       final p = MultiviewPresets.fromScreens(
           channels: [movie, espn], main: false, audio: 0)!;
@@ -186,7 +210,8 @@ void main() {
 
     testWidgets('Save these screens, then OK on the preset opens it',
         (tester) async {
-      final now = (channels: <Channel?>[espn, tsn], main: false, audio: 1);
+      final now =
+          (channels: <Channel?>[espn, tsn], main: false, audio: 1, pip: false);
       final saving = (await openMenu(tester, now: now)).answer;
       await tester.pumpAndSettle();
       expect(find.text('Multiview presets'), findsOneWidget);
@@ -207,6 +232,20 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect((await opening)?.id, saved.id);
+    });
+
+    testWidgets('a picture in picture preset says so', (tester) async {
+      await MultiviewPresets.write(storage, [
+        MultiviewPresets.fromScreens(
+            channels: [espn, tsn], main: false, pip: true, audio: 0)!,
+      ]);
+      final menu = (await openMenu(tester)).answer;
+      await tester.pumpAndSettle();
+      expect(find.text('Picture-in-picture'), findsOneWidget);
+      expect(find.byIcon(Icons.picture_in_picture_alt), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await menu, isNull);
     });
 
     testWidgets('hold OK on a preset > Delete', (tester) async {
@@ -244,8 +283,12 @@ void main() {
               main: false,
               audio: 0)!,
       ]);
-      final menu = (await openMenu(tester,
-              now: (channels: <Channel?>[sky], main: false, audio: 0)))
+      final menu = (await openMenu(tester, now: (
+        channels: <Channel?>[sky],
+        main: false,
+        audio: 0,
+        pip: false
+      )))
           .answer;
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save these screens as a preset'));
