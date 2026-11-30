@@ -42,14 +42,18 @@ class _Epg extends EpgService {
 }
 
 void main() {
-  Future<void> pump(WidgetTester tester,
-      {required bool tv, WidgetBuilder? home, bool tips = false}) async {
+  Future<StorageService> pump(WidgetTester tester,
+      {required bool tv,
+      WidgetBuilder? home,
+      bool tips = false,
+      bool pip = false}) async {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
     await storage.setMultiviewMain(false);
     await storage.setMultiviewQuad(true);
     await storage.setMultiviewHideTips(!tips);
+    await storage.setMultiviewPip(pip);
     final playlist = _Playlist(storage);
     final prefs = AppPreferences(storage);
     await prefs.init();
@@ -71,6 +75,7 @@ void main() {
               : Builder(builder: home)),
     ));
     await tester.pump();
+    return storage;
   }
 
   String? focused() => FocusManager.instance.primaryFocus?.debugLabel;
@@ -142,6 +147,80 @@ void main() {
     // The header slid away: it stayed over the guide's titles (tour, +921).
     expect(tester.widget<AnimatedSlide>(find.byType(AnimatedSlide).last).offset,
         const Offset(0, -1));
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets(
+      'a remote: the layout button goes equal, 1 + 3, picture in picture '
+      'and back, remembered', (tester) async {
+    final storage = await pump(tester, tv: true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(find.text('Equal screens'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('1 + 3 screens'), findsOneWidget);
+    expect(find.byType(MultiviewCellTile), findsNWidgets(4));
+    expect(storage.getMultiviewMain(), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Picture-in-picture'), findsOneWidget);
+    // Nothing plays: the big screen alone over the whole area.
+    expect(find.byType(MultiviewCellTile), findsOneWidget);
+    expect(find.text('Add screen'), findsOneWidget);
+    expect(storage.getMultiviewPip(), isTrue);
+    expect(storage.getMultiviewMain(), isFalse);
+    // Down: the big screen; Up: the header again.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(focused(), 'desktop-multiview-cell-0');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(focused(), 'desktop-multiview-header-first');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Equal screens'), findsOneWidget);
+    expect(storage.getMultiviewPip(), isFalse);
+    expect(storage.getMultiviewMain(), isFalse);
+    expect(find.byType(MultiviewCellTile), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a remote: picture in picture Add screen opens the live guide',
+      (tester) async {
+    await pump(tester, tv: true, pip: true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Picture-in-picture'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    // Back, the layout button, Add screen.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(SportsModeLivePanel), findsOneWidget);
+    // Nothing plays yet: the channel goes on the big screen.
+    expect(find.byType(MultiviewCellTile), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
 
