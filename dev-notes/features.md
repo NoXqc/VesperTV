@@ -86,6 +86,11 @@ Read before changing guide/Multiview/profiles/palettes/backup-server logic.
   presets shows the menu first. Stored per viewer in `vesper_multiview_presets` (JSON object
   `{"presets": [...]}`), live-sync key, ids remapped by sync (`_SyncPlaylistRemap._json`). Portrait phone:
   first 2 channels, equal screens. Log `MultiviewPresets:`. test/multiview_presets_test.dart.
+  **Full-screen bar (2026-11-29):** a screen in full screen, Down = its bar (Pause / Play, skip by the Skip step,
+  Audio track, Subtitles, Stream sources, Reload, Exit full screen; `widgets/multiview_bar_button.dart`). Android
+  `MultiviewScreen` also arms Live pause & rewind on a live screen (`LiveTimeshift.arm(tile: true)`); computers /
+  iPhone / Apple TV (`DesktopMultiviewScreen`) skip files only (mpv has no live copy). Computers / iPhone get full
+  screen from the screen's hover bar (button next to Reload): mouse move / tap = the bar, double-click / Esc = back.
 - **Settings > General** (`general_settings_screen.dart`): Android-only "Resume last channel at
   startup" (default on, `vesper_resume_last_channel_at_startup`) and "Show the Multiview tip"; on
   every platform a **History** section: "Clear search & channel history" (recent searches + live

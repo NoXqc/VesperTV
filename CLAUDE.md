@@ -546,6 +546,19 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   failover-members route (same uid, by member_vid, 1.5 s cap, 403 remembered). An `input_name` on the player routes'
   members would show for everyone with no app change. remote.html Tuliprox Sources row + guide.json;
   dev-notes/tuliprox-player-api.md item 2. test/tuliprox_player_routes_test.dart (+2). Not box-tested.
+- **Claude, 2026-11-29 - Multiview full-screen bar on computers / iPhone / Apple TV (`claude/desktop-mv-bar`, worktree
+  `VesperTV-claude-desktopmvbar`, from main 9ec0ac96):** owner: "Yes add it" (the Android bar, `claude/mv-sources`).
+  `DesktopMultiviewScreen`: Apple TV's full screen (remote layout) gets Android's bar: Down opens it (`_onFullscreenKey`
+  from the screen's listen-only `_onKey`), Up / Back close it (`_onBarKey`, PopScope), 6 s idle hides it; Pause / Play,
+  Audio track (`DesktopAudio.tracksOf` / `label`), Subtitles (`DesktopSubtitles.embedded`, Off = `SubtitleTrack.no()`),
+  Stream sources (live), Reload, Exit full screen; skip back / ahead only for files (`_canSkip`: not live, a duration;
+  Live pause & rewind is the Android player's copy, mpv has none). Computers / iPhone (click layout) had no per-screen full
+  screen: the hover bar gets a **Full screen** button (`_tvEnterFullscreen`), the screen then fills the window
+  (`_buildFullTile`, takes the screen's focus stop; the other screens keep playing muted), the mouse moving / a tap shows
+  the bar (no focus), a mouse resting on it keeps it, double-click / Esc / Back leave; keyboard Down / Space / Left /
+  Right. The full screen and Apple TV tiles draw subtitles in the viewer's Subtitle style. `_BarButton` moved to
+  `widgets/multiview_bar_button.dart` (`MultiviewBarButton`, + mouse hover), used by both screens. No new strings.
+  remote.html + guide.json. No widget test (a playing screen needs libmpv). Not tested on a computer / Apple TV.
 - **Claude, 2026-11-29 - Settings sections fold (`claude/settings-folds`, worktree `VesperTV-claude-settingsfolds`, from main
   17835303):** owner: "a sub group has a drop down ... In appearance if I want to tweak my live tv I need to scroll through all
   the tabs toggles". `settingsSectionWidgets` (TV pane + phone category page): a category with 2+ titled sections shows
@@ -569,7 +582,7 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   `playPickedLiveSource` (Tuliprox / Dispatcharr paths as in the player; Dispatcharr's in-channel switch = that screen
   reloads after `reconnectDelay`). The pick keeps the channel (copyWith url / headers); Android adds it to `_lighterTried` so
   the automatic 720p copy never overrides it. No new strings. remote.html + guide.json. No widget test (tiles need a real
-  player). Not box-tested. Same branch (owner, Fire Stick 1073): Back in the drawer closed Multiview (the release of Back) -> `HeldKeySwallow.restOfPress` in live_source_drawer.dart; and **full screen: Down = the screen's bar** (OK there opens the screen's menu): Pause/Play, skip back/ahead by `SkipStep` (recordings / movies seek; a live screen arms Live pause & rewind when it goes full screen: `LiveTimeshift.arm(c, tile: true)` -> native `setTimeshift(..., tile)` lets a texture player keep the copy, one screen at a time, `LiveTimeshift.switchOff` on leaving full screen = back to live; LIVE button + behind label), Audio track / Subtitles when the stream has them (`SubtitleOverlay` on the full tile), Stream sources (live), Reload, Exit full screen; Up / Back close it, 6 s idle hides it, Play/Pause key works in full screen (`_showBar`, `_buildFullscreenBar`, `_BarButton`). test/multiview_fullscreen_bar_test.dart, live_source_drawer_back_release_test.dart. Computers / Apple TV Multiview (`DesktopMultiviewScreen`) not done yet.
+  player). Not box-tested. Same branch (owner, Fire Stick 1073): Back in the drawer closed Multiview (the release of Back) -> `HeldKeySwallow.restOfPress` in live_source_drawer.dart; and **full screen: Down = the screen's bar** (OK there opens the screen's menu): Pause/Play, skip back/ahead by `SkipStep` (recordings / movies seek; a live screen arms Live pause & rewind when it goes full screen: `LiveTimeshift.arm(c, tile: true)` -> native `setTimeshift(..., tile)` lets a texture player keep the copy, one screen at a time, `LiveTimeshift.switchOff` on leaving full screen = back to live; LIVE button + behind label), Audio track / Subtitles when the stream has them (`SubtitleOverlay` on the full tile), Stream sources (live), Reload, Exit full screen; Up / Back close it, 6 s idle hides it, Play/Pause key works in full screen (`_showBar`, `_buildFullscreenBar`, `_BarButton`). test/multiview_fullscreen_bar_test.dart, live_source_drawer_back_release_test.dart. Computers / Apple TV / iPhone: `claude/desktop-mv-bar` (entry above).
 - **Claude, 2026-11-29 - Main tabs: Top pill (`claude/top-pill`, worktree `VesperTV-claude-toppill`, from main 17835303):**
   owner: "an optional Main tab style where our left tab becomes a top pill style (similar to our bottom one on phone)";
   "Have both as option" (stays / slides away); "Exit and vesper AI inside more". Settings > Appearance > Look > **Main tabs**
