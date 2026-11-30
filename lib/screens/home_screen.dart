@@ -264,8 +264,12 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _pillFocused = false;
 
   /// Up at Home's top: the top pill when there is one.
-  /// This Home's pill: the one it was opened with, else the TV home's.
-  TopPillSpec? get _pill => widget.topPill ?? HomeScreen.rootPill.value?.call();
+  /// This Home's pill: the one it was opened with, else the mounted TV
+  /// home's. Never inside the TV home's own columns ([embedded]): its pill
+  /// is already above.
+  TopPillSpec? get _pill =>
+      widget.topPill ??
+      (widget.embedded ? null : HomeScreen.rootPill.value?.call());
 
   bool _focusPill() {
     if (_pill == null) return false;
@@ -1417,7 +1421,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _focusSpotlight() {
     _spotUp.value = true;
-    if (_inProfiles) setState(() => _inProfiles = false);
+    // Always a rebuild: build decides whether the slideshow is there
+    // (`spotOn`), and it may be stale. The mini player stopping (Play/Pause)
+    // doesn't rebuild Home, so the slideshow was never built and Up from the
+    // first row went nowhere.
+    setState(() => _inProfiles = false);
     if (_pageScroll.hasClients) _pageScroll.jumpTo(0);
     _focusWhenBuilt(_spotPlay);
   }

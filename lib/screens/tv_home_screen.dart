@@ -4670,10 +4670,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     _returnToTv = true;
     _returnHomeToFavorites = true;
-    // Top pill: Home shows the same pill (Home is a page over this one).
-    final pill = _homePill();
-    final route =
-        MaterialPageRoute<void>(builder: (_) => HomeScreen(topPill: pill));
+    // Top pill: Home shows the same pill (Home is a page over this one),
+    // asked from the TV home that's mounted when Home builds
+    // ([HomeScreen.rootPill]): a profile switch on Home remounts this screen
+    // (main.dart keys it by viewer), and a pill kept from here called the
+    // disposed one (Home turned into an error box).
+    final route = MaterialPageRoute<void>(builder: (_) => const HomeScreen());
     if (HomeScreen.showsMiniPlayer(context)) {
       unawaited(_pushOverLiveVideo(route));
       return;
@@ -4685,9 +4687,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Top pill: the pill Home shows along its top, Home being a page over
   /// this one; null with the left column. Also Home's when Startup > Open
   /// on = Home built it without one ([HomeScreen.rootPill]).
-  TopPillSpec? _homePill() => _topPill
+  TopPillSpec? _homePill() => mounted && _topPill
       ? TopPillSpec(
-          items: (home) => _pillItems(home: home),
+          items: (home) => mounted ? _pillItems(home: home) : const [],
           slides: context.read<AppPreferences>().topPillSlides,
           trailing: PillBarStatus(
               showClock: context.read<AppPreferences>().showClock))

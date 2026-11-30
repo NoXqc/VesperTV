@@ -681,7 +681,14 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         _togglePause(index);
         return KeyEventResult.handled;
       }
-      if (_skipKey(index, e.logicalKey)) return KeyEventResult.handled;
+      // In the bar only the remote's Rewind / Fast forward skip: on a
+      // computer Left / Right seeked there too, so the bar's buttons past
+      // Play / Pause could only be reached with Tab or the mouse.
+      if ((e.logicalKey == LogicalKeyboardKey.mediaRewind ||
+              e.logicalKey == LogicalKeyboardKey.mediaFastForward) &&
+          _skipKey(index, e.logicalKey)) {
+        return KeyEventResult.handled;
+      }
     }
     return KeyEventResult.ignored;
   }
