@@ -979,7 +979,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         playlist.tvGroups.where((g) => !g.isHidden).toList(), 'tv');
     final specials = {
       _favoritesGroupSentinel,
-      _historyColorKey,
+      if (_showHistoryGroup) _historyColorKey,
       if (_showCatchupGroup) _catchupGroupSentinel,
       if (_showRecentGroup) _recentGroupSentinel,
     };
@@ -1893,6 +1893,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onPressed: () => Navigator.of(context).pop('group'),
               child: Text(tr('Add to group…')),
             ),
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('hide'),
+              child: Text(tr('Hide these channels')),
+            ),
           ],
           TvDialogOption(
             autofocus: n == 0,
@@ -1915,6 +1919,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       await _addSelectionToGroup(ticked.values.toList());
       return;
     }
+    if (choice == 'hide') {
+      await _hideSelection(ticked.values.toList());
+      return;
+    }
     final add = choice == 'add';
     final count = await context
         .read<PlaylistManager>()
@@ -1925,6 +1933,22 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       content: Text(add
           ? tr('{count} added to Favourites', {'count': count})
           : tr('{count} removed from Favourites', {'count': count})),
+      duration: const Duration(seconds: 3),
+    ));
+  }
+
+  /// Selection > Hide these channels (owner, 2026-11-29). The rows leave
+  /// the list and the remote stays on one of the channels left
+  /// (test/select_hide_history_test.dart checks it never lands on nothing).
+  Future<void> _hideSelection(List<Channel> channels) async {
+    final count =
+        await context.read<PlaylistManager>().setChannelsHidden(channels, true);
+    if (!mounted) return;
+    _endSelection();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(tr(
+          '{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels',
+          {'count': count})),
       duration: const Duration(seconds: 3),
     ));
   }
@@ -1980,7 +2004,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             color: Theme.of(context).colorScheme.primary),
                       ),
                       child: Text(
-                          tr('{count} selected · OK: tick · Hold OK: add them · Back: done',
+                          tr('{count} selected · OK: tick · Hold OK: see options · Back: done',
                               {'count': ticked.length}),
                           style: const TextStyle(
                               color: Colors.white,
@@ -2611,6 +2635,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   bool get _showRecentGroup =>
       context.read<AppPreferences>().recentChannelsGroup;
+
+  /// Settings > Interface > Live TV > History group (per viewer, owner
+  /// 2026-11-29).
+  bool get _showHistoryGroup =>
+      !context.read<AppPreferences>().hideHistoryGroup;
 
   // iPhone and Apple TV: their player has catch-up (DesktopCatchup);
   // Windows keeps the group off until it's tested there.
@@ -6461,7 +6490,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     final playlistsRow = _playlistsRow(allGroups, groups, playlist,
         collapsed: collapsed,
-        rowsAbove: 3 +
+        // Favourites + the Playlists row (+ History).
+        rowsAbove: 2 +
+            (_showHistoryGroup ? 1 : 0) +
             (_showCatchupGroup ? 1 : 0) +
             (_showRecentGroup ? 1 : 0) +
             playlist.userGroups.length,
@@ -6513,23 +6544,24 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     ),
                     // Hold Select = shortcut to Settings > General's channel-history
                     // clear (same HoldToActivate-over-InkWell shape as the live list).
-                    HoldToActivate(
-                      onTap: _showHistoryPopup,
-                      onHold: () => _specialRowMenu(_historyColorKey),
-                      child: _SelectableRow(
-                        icon: Icons.history,
-                        label: tr('History'),
-                        selected: false,
-                        collapsed: collapsed,
-                        fontSize: _groupFontSize,
-                        tint: GroupColor.of(
-                            playlist.groupColorOf(null, _historyColorKey)),
-                        liveStyleId: _liveStyleIdOf(
-                            playlist.groupColorOf(null, _historyColorKey)),
+                    if (_showHistoryGroup)
+                      HoldToActivate(
                         onTap: _showHistoryPopup,
-                        onLongPress: () => _specialRowMenu(_historyColorKey),
+                        onHold: () => _specialRowMenu(_historyColorKey),
+                        child: _SelectableRow(
+                          icon: Icons.history,
+                          label: tr('History'),
+                          selected: false,
+                          collapsed: collapsed,
+                          fontSize: _groupFontSize,
+                          tint: GroupColor.of(
+                              playlist.groupColorOf(null, _historyColorKey)),
+                          liveStyleId: _liveStyleIdOf(
+                              playlist.groupColorOf(null, _historyColorKey)),
+                          onTap: _showHistoryPopup,
+                          onLongPress: () => _specialRowMenu(_historyColorKey),
+                        ),
                       ),
-                    ),
                     // Hold Select = which playlists this group shows.
                     if (_showCatchupGroup)
                       HoldToActivate(

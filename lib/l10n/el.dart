@@ -3673,8 +3673,8 @@ const Map<String, String> kEl = {
   "Add to group…": "Προσθήκη σε ομάδα…",
   "Add {count} channels to": "Προσθήκη {count} καναλιών σε",
   "{count} added to {group}": "{count} προστέθηκαν στο {group}",
-  "{count} selected · OK: tick · Hold OK: add them · Back: done":
-      "{count} επιλεγμένα · OK: σημείωση · Κράτα OK: προσθήκη · Πίσω: τέλος",
+  "{count} selected · OK: tick · Hold OK: see options · Back: done":
+      "{count} επιλεγμένα · OK: σημείωση · Κράτα OK: επιλογές · Πίσω: τέλος",
   "Subscription ended": "Η συνδρομή έληξε",
   "Subscription ends today": "Η συνδρομή λήγει σήμερα",
   "Subscription ends tomorrow": "Η συνδρομή λήγει αύριο",
@@ -4224,4 +4224,15 @@ const Map<String, String> kEl = {
       "Μπάρα επάνω",
   "Top pill, slides away":
       "Μπάρα επάνω, κρύβεται",
+  // Select… > Hide + the History group switch.
+  "History group":
+      "Ομάδα Ιστορικό",
+  "The TV tab's History row (the channels you watched last). Each profile has its own.":
+      "Η γραμμή Ιστορικό της καρτέλας TV (τα κανάλια που είδατε τελευταία). Κάθε προφίλ έχει τη δική του.",
+  "Hide History group":
+      "Απόκρυψη ομάδας Ιστορικό",
+  "Hide these channels":
+      "Απόκρυψη αυτών των καναλιών",
+  "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
+      "{count} κρυμμένα — θα τα βρείτε ξανά στις Ρυθμίσεις > Διαχείριση λιστών > Κρυμμένα κανάλια",
 };

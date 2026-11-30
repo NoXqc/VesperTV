@@ -358,6 +358,8 @@ class AppConstants {
   static const String keyHideArchive = 'vesper_hide_archive';
   static const String keyHideRecordings = 'vesper_hide_recordings';
   static const String keyHideCatchupGroup = 'vesper_hide_catchup_group';
+  // The TV tab's History group (per viewer, like the Tabs switches).
+  static const String keyHideHistoryGroup = 'vesper_hide_history_group';
   static const String keyHideMultiview = 'vesper_hide_multiview';
   static const String keyHideHome = 'vesper_hide_home';
 

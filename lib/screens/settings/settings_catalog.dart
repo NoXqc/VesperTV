@@ -755,6 +755,14 @@ class SettingsCatalog {
                   'Adds a TV tab group with the channels your playlists added in the last 14 days.'),
               value: prefs.recentChannelsGroup,
               onChanged: prefs.setRecentChannelsGroup),
+          SettingsToggle(
+              id: 'history_group',
+              icon: Icons.history,
+              title: tr('History group'),
+              help: tr(
+                  'The TV tab\'s History row (the channels you watched last). Each profile has its own.'),
+              value: !prefs.hideHistoryGroup,
+              onChanged: (v) => prefs.setHideHistoryGroup(!v)),
           if (!isDesktop)
             SettingsToggle(
                 id: 'catchup_group',

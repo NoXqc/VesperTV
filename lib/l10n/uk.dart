@@ -3533,8 +3533,8 @@ const Map<String, String> kUk = {
   "Add to group…": "Додати до групи…",
   "Add {count} channels to": "Додати канали ({count}) до",
   "{count} added to {group}": "Додано до {group}: {count}",
-  "{count} selected · OK: tick · Hold OK: add them · Back: done":
-      "Вибрано: {count} · OK: позначити · Утримувати OK: додати їх · «Назад»: готово",
+  "{count} selected · OK: tick · Hold OK: see options · Back: done":
+      "Вибрано: {count} · OK: позначити · Утримувати OK: параметри · «Назад»: готово",
   "Subscription ended": "Підписка закінчилася",
   "Subscription ends today": "Підписка закінчується сьогодні",
   "Subscription ends tomorrow": "Підписка закінчується завтра",
@@ -4082,4 +4082,15 @@ const Map<String, String> kUk = {
       "Пігулка вгорі",
   "Top pill, slides away":
       "Пігулка вгорі, ховається",
+  // Select… > Hide + the History group switch.
+  "History group":
+      "Група «Історія»",
+  "The TV tab's History row (the channels you watched last). Each profile has its own.":
+      "Рядок «Історія» на вкладці TV (канали, які ви дивилися останніми). У кожного профілю свій.",
+  "Hide History group":
+      "Приховати групу «Історія»",
+  "Hide these channels":
+      "Приховати ці канали",
+  "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
+      "Приховано: {count} — знайдіть їх знову в Налаштування > Менеджер плейлистів > Приховані канали",
 };

@@ -3713,8 +3713,8 @@ const Map<String, String> kPt = {
   "Add to group…": "Adicionar ao grupo…",
   "Add {count} channels to": "Adicionar {count} canais a",
   "{count} added to {group}": "{count} adicionados a {group}",
-  "{count} selected · OK: tick · Hold OK: add them · Back: done":
-      "{count} selecionados · OK: marcar · Manter OK: adicioná-los · Voltar: concluído",
+  "{count} selected · OK: tick · Hold OK: see options · Back: done":
+      "{count} selecionados · OK: marcar · Manter OK: ver opções · Voltar: concluído",
   "Subscription ended": "Subscrição terminada",
   "Subscription ends today": "A subscrição termina hoje",
   "Subscription ends tomorrow": "A subscrição termina amanhã",
@@ -4262,4 +4262,15 @@ const Map<String, String> kPt = {
       "Pílula no topo",
   "Top pill, slides away":
       "Pílula no topo, recolhe-se",
+  // Select… > Hide + the History group switch.
+  "History group":
+      "Grupo Histórico",
+  "The TV tab's History row (the channels you watched last). Each profile has its own.":
+      "A fila Histórico do separador TV (os últimos canais que viu). Cada perfil tem a sua.",
+  "Hide History group":
+      "Ocultar o grupo Histórico",
+  "Hide these channels":
+      "Ocultar estes canais",
+  "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
+      "{count} ocultos — encontra-os outra vez em Definições > Gestor de Listas > Canais Ocultos",
 };

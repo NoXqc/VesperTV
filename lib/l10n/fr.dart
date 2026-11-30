@@ -3720,8 +3720,8 @@ const Map<String, String> kFr = {
   "Add to group…": "Ajouter à un groupe…",
   "Add {count} channels to": "Ajouter {count} chaînes à",
   "{count} added to {group}": "{count} ajoutées à {group}",
-  "{count} selected · OK: tick · Hold OK: add them · Back: done":
-      "{count} sélectionnées · OK : cocher · Maintenir OK : les ajouter · Retour : terminé",
+  "{count} selected · OK: tick · Hold OK: see options · Back: done":
+      "{count} sélectionnées · OK : cocher · Maintenir OK : voir les options · Retour : terminé",
   "Subscription ended": "Abonnement terminé",
   "Subscription ends today": "L'abonnement se termine aujourd'hui",
   "Subscription ends tomorrow": "L'abonnement se termine demain",
@@ -4273,4 +4273,15 @@ const Map<String, String> kFr = {
       "Pilule en haut",
   "Top pill, slides away":
       "Pilule en haut, se replie",
+  // Select… > Hide + the History group switch.
+  "History group":
+      "Groupe Historique",
+  "The TV tab's History row (the channels you watched last). Each profile has its own.":
+      "La ligne Historique de l'onglet TV (les dernières chaînes regardées). Chaque profil a la sienne.",
+  "Hide History group":
+      "Masquer le groupe Historique",
+  "Hide these channels":
+      "Masquer ces chaînes",
+  "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
+      "{count} masquées — retrouvez-les dans Paramètres > Gestion des listes > Chaînes masquées",
 };
