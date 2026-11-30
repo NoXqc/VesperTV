@@ -269,6 +269,23 @@ void main() {
     expect(deleted, [2]);
   });
 
+  test('the same channel started again while its old stream ends is kept',
+      () async {
+    // Search / History clear the preview, then open its channel full screen:
+    // the release must not end (or forget) the new stream.
+    Tuliprox.instance.ownLookupDelay = const Duration(hours: 1);
+    final ch = _channel(_url);
+    Tuliprox.instance.noteStarted(ch);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    final leaving = Tuliprox.instance.release(ch);
+    Tuliprox.instance.noteStarted(ch);
+    await leaving;
+    expect(deleted, isEmpty);
+    // The new start is still known: leaving it later ends it.
+    await Tuliprox.instance.release(ch);
+    expect(deleted, [2]);
+  });
+
   test('never another TV\'s older stream of the same channel', () async {
     ownStreams = [
       {

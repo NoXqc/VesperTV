@@ -589,12 +589,7 @@ class DesktopTimeshift {
   /// tvOS sandboxes allow it; mpv's own default folder failed there).
   /// The first call of the process deletes what a killed app left.
   static Future<Directory?> cacheDir() async {
-    Directory base;
-    try {
-      base = await getTemporaryDirectory();
-    } catch (_) {
-      base = Directory.systemTemp;
-    }
+    final base = await _baseDir();
     final dir = Directory('${base.path}${Platform.pathSeparator}'
         'vesper_timeshift');
     try {
@@ -613,10 +608,26 @@ class DesktopTimeshift {
   /// so normally there are none; an open one can't be deleted on Windows).
   static Future<void> sweepLeftovers() async {
     try {
-      final base = await getTemporaryDirectory();
+      final base = await _baseDir();
       await _sweep(Directory('${base.path}${Platform.pathSeparator}'
           'vesper_timeshift'));
     } catch (_) {}
+  }
+
+  /// Linux: the app's cache folder (`~/.cache/...`, a Flatpak's own), not
+  /// `/tmp`, which is memory (tmpfs) on Fedora / Arch: a copy of several GiB
+  /// there would sit in RAM (review of the Apple TV merge, 2026-11-30).
+  static Future<Directory> _baseDir() async {
+    if (Platform.isLinux) {
+      try {
+        return await getApplicationCacheDirectory();
+      } catch (_) {}
+    }
+    try {
+      return await getTemporaryDirectory();
+    } catch (_) {
+      return Directory.systemTemp;
+    }
   }
 
   static Future<void> _sweep(Directory dir) async {

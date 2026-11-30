@@ -209,7 +209,10 @@ Future<void> _main() async {
     AppleTvRemote.apply(prefs.getString(AppConstants.keyAppleTvTouch));
     AppleTvMenu.listen();
     AppleTvRenderSize.miniPlayer = () => DesktopMiniPlayer.instance.player;
+    // Apple TV only (dev-notes/apple-tv.md): computers / iPhone keep their
+    // menus' frost while the preview plays.
     GlassBlur.movingVideo = () {
+      if (!isAppleTv) return false;
       final p = DesktopMiniPlayer.instance.player;
       return p != null && p.state.playing && !AppleTvRenderSize.isCovered(p);
     };

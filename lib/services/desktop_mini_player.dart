@@ -59,6 +59,12 @@ class DesktopMiniPlayer {
   /// gets the player claims it ([claimCatchup]).
   DesktopCatchup? _handover;
 
+  /// Bumped by every [play], [playCatchup] and [clear]: a play's open goes
+  /// on only while no newer one came. Not by [take]: full screen took the
+  /// player and relies on that open (`DesktopPlayerScreen.existingPlayer`
+  /// never opens the stream itself).
+  int _openToken = 0;
+
   /// Catch-up is playing (not the live channel).
   bool get inCatchup => _catchup?.active ?? false;
 
@@ -69,6 +75,7 @@ class DesktopMiniPlayer {
       required EpgService epg,
       required StorageService storage}) {
     final player = _ensurePlayer();
+    _openToken++;
     _completedSub?.cancel();
     _completedSub = null;
     _catchup?.dispose();
@@ -165,7 +172,12 @@ class DesktopMiniPlayer {
     final player = _ensurePlayer();
     final leaving = channel.value;
     channel.value = ch;
-    bool current() => _player == player && channel.value?.id == ch.id;
+    // Review of the Apple TV merge (2026-11-30): a second OK during the
+    // release below took the player for full screen ([take] clears
+    // `_player`), the open was dropped and full screen kept the old picture
+    // under the new name; a catch-up started meanwhile was replaced by live.
+    final token = ++_openToken;
+    bool current() => _openToken == token;
     unawaited(() async {
       // Leaving a Tuliprox stream ends it on the server first, so a
       // one-connection account is free for the next channel, like
@@ -185,7 +197,12 @@ class DesktopMiniPlayer {
       }
       // Waits, retries and copies: DesktopLiveRecovery (it stays with the
       // player when full screen takes it over).
-      await openDesktopStream(player, ch);
+      try {
+        await openDesktopStream(player, ch);
+      } catch (e) {
+        debugPrint('MiniPlayer: ${ch.name} open failed (${e.runtimeType})');
+        return;
+      }
       if (!current()) return;
       DesktopLiveRecovery.of(player).watch(ch);
       if (ch.isLive) Tuliprox.instance.noteStarted(ch);
@@ -271,6 +288,7 @@ class DesktopMiniPlayer {
   /// audio in the background forever, with the resume pill still pointed
   /// at it even though a different channel was now also playing on top.
   void clear() {
+    _openToken++;
     // Its Tuliprox stream ends on the server now ([Tuliprox.release]).
     final leaving = channel.value;
     if (leaving != null) unawaited(Tuliprox.instance.release(leaving));

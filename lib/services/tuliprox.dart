@@ -1241,8 +1241,13 @@ class Tuliprox {
   /// channel (uzumaki, 2026-11-23). Nothing when its stream isn't known.
   Future<void> release(Channel channel) async {
     final url = channel.url;
-    final started = _playStart.containsKey(url);
+    final startedAt = _playStart[url];
+    final started = startedAt != null;
     var uid = _ownUid.remove(url);
+    // The same link started again while this one ends (Search, History or
+    // Sports Trak clear the preview, then open its channel full screen): its
+    // notes stay, and a stream found only by a lookup could be the new one.
+    bool restarted() => _playStart[url] != startedAt;
     final ref = refOf(channel);
     if (ref == null || (uid == null && !started)) {
       _playStart.remove(url);
@@ -1257,7 +1262,7 @@ class Tuliprox {
       if (uid == null) {
         if (await _capsOf(l) == null) return;
         uid = (await _ownStream(l, ref, url))?.uid;
-        if (uid == null) return;
+        if (uid == null || restarted()) return;
       }
       final ended = await api.stopOwn(l, uid);
       debugPrint('Tuliprox: released stream $uid '
@@ -1265,8 +1270,10 @@ class Tuliprox {
     } catch (e) {
       debugPrint('Tuliprox: release of stream $uid failed ($e)');
     } finally {
-      _playStart.remove(url);
-      _forget(url);
+      if (!restarted()) {
+        _playStart.remove(url);
+        _forget(url);
+      }
     }
   }
 
