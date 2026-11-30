@@ -242,6 +242,28 @@ class _SyncPlaylistRemap {
 
   Object? _json(String bare, Object? data) {
     if (data is! Map) return data;
+    if (bare == AppConstants.keyMultiviewPresets) {
+      final presets = data['presets'];
+      if (presets is! List) return data;
+      return {
+        ...data,
+        'presets': [
+          for (final p in presets)
+            if (p is Map && p['screens'] is List)
+              {
+                ...p,
+                'screens': [
+                  for (final s in p['screens'] as List)
+                    s is Map && s['id'] is String
+                        ? {...s, 'id': composite(s['id'] as String)}
+                        : s,
+                ],
+              }
+            else
+              p,
+        ],
+      };
+    }
     if (bare == AppConstants.keySeriesSubtitles ||
         bare == AppConstants.keyAudioTrackChoices) {
       return _mapKeys(data);

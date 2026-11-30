@@ -19,14 +19,18 @@ import '../../services/playback_service.dart';
 import '../../services/recording_service.dart';
 import '../../services/tuliprox.dart';
 import '../../services/apple_tv_remote.dart';
+import '../../services/auto_start.dart';
+import '../../widgets/settings_scaffold.dart';
 import '../../services/remote_buttons.dart';
 import '../../services/storage_service.dart';
 import '../../services/subtitle_tracks.dart';
 import '../../services/vod_buffering.dart';
 import '../../services/live_timeshift.dart';
 import '../../utils/skip_step.dart';
+import '../../utils/subtitle_style.dart';
 import '../../utils/app_store.dart';
 import '../../utils/constants.dart';
+import '../../utils/data_overlay_options.dart';
 import '../../utils/desktop_platform.dart';
 import '../../utils/group_colors.dart';
 import '../../widgets/audio_delay_adjuster.dart';
@@ -406,6 +410,22 @@ class SettingsCatalog {
               ],
               selected: prefs.uiSize,
               onPick: prefs.setUiSize),
+          // Owner, 2026-11-29: "an optional Main tab style where our left
+          // tab becomes a top pill style (similar to our bottom one on
+          // phone)".
+          SettingsChoice(
+              id: 'main_tabs',
+              icon: Icons.view_week_outlined,
+              title: tr('Main tabs'),
+              help: tr(
+                  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile."),
+              options: [
+                SettingsOption('column', tr('Left column')),
+                SettingsOption('pill', tr('Top pill')),
+                SettingsOption('pill_auto', tr('Top pill, slides away')),
+              ],
+              selected: prefs.mainTabs,
+              onPick: prefs.setMainTabs),
           // Owner, 2026-11-25: users want the lines between the columns in
           // a colour (not background colours).
           SettingsChoice(
@@ -420,6 +440,7 @@ class SettingsCatalog {
                 SettingsOption('white', tr('White')),
                 for (final c in GroupColor.presets)
                   SettingsOption(c.id, tr(c.name)),
+                SettingsOption('none', tr('Transparent')),
               ],
               selected: prefs.columnLines,
               onPick: prefs.setColumnLines),
@@ -490,6 +511,17 @@ class SettingsCatalog {
                     'OK on a live card plays it at the top right of Home, OK again opens it full screen (with Preview on highlight on, the card you stop on plays by itself). Play/Pause or hold OK turns it off.'),
                 value: prefs.homeMiniPlayer,
                 onChanged: prefs.setHomeMiniPlayer),
+          // Media Hub's spotlight (HubSpotlight): needs a stream add-on.
+          if (!_isPhone(prefs) && !appStoreBuild)
+            SettingsToggle(
+                id: 'home_whats_new',
+                icon: Icons.new_releases_outlined,
+                title: tr("What's New on Home"),
+                subtitle: tr('A slideshow of new movies and shows'),
+                help: tr(
+                    "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons."),
+                value: prefs.homeWhatsNew,
+                onChanged: prefs.setHomeWhatsNew),
           SettingsToggle(
               id: 'home_profiles',
               icon: Icons.groups_outlined,
@@ -739,6 +771,14 @@ class SettingsCatalog {
                   'Adds a TV tab group with the channels your playlists added in the last 14 days.'),
               value: prefs.recentChannelsGroup,
               onChanged: prefs.setRecentChannelsGroup),
+          SettingsToggle(
+              id: 'history_group',
+              icon: Icons.history,
+              title: tr('History group'),
+              help: tr(
+                  'The TV tab\'s History row (the channels you watched last). Each profile has its own.'),
+              value: !prefs.hideHistoryGroup,
+              onChanged: (v) => prefs.setHideHistoryGroup(!v)),
           if (!isDesktop)
             SettingsToggle(
                 id: 'catchup_group',
@@ -839,6 +879,9 @@ class SettingsCatalog {
     final player = Platform.isAndroid || usesMediaKit;
     final audio = _storage.getPreferredAudioLanguage();
     final subtitles = _storage.getPreferredSubtitleLanguage();
+    final subtitleLook = prefs.subtitleStyle;
+    final styleHelp = tr(
+        'Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player\'s Subtitles menu.');
     final archive = context.watch<ArchiveService?>();
     return SettingsCategory(
       id: 'playback',
@@ -931,6 +974,54 @@ class SettingsCatalog {
                 selected: subtitles,
                 onPick: (v) => _saveViewer(
                     () => _storage.setPreferredSubtitleLanguage(v))),
+            // A user via the owner, 2026-11-29: "customize subtitles? Such
+            // as font or removing the black box". Device-only (a TV and a
+            // phone differ), like the size.
+            SettingsChoice(
+                id: 'subtitle_size',
+                icon: Icons.format_size,
+                title: tr('Subtitle size'),
+                help: styleHelp,
+                options: [
+                  for (final (value, name) in AppPreferences.subtitleSizes)
+                    SettingsOption('$value', tr(name)),
+                ],
+                selected:
+                    '${AppPreferences.subtitleSizes.firstWhere((s) => s.$2 == AppPreferences.subtitleSizeName(prefs.subtitleScale)).$1}',
+                onPick: (v) => prefs.setSubtitleScale(double.parse(v))),
+            SettingsChoice(
+                id: 'subtitle_background',
+                icon: Icons.branding_watermark_outlined,
+                title: tr('Subtitle background'),
+                help: styleHelp,
+                options: [
+                  for (final (id, name) in SubtitleStyle.backgrounds)
+                    SettingsOption(id, tr(name)),
+                ],
+                selected: subtitleLook.background,
+                onPick: prefs.setSubtitleBackground),
+            SettingsChoice(
+                id: 'subtitle_colour',
+                icon: Icons.format_color_text,
+                title: tr('Subtitle colour'),
+                help: styleHelp,
+                options: [
+                  for (final (id, name) in SubtitleStyle.colours)
+                    SettingsOption(id, tr(name)),
+                ],
+                selected: subtitleLook.colour,
+                onPick: prefs.setSubtitleColour),
+            SettingsChoice(
+                id: 'subtitle_font',
+                icon: Icons.font_download_outlined,
+                title: tr('Subtitle font'),
+                help: styleHelp,
+                options: [
+                  for (final (id, name) in SubtitleStyle.fonts)
+                    SettingsOption(id, tr(name)),
+                ],
+                selected: subtitleLook.font,
+                onPick: prefs.setSubtitleFont),
             SettingsAction(
                 id: 'audio_delay',
                 icon: Icons.av_timer,
@@ -1106,9 +1197,9 @@ class SettingsCatalog {
             SettingsToggle(
                 id: 'read_ahead',
                 icon: Icons.speed,
-                title: tr('Faster downloads for big files'),
+                title: tr('Faster downloads'),
                 help: tr(
-                    "Big movie files (4K remuxes) download over up to 3 connections at once when one connection is slower than the movie needs, so a slow server doesn't freeze the picture."),
+                    "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture."),
                 value: _storage.getReadAhead(),
                 onChanged: (v) => _save(() async {
                       await _storage.setReadAhead(v);
@@ -1499,6 +1590,26 @@ class SettingsCatalog {
                     await _storage.setResumeLastChannelAtStartup(v == 'full');
                     await _storage.setResumeLastChannelInGuide(v == 'guide');
                   })),
+          // Discord, 2026-11-27: open on Live TV after a restart / sleep.
+          if (AutoStart.supported && prefs.isTelevision)
+            SettingsChoice(
+                id: 'auto_start',
+                icon: Icons.power_settings_new,
+                title: tr('Open by itself'),
+                help: tr(
+                    'Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.',
+                    {'app': AppConstants.appName}),
+                options: [
+                  SettingsOption(AutoStart.off, tr('Off')),
+                  SettingsOption(AutoStart.boot, tr('When the box starts'),
+                      subtitle: tr('After a restart or a power cut.')),
+                  SettingsOption(
+                      AutoStart.wake, tr('When the box starts or wakes up'),
+                      subtitle: tr(
+                          'Waking up needs the free remote buttons add-on.')),
+                ],
+                selected: prefs.autoStart,
+                onPick: _pickAutoStart),
           SettingsToggle(
               id: 'fast_startup',
               icon: Icons.bolt,
@@ -1542,6 +1653,109 @@ class SettingsCatalog {
         ]),
       ],
     );
+  }
+
+  /// Open by itself: saves the choice, then says what this box still needs
+  /// for it (the add-on, or Android's Display over other apps), if anything.
+  Future<void> _pickAutoStart(String choice) async {
+    await _prefs.setAutoStart(choice);
+    if (choice == AutoStart.off) return;
+    final box = await RemoteKeys.status();
+    final device = await AutoStart.status();
+    final need = AutoStart.need(
+        choice: choice,
+        addon: box == null
+            ? null
+            : (
+                installed: box.installed,
+                connected: box.connected,
+                version: box.version,
+              ),
+        device: device);
+    if (!context.mounted) return;
+    const app = AppConstants.appName;
+    if (need == null) {
+      _tell(choice == AutoStart.wake
+          ? tr('Done: {app} opens by itself when the box starts or wakes up.',
+              {'app': app})
+          : tr('Done: {app} opens by itself when the box starts.',
+              {'app': app}));
+      return;
+    }
+    await _explainAutoStart(need);
+  }
+
+  void _tell(String text) => ScaffoldMessenger.maybeOf(context)
+      ?.showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _explainAutoStart(AutoStartNeed need) async {
+    const app = AppConstants.appName;
+    const name = '$app remote buttons';
+    final (title, text, action) = switch (need) {
+      AutoStartNeed.installAddon => (
+          tr('Waking up needs the add-on'),
+          tr('Android doesn\'t tell a sleeping app that the box woke up. The free "{name}" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android\'s Accessibility settings.',
+              {'name': name, 'app': app}),
+          tr('Install the add-on'),
+        ),
+      AutoStartNeed.updateAddon => (
+          tr('Update the add-on'),
+          tr('This needs the newest "{name}" add-on: it opens {app} when the box wakes up or starts.',
+              {'name': name, 'app': app}),
+          tr('Update the add-on'),
+        ),
+      AutoStartNeed.turnOnAddon => (
+          tr('Turn on the add-on'),
+          tr('Turn on "{name}" in Android\'s Accessibility settings. If Android says it is a restricted setting, allow restricted settings in its App info first. Remote buttons has both.',
+              {'name': name}),
+          tr('Open Remote buttons'),
+        ),
+      AutoStartNeed.allowOverlay => (
+          tr('Allow Display over other apps'),
+          tr('To open by itself after a restart, Android needs {app} allowed to display over other apps: turn it on for {app} on the next screen. The free remote buttons add-on can open it instead.',
+              {'app': app}),
+          tr('Open the setting'),
+        ),
+      AutoStartNeed.overlayHidden => (
+          tr('One more step'),
+          tr('This box hides Android\'s Display over other apps page. The free "{name}" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.',
+              {'name': name, 'app': app}),
+          tr('Open Remote buttons'),
+        ),
+    };
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(text),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(action),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr('Later')),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !context.mounted) return;
+    switch (need) {
+      case AutoStartNeed.installAddon || AutoStartNeed.updateAddon:
+        final message = addonInstallMessage(await RemoteKeys.installAddon());
+        if (message != null && context.mounted) _tell(message);
+      case AutoStartNeed.turnOnAddon || AutoStartNeed.overlayHidden:
+        await openSettingsPage<void>(
+            context, (_) => const RemoteButtonsScreen());
+      case AutoStartNeed.allowOverlay:
+        if (!await AutoStart.openOverlaySettings() && context.mounted) {
+          _tell(tr(
+              'This box hides Android\'s Display over other apps page. The free "{name}" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.',
+              {'name': name, 'app': app}));
+        }
+    }
   }
 
   // ------------------------------------------------------------- recordings
@@ -2121,6 +2335,134 @@ class SettingsCatalog {
                       LiveResumeHint.pillEnabled.value = v;
                       await _storage.setShowResumePill(v);
                     })),
+          ]),
+          // Numbers kept on screen while a stream plays, like a game's
+          // performance overlay (widgets/data_pool_overlay.dart).
+          SettingsSection(title: tr('Data pool overlay'), [
+            SettingsToggle(
+                id: 'data_overlay',
+                icon: Icons.speed,
+                title: tr('Data pool overlay'),
+                subtitle: tr('Download speed and stream numbers in a corner'),
+                help: [
+                  tr('Keeps the lines you tick below in a corner of the player while a channel, movie or episode plays: how fast your provider really sends the stream, how much the stream needs, the data used and the buffer. When the download speed stays under what the stream needs, it turns amber: the provider or the connection is too slow for that stream, and it will stop to buffer.'),
+                  tr('While it is on, the player has a Hide overlay / Show overlay button.'),
+                ].join(' '),
+                value: prefs.dataOverlay,
+                onChanged: prefs.setDataOverlay),
+            if (prefs.dataOverlay) ...[
+              SettingsChoice(
+                  id: 'data_overlay_corner',
+                  icon: Icons.picture_in_picture_alt_outlined,
+                  title: tr('Overlay corner'),
+                  options: [
+                    SettingsOption(DataOverlayOptions.topLeft, tr('Top left')),
+                    SettingsOption(
+                        DataOverlayOptions.topRight, tr('Top right')),
+                    SettingsOption(
+                        DataOverlayOptions.bottomLeft, tr('Bottom left')),
+                    SettingsOption(
+                        DataOverlayOptions.bottomRight, tr('Bottom right')),
+                  ],
+                  selected: prefs.dataOverlayCorner,
+                  onPick: prefs.setDataOverlayCorner),
+              SettingsChoice(
+                  id: 'data_overlay_transparency',
+                  icon: Icons.opacity,
+                  title: tr('Overlay transparency'),
+                  help: tr(
+                      'How much of the picture shows through the background of the overlay. 100 %: only the text, with a shadow.'),
+                  options: [
+                    for (final t in DataOverlayOptions.transparencies)
+                      SettingsOption('$t', '$t %'),
+                  ],
+                  selected: '${prefs.dataOverlayTransparency}',
+                  onPick: (v) => prefs.setDataOverlayTransparency(int.parse(v)),
+                  onStep: (step) {
+                    const all = DataOverlayOptions.transparencies;
+                    final i = all.indexOf(prefs.dataOverlayTransparency);
+                    prefs.setDataOverlayTransparency(
+                        all[(i + step).clamp(0, all.length - 1)]);
+                  }),
+              SettingsChoice(
+                  id: 'data_overlay_size',
+                  icon: Icons.format_size,
+                  title: tr('Overlay size'),
+                  help: tr(
+                      'How big the overlay\'s text is: 100 % is the usual size.'),
+                  options: [
+                    for (final s in DataOverlayOptions.sizes)
+                      SettingsOption('$s', '$s %'),
+                  ],
+                  selected: '${prefs.dataOverlaySize}',
+                  onPick: (v) => prefs.setDataOverlaySize(int.parse(v)),
+                  onStep: (step) {
+                    const all = DataOverlayOptions.sizes;
+                    final i = all.indexOf(prefs.dataOverlaySize);
+                    prefs.setDataOverlaySize(
+                        all[(i + step).clamp(0, all.length - 1)]);
+                  }),
+              for (final (id, icon, title, subtitle) in [
+                (
+                  DataOverlayOptions.download,
+                  Icons.download_outlined,
+                  tr('Download speed'),
+                  tr('How fast the provider sends it (last 5 s)'),
+                ),
+                (
+                  DataOverlayOptions.need,
+                  Icons.ssid_chart,
+                  tr('Stream needs'),
+                  tr('The bitrate the stream plays at'),
+                ),
+                (
+                  DataOverlayOptions.data,
+                  Icons.data_usage,
+                  tr('Data used'),
+                  tr('Downloaded since the stream started'),
+                ),
+                (
+                  DataOverlayOptions.buffer,
+                  Icons.hourglass_bottom,
+                  tr('Buffered'),
+                  tr('Seconds of video ready ahead'),
+                ),
+                (
+                  DataOverlayOptions.video,
+                  Icons.high_quality_outlined,
+                  tr('Video'),
+                  tr('Resolution, frame rate and codec'),
+                ),
+                (
+                  DataOverlayOptions.audio,
+                  Icons.surround_sound_outlined,
+                  tr('Audio'),
+                  tr('Codec and channels'),
+                ),
+                (
+                  DataOverlayOptions.dropped,
+                  Icons.broken_image_outlined,
+                  tr('Dropped frames'),
+                  tr('Frames the device could not show in time'),
+                ),
+                // Android's player counts them; mpv doesn't say.
+                if (!usesMediaKit)
+                  (
+                    DataOverlayOptions.reconnects,
+                    Icons.sync_problem,
+                    tr('Reconnects'),
+                    tr('Dropped connections the player opened again'),
+                  ),
+              ])
+                SettingsToggle(
+                    id: 'data_overlay_$id',
+                    icon: icon,
+                    title: title,
+                    subtitle: subtitle,
+                    help: tr('A line of the Data pool overlay.'),
+                    value: prefs.dataOverlayItems.contains(id),
+                    onChanged: (v) => prefs.setDataOverlayItem(id, v)),
+            ],
           ]),
           SettingsSection(title: tr('Keys and services'), [
             SettingsLink(

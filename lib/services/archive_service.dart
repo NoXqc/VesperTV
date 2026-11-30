@@ -14,6 +14,7 @@ import '../utils/app_store.dart';
 import 'archive_api_service.dart';
 import 'archive_cache.dart';
 import 'archive_stream_session.dart';
+import 'hub_digital_releases.dart';
 import 'media_server_api.dart';
 import 'plex_api.dart';
 import 'silo_api.dart';
@@ -120,8 +121,10 @@ class ArchiveService extends ChangeNotifier {
       {ArchiveApiService? api,
       ArchiveCache? cache,
       MediaServerApi? servers,
-      TrackerApi? trackers})
+      TrackerApi? trackers,
+      HubDigitalReleases? digital})
       : _api = api ?? ArchiveApiService(diagnostics: debugPrint),
+        _digital = digital ?? HubDigitalReleases(),
         _cache = cache ?? ArchiveCache(),
         _servers = servers ?? MediaServerApi(),
         _trackers = trackers ?? TrackerApi() {
@@ -176,6 +179,9 @@ class ArchiveService extends ChangeNotifier {
   /// Trakt/Simkl accounts ([ArchiveSource.tracker]): their lists are rows.
   final TrackerApi _trackers;
 
+  /// Movies > What's New: films just out on digital ([HubDigitalReleases]).
+  final HubDigitalReleases _digital;
+
   Future<List<ArchiveMeta>> _page(ArchiveSource s, ArchiveCatalog c,
       {int skip = 0, String? search}) async {
     final watch = Stopwatch()..start();
@@ -183,10 +189,16 @@ class ArchiveService extends ChangeNotifier {
         ? 'tracker'
         : s.server != null
             ? 'server'
-            : 'addon';
+            : HubDigitalReleases.isSource(s)
+                ? 'digital'
+                : 'addon';
     try {
       final List<ArchiveMeta> items;
-      if (s.tracker != null) {
+      if (HubDigitalReleases.isSource(s)) {
+        // One list, no search, no next page.
+        if (search != null || skip > 0) return const [];
+        items = await _digital.fetch(c.type);
+      } else if (s.tracker != null) {
         if (search != null) return const [];
         final login = await _freshTracker(s);
         items = await _trackers.fetchCatalog(login, c, skip: skip);
@@ -561,8 +573,61 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
-  List<ArchiveSource> get enabledSources =>
-      sources.where((s) => s.enabled).toList();
+  List<ArchiveSource> get enabledSources {
+    final list = sources.where((s) => s.enabled).toList();
+    // First: its row leads the add-on rows until the viewer moves it.
+    if (_digitalOn(list)) list.insert(0, HubDigitalReleases.source);
+    return list;
+  }
+
+  /// The What's New titles of [type] for the spotlight slideshow (Media Hub
+  /// Movies / TV Shows, Home), most watched first; empty when the row isn't
+  /// offered ([_digitalOn]) or the calendar can't be read (then the cached
+  /// row, if any).
+  Future<List<ArchiveMeta>> whatsNew(ArchiveType type) async {
+    if (type != ArchiveType.movie && type != ArchiveType.series) {
+      return const [];
+    }
+    final enabled = enabledSources;
+    if (enabled.isEmpty || !HubDigitalReleases.isSource(enabled.first)) {
+      return const [];
+    }
+    try {
+      return await _digital.fetch(type);
+    } catch (e) {
+      debugPrint('HubDigital: ${type.wire} unavailable ($e)');
+      final source = enabled.first;
+      for (final c in source.catalogs) {
+        if (c.type == type) return _items[_rowKey(source, c)] ?? const [];
+      }
+      return const [];
+    }
+  }
+
+  /// The source of [whatsNew]'s titles (title pages, Play), or null when
+  /// it isn't offered.
+  ArchiveSource? get whatsNewSource {
+    final enabled = enabledSources;
+    return enabled.isNotEmpty && HubDigitalReleases.isSource(enabled.first)
+        ? enabled.first
+        : null;
+  }
+
+  /// Movies > What's New ([HubDigitalReleases], Trakt's calendar: no key from
+  /// the viewer): never on a kids profile (no source reaches one until a
+  /// parent turns it on) or in the App Store build (no stream add-ons there),
+  /// and only when something can play its titles (an add-on with IMDb
+  /// streams, or the IPTV copies in Sources). A built-in row like Cinemeta's
+  /// Popular: off with "Show Cinemeta catalog". Hide / move it with
+  /// Customize Media Hub.
+  bool _digitalOn(List<ArchiveSource> enabled) =>
+      !appStoreBuild &&
+      HubDigitalReleases.available &&
+      showCinemetaCatalog &&
+      !isKidsProfile &&
+      ((iptvStreams != null && iptvSources) ||
+          enabled
+              .any((s) => s.streamOnly || s.supportsImdb('stream', 'movie')));
 
   bool get showCinemetaCatalog => _storage.getArchiveCinemetaCatalog();
 

@@ -19,6 +19,7 @@ import '../services/playlist_manager.dart';
 import '../services/addon_service.dart';
 import '../services/storage_service.dart';
 import '../services/subtitle_tracks.dart';
+import '../utils/subtitle_style.dart';
 import '../services/audio_track_preferences.dart';
 import '../services/catchup_session.dart';
 import '../services/tuliprox.dart';
@@ -40,6 +41,7 @@ import '../utils/app_store.dart';
 import '../utils/scrub_steps.dart';
 import '../utils/skip_step.dart';
 import 'skip_step_picker.dart';
+import 'player_pill.dart';
 import '../services/live_timeshift.dart';
 import '../utils/video_fit.dart';
 
@@ -520,6 +522,9 @@ class PlayerControls extends StatelessWidget {
     this.showMore = false,
     this.onToggleMore,
     this.onOpenMultiview,
+    this.onStreamInfo,
+    this.onToggleDataOverlay,
+    this.dataOverlayShown = true,
     this.playFocusNode,
     this.showActions = true,
     this.optionsRow = false,
@@ -655,6 +660,16 @@ class PlayerControls extends StatelessWidget {
   /// file stays navigation-agnostic — [PlayerScreen] owns the actual
   /// `Navigator.push`.
   final VoidCallback? onOpenMultiview;
+
+  /// [touchLayout]: the Data pool card (Settings > Advanced > Info and tips >
+  /// Data pool display). A remote opens it from the options row's Stream
+  /// info; a phone had no way to (owner, 2026-11-29). Null hides it.
+  final VoidCallback? onStreamInfo;
+
+  /// [touchLayout]: the pill's More > Hide overlay / Show overlay, while
+  /// Settings > Data pool overlay is on. Null hides it.
+  final VoidCallback? onToggleDataOverlay;
+  final bool dataOverlayShown;
 
   /// Play/Pause's node, so the caller can land the remote's focus on it
   /// when the bar opens (PlayerScreen._focusBottomBar).
@@ -1312,43 +1327,9 @@ class PlayerControls extends StatelessWidget {
                 _LiveRemainingLabel(channelId: channelId),
             ],
           );
-          final buttons = SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            reverse: true,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (onToggleFavorite != null)
-                  IconButton(
-                    icon: Icon(
-                      isFavorite == true ? Icons.star : Icons.star_border,
-                      color: isFavorite == true ? Colors.amber : Colors.white,
-                    ),
-                    tooltip: isFavorite == true
-                        ? tr('Remove from favorites')
-                        : tr('Add to favorites'),
-                    onPressed: onToggleFavorite,
-                  ),
-                if (onPrevious != null)
-                  IconButton(
-                    icon: const Icon(Icons.skip_previous, color: Colors.white),
-                    tooltip: tr('Previous episode'),
-                    onPressed: onPrevious,
-                  ),
-                if (catchup != null) ...[
-                  ..._catchupLeading(context, playback!, catchup),
-                  ..._catchupTrailing(context, playback, catchup),
-                ],
-                if (onNext != null)
-                  IconButton(
-                    icon: const Icon(Icons.skip_next, color: Colors.white),
-                    tooltip: tr('Next episode'),
-                    onPressed: onNext,
-                  ),
-                if (onToggleMore != null && showActions)
-                  ..._actionButtons(context, playback),
-              ],
-            ),
+          final buttons = PlayerPill(
+            visible: active,
+            slots: _pillSlots(context, playback, catchup),
           );
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -1376,23 +1357,7 @@ class PlayerControls extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(_formatDuration(duration), style: time),
                 ]),
-              LayoutBuilder(
-                builder: (context, box) => box.maxWidth >= 600
-                    ? Row(children: [
-                        Expanded(child: info),
-                        Flexible(flex: 2, child: buttons),
-                      ])
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: 4),
-                          info,
-                          Align(
-                              alignment: Alignment.centerRight, child: buttons),
-                        ],
-                      ),
-              ),
+              PlayerPillRow(info: info, pill: buttons, narrowTopGap: 4),
             ],
           );
         },
@@ -1417,28 +1382,52 @@ class PlayerControls extends StatelessWidget {
     return (list: list, at: s.playhead(controller.value.position));
   }
 
+  void _catchupPrevious(
+      BuildContext context, PlaybackService playback, CatchupSession s) {
+    onActivity?.call();
+    final place = _catchupPlace(context, s);
+    final before = CatchupSession.programmeBefore(place.list, place.at);
+    if (before != null) playback.playCatchup(s.live, before.start);
+  }
+
+  void _catchupStartOver(
+      BuildContext context, PlaybackService playback, CatchupSession s) {
+    onActivity?.call();
+    final place = _catchupPlace(context, s);
+    final on = CatchupSession.programmeAt(place.list, place.at);
+    if (on != null) playback.playCatchup(s.live, on.start);
+  }
+
+  void _catchupNext(
+      BuildContext context, PlaybackService playback, CatchupSession s) {
+    onActivity?.call();
+    final place = _catchupPlace(context, s);
+    final after = CatchupSession.programmeAfter(place.list, place.at);
+    // No later programme known: that's now, so live.
+    if (after == null) {
+      playback.backToLive();
+    } else {
+      playback.playCatchup(s.live, after.start);
+    }
+  }
+
+  void _catchupLive(PlaybackService playback) {
+    onActivity?.call();
+    playback.backToLive();
+  }
+
   List<Widget> _catchupLeading(
           BuildContext context, PlaybackService playback, CatchupSession s) =>
       [
         RingIconButton(
           icon: Icons.skip_previous,
           tooltip: tr('Previous programme'),
-          onPressed: () {
-            onActivity?.call();
-            final place = _catchupPlace(context, s);
-            final before = CatchupSession.programmeBefore(place.list, place.at);
-            if (before != null) playback.playCatchup(s.live, before.start);
-          },
+          onPressed: () => _catchupPrevious(context, playback, s),
         ),
         RingIconButton(
           icon: Icons.restart_alt,
           tooltip: tr('Watch from the start'),
-          onPressed: () {
-            onActivity?.call();
-            final place = _catchupPlace(context, s);
-            final on = CatchupSession.programmeAt(place.list, place.at);
-            if (on != null) playback.playCatchup(s.live, on.start);
-          },
+          onPressed: () => _catchupStartOver(context, playback, s),
         ),
       ];
 
@@ -1448,23 +1437,129 @@ class PlayerControls extends StatelessWidget {
         RingIconButton(
           icon: Icons.skip_next,
           tooltip: tr('Next programme'),
-          onPressed: () {
-            onActivity?.call();
-            final place = _catchupPlace(context, s);
-            final after = CatchupSession.programmeAfter(place.list, place.at);
-            // No later programme known: that's now, so live.
-            if (after == null) {
-              playback.backToLive();
-            } else {
-              playback.playCatchup(s.live, after.start);
-            }
-          },
+          onPressed: () => _catchupNext(context, playback, s),
         ),
-        BackToLiveButton(onPressed: () {
-          onActivity?.call();
-          playback.backToLive();
-        }),
+        BackToLiveButton(onPressed: () => _catchupLive(playback)),
       ];
+
+  /// [touchLayout]: the player pill's slots (owner, 2026-11-29). The first
+  /// pill holds what a phone reaches for most; Audio & subtitles and More
+  /// swap it for their own ([PlayerPillPage]).
+  /// Live: Favourite, Recent, Audio & subtitles, Info, More.
+  /// Catch-up: LIVE, Previous / Next programme, Audio & subtitles, More.
+  /// Movies / episodes: Favourite, Next episode, Audio & subtitles, Info,
+  /// More. Info = the Data pool card ([onStreamInfo]).
+  List<Widget> _pillSlots(BuildContext context, PlaybackService? playback,
+      CatchupSession? catchup) {
+    // The bar's actions by id, in their usual order; what isn't placed
+    // below goes to More.
+    final tiles = <String, Widget>{
+      if (onToggleMore != null && showActions)
+        for (final (id, tile) in _actionTiles(context, playback)) id: tile,
+    };
+    final audio = [
+      for (final id in const ['audio', 'subtitles', 'audio_sync'])
+        if (tiles.remove(id) case final tile?) tile,
+    ];
+    final favourite = onToggleFavorite == null
+        ? null
+        : PlayerPill.slot(
+            icon: isFavorite == true ? Icons.star : Icons.star_border,
+            iconColor: isFavorite == true ? Colors.amber : null,
+            label: tr('Favourite'),
+            semanticLabel: isFavorite == true
+                ? tr('Remove from favorites')
+                : tr('Add to favorites'),
+            onTap: () {
+              onActivity?.call();
+              onToggleFavorite!();
+            });
+    final info = onStreamInfo == null
+        ? null
+        : LabeledIconButton(
+            icon: Icons.analytics_outlined,
+            label: tr('Stream info'),
+            shortLabel: tr('Info'),
+            onPressed: () {
+              onActivity?.call();
+              onStreamInfo!();
+            });
+    final first = <Widget>[];
+    final more = <Widget>[];
+    if (catchup != null && playback != null) {
+      // Start over on the live channel = the programme on now; catch-up
+      // has its own (the programme at the replay position).
+      tiles.remove('start_over');
+      first.addAll([
+        PlayerPill.slot(
+            icon: Icons.fiber_manual_record,
+            iconColor: Colors.redAccent,
+            label: tr('LIVE'),
+            onTap: () => _catchupLive(playback)),
+        LabeledIconButton(
+            icon: Icons.skip_previous,
+            label: tr('Previous programme'),
+            shortLabel: tr('Previous'),
+            onPressed: () => _catchupPrevious(context, playback, catchup)),
+        LabeledIconButton(
+            icon: Icons.skip_next,
+            label: tr('Next programme'),
+            shortLabel: tr('Next'),
+            onPressed: () => _catchupNext(context, playback, catchup)),
+      ]);
+      more.addAll([
+        LabeledIconButton(
+            icon: Icons.restart_alt,
+            label: tr('Watch from the start'),
+            shortLabel: tr('Start over'),
+            onPressed: () => _catchupStartOver(context, playback, catchup)),
+        if (favourite != null) favourite,
+        if (info != null) info,
+      ]);
+    } else {
+      if (favourite != null) first.add(favourite);
+      if (isLive) {
+        if (tiles.remove('recall') case final recall?) first.add(recall);
+      } else if (onNext != null) {
+        first.add(LabeledIconButton(
+            icon: Icons.skip_next,
+            label: tr('Next episode'),
+            onPressed: () {
+              onActivity?.call();
+              onNext!();
+            }));
+      }
+      if (onPrevious != null) {
+        more.add(LabeledIconButton(
+            icon: Icons.skip_previous,
+            label: tr('Previous episode'),
+            onPressed: () {
+              onActivity?.call();
+              onPrevious!();
+            }));
+      }
+    }
+    first.add(PlayerPillPage(
+        id: 'audio',
+        icon: Icons.multitrack_audio,
+        label: tr('Audio & subtitles'),
+        slots: audio));
+    if (catchup == null && info != null) first.add(info);
+    more.addAll(tiles.values);
+    if (onToggleDataOverlay != null) {
+      more.add(PlayerPill.slot(
+          icon: Icons.speed,
+          label: dataOverlayShown ? tr('Hide overlay') : tr('Show overlay'),
+          selected: dataOverlayShown,
+          onTap: () {
+            onActivity?.call();
+            onToggleDataOverlay!();
+          }));
+    }
+    first.add(PlayerPillPage(
+        id: 'more', icon: Icons.more_horiz, label: tr('More'), slots: more));
+    return first;
+  }
 }
 
 /// Phones / tablets: the full-screen player's big round transport in the
@@ -2443,10 +2538,17 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
             subtitle: tr(AppPreferences.subtitleSizeName(
                 context.read<AppPreferences>().subtitleScale)),
             result: 'size'),
+        _option(sheet,
+            selected: false,
+            icon: Icons.format_color_text,
+            title: tr('Subtitle style'),
+            subtitle: context.read<AppPreferences>().subtitleStyle.summary,
+            result: 'style'),
       ],
     );
     if (chosen == null || chosen == 'keep' || !mounted) return;
     if (chosen == 'size') return _pickSize();
+    if (chosen == 'style') return _pickStyle();
     if (chosen == 'preferred') return _pickPreferred();
     if (chosen == 'online') return _searchOnline();
     if (chosen is ({String lang})) return _applyOnlineLang(chosen.lang);
@@ -2510,6 +2612,50 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
       messenger.showSnackBar(SnackBar(
           content:
               Text(tr('No {language} subtitles for this title.', language))));
+    }
+  }
+
+  /// Background, colour and font ([SubtitleStyle]); one pick per opening.
+  Future<void> _pickStyle() async {
+    final prefs = context.read<AppPreferences>();
+    final style = prefs.subtitleStyle;
+    Widget heading(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+        child: Text(text,
+            style: const TextStyle(
+                color: Colors.white60,
+                fontSize: 13,
+                fontWeight: FontWeight.w600)));
+    final picked = await _sheet<(String, String)>(
+      tr('Subtitle style'),
+      (sheet) => [
+        heading(tr('Subtitle background')),
+        for (final (id, name) in SubtitleStyle.backgrounds)
+          _option(sheet,
+              selected: id == style.background,
+              title: tr(name),
+              result: ('background', id)),
+        heading(tr('Subtitle colour')),
+        for (final (id, name) in SubtitleStyle.colours)
+          _option(sheet,
+              selected: id == style.colour,
+              title: tr(name),
+              result: ('colour', id)),
+        heading(tr('Subtitle font')),
+        for (final (id, name) in SubtitleStyle.fonts)
+          _option(sheet,
+              selected: id == style.font,
+              title: tr(name),
+              result: ('font', id)),
+      ],
+    );
+    switch (picked) {
+      case ('background', final id):
+        prefs.setSubtitleBackground(id);
+      case ('colour', final id):
+        prefs.setSubtitleColour(id);
+      case ('font', final id):
+        prefs.setSubtitleFont(id);
     }
   }
 
@@ -3429,6 +3575,15 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
 
   @override
   Widget build(BuildContext context) {
+    // Phone player: a slot of the pill (touch only, no focus to show).
+    if (PlayerPill.inPill(context)) {
+      return PlayerPill.slot(
+          icon: widget.icon,
+          label: widget.shortLabel ?? widget.label,
+          semanticLabel: widget.label,
+          detail: widget.detail,
+          onTap: widget.onPressed);
+    }
     if (_OptionTiles.of(context)) return _buildTile(context);
     // Stack, not a Column — a Column makes the label a real sibling of
     // the icon, growing (and visibly shifting) the whole row every time a

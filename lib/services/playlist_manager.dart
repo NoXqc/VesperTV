@@ -15,6 +15,7 @@ import '../utils/constants.dart';
 import '../utils/favorite_live_sort.dart';
 import '../utils/group_colors.dart';
 import 'catalog_database.dart';
+import 'content_updates.dart';
 import 'channel_name_events.dart';
 import 'epg_service.dart';
 import 'live_stream_format.dart';
@@ -1278,6 +1279,21 @@ class PlaylistManager extends ChangeNotifier {
   bool isChannelHidden(Channel channel) =>
       _sessionFor(channel.playlistId)?.hiddenChannels.contains(channel.rawId) ??
       false;
+
+  /// Hold OK > Select… > Hide these channels (owner, 2026-11-29): one save
+  /// per playlist. Returns how many changed.
+  Future<int> setChannelsHidden(Iterable<Channel> channels, bool hidden) async {
+    final byPlaylist = <String, List<String>>{};
+    for (final c in channels) {
+      (byPlaylist[c.playlistId] ??= []).add(c.rawId);
+    }
+    var changed = 0;
+    for (final e in byPlaylist.entries) {
+      changed +=
+          await _sessionFor(e.key)?.setChannelsHidden(e.value, hidden) ?? 0;
+    }
+    return changed;
+  }
 
   Future<void> toggleChannelHidden(Channel channel) =>
       _sessionFor(channel.playlistId)?.toggleChannelHidden(channel.rawId) ??
@@ -3595,7 +3611,7 @@ class PlaylistManager extends ChangeNotifier {
   /// every manual "Update Content" trigger, which always re-syncs
   /// everything unconditionally rather than only what's technically stale.
   Future<void> runFullCatalogSync() async {
-    _fullSyncs++;
+    _fullSyncStarted();
     try {
       for (final session in _enabledSessionsSorted.where((s) => s.isXtream)) {
         _foregroundSession = session;
@@ -3603,7 +3619,7 @@ class PlaylistManager extends ChangeNotifier {
         await session.runFullCatalogSync();
       }
     } finally {
-      _fullSyncs--;
+      _fullSyncEnded();
     }
     _invalidateFavoriteCatalog(clear: true);
     await ensureFavoriteCatalogLoaded();
@@ -3611,33 +3627,73 @@ class PlaylistManager extends ChangeNotifier {
 
   /// Full syncs running: a launch sync may still be going behind the app
   /// when the closed-app update asks ([runDueCatalogSync] then waits for
-  /// the next run).
+  /// it). [_fullSyncsIdle] completes when the last one ends.
   int _fullSyncs = 0;
+  Completer<void>? _fullSyncsIdle;
+
+  void _fullSyncStarted() {
+    if (_fullSyncs++ == 0) _fullSyncsIdle = Completer<void>();
+  }
+
+  void _fullSyncEnded() {
+    if (--_fullSyncs > 0) return;
+    _fullSyncsIdle?.complete();
+    _fullSyncsIdle = null;
+  }
+
+  /// Tests: [body] counts as a full sync running.
+  @visibleForTesting
+  Future<void> debugRunAsFullSync(Future<void> Function() body) async {
+    _fullSyncStarted();
+    try {
+      await body();
+    } finally {
+      _fullSyncEnded();
+    }
+  }
 
   /// Content updates with the app closed (ContentUpdates): only the
   /// playlists due for a full sync, one at a time. [stop] ends it between
   /// playlists and categories; a stopped playlist stays due, so the next run
-  /// picks it up. Returns (synced, due).
-  Future<(int, int)> runDueCatalogSync({bool Function()? stop}) async {
-    final due = _enabledSessionsSorted.where((s) => s.needsFullSync()).toList();
-    if (_fullSyncs > 0) return (0, due.length);
+  /// picks it up. [early]: also the ones due within `ContentDue.earlyFor`
+  /// (the job runs ahead of the next launch). Returns (synced, due).
+  ///
+  /// A launch sync still running behind the app (Back on its screen, Update
+  /// in the background) is waited for first: the job and it wake together
+  /// when Android lets the hidden app run again. Returning at once ended the
+  /// job ("playlists=0/1 took=0s" every hour in Send logs) and Android 14
+  /// froze the app again mid-sync, so it never finished.
+  Future<(int, int)> runDueCatalogSync(
+      {bool Function()? stop, bool early = false}) async {
+    bool due(PlaylistSession s) => s.needsFullSync(
+        early: early ? ContentDue.earlyFor(s.profile.syncInterval) : null);
+    while (_fullSyncsIdle != null) {
+      if (stop?.call() ?? false) {
+        return (0, _enabledSessionsSorted.where(due).length);
+      }
+      await Future.any([
+        _fullSyncsIdle!.future,
+        Future<void>.delayed(const Duration(seconds: 1)),
+      ]);
+    }
+    final todo = _enabledSessionsSorted.where(due).toList();
     var synced = 0;
-    _fullSyncs++;
+    _fullSyncStarted();
     try {
-      for (final session in due) {
+      for (final session in todo) {
         if (stop?.call() ?? false) break;
         _foregroundSession = session;
         notifyListeners();
         if (await session.runFullCatalogSync(stop: stop)) synced++;
       }
     } finally {
-      _fullSyncs--;
+      _fullSyncEnded();
     }
     if (synced > 0) {
       _invalidateFavoriteCatalog(clear: true);
       await ensureFavoriteCatalogLoaded();
     }
-    return (synced, due.length);
+    return (synced, todo.length);
   }
 
   /// The catalog database's queue wait ([PerfDiagnostics]).

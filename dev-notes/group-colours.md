@@ -53,5 +53,9 @@ hidden column's stays transparent) and the Timeline guide's two (ruler + channel
 under the guide's hours and the programme cells' outlines (on now: the line colour at 85 % instead of the theme
 colour; others: 45 % instead of white24; the focused cell keeps its highlight). 3 strings x 7
 languages; tv_group_colors_test (+3).
+**Transparent** (uzumaki via the owner, 2026-11-29: "add transparent option to seperator lines"): id `'none'` =
+`Colors.transparent`, last in the list (Settings + Vesper AI `column_lines`); every line keeps its space, the guide's
+programme outlines go too (the focused cell keeps its highlight; `withValues(alpha:)` on transparent = black, so the
+cell checks `a == 0` first). An older app reads 'none' as unknown = Default.
 
 **Live styles (2026-11-26):** moving backgrounds from a downloaded bank, saved here as `style:<id>`; Favourites / History / Catch-up / Recently added take colours too. See dev-notes/live-group-styles.md.

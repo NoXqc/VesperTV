@@ -346,6 +346,27 @@ void main() {
     }
   });
 
+  test('subtitle style: background, colour, font', () async {
+    final list = await box.call('settings', {'action': 'list'});
+    expect(setting(list, 'subtitle_background')['value'], 'box');
+    expect(setting(list, 'subtitle_font')['value'], 'default');
+    for (final (key, value) in const [
+      ('subtitle_background', 'outline'),
+      ('subtitle_colour', 'yellow'),
+      ('subtitle_font', 'serif'),
+    ]) {
+      final r = await box
+          .call('settings', {'action': 'set', 'key': key, 'value': value});
+      expect(r['error'], isNull, reason: '$r');
+    }
+    final style = prefs.subtitleStyle;
+    expect((style.background, style.colour, style.font),
+        ('outline', 'yellow', 'serif'));
+    await box.call('settings',
+        {'action': 'set', 'key': 'subtitle_font', 'value': 'default'});
+    expect(prefs.subtitleStyle.font, '');
+  });
+
   test('column_lines: the Column lines colour, default = the theme', () async {
     final list = await box.call('settings', {'action': 'list'});
     expect(setting(list, 'column_lines')['value'], 'default');
@@ -354,6 +375,11 @@ void main() {
         'settings', {'action': 'set', 'key': 'column_lines', 'value': 'red'});
     expect(r['error'], isNull, reason: '$r');
     expect(prefs.columnLines, 'red');
+    // Transparent (2026-11-29).
+    expect(setting(list, 'column_lines')['choices'], contains('none'));
+    await box.call(
+        'settings', {'action': 'set', 'key': 'column_lines', 'value': 'none'});
+    expect(prefs.columnLines, 'none');
     await box.call('settings',
         {'action': 'set', 'key': 'column_lines', 'value': 'default'});
     expect(prefs.columnLines, '');

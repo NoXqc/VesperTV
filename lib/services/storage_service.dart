@@ -14,6 +14,7 @@ import 'sync_profile_match.dart' show syncProfileNameKey;
 import '../utils/adult_groups.dart';
 import '../utils/app_store.dart';
 import '../utils/constants.dart';
+import 'auto_start.dart';
 
 /// Wraps [SharedPreferences] for small settings values, and the OS temp
 /// directory for larger cached payloads (parsed playlist/catalog JSON) —
@@ -797,6 +798,12 @@ class StorageService {
   Future<void> setContentUpdates(bool value) =>
       _prefs.setBool(AppConstants.keyContentUpdates, value);
 
+  /// See [AppConstants.keyAutoStart].
+  String getAutoStart() =>
+      AutoStart.normalize(_prefs.getString(AppConstants.keyAutoStart));
+  Future<void> setAutoStart(String value) =>
+      _prefs.setString(AppConstants.keyAutoStart, AutoStart.normalize(value));
+
   /// See [AppConstants.keyContentUpdatesNextDue]. 0 = check at the next run.
   Future<void> setContentUpdatesNextDue(DateTime? at) => _prefs.setInt(
       AppConstants.keyContentUpdatesNextDue, at?.millisecondsSinceEpoch ?? 0);
@@ -817,6 +824,19 @@ class StorageService {
       _prefs.getDouble(AppConstants.keySubtitleScale) ?? 1.0;
   Future<void> setSubtitleScale(double value) =>
       _prefs.setDouble(AppConstants.keySubtitleScale, value);
+
+  String getSubtitleBackground() =>
+      _prefs.getString(AppConstants.keySubtitleBackground) ?? 'box';
+  Future<void> setSubtitleBackground(String value) =>
+      _prefs.setString(AppConstants.keySubtitleBackground, value);
+  String getSubtitleColour() =>
+      _prefs.getString(AppConstants.keySubtitleColour) ?? 'white';
+  Future<void> setSubtitleColour(String value) =>
+      _prefs.setString(AppConstants.keySubtitleColour, value);
+  String getSubtitleFont() =>
+      _prefs.getString(AppConstants.keySubtitleFont) ?? '';
+  Future<void> setSubtitleFont(String value) =>
+      _prefs.setString(AppConstants.keySubtitleFont, value);
 
   bool getAudioPassthrough() =>
       _prefs.getBool(AppConstants.keyAudioPassthrough) ?? false;
@@ -954,6 +974,31 @@ class StorageService {
   Future<void> setDataPool(bool value) =>
       _prefs.setBool(AppConstants.keyDataPool, value);
 
+  /// Settings > Advanced > Data pool overlay (off by default): the ticked
+  /// lines (`DataOverlayOptions`) stay in a corner while a stream plays.
+  bool getDataOverlay() => _prefs.getBool(AppConstants.keyDataOverlay) ?? false;
+  Future<void> setDataOverlay(bool value) =>
+      _prefs.setBool(AppConstants.keyDataOverlay, value);
+  String? getDataOverlayItems() =>
+      _prefs.getString(AppConstants.keyDataOverlayItems);
+  Future<void> setDataOverlayItems(String value) =>
+      _prefs.setString(AppConstants.keyDataOverlayItems, value);
+  String? getDataOverlayCorner() =>
+      _prefs.getString(AppConstants.keyDataOverlayCorner);
+  Future<void> setDataOverlayCorner(String value) =>
+      _prefs.setString(AppConstants.keyDataOverlayCorner, value);
+  int? getDataOverlayTransparency() =>
+      _prefs.getInt(AppConstants.keyDataOverlayTransparency);
+  Future<void> setDataOverlayTransparency(int value) =>
+      _prefs.setInt(AppConstants.keyDataOverlayTransparency, value);
+  int? getDataOverlaySize() => _prefs.getInt(AppConstants.keyDataOverlaySize);
+  Future<void> setDataOverlaySize(int value) =>
+      _prefs.setInt(AppConstants.keyDataOverlaySize, value);
+  bool getDataOverlayShown() =>
+      _prefs.getBool(AppConstants.keyDataOverlayShown) ?? true;
+  Future<void> setDataOverlayShown(bool value) =>
+      _prefs.setBool(AppConstants.keyDataOverlayShown, value);
+
   /// Settings > Playback > Catch-up: keep playing past the programme it was
   /// started on (off by default: it stops at the programme's end).
   bool getCatchupKeepPlaying() =>
@@ -1027,6 +1072,10 @@ class StorageService {
       _prefs.getBool(AppConstants.keyHideCatchupGroup) ?? false;
   Future<void> setHideCatchupGroup(bool value) =>
       _prefs.setBool(AppConstants.keyHideCatchupGroup, value);
+  bool getHideHistoryGroup() =>
+      _prefs.getBool(_vk(AppConstants.keyHideHistoryGroup)) ?? false;
+  Future<void> setHideHistoryGroup(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyHideHistoryGroup), value);
   bool getHideMultiview() =>
       _prefs.getBool(_vk(AppConstants.keyHideMultiview)) ?? false;
   Future<void> setHideMultiview(bool value) =>
@@ -1082,6 +1131,13 @@ class StorageService {
       _prefs.getBool(_vk(AppConstants.keyHomeMiniPlayer)) ?? true;
   Future<void> setHomeMiniPlayer(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHomeMiniPlayer), value);
+
+  /// Home's What's New spotlight (Media Hub's, `HubSpotlight`): per viewer,
+  /// off by default.
+  bool getHomeWhatsNew() =>
+      _prefs.getBool(_vk(AppConstants.keyHomeWhatsNew)) ?? false;
+  Future<void> setHomeWhatsNew(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyHomeWhatsNew), value);
 
   /// Home page rows for the active viewer (see `HomeRows`).
   List<String>? getHomeRows() =>
@@ -1282,6 +1338,12 @@ class StorageService {
   Future<void> setMultiviewMain(bool value) =>
       _prefs.setBool(AppConstants.keyMultiviewMain, value);
 
+  /// Multiview presets (per viewer): `MultiviewPresets.encode`'s JSON.
+  String? getMultiviewPresets() =>
+      _prefs.getString(_vk(AppConstants.keyMultiviewPresets));
+  Future<void> setMultiviewPresets(String value) =>
+      _prefs.setString(_vk(AppConstants.keyMultiviewPresets), value);
+
   /// Falls back to the first entry (Minimalist) when unset or when the
   /// stored id doesn't match a known palette — no migration attempted from
   /// the old single-seed-color storage, a fresh sensible default is simpler
@@ -1400,6 +1462,15 @@ class StorageService {
         // Kept in step so an older build still reads Compact.
         setCompactUi(value == 'compact'),
       ]);
+
+  /// See [AppConstants.keyMainTabs].
+  String getMainTabs() {
+    final v = _prefs.getString(_vk(AppConstants.keyMainTabs));
+    return v == 'pill' || v == 'pill_auto' ? v! : 'column';
+  }
+
+  Future<void> setMainTabs(String value) =>
+      _prefs.setString(_vk(AppConstants.keyMainTabs), value);
 
   /// See [AppConstants.keyColumnLines]; '' = the theme's lines.
   String getColumnLines() =>
@@ -1780,6 +1851,22 @@ class StorageService {
       _prefs.setString('${AppConstants.keyLastFullSyncAt}_$playlistId',
           time.toIso8601String());
 
+  /// When Update Content's one-request list last failed on this playlist's
+  /// server: one request per category for a week after (no wasted wait at
+  /// every update). Null = never, or it worked since.
+  DateTime? getXtreamListFailedAt(String playlistId) {
+    final raw =
+        _prefs.getString('${AppConstants.keyXtreamListFailed}_$playlistId');
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> setXtreamListFailedAt(String playlistId, DateTime? time) {
+    final key = '${AppConstants.keyXtreamListFailed}_$playlistId';
+    return time == null
+        ? _prefs.remove(key)
+        : _prefs.setString(key, time.toIso8601String());
+  }
+
   // --- Resume playback (per viewer) ---------------------------------------
 
   String? getLastChannelId() =>
@@ -2018,6 +2105,8 @@ class StorageService {
     AppConstants.keyArchiveReadyWatch,
     AppConstants.keyContentUpdates,
     AppConstants.keyContentUpdatesNextDue,
+    // This box's own start (Open by itself).
+    AppConstants.keyAutoStart,
     // Not the Dispatcharr / Tuliprox sign-ins: Transfer and sync carry them,
     // encrypted like the playlists' passwords (owner, 2026-11-20).
   };
@@ -2031,6 +2120,7 @@ class StorageService {
   /// Formuler, LOG-9CQQJ4).
   static const _transferSkipPrefixes = [
     AppConstants.keyLastFullSyncAt,
+    AppConstants.keyXtreamListFailed,
     AppConstants.keyGameReminders,
     AppConstants.keyProgrammeReminders,
     AppConstants.keyMatchScoreAlerts,
@@ -2286,6 +2376,9 @@ class StorageService {
     AppConstants.keyAutoTrailers,
     AppConstants.keyCardTrailers,
     AppConstants.keySubtitleScale,
+    AppConstants.keySubtitleBackground,
+    AppConstants.keySubtitleColour,
+    AppConstants.keySubtitleFont,
     AppConstants.keyLiveGroupSort,
     AppConstants.keyStartSection,
     AppConstants.keyLauncherRows,
@@ -2293,6 +2386,13 @@ class StorageService {
     AppConstants.keyBackgroundSync,
     AppConstants.keyLaunchWithProfiles,
     AppConstants.keyProfileRelock,
+    // Each box's own diagnosis: two boxes in sync keep their own overlay.
+    AppConstants.keyDataOverlay,
+    AppConstants.keyDataOverlayItems,
+    AppConstants.keyDataOverlayCorner,
+    AppConstants.keyDataOverlayTransparency,
+    AppConstants.keyDataOverlaySize,
+    AppConstants.keyDataOverlayShown,
   };
 
   static bool _syncable(String key) =>
@@ -2326,6 +2426,8 @@ class StorageService {
     AppConstants.keyPaletteId,
     // Read from storage on every use (ArchiveService._historyEntries).
     AppConstants.keyArchiveHistory,
+    // Read when Multiview's Presets menu opens.
+    AppConstants.keyMultiviewPresets,
   ];
 
   /// Cloud sync's view of the setup (`SyncData`, cloud_sync.dart): the

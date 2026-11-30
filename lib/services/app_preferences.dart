@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../models/cyberpunk_palette.dart';
 import '../utils/constants.dart';
+import '../utils/data_overlay_options.dart';
 import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
 import '../utils/video_fit.dart';
 import 'audio_delay.dart';
+import 'auto_start.dart';
 import 'content_updates.dart';
 import 'desktop_audio.dart';
 import 'apple_tv_display.dart';
@@ -18,6 +20,7 @@ import 'device_defaults.dart';
 import 'playback_service.dart';
 import 'storage_service.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/subtitle_style.dart';
 
 /// App-wide UI/behavior preferences (theme, clock, layout mode, whether
 /// this device is allowed to play anything right now).
@@ -72,6 +75,16 @@ class AppPreferences extends ChangeNotifier {
   bool get compactUi => uiSize == 'compact';
   bool get largeUi => uiSize == 'large';
 
+  /// Where the TV home's main tabs sit (per viewer): 'column', 'pill' or
+  /// 'pill_auto' ([AppConstants.keyMainTabs]).
+  late String mainTabs;
+
+  /// The tabs in a pill along the top instead of the left column.
+  bool get topPill => mainTabs == 'pill' || mainTabs == 'pill_auto';
+
+  /// The top pill slides away while the remote is below it.
+  bool get topPillSlides => mainTabs == 'pill_auto';
+
   /// Live list / Timeline guide: the channel the remote stops on plays in
   /// the preview (opt-in, per viewer like the other guide settings).
   late bool guideFocusPreview;
@@ -108,6 +121,9 @@ class AppPreferences extends ChangeNotifier {
   /// The TV tab's Catch-up row (every channel with catch-up).
   late bool hideCatchupGroup;
 
+  /// The TV tab's History row (owner, 2026-11-29), per viewer.
+  late bool hideHistoryGroup;
+
   /// The TV tab's "Recently added" channels group (opt in).
   late bool recentChannelsGroup;
 
@@ -134,6 +150,15 @@ class AppPreferences extends ChangeNotifier {
 
   void setHomeMiniPlayer(bool value) {
     _storage.setHomeMiniPlayer(value);
+    notifyListeners();
+  }
+
+  /// Media Hub's What's New slideshow at the top of Home (films just out
+  /// on digital + new seasons). Per viewer, off by default.
+  bool get homeWhatsNew => _storage.getHomeWhatsNew();
+
+  void setHomeWhatsNew(bool value) {
+    _storage.setHomeWhatsNew(value);
     notifyListeners();
   }
 
@@ -171,6 +196,26 @@ class AppPreferences extends ChangeNotifier {
   /// OK on a live channel also opens the Data pool card (stream details,
   /// `widgets/data_pool_card.dart`). Settings > General, off by default.
   late bool dataPool;
+
+  /// The Data pool overlay ([DataOverlayOptions]): on/off, the ticked
+  /// lines, the corner and the background's transparency (0-100 %).
+  /// Device-only, off by default.
+  late bool dataOverlay;
+  late Set<String> dataOverlayItems;
+  late String dataOverlayCorner;
+  late int dataOverlayTransparency;
+
+  /// Text size in percent ([DataOverlayOptions.sizes]).
+  late int dataOverlaySize;
+
+  /// The player's Show / Hide overlay button (only there while [dataOverlay]
+  /// is on): false = the overlay is switched on but hidden for now.
+  late bool dataOverlayShown;
+
+  /// The overlay is on screen in the players: the Settings switch, the
+  /// player's button, at least one line ticked.
+  bool get dataOverlayVisible =>
+      dataOverlay && dataOverlayShown && dataOverlayItems.isNotEmpty;
 
   /// Sports Trak / Settings / Search hide the background live channel's
   /// picture while open (stream and sound keep going) — see
@@ -399,6 +444,29 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Subtitle background, colour and font ([SubtitleStyle]): Settings >
+  /// Playback > Audio & subtitles or the player's Subtitles menu > Subtitle
+  /// style. Device-only, like the size.
+  SubtitleStyle get subtitleStyle => SubtitleStyle(
+      background: _storage.getSubtitleBackground(),
+      colour: _storage.getSubtitleColour(),
+      font: _storage.getSubtitleFont());
+
+  void setSubtitleBackground(String value) {
+    _storage.setSubtitleBackground(value);
+    notifyListeners();
+  }
+
+  void setSubtitleColour(String value) {
+    _storage.setSubtitleColour(value);
+    notifyListeners();
+  }
+
+  void setSubtitleFont(String value) {
+    _storage.setSubtitleFont(value);
+    notifyListeners();
+  }
+
   /// The choices, smallest first, and their (untranslated) names.
   static const subtitleSizes = [
     (0.6, 'Extra small'),
@@ -496,6 +564,15 @@ class AppPreferences extends ChangeNotifier {
     await ContentUpdates.schedule(_storage);
   }
 
+  /// Settings > Startup > Open by itself (Android TV boxes): see [AutoStart].
+  String get autoStart => _storage.getAutoStart();
+
+  Future<void> setAutoStart(String value) async {
+    await _storage.setAutoStart(value);
+    notifyListeners();
+    await AutoStart.changed();
+  }
+
   /// Read once after the splash; changing it applies on the next launch.
   bool get launchWithProfiles => _storage.getLaunchWithProfiles();
 
@@ -535,6 +612,7 @@ class AppPreferences extends ChangeNotifier {
     guideTwoLineNames = _storage.getGuideTwoLineNames();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
+    mainTabs = _storage.getMainTabs();
     columnLines = _storage.getColumnLines();
     guideFocusPreview = _storage.getGuideFocusPreview();
     expandedBrowse = _storage.getExpandedBrowse();
@@ -548,6 +626,7 @@ class AppPreferences extends ChangeNotifier {
     hideArchive = _storage.getHideArchive();
     hideRecordings = _storage.getHideRecordings();
     hideCatchupGroup = _storage.getHideCatchupGroup();
+    hideHistoryGroup = _storage.getHideHistoryGroup();
     recentChannelsGroup = _storage.getRecentChannelsGroup();
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
@@ -560,6 +639,15 @@ class AppPreferences extends ChangeNotifier {
     panelKeepOpen = _storage.getPanelKeepOpen();
     panelZapOnMove = _storage.getPanelZapOnMove();
     dataPool = _storage.getDataPool();
+    dataOverlay = _storage.getDataOverlay();
+    dataOverlayItems =
+        DataOverlayOptions.parseItems(_storage.getDataOverlayItems());
+    dataOverlayCorner =
+        DataOverlayOptions.corner(_storage.getDataOverlayCorner());
+    dataOverlayTransparency =
+        DataOverlayOptions.transparency(_storage.getDataOverlayTransparency());
+    dataOverlaySize = DataOverlayOptions.size(_storage.getDataOverlaySize());
+    dataOverlayShown = _storage.getDataOverlayShown();
     TimeFormat.use24h = _storage.getTime24h();
   }
 
@@ -606,6 +694,7 @@ class AppPreferences extends ChangeNotifier {
     guideTwoLineNames = _storage.getGuideTwoLineNames();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
+    mainTabs = _storage.getMainTabs();
     columnLines = _storage.getColumnLines();
     guideFocusPreview = _storage.getGuideFocusPreview();
     // The Tabs switches (and Minimalist, read from storage) are per viewer.
@@ -618,6 +707,7 @@ class AppPreferences extends ChangeNotifier {
     hideRecordings = _storage.getHideRecordings();
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
+    hideHistoryGroup = _storage.getHideHistoryGroup();
     notifyListeners();
   }
 
@@ -716,6 +806,12 @@ class AppPreferences extends ChangeNotifier {
   void setUiSize(String value) {
     uiSize = value;
     _storage.setUiSize(value);
+    notifyListeners();
+  }
+
+  void setMainTabs(String value) {
+    mainTabs = value;
+    _storage.setMainTabs(value);
     notifyListeners();
   }
 
@@ -829,6 +925,46 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setDataOverlay(bool value) {
+    dataOverlay = value;
+    _storage.setDataOverlay(value);
+    notifyListeners();
+  }
+
+  /// Ticks or unticks one line of the overlay.
+  void setDataOverlayItem(String id, bool shown) {
+    final items = {...dataOverlayItems};
+    shown ? items.add(id) : items.remove(id);
+    dataOverlayItems = items;
+    _storage.setDataOverlayItems(DataOverlayOptions.joinItems(items));
+    notifyListeners();
+  }
+
+  void setDataOverlayCorner(String corner) {
+    dataOverlayCorner = DataOverlayOptions.corner(corner);
+    _storage.setDataOverlayCorner(dataOverlayCorner);
+    notifyListeners();
+  }
+
+  void setDataOverlayTransparency(int percent) {
+    dataOverlayTransparency = DataOverlayOptions.transparency(percent);
+    _storage.setDataOverlayTransparency(dataOverlayTransparency);
+    notifyListeners();
+  }
+
+  void setDataOverlaySize(int percent) {
+    dataOverlaySize = DataOverlayOptions.size(percent);
+    _storage.setDataOverlaySize(dataOverlaySize);
+    notifyListeners();
+  }
+
+  /// The player's Show / Hide overlay button.
+  void toggleDataOverlayShown() {
+    dataOverlayShown = !dataOverlayShown;
+    _storage.setDataOverlayShown(dataOverlayShown);
+    notifyListeners();
+  }
+
   void setMixFavoritePlaylists(bool value) {
     mixFavoritePlaylists = value;
     _storage.setMixFavoritePlaylists(value);
@@ -892,6 +1028,12 @@ class AppPreferences extends ChangeNotifier {
   void setHideCatchupGroup(bool value) {
     hideCatchupGroup = value;
     _storage.setHideCatchupGroup(value);
+    notifyListeners();
+  }
+
+  void setHideHistoryGroup(bool value) {
+    hideHistoryGroup = value;
+    _storage.setHideHistoryGroup(value);
     notifyListeners();
   }
 

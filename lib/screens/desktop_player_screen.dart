@@ -45,6 +45,7 @@ import '../services/desktop_timeshift.dart';
 import '../services/live_timeshift.dart';
 import '../widgets/desktop_live_timeline.dart';
 import '../utils/time_format.dart';
+import '../utils/data_overlay_options.dart';
 import '../widgets/desktop_data_pool_card.dart';
 import '../widgets/desktop_quality_badges.dart';
 import '../widgets/desktop_subtitles.dart';
@@ -53,6 +54,7 @@ import '../widgets/player_bar_title.dart';
 import '../utils/channel_name_matching.dart';
 import '../widgets/player_controls.dart';
 import '../widgets/player_options_order.dart';
+import '../widgets/player_pill.dart';
 import '../widgets/player_overlays.dart';
 import '../widgets/desktop_video_status.dart';
 import '../utils/scrub_steps.dart';
@@ -60,6 +62,7 @@ import '../utils/skip_step.dart';
 import '../widgets/live_channel_info_card.dart';
 import '../widgets/audio_delay_adjuster.dart';
 import '../widgets/data_pool_card.dart';
+import '../widgets/data_pool_overlay.dart';
 import '../services/catchup_session.dart';
 import '../services/subtitle_tracks.dart' show languageName;
 import 'search_screen.dart';
@@ -1243,6 +1246,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
         SubtitleView(
             controller: _videoController,
             configuration: SubtitleViewConfiguration(
+                style: prefs.subtitleStyle.mediaKit(),
                 textScaler: TextScaler.linear(prefs.subtitleScale))),
       ],
     );
@@ -2405,6 +2409,19 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                 tooltip: tr('Data pool'),
                 onPressed: _toggleDataPool,
               ),
+            // Only while Settings > Data pool overlay is on (owner).
+            if (context.watch<AppPreferences>().dataOverlay)
+              IconButton(
+                icon: Icon(Icons.speed,
+                    color: context.watch<AppPreferences>().dataOverlayShown
+                        ? Colors.amber
+                        : Colors.white),
+                tooltip: context.watch<AppPreferences>().dataOverlayShown
+                    ? tr('Hide overlay')
+                    : tr('Show overlay'),
+                onPressed:
+                    context.read<AppPreferences>().toggleDataOverlayShown,
+              ),
             DesktopAudioButton(
                 // A new stream is a new track list.
                 key: ValueKey('audio-${_currentChannel.id}'),
@@ -2981,6 +2998,43 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
 
   /// Android's error screen (VideoPlayerPane): what went wrong, then the
   /// technical details for a photo.
+  /// Settings > Advanced > Data pool overlay in its corner: under the
+  /// touch top bar / the clock at the top, above the player bar at the
+  /// bottom (same lift as the Data pool card).
+  Widget _dataOverlay(bool playerClock) {
+    final prefs = context.watch<AppPreferences>();
+    if (!prefs.dataOverlayVisible) {
+      return const Positioned(left: 0, top: 0, child: SizedBox.shrink());
+    }
+    final corner = prefs.dataOverlayCorner;
+    final pad = MediaQuery.paddingOf(context);
+    final clockShown =
+        playerClock && !(_touch && _controlsVisible) && !_tvInfoBarShown;
+    final top = _touch && _controlsVisible
+        ? pad.top + 72
+        : clockShown && !DataOverlayOptions.isLeft(corner)
+            ? pad.top + 6 + PlayerClockPill.height + 6
+            : pad.top + 12;
+    final bottom = _tvRemote
+        ? (_tvChromeShown ? PlayerControls.liveInfoBarHeight + 8 : 16)
+        : _controlsVisible
+            ? (_touch ? 170.0 : 120.0)
+            : pad.bottom + 16;
+    return DataPoolOverlay.positioned(
+      corner: corner,
+      top: top,
+      bottom: bottom + 0.0,
+      child: DesktopDataPoolOverlay(
+        key: ValueKey('data-overlay-${_currentChannel.id}'),
+        player: _player,
+        items: prefs.dataOverlayItems,
+        transparency: prefs.dataOverlayTransparency,
+        size: prefs.dataOverlaySize,
+        onDemand: !_currentChannel.isLive,
+      ),
+    );
+  }
+
   Widget _tvErrorView(String error) => Positioned.fill(
         child: Center(
           child: Container(
@@ -3094,6 +3148,16 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                 'stream_info',
                 tile(Icons.analytics_outlined, tr('Stream info'),
                     _showTvDataPool)
+              ),
+            if (prefs.dataOverlay)
+              (
+                'data_overlay',
+                tile(
+                    Icons.speed,
+                    prefs.dataOverlayShown
+                        ? tr('Hide overlay')
+                        : tr('Show overlay'),
+                    prefs.toggleDataOverlayShown)
               ),
             if (live)
               (
@@ -3223,12 +3287,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
         if (_liveShift) _timeshiftLiveButton(),
       ],
     );
-    final buttons = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      reverse: true,
-      child: Row(
-          mainAxisSize: MainAxisSize.min, children: _touchButtons(playlist)),
-    );
+    final buttons =
+        PlayerPill(visible: _controlsVisible, slots: _touchPillSlots(playlist));
     return [
       Positioned(
         top: 0,
@@ -3363,25 +3423,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
               children: [
                 if (_inCatchup) _catchupBar(),
                 if (!_isLive) _touchSeekBar(),
-                LayoutBuilder(
-                  // Landscape: badges and buttons share a row. Portrait:
-                  // the buttons get their own row.
-                  builder: (context, box) => box.maxWidth >= 560
-                      ? Row(children: [
-                          Expanded(child: info),
-                          Flexible(child: buttons),
-                        ])
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            info,
-                            Align(
-                                alignment: Alignment.centerRight,
-                                child: buttons),
-                          ],
-                        ),
-                ),
+                // Landscape: badges left, the pill in the middle. Portrait:
+                // the pill gets its own row.
+                PlayerPillRow(info: info, pill: buttons, wideFrom: 560),
               ],
             ),
           ),
@@ -3397,77 +3441,147 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     ];
   }
 
-  /// Touch: the bottom row's buttons (play/pause and +-10 s are in the
-  /// middle of the screen).
-  List<Widget> _touchButtons(PlaylistManager playlist) => [
-        if (_isLive && !_inCatchup)
-          IconButton(
-            icon: const Icon(Icons.history, color: Colors.white),
-            tooltip: tr('Recall — go back to a recent channel'),
-            onPressed: _openRecallPicker,
-          ),
-        IconButton(
-          icon: Icon(
-            _currentChannel.isFavorite ? Icons.star : Icons.star_border,
-            color: _currentChannel.isFavorite ? Colors.amber : Colors.white,
-          ),
-          tooltip: _currentChannel.isFavorite
-              ? tr('Remove from favorites')
-              : tr('Add to favorites'),
-          onPressed: () {
-            playlist.toggleFavorite(_currentChannel);
-            setState(() {});
-          },
-        ),
-        if (_isLive)
-          IconButton(
-            icon: const Icon(Icons.event_note, color: Colors.white),
-            tooltip: tr('Channel schedule'),
-            onPressed: _openSchedule,
-          ),
-        if (_inCatchup)
-          TextButton.icon(
-            icon: const Icon(Icons.fiber_manual_record,
-                color: Colors.redAccent, size: 14),
-            label:
-                Text(tr('LIVE'), style: const TextStyle(color: Colors.white)),
-            onPressed: () => unawaited(_catchupCtl.backToLive()),
-          ),
-        if (_isLive && !_inCatchup)
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            tooltip: tr('Reload channel'),
-            onPressed: _reload,
-          ),
-        if (_previousEpisode != null)
-          IconButton(
-            icon: const Icon(Icons.skip_previous, color: Colors.white),
-            tooltip: tr('Previous episode'),
-            onPressed: () => _switchTo(_previousEpisode!),
-          ),
-        if (_nextEpisode != null)
-          IconButton(
-            icon: const Icon(Icons.skip_next, color: Colors.white),
-            tooltip: tr('Next episode'),
-            onPressed: () => _switchTo(_nextEpisode!),
-          ),
-        if (context.watch<AppPreferences>().dataPool)
-          IconButton(
-            icon: Icon(Icons.analytics_outlined,
-                color: _dataPoolOpen ? Colors.amber : Colors.white),
-            tooltip: tr('Data pool'),
-            onPressed: _toggleDataPool,
-          ),
-        DesktopAudioButton(
-            key: ValueKey('audio-${_currentChannel.id}'),
-            player: _player,
-            channel: _currentChannel),
-        // Live too: closed captions (CC) on / off.
-        DesktopSubtitleButton(
-            key: ValueKey(_currentChannel.id),
-            player: _player,
-            channel: _currentChannel),
-      ];
+  /// iPhone / iPad: the bottom buttons in the player pill, as on Android
+  /// phones (`PlayerControls._pillSlots`, owner 2026-11-29; play/pause and
+  /// the skips are in the middle of the screen). First pill: Favourite,
+  /// Recent (live) / Next episode / LIVE (catch-up), Audio & subtitles,
+  /// Info (Data pool), More.
+  List<Widget> _touchPillSlots(PlaylistManager playlist) {
+    final prefs = context.watch<AppPreferences>();
+    final live = _isLive && !_inCatchup;
+    final isFavourite = _currentChannel.isFavorite;
+    final favourite = PlayerPill.slot(
+        icon: isFavourite ? Icons.star : Icons.star_border,
+        iconColor: isFavourite ? Colors.amber : null,
+        label: tr('Favourite'),
+        semanticLabel:
+            isFavourite ? tr('Remove from favorites') : tr('Add to favorites'),
+        onTap: () {
+          playlist.toggleFavorite(_currentChannel);
+          setState(() {});
+        });
+    final delay = prefs.audioDelayMs;
+    final audio = <Widget>[
+      DesktopAudioButton(
+          key: ValueKey('pill-audio-${_currentChannel.id}'),
+          player: _player,
+          channel: _currentChannel,
+          tile: (open) => PlayerPill.slot(
+              icon: Icons.multitrack_audio,
+              label: tr('Audio'),
+              semanticLabel: tr('Audio track'),
+              onTap: open)),
+      // Live too: closed captions (CC) on / off.
+      DesktopSubtitleButton(
+          key: ValueKey('pill-subs-${_currentChannel.id}'),
+          player: _player,
+          channel: _currentChannel,
+          tile: (open) => PlayerPill.slot(
+              icon: Icons.subtitles, label: tr('Subtitles'), onTap: open)),
+      PlayerPill.slot(
+          icon: Icons.av_timer,
+          label: tr('Audio sync'),
+          detail:
+              delay == 0 ? null : '${delay > 0 ? '+' : '-'}${delay.abs()} ms',
+          onTap: () => showAudioDelayAdjuster(context)),
+    ];
+    final link = playlist.channelLinkFor(_currentChannel);
+    final linked = link == null ? null : playlist.resolveChannelLink(link);
+    final first = <Widget>[
+      if (_inCatchup)
+        PlayerPill.slot(
+            icon: Icons.fiber_manual_record,
+            iconColor: Colors.redAccent,
+            label: tr('LIVE'),
+            onTap: () => unawaited(_catchupCtl.backToLive())),
+      favourite,
+      if (live)
+        PlayerPill.slot(
+            icon: Icons.history,
+            label: tr('Recent'),
+            semanticLabel: tr('Recall — go back to a recent channel'),
+            onTap: _openRecallPicker)
+      else if (!_isLive && _nextEpisode != null)
+        PlayerPill.slot(
+            icon: Icons.skip_next,
+            label: tr('Next episode'),
+            onTap: () => _switchTo(_nextEpisode!)),
+      PlayerPillPage(
+          id: 'audio',
+          icon: Icons.multitrack_audio,
+          label: tr('Audio & subtitles'),
+          slots: audio),
+      if (prefs.dataPool)
+        PlayerPill.slot(
+            icon: Icons.analytics_outlined,
+            label: tr('Info'),
+            semanticLabel: tr('Data pool'),
+            selected: _dataPoolOpen,
+            onTap: _toggleDataPool),
+    ];
+    final more = <Widget>[
+      if (prefs.dataOverlay)
+        PlayerPill.slot(
+            icon: Icons.speed,
+            label: prefs.dataOverlayShown
+                ? tr('Hide overlay')
+                : tr('Show overlay'),
+            selected: prefs.dataOverlayShown,
+            onTap: prefs.toggleDataOverlayShown),
+      if (_previousEpisode != null)
+        PlayerPill.slot(
+            icon: Icons.skip_previous,
+            label: tr('Previous episode'),
+            onTap: () => _switchTo(_previousEpisode!)),
+      if (_isLive)
+        PlayerPill.slot(
+            icon: Icons.event_note,
+            label: tr('Schedule'),
+            semanticLabel: tr('Channel schedule'),
+            onTap: _openSchedule),
+      if (live && _currentChannel.hasCatchup)
+        PlayerPill.slot(
+            icon: Icons.restart_alt,
+            label: tr('Start over'),
+            semanticLabel: tr('Watch from the start'),
+            onTap: _startOver),
+      if (live)
+        PlayerPill.slot(
+            icon: Icons.refresh,
+            label: tr('Reload'),
+            semanticLabel: tr('Reload channel'),
+            onTap: _reload),
+      if (!live)
+        PlayerPill.slot(
+            icon: Icons.fast_forward_outlined,
+            label: tr('Skip'),
+            semanticLabel: tr('Skip buttons'),
+            onTap: () async {
+              await showSkipStepPicker(context);
+              if (mounted) setState(() {});
+            }),
+      if (linked != null)
+        PlayerPill.slot(
+            icon: Icons.swap_horiz,
+            label: playlist.playlistNameFor(linked.playlistId),
+            semanticLabel: tr('Switch to {playlistName}: {name}', {
+              'playlistName': playlist.playlistNameFor(linked.playlistId),
+              'name': linked.name
+            }),
+            onTap: () => _switchTo(linked)),
+      if (live && !prefs.hideMultiview)
+        PlayerPill.slot(
+            icon: Icons.grid_view,
+            label: tr('Multiview'),
+            semanticLabel: tr('Open in Multiview'),
+            onTap: _openMultiview),
+    ];
+    return [
+      ...first,
+      PlayerPillPage(
+          id: 'more', icon: Icons.more_horiz, label: tr('More'), slots: more),
+    ];
+  }
 
   /// Touch: elapsed | seek bar | length. Dragging moves the thumb; the
   /// seek happens on release (one seek, not one per finger move).
@@ -3654,6 +3768,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
               _toggleDataPool();
               return KeyEventResult.handled;
             }
+            // O = hide / show the Data pool overlay (while it's on).
+            if (event is KeyDownEvent &&
+                event.logicalKey == LogicalKeyboardKey.keyO &&
+                context.read<AppPreferences>().dataOverlay) {
+              context.read<AppPreferences>().toggleDataOverlayShown();
+              return KeyEventResult.handled;
+            }
             // M = mute / unmute, like most desktop players.
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.keyM) {
@@ -3808,6 +3929,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                       ),
                     ),
                   ),
+                // Settings > Advanced > Data pool overlay: under the bars and
+                // menus, lifted over them.
+                if (!_inPip && !_pipStarting) _dataOverlay(playerClock),
                 DesktopReconnectingBadge(
                     recovery: DesktopLiveRecovery.of(_player)),
                 if (_inPip || _pipStarting) _pipNotice(),

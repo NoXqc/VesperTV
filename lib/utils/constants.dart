@@ -152,7 +152,9 @@ class AppConstants {
 
   /// Device-only, on by default: big movie files (40 Mbit/s+ average, 4K
   /// remuxes) download over up to 3 connections when one is slower than the
-  /// file (ReadAhead in the vendored player; owner's Homatics, 2026-11-21).
+  /// file (ReadAhead in the vendored player; owner's Homatics, 2026-11-21);
+  /// since 2026-11-29 any movie / episode once its download falls behind,
+  /// when its source allows 2+ connections (VodStallLog.readAheadPlan).
   static const String keyReadAhead = 'vesper_read_ahead';
 
   /// Device-only (a backup keeps it), 30 by default: Live pause & rewind
@@ -299,6 +301,10 @@ class AppConstants {
   /// migration. See PlaylistManager.needsFullSync/runFullCatalogSync.
   static const String keyLastFullSyncAt = 'nox_last_full_sync_at';
 
+  /// `_<playlistId>`: when Update Content's one-request list last failed on
+  /// that playlist's server (`PlaylistSession._downloadList`). Device-only.
+  static const String keyXtreamListFailed = 'vesper_xtream_list_failed';
+
   /// LEGACY global scalar — "how often" for the above. Per-playlist now,
   /// as `PlaylistProfile.syncFrequencyDays`; this bare key is only read
   /// once, during migration. The default remains days for old profiles;
@@ -329,6 +335,9 @@ class AppConstants {
   static const String keyMultiviewFrameSaver = 'vesper_multiview_frame_saver';
   static const String keyMultiviewQuad = 'vesper_multiview_quad';
   static const String keyMultiviewMain = 'vesper_multiview_main';
+
+  /// Multiview presets (per viewer, JSON: `MultiviewPresets.encode`).
+  static const String keyMultiviewPresets = 'vesper_multiview_presets';
   static const String keyResumeLastChannelAtStartup =
       'vesper_resume_last_channel_at_startup';
 
@@ -356,6 +365,8 @@ class AppConstants {
   static const String keyHideArchive = 'vesper_hide_archive';
   static const String keyHideRecordings = 'vesper_hide_recordings';
   static const String keyHideCatchupGroup = 'vesper_hide_catchup_group';
+  // The TV tab's History group (per viewer, like the Tabs switches).
+  static const String keyHideHistoryGroup = 'vesper_hide_history_group';
   static const String keyHideMultiview = 'vesper_hide_multiview';
   static const String keyHideHome = 'vesper_hide_home';
 
@@ -483,6 +494,13 @@ class AppConstants {
 
   static const String keySubtitleScale = 'vesper_subtitle_scale';
 
+  /// Subtitle background / colour / font (device-only like the size;
+  /// `SubtitleStyle`): 'box' / 'faded' / 'outline' / 'shadow', 'white' /
+  /// 'yellow' / 'aqua' / 'green', '' / 'serif' / 'mono'.
+  static const String keySubtitleBackground = 'vesper_subtitle_background';
+  static const String keySubtitleColour = 'vesper_subtitle_colour';
+  static const String keySubtitleFont = 'vesper_subtitle_font';
+
   /// Settings > General > Startup > Open on (device-only;
   /// AppPreferences.startSection).
   static const String keyStartSection = 'vesper_start_section';
@@ -529,6 +547,13 @@ class AppConstants {
   /// a full sync with the app closed — see `services/content_updates.dart`.
   static const String keyContentUpdates = 'vesper_content_updates';
 
+  /// Settings > Profiles & startup > Startup > Open by itself (Android TV
+  /// boxes, `services/auto_start.dart`): 'off', 'boot' (after a restart) or
+  /// 'wake' (after a restart or waking from sleep, with the remote buttons
+  /// add-on). Read natively (AutoStart.kt) and handed to the add-on.
+  /// Device-only: never transferred or synced, kept by a backup.
+  static const String keyAutoStart = 'vesper_auto_start';
+
   /// When that job next has something due (ms since epoch). Read natively,
   /// so a run with nothing due doesn't start a Flutter engine.
   static const String keyContentUpdatesNextDue = 'vesper_content_next_due';
@@ -537,6 +562,16 @@ class AppConstants {
   /// or automatic playback. Backups retain it; transfers keep the target choice.
   static const String keyLaunchWithProfiles = 'vesper_launch_with_profiles';
   static const String keyDataPool = 'vesper_data_pool';
+  // Settings > Advanced > Data pool overlay: lines kept on screen while a
+  // stream plays (device-only: kept by transfers / backups, never synced).
+  static const String keyDataOverlay = 'vesper_data_overlay';
+  static const String keyDataOverlayItems = 'vesper_data_overlay_items';
+  static const String keyDataOverlayCorner = 'vesper_data_overlay_corner';
+  static const String keyDataOverlayTransparency =
+      'vesper_data_overlay_transparency';
+  static const String keyDataOverlaySize = 'vesper_data_overlay_size';
+  // The player's Show / Hide overlay button (false = hidden there).
+  static const String keyDataOverlayShown = 'vesper_data_overlay_shown';
   // Settings > Playback > Catch-up: carry on past the programme (off =
   // stop at its end).
   static const String keyCatchupKeepPlaying = 'vesper_catchup_keep_playing';
@@ -585,6 +620,8 @@ class AppConstants {
 
   /// Home's mini player (top right), per viewer; null = on.
   static const String keyHomeMiniPlayer = 'vesper_home_mini_player';
+  // Settings > Appearance > Home > What's New on Home (per viewer, off).
+  static const String keyHomeWhatsNew = 'vesper_home_whats_new';
 
   /// Per viewer, null = off: Who's watching shows this viewer's Home
   /// wallpaper while their card is highlighted. Not transferred (the
@@ -718,6 +755,11 @@ class AppConstants {
   /// Settings > Appearance > Interface size: compact / normal / large (per
   /// viewer). Supersedes [keyCompactUi], which still seeds it when unset.
   static const String keyUiSize = 'vesper_ui_size';
+
+  /// Settings > Appearance > Look > Main tabs (per viewer): 'column' (the
+  /// left column), 'pill' (a pill along the top) or 'pill_auto' (the pill
+  /// slides away while the remote is below it).
+  static const String keyMainTabs = 'vesper_main_tabs';
 
   /// Settings > Appearance > Column lines (per viewer; owner, 2026-11-25:
   /// users want the lines between the TV home's columns in a colour, not

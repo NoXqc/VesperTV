@@ -28,6 +28,8 @@ void main() {
   late List<Map<String, Object?>> ownStreams;
   late http.Response Function(http.Request) switchAnswer;
   late List<int> deleted;
+  // The admin route for the same stream (input names), 404 = not asked.
+  late http.Response Function() adminMembers;
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   setUp(() {
@@ -49,6 +51,7 @@ void main() {
       },
     ];
     switchAnswer = (_) => http.Response('', 200);
+    adminMembers = () => http.Response('', 404);
     Tuliprox.instance.ownLookupDelay = Duration.zero;
     Tuliprox.instance.api = TuliproxApi(client: MockClient((req) async {
       final p = req.url.path;
@@ -134,6 +137,9 @@ void main() {
         case ('GET', '/admin/api/v1/streams'):
           expect(bearer, 'Bearer admin-jwt');
           return http.Response('[]', 200);
+        case ('GET', '/admin/api/v1/streams/2/failover-members'):
+          expect(bearer, 'Bearer admin-jwt');
+          return adminMembers();
       }
       return http.Response('nope', 404);
     }));
@@ -168,6 +174,45 @@ void main() {
     expect(g.members.last.failing, isTrue);
     expect(calls, isNot(contains('GET /admin/api/v1/streams')),
         reason: 'no admin route when the player routes answer');
+  });
+
+  test('an admin sign-in names each source\'s input (its provider)', () async {
+    adminMembers = () => http.Response(
+        jsonEncode({
+          'group_name': 'UK: SKY SPORT NEWS',
+          'current_member_vid': 593860,
+          'members': [
+            {
+              'member_vid': 593860,
+              'title': 'UK: SKY SPORT NEWS',
+              'input_name': 'silver',
+              'has_archive': false,
+            },
+            {
+              'member_vid': 287937,
+              'title': 'UK| SKY SPORT NEWS',
+              'input_name': 'gold-backup',
+              'has_archive': false,
+            },
+          ],
+        }),
+        200);
+    final g = (await Tuliprox.instance.groupFor(_channel(_url)))!;
+    expect([for (final m in g.members) m.input], ['silver', 'gold-backup']);
+    // Still the player list: its health, its switch route.
+    expect(g.player, isNotNull);
+    expect(g.members.first.quality, '1080p · H.264 · 5.5 Mbit/s');
+    expect(g.members.last.failing, isTrue);
+  });
+
+  test('a login that may not read the admin routes is asked once', () async {
+    adminMembers = () => http.Response('', 403);
+    final g = (await Tuliprox.instance.groupFor(_channel(_url)))!;
+    expect([for (final m in g.members) m.input], ['', '']);
+    await Tuliprox.instance.groupFor(_channel(_url));
+    expect(
+        calls.where((c) => c == 'GET /admin/api/v1/streams/2/failover-members'),
+        hasLength(1));
   });
 
   test('a server without player routes falls back to the admin routes',

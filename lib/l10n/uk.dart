@@ -144,24 +144,17 @@ const Map<String, String> kUk = {
       "Показується, поки виділено ваш профіль. Потрібен «Запуск із вибором профілю» (Налаштування > Профілі та запуск).",
   "Choose a profile after the splash, before the app opens. Applies from the next start.":
       "Вибір профілю після заставки, перед відкриттям застосунку. Діє з наступного запуску.",
-  "Lock":
-      "Блокування",
-  "Lock with PIN":
-      "Блокувати PIN-кодом",
+  "Lock": "Блокування",
+  "Lock with PIN": "Блокувати PIN-кодом",
   "Opening this profile asks for the parental PIN. After VesperTV starts or was left for a while, it shows \"Who is watching?\" instead.":
       "Відкриття цього профілю запитує батьківський PIN. Після запуску VesperTV або коли його залишили на деякий час, натомість з'являється «Хто дивиться?».",
-  "Lock profiles again":
-      "Знову блокувати профілі",
+  "Lock profiles again": "Знову блокувати профілі",
   "For profiles with Lock with PIN on: how long VesperTV can be left before it shows \"Who is watching?\" again.":
       "Для профілів з увімкненим «Блокувати PIN-кодом»: скільки часу VesperTV може бути залишеним, перш ніж знову з'явиться «Хто дивиться?».",
-  "Every time VesperTV is left":
-      "Щоразу, коли виходять з VesperTV",
-  "After 1 minute":
-      "Через 1 хвилину",
-  "After {n} minutes":
-      "Через {n} хвилин",
-  "After 1 hour":
-      "Через 1 годину",
+  "Every time VesperTV is left": "Щоразу, коли виходять з VesperTV",
+  "After 1 minute": "Через 1 хвилину",
+  "After {n} minutes": "Через {n} хвилин",
+  "After 1 hour": "Через 1 годину",
   "Who is watching?": "Хто дивиться?",
   "Choose your profile to get started.": "Виберіть профіль, щоб почати.",
   "Welcome, {name}": "Вітаємо, {name}",
@@ -202,8 +195,7 @@ const Map<String, String> kUk = {
       "Автоматично відтворювати найбільший файл",
   "Use the largest known file size when starting a title. Resume keeps your selected stream.":
       "Під час запуску назви використовувати найбільший відомий розмір файлу. Продовження зберігає вибраний потік.",
-  "IPTV copies in Sources":
-      "Копії IPTV у джерелах",
+  "IPTV copies in Sources": "Копії IPTV у джерелах",
   "Faster downloads for big files": "Швидше завантаження великих файлів",
   "Big movie files (4K remuxes) download over up to 3 connections at once when one connection is slower than the movie needs, so a slow server doesn't freeze the picture.":
       "Великі файли фільмів (4K-ремукси) завантажуються через до 3 з'єднань одночасно, коли одне повільніше, ніж потрібно фільму, щоб повільний сервер не заморожував зображення.",
@@ -782,18 +774,12 @@ const Map<String, String> kUk = {
   "Automatic backup": "Автоматичне резервне копіювання",
   "When VesperTV starts. Keeps the last {n}.":
       "Під час запуску VesperTV. Зберігає останні {n}.",
-  "How often":
-      "Як часто",
-  "Every day":
-      "Щодня",
-  "Every 3 days":
-      "Кожні 3 дні",
-  "Every week":
-      "Щотижня",
-  "Every 2 weeks":
-      "Кожні 2 тижні",
-  "Every month":
-      "Щомісяця",
+  "How often": "Як часто",
+  "Every day": "Щодня",
+  "Every 3 days": "Кожні 3 дні",
+  "Every week": "Щотижня",
+  "Every 2 weeks": "Кожні 2 тижні",
+  "Every month": "Щомісяця",
   "Restore from a file": "Відновити з файлу",
   "Pick a backup file, e.g. after reinstalling VesperTV":
       "Виберіть файл резервної копії, наприклад після перевстановлення VesperTV",
@@ -1911,10 +1897,8 @@ const Map<String, String> kUk = {
       "Ця сторінка не додає фільми чи серіали",
   "To watch with your Real-Debrid or TorBox account, add a Media Hub source that uses it, such as Torrentio or AIOStreams set up with your debrid key. Its movies and shows then appear in the Media Hub.":
       "Щоб дивитися з вашим обліковим записом Real-Debrid або TorBox, додайте джерело Media Hub, яке його використовує, наприклад Torrentio або AIOStreams, налаштований з вашим ключем debrid. Його фільми й серіали тоді з'являться в Media Hub.",
-  "Open Media Hub sources":
-      "Відкрити джерела Media Hub",
-  "What these keys do":
-      "Для чого ці ключі",
+  "Open Media Hub sources": "Відкрити джерела Media Hub",
+  "What these keys do": "Для чого ці ключі",
   "Optional. Some debrid sources answer Play with a short \"being downloaded\" video while your account fetches the title. With your key here, VesperTV asks your account directly and puts a \"Ready\" tag on the poster as soon as the title is there. Without a key it still works: VesperTV asks the source again every minute.":
       "Необов'язково. Деякі джерела debrid відповідають на «Відтворити» коротким відео «завантажується», поки ваш обліковий запис отримує назву. З вашим ключем тут VesperTV питає ваш обліковий запис напряму й ставить позначку «Готово» на постер, щойно назва там. Без ключа теж працює: VesperTV питає джерело знову щохвилини.",
   "Only for the \"Ready\" tag. Add content in Media Hub sources":
@@ -2110,8 +2094,7 @@ const Map<String, String> kUk = {
   "Channel numbers": "Номери каналів",
   "Show a number before each channel in the guide.":
       "Показувати номер перед кожним каналом у телегіді.",
-  "Long channel names on two lines":
-      "Довгі назви каналів у два рядки",
+  "Long channel names on two lines": "Довгі назви каналів у два рядки",
   "Channel names that don't fit go on a second line in the guide.":
       "Назви каналів, що не вміщаються, переносяться в програмі на другий рядок.",
   "Programme details in the guide": "Подробиці програми в телегіді",
@@ -3404,14 +3387,10 @@ const Map<String, String> kUk = {
   "Right in the player": "Праворуч у плеєрі",
   "Up in the player": "Вгору в плеєрі",
   "Down in the player": "Вниз у плеєрі",
-  "Hold Left in the player":
-      "Ліворуч у плеєрі (утримання)",
-  "Hold Right in the player":
-      "Праворуч у плеєрі (утримання)",
-  "Hold Up in the player":
-      "Вгору в плеєрі (утримання)",
-  "Hold Down in the player":
-      "Вниз у плеєрі (утримання)",
+  "Hold Left in the player": "Ліворуч у плеєрі (утримання)",
+  "Hold Right in the player": "Праворуч у плеєрі (утримання)",
+  "Hold Up in the player": "Вгору в плеєрі (утримання)",
+  "Hold Down in the player": "Вниз у плеєрі (утримання)",
   "Held about half a second. With one set, the normal press waits until you let go.":
       "Утримання близько пів секунди. Якщо вибрано дію, звичайне натискання чекає, доки ви відпустите.",
   "In the full-screen player on a live channel, with nothing on screen.":
@@ -3556,8 +3535,8 @@ const Map<String, String> kUk = {
   "Add to group…": "Додати до групи…",
   "Add {count} channels to": "Додати канали ({count}) до",
   "{count} added to {group}": "Додано до {group}: {count}",
-  "{count} selected · OK: tick · Hold OK: add them · Back: done":
-      "Вибрано: {count} · OK: позначити · Утримувати OK: додати їх · «Назад»: готово",
+  "{count} selected · OK: tick · Hold OK: see options · Back: done":
+      "Вибрано: {count} · OK: позначити · Утримувати OK: параметри · «Назад»: готово",
   "Subscription ended": "Підписка закінчилася",
   "Subscription ends today": "Підписка закінчується сьогодні",
   "Subscription ends tomorrow": "Підписка закінчується завтра",
@@ -3607,10 +3586,8 @@ const Map<String, String> kUk = {
       "Ваш пароль надсилається лише на ваш сервер, один раз. VesperTV зберігає токен входу, а не пароль.",
   "Changing source to {stream}…": "Зміна джерела на {stream}…",
   "Source changed to {stream}.": "Джерело змінено на {stream}.",
-  "Source {n}":
-      "Джерело {n}",
-  "Not working right now":
-      "Зараз не працює",
+  "Source {n}": "Джерело {n}",
+  "Not working right now": "Зараз не працює",
   "Someone else is watching this channel on the server, so its source can't be switched just for you.":
       "Цей канал на сервері дивиться ще хтось, тому його джерело не можна змінити лише для вас.",
   "Tuliprox is already switching. Try again in a moment.":
@@ -3637,8 +3614,7 @@ const Map<String, String> kUk = {
       "Це джерело на обслуговуванні. Спробуйте пізніше.",
   "Playing now on the server, ready to join (in Sources): {channels}":
       "Зараз відтворюються на сервері, можна приєднатися (у Джерелах): {channels}",
-  "Playing now on the server":
-      "Зараз відтворюється на сервері",
+  "Playing now on the server": "Зараз відтворюється на сервері",
   "Tuliprox didn't switch the source.": "Tuliprox не перемкнув джерело.",
   "Switch a channel's providers from the player's Sources":
       "Перемикайте провайдерів каналу в «Джерелах» плеєра",
@@ -3678,16 +3654,11 @@ const Map<String, String> kUk = {
   "A \"Live now in Sports\" row with the games on now in your Sports Trak leagues that one of your channels carries. A card plays the game's channel.":
       "Рядок «Зараз наживо у спорті» з матчами, що тривають зараз у ваших лігах Sports Trak і які транслює один із ваших каналів. Картка вмикає канал матчу.",
   // Update channel (2026-11-21).
-  "Test build {version} is available":
-      "Доступна тестова версія {version}",
-  "Update channel":
-      "Канал оновлень",
-  "Stable":
-      "Стабільна",
-  "Test builds":
-      "Тестові версії",
-  "One tested update a week.":
-      "Одне перевірене оновлення на тиждень.",
+  "Test build {version} is available": "Доступна тестова версія {version}",
+  "Update channel": "Канал оновлень",
+  "Stable": "Стабільна",
+  "Test builds": "Тестові версії",
+  "One tested update a week.": "Одне перевірене оновлення на тиждень.",
   "Fixes as soon as they are made, before the weekly update. A test build can have new bugs: send a log if something breaks.":
       "Виправлення одразу, щойно вони готові, ще до щотижневого оновлення. Тестова версія може мати нові помилки: надішліть журнал, якщо щось не працює.",
   "Player": "Плеєр",
@@ -3698,12 +3669,9 @@ const Map<String, String> kUk = {
   "The row of buttons you open with Down (Channels, Subtitles, Multiview...). 0% is solid, 15% as before, 100% is clear.":
       "Ряд кнопок, що відкривається кнопкою Вниз (Канали, Субтитри, Multiview...). 0% — непрозоро, 15% — як раніше, 100% — прозоро.",
   // Silo connector (2026-11-21).
-  "Connect a media server":
-      "Підключити медіасервер",
-  "Jellyfin, Emby or Plex":
-      "Jellyfin, Emby або Plex",
-  "Connect Silo":
-      "Підключити Silo",
+  "Connect a media server": "Підключити медіасервер",
+  "Jellyfin, Emby or Plex": "Jellyfin, Emby або Plex",
+  "Connect Silo": "Підключити Silo",
   "Sign in with a code on this screen, then pick a profile":
       "Увійдіть за кодом на цьому екрані, потім виберіть профіль",
   "Sign in to your Silo server: its movie and TV libraries show up in the Media Hub. Files play as they are stored on the server.":
@@ -3712,24 +3680,17 @@ const Map<String, String> kUk = {
       "За цією адресою не знайдено сервер Silo.",
   "On your phone, scan the QR code, or open {url} and enter this code:":
       "На телефоні відскануйте QR-код або відкрийте {url} і введіть цей код:",
-  "Sign in with a password instead":
-      "Увійти за паролем",
-  "Sign in with a code instead":
-      "Увійти за кодом",
-  "Sign-in was refused on the server.":
-      "Сервер відхилив вхід.",
+  "Sign in with a password instead": "Увійти за паролем",
+  "Sign in with a code instead": "Увійти за кодом",
+  "Sign-in was refused on the server.": "Сервер відхилив вхід.",
   "Could not connect to Silo. Try again.":
       "Не вдалося підключитися до Silo. Спробуйте ще раз.",
   "Too many tries. Try again in a few minutes.":
       "Забагато спроб. Спробуйте ще раз за кілька хвилин.",
-  "Choose a profile":
-      "Виберіть профіль",
-  "PIN for {name}":
-      "PIN для {name}",
-  "Wrong PIN.":
-      "Неправильний PIN.",
-  "Sign in":
-      "Увійти",
+  "Choose a profile": "Виберіть профіль",
+  "PIN for {name}": "PIN для {name}",
+  "Wrong PIN.": "Неправильний PIN.",
+  "Sign in": "Увійти",
   "The server sign-in has expired. Connect the server again in Settings.":
       "Вхід на сервер закінчився. Підключіть сервер знову в Налаштуваннях.",
   "The server can't play this file: {reason}":
@@ -3737,98 +3698,74 @@ const Map<String, String> kUk = {
   "The server can't play this file right now.":
       "Сервер зараз не може відтворити цей файл.",
   // Apple TV touch surface (2026-11-21).
-  "Touch surface":
-      "Сенсорна поверхня",
+  "Touch surface": "Сенсорна поверхня",
   "How lightly a swipe on the Siri Remote moves the selection. This device only.":
       "Наскільки легкий свайп на Siri Remote переміщує виділення. Лише цей пристрій.",
-  "Less sensitive":
-      "Менш чутлива",
-  "Very sensitive":
-      "Дуже чутлива",
+  "Less sensitive": "Менш чутлива",
+  "Very sensitive": "Дуже чутлива",
   // First launch > From another device (2026-11-22).
-  "From another device":
-      "З іншого пристрою",
+  "From another device": "З іншого пристрою",
   "Already use VesperTV on another device? Bring your playlists, favourites and settings here.":
       "Уже користуєтеся VesperTV на іншому пристрої? Перенесіть сюди свої плейлисти, обране та налаштування.",
   "Both devices stay up to date. On the other device: Settings > Backup & devices > Sync > Link a device, then enter its code here.":
       "Обидва пристрої залишаються актуальними. На іншому пристрої: Налаштування > Резервні копії та пристрої > Синхронізація > Пов'язати пристрій, а потім введіть тут його код.",
-  "Receive a transfer":
-      "Отримати перенесення",
+  "Receive a transfer": "Отримати перенесення",
   "Copies everything once. On the other device: Settings > Backup & devices > Transfer to another device > Send from this device.":
       "Копіює все один раз. На іншому пристрої: Налаштування > Резервні копії та пристрої > Перенесення на інший пристрій > Надіслати з цього пристрою.",
-  "Restore a backup":
-      "Відновити резервну копію",
+  "Restore a backup": "Відновити резервну копію",
   "From a backup file VesperTV saved":
       "З файлу резервної копії, збереженого VesperTV",
   // Backup folder (iPhone / iPad) + iCloud backups (2026-11-22).
-  "this Apple TV":
-      "цьому Apple TV",
+  "this Apple TV": "цьому Apple TV",
   "Sign in to iCloud in this device's Settings to keep backups in iCloud.":
       "Увійдіть в iCloud у Параметрах цього пристрою, щоб зберігати резервні копії в iCloud.",
-  "iCloud is restricted on this device.":
-      "iCloud обмежено на цьому пристрої.",
+  "iCloud is restricted on this device.": "iCloud обмежено на цьому пристрої.",
   "iCloud backups aren't available in this build yet.":
       "Резервні копії в iCloud ще недоступні в цій версії.",
   "iCloud can't be reached right now. Try again later.":
       "iCloud зараз недоступний. Спробуйте пізніше.",
-  "Your iCloud storage is full.":
-      "Ваше сховище iCloud заповнене.",
-  "Restore from iCloud":
-      "Відновити з iCloud",
+  "Your iCloud storage is full.": "Ваше сховище iCloud заповнене.",
+  "Restore from iCloud": "Відновити з iCloud",
   "Backups your iPhone, iPad or Apple TV saved to iCloud with this Apple ID. Each device keeps its newest one there.":
       "Резервні копії, які ваш iPhone, iPad або Apple TV зберіг в iCloud з цим Apple ID. Кожен пристрій тримає там свою найновішу.",
   "No backups in iCloud yet. On the other device: Settings > Backup & devices > Backup & restore > Also save to iCloud.":
       "В iCloud ще немає резервних копій. На іншому пристрої: Налаштування > Резервні копії та пристрої > Резервне копіювання та відновлення > Також зберігати в iCloud.",
   "Backup saved to {path}, but not to iCloud: {error}":
       "Резервну копію збережено в {path}, але не в iCloud: {error}",
-  "Backup folder":
-      "Папка резервних копій",
-  "Backups now go to {name}.":
-      "Тепер резервні копії зберігаються в {name}.",
+  "Backup folder": "Папка резервних копій",
+  "Backups now go to {name}.": "Тепер резервні копії зберігаються в {name}.",
   "On this device. Choose iCloud Drive, OneDrive or a network share in Files instead.":
       "На цьому пристрої. Натомість виберіть iCloud Drive, OneDrive або мережеву папку у Файлах.",
-  "Also save to iCloud":
-      "Також зберігати в iCloud",
+  "Also save to iCloud": "Також зберігати в iCloud",
   "Each backup also goes to your iCloud, so your other Apple devices (Apple TV too) can restore it. iCloud keeps the newest one from this device.":
       "Кожна резервна копія також потрапляє у ваш iCloud, щоб інші пристрої Apple (і Apple TV) могли її відновити. iCloud зберігає найновішу з цього пристрою.",
   "From a backup your iPhone, iPad or Apple TV saved to iCloud":
       "З резервної копії, яку ваш iPhone, iPad або Apple TV зберіг в iCloud",
   "Switches the TV to the video's frame rate when it starts (50 Hz for UK and European channels, 24 Hz for films), for smooth motion. Also turn on Match Frame Rate in the Apple TV's Settings > Video and Audio > Match Content (tvOS 17 or newer). The screen goes black for a second or two while the TV switches; channels with the same rate don't switch again.":
       "Перемикає телевізор на частоту кадрів відео, щойно воно починається (50 Гц для британських і європейських каналів, 24 Гц для фільмів), для плавного руху. Також увімкніть «Узгоджувати частоту кадрів» у Параметрах Apple TV > Відео й аудіо > Узгодження вмісту (tvOS 17 або новіша). Під час перемикання екран темніє на секунду-дві; канали з тією ж частотою більше не перемикаються.",
-  "Frame rate":
-      "Частота кадрів",
-  "Sound out":
-      "Звук на виході",
+  "Frame rate": "Частота кадрів",
+  "Sound out": "Звук на виході",
   "Continue watching, new episodes, your Watch list and your favourite channels above the Apple TV's home screen when VesperTV is in its top row (Top Shelf).":
       "Продовжити перегляд, нові епізоди, ваш список перегляду та улюблені канали над головним екраном Apple TV, коли VesperTV у верхньому ряду (Top Shelf).",
-  "Rename group":
-      "Перейменувати групу",
+  "Rename group": "Перейменувати групу",
   "You already have a group named {group}.":
       "У вас уже є група з назвою {group}.",
   "{group} now holds both groups. Hold OK on it > Use the provider's name to split them.":
       "{group} тепер містить обидві групи. Утримуйте на ній OK > Використовувати назву провайдера, щоб розділити їх.",
-  "{group} is now called {name}.":
-      "{group} тепер називається {name}.",
+  "{group} is now called {name}.": "{group} тепер називається {name}.",
   "I could not find the group \"{title}\".":
       "Не вдалося знайти групу «{title}».",
   "An AI app wants to rename your group {group} to {name}.":
       "AI-застосунок хоче перейменувати вашу групу {group} на {name}.",
-  "No profile":
-      "Жодного профілю",
-  "Every profile":
-      "Усі профілі",
-  "Only this profile ({name})":
-      "Лише цей профіль ({name})",
-  "Which profiles get it?":
-      "Які профілі його отримають?",
-  "Only this profile":
-      "Лише цей профіль",
-  "This profile":
-      "Цей профіль",
+  "No profile": "Жодного профілю",
+  "Every profile": "Усі профілі",
+  "Only this profile ({name})": "Лише цей профіль ({name})",
+  "Which profiles get it?": "Які профілі його отримають?",
+  "Only this profile": "Лише цей профіль",
+  "This profile": "Цей профіль",
   "Already added, now also on for the profiles you picked: {names}":
       "Уже додано, тепер увімкнено й для вибраних профілів: {names}",
-  "Added, off for this profile":
-      "Додано, вимкнено для цього профілю",
+  "Added, off for this profile": "Додано, вимкнено для цього профілю",
   "{name} was already added for other profiles. It is on for the profiles you picked now.":
       "{name} уже було додано для інших профілів. Тепер його увімкнено для вибраних профілів.",
   "Always hidden on a Kids profile": "Завжди приховано в дитячому профілі",
@@ -3838,8 +3775,7 @@ const Map<String, String> kUk = {
       "Вимкнення вимикає всі спортивні функції на цьому пристрої: вкладку, Спортивний режим, матчі на Головній і на головному екрані ТВ, сповіщення про голи, нагадування про матчі та вкладки матчу в плеєрі. Ваші ліги, команди та вибір зберігаються. Щоб приховати лише вкладку, скористайтеся Налаштування > Інтерфейс > Вкладки.",
   "Allow {app} to install apps on the next screen, then come back and press this again.":
       "Дозвольте {app} встановлювати застосунки на наступному екрані, потім поверніться й натисніть тут ще раз.",
-  "Downloading…":
-      "Завантаження…",
+  "Downloading…": "Завантаження…",
   "To use buttons like TV, YouTube or Prime, add the free \"{name}\" add-on, a small separate app. Press OK to download and install it.":
       "Щоб користуватися кнопками TV, YouTube чи Prime, додайте безкоштовний додаток «{name}» — невеликий окремий застосунок. Натисніть OK, щоб завантажити й установити його.",
   "A recording on the Tuliprox server failed.":
@@ -3848,48 +3784,35 @@ const Map<String, String> kUk = {
       "Запис на сервері Tuliprox готовий.",
   "Another device on your account took over this stream.":
       "Інший пристрій вашого облікового запису перехопив цей потік.",
-  "Channel {id}":
-      "Канал {id}",
-  "Delete from the server":
-      "Видалити з сервера",
-  "Every {day} at {time}":
-      "Щоразу {day} о {time}",
+  "Channel {id}": "Канал {id}",
+  "Delete from the server": "Видалити з сервера",
+  "Every {day} at {time}": "Щоразу {day} о {time}",
   "Not working right now · tried again in {n} s":
       "Зараз не працює · нова спроба через {n} с",
-  "On the Tuliprox server":
-      "На сервері Tuliprox",
-  "On the Tuliprox server ({server})":
-      "На сервері Tuliprox ({server})",
+  "On the Tuliprox server": "На сервері Tuliprox",
+  "On the Tuliprox server ({server})": "На сервері Tuliprox ({server})",
   "On your own connection now. Pick a source in Sources to switch just for you.":
       "Тепер у вас власне з’єднання. Виберіть джерело в Джерелах, щоб перемкнути лише для себе.",
   "Only a .ts stream can get its own connection. This one plays as HLS.":
       "Власне з’єднання може мати лише потік .ts. Цей відтворюється як HLS.",
-  "Record on the server":
-      "Записати на сервері",
-  "Record weekly on the server":
-      "Записувати щотижня на сервері",
+  "Record on the server": "Записати на сервері",
+  "Record weekly on the server": "Записувати щотижня на сервері",
   "Recording is switched off on this server.":
       "Запис на цьому сервері вимкнено.",
   "Someone else is watching this channel on the server. Pick \"Your own connection\" in Sources first, then the source.":
       "Хтось інший дивиться цей канал на сервері. Спершу виберіть «Власне з’єднання» в Джерелах, потім джерело.",
-  "Stop it and cancel the ones coming up":
-      "Зупинити й скасувати наступні",
-  "Stop weekly recording":
-      "Зупинити щотижневий запис",
-  "Stopping":
-      "Зупиняється",
-  "The server didn't take the recording.":
-      "Сервер не прийняв запис.",
+  "Stop it and cancel the ones coming up": "Зупинити й скасувати наступні",
+  "Stop weekly recording": "Зупинити щотижневий запис",
+  "Stopping": "Зупиняється",
+  "The server didn't take the recording.": "Сервер не прийняв запис.",
   "The server is already recording as many shows as you are allowed at that time.":
       "Сервер уже записує стільки програм, скільки вам дозволено в цей час.",
   "The server is already recording this show.":
       "Сервер уже записує цю програму.",
   "The server records {title} every week.":
       "Сервер записуватиме {title} щотижня.",
-  "The server records {title}.":
-      "Сервер запише {title}.",
-  "The server's disk is full.":
-      "Диск сервера заповнений.",
+  "The server records {title}.": "Сервер запише {title}.",
+  "The server's disk is full.": "Диск сервера заповнений.",
   "This Tuliprox version can only record weekly. A one-time recording needs a newer Tuliprox.":
       "Ця версія Tuliprox записує лише щотижня. Для одноразового запису потрібен новіший Tuliprox.",
   "This account may not record on the server.":
@@ -3902,40 +3825,29 @@ const Map<String, String> kUk = {
       "Tuliprox переключив цей канал на інше своє джерело.",
   "Tuliprox records it, even with this box off.":
       "Tuliprox запише це, навіть коли цей пристрій вимкнено.",
-  "Unstable":
-      "Нестабільне",
+  "Unstable": "Нестабільне",
   "Uses one more provider connection":
       "Використовує ще одне з’єднання провайдера",
-  "Waiting for a connection":
-      "Очікує з’єднання",
-  "Weekly":
-      "Щотижня",
+  "Waiting for a connection": "Очікує з’єднання",
+  "Weekly": "Щотижня",
   "You have as many weekly recordings on the server as you are allowed.":
       "У вас уже стільки щотижневих записів на сервері, скільки дозволено.",
   "You're the only one watching it on the server: pick the source you want directly.":
       "Лише ви дивитеся це на сервері: виберіть потрібне джерело напряму.",
-  "Your own connection":
-      "Власне з’єднання",
+  "Your own connection": "Власне з’єднання",
   "Your recording space on the server is full.":
       "Ваше місце для записів на сервері заповнене.",
-  "{n} % reliable":
-      "{n} % надійності",
-  "{title} · every {day} at {time}":
-      "{title} · щоразу {day} о {time}",
-  "{used} of {cap} used on the server":
-      "{used} з {cap} зайнято на сервері",
-  "{used} used on the server":
-      "{used} зайнято на сервері",
-  "Delete from the network folder":
-      "Видалити з мережевої папки",
+  "{n} % reliable": "{n} % надійності",
+  "{title} · every {day} at {time}": "{title} · щоразу {day} о {time}",
+  "{used} of {cap} used on the server": "{used} з {cap} зайнято на сервері",
+  "{used} used on the server": "{used} зайнято на сервері",
+  "Delete from the network folder": "Видалити з мережевої папки",
   "Gone for every device that uses this folder.":
       "Зникне на всіх пристроях, що користуються цією папкою.",
   "Delete {title} from the network folder?":
       "Видалити {title} з мережевої папки?",
-  "Keep it":
-      "Залишити",
-  "Deleted from the network folder.":
-      "Видалено з мережевої папки.",
+  "Keep it": "Залишити",
+  "Deleted from the network folder.": "Видалено з мережевої папки.",
   "Couldn't delete it from the network folder.":
       "Не вдалося видалити з мережевої папки.",
   // Hold OK on a group > Colour… (2026-11-25).
@@ -3946,49 +3858,38 @@ const Map<String, String> kUk = {
   "Colour…": "Колір…",
   "Group colour": "Колір групи",
   // Sports Trak > Find games in hidden groups (2026-11-25).
-  "Find games in hidden groups":
-      "Шукати матчі в прихованих групах",
+  "Find games in hidden groups": "Шукати матчі в прихованих групах",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Канали матчів можуть братися й із прихованих груп наживо: група, прихована для порядку в ТБ, і далі дає свої матчі. Канали, приховані поодинці, залишаються поза пошуком. Ніколи в дитячому профілі. Збережено для цього глядача.",
   // Settings > Appearance > Column lines (2026-11-25).
-  "White":
-      "Білий",
-  "Column lines":
-      "Лінії колонок",
+  "White": "Білий",
+  "Column lines": "Лінії колонок",
+  // Column lines > Transparent (2026-11-29).
+  "Transparent": "Прозорий",
   "The colour of the lines between the columns and in the guide. Just for this profile.":
       "Колір ліній між колонками та в програмі передач. Лише для цього профілю.",
-  "Back {seconds} s":
-      "Назад {seconds} с",
-  "Ahead {seconds} s":
-      "Вперед {seconds} с",
-  "◀ Rewind":
-      "◀ Назад",
-  "Skip buttons":
-      "Кнопки перемотки",
+  "Back {seconds} s": "Назад {seconds} с",
+  "Ahead {seconds} s": "Вперед {seconds} с",
+  "◀ Rewind": "◀ Назад",
+  "Skip buttons": "Кнопки перемотки",
   "How far one press of the back / ahead buttons and the remote's Rewind / Fast-forward jumps, on movies, episodes, catch-up and paused live TV. Holding them still jumps further and further.":
       "На скільки перескакує одне натискання кнопок назад / вперед і Перемотки назад / вперед на пульті у фільмах, серіях, catch-up і призупиненому прямому ефірі. Якщо утримувати, перескакує все далі.",
-  "Pause & rewind live TV":
-      "Пауза й перемотка прямого ефіру",
+  "Pause & rewind live TV": "Пауза й перемотка прямого ефіру",
   "Live channels keep their last minutes on this device while you watch, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons and Rewind go back and forward in it (a replay), LIVE jumps to now. Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel); with little free space it keeps about 30 seconds in memory. Channels in the HLS format (.m3u8) don't have it. Applies from the next channel.":
       "Канали прямого ефіру зберігають останні хвилини на цьому пристрої, поки ви дивитеся, через те саме з'єднання: Пауза зупиняє зображення, а не потік, і Відтворення продовжує з місця паузи. Кнопки назад / вперед і Перемотка назад рухаються в ньому (повтор), НАЖИВО повертає до зараз. Займає пам'ять пристрою під час перегляду (близько 2 ГБ на 30 хвилин HD-каналу, видаляється при зміні каналу); якщо вільного місця мало, зберігає близько 30 секунд в оперативній пам'яті. Канали у форматі HLS (.m3u8) цього не мають. Діє з наступного каналу.",
   "The update to {version} didn't install: this device still has the version above. Try again; if it fails again, free some storage or install it with the Downloader app.":
       "Оновлення {version} не встановилося: на цьому пристрої досі версія вище. Спробуйте ще раз; якщо знову не вдасться, звільніть місце або встановіть його через застосунок Downloader.",
-  "Episodes":
-      "Епізоди",
+  "Episodes": "Епізоди",
   "Up/Down: browse · Left/Right: season · OK: play · Back: close":
       "Вгору/вниз: перегляд · Ліворуч/праворуч: сезон · OK: відтворити · «Назад»: закрити",
   "Up/Down: browse · OK: play · Back: close":
       "Вгору/вниз: перегляд · OK: відтворити · «Назад»: закрити",
-  "Select more groups…":
-      "Вибрати більше груп…",
-  "Colour for {count} groups":
-      "Колір для {count} груп",
-  "Choose a colour ({count})":
-      "Вибрати колір ({count})",
+  "Select more groups…": "Вибрати більше груп…",
+  "Colour for {count} groups": "Колір для {count} груп",
+  "Choose a colour ({count})": "Вибрати колір ({count})",
   "OK: tick · Back: cancel · Right: choose the colour":
       "OK: позначити · «Назад»: скасувати · праворуч: вибрати колір",
-  "My groups":
-      "Мої групи",
+  "My groups": "Мої групи",
   "Skip": "Перехід",
 
   // Media Hub: a source that found torrent links only (no debrid service).
@@ -4001,28 +3902,19 @@ const Map<String, String> kUk = {
       "YouTube не відтворює трейлери на цьому з’єднанні: просить підтвердити, що ти не бот. Користуєшся VPN? Спробуй інший сервер або вимкни його.",
 
   // Live group styles + the Favourites / History / Catch-up hold menu (2026-11-26).
-  "Live styles…":
-      "Анімовані стилі…",
-  "Live styles":
-      "Анімовані стилі",
-  "Live style for {count} groups":
-      "Анімований стиль для {count} груп",
-  "Getting live styles…":
-      "Завантаження анімованих стилів…",
+  "Live styles…": "Анімовані стилі…",
+  "Live styles": "Анімовані стилі",
+  "Live style for {count} groups": "Анімований стиль для {count} груп",
+  "Getting live styles…": "Завантаження анімованих стилів…",
   "Couldn't get the live styles. Check the connection and try again.":
       "Не вдалося отримати анімовані стилі. Перевірте з’єднання та спробуйте ще раз.",
-  "Seasonal":
-      "Сезонні",
-  "Fun":
-      "Розважальні",
-  "Clear favourites…":
-      "Очистити улюблене…",
-  "Delete watched history…":
-      "Видалити історію переглядів…",
+  "Seasonal": "Сезонні",
+  "Fun": "Розважальні",
+  "Clear favourites…": "Очистити улюблене…",
+  "Delete watched history…": "Видалити історію переглядів…",
 
   // Your live styles (import your own, 2026-11-27).
-  "Your live styles":
-      "Ваші анімовані стилі",
+  "Your live styles": "Ваші анімовані стилі",
   "Moving group backgrounds you make yourself: bring them in by link or from your phone, then pick them in Colour… > Live styles….":
       "Анімовані фони для груп, створені вами: додайте їх посиланням або з телефона, потім виберіть у Колір… > Анімовані стилі….",
   "Scan this code with your phone camera and paste a link to your style file, or the style itself — it appears here for you to check and import.":
@@ -4035,8 +3927,7 @@ const Map<String, String> kUk = {
       "Пропущено: {n}. Ця версія не вміє їх намалювати.",
   "Could not download the style file ({error}).":
       "Не вдалося завантажити файл стилю ({error}).",
-  "This is too big for a style file.":
-      "Це завелике для файлу стилю.",
+  "This is too big for a style file.": "Це завелике для файлу стилю.",
   "No style in it can be drawn: check the shapes and motions it uses.":
       "Жоден стиль тут не можна намалювати: перевірте форми й рухи, які він використовує.",
   "This is not a live style. Paste a link to a style file or the style itself.":
@@ -4047,27 +3938,19 @@ const Map<String, String> kUk = {
       "Створюйте власні анімовані фони для груп і додавайте їх сюди: посилання на файл стилю або сам стиль.",
   "How to make one, with a starter file: {address}. An AI app connected to VesperTV can also make one for you.":
       "Як створити, з початковим файлом: {address}. ШІ-застосунок, під’єднаний до VesperTV, теж може створити його для вас.",
-  "Link or style":
-      "Посилання або стиль",
-  "No styles of your own yet.":
-      "Власних стилів поки немає.",
-  "Your styles":
-      "Ваші стилі",
-  "OK on a style removes it.":
-      "OK на стилі видаляє його.",
-  "Your own styles…":
-      "Власні стилі…",
+  "Link or style": "Посилання або стиль",
+  "No styles of your own yet.": "Власних стилів поки немає.",
+  "Your styles": "Ваші стилі",
+  "OK on a style removes it.": "OK на стилі видаляє його.",
+  "Your own styles…": "Власні стилі…",
   // Trakt & Simkl: an account per profile; the phone's Connect window.
   "Connected as {name} ({profiles}) — press OK for options":
       "Підключено як {name} ({profiles}) — натисніть OK, щоб побачити параметри",
   "Each profile can have its own account: connect it while that profile is in use.":
       "Кожен профіль може мати власний обліковий запис: підключіть його, коли цей профіль використовується.",
-  "Use {name} ({profiles})":
-      "Використати {name} ({profiles})",
-  "Sign in with another account":
-      "Увійти з іншим обліковим записом",
-  "Profiles: {profiles}":
-      "Профілі: {profiles}",
+  "Use {name} ({profiles})": "Використати {name} ({profiles})",
+  "Sign in with another account": "Увійти з іншим обліковим записом",
+  "Profiles: {profiles}": "Профілі: {profiles}",
   "Use another account on this profile":
       "Використати інший обліковий запис у цьому профілі",
   "Every profile that uses it is disconnected: {profiles}.":
@@ -4081,4 +3964,247 @@ const Map<String, String> kUk = {
   // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
   "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel or stop). Applies from the next channel.":
       "Канали прямого ефіру зберігають останні хвилини на цьому пристрої, поки ви дивитеся на весь екран, через те саме з'єднання: Пауза зупиняє зображення, а не потік, і Відтворення продовжує з місця паузи. Кнопки назад / вперед рухаються в ньому, НАЖИВО повертає до зараз; з пультом Вгору від кнопок веде до шкали часу (Ліворуч / Праворуч, потім OK). Займає пам'ять пристрою під час перегляду (близько 2 ГБ на 30 хвилин HD-каналу, видаляється при зміні каналу або зупинці). Діє з наступного каналу.",
+
+  // Multiview presets (2026-11-28).
+  "Presets": "Набори",
+  "Multiview presets": "Набори Multiview",
+  "Save these screens as a preset": "Зберегти ці екрани як набір",
+  "No presets yet. Save the screens on show to bring them back in one step.":
+      "Наборів ще немає. Збережіть показані екрани, щоб повернути їх одним кроком.",
+  "Hold a preset to rename, replace or delete it":
+      "Утримуйте набір, щоб перейменувати, замінити або видалити його",
+  "Replace with these screens": "Замінити цими екранами",
+  "Rename preset": "Перейменувати набір",
+  "Preset name": "Назва набору",
+  "Saved as a preset: {name}": "Збережено як набір: {name}",
+  "Replace which preset?": "Який набір замінити?",
+  "You can keep 5 presets. Pick the one these screens replace.":
+      "Можна зберігати 5 наборів. Виберіть той, який замінять ці екрани.",
+  "{n} of this preset's channels weren't found":
+      "Не знайдено каналів цього набору: {n}",
+  "This preset's channels weren't found": "Канали цього набору не знайдено",
+  "1 screen": "1 екран",
+  "{n} screens": "Екранів: {n}",
+  // Search: one result per movie / show, its copies in "Choose a source".
+  "Choose a source · {n} available":
+      "Виберіть джерело · доступно: {n}",
+  // Subtitle style (2026-11-29).
+  "Subtitle style":
+      "Стиль субтитрів",
+  "Subtitle background":
+      "Фон субтитрів",
+  "Subtitle colour":
+      "Колір субтитрів",
+  "Subtitle font":
+      "Шрифт субтитрів",
+  "Black box":
+      "Чорна плашка",
+  "Faded box":
+      "Бліда плашка",
+  "Outline only":
+      "Лише контур",
+  "Shadow only":
+      "Лише тінь",
+  "Serif":
+      "Із засічками",
+  "Monospace":
+      "Моноширинний",
+  "Text subtitles and closed captions, on this device. Picture subtitles (DVB, PGS) keep their own look. Also in the player's Subtitles menu.":
+      "Текстові субтитри та приховані субтитри, на цьому пристрої. Субтитри-зображення (DVB, PGS) зберігають власний вигляд. Також у меню «Субтитри» плеєра.",
+  // Media Hub: Search again (Discord, 2026-11-27).
+  "Search again":
+      "Шукати знову",
+  "Slow add-ons often answer the second time.":
+      "Повільні доповнення часто відповідають з другого разу.",
+  "OK: search again · Back: close":
+      "OK: шукати знову · «Назад»: закрити",
+  // Open by itself (Settings > Startup, 2026-11-27).
+  "Open by itself":
+      "Автоматичне відкриття",
+  "Opens {app} when the box starts, or also when it wakes from sleep. It opens as usual: Open on and Resume last channel decide where.":
+      "Відкриває {app}, коли пристрій вмикається, або також коли він виходить зі сну. Відкривається як завжди: «Відкривати на» і «Продовжувати останній канал» вирішують, де.",
+  "When the box starts":
+      "Коли пристрій вмикається",
+  "After a restart or a power cut.":
+      "Після перезапуску чи вимкнення світла.",
+  "When the box starts or wakes up":
+      "Коли пристрій вмикається чи прокидається",
+  "Waking up needs the free remote buttons add-on.":
+      "Для пробудження потрібен безкоштовний додаток кнопок пульта.",
+  "Done: {app} opens by itself when the box starts or wakes up.":
+      "Готово: {app} відкривається сам, коли пристрій вмикається чи прокидається.",
+  "Done: {app} opens by itself when the box starts.":
+      "Готово: {app} відкривається сам, коли пристрій вмикається.",
+  "Waking up needs the add-on":
+      "Для пробудження потрібен додаток",
+  "Android doesn't tell a sleeping app that the box woke up. The free \"{name}\" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android's Accessibility settings.":
+      "Android не повідомляє сплячому застосунку, що пристрій прокинувся. Безкоштовний додаток «{name}» це вміє: він відкриває {app}, коли пристрій прокидається чи вмикається. Установіть його, а потім увімкніть у налаштуваннях спеціальних можливостей Android.",
+  "Install the add-on":
+      "Установити додаток",
+  "Update the add-on":
+      "Оновити додаток",
+  "This needs the newest \"{name}\" add-on: it opens {app} when the box wakes up or starts.":
+      "Потрібна найновіша версія додатка «{name}»: він відкриває {app}, коли пристрій прокидається чи вмикається.",
+  "Turn on the add-on":
+      "Увімкнути додаток",
+  "Turn on \"{name}\" in Android's Accessibility settings. If Android says it is a restricted setting, allow restricted settings in its App info first. Remote buttons has both.":
+      "Увімкніть «{name}» у налаштуваннях спеціальних можливостей Android. Якщо Android каже, що це обмежене налаштування, спершу дозвольте обмежені налаштування в його «Про застосунок». У «Кнопки пульта» є обидва.",
+  "Open Remote buttons":
+      "Відкрити «Кнопки пульта»",
+  "Allow Display over other apps":
+      "Дозволити показ поверх інших додатків",
+  "To open by itself after a restart, Android needs {app} allowed to display over other apps: turn it on for {app} on the next screen. The free remote buttons add-on can open it instead.":
+      "Щоб відкриватися самому після перезапуску, Android має дозволити {app} показ поверх інших додатків: увімкніть це для {app} на наступному екрані. Безкоштовний додаток кнопок пульта може відкрити його замість цього.",
+  "Open the setting":
+      "Відкрити налаштування",
+  "One more step":
+      "Ще один крок",
+  "This box hides Android's Display over other apps page. The free \"{name}\" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.":
+      "Цей пристрій приховує сторінку Android «Показ поверх інших додатків». Безкоштовний додаток «{name}» відкриває {app} замість цього: Налаштування > Резервні копії та пристрої > Кнопки пульта.",
+  // Settings > Sync > Devices on this sync (2026-11-29).
+  "Devices on this sync":
+      "Пристрої цієї синхронізації",
+  "{used} of {max} places used. A device unused for 30 days frees its place on its own.":
+      "Зайнято місць: {used} з {max}. Пристрій, що не використовувався 30 днів, сам звільняє місце.",
+  "Remove one to make room for this device.":
+      "Видаліть один, щоб звільнити місце для цього пристрою.",
+  "A device without a name":
+      "Пристрій без назви",
+  "Its name shows once it has VesperTV 1.0.74 or newer.":
+      "Його назва з'явиться, коли на ньому буде VesperTV 1.0.74 або новіша.",
+  "Remove {name}":
+      "Видалити {name}",
+  "It stops syncing and its place is freed. What is on it stays there. To sync it again, link it with a new code.":
+      "Він припиняє синхронізацію, а його місце звільняється. Те, що на ньому, лишається. Щоб синхронізувати його знову, під'єднайте його новим кодом.",
+  "Another device removed this one from the sync. Link it again to sync.":
+      "Інший пристрій видалив цей із синхронізації. Під'єднайте його знову, щоб синхронізувати.",
+  "Last synced: {time}":
+      "Остання синхронізація: {time}",
+  // Settings > Appearance > Look > Main tabs (2026-11-29).
+  "Main tabs":
+      "Головні вкладки",
+  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile.":
+      "Де розташовані головні вкладки: колонка ліворуч або пігулка вгорі (Налаштування, Оновити вміст, Vesper AI і Вихід у її «Більше»). Пігулка може лишатися видимою або ховатися, поки ви переглядаєте: «Вгору» повертає її. Лише для цього профілю.",
+  "Left column":
+      "Колонка ліворуч",
+  "Top pill":
+      "Пігулка вгорі",
+  "Top pill, slides away":
+      "Пігулка вгорі, ховається",
+  // Group Management > Use your phone.
+  "Use your phone":
+      "Використати телефон",
+  "Sort the groups on your phone":
+      "Упорядкувати групи на телефоні",
+  "Choose on your phone":
+      "Вибрати на телефоні",
+  "Scan the code with your phone: the playlist editor opens on these groups (Live TV, Movies and TV Shows at the top). Hide, show and move them, then press Save groups there: they change here at once.":
+      "Відскануйте код телефоном: редактор плейлиста відкриється на цих групах (Live TV, Movies і TV Shows угорі). Приховуйте, показуйте й переміщуйте їх, а потім натисніть там Save groups: тут вони зміняться одразу.",
+  "When you are done, press Confirm here to save the playlist and download the groups you kept.":
+      "Коли закінчите, натисніть тут «Підтвердити», щоб зберегти плейлист і завантажити залишені групи.",
+  "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
+      "Та сама Wi-Fi чи мережа, що й у цього пристрою. Телефон лишається підключеним, доки ви не вийдете з Керування групами.",
+  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+  "Unlimited": "Без обмежень",
+  "Faster downloads":
+      "Швидше завантаження",
+  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
+      "Фільми та епізоди завантажуються через до 3 з'єднань одночасно, коли одне повільніше за відтворення: великі файли (ремукси 4K) завжди, інші — коли завантаження відстає, і лише якщо джерело дозволяє більше одного з'єднання. Так повільний сервер не заморожує зображення.",
+  // Data pool overlay (Settings > Advanced).
+  "Data pool overlay":
+      "Накладка даних потоку",
+  "Download speed and stream numbers in a corner":
+      "Швидкість завантаження та дані потоку в куті",
+  "Keeps the lines you tick below in a corner of the player while a channel, movie or episode plays: how fast your provider really sends the stream, how much the stream needs, the data used and the buffer. When the download speed stays under what the stream needs, it turns amber: the provider or the connection is too slow for that stream, and it will stop to buffer.":
+      "Тримає позначені нижче рядки в куті плеєра, поки грає канал, фільм або серія: як швидко постачальник насправді надсилає потік, скільки потрібно потоку, використані дані та буфер. Коли швидкість завантаження лишається нижчою, ніж потрібно потоку, вона стає бурштиновою: постачальник або з'єднання надто повільні для цього потоку, і він зупинятиметься для буферизації.",
+  "Overlay corner":
+      "Кут накладки",
+  "Top left":
+      "Угорі ліворуч",
+  "Top right":
+      "Угорі праворуч",
+  "Bottom left":
+      "Унизу ліворуч",
+  "Bottom right":
+      "Унизу праворуч",
+  "Overlay transparency":
+      "Прозорість накладки",
+  "How much of the picture shows through the background of the overlay. 100 %: only the text, with a shadow.":
+      "Скільки зображення видно крізь тло накладки. 100 %: лише текст із тінню.",
+  "Download speed":
+      "Швидкість завантаження",
+  "How fast the provider sends it (last 5 s)":
+      "Як швидко його надсилає постачальник (останні 5 с)",
+  "Stream needs":
+      "Потоку потрібно",
+  "The bitrate the stream plays at":
+      "Бітрейт, з яким відтворюється потік",
+  "Data used":
+      "Використано даних",
+  "Downloaded since the stream started":
+      "Завантажено від початку потоку",
+  "Seconds of video ready ahead":
+      "Секунди відео, готові наперед",
+  "Resolution, frame rate and codec":
+      "Роздільність, частота кадрів і кодек",
+  "Codec and channels":
+      "Кодек і канали",
+  "Frames the device could not show in time":
+      "Кадри, які пристрій не встиг показати",
+  "Reconnects":
+      "Перепідключення",
+  "Dropped connections the player opened again":
+      "Обірвані з'єднання, які плеєр відкрив знову",
+  "A line of the Data pool overlay.":
+      "Рядок накладки даних потоку.",
+  "{count} connections":
+      "{count} з'єднання",
+  "buffer full":
+      "буфер повний",
+  "(file average)":
+      "(середнє файлу)",
+  "(declared)":
+      "(заявлено)",
+  // Data pool overlay: the player's button + size.
+  "Hide overlay":
+      "Сховати накладку",
+  "Show overlay":
+      "Показати накладку",
+  "While it is on, the player has a Hide overlay / Show overlay button.":
+      "Поки її ввімкнено, у плеєрі є кнопка Сховати / Показати накладку.",
+  "Overlay size":
+      "Розмір накладки",
+  "How big the overlay's text is: 100 % is the usual size.":
+      "Розмір тексту накладки: 100 % — звичайний розмір.",
+  "Show / hide the Data pool overlay":
+      "Показати / сховати накладку даних потоку",
+  // Media Hub > Movies > What's New (digital releases).
+  "Movies out on digital in the last 30 days":
+      "Фільми, що вийшли в цифрі за останні 30 днів",
+  // What's New spotlight (Media Hub / Home).
+  "TV Show":
+      "Серіал",
+  "New series":
+      "Новий серіал",
+  "New season {n}":
+      "Новий сезон {n}",
+  "More info":
+      "Докладніше",
+  "What's New on Home":
+      "«Що нового» на Головній",
+  "A slideshow of new movies and shows":
+      "Слайд-шоу нових фільмів і серіалів",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
+      "Слайд-шоу «Що нового» з Media Hub угорі Головної: фільми, що щойно вийшли в цифрі (оренда, купівля чи стримінг), і серіали з новим сезоном, найпопулярніші спершу. Відтворити або Докладніше на кожному; вони грають із ваших доповнень потоків у Media Hub.",
+  // Select… > Hide + the History group switch.
+  "History group":
+      "Група «Історія»",
+  "The TV tab's History row (the channels you watched last). Each profile has its own.":
+      "Рядок «Історія» на вкладці TV (канали, які ви дивилися останніми). У кожного профілю свій.",
+  "Hide History group":
+      "Приховати групу «Історія»",
+  "Hide these channels":
+      "Приховати ці канали",
+  "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
+      "Приховано: {count} — знайдіть їх знову в Налаштування > Менеджер плейлистів > Приховані канали",
 };

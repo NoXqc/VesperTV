@@ -76,3 +76,28 @@ Shows groups have no rename (editor group names are live only).
 (page logic; run `node --test test/editor_group_move.test.mjs`), `test/sync_playlist_match_test.dart`
 (id remap of `pmoves` / `copies` / `porder`). Not box-tested; the editor page
 needs a phone/PC browser pointed at the TV.
+
+## Sort the groups on your phone (Claude, 2026-11-29, `claude/phone-groups`)
+Owner: "a QR code when a playlist is being added / inside the group management for a user to either get on the
+playlist editor or *sort with your phone* before even saving the playlist after a newly added one".
+- **Group Management** (TV boxes + computers, `_phoneOffered`): app bar **Use your phone** (left of Done) and a
+  second button under Confirm on the Confirm tab. `_openPhone` makes ONE `PlaylistEditorServer` per page
+  (`PlaylistEditorScreen.newServer`, same guide hooks as the editor screen), started on the first press and stopped in
+  `dispose`: the phone keeps working after the dialog closes and its saves show in the lists (the page watches
+  PlaylistManager). `widgets/phone_groups_dialog.dart` (`PhoneGroupsDialog`): QR = `server.qrUrlFor(playlistId:,
+  tab: 'groups', kind:)` (kind = the tab it opened from), PC address + code, last change, Close (focused).
+- **Add Playlist** (new Xtream playlist, Download content question): **Choose on your phone** = Choose Groups First
+  with `GroupManagementScreen(openPhone: true)` (the dialog opens on the first frame). `deferLoading` ->
+  `server.loadShownGroups = false`: a Movies / TV Shows category shown from the phone waits for the download after
+  Confirm, like a tick on the TV.
+- **Editor page** (`assets/editor/editor.html`): the hash takes `#<code>&pl=<id>&tab=groups&kind=vod` (`deepLink`,
+  applied once after the login: that playlist, `showTab('groups')`). Groups tab: **Live TV / Movies / TV Shows** chips
+  (`gKind`); Movies / TV Shows = hide + order only (no rename box, Merge, Channel order, Channels…, provider table);
+  switching asks before losing unsaved changes (`groupState` vs `groupSnap`); a playlist switch reloads the open Groups
+  tab.
+- **Server**: `GET/POST /api/groups?pl=&kind=vod|series` (`_categoriesJson`: same shape as live, names only, `n` when
+  loaded) -> `PlaylistSession.setGroupLayout(type, order:, hidden:, loadNewlyShown:)`: the type's order saved as
+  `groupOrder[type]`, its titles' hidden flags replaced, other titles kept (one shared hidden set: a live group and a
+  category with the same title move together, as on the TV); restricted (kids) viewers can't change hidden.
+- Tests: playlist_editor_groups_test (+3: Movies listed / ordered / hidden, live save keeps hidden categories, QR
+  link), group_management_phone_test (3). Not box-tested.

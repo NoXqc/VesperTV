@@ -210,6 +210,20 @@ class TuliproxMember {
 
   /// Seconds until the server tries a failing source again.
   final int? retryAfterSecs;
+
+  /// This source with its input's name ([Tuliprox.groupFor] fills it in
+  /// from the admin routes for a player-route list).
+  TuliproxMember withInput(String name) => TuliproxMember(
+      vid: vid,
+      title: title,
+      input: name,
+      hasArchive: hasArchive,
+      quality: quality,
+      failing: failing,
+      degraded: degraded,
+      qos24h: qos24h,
+      qos7d: qos7d,
+      retryAfterSecs: retryAfterSecs);
 }
 
 /// A source's Sources label: quality, how reliable it has been, or why it
@@ -276,6 +290,13 @@ class TuliproxGroup {
   /// goes through them too (only this viewer's stream). Null = the admin
   /// routes.
   final TuliproxLogin? player;
+
+  TuliproxGroup withMembers(List<TuliproxMember> list) => TuliproxGroup(
+      uid: uid,
+      name: name,
+      members: list,
+      currentVid: currentVid,
+      player: player);
 
   static TuliproxGroup fromJson(int uid, Map<String, dynamic> j,
       {TuliproxLogin? player}) {
@@ -972,6 +993,7 @@ class Tuliprox {
     if (old?.base != value?.base || old?.username != value?.username) {
       _players.clear();
       _playerRefused.clear();
+      _namesRefused.clear();
       _caps.clear();
       _ownUid.clear();
       _playStart.clear();
@@ -1419,7 +1441,11 @@ class Tuliprox {
     try {
       return await () async {
         final player = await _playerGroup(ref, channel);
-        if (player.usable) return player.group;
+        if (player.usable) {
+          final g = player.group;
+          if (g == null || l0 == null || l0.base != ref.base) return g;
+          return _withInputNames(g, l0);
+        }
         // The admin routes: only with Settings > Tuliprox on this server.
         if (l0 == null || l0.base != ref.base) return null;
         final l = await _fresh(l0);
@@ -1449,6 +1475,48 @@ class Tuliprox {
       debugPrint('Tuliprox: sources of $ref failed ($e)');
     }
     return null;
+  }
+
+  /// Logins (base + user) that may not read the admin routes: the input
+  /// names aren't asked again while the app runs.
+  final _namesRefused = <String>{};
+
+  /// The player routes never name the server's inputs (Tuliprox redacts
+  /// them), so their rows said "Source 2". With an admin sign-in in
+  /// Settings > Tuliprox, the admin route for the same stream does: each
+  /// source says its input = its provider (uzumaki, 2026-11-29: "add the
+  /// input name for the sources so we can know which provider it is").
+  /// Matched by member id; anything wrong = the player list as it was.
+  Future<TuliproxGroup> _withInputNames(
+      TuliproxGroup g, TuliproxLogin l0) async {
+    final key = '${l0.base} ${l0.username}';
+    if (_namesRefused.contains(key) || g.members.every((m) => m.input != '')) {
+      return g;
+    }
+    try {
+      // Short: the Sources list never waits long for its names.
+      final admin = await api
+          .members(await _fresh(l0), g.uid)
+          .timeout(const Duration(milliseconds: 1500));
+      final names = {
+        for (final m in admin?.members ?? const <TuliproxMember>[])
+          if (m.input.isNotEmpty) m.vid: m.input,
+      };
+      if (names.isEmpty) return g;
+      return g.withMembers([
+        for (final m in g.members)
+          if (m.input.isEmpty && names[m.vid] != null)
+            m.withInput(names[m.vid]!)
+          else
+            m,
+      ]);
+    } on TuliproxForbiddenException {
+      _namesRefused.add(key);
+      debugPrint('Tuliprox: input names need an admin sign-in');
+    } catch (e) {
+      debugPrint('Tuliprox: input names unavailable ($e)');
+    }
+    return g;
   }
 
   /// The Sources row URL for [member] of the group playing [own]: the

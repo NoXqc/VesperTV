@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -176,6 +178,38 @@ void main() {
     expect(service.debugRetryUrls, isEmpty);
     expect(service.lastUpdated, updated,
         reason: 'a retry leaves the next full update due');
+    service.dispose();
+  });
+
+  // Send logs (onn 4K Pro, SHIELD): "app result=partial guide=failed took=0s"
+  // every hour. With the app hidden (Back), its own refresh timer and the
+  // hourly job wake together; the job gave up on the refresh already running.
+  test('refreshOnce waits for the refresh already running', () async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService();
+    await storage.init();
+    final sources = [(url: 'http://g/main.xml', knownChannelIds: <String>{})];
+    final service = EpgService(storage, database: epgDb)
+      ..startAutoRefresh(24 * 60, () => sources)
+      ..stopAutoRefresh();
+    final release = Completer<void>();
+    var downloads = 0;
+    await http.runWithClient(() async {
+      final timer = service.refreshAll(); // the app's own timer
+      expect(service.isLoading, isTrue);
+      final job = service.refreshOnce(sources); // the hourly job, meanwhile
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      release.complete();
+      expect(await job, isTrue, reason: 'it was updated');
+      await timer;
+    },
+        () => MockClient((request) async {
+              downloads++;
+              await release.future;
+              return http.Response(feed({'a': 'News'}), 200);
+            }));
+    expect(downloads, 1, reason: 'one download, not a second one after it');
+    expect(service.lastUpdated, isNotNull);
     service.dispose();
   });
 }

@@ -11,6 +11,25 @@ Read before changing guide/Multiview/profiles/palettes/backup-server logic.
   retain Show All / Hide All. Search fields use TvTextFieldGate; submit focuses Show results or
   Clear search for no matches. Number-key tab shortcuts are inactive while search has focus, so
   numeric group prefixes can be entered. Existing deferred initial-download behavior is preserved.
+- **Search: one result per movie / show + "Choose a source" (2026-11-28, `claude/search-sources`,
+  Discord request):** a provider's copies of one title ("4K: X (2026)", "4KDV: X (2026)", "X (2026)")
+  are one result in Search's Movies / TV Shows rows (`SearchScreen._buildTitleRow` / `_buildSeriesRow`).
+  `services/search_title_groups.dart`: `groupSearchTitles` groups by `searchTitleKey` (`searchTitleParts`
+  = `cleanDisplayTitle` + a " - 2026" year, folded by `TitleSearch.key`: case / accents / punctuation)
+  and year ("(2026)" / "[2026]" / " - 2026", else the catalog's release year); different years stay
+  apart, and so does a copy without a year when the others have different years. Language-tagged
+  copies ("EN - X", "FR - X") group too (the row shows the full name). `titleQualityOf` = the tag:
+  4K DV > 4K HDR > 4K > HDR > FHD > HD > SD > none (DV / DoVi / Dolby Vision, 4K / UHD / 2160p,
+  HDR / HDR10(+), FHD / 1080p / Full HD, HD / 720p, SD / 480p / 576p; HD / SD / DV in capitals only).
+  `cleanDisplayTitle` also drops "HD:", "SD:", "1080p:", "H265:", "DOLBY VISION:" prefixes and a
+  trailing "Dolby Vision" now (title pages show the same clean title). Card with 2+ copies: clean title
+  + year, "N sources", best tag; OK / tap = `showSearchSourceMenu` (`widgets/search_source_menu.dart`,
+  `showGlassMenu` + `TvDialogOption`, first row focused): gold tag, playlist name (only when the
+  copies span playlists, else "IPTV"), the provider's full name; the copy in `PlaybackService
+  .recentlyPlayed` (episodes by `seriesId`) first, then best picture. One copy = the card and OK as
+  before. Grouping runs only on the shown results (DB search max 200 per row), cached per result
+  list (`_grouped`); Live TV and Media Hub results are never grouped. Tests: search_title_groups_test,
+  search_source_menu_test.
 - **Timeline guide** (Settings > Theme > Live TV guide = `guideViewMode` 'live'|'timeline'):
   `_TimelineGuide*` in tv_home_screen.dart. Left/Right step 30-minute slots (`moveHorizontal`),
   Up/Down keep the time column (live "now" for a currently-airing block), entering from groups and
@@ -55,6 +74,23 @@ Read before changing guide/Multiview/profiles/palettes/backup-server logic.
   Select = move audio (volume only), hold Select = Full screen / Reload / Change channel / Remove.
   Keeps the screen awake. Channel picker: group list + search + the current programme under each
   channel; Right from a group lands on the first channel (not the search field — Fire OS keyboard).
+  **Presets (2026-11-28, owner: "save preset for multiview on all platform - up to 5 presets"):**
+  header **Presets** (Android `MultiviewScreen`, computers / iPhone / Apple TV `DesktopMultiviewScreen`,
+  same menu: `widgets/multiview_presets_menu.dart` `showMultiviewPresets`). A preset
+  (`services/multiview_presets.dart`, `MultiviewPreset`) = channel ids + names (live only), equal screens
+  (closed up) or 1 + 3 (the four places, null = empty), the screen with the sound. OK opens one: channels
+  already playing keep their player (moved, no reconnect), the others close before the new ones open one at
+  a time; ids missing = found by name, else left out ("N of this preset's channels weren't found"). Hold
+  (`HoldToActivate`: remote repeats, mouse hold, touch long-press) = Rename… / Replace with these screens /
+  Delete. 5 max: Save asks which one to replace. Opening Multiview empty (no channel, no handover) with
+  presets shows the menu first. Stored per viewer in `vesper_multiview_presets` (JSON object
+  `{"presets": [...]}`), live-sync key, ids remapped by sync (`_SyncPlaylistRemap._json`). Portrait phone:
+  first 2 channels, equal screens. Log `MultiviewPresets:`. test/multiview_presets_test.dart.
+  **Full-screen bar (2026-11-29):** a screen in full screen, Down = its bar (Pause / Play, skip by the Skip step,
+  Audio track, Subtitles, Stream sources, Reload, Exit full screen; `widgets/multiview_bar_button.dart`). Android
+  `MultiviewScreen` also arms Live pause & rewind on a live screen (`LiveTimeshift.arm(tile: true)`); computers /
+  iPhone / Apple TV (`DesktopMultiviewScreen`) skip files only (mpv has no live copy). Computers / iPhone get full
+  screen from the screen's hover bar (button next to Reload): mouse move / tap = the bar, double-click / Esc = back.
 - **Settings > General** (`general_settings_screen.dart`): Android-only "Resume last channel at
   startup" (default on, `vesper_resume_last_channel_at_startup`) and "Show the Multiview tip"; on
   every platform a **History** section: "Clear search & channel history" (recent searches + live
@@ -382,3 +418,36 @@ movies = `getHeroVodDescription` (get_vod_info, backdrop saved to the catalog DB
 `getHeroSeriesDescription` (most panels already send it in get_series). M3U movies: poster style only.
 The Expand catalog grid follows it too (`GroupCatalogScreen._wide`, sizes `PosterCard.wideStyle*`).
 Not yet wide: Media Hub rows (fixed stride math + its own focused wide card), Search.
+
+## Data pool overlay (2026-11-29, Claude, `claude/stats-overlay`)
+Owner, after davidbenWered's provider sent a 6 Mbit/s episode at 4.5 (LOG-8JJQCQ): "a download speed and data
+overlay so users can see how much they are actually downloading. Also the stream data request and what the provider
+is giving ... tick some parts of the data pool to keep as an overlay ... 4 corners and ... transparency ... similar to
+a RTSS overlay". Settings > Advanced > **Data pool overlay** (folding section): on/off, Overlay corner (4), Overlay
+transparency (0 / 25 / 50 / 75 / 100 % of the black background; 100 = text with a shadow), one toggle per line
+(`utils/data_overlay_options.dart`: download, need, data, buffer ticked by default; video, audio, dropped, reconnects
+(Android only)). Device keys `vesper_data_overlay*`: transfers / backups keep them, sync never (each box its own).
+- `services/stream_meter.dart` (`StreamMeter`, pure Dart, tested): Download speed = bytes over the last 5 s; Data used
+  = Android's network byte counter since the player opened / mpv's `cache-speed` added up (gaps > 3 s not counted);
+  Stream needs = the file's average (movie / episode with size + duration), else **measured** = bits per second of
+  stream that arrived (played while playing + what the buffer gained, last minute, 10 s minimum, buffer drops left
+  out: works for live MPEG-TS, which declares nothing), else the declared bitrate (HLS BANDWIDTH). mpv: `video-bitrate`
+  + `audio-bitrate` (its own packet measure) when there is no file average.
+- `StreamReading.slow` (Download speed in amber): the 30 s average under 90 % of Stream needs after 20 s of samples,
+  never while a movie / episode rests on a full buffer (StatsBridge `loading` false / mpv `demuxer-cache-idle`; not live: HLS waits between segments), which also
+  appends "buffer full". Read-ahead connections show as "· N connections".
+- `widgets/data_pool_overlay.dart`: `DataPoolOverlayPanel` (Table of label / value, tabular figures, 12 px on phones,
+  14 elsewhere), `AndroidDataPoolOverlay` (StatsBridge `getStats` once a second; new keys `loading`, `bitrate`,
+  `codecs`, `audioMime`, `audioCodecs`, `audioChannels`, `audioBitrate`), `DesktopDataPoolOverlay` (only the mpv
+  properties the ticked lines need). `DataPoolOverlay.positioned` = an AnimatedPositioned the players place under
+  their bars: Android `PlayerScreen._dataOverlayTop/_dataOverlayBottom` (under the touch top bar, under the clock in a
+  top-right corner, above the measured bar / options row `_optionsRowKey`), `DesktopPlayerScreen._dataOverlay` (same
+  lift as the Data pool card). Not in PiP, Multiview or the guide preview.
+Same day, owner: "only have it shown when it's On in the settings. Also add a size % alongside the transparency":
+**Overlay size** (75 / 100 / 125 / 150 / 200 %, `vesper_data_overlay_size`, scales text + padding) and a player
+**Hide overlay / Show overlay** button shown only while the Settings switch is on (`vesper_data_overlay_shown`, device,
+default shown, never synced; `AppPreferences.dataOverlayVisible` = switch && shown && a line ticked): Android options row
+tile `data_overlay` (so `opt:data_overlay` for Remote buttons), the phone pill's More (`PlayerControls.onToggleDataOverlay`),
+computers' bar button + **O** key, Apple TV options tile, iPhone pill More. The button never changes the Settings switch, so
+it doesn't disappear when used.
+Tests: test/stream_meter_test.dart (24), player_touch_layout_test (+1). Not box-tested.

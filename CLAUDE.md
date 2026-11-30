@@ -573,6 +573,227 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   server Recordings row, instant startup resume (Apple TV only). Generous Send-log lines everywhere (owner). Test build
   **1050** (pushed branch, tvos-build run 46148429304); list + log prefixes: dev-notes/apple-tv.md "Second pass".
   Next build > 1050.
+- **Claude, 2026-11-30 - top pill: Down stuck after a tab change (`claude/pill-whatsnew-down`, worktree
+  `VesperTV-claude-pillwhatsnew`, from main 1ce7495e):** Evilmaggot (Discord, Fire Stick + 4K Max, 1.0.74): Main tabs = top
+  pill + Tabs > What's New on, going between Live TV / Movies / TV Shows "eventually gets stuck", Down no longer enters the
+  section. Up from the content sets `_pillReturnDepth` 2; a new tab = fresh `_col2Scope`, so Down focused the empty scope
+  and the recovery put focus back on the pill. `_moveColumnFocus`: depth 2 on a browse tab with nothing to restore =
+  `_enterBrowseColumn`. Also true with What's New off (the test fails there too without the fix). Row in
+  dev-notes/bugs-and-fixes.md; test/top_pill_whats_new_test.dart (3). Analyze 16, 2922 tests. Released as **test build
+  1.0.75-dev.1091** (owner: "Test build since it's a pretty urgent one"). Not box-tested. Next build > 1091.
+- **Claude, 2026-11-29 - release 1.0.74 (beta), +1090 (latest): the second Sunday weekly stable** (owner: "/cutr" right
+  after "Commit all uncommitted work"). Android + Windows (zip from the same commit) + Linux (Flatpak + tarball) + Mac
+  (`VesperTV-macos.dmg`, the first weekly with the Mac app's own Check for Updates) via CI `release_tag`. Since 1.0.73:
+  live pause & rewind + Skip buttons, Data pool overlay, faster downloads for any slow file, Media Hub What's New +
+  spotlight (Home option), fast trailers + card trailers, Search again / Torrents only, sources + Trakt / Simkl per
+  profile, top pill, group colours + live styles (+ scenes, own styles), group rename, Select… Hide, History group
+  switch, Multiview presets / sources / full-screen bar (all platforms), player Episodes + arrow holds, subtitle style,
+  DTS in software, MKV second-SeekHead seeks, Tuliprox Player API (+ extras, DVR, input names), Dispatcharr Redirect,
+  Silo #21, faster Update Content + closed updates after a reboot, sort groups on your phone, profile lock + tabs per
+  profile + kids safeguards, Sync devices, From another device, Open by itself, remote buttons add-on, Settings folds,
+  Mac weekly, desktop catch-up .ts, pt-PT (PR #19), Android 7.0 roots, #23 Streamer crash, live-pause crash, Sports
+  Trak ANR / hidden groups / off switch. Analyze 16, 2919 tests (native 310 on the merged main). Notes:
+  dev-notes/releases/1.0.74.md. For the owner, not public: the 8 branches merged on the release day (overlay button +
+  size, What's New Home v3, Select Hide, phone groups, read-ahead-all, desktop Multiview bar, input names, Transfer
+  keypad) ran only in box / Downloader APKs 1081-1089, never in a published test build. `main` moves to 1.0.75 after
+  the cut. Next build > 1090.
+- **Claude, 2026-11-29 - Tuliprox sources name their provider (`claude/tuliprox-input-names`, worktree
+  `VesperTV-claude-tpxnames`, from main 9ec0ac96):** uzumaki (via the owner's photo of Stream sources: "Tuliprox · Quelle 1
+  · 90 % zuverlässig"): "add the input name for the sources so we can know which provider it is". The Player API redacts
+  input names by design; with an admin login in Settings > Tuliprox, `Tuliprox._withInputNames` fills them from the admin
+  failover-members route (same uid, by member_vid, 1.5 s cap, 403 remembered). An `input_name` on the player routes'
+  members would show for everyone with no app change. remote.html Tuliprox Sources row + guide.json;
+  dev-notes/tuliprox-player-api.md item 2. test/tuliprox_player_routes_test.dart (+2). Not box-tested.
+- **Claude, 2026-11-29 - Multiview full-screen bar on computers / iPhone / Apple TV (`claude/desktop-mv-bar`, worktree
+  `VesperTV-claude-desktopmvbar`, from main 9ec0ac96):** owner: "Yes add it" (the Android bar, `claude/mv-sources`).
+  `DesktopMultiviewScreen`: Apple TV's full screen (remote layout) gets Android's bar: Down opens it (`_onFullscreenKey`
+  from the screen's listen-only `_onKey`), Up / Back close it (`_onBarKey`, PopScope), 6 s idle hides it; Pause / Play,
+  Audio track (`DesktopAudio.tracksOf` / `label`), Subtitles (`DesktopSubtitles.embedded`, Off = `SubtitleTrack.no()`),
+  Stream sources (live), Reload, Exit full screen; skip back / ahead only for files (`_canSkip`: not live, a duration;
+  Live pause & rewind is the Android player's copy, mpv has none). Computers / iPhone (click layout) had no per-screen full
+  screen: the hover bar gets a **Full screen** button (`_tvEnterFullscreen`), the screen then fills the window
+  (`_buildFullTile`, takes the screen's focus stop; the other screens keep playing muted), the mouse moving / a tap shows
+  the bar (no focus), a mouse resting on it keeps it, double-click / Esc / Back leave; keyboard Down / Space / Left /
+  Right. The full screen and Apple TV tiles draw subtitles in the viewer's Subtitle style. `_BarButton` moved to
+  `widgets/multiview_bar_button.dart` (`MultiviewBarButton`, + mouse hover), used by both screens. No new strings.
+  remote.html + guide.json. No widget test (a playing screen needs libmpv). Not tested on a computer / Apple TV.
+- **Claude, 2026-11-29 - Sort the groups on your phone (`claude/phone-groups`, worktree `VesperTV-claude-phonegroups`, from
+  main 9ec0ac96):** owner: "a QR code when a playlist is being added / inside the group management ... sort with your
+  phone before even saving the playlist". Group Management > **Use your phone** (TV boxes / computers; app bar + under
+  Confirm): a QR opening the playlist editor on that playlist's Groups page; one editor server per Group Management page,
+  kept until it closes (phone saves show at once). Add Playlist's Download content question: **Choose on your phone**
+  (Choose Groups First + the QR; categories shown from the phone wait for Confirm's download). Editor page Groups tab:
+  **Live TV / Movies / TV Shows** (Movies / TV Shows: hide + order; `GET/POST /api/groups?kind=`,
+  `PlaylistSession.setGroupLayout`), deep link `#code&pl=&tab=groups&kind=`. 6 strings x 8 languages; remote.html +
+  guide.json. Details: dev-notes/editor-group-move-copy.md (last section). Tests: playlist_editor_groups_test (+3),
+  group_management_phone_test (3). Not box-tested.
+- **Claude, 2026-11-29 - Faster downloads for any file that falls behind (`claude/read-ahead-all`, worktree
+  `VesperTV-claude-readaheadall`, from main 9ec0ac96):** Reddit (davidbenWered, LOG-88RB32): a 6.3 Mbit/s episode came in
+  at 3.2-5.4 and froze twice; owner: "extend that feature to all files ... only works if your IPTV provider gives you more
+  than 1 connection". The read-ahead (several connections + 64 MB memory ring, +956) arms for files under 40 Mbit/s too,
+  once the download falls behind (`VodStallTracker.downloadBehind`), and only when the source allows 2+ connections
+  (`PlaybackService._readAheadConnections`: Media Hub = 3, the playlist's Xtream `max_connections`, "0" = unlimited = 3 (owner: "0 can be counted as unlimited";
+  `XtreamApiService` / `PlaylistProfile.unlimitedConnections`, Playlists shows Max connections: Unlimited), M3U / unknown = off);
+  big files keep arming at the start, now capped by the account's limit too (`setReadAhead` `maxConnections` ->
+  `ReadAhead.setMaxConnections`, 1-3). `VodStallLog.readAheadPlan`. Settings row renamed **Faster downloads** + new help
+  (8 languages). Logs `VodBuffer: read-ahead on (download slower than the file), up to N connections` / `... not used: the
+  subscription allows 1 connection`. Tests: vod_stall_log_test (+4), xtream_unlimited_connections_test (2), ReadAheadTest (+1, 11). dev-notes/read-ahead.md.
+  Not box-tested.
+- **Claude, 2026-11-29 - Data pool overlay (`claude/stats-overlay`, worktree `VesperTV-claude-statsoverlay`, from main
+  9ec0ac96):** owner after LOG-8JJQCQ (provider slower than the file): "download speed and data overlay ... the stream
+  data request and what the provider is giving ... tick some parts of the data pool to keep as an overlay ... 4 corners
+  ... transparency ... similar to a RTSS overlay". Settings > Advanced > **Data pool overlay**: on/off, corner,
+  transparency, a toggle per line (Download speed, Stream needs, Data used, Buffered ticked; Video, Audio, Dropped frames,
+  Reconnects). Download speed turns amber when the provider stays under what the stream needs (`StreamReading.slow`).
+  Both players (Android StatsBridge + new keys `loading` / `bitrate` / `codecs` / audio format; mpv `cache-speed` etc.).
+  Device-only keys, never synced. Then (owner): **Overlay size** (75-200 %) and a player **Hide overlay / Show overlay**
+  button only while the Settings switch is on (options row tile `data_overlay`, phone / iPhone pill More, computers' bar +
+  O key, Apple TV tile; it never flips the setting). Details: dev-notes/features.md "Data pool overlay". 33 strings x 8
+  languages (l10n not dart-formatted); remote.html + guide.json. test/stream_meter_test.dart (24),
+  player_touch_layout_test (+1). Not box-tested.
+- **Claude, 2026-11-29 - Media Hub What's New: digital releases + Netflix-style spotlight (`claude/hub-whats-new`, worktree
+  `VesperTV-claude-hubnew`, from main 9ec0ac96):** owner: "a what's new to media hub but we'd need to target the digital
+  releases not what's in theater", "can't this be used instead of having a user adding a TMDB API key?", then a photo of
+  Netflix's home: "it's a slide show. Build it for tv show also and add an option to show it on home". Lists = Trakt's
+  public calendars with only the app's own Trakt client id (no viewer key): films `calendars/all/streaming` (this / last
+  year's), shows `calendars/all/shows/premieres` (new seasons + series), last 30 days, most votes first, IMDb ids, metahub
+  posters / backdrops / logos (`services/hub_digital_releases.dart`). Rows: a virtual list-only source first in
+  `ArchiveService.enabledSources` (not on kids profiles / App Store / without a stream add-on / with Show Cinemeta catalog
+  off). **Spotlight** `widgets/hub_spotlight.dart` at the top of Media Hub Movies / TV Shows (in the hero's place while the
+  remote is above the rows) and, with Settings > Appearance > Home > **What's New on Home** (per viewer, off), across the top of
+  Home (opens on it; full width, 58 % high, the backdrop blank behind it, gone while the mini player plays; slides = the
+  Trakt list: 1087 tried the playlists' New rows, which hold 1990s films a provider added lately, reverted in 1088). 8 strings x 8 languages; remote.html + guide.json; dev-notes/hub-collections.md (last section).
+  Tests: hub_digital_releases_test (7), hub_spotlight_test (5), home_whats_new_test (2). Not box-tested.
+- **Claude, 2026-11-29 - Hide from Select… + History group switch (`claude/select-hide-history`, worktree
+  `VesperTV-claude-selecthide`, from main 9ec0ac96):** owner: "Add a toggle to hide the history group. When hold Ok-
+  select... On channels. Add an option to hide them. Instead of promoting : hold ok: add them. Maybe Hold ok: see options".
+  Hold OK > Select… > hold OK menu gains **Hide these channels** (`_hideSelection`; `PlaylistManager.setChannelsHidden` /
+  `PlaylistSession.setChannelsHidden`: one save per playlist, hidden channels are in `liveViewSignature` already; the remote
+  stays on a channel left); the Select bar says "Hold OK: see options" (was "add them"). Settings > Appearance > Live TV >
+  **History group** (per viewer `_vk`, `vesper_hide_history_group`, reloaded on a profile switch; Playlists-row
+  `rowsAbove` and Select more groups follow it); Vesper AI `settings` key `hide_history_group`. 7 strings x 8 languages
+  (l10n not dart-formatted). remote.html + guide.json. test/select_hide_history_test.dart (3). Not box-tested.
+- **Claude, 2026-11-29 - Settings sections fold (`claude/settings-folds`, worktree `VesperTV-claude-settingsfolds`, from main
+  17835303):** owner: "a sub group has a drop down ... In appearance if I want to tweak my live tv I need to scroll through all
+  the tabs toggles". `settingsSectionWidgets` (TV pane + phone category page): a category with 2+ titled sections shows
+  each as a `SettingsFoldHeader` (title, the rows' names while folded, count; OK / tap opens, folds the open one; OK again
+  folds), one open per category (`_openSections`, kept while the app runs). Untitled sections and Start here always show;
+  Right from the rail lands on the first row on screen (a folded header gets `firstNode`). Search unchanged. Old tests turn
+  folding off (`debugFoldSettingsSections = false` in test/flutter_test_config.dart); test/settings_folds_test.dart (3) turns
+  it on. No new strings. remote.html + guide.json. Not box-tested.
+- **Claude, 2026-11-29 - Devices on this sync (`claude/sync-devices`, worktree `VesperTV-claude-syncdevices`, from
+  main 17835303):** Reddit (Individual-Room27): "How can I see which devices are limited ... avoid waiting 30 days";
+  owner: "Add it". Settings > Backup & devices > Sync > **Devices on this sync**: name, icon, last synced, Remove (frees
+  the place; that device gets `device-removed` and stops). Names travel sealed with the sync key (`X-Sync-Label`), the
+  relay keeps them beside the slot without reading them; a device refused for the limit lists them too and joins after a
+  Remove. Relay: `GET /api/sync/<id>/devices`, `DELETE /api/sync/<id>/devices/<slot>`, meta `lbl` + `gone`. Details:
+  dev-notes/cloud-sync.md "Devices on this sync". 9 strings x 8 languages; remote.html + guide.json. Tests:
+  test_sync.py (+4), test/sync_devices_test.dart (5), sync_screen_test.
+- **Claude, 2026-11-29 - Multiview: Stream sources per screen (`claude/mv-sources`, worktree `VesperTV-claude-mvsources`,
+  from main 17835303):** AMD (Discord photo of the player's Stream sources): "a menu like this but in multiview ... select a
+  lower quality stream to allow for more multiview streams". A screen's OK menu > **Stream sources** (live) on Android
+  `MultiviewScreen._openSources` and `DesktopMultiviewScreen._openSources`: `liveSourceRows` + `showLiveSourceDrawer` +
+  `playPickedLiveSource` (Tuliprox / Dispatcharr paths as in the player; Dispatcharr's in-channel switch = that screen
+  reloads after `reconnectDelay`). The pick keeps the channel (copyWith url / headers); Android adds it to `_lighterTried` so
+  the automatic 720p copy never overrides it. No new strings. remote.html + guide.json. No widget test (tiles need a real
+  player). Not box-tested. Same branch (owner, Fire Stick 1073): Back in the drawer closed Multiview (the release of Back) -> `HeldKeySwallow.restOfPress` in live_source_drawer.dart; and **full screen: Down = the screen's bar** (OK there opens the screen's menu): Pause/Play, skip back/ahead by `SkipStep` (recordings / movies seek; a live screen arms Live pause & rewind when it goes full screen: `LiveTimeshift.arm(c, tile: true)` -> native `setTimeshift(..., tile)` lets a texture player keep the copy, one screen at a time, `LiveTimeshift.switchOff` on leaving full screen = back to live; LIVE button + behind label), Audio track / Subtitles when the stream has them (`SubtitleOverlay` on the full tile), Stream sources (live), Reload, Exit full screen; Up / Back close it, 6 s idle hides it, Play/Pause key works in full screen (`_showBar`, `_buildFullscreenBar`, `_BarButton`). test/multiview_fullscreen_bar_test.dart, live_source_drawer_back_release_test.dart. Computers / Apple TV / iPhone: `claude/desktop-mv-bar` (entry above).
+- **Claude, 2026-11-29 - Main tabs: Top pill (`claude/top-pill`, worktree `VesperTV-claude-toppill`, from main 17835303):**
+  owner: "an optional Main tab style where our left tab becomes a top pill style (similar to our bottom one on phone)";
+  "Have both as option" (stays / slides away); "Exit and vesper AI inside more". Settings > Appearance > Look > **Main tabs**
+  (`vesper_main_tabs` per viewer: `column` / `pill` / `pill_auto`; `AppPreferences.topPill` / `topPillSlides`). Not on a
+  portrait phone (`_compact`). `widgets/tv_top_pill.dart` (`TvTopPill`: `PhonePillShell` + focusable slots, own Left / Right,
+  Down = `onDown`, scrolls with `ensureVisible` jumps; `TvPillItem`; `TopPillSpec` for Home). TV home: the pill is the top
+  bar (`_pillBar`: pill + clock / Updating spinner `_PillBarStatus`; app name dropped) on **`_col0Scope`** = depth 0 as the
+  tabs column was, so Back walks content -> groups -> pill and every "focus the tabs" path works; no tabs column / divider
+  (`_SlideSteadyWidth` counts none). Up at the top of the groups / list (`_upOrPill`: `focusInDirection(up)` else the pill),
+  from the Timeline search button, or above the first browse row (`_moveBrowseRowFocus`) = the pill (`_focusPill` keeps
+  `_pillReturnDepth`; Down = `_leavePillDown`). Left at depth 1 does nothing. Slides away = `AnimatedAlign` heightFactor 0
+  while depth > 0 (still built so the scope can take focus). More = Vesper AI, Sort groups (TV tab; its top-bar button is
+  off with the pill), Minimize / Windowed (computers), Exit; owner's 1077 photo: **Settings + Update Content moved into More**
+  so every slot fits, the pill a little shorter, the clock + Updating spinner INSIDE the pill's right end
+  (`PillBarStatus`, `TvTopPill.trailing`, also on Home's pill) because beside it the pill looked off centre. **Home stays a page** (video hand-off untouched) with its own
+  pill (`HomeScreen.topPill`: Up from the profiles, or the first row without them, = the pill; its slots leave Home first
+  via `_leaveHomeThen` = Home's own Back, then act). `_openMediaHub` split out of the column row. 5 strings x 8 languages
+  (l10n files NOT run through dart format: main's aren't format-clean). remote.html "Tabs in a pill along the top" +
+  guide.json. Tests: top_pill_test (4), home_top_pill_test. Not box-tested.
+- **Claude, 2026-11-28 - Multiview presets (`claude/mv-presets`, worktree `VesperTV-claude-mvpresets`, from main
+  d32d2d4):** owner (Apple TV 1069 test): "we should add *save preset* for multiview on all platform-up to 5 presets".
+  Header **Presets** on Android `MultiviewScreen` and `DesktopMultiviewScreen` (computers / iPhone / Apple TV), one menu
+  `widgets/multiview_presets_menu.dart`: OK opens a preset (playing channels keep their player, the rest close before the
+  new ones open), hold = Rename… / Replace with these screens / Delete, Save these screens as a preset (5 max: asks which
+  to replace); opening Multiview empty shows the presets first. `services/multiview_presets.dart`: channels (live only,
+  id + name, found by name when the id is gone), equal / 1 + 3, the screen with the sound; per viewer
+  `vesper_multiview_presets`, synced (ids remapped). 8 languages; remote.html + guide.json; dev-notes/features.md
+  (Multiview). test/multiview_presets_test.dart (11). Not box-tested.
+- **Claude, 2026-11-29 - phone player pill (`claude/phone-player-pill`, worktree `VesperTV-claude-playerpill`, from
+  `claude/phone-data-pool`):** owner: "a menu option bar ... keeping the pill" of the main tabs / Media Hub; option 1
+  (5 slots + More) with "More just swaps the first pill with a new one ... scrolling left or right". `widgets/player_pill.dart`
+  (`PlayerPill`, `PlayerPillPage`: a slot that swaps the pill for Back + its slots, sideways scroll, back to the first pill
+  when the controls hide); `phone_pill_bar.dart` split into `PhonePillSlot` / `PhonePillShell` (tabs look unchanged).
+  Android `PlayerControls._pillSlots` (touch bar; `LabeledIconButton` draws as a slot under `PlayerPill.inPill`): live
+  Favourite / Recent / Audio & subtitles (Audio, Subtitles, Audio sync) / Info / More (the rest of the bar's actions);
+  catch-up LIVE / Previous / Next programme / Audio & subtitles / More; movies Favourite / Next episode / ... iPhone
+  `DesktopPlayerScreen._touchPillSlots` the same (gains Audio sync, Start over, Skip, Multiview, linked channel).
+  remote.html "The player's pill". test/player_touch_layout_test.dart (pill group). Not tested on a phone.
+- **Claude, 2026-11-29 - Data pool on Android phones (`claude/phone-data-pool`, worktree `VesperTV-claude-phonepool`,
+  from main d32d2d4):** owner (phone, landscape): Data pool display on, no card. Android opens it with OK or the
+  options row's Stream info, and the touch bar has neither. Touch bar: Stream info (chart) button at the end while
+  the setting is on (`PlayerControls.onStreamInfo`, `PlayerScreen._toggleTouchDataPool`). iPhone already had its
+  Data pool button. remote.html Data pool row, bugs-and-fixes row, test/player_touch_layout_test.dart.
+- **Claude, 2026-11-29 - Column lines: Transparent (`claude/column-lines-clear`, worktree `VesperTV-claude-linesclear`,
+  from main d32d2d4):** uzumaki (Discord, via the owner's screenshot): "add transparent option to seperator lines".
+  Settings > Appearance > Look > Column lines > **Transparent** (id `none`): no lines between the columns, across the
+  tabs column / under the preview / the guide's hours, no programme outlines (space kept, focused cell keeps its
+  ring). Vesper AI `column_lines` value `none`. 8 languages; remote.html + guide.json; dev-notes/group-colours.md.
+  tv_group_colors_test, vesper_settings_tool_test. Not box-tested.
+- **Claude, 2026-11-29 - network folder missing from Save to (`claude/network-folder-picker`, worktree
+  `VesperTV-claude-netpicker`, from main d32d2d4):** AMD (Discord photo): Network folder settings showed his NAS,
+  "Save recordings and downloads to" offered only This device. Settings loaded the places once at open; the
+  `_RecordingVolumes` mixin reloads them when `RecordingService`'s network folder changes. Row in
+  dev-notes/bugs-and-fixes.md. No widget test (the service is a singleton on the real app folder). Not box-tested.
+- **Claude, 2026-11-29 - subtitle style (`claude/subtitle-style`, worktree `VesperTV-claude-substyle`, from main
+  d32d2d4):** a user via the owner: "customize subtitles? Such as font or removing the black box". Settings > Playback >
+  Audio & subtitles: Subtitle size (was only in the player), **Subtitle background** (Black box / Faded box / Outline only /
+  Shadow only), **Subtitle colour** (white / yellow / aqua / green), **Subtitle font** (Default / Serif / Monospace); the
+  player's Subtitles menu > **Subtitle style** (both players). `utils/subtitle_style.dart` (`SubtitleStyle`: ids saved,
+  device-only keys `vesper_subtitle_background|colour|font`, kept out of sync like the size); Android `SubtitleOverlay`
+  (box = decoration, outline = 8 shadows ~1/16 of the text size), media_kit `SubtitleView` style (computers, iPhone, Apple
+  TV). Fonts by name: Android / Linux generic `serif` / `monospace`, else Georgia / Consolas (Windows) / Menlo (Apple).
+  Picture subtitles unchanged. Vesper AI keys subtitle_background / colour / font. 8 languages; remote.html "Change how
+  subtitles look" + guide.json. test/subtitle_style_test.dart. Not box-tested.
+- **Claude, 2026-11-27 - Update while VesperTV is closed: why it rarely worked (`claude/closed-updates-fix`, worktree
+  `VesperTV-claude-closedfix`, from main d32d2d4):** owner: "I still get the update content prompt on launch". (1) After a
+  reboot a box without a clock battery is on its firmware's date when WorkManager reschedules: the owner's Homatics had
+  both our jobs at `Delay=+185d20h` (`dumpsys jobscheduler`). `WorkClock.kt` re-enqueues any of our jobs waiting > 12 h
+  on TIME_SET (`WorkClockReceiver`), 3 min after boot and at every launch; Send log `jobWait=` + `repaired:`. (2) With
+  the app left in memory (Back) the job gave up when the app's own guide timer / a launch sync / the warm-up was already
+  running (`app result=partial ... took=0s` every hour in user logs): it now waits for them, 8-min budget. (3) The job
+  syncs a quarter of the interval (max 3 h) before due (`ContentDue.earlyFor`), so a launch rarely finds it due. Details:
+  dev-notes/closed-app-updates.md "Why it rarely worked". Tests: content_updates_test, epg_guide_priority_test.
+  Same branch, owner: "Build both, if the one request doesn't work on a provider then it falls back to its usual update":
+  **Update Content in one request per list** (`services/xtream_bulk_list.dart`: `get_vod_streams` / `get_series` without a
+  category to a temp file, indexed on an isolate, each category decoded from it; any failure = per category as before,
+  remembered 7 days) + **no rewrite of a category that came back the same** (`category_sigs`, `upsertVodCategory(sig:)`).
+  Owner's Tuliprox ("Dom", 1 connection) from the PC: ~20 min one by one -> 12.9-17.5 s, nothing new 10 s, sampled
+  categories identical. Details: dev-notes/catalog-save-speed.md (last section).
+- **Claude, 2026-11-27 - Media Hub: Search again when no stream was found (`claude/hub-search-again`, worktree
+  `VesperTV-claude-searchagain`, from main d32d2d4):** Discord (Kal-el23): "no stream available" often (a slow add-on
+  past its own time limit, AIOStreams 7 s by default, answers with nothing) and the source chip's Retry couldn't be
+  reached with the remote ("I'm never able to get to that toggle"). The stream list's empty state now has a focused
+  **Search again** tile (`ArchiveStreamSession.searchAgain`: every source that failed or found nothing asks again;
+  `canSearchAgain`), it keeps the remote while they answer and the first stream that comes takes it (`_searchNode`); a
+  chip of a source that found nothing asks it again (it only filtered to an empty list); the picker's key-listening
+  `Focus` wrapper is `canRequestFocus: false, skipTraversal: true` (§10). Player Stream sources drawer: OK = Search
+  again when nothing is listed, else a Search again row after the streams (Down). 3 strings x 8 languages; remote.html
+  "No stream found? Search again" + guide.json. test/archive_search_again_test.dart (6). Log `ArchiveStreams: search
+  again sources=N`.
+- **Claude, 2026-11-27 - Open by itself: VesperTV after a restart or waking up (`claude/auto-start`, worktree
+  `VesperTV-claude-autostart`, from main d32d2d4):** Discord request + owner "Build it". Settings > Profiles & startup >
+  Startup > **Open by itself** (TV boxes): Off / When the box starts / ...or wakes up (`vesper_auto_start`, device-only).
+  Restart: `BootReceiver` -> `AutoStart.kt` (needs Display over other apps; 1 px overlay for Android 15). Wake: the remote
+  buttons add-on **version 2** (`AutoStartWatch.kt`: SCREEN_ON, never over another app; also after a restart), told the
+  choice over the link. Settings explains what's missing (`AutoStart.need`). Details: dev-notes/remote-buttons.md "Open by
+  itself". Tests: test/auto_start_test.dart, AutoStartPolicyTest (app 3 + add-on 6).
 - **Claude, 2026-11-27 - Sports Trak "not responding" on big playlists (`claude/sports-trak-anr`, worktree
   `VesperTV-claude-sportsanr`, from main bde3ba0):** LOG-X7Z2W2 (SHIELD, 1036, 32k channels, 7 extra leagues): every 30 s
   poll held the UI 3.2-3.5 s (`MainStall ... jobs=[matcherPrepare]`), twice = ANR. `SportsChannelMatcher._matchDay` now
@@ -955,6 +1176,16 @@ the track-rank fix is in 1006. Still needs dajokahn's onn (test build).
   Down's repeats never wrap (`_noteDownRelease` HardwareKeyboard watcher, armed row cleared in `_trackFocus`).
   Tests: playlist_editor_groups_test (redraw: failed without the fix), guide_programme_steps_test (second Down, held
   Down), guide_whole_rows_test. Analyze 16, 2402 tests. Test APK +965. Not box-tested.
+- **Claude, 2026-11-22 - Transfer keypad fits a TV screen (`claude/tvos-receive-keypad`, worktree
+  `VesperTV-claude-tvkeypad`, from main 75e94a6):** owner's Apple TV photo: Settings > Transfer > Receive on this device
+  cut the Back / 0 / OK row off. Measured at 960x540: the stacked page (notes, 16-slot code, status, 4 rows of 76x58
+  keys) ended at 584 px, so Android TV boxes scrolled too; Apple TV's safe area (60/80 pt = 30/40 here) cut row 3 as
+  well. Wide and short (>= 720 wide, < 600 high): code + notes on the left, keypad on the right
+  (`_entrySideBySide`; the code shrinks to fit, `FittedBox`); upright phones keep the stack. By size, not OS
+  (owner: "this needs to carry over other os"): tested on an Android TV box, Apple TV, Android / iPhone on their side
+  (390 high: the stack didn't fit there either), Windows / Mac / Linux windows. Keys' remote moves are explicit
+  (`_onKey` grid), so nothing changed there. Last row now ends at 422 px. `test/transfer_keypad_fits_test.dart`.
+  Analyze 16, 2408 tests. Not box-tested.
 - **Claude, 2026-11-22 - M3U header guides + `.xz` guides (`claude/m3u-header-epg`, worktree `VesperTV-claude-m3uepg`,
   74de60a, merged into main + pushed for Sunday 2026-11-29's 1.0.74):** a user's M3UPT list (m3upt.com/iptv, Portuguese public channels) showed no guide.
   Its guides are named in the list's own header, `#EXTM3U url-tvg="…epg-m3upt.xml.xz,…epg-locomotion.xml.xz"`, which

@@ -59,6 +59,8 @@ class MainActivity : FlutterActivity() {
         }
         super.onCreate(savedInstanceState)
         semanticsGate.start()
+        // Settings > Startup > Open by itself: Send log says so (AutoStart.kt).
+        if (savedInstanceState == null) AutoStart.noteStart(intent)
     }
 
     /** No accessibility tree for services that only filter keys (SemanticsGate). */
@@ -151,6 +153,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        AutoStart.noteStart(intent)
         setIntent(intent)
         voiceBridge.onIntent(intent)
         launcherChannels.onIntent(intent)
@@ -295,6 +298,10 @@ class MainActivity : FlutterActivity() {
         // Settings > Remote buttons: buttons the box keeps — see RemoteKeysLink (the add-on).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/remote_keys")
             .setMethodCallHandler { call, result -> RemoteKeysLink.handle(this, call, result) }
+
+        // Settings > Startup > Open by itself (AutoStart.kt).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/auto_start")
+            .setMethodCallHandler { call, result -> AutoStart.handle(this, call, result) }
 
         // Settings > Backup & restore — see BackupStore.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BACKUP_CHANNEL)

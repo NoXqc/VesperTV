@@ -46,6 +46,11 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
   final List<ArchiveStreamOption> _visible = [];
   String? _source;
   bool _interacted = false, _checked = false;
+
+  /// Search again was pressed and its answers aren't all in: the button
+  /// stays (and keeps the remote) until they are.
+  bool _searching = false;
+  final _searchNode = FocusNode(debugLabel: 'archive-search-again');
   late final int _viewer;
   String identity(ArchiveStreamOption o) =>
       '${o.source.key}|${o.stream.identity}';
@@ -70,12 +75,40 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
 
   void _changed() {
     if (!mounted) return;
-    setState(_merge);
+    final wasEmpty = _visible.isEmpty;
+    setState(() {
+      _merge();
+      if (widget.session?.loading != true) _searching = false;
+    });
     if (widget.session?.active == false) {
       if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
       return;
     }
+    // The first streams came: when the remote was on Search again (gone
+    // now) or on nothing, the first one takes it. A remote moved elsewhere
+    // (a source chip) stays there.
+    if (wasEmpty && _visible.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final focused = FocusManager.instance.primaryFocus;
+        if (focused != null &&
+            focused is! FocusScopeNode &&
+            focused != _searchNode) {
+          return;
+        }
+        final first = _visible
+            .where((o) => _source == null || o.source.key == _source)
+            .firstOrNull;
+        if (first != null) _nodes[identity(first)]?.requestFocus();
+      });
+    }
     unawaited(_checkAuto());
+  }
+
+  void _searchAgain() {
+    final session = widget.session;
+    if (session == null || !session.searchAgain()) return;
+    setState(() => _searching = true);
   }
 
   Future<void> _checkAuto() async {
@@ -100,6 +133,7 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
     for (final node in _nodes.values) {
       node.dispose();
     }
+    _searchNode.dispose();
     super.dispose();
   }
 
@@ -113,6 +147,8 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
         child: Listener(
             onPointerDown: (_) => _interacted = true,
             child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
                 onKeyEvent: (_, event) {
                   _interacted = true;
                   return KeyEventResult.ignored;
@@ -192,9 +228,15 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                                                 }}'),
                                                 onSelected: (_) {
                                                   _interacted = true;
+                                                  // Failed or nothing found:
+                                                  // ask it again (showing its
+                                                  // empty list helped nobody).
                                                   if (e.value ==
-                                                      ArchiveSourceStatus
-                                                          .failed) {
+                                                          ArchiveSourceStatus
+                                                              .failed ||
+                                                      e.value ==
+                                                          ArchiveSourceStatus
+                                                              .empty) {
                                                     unawaited(session
                                                         .retrySource
                                                         ?.call(e.key));
@@ -206,14 +248,39 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                                     ]))),
                       Flexible(
                           child: options.isEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.all(32),
-                                  child: Text(session?.loading == true
-                                      ? tr('Looking for streams…')
-                                      : session?.onlyTorrentsFound == true
-                                          ? torrentsOnlyMessage()
-                                          : tr(
-                                              'No playable stream for this title.')))
+                              ? Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                      Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                              32, 24, 32, 16),
+                                          child: Text(session?.loading == true
+                                              ? tr('Looking for streams…')
+                                              : session?.onlyTorrentsFound ==
+                                                      true
+                                                  ? torrentsOnlyMessage()
+                                                  : tr(
+                                                      'No playable stream for this title.'))),
+                                      // Search again: focused, so OK is all
+                                      // it takes with a remote.
+                                      if (_searching ||
+                                          session?.canSearchAgain == true)
+                                        Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                8, 0, 8, 16),
+                                            child: TvMenuTile(
+                                                key: const ValueKey(
+                                                    'archive-search-again'),
+                                                focusNode: _searchNode,
+                                                autofocus: true,
+                                                icon: Icons.refresh,
+                                                title: tr('Search again'),
+                                                subtitle: tr(
+                                                    'Slow add-ons often answer the second time.'),
+                                                onTap: _searchAgain)),
+                                    ])
                               : ListView.builder(
                                   shrinkWrap: true,
                                   padding:

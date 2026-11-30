@@ -7,7 +7,7 @@ library;
 const _tagWords =
     r'(?:[A-Z]{2,3}|4K|8K|UHD|FHD|HDR|HDR10|HD|SD|HEVC|H265|H264|x265|x264|'
     r'MULTI|MULTISUB|MULTI-SUB|MULTI SUB|SUB|SUBS|DUB|VOST|VOSTFR|VF|VFF|VO|'
-    r'NF|AMZN|DSNP|ATVP|HMAX|WEB|WEBDL|WEB-DL|NETFLIX)';
+    r'NF|AMZN|DSNP|ATVP|HMAX|WEB|WEBDL|WEB-DL|NETFLIX|DOLBY VISION)';
 
 /// "EN - ", "4K-EN - ", "EN| ", "|EN| ", "[EN] ", "(EN) " at the start.
 /// Only dash/pipe/bullet separators — never a colon ("CSI: Miami").
@@ -21,11 +21,14 @@ final RegExp _leadingTag = RegExp(r'^\s*(?:(?:[\[\(|]\s*' +
     _tagWords +
     r')*\s*[-|•]\s+))');
 
-/// "4K: ", "4KDV: ", "UHD HDR: " at the start: a colon only after quality
-/// tags, so "CSI: Miami" keeps its colon. Provider 4K categories name every
-/// title this way and TMDB cast lookups never matched them.
-final RegExp _leadingQualityColon = RegExp(
-    r'^\s*(?:(?:4K|8K|UHD|FHD|HDR10\+?|HDR|DV|DoVi|HEVC|SDR)[-_ +]?)+\s*:\s*');
+/// "4K: ", "4KDV: ", "UHD HDR: ", "HD: ", "SD: " at the start: a colon only
+/// after quality tags, so "CSI: Miami" keeps its colon. Provider 4K
+/// categories name every title this way and TMDB cast lookups never matched
+/// them (Search groups the copies by this cleaned title too).
+final RegExp _leadingQualityColon =
+    RegExp(r'^\s*(?:(?:4K|8K|UHD|FHD|HDR10\+?|HDR|HD|SDR|SD|DV|DoVi|HEVC|'
+        r'H\.?26[45]|[xX]26[45]|2160p|1080p|720p|DOLBY[ -]?VISION)[-_ +]?)+'
+        r'\s*:\s*');
 
 /// Any "[...]" group, anywhere ("[MULTI-SUB]", "[4K]").
 final RegExp _bracketGroup = RegExp(r'\s*\[[^\]]*\]\s*');
@@ -42,7 +45,7 @@ final RegExp _parenTagOrYear = RegExp(
 /// Trailing quality/language tags ("Title 4K", "Title - MULTI").
 final RegExp _trailingTag = RegExp(
     r'(?:\s*[-|•]?\s+(?:4K|8K|UHD|FHD|HDR|HDR10|HEVC|H265|MULTI|MULTISUB|'
-    r'MULTI-SUB|VOSTFR|VOST|VFF|VF))+\s*$',
+    r'MULTI-SUB|VOSTFR|VOST|VFF|VF|DOLBY[ -]?VISION))+\s*$',
     caseSensitive: false);
 
 final RegExp _edgeSeparators = RegExp(r'^[\s\-|•:·–—]+|[\s\-|•:·–—]+$');

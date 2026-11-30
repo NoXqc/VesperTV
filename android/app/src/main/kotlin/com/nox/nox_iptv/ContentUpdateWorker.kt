@@ -65,7 +65,11 @@ object ContentUpdateWork {
         0L
     }
 
-    fun schedule(context: Context, on: Boolean) {
+    /**
+     * [again]: replaces a scheduled job (a new wait from the current clock): [WorkClock.repair]
+     * after a boot left it waiting months.
+     */
+    fun schedule(context: Context, on: Boolean, again: Boolean = false) {
         try {
             val work = WorkManager.getInstance(context)
             if (!on) {
@@ -79,7 +83,9 @@ object ContentUpdateWork {
                 .setRequiresStorageNotLow(true)
                 .setRequiresBatteryNotLow(true).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES).build()
-            work.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+            work.enqueueUniquePeriodicWork(NAME,
+                if (again) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
+                else ExistingPeriodicWorkPolicy.KEEP, request)
         } catch (e: Exception) {
             Log.w("ContentUpdateBg", "schedule failed: ${e.javaClass.simpleName}")
         }
@@ -107,16 +113,25 @@ object ContentUpdateWork {
         Log.i("ContentUpdateBg", line)
     }
 
+    /**
+     * Off the main thread (WorkManager's query blocks). `jobWait` = the wait Android's job
+     * scheduler was given: an hour or less; months = the boot clock problem ([WorkClock]).
+     */
     fun diagnostics(context: Context): String {
         val prefs = context.getSharedPreferences(STATUS, Context.MODE_PRIVATE)
         val last = prefs.getLong("lastCheck", 0L)
         val next = nextDue(context)
-        val head = "ContentUpdateBg: on=${enabled(context)}" +
+        val on = enabled(context)
+        val wait = if (on) WorkClock.waitOf(context, NAME) else null
+        val head = "ContentUpdateBg: on=$on" +
             " lastCheck=${if (last == 0L) "never" else stamp(last)}" +
-            " nextDue=${if (next == 0L) "now" else stamp(next)}"
+            " nextDue=${if (next == 0L) "now" else stamp(next)}" +
+            (if (on) " jobWait=${wait?.let { WorkClock.describe(it) } ?: "none"}" else "")
+        val lines = mutableListOf(head)
+        WorkClock.lastRepair(context)?.let { lines += "  repaired: $it" }
         val runs = prefs.getString("runs", "") ?: ""
-        return if (runs.isBlank()) head
-        else head + "\n" + runs.lines().joinToString("\n") { "  $it" }
+        if (runs.isNotBlank()) lines += runs.lines().map { "  $it" }
+        return lines.joinToString("\n")
     }
 
     fun connect(context: Context, engine: FlutterEngine) {
@@ -126,9 +141,21 @@ object ContentUpdateWork {
                 "schedule" -> {
                     schedule(context, call.argument<Boolean>("on") == true)
                     result.success(null)
+                    // Every launch: a job a boot left waiting months is scheduled again.
+                    Thread { WorkClock.repair(context, "launch") }.start()
                 }
                 "isRunning" -> result.success(headlessRunning)
-                "diagnostics" -> result.success(diagnostics(context))
+                "diagnostics" -> {
+                    val main = Handler(Looper.getMainLooper())
+                    Thread {
+                        val text = try {
+                            diagnostics(context)
+                        } catch (e: Exception) {
+                            "ContentUpdateBg: status unavailable (${e.javaClass.simpleName})"
+                        }
+                        main.post { result.success(text) }
+                    }.start()
+                }
                 else -> result.notImplemented()
             }
         }

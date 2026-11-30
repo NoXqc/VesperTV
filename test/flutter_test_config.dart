@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:nox_iptv/screens/settings/settings_menu_screen.dart';
 import 'package:nox_iptv/services/recording_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -17,6 +18,9 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // host would show Download buttons the screens' tests never had; the
   // downloader has its own tests.
   RecordingService.debugDownloadsSupported = false;
+  // Settings rows show without opening their section (the folds have their
+  // own test: settings_folds_test.dart).
+  debugFoldSettingsSections = false;
   if (Platform.isMacOS) {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;

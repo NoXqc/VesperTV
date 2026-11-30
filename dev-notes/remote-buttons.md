@@ -96,3 +96,42 @@ package `com.nox.nox_iptv.remotebuttons`, ~73 KB, signed with VesperTV's key):
 - Unknown: whether Play Protect also blocks the add-on when VesperTV installs it (it is a sideloaded app with an
   accessibility service). If so, those viewers need the Play Store workaround or adb for that one small app;
   VesperTV itself installs normally either way.
+
+## Open by itself (2026-11-27, add-on version 2)
+
+Discord (Swing n dingleing): "a switch in the app to auto start on return out of sleep mode and reboot ... on live
+tv"; owner: "Build it". Settings > Profiles & startup > Startup > **Open by itself** (TV boxes, Android): Off / When the
+box starts / When the box starts or wakes up. Preference `vesper_auto_start` (`AppConstants.keyAutoStart`, off / boot /
+wake), device-only (`_transferSkipExact`: never transferred or synced, kept by a backup). VesperTV opens with the
+launcher's own intent (NEW_TASK + RESET_TASK_IF_NEEDED + extra `vesper_auto_start`), so a running VesperTV just comes to
+the front and a cold start follows Open on + Resume last channel. Send log: `VesperAutoStart` lines (logcat).
+- **After a restart, VesperTV itself** (`android/app/.../AutoStart.kt`): `BootReceiver` (BOOT_COMPLETED +
+  QUICKBOOT_POWERON) -> `AutoStart.onBoot` (goAsync) opens it 3 s later when the choice isn't off and
+  `Settings.canDrawOverlays` (Android lets an app start an activity from the background only with "Display over other
+  apps"; since Android 15 only while one of its overlay windows shows, so a 1 px clear TYPE_APPLICATION_OVERLAY window
+  shows 400 ms before the start and 2.5 s after). `AutoStartPolicy` (JUnit `AutoStartPolicyTest`, 3).
+- **Waking from sleep, the add-on** (`android/remotebuttons/.../AutoStartWatch.kt`): Android never tells a stopped app
+  that the screen came on (SCREEN_ON is for registered receivers only) and since Android 14 freezes cached apps; the
+  add-on's accessibility service always runs and is allowed to start activities. It registers SCREEN_ON; 2.5 s after
+  one (choice `wake`) it opens VesperTV unless VesperTV is already on screen (`Link.onScreen`) or another app is in
+  front. It also opens VesperTV when its service connects within 3 min of boot (both choices), so a box without the
+  overlay page still opens it after a restart. The add-on keeps the choice itself (`AutoStartStore`, its own prefs):
+  VesperTV sends it in every STATE (`autoStart` string in the bundle; version 1 ignores it) and on a change
+  (`vespertv/auto_start` `changed` -> `RemoteKeysLink.refresh`).
+- **What's in front:** while the choice is `wake`, the service's `packageNames` is widened to every app at runtime
+  (`setServiceInfo`; otherwise VesperTV only, as in version 1) and the last TYPE_WINDOW_STATE_CHANGED package is kept,
+  leaving out the system UI, `android`, the add-on and the screensaver (DreamActivity, `*dream*`, Google TV's
+  `com.google.android.backdrop`). VesperTV opens only over the default home screen (resolved with a <queries> HOME
+  intent; Projectivy counts when it is the launcher), nothing known, or VesperTV: a Netflix / YouTube button that woke
+  the box keeps its app, and so does a box that went back to the app it slept in. `AutoStartPolicy` (JUnit, 6:
+  `./gradlew :remotebuttons:testDebugUnitTest`; the module got `testImplementation junit`).
+- **Settings flow** (`settings_catalog.dart` `_pickAutoStart`, `services/auto_start.dart` `AutoStart.need`): after a
+  pick it says what the box still needs: the add-on missing / older than 2 (`RemoteKeys.status` now gives `version`,
+  `RemoteKeys.installAddon` = the shared download + install, `addonInstallMessage`) / not turned on (opens Remote
+  buttons), or "Display over other apps" (opens Android's page; a box without it -> the add-on). Otherwise "Done: ...".
+  21 strings in 8 languages. Tests: test/auto_start_test.dart (11).
+- **Add-on version 2** (`versionCode` 2, "1.1"): <queries> for VesperTV + the HOME intent, the description says it can
+  open VesperTV and then sees which app is in front. Rebuilt and copied to `docs/addons/VesperTV-remote-buttons.apk`;
+  version-1 users get "Update the add-on" from Open by itself.
+- Not box-tested yet: real wake behaviour per box (whether it returns to the last app or the home screen), Android 15
+  overlay timing, Play Protect on the add-on update.

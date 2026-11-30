@@ -86,6 +86,13 @@ void main() {
           'http://y/2.ts',
           '#EXTINF:-1 tvg-id="espn" group-title="SPORTS",ESPN',
           'http://y/3.ts',
+          // Movies / TV Shows categories (Groups > Movies / TV Shows).
+          '#EXTINF:-1 group-title="Action",Heat (1995)',
+          'http://y/movie/u/p/10.mkv',
+          '#EXTINF:-1 group-title="Comedy",Airplane! (1980)',
+          'http://y/movie/u/p/11.mkv',
+          '#EXTINF:-1 group-title="Kids",Bluey S01 E01',
+          'http://y/series/u/p/20.mkv',
         ],
       ),
     ]) {
@@ -181,6 +188,67 @@ void main() {
       ],
       ['SPORTS'],
     );
+  });
+
+  test('Movies categories: listed, ordered and hidden from the phone',
+      () async {
+    final before = (await request('/api/groups?pl=q&kind=vod')).data;
+    expect(before['kind'], 'vod');
+    expect([for (final o in before['order'] as List) o['d']],
+        ['Action', 'Comedy']);
+    final saved = await request('/api/groups?pl=q&kind=vod', body: {
+      'order': ['Comedy', 'Action'],
+      'hidden': ['Action'],
+    });
+    expect(saved.data['ok'], true);
+    expect(server.lastChange, 'Other');
+    final after = (await request('/api/groups?pl=q&kind=vod')).data;
+    final order = (after['order'] as List).cast<Map>();
+    expect([for (final o in order) o['d']], ['Comedy', 'Action']);
+    expect([
+      for (final o in order)
+        if (o['h'] == 1) o['d']
+    ], [
+      'Action'
+    ]);
+    // The TV's Group Management lists the same.
+    final tv = [
+      for (final g in manager.vodGroups)
+        if (g.playlistId == 'q') (g.title, g.isHidden)
+    ];
+    expect(tv, [('Comedy', false), ('Action', true)]);
+    // Live groups and TV Shows keep their own hidden state.
+    expect((await request('/api/groups?pl=q&kind=series')).data['order'], [
+      {'d': 'Kids'}
+    ]);
+    final live = (await request('/api/groups?pl=q')).data['order'] as List;
+    expect(live.where((o) => o['h'] == 1), isEmpty);
+  });
+
+  test('hiding live groups keeps hidden Movies categories', () async {
+    await request('/api/groups?pl=q&kind=vod', body: {
+      'order': ['Action', 'Comedy'],
+      'hidden': ['Comedy'],
+    });
+    await request('/api/groups?pl=q', body: {
+      'names': {},
+      'order': ['UK', 'SPORTS'],
+      'hidden': ['UK'],
+    });
+    final vod = (await request('/api/groups?pl=q&kind=vod')).data['order'];
+    expect([
+      for (final o in vod as List)
+        if (o['h'] == 1) o['d']
+    ], [
+      'Comedy'
+    ]);
+  });
+
+  test("the QR can open a playlist's Groups page", () {
+    final url = server.qrUrlFor(playlistId: 'q 1', tab: 'groups', kind: 'vod')!;
+    expect(
+        url, '${server.address}/#${server.code}&pl=q%201&tab=groups&kind=vod');
+    expect(server.qrUrlFor(), server.qrUrl);
   });
 
   test(

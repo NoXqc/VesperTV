@@ -1,6 +1,7 @@
 import '../models/trailer.dart';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -13,6 +14,7 @@ import '../models/vod_details.dart';
 import '../l10n/l10n.dart';
 import '../utils/xtream.dart';
 import 'tuliprox.dart';
+import 'xtream_bulk_list.dart';
 
 /// Talks to a real Xtream Codes ("XC API") panel via `player_api.php`.
 ///
@@ -50,6 +52,11 @@ class XtreamApiService {
   /// nothing gave up retrying those, so it hammered the server with
   /// rejected requests forever for the rest of the session.
   int? maxConnections;
+
+  /// The account reported `max_connections` "0", which Xtream panels use for
+  /// unlimited ([maxConnections] stays null for it). Owner, 2026-11-29: "0
+  /// can be counted as unlimited" (the read-ahead's extra connections).
+  bool unlimitedConnections = false;
 
   /// From the account's own `user_info.exp_date` (an epoch-seconds
   /// string) — null until [authenticate] runs, and also left null if the
@@ -138,6 +145,7 @@ class XtreamApiService {
     maxConnections = (rawMaxConnections != null && rawMaxConnections > 0)
         ? rawMaxConnections
         : null;
+    unlimitedConnections = rawMaxConnections == 0;
     final rawExpDate = int.tryParse(userInfo['exp_date']?.toString() ?? '');
     expiryDate = (rawExpDate != null && rawExpDate > 0)
         ? DateTime.fromMillisecondsSinceEpoch(rawExpDate * 1000)
@@ -223,6 +231,82 @@ class XtreamApiService {
         playlistId: playlistId,
       ),
     );
+  }
+
+  /// Update Content's one-request list ([XtreamBulkList]): [action] is
+  /// `get_vod_streams` or `get_series`, asked without a category.
+  Future<XtreamBulkList> downloadList(String action,
+          {bool Function()? stop, void Function(int bytes)? progress}) =>
+      XtreamBulkList.download(_apiUri(action),
+          name: action, stop: stop, progress: progress);
+
+  /// A category's movies out of [list], as [getVodStreams] gives them.
+  Future<List<Channel>> vodFromList(
+          XtreamBulkList list, String categoryId, String categoryName) =>
+      compute(
+          _vodFromList,
+          _VodListArgs(
+            path: list.path,
+            runs: list.runsOf(categoryId),
+            charset: list.charset,
+            categoryName: categoryName,
+            server: server,
+            username: username,
+            password: password,
+            playlistId: playlistId,
+          ));
+
+  /// A category's shows out of [list], as [getSeriesForCategory] gives them.
+  Future<List<XtreamSeries>> seriesFromList(
+          XtreamBulkList list, String categoryId) =>
+      compute(
+          _seriesFromList,
+          _SeriesListArgs(
+            path: list.path,
+            runs: list.runsOf(categoryId),
+            charset: list.charset,
+            categoryId: categoryId,
+            playlistId: playlistId,
+          ));
+
+  /// [getVodStreams] in one background step, plus an MD5 of the answer:
+  /// Update Content skips rewriting a category that came back the same.
+  Future<(List<Channel>, String)> getVodStreamsSigned(
+      String categoryId, String categoryName) async {
+    final body = await _getBody('get_vod_streams', {'category_id': categoryId});
+    return compute(
+        _vodFromBody,
+        _VodBodyArgs(
+          body: body,
+          categoryName: categoryName,
+          server: server,
+          username: username,
+          password: password,
+          playlistId: playlistId,
+        ));
+  }
+
+  /// [getSeriesForCategory] in one background step, plus an MD5 of the
+  /// answer (see [getVodStreamsSigned]).
+  Future<(List<XtreamSeries>, String)> getSeriesForCategorySigned(
+      String categoryId) async {
+    final body = await _getBody('get_series', {'category_id': categoryId});
+    return compute(
+        _seriesFromBody,
+        _SeriesBodyArgs(
+            body: body, categoryId: categoryId, playlistId: playlistId));
+  }
+
+  Future<String> _getBody(String action, Map<String, String> extra) async {
+    final response = await http
+        .get(_apiUri(action, extra))
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      throw Exception(tr(
+          'Xtream request to {server} failed: {action} (HTTP {code})',
+          {'server': server, 'action': action, 'code': response.statusCode}));
+    }
+    return response.body;
   }
 
   /// Movies for a single VOD category — call once per category, on demand.
@@ -637,3 +721,108 @@ List<XtreamSeries> _buildSeriesItems(_SeriesArgs args) {
     );
   }).toList();
 }
+
+List<Map<String, dynamic>> _entriesOf(Object? decoded) => decoded is List
+    ? [
+        for (final item in decoded)
+          if (item is Map<String, dynamic>) item
+      ]
+    : <Map<String, dynamic>>[];
+
+String _md5Of(String body) => md5.convert(utf8.encode(body)).toString();
+
+class _VodBodyArgs {
+  const _VodBodyArgs({
+    required this.body,
+    required this.categoryName,
+    required this.server,
+    required this.username,
+    required this.password,
+    required this.playlistId,
+  });
+  final String body;
+  final String categoryName;
+  final String server;
+  final String username;
+  final String password;
+  final String playlistId;
+}
+
+(List<Channel>, String) _vodFromBody(_VodBodyArgs a) => (
+      _buildVodChannels(_VodStreamsArgs(
+        raw: _entriesOf(jsonDecode(a.body)),
+        categoryName: a.categoryName,
+        server: a.server,
+        username: a.username,
+        password: a.password,
+        playlistId: a.playlistId,
+      )),
+      _md5Of(a.body),
+    );
+
+class _SeriesBodyArgs {
+  const _SeriesBodyArgs(
+      {required this.body, required this.categoryId, required this.playlistId});
+  final String body;
+  final String categoryId;
+  final String playlistId;
+}
+
+(List<XtreamSeries>, String) _seriesFromBody(_SeriesBodyArgs a) => (
+      _buildSeriesItems(_SeriesArgs(
+          raw: _entriesOf(jsonDecode(a.body)),
+          categoryId: a.categoryId,
+          playlistId: a.playlistId)),
+      _md5Of(a.body),
+    );
+
+class _VodListArgs {
+  const _VodListArgs({
+    required this.path,
+    required this.runs,
+    required this.charset,
+    required this.categoryName,
+    required this.server,
+    required this.username,
+    required this.password,
+    required this.playlistId,
+  });
+  final String path;
+  final Int64List runs;
+  final String charset;
+  final String categoryName;
+  final String server;
+  final String username;
+  final String password;
+  final String playlistId;
+}
+
+List<Channel> _vodFromList(_VodListArgs a) => _buildVodChannels(_VodStreamsArgs(
+      raw: XtreamBulkList.readEntries(a.path, a.runs, a.charset),
+      categoryName: a.categoryName,
+      server: a.server,
+      username: a.username,
+      password: a.password,
+      playlistId: a.playlistId,
+    ));
+
+class _SeriesListArgs {
+  const _SeriesListArgs({
+    required this.path,
+    required this.runs,
+    required this.charset,
+    required this.categoryId,
+    required this.playlistId,
+  });
+  final String path;
+  final Int64List runs;
+  final String charset;
+  final String categoryId;
+  final String playlistId;
+}
+
+List<XtreamSeries> _seriesFromList(_SeriesListArgs a) =>
+    _buildSeriesItems(_SeriesArgs(
+        raw: XtreamBulkList.readEntries(a.path, a.runs, a.charset),
+        categoryId: a.categoryId,
+        playlistId: a.playlistId));

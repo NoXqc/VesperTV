@@ -2,8 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import 'dart:async';
+
 import '../../models/m3u_group.dart';
+import '../../services/app_preferences.dart';
+import '../../services/playlist_editor_server.dart';
 import '../../services/playlist_manager.dart';
+import '../../utils/desktop_platform.dart' show isDesktopTarget;
+import '../../widgets/phone_groups_dialog.dart';
+import 'playlist_editor_screen.dart';
 import '../../utils/adult_groups.dart';
 import '../../utils/group_regions.dart';
 import '../../utils/title_search.dart';
@@ -22,7 +29,14 @@ import 'group_regions_panel.dart';
 /// from the corresponding tab on the main screen.
 class GroupManagementScreen extends StatefulWidget {
   const GroupManagementScreen(
-      {super.key, required this.playlistId, this.deferLoading = false});
+      {super.key,
+      required this.playlistId,
+      this.deferLoading = false,
+      this.openPhone = false});
+
+  /// Opens straight on the phone's QR code ([PhoneGroupsDialog]): Add
+  /// Playlist's "Choose on your phone".
+  final bool openPhone;
 
   /// Which playlist this screen manages groups for — selecting a playlist
   /// in `PlaylistManagerScreen`'s own list *is* the "which playlist"
@@ -133,9 +147,42 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
   final List<FocusScopeNode> _tabScopes =
       List.generate(4, (i) => FocusScopeNode(debugLabel: 'group-mgmt-tab-$i'));
 
+  /// "Use your phone": the playlist editor's server, started on the first
+  /// press and kept until this page closes, so the phone keeps working
+  /// after the QR code is closed and its changes show in these lists.
+  PlaylistEditorServer? _phone;
+  Future<void>? _phoneStarted;
+
+  /// TV boxes and computers: a phone has its own touch screen here.
+  bool get _phoneOffered =>
+      context.read<AppPreferences>().isTelevision || isDesktopTarget;
+
+  Future<void> _openPhone() async {
+    final server = _phone ??= PlaylistEditorScreen.newServer(context)
+      ..loadShownGroups = !widget.deferLoading;
+    _phoneStarted ??= server.start();
+    final kind =
+        const ['tv', 'vod', 'series'][_tabController.index.clamp(0, 2)];
+    await showDialog<void>(
+      context: context,
+      builder: (_) => PhoneGroupsDialog(
+        server: server,
+        started: _phoneStarted!,
+        playlistId: widget.playlistId,
+        kind: kind,
+        adding: widget.deferLoading,
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    if (widget.openPhone) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_openPhone());
+      });
+    }
     _tabController = TabController(length: 4, vsync: this);
     for (final node in _searchNodes) {
       node.addListener(_searchFocusChanged);
@@ -147,6 +194,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
 
   @override
   void dispose() {
+    final phone = _phone;
+    if (phone != null) unawaited(phone.stop().whenComplete(phone.dispose));
     _tabController.dispose();
     for (final scope in _tabScopes) {
       scope.dispose();
@@ -260,6 +309,12 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
               // matters here specifically: it decides whether to start
               // downloading everything not yet hidden.
               actions: [
+                if (_phoneOffered)
+                  TvAppBarButton.label(
+                    label: tr('Use your phone'),
+                    tooltip: tr('Sort the groups on your phone'),
+                    onTap: _openPhone,
+                  ),
                 TvAppBarButton.label(
                   label: tr('Done'),
                   focusNode: _doneButtonFocusNode,
@@ -344,7 +399,9 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
                     ),
                     FocusScope(
                       node: _tabScopes[3],
-                      child: _ConfirmTab(onConfirm: _confirmDone),
+                      child: _ConfirmTab(
+                          onConfirm: _confirmDone,
+                          onPhone: _phoneOffered ? _openPhone : null),
                     ),
                   ],
                 ),
@@ -354,9 +411,12 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
 }
 
 class _ConfirmTab extends StatelessWidget {
-  const _ConfirmTab({required this.onConfirm});
+  const _ConfirmTab({required this.onConfirm, this.onPhone});
 
   final VoidCallback onConfirm;
+
+  /// "Use your phone" (TV boxes / computers), under Confirm.
+  final VoidCallback? onPhone;
 
   @override
   Widget build(BuildContext context) {
@@ -386,6 +446,17 @@ class _ConfirmTab extends StatelessWidget {
                 onTap: onConfirm,
               ),
             ),
+            if (onPhone != null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: 240,
+                child: ModeButton(
+                  label: tr('Use your phone'),
+                  selected: false,
+                  onTap: onPhone!,
+                ),
+              ),
+            ],
           ],
         ),
       ),

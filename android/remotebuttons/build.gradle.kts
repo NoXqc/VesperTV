@@ -32,8 +32,9 @@ android {
         applicationId = "com.nox.nox_iptv.remotebuttons"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        // 2 (2026-11-27): Open by itself (AutoStartWatch). Bump on any change.
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {
@@ -65,4 +66,9 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    // AutoStartPolicyTest (`./gradlew :remotebuttons:testDebugUnitTest`).
+    testImplementation("junit:junit:4.13.2")
 }

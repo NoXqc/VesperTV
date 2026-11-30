@@ -161,12 +161,19 @@ void main() {
                   'The sync code was reset on another device. Link this device again.'),
               findsOneWidget);
         }
+        if (state == SyncStatus.removed) {
+          expect(
+              find.text(
+                  'Another device removed this one from the sync. Link it again to sync.'),
+              findsOneWidget);
+        }
         if (state == SyncStatus.full) {
           expect(find.text(limitMessage), findsOneWidget);
           expect(find.text('Sync now'), findsNothing);
         }
         final expected = state == SyncStatus.on
             ? [
+                'Devices on this sync',
                 'Link a device',
                 'Show recovery code',
                 'Reset sync code',

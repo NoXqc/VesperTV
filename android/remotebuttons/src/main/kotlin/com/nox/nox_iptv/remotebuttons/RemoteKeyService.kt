@@ -49,25 +49,34 @@ class RemoteKeyService : AccessibilityService() {
 
     private val main = Handler(Looper.getMainLooper())
 
+    /** VesperTV's Open by itself: on wake and after a restart (version 2). */
+    private val autoStart = AutoStartWatch(this)
+
     /** Taken keys still held: their repeat timers. */
     private val held = HashMap<Int, Runnable>()
 
     override fun onServiceConnected() {
         Link.connected = true
+        Link.autoStart = autoStart
         Link.pushStatus()
+        autoStart.start()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
         Link.connected = false
+        Link.autoStart = null
         Link.pushStatus()
         release()
+        autoStart.stop()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         Link.connected = false
+        Link.autoStart = null
         Link.pushStatus()
         release()
+        autoStart.stop()
         super.onDestroy()
     }
 
@@ -110,7 +119,7 @@ class RemoteKeyService : AccessibilityService() {
         return Link.send(Message.obtain(null, LinkService.KEY).apply { obj = event })
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = autoStart.onEvent(event)
 
     override fun onInterrupt() {}
 }

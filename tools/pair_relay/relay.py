@@ -36,6 +36,11 @@ last device checked in (GET or PUT).
     DELETE /api/sync/<id> -> 204 (X-Vault-Token must match), 404
     DELETE /api/sync/<id>/device -> 204: frees this device's slot
                              (X-Vault-Token + X-Sync-Device), 404
+    GET    /api/sync/<id>/devices -> 200 JSON: the live slots (hashed id,
+                             last check-in, "you" for the caller's own
+                             X-Sync-Device), the limit (X-Vault-Token), 404
+    DELETE /api/sync/<id>/devices/<slot> -> 204: frees another device's
+                             slot and marks it removed (X-Vault-Token)
 
 **At most SYNC_MAX_DEVICES devices per sync** (owner, 2026-11-04). Each
 device sends a random X-Sync-Device id on every sync call; the meta keeps
@@ -43,6 +48,13 @@ a hash of it and its last check-in. A new id past the limit gets 403 with
 X-Sync-Error: device-limit. The limit is per sync (secret), not per link
 code, so a new link code or the recovery code doesn't get around it. A
 device silent for SYNC_DEVICE_IDLE loses its slot (lost or sold box).
+Any device of the sync can list the slots and free one (Settings > Sync >
+Devices on this sync, 2026-11-29: a Reddit user couldn't tell which of
+his 4 were taken). Each device may send its name sealed with the sync's
+key (X-Sync-Label, base64url): the relay keeps it beside the slot as is
+and can't read it; a device refused for the limit can still list them. A freed slot's hash is kept in "gone" for
+SYNC_DEVICE_IDLE: that device gets 403 X-Sync-Error: device-removed instead
+of quietly taking a place again (linking it again gives it a new id).
 
 **Reset sync code** PUTs a small "reset" marker with X-Sync-Revoke: 1: the
 snapshot is overwritten, the device list dropped, further PUTs get 410,
@@ -143,8 +155,12 @@ SYNC_DEVICE_IDLE = 30 * 24 * 3600      # a silent device's slot frees up
 SYNC_DEVICE_TOUCH = 3600               # last-seen rewritten at most hourly
 SYNC_REVOKED_TTL = 30 * 24 * 3600      # how long a reset marker stays
 DEVICE_HEADER = "X-Sync-Device"
+LABEL_HEADER = "X-Sync-Label"
+LABEL_RE = re.compile(r"^[A-Za-z0-9_-]{40,600}$")
 DEVICE_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 SYNC_DEVICE_RE = re.compile(r"^/api/sync/([A-Za-z0-9_-]{22,64})/device$")
+SYNC_DEVICES_RE = re.compile(
+    r"^/api/sync/([A-Za-z0-9_-]{22,64})/devices(?:/([0-9a-f]{32}))?$")
 # Test builds +609/+610 send no device id; turn on once those are gone.
 REQUIRE_DEVICE = os.environ.get("PAIR_SYNC_REQUIRE_DEVICE", "") == "1"
 VERSION_RE = re.compile(r'^(?:W/)?"?(\d{1,12})"?$')
@@ -429,6 +445,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self._app_ok() or not self._sync_rate_ok():
                 return
             return self._sync_get(sy.group(1))
+        ds = SYNC_DEVICES_RE.match(path)
+        if ds and not ds.group(2):
+            if not self._app_ok() or not self._sync_rate_ok():
+                return
+            return self._sync_devices(ds.group(1))
         m = ID_RE.match(path)
         if not m:
             return self._send(404)
@@ -504,6 +525,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self._app_ok() or not self._sync_rate_ok():
                 return
             return self._sync_leave(d.group(1))
+        ds = SYNC_DEVICES_RE.match(path)
+        if ds and ds.group(2):
+            if not self._app_ok() or not self._sync_rate_ok():
+                return
+            return self._sync_remove(ds.group(1), ds.group(2))
         v = VAULT_ID_RE.match(path)
         sy = SYNC_ID_RE.match(path)
         if not v and not sy:
@@ -712,11 +738,17 @@ class Handler(BaseHTTPRequestHandler):
             now = int(time.time())
             revoke = self.headers.get("X-Sync-Revoke") == "1"
             devices = dict((m or {}).get("dev") or {})
+            gone = _live_gone(m, now)
+            labels = dict((m or {}).get("lbl") or {})
             if not revoke:
-                probe = {"dev": devices}
+                probe = {"dev": devices, "gone": gone}
+                if labels:
+                    probe["lbl"] = labels
                 if self._sync_device(probe, now) is None:
                     return
                 devices = probe.get("dev", devices)
+                labels = {k: v for k, v in (probe.get("lbl") or {}).items()
+                          if k in devices}
             old = m.get("size", 0) if m else 0
             if _vault_total() - old + length > VAULT_MAX_TOTAL:
                 return self._send(507)
@@ -729,6 +761,10 @@ class Handler(BaseHTTPRequestHandler):
                        "ver": version}
                 if devices:
                     new["dev"] = devices
+                if gone:
+                    new["gone"] = gone
+                if labels:
+                    new["lbl"] = labels
             try:
                 _write_atomic(blob, body)
                 _write_atomic(meta, json.dumps(new).encode("utf-8"))
@@ -756,6 +792,15 @@ class Handler(BaseHTTPRequestHandler):
         live = {h: t for h, t in devices.items()
                 if now - t < SYNC_DEVICE_IDLE}
         h = _device_hash(device)
+        if h in _live_gone(m, now):
+            # Removed on another device: it stops instead of taking a
+            # place again (linked again = a new id).
+            self.send_response(403)
+            self.send_header("X-Sync-Error", "device-removed")
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return None
         if h not in live and len(live) >= SYNC_MAX_DEVICES:
             self.send_response(403)
             self.send_header("X-Sync-Error", "device-limit")
@@ -764,11 +809,22 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             return None
+        labels = {k: v for k, v in (m.get("lbl") or {}).items()
+                  if k in live or k == h}
+        label = self.headers.get(LABEL_HEADER, "")
+        relabel = bool(LABEL_RE.match(label)) and labels.get(h) != label
+        if relabel:
+            labels[h] = label
         if (h in live and now - live[h] < SYNC_DEVICE_TOUCH
-                and len(live) == len(devices)):
+                and len(live) == len(devices) and not relabel
+                and len(labels) == len(m.get("lbl") or {})):
             return False
         live[h] = now
         m["dev"] = live
+        if labels:
+            m["lbl"] = labels
+        else:
+            m.pop("lbl", None)
         return True
 
     def _sync_leave(self, sid):
@@ -785,14 +841,107 @@ class Handler(BaseHTTPRequestHandler):
             if not hmac.compare_digest(m.get("tok", ""), _token_hash(token)):
                 return self._send(403)
             devices = m.get("dev") or {}
-            if devices.pop(_device_hash(device), None) is not None:
+            h = _device_hash(device)
+            if devices.pop(h, None) is not None:
                 m["dev"] = devices
+                (m.get("lbl") or {}).pop(h, None)
+                if not m.get("lbl"):
+                    m.pop("lbl", None)
                 try:
                     _write_atomic(_vault_paths(vid)[1],
                                   json.dumps(m).encode("utf-8"))
                 except OSError:
                     return self._send(500)
         return self._send(204)
+
+    def _sync_token_meta(self, vid):
+        """The sync's meta when X-Vault-Token is right; else None (sent)."""
+        token = self.headers.get("X-Vault-Token", "")
+        if not TOKEN_RE.match(token):
+            self._send(400)
+            return None
+        m = _vault_meta(vid)
+        if m is None:
+            self._send(404)
+            return None
+        if not hmac.compare_digest(m.get("tok", ""), _token_hash(token)):
+            self._send(403)
+            return None
+        if m.get("revoked"):
+            self._send(410)
+            return None
+        return m
+
+    def _sync_devices(self, sid):
+        """Devices on this sync: the live slots (no names: those are in
+        the encrypted snapshot)."""
+        device = self.headers.get(DEVICE_HEADER, "")
+        mine = _device_hash(device) if DEVICE_RE.match(device) else None
+        with _vault_lock:
+            m = self._sync_token_meta(_sync_key(sid))
+            if m is None:
+                return
+            body = json.dumps(
+                _sync_devices_reply(m, mine, int(time.time()))).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _sync_remove(self, sid, slot):
+        """Frees another device's slot; that device is refused
+        (device-removed) for SYNC_DEVICE_IDLE."""
+        vid = _sync_key(sid)
+        with _vault_lock:
+            m = self._sync_token_meta(vid)
+            if m is None:
+                return
+            now = int(time.time())
+            devices = m.get("dev") or {}
+            devices.pop(slot, None)
+            m["dev"] = devices
+            if not devices:
+                m.pop("dev")
+            (m.get("lbl") or {}).pop(slot, None)
+            if not m.get("lbl"):
+                m.pop("lbl", None)
+            gone = _live_gone(m, now)
+            gone[slot] = now
+            m["gone"] = gone
+            try:
+                _write_atomic(_vault_paths(vid)[1],
+                              json.dumps(m).encode("utf-8"))
+            except OSError:
+                return self._send(500)
+        return self._send(204)
+
+
+def _sync_devices_reply(m, mine, now):
+    live = {h: t for h, t in (m.get("dev") or {}).items()
+            if now - t < SYNC_DEVICE_IDLE}
+    labels = m.get("lbl") or {}
+
+    def entry(h, t):
+        e = {"id": h, "seen": t, "you": h == mine}
+        if h in labels:
+            e["label"] = labels[h]
+        return e
+
+    return {
+        "max": SYNC_MAX_DEVICES,
+        "idle": SYNC_DEVICE_IDLE,
+        "now": now,
+        "devices": [entry(h, t)
+                    for h, t in sorted(live.items(), key=lambda e: -e[1])],
+    }
+
+
+def _live_gone(m, now):
+    """The removed devices still refused (hash -> when removed)."""
+    return {h: t for h, t in ((m or {}).get("gone") or {}).items()
+            if now - t < SYNC_DEVICE_IDLE}
 
 
 def _device_hash(device):

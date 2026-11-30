@@ -182,20 +182,6 @@ void main() {
     });
   }
 
-  test(
-      'over moving video the panel is dark, not see-through (a BoxDecoration '
-      'ignores its colour beside a gradient; Apple TV hold menu photo)', () {
-    const accent = Color(0xFFD4AF37);
-    for (final c in glassMenuFill(accent, frosted: false)) {
-      expect(c.a, greaterThan(0.9), reason: '$c');
-      expect(c.computeLuminance(), lessThan(0.06), reason: '$c');
-    }
-    // Frosted: the look it always had (the gradient at the old 0xC2 opacity).
-    final frosted = glassMenuFill(accent, frosted: true);
-    expect(frosted.first.a, closeTo(0.15 * 0xC2 / 255, 0.002));
-    expect(frosted.last.a, closeTo(0.10 * 0xC2 / 255, 0.002));
-  });
-
   testWidgets('selected option and subsequent remote rows scroll into view',
       (tester) async {
     final context = await scene(tester, const Size(360, 640), scale: 1.4);

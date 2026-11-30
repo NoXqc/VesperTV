@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 
 import '../../l10n/l10n.dart';
-import '../../services/app_update_service.dart';
 import '../../services/remote_buttons.dart';
 import '../../utils/constants.dart';
 import '../../widgets/settings_scaffold.dart';
@@ -44,7 +42,7 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
   Timer? _learnTimeout;
 
   /// Android: [RemoteKeys] (buttons the box keeps); null elsewhere.
-  ({bool installed, bool enabled, bool connected})? _boxKeys;
+  ({bool installed, bool enabled, bool connected, int version})? _boxKeys;
 
   /// The remote buttons add-on is downloading.
   bool _installing = false;
@@ -137,31 +135,12 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
   /// installer, like Check for Updates does with VesperTV itself.
   Future<void> _installAddon() async {
     if (_installing) return;
-    final updates = AppUpdateService();
-    if (!await updates.canRequestInstalls()) {
-      _say(tr(
-          'Allow {app} to install apps on the next screen, then come back and press this again.',
-          {'app': AppConstants.appName}));
-      await updates.requestInstallPermission();
-      return;
-    }
     setState(() => _installing = true);
-    try {
-      final head = await http
-          .head(Uri.parse(RemoteKeys.addonUrl))
-          .timeout(const Duration(seconds: 15));
-      final size = int.tryParse(head.headers['content-length'] ?? '') ?? 0;
-      if (head.statusCode != 200 || size <= 0) {
-        throw UpdateDownloadException('HTTP ${head.statusCode}');
-      }
-      final file = await updates.downloadUpdate(RemoteKeys.addonUrl,
-          expectedSizeBytes: size);
-      await updates.installApk(file.path);
-    } catch (_) {
-      if (mounted) _say(tr('Download failed. Please try again.'));
-    } finally {
-      if (mounted) setState(() => _installing = false);
-    }
+    final result = await RemoteKeys.installAddon();
+    if (!mounted) return;
+    setState(() => _installing = false);
+    final message = addonInstallMessage(result);
+    if (message != null) _say(message);
   }
 
   void _say(String text) =>
@@ -339,6 +318,16 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
     );
   }
 }
+
+/// What to tell the viewer after [RemoteKeys.installAddon]; null when
+/// Android's installer took over.
+String? addonInstallMessage(AddonInstall result) => switch (result) {
+      AddonInstall.needsPermission => tr(
+          'Allow {app} to install apps on the next screen, then come back and press this again.',
+          {'app': AppConstants.appName}),
+      AddonInstall.failed => tr('Download failed. Please try again.'),
+      AddonInstall.started => null,
+    };
 
 /// "Side drawer", "Last channel"... for a [PlayerArrow] action id.
 String playerArrowLabel(String id) => tr(PlayerArrow.actions

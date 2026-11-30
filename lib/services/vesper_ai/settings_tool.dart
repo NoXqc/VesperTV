@@ -162,6 +162,31 @@ final List<_AiSetting> _aiSettings = [
       read: (b) => _subtitleSizeKey(b.prefs.subtitleScale),
       write: (b, v) async => b.prefs.setSubtitleScale(_subtitleScales[v]!)),
   _AiSetting(
+      'subtitle_background',
+      'playback',
+      'Subtitle background',
+      'Behind subtitles and captions: box (the black box), faded (a lighter '
+          'box), outline (no box, edged letters), shadow (no box).',
+      choices: [for (final c in SubtitleStyle.backgrounds) c],
+      read: (b) => b.prefs.subtitleStyle.background,
+      write: (b, v) async => b.prefs.setSubtitleBackground('$v')),
+  _AiSetting('subtitle_colour', 'playback', 'Subtitle colour',
+      'The colour of subtitles and captions.',
+      choices: [for (final c in SubtitleStyle.colours) c],
+      read: (b) => b.prefs.subtitleStyle.colour,
+      write: (b, v) async => b.prefs.setSubtitleColour('$v')),
+  _AiSetting('subtitle_font', 'playback', 'Subtitle font',
+      'The font of subtitles and captions.',
+      choices: [
+        for (final (id, name) in SubtitleStyle.fonts)
+          (id.isEmpty ? 'default' : id, name),
+      ],
+      read: (b) => b.prefs.subtitleStyle.font.isEmpty
+          ? 'default'
+          : b.prefs.subtitleStyle.font,
+      write: (b, v) async =>
+          b.prefs.setSubtitleFont(v == 'default' ? '' : '$v')),
+  _AiSetting(
       'audio_language',
       'playback',
       'Preferred audio language',
@@ -464,12 +489,13 @@ final List<_AiSetting> _aiSettings = [
       'look',
       'Column lines',
       'The colour of the lines between the TV home\'s columns and in the '
-          'guide (this profile).',
+          'guide (this profile); none = transparent, no lines.',
       choices: [
         ('default', 'Default'),
         ('accent', 'Theme color'),
         ('white', 'White'),
         for (final c in GroupColor.presets) (c.id, c.name),
+        ('none', 'Transparent'),
       ],
       read: (b) =>
           b.prefs.columnLines.isEmpty ? 'default' : b.prefs.columnLines,
@@ -647,6 +673,13 @@ final List<_AiSetting> _aiSettings = [
       'Hides Multiview and the player\'s Open in Multiview.',
       (b) => b.prefs.hideMultiview,
       (b, on) => b.prefs.setHideMultiview(on)),
+  _switch(
+      'hide_history_group',
+      'tabs',
+      'Hide History group',
+      'Hides the TV tab\'s History group (this profile).',
+      (b) => b.prefs.hideHistoryGroup,
+      (b, on) => b.prefs.setHideHistoryGroup(on)),
   _switch(
       'hide_catch_up_group',
       'tabs',

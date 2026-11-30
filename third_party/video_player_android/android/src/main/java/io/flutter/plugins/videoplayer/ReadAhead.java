@@ -164,6 +164,19 @@ final class ReadAhead {
     }
   }
 
+  /**
+   * The most connections it may open (from Dart): the subscription's own limit for a provider's
+   * file (a second connection on a 1-connection account would cut the first), 3 at most.
+   */
+  void setMaxConnections(int n) {
+    lock.lock();
+    try {
+      t.maxConnections = Math.max(1, Math.min(3, n));
+    } finally {
+      lock.unlock();
+    }
+  }
+
   /** The file's average bitrate (from Dart): a download slower than this gets more connections. */
   void setNeededMbps(double mbps) {
     lock.lock();

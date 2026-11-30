@@ -15,11 +15,13 @@ import '../services/catalog_database.dart';
 import '../services/desktop_mini_player.dart';
 import '../services/playback_service.dart';
 import '../services/playlist_manager.dart';
+import '../services/search_title_groups.dart';
 import '../services/storage_service.dart';
 import '../utils/tv_theme.dart';
 import '../utils/title_search.dart';
 import '../widgets/title_hold_menu.dart';
 import '../widgets/poster_card.dart';
+import '../widgets/search_source_menu.dart';
 import '../widgets/settings_scaffold.dart';
 import '../widgets/tv_text_field_gate.dart';
 import 'archive_detail_screen.dart';
@@ -191,6 +193,25 @@ class _SearchScreenState extends State<SearchScreen> {
     _localMatches[category] = (signature, found);
     return found;
   }
+
+  /// One row's results as one group per title ([groupSearchTitles]), kept
+  /// while that row's result list is the same object (Media Hub replies
+  /// rebuild the page; the grouping runs once per query).
+  final Map<String, (Object, Object)> _titleGroups = {};
+  List<SearchTitleGroup<T>> _grouped<T>(String row, List<T> items,
+      String Function(T) nameOf, int? Function(T) yearOf) {
+    final hit = _titleGroups[row];
+    if (hit != null && identical(hit.$1, items)) {
+      return hit.$2 as List<SearchTitleGroup<T>>;
+    }
+    final groups = groupSearchTitles(items, nameOf: nameOf, yearOf: yearOf);
+    _titleGroups[row] = (items, groups);
+    return groups;
+  }
+
+  List<SearchTitleGroup<Channel>> _channelGroups(
+          String row, List<Channel> items) =>
+      _grouped(row, items, (c) => c.name, (c) => c.releaseDate?.year);
 
   /// -1 means the search field/suggestion pills, otherwise an index into
   /// whichever `_ResultRow` list [build] most recently produced — see
@@ -542,6 +563,60 @@ class _SearchScreenState extends State<SearchScreen> {
         MaterialPageRoute(builder: (_) => MovieDetailScreen(channel: channel)));
   }
 
+  /// A movie (or M3U show) result: one copy opens as before, two or more
+  /// ask which ("Choose a source"), the copy played last first.
+  Future<void> _openTitleGroup(SearchTitleGroup<Channel> group) async {
+    if (!group.hasCopies) return _openTitle(group.first);
+    final recent = _recentlyPlayed();
+    final ranks = {for (final (i, c) in recent.indexed) c.id: i};
+    final pick = await _chooseSource(group.lastPlayedFirst((c) => ranks[c.id]),
+        (c) => c.name, (c) => c.playlistId);
+    if (pick != null && mounted) _openTitle(pick);
+  }
+
+  Future<void> _openSeriesGroup(SearchTitleGroup<XtreamSeries> group) async {
+    if (!group.hasCopies) return _openSeries(group.first);
+    // History keeps episodes; each knows its show.
+    final recent = _recentlyPlayed();
+    int? rankOf(XtreamSeries s) {
+      for (final (i, c) in recent.indexed) {
+        if (c.seriesId == s.seriesId && c.playlistId == s.playlistId) return i;
+      }
+      return null;
+    }
+
+    final pick = await _chooseSource(
+        group.lastPlayedFirst(rankOf), (s) => s.name, (s) => s.playlistId);
+    if (pick != null && mounted) _openSeries(pick);
+  }
+
+  /// The viewer's history, newest first (both players record it); none in
+  /// a page without playback (tests).
+  List<Channel> _recentlyPlayed() =>
+      context.read<PlaybackService?>()?.recentlyPlayed ?? const [];
+
+  /// "Choose a source" for [group]'s copies in their order: a playlist name
+  /// per row when the copies come from two or more playlists, else "IPTV".
+  Future<T?> _chooseSource<T>(SearchTitleGroup<T> group,
+      String Function(T) nameOf, String Function(T) playlistOf) async {
+    final playlists = {
+      for (final p in context.read<PlaylistManager>().profiles) p.id: p.name
+    };
+    final many = group.copies.map(playlistOf).toSet().length > 1;
+    final index = await showSearchSourceMenu(context,
+        title: group.displayTitle,
+        options: [
+          for (final (i, copy) in group.copies.indexed)
+            SearchSourceOption(
+              source: many ? playlists[playlistOf(copy)] ?? 'IPTV' : 'IPTV',
+              title: nameOf(copy),
+              quality: group.qualities[i].label,
+            ),
+        ]);
+    if (index == null || !mounted) return null;
+    return group.copies[index];
+  }
+
   /// Explicit Up/Down between the search field and each result row — see
   /// [_ResultRow]'s doc comment for why this can't be left to default
   /// traversal. `-1` (the search field) is one end of the range, the last
@@ -827,8 +902,8 @@ class _SearchScreenState extends State<SearchScreen> {
         ? _dbVodResults
         : _matching(playlist, 'vod', search);
     if (!prefs.hideMovies && vodMatches != null && vodMatches.isNotEmpty) {
-      rows.add(_buildChannelRow(rows.length, tr('Movies'), vodMatches,
-          isPoster: true));
+      rows.add(_buildTitleRow(
+          rows.length, tr('Movies'), _channelGroups('vod', vodMatches)));
     }
 
     if (prefs.hideShows) {
@@ -836,13 +911,17 @@ class _SearchScreenState extends State<SearchScreen> {
     } else if (playlist.hasCatalogDb) {
       final seriesMatches = _dbSeriesResults;
       if (seriesMatches != null && seriesMatches.isNotEmpty) {
-        rows.add(_buildSeriesRow(rows.length, tr('TV Shows'), seriesMatches));
+        rows.add(_buildSeriesRow(
+            rows.length,
+            tr('TV Shows'),
+            _grouped('series', seriesMatches, (s) => s.name,
+                (s) => s.releaseDate?.year)));
       }
     } else {
       final seriesMatches = _matching(playlist, 'series', search);
       if (seriesMatches.isNotEmpty) {
-        rows.add(_buildChannelRow(rows.length, tr('TV Shows'), seriesMatches,
-            isPoster: true));
+        rows.add(_buildTitleRow(rows.length, tr('TV Shows'),
+            _channelGroups('m3u_series', seriesMatches)));
       }
     }
 
@@ -908,8 +987,9 @@ class _SearchScreenState extends State<SearchScreen> {
   /// whatever `ListView.builder` happened to lay out most recently (which
   /// doesn't reliably match the focused widget's actual row once lazy
   /// building and scrolling are involved).
-  _ResultRow _buildChannelRow(int rowIndex, String label, List<Channel> items,
-      {bool isPoster = false}) {
+  /// Live channels: every match its own card (copies of a channel stay
+  /// apart here; movies and shows group, [_buildTitleRow]).
+  _ResultRow _buildChannelRow(int rowIndex, String label, List<Channel> items) {
     final rowKey = _rowKey('local_$label');
     final firstFocusNode = _rowNode('local_$label');
     final children = <Widget>[
@@ -920,18 +1000,15 @@ class _SearchScreenState extends State<SearchScreen> {
           title: items[i].name,
           sourceLabel: _sourceNames?[items[i].playlistId],
           imageUrl: items[i].logoUrl,
-          rating: isPoster ? items[i].rating : null,
           // Logos: as wide as a poster (so the name gets the same size),
           // a short box.
           cardWidth: _cardWidth,
-          cardPosterHeight: isPoster ? _posterHeight : 64 * _scale,
-          fit: isPoster ? BoxFit.cover : BoxFit.contain,
+          cardPosterHeight: 64 * _scale,
+          fit: BoxFit.contain,
           isFavorite:
               context.read<PlaylistManager>().isChannelFavorited(items[i].id),
-          onToggleFavorite: () => isPoster
-              ? _holdMovie(items[i])
-              : _toggleChannelFavorite(items[i]),
-          onTap: () => isPoster ? _openTitle(items[i]) : _openChannel(items[i]),
+          onToggleFavorite: () => _toggleChannelFavorite(items[i]),
+          onTap: () => _openChannel(items[i]),
           onFocusGained: () {
             _focusedZone = rowIndex;
             _ensureRowVisible(rowKey);
@@ -939,35 +1016,114 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
     ];
     return _ResultRow(label, rowKey, firstFocusNode, children,
-        posterHeight: isPoster ? _posterHeight : 64 * _scale);
+        posterHeight: 64 * _scale);
+  }
+
+  /// A movie / show result's card. One copy: the card as before (its own
+  /// name and playlist). Two or more: the clean title + year, "N sources"
+  /// and the best copy's quality tag; poster and rating from the first copy
+  /// (best picture first) that has one.
+  PosterCard _titleCard<T>(
+    SearchTitleGroup<T> group, {
+    required Key key,
+    required FocusNode? focusNode,
+    required String Function(T) nameOf,
+    required String playlistId,
+    required String? Function(T) imageOf,
+    String? Function(T)? ratingOf,
+    required bool Function(T) isStarred,
+    required void Function(T) onHold,
+    required VoidCallback onTap,
+    required int rowIndex,
+    required GlobalKey rowKey,
+  }) {
+    final many = group.hasCopies;
+    String? firstOf(String? Function(T) of) {
+      for (final copy in group.copies) {
+        final value = of(copy);
+        if (value != null && value.isNotEmpty) return value;
+      }
+      return null;
+    }
+
+    // Hold OK acts on a starred copy when there is one, so the hold menu's
+    // Add / Remove matches the card's star.
+    final starred = group.copies.where(isStarred).firstOrNull;
+    return PosterCard(
+      key: key,
+      focusNode: focusNode,
+      title: many ? group.displayTitle : nameOf(group.first),
+      sourceLabel: many
+          ? tr('{n} sources', {'n': group.copies.length})
+          : _sourceNames?[playlistId],
+      imageUrl: many ? firstOf(imageOf) : imageOf(group.first),
+      rating: ratingOf == null
+          ? null
+          : (many ? firstOf(ratingOf) : ratingOf(group.first)),
+      tag: many ? group.best.label : null,
+      cardWidth: _cardWidth,
+      cardPosterHeight: _posterHeight,
+      isFavorite: starred != null,
+      onToggleFavorite: () => onHold(starred ?? group.first),
+      onTap: onTap,
+      onFocusGained: () {
+        _focusedZone = rowIndex;
+        _ensureRowVisible(rowKey);
+      },
+    );
+  }
+
+  /// Movies (and M3U shows): one card per title, its copies behind
+  /// "Choose a source" (services/search_title_groups.dart).
+  _ResultRow _buildTitleRow(
+      int rowIndex, String label, List<SearchTitleGroup<Channel>> groups) {
+    final rowKey = _rowKey('local_$label');
+    final firstFocusNode = _rowNode('local_$label');
+    final playlist = context.read<PlaylistManager>();
+    final children = <Widget>[
+      for (final (i, group) in groups.indexed)
+        _titleCard<Channel>(
+          group,
+          key: ValueKey('${label}_${group.first.id}'),
+          focusNode: i == 0 ? firstFocusNode : null,
+          nameOf: (c) => c.name,
+          playlistId: group.first.playlistId,
+          imageOf: (c) => c.logoUrl,
+          ratingOf: (c) => c.rating,
+          isStarred: (c) => playlist.isChannelFavorited(c.id),
+          onHold: _holdMovie,
+          onTap: () => _openTitleGroup(group),
+          rowIndex: rowIndex,
+          rowKey: rowKey,
+        ),
+    ];
+    return _ResultRow(label, rowKey, firstFocusNode, children,
+        hasSource: groups.any((g) => g.hasCopies), posterHeight: _posterHeight);
   }
 
   _ResultRow _buildSeriesRow(
-      int rowIndex, String label, List<XtreamSeries> items) {
+      int rowIndex, String label, List<SearchTitleGroup<XtreamSeries>> groups) {
     final rowKey = _rowKey('series_$label');
     final firstFocusNode = _rowNode('series_$label');
+    final playlist = context.read<PlaylistManager>();
     final children = <Widget>[
-      for (var i = 0; i < items.length; i++)
-        PosterCard(
-          key: ValueKey('series_${items[i].id}'),
+      for (final (i, group) in groups.indexed)
+        _titleCard<XtreamSeries>(
+          group,
+          key: ValueKey('series_${group.first.id}'),
           focusNode: i == 0 ? firstFocusNode : null,
-          title: items[i].name,
-          sourceLabel: _sourceNames?[items[i].playlistId],
-          imageUrl: items[i].coverUrl,
-          cardWidth: _cardWidth,
-          cardPosterHeight: _posterHeight,
-          isFavorite:
-              context.read<PlaylistManager>().isSeriesFavorited(items[i].id),
-          onToggleFavorite: () => _holdSeries(items[i]),
-          onTap: () => _openSeries(items[i]),
-          onFocusGained: () {
-            _focusedZone = rowIndex;
-            _ensureRowVisible(rowKey);
-          },
+          nameOf: (s) => s.name,
+          playlistId: group.first.playlistId,
+          imageOf: (s) => s.coverUrl,
+          isStarred: (s) => playlist.isSeriesFavorited(s.id),
+          onHold: _holdSeries,
+          onTap: () => _openSeriesGroup(group),
+          rowIndex: rowIndex,
+          rowKey: rowKey,
         ),
     ];
     return _ResultRow(label, rowKey, firstFocusNode, children,
-        posterHeight: _posterHeight);
+        hasSource: groups.any((g) => g.hasCopies), posterHeight: _posterHeight);
   }
 
   /// Row titles grow with the cards (not past them).

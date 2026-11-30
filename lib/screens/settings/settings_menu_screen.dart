@@ -41,7 +41,8 @@ class SettingsMenuScreen extends StatefulWidget {
   State<SettingsMenuScreen> createState() => _SettingsMenuScreenState();
 }
 
-class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
+class _SettingsMenuScreenState extends State<SettingsMenuScreen>
+    with _RecordingVolumes {
   final _railScope = FocusScopeNode(debugLabel: 'settings-rail');
   final _paneScope = FocusScopeNode(debugLabel: 'settings-pane');
   final List<FocusNode> _railNodes = [];
@@ -54,7 +55,6 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
   int _selected = 1;
   bool _inPane = false;
   String? _nativeStatus;
-  List<RecordingVolume> _volumes = const [];
 
   @override
   void initState() {
@@ -66,9 +66,6 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
         if (mounted) setState(() => _nativeStatus = s);
       }, onError: (_) {});
     }
-    loadRecordingVolumes().then((v) {
-      if (mounted) setState(() => _volumes = v);
-    });
   }
 
   /// The category the remote stopped on: its page is built after a short
@@ -362,43 +359,148 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
   }
 }
 
+/// The section of each category that is open (owner, 2026-11-29: "a sub
+/// group has a drop down. Make it easier for users to navigate and see
+/// more. In appearance if I want to tweak my live tv I need to scroll
+/// through all the tabs toggles"): one per category, kept while the app
+/// runs; none = every section folded.
+final _openSections = <String, String>{};
+
+/// Tests: every category back to its folded sections.
+@visibleForTesting
+void resetSettingsFolds() => _openSections.clear();
+
+/// Tests written before the folds look for a row as soon as its page opens:
+/// test/flutter_test_config.dart turns folding off for them, and
+/// test/settings_folds_test.dart back on.
+@visibleForTesting
+bool debugFoldSettingsSections = true;
+
+/// Whether [category]'s titled sections fold: two or more of them (one
+/// section alone stays open, with its title as before).
+bool settingsSectionsFold(SettingsCategory category) =>
+    debugFoldSettingsSections &&
+    category.sections
+            .where((s) => s.title != null && !s.highlight && s.items.isNotEmpty)
+            .length >=
+        2;
+
 /// The rows of [category], under their section titles. [help] follows the
-/// focused row's explanation; [firstNode] goes on [first] (the row Right
-/// from the categories lands on).
+/// focused row's explanation; [firstNode] goes on the first row on screen
+/// (the one Right from the categories lands on: [first], or the first
+/// section's header when it's folded).
+///
+/// With two or more titled sections, each is a header that opens like a
+/// drop-down ([settingsSectionsFold]); one is open at a time. Untitled
+/// sections and the Start here card always show their rows.
 List<Widget> settingsSectionWidgets(SettingsCategory category,
     {required VoidCallback refresh,
     ValueNotifier<String?>? help,
     FocusNode? firstNode,
     SettingsItem? first}) {
+  final folds = settingsSectionsFold(category);
+  final open = _openSections[category.id];
+  var entryGiven = false;
+  FocusNode? entryFor(Object row) {
+    if (entryGiven || firstNode == null) return null;
+    final isEntry = row is SettingsItem ? identical(row, first) : true;
+    if (!isEntry) return null;
+    entryGiven = true;
+    return firstNode;
+  }
+
+  Widget tile(SettingsItem item) => SettingsItemTile(
+        key: ValueKey('setting-${item.id}'),
+        item: item,
+        refresh: refresh,
+        help: help,
+        focusNode: entryFor(item),
+      );
+
   return [
     for (final section in category.sections)
       if (section.items.isNotEmpty)
         if (section.highlight)
           SettingsHighlightCard(
             title: section.title,
-            children: [
-              for (final item in section.items)
-                SettingsItemTile(
-                  key: ValueKey('setting-${item.id}'),
-                  item: item,
-                  refresh: refresh,
-                  help: help,
-                  focusNode: identical(item, first) ? firstNode : null,
-                ),
-            ],
+            children: [for (final item in section.items) tile(item)],
           )
-        else ...[
+        else if (folds && section.title != null) ...[
+          SettingsFoldHeader(
+            key: ValueKey('fold-${category.id}-${section.title}'),
+            title: section.title!,
+            items: section.items,
+            open: open == section.title,
+            help: help,
+            focusNode: entryFor(section),
+            onTap: () {
+              if (open == section.title) {
+                _openSections.remove(category.id);
+              } else {
+                _openSections[category.id] = section.title!;
+              }
+              refresh();
+            },
+          ),
+          if (open == section.title)
+            for (final item in section.items) tile(item),
+        ] else ...[
           if (section.title != null) SettingsSectionTitle(section.title!),
-          for (final item in section.items)
-            SettingsItemTile(
-              key: ValueKey('setting-${item.id}'),
-              item: item,
-              refresh: refresh,
-              help: help,
-              focusNode: identical(item, first) ? firstNode : null,
-            ),
+          for (final item in section.items) tile(item),
         ],
   ];
+}
+
+/// A folding section's header ([settingsSectionWidgets]): its title, the
+/// names of what's inside while folded, a chevron. OK / a tap opens it (and
+/// folds the one that was open); OK again folds it.
+class SettingsFoldHeader extends StatelessWidget {
+  const SettingsFoldHeader({
+    super.key,
+    required this.title,
+    required this.items,
+    required this.open,
+    required this.onTap,
+    this.help,
+    this.focusNode,
+  });
+
+  final String title;
+  final List<SettingsItem> items;
+  final bool open;
+  final VoidCallback onTap;
+  final ValueNotifier<String?>? help;
+  final FocusNode? focusNode;
+
+  String get _names => [
+        for (final item in items)
+          if (item.title.isNotEmpty) item.title
+      ].join(' · ');
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Semantics(
+          expanded: open,
+          child: SettingRow(
+            focusNode: focusNode,
+            icon: open ? Icons.expand_less : Icons.expand_more,
+            title: title,
+            // Folded: what's inside, so a setting is found without opening
+            // every section.
+            subtitle: open ? null : _names,
+            selected: open,
+            trailing: Text('${items.length}',
+                style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.5),
+                    fontWeight: FontWeight.w600)),
+            onFocusChange: (f) {
+              if (f) help?.value = _names;
+            },
+            onTap: onTap,
+          ),
+        ),
+      );
 }
 
 /// The Settings search category's header.
@@ -419,6 +521,58 @@ Future<List<RecordingVolume>> loadRecordingVolumes() async {
     return await RecordingService.instance.volumes();
   } catch (_) {
     return const [];
+  }
+}
+
+/// The Settings screens' copy of [loadRecordingVolumes], loaded again when
+/// the network folder is set up, changed or removed while Settings stays
+/// open (AMD, 2026-11-29: a folder just set up was missing from "Save
+/// recordings and downloads to", which offered and ticked This device even
+/// after Save and use it, until Settings was opened again).
+mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
+  List<RecordingVolume> _volumes = const [];
+  bool _volumesLoading = false;
+
+  /// The network folder the list was loaded with (null = none).
+  String? _volumesNetwork;
+
+  static String? get _networkNow => RecordingService.downloadsSupported
+      ? RecordingService.instance.settings.network?.base
+      : null;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVolumes();
+    if (RecordingService.downloadsSupported) {
+      RecordingService.instance.addListener(_onRecordingSettings);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (RecordingService.downloadsSupported) {
+      RecordingService.instance.removeListener(_onRecordingSettings);
+    }
+    super.dispose();
+  }
+
+  void _loadVolumes() {
+    if (_volumesLoading) return;
+    _volumesLoading = true;
+    loadRecordingVolumes().then((v) {
+      _volumesLoading = false;
+      _volumesNetwork = _networkNow;
+      if (mounted) setState(() => _volumes = v);
+    });
+  }
+
+  /// The service notifies on every change (downloads too): reload only when
+  /// the network folder isn't the one the list has.
+  void _onRecordingSettings() {
+    if (mounted && !_volumesLoading && _networkNow != _volumesNetwork) {
+      _loadVolumes();
+    }
   }
 }
 
@@ -521,18 +675,15 @@ class SettingsSearchScreen extends StatefulWidget {
   State<SettingsSearchScreen> createState() => _SettingsSearchScreenState();
 }
 
-class _SettingsSearchScreenState extends State<SettingsSearchScreen> {
+class _SettingsSearchScreenState extends State<SettingsSearchScreen>
+    with _RecordingVolumes {
   final _query = TextEditingController();
   final _focus = FocusNode(debugLabel: 'settings-search-phone');
-  List<RecordingVolume> _volumes = const [];
 
   @override
   void initState() {
     super.initState();
     _query.addListener(_refresh);
-    loadRecordingVolumes().then((v) {
-      if (mounted) setState(() => _volumes = v);
-    });
   }
 
   @override
@@ -864,17 +1015,8 @@ class SettingsCategoryScreen extends StatefulWidget {
   State<SettingsCategoryScreen> createState() => _SettingsCategoryScreenState();
 }
 
-class _SettingsCategoryScreenState extends State<SettingsCategoryScreen> {
-  List<RecordingVolume> _volumes = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    loadRecordingVolumes().then((v) {
-      if (mounted) setState(() => _volumes = v);
-    });
-  }
-
+class _SettingsCategoryScreenState extends State<SettingsCategoryScreen>
+    with _RecordingVolumes {
   void _refresh() {
     if (mounted) setState(() {});
   }

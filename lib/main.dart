@@ -1596,7 +1596,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           storage: _storage,
           refreshGuide: () =>
               _epgService.refreshOnce(_playlistManager.epgSources()),
-          syncPlaylists: _playlistManager.runDueCatalogSync,
+          syncPlaylists: (stop) =>
+              _playlistManager.runDueCatalogSync(stop: stop, early: true),
         );
         // No-op for most launches (no key set, or already refreshed this
         // week) — see PlaylistManager.refreshWhatsNewTmdbIfDue's doc

@@ -86,14 +86,17 @@ class LiveTimeshift {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   /// Switches the copy on for [c]'s live channel. Null when on, else why not
-  /// (for Send log).
-  static Future<String?> arm(VideoPlayerHdrController c) async {
+  /// (for Send log). [tile]: a Multiview screen in full screen (the native
+  /// player keeps the copy to the main player otherwise).
+  static Future<String?> arm(VideoPlayerHdrController c,
+      {bool tile = false}) async {
     if (!supported) return 'not on this device';
     try {
       final r = await _stats.invokeMapMethod<Object?, Object?>('setTimeshift', {
         'playerId': SubtitleTracks.playerIdOf(c),
         'on': minutes > 0,
         'minutes': minutes,
+        if (tile) 'tile': true,
       });
       if (r == null) return 'no answer';
       return r['on'] == true ? null : (r['reason'] as String? ?? 'off');
@@ -101,6 +104,22 @@ class LiveTimeshift {
       return 'not in this player';
     } on PlatformException catch (e) {
       return e.code;
+    }
+  }
+
+  /// Back to reading the network (live) and the copy dropped.
+  static Future<void> switchOff(VideoPlayerHdrController c) async {
+    if (!supported) return;
+    try {
+      await _stats.invokeMapMethod<Object?, Object?>('setTimeshift', {
+        'playerId': SubtitleTracks.playerIdOf(c),
+        'on': false,
+        'minutes': 0,
+      });
+    } on MissingPluginException {
+      // Not in this player.
+    } on PlatformException {
+      // The player is gone.
     }
   }
 

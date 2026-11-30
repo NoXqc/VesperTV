@@ -12,7 +12,9 @@ import '../models/channel.dart';
 import '../services/app_preferences.dart';
 import '../services/apple_tv_comeback.dart';
 import '../services/epg_service.dart';
+import '../services/multiview_presets.dart';
 import '../services/multiview_sports.dart';
+import '../services/live_sources.dart';
 import '../services/playlist_manager.dart';
 import '../services/storage_service.dart';
 import '../widgets/auto_hide_overlay.dart';
@@ -20,11 +22,20 @@ import '../widgets/game_channel_chooser.dart';
 import '../l10n/l10n.dart';
 import '../services/desktop_stream_setup.dart';
 import '../services/desktop_live_recovery.dart';
+import '../services/desktop_audio.dart';
+import '../services/held_key_swallow.dart';
+import '../services/subtitle_tracks.dart' show audioTrackName;
+import '../utils/skip_step.dart';
+import '../widgets/desktop_subtitles.dart';
+import '../widgets/multiview_bar_button.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/tv_dialog_option.dart';
 import '../widgets/tv_text_field_gate.dart';
 import '../widgets/hold_to_activate.dart';
+import '../widgets/multiview_presets_menu.dart';
 import '../widgets/roll_down_menu.dart';
+import '../widgets/top_notice_overlay.dart';
+import '../widgets/live_source_drawer.dart';
 import '../widgets/sports_mode_live_panel.dart';
 import '../utils/refined_finish.dart';
 import 'multiview_screen.dart'
@@ -204,6 +215,19 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   final _panelKey = GlobalKey<SportsModeLivePanelState>();
   bool _menuOpen = false;
 
+  /// Full screen: the screen's playback bar, as on Android
+  /// (`MultiviewScreen._buildFullscreenBar`; owner, 2026-11-29: "Desktop/Apple
+  /// TV Multiview full-screen bar"). A remote / keyboard: Down opens it, Up /
+  /// Back closes it. A mouse: moving over the screen shows it, a click on the
+  /// picture shows / hides it (touch). It hides after [_barIdle].
+  bool _barShown = false;
+  Timer? _barTimer;
+  bool _barBusy = false;
+  bool _barHovered = false;
+  final _barFirst = FocusNode(debugLabel: 'desktop-multiview-bar-first');
+  final _barScope = FocusScopeNode(debugLabel: 'desktop-multiview-bar');
+  static const _barIdle = Duration(seconds: 6);
+
   bool get _main => _layout == DesktopMultiviewLayout.main;
 
   @override
@@ -244,7 +268,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     // The connections tip (one per screen) first, Android's popup, until
     // "Don't show this again" (Settings' "Show the Multiview tip" brings it
     // back). A remote: screen 1 has focus under it and again after it; OK
-    // is focused in it, Up reaches the check box.
+    // is focused in it, Up reaches the check box. Opened empty: the saved
+    // presets come next (Back = empty screens).
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final tv = _tv;
@@ -262,6 +287,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
             '${storage.getMultiviewHideTips() ? 'ticked' : 'not ticked'}');
       }
       if (mounted && tv) _cellFocus[0].requestFocus();
+      if (mounted && initial.isEmpty) await _presetsOnOpen();
     });
     if (initial.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -295,9 +321,9 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
             'filled it (${_cells[i].channel!.name})');
         continue;
       }
-      if (i > 0 && i >= _screensOnShow) {
+      if (i > 0 && i >= _placesShown) {
         debugPrint('DesktopMultiview: screen $screen skipped: not on show '
-            '(${_layout.name}, $_screensOnShow screen(s))');
+            '(${_layout.name}, $_placesShown screen(s))');
         continue;
       }
       debugPrint('DesktopMultiview: screen $screen connecting at '
@@ -312,11 +338,6 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       }
     }
   }
-
-  /// Screens the layout shows now (cells from 0).
-  int get _screensOnShow => _tv
-      ? (_main ? _cellCount : _slots)
-      : (_layout == DesktopMultiviewLayout.dual ? 2 : _cellCount);
 
   /// [player]'s first picture, at most [_openGap], logged as [screen]'s
   /// (once: the first frame size only, never every change).
@@ -344,6 +365,103 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       }
     }
     debugPrint('DesktopMultiview: screen $screen $result');
+  }
+
+  /// Opened empty: the saved presets first (Back = empty screens).
+  Future<void> _presetsOnOpen() async {
+    if (MultiviewPresets.read(context.read<StorageService>()).isEmpty) return;
+    await _openPresets();
+  }
+
+  /// Screens a preset can hold here: equal screens on a remote = the
+  /// [_slots] on show; a computer's 2 or 4 channels; 1 + 3 = all four places.
+  int get _placesShown => _main
+      ? _cellCount
+      : _tv
+          ? _slots
+          : _layout == DesktopMultiviewLayout.dual
+              ? 2
+              : _cellCount;
+
+  /// Header > Presets: the viewer's saved screens (`showMultiviewPresets`).
+  Future<void> _openPresets() async {
+    final preset = await showMultiviewPresets(context, now: (
+      channels: [
+        for (var i = 0; i < _placesShown; i++) _cells[i].channel,
+      ],
+      main: _main,
+      audio: _activeCell,
+    ));
+    if (preset == null || !mounted) {
+      if (mounted && _tv) _cellFocus[_activeCell].requestFocus();
+      return;
+    }
+    _openPreset(preset);
+  }
+
+  /// Puts [preset]'s channels on the screens. A channel already playing
+  /// keeps its player (it moves to its place, nothing reconnects); the
+  /// others close before the new ones open.
+  void _openPreset(MultiviewPreset preset) {
+    final found = MultiviewPresets.resolve(preset,
+        context.read<PlaylistManager>().visibleChannels(category: 'tv'));
+    tellMissingPresetChannels(context, found.missing, preset.count);
+    final main = preset.main;
+    final soundChannel = preset.audio < found.channels.length
+        ? found.channels[preset.audio]
+        : null;
+    final List<Channel?> wanted = main
+        ? found.channels.take(_cellCount).toList()
+        : found.channels.whereType<Channel>().take(_cellCount).toList();
+    if (wanted.every((c) => c == null)) return;
+    var sound = soundChannel == null ? -1 : wanted.indexOf(soundChannel);
+    if (sound < 0) sound = wanted.indexWhere((c) => c != null);
+    debugPrint('MultiviewPresets: opening "${preset.name}" '
+        '(${main ? '1 + 3' : 'equal'}, ${wanted.whereType<Channel>().length} '
+        'of ${preset.count} found)');
+    final playing = <String, _MultiviewCell>{
+      for (final c in _cells)
+        if (c.channel != null && c.player != null) c.channel!.id: c,
+    };
+    final placed = List<_MultiviewCell?>.generate(
+        _cellCount,
+        (i) => i < wanted.length && wanted[i] != null
+            ? playing.remove(wanted[i]!.id)
+            : null);
+    final layout = main
+        ? DesktopMultiviewLayout.main
+        : _tv || wanted.length > 2
+            ? DesktopMultiviewLayout.quad
+            : DesktopMultiviewLayout.dual;
+    setState(() {
+      _swapMode = false;
+      _enlarged = null;
+      _fullscreen = null;
+      _layout = layout;
+      _slots = main ? _cellCount : math.max(1, wanted.length);
+      for (var i = 0; i < _cellCount; i++) {
+        _cells[i] = placed[i] ?? _MultiviewCell();
+      }
+      _activeCell = sound;
+    });
+    for (final cell in playing.values) {
+      cell.completedSubscription?.cancel();
+      DesktopLiveRecovery.disposePlayer(cell.player);
+    }
+    final storage = context.read<StorageService>();
+    unawaited(storage.setMultiviewMain(main));
+    if (!main) {
+      unawaited(
+          storage.setMultiviewQuad(!_tv && layout == DesktopMultiviewLayout.quad));
+    }
+    for (var i = 0; i < _cellCount; i++) {
+      _cells[i].player?.setVolume(i == sound ? 100 : 0);
+    }
+    for (var i = 0; i < wanted.length; i++) {
+      final channel = wanted[i];
+      if (channel != null && _cells[i].channel == null) _assign(i, channel);
+    }
+    if (_tv) _cellFocus[sound].requestFocus();
   }
 
   void _revealHeader({bool focus = false}) {
@@ -465,15 +583,454 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   void _tvEnterFullscreen(int index) {
     if (_cells[index].channel == null) return;
     _setActive(index);
-    setState(() => _fullscreen = index);
+    _barTimer?.cancel();
+    setState(() {
+      _fullscreen = index;
+      _barShown = false;
+    });
     _hideHeaderSoon(Duration.zero);
+    // Computers / iPhone: the full-screen view takes this screen's focus
+    // stop (the grid isn't built), so the keyboard's Down / Esc reach it.
+    if (!_tv) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _fullscreen == index) _cellFocus[index].requestFocus();
+      });
+    }
   }
 
   void _tvExitFullscreen() {
     final index = _fullscreen;
     if (index == null) return;
-    setState(() => _fullscreen = null);
-    _cellFocus[index].requestFocus();
+    _barTimer?.cancel();
+    setState(() {
+      _fullscreen = null;
+      _barShown = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _cellFocus[index].requestFocus();
+    });
+  }
+
+  static bool _isPlayPauseKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.mediaPlayPause ||
+      key == LogicalKeyboardKey.mediaPlay ||
+      key == LogicalKeyboardKey.mediaPause;
+
+  /// Full screen: the bar. [focus] = the remote / keyboard on its first
+  /// button (a mouse leaves focus where it is).
+  void _showBar({bool focus = true}) {
+    if (_fullscreen == null) return;
+    if (!_barShown) setState(() => _barShown = true);
+    _armBarTimer();
+    if (focus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _barShown) _barFirst.requestFocus();
+      });
+    }
+  }
+
+  void _armBarTimer() {
+    _barTimer?.cancel();
+    if (_barBusy || _barHovered) return;
+    _barTimer = Timer(_barIdle, _hideBar);
+  }
+
+  void _hideBar() {
+    _barTimer?.cancel();
+    _barHovered = false;
+    if (!_barShown || !mounted) return;
+    final hadFocus = _barScope.hasFocus;
+    setState(() => _barShown = false);
+    final index = _fullscreen;
+    if (index != null && hadFocus) _cellFocus[index].requestFocus();
+  }
+
+  /// Keys on the bar: any of them keeps it up, Up closes it.
+  KeyEventResult _onBarKey(FocusNode _, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    _armBarTimer();
+    final index = _fullscreen;
+    if (e is KeyDownEvent && index != null) {
+      if (e.logicalKey == LogicalKeyboardKey.arrowUp) {
+        HeldKeySwallow.restOfPress(e.logicalKey);
+        _hideBar();
+        return KeyEventResult.handled;
+      }
+      if (_isPlayPauseKey(e.logicalKey)) {
+        _togglePause(index);
+        return KeyEventResult.handled;
+      }
+      if (_skipKey(index, e.logicalKey)) return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// Full screen, focus on the screen (not the bar): Down = the bar, the
+  /// remote's Play / Pause and Rewind / Fast forward act on this screen.
+  KeyEventResult _onFullscreenKey(KeyEvent e) {
+    final full = _fullscreen;
+    if (full == null ||
+        _swapMode ||
+        _panelFor != null ||
+        _barScope.hasFocus ||
+        e is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = e.logicalKey;
+    if (key == LogicalKeyboardKey.arrowDown) {
+      _showBar();
+      return KeyEventResult.handled;
+    }
+    if (_isPlayPauseKey(key) || (!_tv && key == LogicalKeyboardKey.space)) {
+      _togglePause(full);
+      return KeyEventResult.handled;
+    }
+    if (_skipKey(full, key)) return KeyEventResult.handled;
+    return KeyEventResult.ignored;
+  }
+
+  /// Rewind / Fast forward (a keyboard's Left / Right on a computer) on a
+  /// screen that can seek.
+  bool _skipKey(int index, LogicalKeyboardKey key) {
+    final back = key == LogicalKeyboardKey.mediaRewind ||
+        (!_tv && key == LogicalKeyboardKey.arrowLeft);
+    final ahead = key == LogicalKeyboardKey.mediaFastForward ||
+        (!_tv && key == LogicalKeyboardKey.arrowRight);
+    if (!back && !ahead) return false;
+    if (!_canSkip(index)) return false;
+    unawaited(_skip(index, back ? -SkipStep.tap : SkipStep.tap));
+    return true;
+  }
+
+  /// Skips: a movie / recording seeks. A live screen doesn't (Live pause &
+  /// rewind is the Android player's own copy; mpv has none yet).
+  bool _canSkip(int index) {
+    final cell = _cells[index];
+    return cell.player != null &&
+        cell.channel != null &&
+        !cell.channel!.isLive &&
+        cell.player!.state.duration > Duration.zero;
+  }
+
+  Future<void> _skip(int index, Duration by) async {
+    final player = _cells[index].player;
+    if (player == null) return;
+    final state = player.state;
+    var to = state.position + by;
+    if (to < Duration.zero) to = Duration.zero;
+    if (state.duration > Duration.zero && to > state.duration) {
+      to = state.duration;
+    }
+    await player.seek(to);
+  }
+
+  /// A bar button's menu: the bar stays up while it's open.
+  Future<T?> _barMenu<T>(Future<T?> Function() open) async {
+    _barBusy = true;
+    _barTimer?.cancel();
+    try {
+      return await open();
+    } finally {
+      _barBusy = false;
+      if (mounted) _armBarTimer();
+    }
+  }
+
+  Future<void> _pickBarAudio(int index) async {
+    final player = _cells[index].player;
+    if (player == null) return;
+    final tracks = DesktopAudio.tracksOf(player);
+    final current = player.state.track.audio.id;
+    final picked = await _barMenu(() => showRollDownMenu<int>(
+          context,
+          anchor: null,
+          title: tr('Audio track'),
+          items: [
+            for (final (i, t) in tracks.indexed)
+              RollDownMenuItem(
+                value: i,
+                icon: t.id == current
+                    ? Icons.check_circle
+                    : Icons.circle_outlined,
+                label: DesktopAudio.label(t, i),
+                selected: t.id == current,
+              ),
+          ],
+        ));
+    if (picked == null || !mounted || _cells[index].player != player) return;
+    await player.setAudioTrack(tracks[picked]);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _pickBarSubtitles(int index) async {
+    final player = _cells[index].player;
+    if (player == null) return;
+    final tracks = DesktopSubtitles.embedded(player);
+    final current = player.state.track.subtitle.id;
+    final none = !tracks.any((t) => t.id == current);
+    final picked = await _barMenu(() => showRollDownMenu<int>(
+          context,
+          anchor: null,
+          title: tr('Subtitles'),
+          items: [
+            RollDownMenuItem(
+                value: -1,
+                icon: none ? Icons.check_circle : Icons.circle_outlined,
+                label: tr('Off'),
+                selected: none),
+            for (final (i, t) in tracks.indexed)
+              RollDownMenuItem(
+                value: i,
+                icon: t.id == current
+                    ? Icons.check_circle
+                    : Icons.circle_outlined,
+                label: () {
+                  final name = audioTrackName(t.title, t.language);
+                  return name.isNotEmpty ? name : '${i + 1}';
+                }(),
+                selected: t.id == current,
+              ),
+          ],
+        ));
+    if (picked == null || !mounted || _cells[index].player != player) return;
+    await player
+        .setSubtitleTrack(picked < 0 ? SubtitleTrack.no() : tracks[picked]);
+    if (mounted) setState(() {});
+  }
+
+  /// The full-screen screen's bar (Android's look): its name, what's on /
+  /// where a movie is, and its buttons.
+  Widget _buildFullscreenBar(int index) {
+    final cell = _cells[index];
+    final channel = cell.channel;
+    final player = cell.player;
+    if (channel == null || player == null) return const SizedBox.shrink();
+    final live = channel.isLive;
+    final now = live
+        ? context.read<EpgService>().getCurrentProgram(channel.epgId)?.title
+        : null;
+    final buttons = <Widget>[
+      StreamBuilder<bool>(
+        stream: player.stream.playing,
+        initialData: player.state.playing,
+        builder: (context, snap) {
+          final playing = snap.data ?? false;
+          return MultiviewBarButton(
+            focusNode: _barFirst,
+            icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+            label: playing ? tr('Pause') : tr('Play'),
+            onPressed: () => _togglePause(index),
+          );
+        },
+      ),
+      if (_canSkip(index)) ...[
+        MultiviewBarButton(
+          icon: const SkipIcon(forward: false),
+          label: tr('Back {seconds} s', {'seconds': '${SkipStep.seconds}'}),
+          onPressed: () => _skip(index, -SkipStep.tap),
+        ),
+        MultiviewBarButton(
+          icon: const SkipIcon(forward: true),
+          label: tr('Ahead {seconds} s', {'seconds': '${SkipStep.seconds}'}),
+          onPressed: () => _skip(index, SkipStep.tap),
+        ),
+      ],
+      if (DesktopAudio.tracksOf(player).length > 1)
+        MultiviewBarButton(
+          icon: const Icon(Icons.multitrack_audio),
+          label: tr('Audio track'),
+          onPressed: () => _pickBarAudio(index),
+        ),
+      if (DesktopSubtitles.embedded(player).isNotEmpty)
+        MultiviewBarButton(
+          icon: const Icon(Icons.closed_caption_outlined),
+          label: tr('Subtitles'),
+          onPressed: () => _pickBarSubtitles(index),
+        ),
+      if (live)
+        MultiviewBarButton(
+          icon: const Icon(Icons.layers_outlined),
+          label: tr('Stream sources'),
+          onPressed: () {
+            _hideBar();
+            unawaited(_openSources(index));
+          },
+        ),
+      MultiviewBarButton(
+        icon: const Icon(Icons.refresh),
+        label: tr('Reload'),
+        onPressed: () => _reload(index),
+      ),
+      MultiviewBarButton(
+        icon: const Icon(Icons.fullscreen_exit),
+        label: tr('Exit full screen'),
+        onPressed: _tvExitFullscreen,
+      ),
+    ];
+    return MouseRegion(
+      // The mouse resting on the bar keeps it up.
+      onEnter: (_) {
+        _barHovered = true;
+        _barTimer?.cancel();
+      },
+      onExit: (_) {
+        _barHovered = false;
+        _armBarTimer();
+      },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(32, 48, 32, 20),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [Color(0xE6000000), Color(0x00000000)],
+          ),
+        ),
+        child: LayoutBuilder(builder: (context, box) {
+          final info = Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(channel.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600)),
+              if (now != null)
+                Text(now,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        const TextStyle(color: Colors.white70, fontSize: 13)),
+              if (!live)
+                StreamBuilder<Duration>(
+                  stream: player.stream.position,
+                  initialData: player.state.position,
+                  builder: (context, snap) => Text(
+                      '${_clock(snap.data ?? Duration.zero)} / '
+                      '${_clock(player.state.duration)}',
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 13)),
+                ),
+            ],
+          );
+          // A narrow window (an iPhone): the buttons under the name, sideways
+          // scroll when they still don't fit.
+          final narrow = box.maxWidth < buttons.length * 76 + 240;
+          final strip = Row(mainAxisSize: MainAxisSize.min, children: buttons);
+          final row = FocusScope(
+            node: _barScope,
+            child: Focus(
+              // Listen-only (see the screen's Focus).
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: _onBarKey,
+              child: narrow
+                  ? SingleChildScrollView(
+                      scrollDirection: Axis.horizontal, child: strip)
+                  : strip,
+            ),
+          );
+          if (narrow) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [info, const SizedBox(height: 8), row],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(child: info),
+              const SizedBox(width: 16),
+              row,
+            ],
+          );
+        }),
+      ),
+    );
+  }
+
+  static String _clock(Duration d) {
+    final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
+  }
+
+  /// The bar over the full-screen screen (both layouts).
+  Widget _fullscreenBarLayer() {
+    final index = _fullscreen;
+    if (index == null) return const SizedBox.shrink();
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: IgnorePointer(
+        ignoring: !_barShown,
+        child: AnimatedSlide(
+          offset: _barShown ? Offset.zero : const Offset(0, 1),
+          duration: const Duration(milliseconds: 200),
+          child: AnimatedOpacity(
+            opacity: _barShown ? 1 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: ExcludeFocus(
+              excluding: !_barShown,
+              child: _buildFullscreenBar(index),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Computers / iPhone: the full-screen screen over the whole window, with
+  /// its bar. A double click (or Esc / Back) leaves full screen.
+  Widget _buildFullTile(int index) {
+    final cell = _cells[index];
+    final controller = cell.controller;
+    final prefs = context.read<AppPreferences>();
+    return Focus(
+      focusNode: _cellFocus[index],
+      autofocus: true,
+      child: MouseRegion(
+        onHover: (_) => _showBar(focus: false),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _barShown ? _hideBar() : _showBar(focus: false),
+                onDoubleTap: _tvExitFullscreen,
+                child: ColoredBox(
+                  color: Colors.black,
+                  child: controller == null
+                      ? const SizedBox.shrink()
+                      : Center(
+                          child: AspectRatio(
+                            aspectRatio: 16 / 9,
+                            child: Video(
+                                key: ObjectKey(controller),
+                                controller: controller,
+                                controls: NoVideoControls,
+                                pauseUponEnteringBackgroundMode:
+                                    mediaKitPausesInBackground,
+                                subtitleViewConfiguration:
+                                    SubtitleViewConfiguration(
+                                        style: prefs.subtitleStyle.mediaKit(),
+                                        textScaler: TextScaler.linear(
+                                            prefs.subtitleScale))),
+                          ),
+                        ),
+                ),
+              ),
+            ),
+            _fullscreenBarLayer(),
+          ],
+        ),
+      ),
+    );
   }
 
   void _togglePause(int index) {
@@ -573,6 +1130,11 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
               value: 'change',
               icon: Icons.swap_horiz,
               label: tr('Change channel')),
+          if (cell.channel!.isLive)
+            RollDownMenuItem(
+                value: 'sources',
+                icon: Icons.layers_outlined,
+                label: tr('Stream sources')),
           RollDownMenuItem(
               value: 'pause',
               icon: playing ? Icons.pause : Icons.play_arrow,
@@ -612,6 +1174,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
           await _openPicker(index);
         case 'change':
           await _tvOpenPicker(index);
+        case 'sources':
+          await _openSources(index);
         case 'pause':
           _togglePause(index);
         case 'main':
@@ -653,8 +1217,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   bool _playing(_MultiviewCell c) => c.channel != null && c.player != null;
 
   bool get _canSwap =>
-      _layout == DesktopMultiviewLayout.main &&
-      _cells.where(_playing).length >= 2;
+      _layout == DesktopMultiviewLayout.main && _cells.where(_playing).length >= 2;
 
   void _enterSwapMode() {
     if (!_canSwap) return;
@@ -705,6 +1268,9 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
+    if (_onFullscreenKey(e) == KeyEventResult.handled) {
+      return KeyEventResult.handled;
+    }
     if (_tv &&
         !_swapMode &&
         e is KeyDownEvent &&
@@ -746,8 +1312,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     final storage = context.read<StorageService>();
     unawaited(storage.setMultiviewMain(layout == DesktopMultiviewLayout.main));
     if (layout != DesktopMultiviewLayout.main) {
-      unawaited(
-          storage.setMultiviewQuad(layout == DesktopMultiviewLayout.quad));
+      unawaited(storage.setMultiviewQuad(layout == DesktopMultiviewLayout.quad));
       _swapMode = false;
     }
     if (layout == DesktopMultiviewLayout.dual) {
@@ -781,6 +1346,9 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   void dispose() {
     _comeback?.dispose();
     _headerTimer?.cancel();
+    _barTimer?.cancel();
+    _barScope.dispose();
+    _barFirst.dispose();
     _headerScope.dispose();
     _headerFirst.dispose();
     _panelPick?.complete(null);
@@ -824,6 +1392,41 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       cell.completedSubscription = null;
     });
     return player;
+  }
+
+  /// Hold menu > Stream sources (AMD, 2026-11-29): the player's Sources
+  /// list for this screen; a pick plays on this screen only and keeps the
+  /// channel's name and guide (Android: `MultiviewScreen._openSources`).
+  Future<void> _openSources(int index) async {
+    final playing = _cells[index].channel;
+    if (playing == null || !playing.isLive) return;
+    final manager = context.read<PlaylistManager>();
+    final (:rows, canAdd: _) = await liveSourceRows(manager, playing);
+    if (!mounted || rows.isEmpty || _cells[index].channel != playing) return;
+    final picked = await showLiveSourceDrawer(context,
+        entries: [for (final r in rows) r.$2]);
+    if (!mounted ||
+        picked == null ||
+        picked < 0 ||
+        _cells[index].channel != playing) {
+      return;
+    }
+    final source = rows[picked].$1;
+    if (source.url == playing.url) return;
+    final note = await playPickedLiveSource(
+        playing,
+        source,
+        (s) async => _assign(
+            index, playing.copyWith(url: s.url, httpHeaders: s.httpHeaders)),
+        playChannel: (c) async => _assign(index, c),
+        reconnect: (after, _, __) async {
+          await Future<void>.delayed(after);
+          if (mounted && _cells[index].channel?.id == playing.id) {
+            _reload(index);
+          }
+        });
+    if (note != null && mounted) TopNotice.show(note);
+    if (mounted) _cellFocus[index].requestFocus();
   }
 
   /// Same manual-relaunch idea as `DesktopPlayerScreen._reload`/
@@ -928,7 +1531,9 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
           _exitSwapMode();
         } else if (_tv && _panelFor != null) {
           if (!(_panelKey.currentState?.back() ?? false)) _closePanel();
-        } else if (_tv && _fullscreen != null) {
+        } else if (_fullscreen != null && _barShown && _barScope.hasFocus) {
+          _hideBar();
+        } else if (_fullscreen != null) {
           _tvExitFullscreen();
         } else {
           _leave();
@@ -943,200 +1548,216 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
           onKeyEvent: _onKey,
           child: _tv
               ? SafeArea(child: _buildTv())
-              : SafeArea(
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              tooltip: tr('Back'),
-                              icon: const Icon(Icons.arrow_back,
-                                  color: Colors.white),
-                              onPressed: _leave,
-                            ),
-                            Text(tr('Multiview'),
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600)),
-                            const SizedBox(width: 8),
-                            PopupMenuButton<DesktopMultiviewLayout>(
-                              tooltip: tr('Layout'),
-                              icon: const Icon(Icons.grid_view,
-                                  color: Colors.white),
-                              onSelected: _setLayout,
-                              itemBuilder: (context) => [
-                                CheckedPopupMenuItem(
-                                  value: DesktopMultiviewLayout.dual,
-                                  checked:
-                                      _layout == DesktopMultiviewLayout.dual,
-                                  child: Text(tr('2 channels')),
+              : _fullscreen != null && _cells[_fullscreen!].channel != null
+                  ? _buildFullTile(_fullscreen!)
+                  : SafeArea(
+                      child: Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+                            child: Row(
+                              children: [
+                                IconButton(
+                                  tooltip: tr('Back'),
+                                  icon: const Icon(Icons.arrow_back,
+                                      color: Colors.white),
+                                  onPressed: _leave,
                                 ),
-                                CheckedPopupMenuItem(
-                                  value: DesktopMultiviewLayout.quad,
-                                  checked:
-                                      _layout == DesktopMultiviewLayout.quad,
-                                  child: Text(tr('4 channels')),
+                                Text(tr('Multiview'),
+                                    style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600)),
+                                const SizedBox(width: 8),
+                                PopupMenuButton<DesktopMultiviewLayout>(
+                                  tooltip: tr('Layout'),
+                                  icon: const Icon(Icons.grid_view,
+                                      color: Colors.white),
+                                  onSelected: _setLayout,
+                                  itemBuilder: (context) => [
+                                    CheckedPopupMenuItem(
+                                      value: DesktopMultiviewLayout.dual,
+                                      checked: _layout == DesktopMultiviewLayout.dual,
+                                      child: Text(tr('2 channels')),
+                                    ),
+                                    CheckedPopupMenuItem(
+                                      value: DesktopMultiviewLayout.quad,
+                                      checked: _layout == DesktopMultiviewLayout.quad,
+                                      child: Text(tr('4 channels')),
+                                    ),
+                                    CheckedPopupMenuItem(
+                                      value: DesktopMultiviewLayout.main,
+                                      checked: _layout == DesktopMultiviewLayout.main,
+                                      child: Text(tr('1 + 3 screens')),
+                                    ),
+                                  ],
                                 ),
-                                CheckedPopupMenuItem(
-                                  value: DesktopMultiviewLayout.main,
-                                  checked:
-                                      _layout == DesktopMultiviewLayout.main,
-                                  child: Text(tr('1 + 3 screens')),
-                                ),
-                              ],
-                            ),
-                            if (_layout == DesktopMultiviewLayout.main)
-                              TextButton.icon(
-                                icon: Icon(Icons.swap_vert,
-                                    color: _swapMode
-                                        ? Colors.amber
-                                        : Colors.white),
-                                label: Text(tr('Swap mode'),
-                                    style: TextStyle(
+                                if (_layout == DesktopMultiviewLayout.main)
+                                  TextButton.icon(
+                                    icon: Icon(Icons.swap_vert,
                                         color: _swapMode
                                             ? Colors.amber
-                                            : Colors.white)),
-                                onPressed: _swapMode
-                                    ? _exitSwapMode
-                                    : _canSwap
-                                        ? _enterSwapMode
-                                        : null,
-                              ),
-                            const Spacer(),
-                            if (_swapMode)
-                              const _DesktopSwapPill()
-                            else ...[
-                              const Icon(Icons.volume_up,
-                                  color: Colors.amber, size: 16),
-                              const SizedBox(width: 4),
-                              Text(tr('= audio — click a channel to switch'),
-                                  style: const TextStyle(
-                                      color: Colors.white54, fontSize: 12)),
-                            ],
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          // Stacked (Column), not side-by-side — requested
-                          // directly: splitting a landscape screen into left/
-                          // right halves squeezes each cell into a tall, narrow
-                          // near-square, badly distorting a widescreen video's
-                          // actual shape. Splitting top/bottom instead lets each
-                          // cell span the full screen width, keeping something
-                          // much closer to its real aspect ratio even though it's
-                          // shorter.
-                          // The cell *frame* (border/header/buttons) fills the
-                          // whole row, same as a quad cell fills its quarter —
-                          // constraining the whole frame to 16:9 (an earlier
-                          // version of this fix) made dual cells look noticeably
-                          // smaller than quad's. Only the video itself is aspect-
-                          // constrained now (inside `_buildCell`), letterboxing
-                          // within the full-size frame instead of shrinking the
-                          // frame around it.
-                          // Flex 13:7 instead of a flat 50/50 split when only one
-                          // of the two cells actually has a channel in it — a
-                          // plain even split made a single active stream look
-                          // small (letterboxed within an exactly-half-height row),
-                          // reported directly as needing to be "bigger by 30%".
-                          // 13:7 gives the occupied row exactly 65% of the
-                          // available height, i.e. 1.3x the even-split baseline —
-                          // once both cells are filled they're back to equal flex
-                          // (13:13) and split evenly like a normal multiview grid.
-                          child: _layout == DesktopMultiviewLayout.main
-                              ? Row(
-                                  children: [
-                                    Expanded(
-                                        flex: 3,
-                                        child: Padding(
-                                            padding: const EdgeInsets.all(3),
-                                            child: _DesktopSwapFlash(
-                                                swaps: _swapCount,
-                                                child: _buildCell(0)))),
-                                    Expanded(
-                                      child: Column(
-                                        children: [
-                                          for (var i = 1; i < _cellCount; i++)
+                                            : Colors.white),
+                                    label: Text(tr('Swap mode'),
+                                        style: TextStyle(
+                                            color: _swapMode
+                                                ? Colors.amber
+                                                : Colors.white)),
+                                    onPressed: _swapMode
+                                        ? _exitSwapMode
+                                        : _canSwap
+                                            ? _enterSwapMode
+                                            : null,
+                                  ),
+                                TextButton.icon(
+                                  icon: const Icon(Icons.bookmarks_outlined,
+                                      color: Colors.white, size: 18),
+                                  label: Text(tr('Presets'),
+                                      style:
+                                          const TextStyle(color: Colors.white)),
+                                  onPressed: () => unawaited(_openPresets()),
+                                ),
+                                const Spacer(),
+                                if (_swapMode)
+                                  const _DesktopSwapPill()
+                                else ...[
+                                  const Icon(Icons.volume_up,
+                                      color: Colors.amber, size: 16),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                      tr('= audio — click a channel to switch'),
+                                      style: const TextStyle(
+                                          color: Colors.white54, fontSize: 12)),
+                                ],
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              // Stacked (Column), not side-by-side — requested
+                              // directly: splitting a landscape screen into left/
+                              // right halves squeezes each cell into a tall, narrow
+                              // near-square, badly distorting a widescreen video's
+                              // actual shape. Splitting top/bottom instead lets each
+                              // cell span the full screen width, keeping something
+                              // much closer to its real aspect ratio even though it's
+                              // shorter.
+                              // The cell *frame* (border/header/buttons) fills the
+                              // whole row, same as a quad cell fills its quarter —
+                              // constraining the whole frame to 16:9 (an earlier
+                              // version of this fix) made dual cells look noticeably
+                              // smaller than quad's. Only the video itself is aspect-
+                              // constrained now (inside `_buildCell`), letterboxing
+                              // within the full-size frame instead of shrinking the
+                              // frame around it.
+                              // Flex 13:7 instead of a flat 50/50 split when only one
+                              // of the two cells actually has a channel in it — a
+                              // plain even split made a single active stream look
+                              // small (letterboxed within an exactly-half-height row),
+                              // reported directly as needing to be "bigger by 30%".
+                              // 13:7 gives the occupied row exactly 65% of the
+                              // available height, i.e. 1.3x the even-split baseline —
+                              // once both cells are filled they're back to equal flex
+                              // (13:13) and split evenly like a normal multiview grid.
+                              child: _layout == DesktopMultiviewLayout.main
+                                  ? Row(
+                                      children: [
+                                        Expanded(
+                                            flex: 3,
+                                            child: Padding(
+                                                padding:
+                                                    const EdgeInsets.all(3),
+                                                child: _DesktopSwapFlash(
+                                                    swaps: _swapCount,
+                                                    child: _buildCell(0)))),
+                                        Expanded(
+                                          child: Column(
+                                            children: [
+                                              for (var i = 1;
+                                                  i < _cellCount;
+                                                  i++)
+                                                Expanded(
+                                                    child: Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .all(3),
+                                                        child: _buildCell(i))),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : _layout == DesktopMultiviewLayout.dual
+                                      ? Column(
+                                          children: [
                                             Expanded(
+                                                flex: _cells[0].channel != null
+                                                    ? 13
+                                                    : 7,
                                                 child: Padding(
                                                     padding:
                                                         const EdgeInsets.all(3),
-                                                    child: _buildCell(i))),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : _layout == DesktopMultiviewLayout.dual
-                                  ? Column(
-                                      children: [
-                                        Expanded(
-                                            flex: _cells[0].channel != null
-                                                ? 13
-                                                : 7,
-                                            child: Padding(
-                                                padding:
-                                                    const EdgeInsets.all(3),
-                                                child: _buildCell(0))),
-                                        Expanded(
-                                            flex: _cells[1].channel != null
-                                                ? 13
-                                                : 7,
-                                            child: Padding(
-                                                padding:
-                                                    const EdgeInsets.all(3),
-                                                child: _buildCell(1))),
-                                      ],
-                                    )
-                                  : Column(
-                                      children: [
-                                        Expanded(
-                                          child: Row(
-                                            children: [
-                                              Expanded(
-                                                  child: Padding(
-                                                      padding:
-                                                          const EdgeInsets.all(
-                                                              3),
-                                                      child: _buildCell(0))),
-                                              Expanded(
-                                                  child: Padding(
-                                                      padding:
-                                                          const EdgeInsets.all(
-                                                              3),
-                                                      child: _buildCell(1))),
-                                            ],
-                                          ),
+                                                    child: _buildCell(0))),
+                                            Expanded(
+                                                flex: _cells[1].channel != null
+                                                    ? 13
+                                                    : 7,
+                                                child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.all(3),
+                                                    child: _buildCell(1))),
+                                          ],
+                                        )
+                                      : Column(
+                                          children: [
+                                            Expanded(
+                                              child: Row(
+                                                children: [
+                                                  Expanded(
+                                                      child: Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .all(3),
+                                                          child:
+                                                              _buildCell(0))),
+                                                  Expanded(
+                                                      child: Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .all(3),
+                                                          child:
+                                                              _buildCell(1))),
+                                                ],
+                                              ),
+                                            ),
+                                            Expanded(
+                                              child: Row(
+                                                children: [
+                                                  Expanded(
+                                                      child: Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .all(3),
+                                                          child:
+                                                              _buildCell(2))),
+                                                  Expanded(
+                                                      child: Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .all(3),
+                                                          child:
+                                                              _buildCell(3))),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        Expanded(
-                                          child: Row(
-                                            children: [
-                                              Expanded(
-                                                  child: Padding(
-                                                      padding:
-                                                          const EdgeInsets.all(
-                                                              3),
-                                                      child: _buildCell(2))),
-                                              Expanded(
-                                                  child: Padding(
-                                                      padding:
-                                                          const EdgeInsets.all(
-                                                              3),
-                                                      child: _buildCell(3))),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                        ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
         ),
       ),
     );
@@ -1215,6 +1836,15 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 label: Text(tr('Add screen'),
                     style: const TextStyle(color: Colors.white)),
               ),
+            if (_fullscreen == null)
+              TextButton.icon(
+                style: buttonStyle,
+                onPressed: () => unawaited(_openPresets()),
+                icon: const Icon(Icons.bookmarks_outlined,
+                    color: Colors.white, size: 18),
+                label: Text(tr('Presets'),
+                    style: const TextStyle(color: Colors.white)),
+              ),
             const Spacer(),
             const Icon(Icons.volume_up, color: Colors.amber, size: 16),
             const SizedBox(width: 4),
@@ -1257,6 +1887,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
             );
           }),
         ),
+        if (_fullscreen != null) _fullscreenBarLayer(),
         if (_swapMode && _rects[0] != null)
           Positioned(
             left: _rects[0]!.left,
@@ -1376,7 +2007,12 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 key: ObjectKey(controller),
                 controller: controller,
                 controls: NoVideoControls,
-                pauseUponEnteringBackgroundMode: mediaKitPausesInBackground),
+                pauseUponEnteringBackgroundMode: mediaKitPausesInBackground,
+                subtitleViewConfiguration: SubtitleViewConfiguration(
+                    style:
+                        context.read<AppPreferences>().subtitleStyle.mediaKit(),
+                    textScaler: TextScaler.linear(
+                        context.read<AppPreferences>().subtitleScale))),
         active: index == _activeCell && cell.channel != null,
         onTap: onTap,
         onLongPress: cell.channel == null ? null : onHold,
@@ -1526,6 +2162,15 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                                   ])),
                             ),
                           ),
+                          IconButton(
+                            icon: const Icon(Icons.fullscreen,
+                                color: Colors.white70, size: 18),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            tooltip: tr('Full screen'),
+                            onPressed: () => _tvEnterFullscreen(index),
+                          ),
+                          const SizedBox(width: 6),
                           IconButton(
                             icon: const Icon(Icons.refresh,
                                 color: Colors.white70, size: 18),

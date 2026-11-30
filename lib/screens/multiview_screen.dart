@@ -14,9 +14,11 @@ import '../services/playlist_edits.dart';
 import '../services/stream_probe.dart';
 import '../services/display_match.dart';
 import '../services/epg_service.dart';
+import '../services/multiview_presets.dart';
 import '../services/multiview_sports.dart';
 import '../services/playback_service.dart'
     show PlaybackService, learnHlsHost, streamController, unlearnHlsUrl;
+import '../services/live_sources.dart';
 import '../services/playlist_manager.dart';
 import '../services/recording_service.dart';
 import '../services/real_4k_channels.dart';
@@ -26,9 +28,17 @@ import '../services/vod_buffering.dart';
 import '../widgets/auto_hide_overlay.dart';
 import '../widgets/game_channel_chooser.dart';
 import '../widgets/hold_to_activate.dart';
+import '../widgets/multiview_presets_menu.dart';
 import '../widgets/ink_layer.dart';
+import '../widgets/multiview_bar_button.dart';
 import '../widgets/native_video_hole.dart';
+import '../widgets/live_source_drawer.dart';
 import '../widgets/roll_down_menu.dart';
+import '../widgets/subtitle_overlay.dart';
+import '../utils/skip_step.dart';
+import '../services/held_key_swallow.dart';
+import '../services/live_timeshift.dart';
+import '../widgets/top_notice_overlay.dart';
 import '../widgets/sports_mode_live_panel.dart';
 import '../widgets/tv_menu_tile.dart';
 import '../widgets/tv_text_field_gate.dart';
@@ -352,6 +362,27 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// route, so the video never leaves its view); Back shrinks it back.
   int? _fullscreen;
 
+  /// Full screen: Down opens this screen's playback bar (owner, Fire Stick,
+  /// 2026-11-29: "When I full screen one of the view I don't have any
+  /// option bar. Down arrow should open it ... Because OK reopens the
+  /// multiview menu"). Up / Back closes it; it hides after [_barIdle].
+  bool _barShown = false;
+  Timer? _barTimer;
+  bool _barBusy = false;
+  final _barFirst = FocusNode(debugLabel: 'multiview-bar-first');
+  final _barScope = FocusScopeNode(debugLabel: 'multiview-bar');
+  List<VideoAudioTrack> _barAudio = const [];
+  List<SubtitleTrack> _barSubs = const [];
+  static const _barIdle = Duration(seconds: 6);
+
+  /// Live pause & rewind on the full-screen screen (owner, 2026-11-29: "I
+  /// don't see the -15/+15 ... We added the option ... the pause/rewind live
+  /// channel"): the player that keeps a copy, one at a time, switched off
+  /// when the screen leaves full screen (back to live).
+  VideoPlayerHdrController? _shiftOn;
+  TimeshiftState? _shift;
+  Timer? _shiftTimer;
+
   /// The other screens stay hidden while one grows to / shrinks from full
   /// screen: native video views have no order among themselves, so an
   /// overlapping one could show on top of it.
@@ -407,6 +438,19 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// Up from a top-row screen opens the header (nothing is above it).
   KeyEventResult _onGridKey(FocusNode node, KeyEvent e) {
     if (_swapMode) return _onSwapKey(e);
+    final full = _fullscreen;
+    if (full != null && e is KeyDownEvent) {
+      final key = e.logicalKey;
+      if (key == LogicalKeyboardKey.arrowDown) {
+        _showBar();
+        return KeyEventResult.handled;
+      }
+      if (_isPlayPauseKey(key)) {
+        unawaited(_togglePause(full));
+        return KeyEventResult.handled;
+      }
+      if (_skipKey(full, key)) return KeyEventResult.handled;
+    }
     if (e is! KeyDownEvent ||
         e.logicalKey != LogicalKeyboardKey.arrowUp ||
         _fullscreen != null) {
@@ -590,6 +634,90 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     _cells[math.max(0, index - 1)].focusNode.requestFocus();
   }
 
+  /// Header > Presets (and on opening Multiview empty when presets exist):
+  /// the viewer's saved screens (`showMultiviewPresets`).
+  Future<void> _openPresets() async {
+    final preset = await showMultiviewPresets(context, now: (
+      channels: [
+        for (var i = 0; i < (_main ? _cellCount : _slots); i++)
+          _cells[i].channel,
+      ],
+      main: _main,
+      audio: _activeCell,
+    ));
+    if (preset == null || !mounted) return;
+    await _openPreset(preset);
+  }
+
+  /// Puts [preset]'s channels on the screens. A channel already playing
+  /// keeps its stream (it moves to its place, nothing reconnects); the
+  /// others close first, then the new ones open one at a time (one
+  /// connection each, like opening Multiview with several channels).
+  Future<void> _openPreset(MultiviewPreset preset) async {
+    final found = MultiviewPresets.resolve(preset,
+        context.read<PlaylistManager>().visibleChannels(category: 'tv'));
+    tellMissingPresetChannels(context, found.missing, preset.count);
+    // 1 + 3 needs the landscape grid; a phone held upright gets the first
+    // two channels as equal screens.
+    final main = preset.main && !_portrait;
+    final soundChannel = preset.audio < found.channels.length
+        ? found.channels[preset.audio]
+        : null;
+    final List<Channel?> wanted = main
+        ? found.channels.take(_cellCount).toList()
+        : found.channels.whereType<Channel>().take(_maxSlots).toList();
+    if (wanted.every((c) => c == null)) return;
+    var sound = soundChannel == null ? -1 : wanted.indexOf(soundChannel);
+    if (sound < 0) sound = wanted.indexWhere((c) => c != null);
+    debugPrint('MultiviewPresets: opening "${preset.name}" '
+        '(${main ? '1 + 3' : 'equal'}, ${wanted.whereType<Channel>().length} '
+        'of ${preset.count} found)');
+    final playing = <String, (Channel, VideoPlayerHdrController)>{
+      for (final c in _cells)
+        if (c.channel != null && c.controller != null)
+          c.channel!.id: (c.channel!, c.controller!),
+    };
+    final placed = List<(Channel, VideoPlayerHdrController)?>.generate(
+        _cellCount,
+        (i) => i < wanted.length && wanted[i] != null
+            ? playing.remove(wanted[i]!.id)
+            : null);
+    setState(() {
+      _swapMode = false;
+      _enlarged = null;
+      _fullscreen = null;
+      _othersHidden = false;
+      _main = main;
+      _slots = main ? _cellCount : math.max(1, wanted.length);
+      for (var i = 0; i < _cellCount; i++) {
+        _cells[i]
+          ..channel = placed[i]?.$1
+          ..controller = placed[i]?.$2;
+      }
+      _activeCell = sound;
+    });
+    final storage = context.read<StorageService>();
+    unawaited(storage.setMultiviewMain(main));
+    unawaited(storage.setMultiviewQuad(false));
+    // Closed before any new one opens: an account's connections are few.
+    for (final (_, controller) in playing.values) {
+      await controller.dispose();
+    }
+    if (!mounted) return;
+    for (var i = 0; i < _cellCount; i++) {
+      unawaited(_cells[i].controller?.setVolume(i == sound ? 1.0 : 0.0));
+    }
+    _cells[sound].focusNode.requestFocus();
+    _reportTiles();
+    _applyFrameSaver();
+    for (var i = 0; i < wanted.length; i++) {
+      final channel = wanted[i];
+      if (channel == null || _cells[i].controller != null) continue;
+      if (!mounted) return;
+      await _assign(i, channel);
+    }
+  }
+
   /// Remove screen: closes it and moves the later screens up one place
   /// (their streams keep playing, nothing reconnects).
   void _removeScreen(int index) {
@@ -652,20 +780,26 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     if (_cells[index].channel == null) return;
     await _setActive(index);
     if (!mounted) return;
+    _barTimer?.cancel();
     setState(() {
       _fullscreen = index;
       _othersHidden = true;
+      _barShown = false;
     });
+    unawaited(_armShift(index));
     _hideHeaderSoon(Duration.zero);
   }
 
   void _exitFullscreen() {
     final index = _fullscreen;
     if (index == null) return;
+    _barTimer?.cancel();
     setState(() {
       _fullscreen = null;
       _shrinking = index;
+      _barShown = false;
     });
+    unawaited(_dropShift());
     // The others come back once this one has shrunk into place.
     Future<void>.delayed(_anim, () {
       if (mounted && _fullscreen == null) {
@@ -673,6 +807,362 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       }
     });
     _cells[index].focusNode.requestFocus();
+  }
+
+  static bool _isPlayPauseKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.mediaPlayPause ||
+      key == LogicalKeyboardKey.mediaPlay ||
+      key == LogicalKeyboardKey.mediaPause;
+
+  /// Full screen > Down: the bar, the remote on its first button (or back
+  /// on it when the bar is already up), then the screen's tracks for the
+  /// Audio / Subtitles buttons.
+  Future<void> _showBar() async {
+    final index = _fullscreen;
+    if (index == null) return;
+    if (!_barShown) setState(() => _barShown = true);
+    _armBarTimer();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _barShown) _barFirst.requestFocus();
+    });
+    final c = _cells[index].controller;
+    if (c == null) return;
+    var audio = const <VideoAudioTrack>[];
+    var subs = const <SubtitleTrack>[];
+    try {
+      audio = await c.getAudioTracks();
+    } catch (_) {}
+    try {
+      subs = await SubtitleTracks.list(SubtitleTracks.playerIdOf(c));
+    } catch (_) {}
+    if (!mounted || _fullscreen != index || !_barShown) return;
+    setState(() {
+      _barAudio = audio;
+      _barSubs = subs;
+    });
+  }
+
+  void _armBarTimer() {
+    _barTimer?.cancel();
+    if (_barBusy) return;
+    _barTimer = Timer(_barIdle, _hideBar);
+  }
+
+  void _hideBar() {
+    _barTimer?.cancel();
+    if (!_barShown || !mounted) return;
+    setState(() => _barShown = false);
+    final index = _fullscreen;
+    if (index != null) _cells[index].focusNode.requestFocus();
+  }
+
+  /// Keys on the bar: any of them keeps it up, Up closes it.
+  KeyEventResult _onBarKey(FocusNode _, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    _armBarTimer();
+    final index = _fullscreen;
+    if (e is KeyDownEvent && index != null) {
+      if (e.logicalKey == LogicalKeyboardKey.arrowUp) {
+        HeldKeySwallow.restOfPress(e.logicalKey);
+        _hideBar();
+        return KeyEventResult.handled;
+      }
+      if (_isPlayPauseKey(e.logicalKey)) {
+        unawaited(_togglePause(index));
+        return KeyEventResult.handled;
+      }
+      if (_skipKey(index, e.logicalKey)) return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// The remote's Rewind / Fast forward on the full-screen screen.
+  bool _skipKey(int index, LogicalKeyboardKey key) {
+    final back = key == LogicalKeyboardKey.mediaRewind;
+    if (!back && key != LogicalKeyboardKey.mediaFastForward) return false;
+    if (!_canSkip(index)) return false;
+    unawaited(_skip(index, back ? -SkipStep.tap : SkipStep.tap));
+    return true;
+  }
+
+  /// Skips on this screen: a recording / movie seeks, a live channel moves
+  /// in its copy (Live pause & rewind).
+  bool _canSkip(int index) {
+    final cell = _cells[index];
+    final c = cell.controller;
+    if (c == null || cell.channel == null) return false;
+    return !cell.channel!.isLive || (_shiftOn == c && _shift?.on == true);
+  }
+
+  Future<void> _skip(int index, Duration by) async {
+    final cell = _cells[index];
+    final c = cell.controller;
+    if (c == null) return;
+    if (cell.channel?.isLive != true) return _seekBy(index, by);
+    final s = await LiveTimeshift.jump(c, by);
+    if (mounted && s != null && _shiftOn == c) setState(() => _shift = s);
+  }
+
+  /// A live screen going full screen keeps a copy (Settings > Playback >
+  /// Live TV > Pause & rewind live TV); rewind reaches back to this moment.
+  Future<void> _armShift(int index) async {
+    final cell = _cells[index];
+    final c = cell.controller;
+    if (c == null || cell.channel?.isLive != true) return;
+    if (!LiveTimeshift.supported || LiveTimeshift.minutes <= 0) return;
+    if (_shiftOn == c) return;
+    await _dropShift();
+    if (!mounted || _fullscreen != index || cell.controller != c) return;
+    final why = await LiveTimeshift.arm(c, tile: true);
+    debugPrint('Multiview: screen ${index + 1} timeshift '
+        '${why == null ? 'on, ${LiveTimeshift.minutes} min' : 'off ($why)'}');
+    if (why != null || !mounted) return;
+    if (_fullscreen != index || cell.controller != c) {
+      unawaited(LiveTimeshift.switchOff(c));
+      return;
+    }
+    _shiftOn = c;
+    _shiftTimer?.cancel();
+    // How far behind live, for the bar (cheap: one native call a second
+    // while the bar is up).
+    _shiftTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (!_barShown || _shiftOn != c) return;
+      final s = await LiveTimeshift.state(c);
+      if (mounted && _shiftOn == c && s != _shift) setState(() => _shift = s);
+    });
+    final s = await LiveTimeshift.state(c);
+    if (mounted && _shiftOn == c) setState(() => _shift = s);
+  }
+
+  /// Back to live and no copy (the screen left full screen).
+  Future<void> _dropShift() async {
+    final c = _shiftOn;
+    _shiftTimer?.cancel();
+    _shiftTimer = null;
+    _shiftOn = null;
+    _shift = null;
+    if (c == null) return;
+    debugPrint('Multiview: timeshift off (left full screen)');
+    await LiveTimeshift.switchOff(c);
+  }
+
+  /// A bar button's menu: the bar stays up while it's open.
+  Future<T?> _barMenu<T>(Future<T?> Function() open) async {
+    _barBusy = true;
+    _barTimer?.cancel();
+    try {
+      return await open();
+    } finally {
+      _barBusy = false;
+      if (mounted) _armBarTimer();
+    }
+  }
+
+  Future<void> _pickBarAudio(int index) async {
+    final c = _cells[index].controller;
+    if (c == null) return;
+    final tracks = _barAudio;
+    final picked = await _barMenu(() => showRollDownMenu<String>(
+          context,
+          anchor: null,
+          title: tr('Audio track'),
+          items: [
+            for (final (i, t) in tracks.indexed)
+              RollDownMenuItem(
+                value: t.id,
+                icon: t.isSelected ? Icons.check_circle : Icons.circle_outlined,
+                label: () {
+                  final name = audioTrackName(t.label, t.language);
+                  return name.isNotEmpty ? name : tr('Audio {n}', {'n': i + 1});
+                }(),
+                selected: t.isSelected,
+              ),
+          ],
+        ));
+    if (picked == null || !mounted || _cells[index].controller != c) return;
+    try {
+      await c.selectAudioTrack(picked);
+      final audio = await c.getAudioTracks();
+      if (mounted) setState(() => _barAudio = audio);
+    } catch (_) {}
+  }
+
+  Future<void> _pickBarSubtitles(int index) async {
+    final c = _cells[index].controller;
+    if (c == null) return;
+    final id = SubtitleTracks.playerIdOf(c);
+    final tracks = _barSubs;
+    final none = !tracks.any((t) => t.selected);
+    // 'off' or a track's place in the list.
+    final picked = await _barMenu(() => showRollDownMenu<int>(
+          context,
+          anchor: null,
+          title: tr('Subtitles'),
+          items: [
+            RollDownMenuItem(
+                value: -1,
+                icon: none ? Icons.check_circle : Icons.circle_outlined,
+                label: tr('Off'),
+                selected: none),
+            for (final (i, t) in tracks.indexed)
+              RollDownMenuItem(
+                value: i,
+                icon: t.selected ? Icons.check_circle : Icons.circle_outlined,
+                label: () {
+                  final name = audioTrackName(t.label, t.language);
+                  final base = name.isNotEmpty ? name : '${i + 1}';
+                  return t.closedCaptions ? '$base · CC' : base;
+                }(),
+                selected: t.selected,
+              ),
+          ],
+        ));
+    if (picked == null || !mounted || _cells[index].controller != c) return;
+    try {
+      await SubtitleTracks.select(id, picked < 0 ? null : tracks[picked]);
+      final subs = await SubtitleTracks.list(id);
+      if (mounted) setState(() => _barSubs = subs);
+    } catch (_) {}
+  }
+
+  Widget _buildFullscreenBar(int index) {
+    final cell = _cells[index];
+    final channel = cell.channel;
+    final c = cell.controller;
+    if (channel == null) return const SizedBox.shrink();
+    final live = channel.isLive;
+    final now = live
+        ? context.read<EpgService>().getCurrentProgram(channel.epgId)?.title
+        : null;
+    final playing = c?.value.isPlaying ?? false;
+    final behind = live && _shiftOn == c && _shift?.on == true
+        ? _shift!.behind
+        : Duration.zero;
+    final buttons = <Widget>[
+      MultiviewBarButton(
+        focusNode: _barFirst,
+        icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+        label: playing ? tr('Pause') : tr('Play'),
+        onPressed: () => _togglePause(index),
+      ),
+      if (_canSkip(index)) ...[
+        MultiviewBarButton(
+          icon: const SkipIcon(forward: false),
+          label: tr('Back {seconds} s', {'seconds': '${SkipStep.seconds}'}),
+          onPressed: () => _skip(index, -SkipStep.tap),
+        ),
+        MultiviewBarButton(
+          icon: const SkipIcon(forward: true),
+          label: tr('Ahead {seconds} s', {'seconds': '${SkipStep.seconds}'}),
+          onPressed: () => _skip(index, SkipStep.tap),
+        ),
+        if (behind > Duration.zero)
+          MultiviewBarButton(
+            icon: const Icon(Icons.skip_next),
+            label: tr('LIVE'),
+            // Far ahead = live.
+            onPressed: () => _skip(index, const Duration(hours: 24)),
+          ),
+      ],
+      if (_barAudio.length > 1)
+        MultiviewBarButton(
+          icon: const Icon(Icons.multitrack_audio),
+          label: tr('Audio track'),
+          onPressed: () => _pickBarAudio(index),
+        ),
+      if (_barSubs.isNotEmpty)
+        MultiviewBarButton(
+          icon: const Icon(Icons.closed_caption_outlined),
+          label: tr('Subtitles'),
+          onPressed: () => _pickBarSubtitles(index),
+        ),
+      if (live)
+        MultiviewBarButton(
+          icon: const Icon(Icons.layers_outlined),
+          label: tr('Stream sources'),
+          onPressed: () {
+            _hideBar();
+            _openSources(index);
+          },
+        ),
+      MultiviewBarButton(
+        icon: const Icon(Icons.refresh),
+        label: tr('Reload'),
+        onPressed: () => _reload(index),
+      ),
+      MultiviewBarButton(
+        icon: const Icon(Icons.fullscreen_exit),
+        label: tr('Exit full screen'),
+        onPressed: _exitFullscreen,
+      ),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(32, 48, 32, 20),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [Color(0xE6000000), Color(0x00000000)],
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(channel.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600)),
+                if (behind >= const Duration(seconds: 1))
+                  Text(LiveTimeshift.behindLabel(behind),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700)),
+                if (now != null)
+                  Text(now,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 13)),
+                if (!live && c != null)
+                  ValueListenableBuilder<VideoPlayerHdrValue>(
+                    valueListenable: c,
+                    builder: (context, v, _) => Text(
+                        '${_clock(v.position)} / ${_clock(v.duration)}',
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 13)),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          FocusScope(
+            node: _barScope,
+            child: Focus(
+              // Listen-only (see the grid's Focus).
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: _onBarKey,
+              child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _clock(Duration d) {
+    final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
   }
 
   Future<void> _togglePause(int index) async {
@@ -1167,6 +1657,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         cell.controller = newController;
       });
       _reportTiles();
+      if (_fullscreen == index) unawaited(_armShift(index));
       if (index == _activeCell) _matchDisplay();
       _applyFrameSaver();
       if (mounted &&
@@ -1281,6 +1772,56 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     }
   }
 
+  /// Hold menu > Stream sources (AMD, 2026-11-29: "a menu like this but in
+  /// multiview. It would allow me to select a lower quality stream to allow
+  /// for more multiview streams"): the player's Sources list for this
+  /// screen's channel (quality copies with resolution / codec / fps,
+  /// Dispatcharr streams, the same channel in other playlists). A pick plays
+  /// on this screen only, keeps the channel's name and guide, and the
+  /// automatic 720p switch ([_lighterCopy]) leaves it alone from then on.
+  Future<void> _openSources(int index) async {
+    final playing = _cells[index].channel;
+    if (playing == null || !playing.isLive || _openingPicker) return;
+    _openingPicker = true;
+    try {
+      final manager = context.read<PlaylistManager>();
+      final (:rows, canAdd: _) = await liveSourceRows(manager, playing);
+      if (!mounted || rows.isEmpty || _cells[index].channel != playing) {
+        return;
+      }
+      final picked = await showLiveSourceDrawer(context,
+          entries: [for (final r in rows) r.$2]);
+      if (!mounted ||
+          picked == null ||
+          picked < 0 ||
+          _cells[index].channel != playing) {
+        return;
+      }
+      final source = rows[picked].$1;
+      if (source.url == playing.url) return;
+      _lighterTried.add(playing.id);
+      debugPrint('Multiview: screen ${index + 1} source -> ${source.name}');
+      final note = await playPickedLiveSource(
+          playing,
+          source,
+          (s) => _assign(
+              index, playing.copyWith(url: s.url, httpHeaders: s.httpHeaders)),
+          playChannel: (c) => _assign(index, c),
+          // Dispatcharr switched the stream inside the channel: this screen
+          // reconnects once the server has it.
+          reconnect: (after, _, __) async {
+            await Future<void>.delayed(after);
+            if (mounted && _cells[index].channel?.id == playing.id) {
+              await _reload(index);
+            }
+          });
+      if (note != null && mounted) TopNotice.show(note);
+    } finally {
+      _openingPicker = false;
+      if (mounted) _cells[index].focusNode.requestFocus();
+    }
+  }
+
   /// The screen the live guide picks a channel for (null = guide closed).
   int? _panelFor;
   Completer<Channel?>? _panelPick;
@@ -1391,6 +1932,11 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             value: 'change',
             icon: Icons.swap_horiz,
             label: tr('Change channel')),
+        if (cell.channel!.isLive)
+          RollDownMenuItem(
+              value: 'sources',
+              icon: Icons.layers_outlined,
+              label: tr('Stream sources')),
         RollDownMenuItem(
             value: 'pause',
             icon: playing ? Icons.pause : Icons.play_arrow,
@@ -1436,6 +1982,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         await _searchAndAdd(index);
       case 'change':
         await _openPicker(index);
+      case 'sources':
+        await _openSources(index);
       case 'recording':
         await _addRecording(index);
       case 'pause':
@@ -1517,6 +2065,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       if (handover != null && _fullscreen == 0) _exitFullscreen();
       await _showTips();
       if (mounted) _cells[0].focusNode.requestFocus();
+      // Opened empty: the saved presets first (Back = empty screens).
+      if (mounted &&
+          initial.isEmpty &&
+          handover == null &&
+          MultiviewPresets.read(context.read<StorageService>()).isNotEmpty) {
+        await _openPresets();
+      }
     });
   }
 
@@ -1583,6 +2138,10 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   @override
   void dispose() {
     _active.dispose();
+    _barTimer?.cancel();
+    _shiftTimer?.cancel();
+    _barFirst.dispose();
+    _barScope.dispose();
     GlassBlur.videoScreenClosed();
     if (RecordingService.supported) {
       RecordingService.instance.multiviewChanged(const []);
@@ -1628,6 +2187,10 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        if (_barShown) {
+          _hideBar();
+          return;
+        }
         if (_swapMode) {
           _exitSwapMode();
           return;
@@ -1734,6 +2297,15 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             if (_fullscreen == null)
               TextButton.icon(
                 style: buttonStyle,
+                onPressed: () => unawaited(_openPresets()),
+                icon: const Icon(Icons.bookmarks_outlined,
+                    color: Colors.white, size: 18),
+                label: Text(tr('Presets'),
+                    style: const TextStyle(color: Colors.white)),
+              ),
+            if (_fullscreen == null)
+              TextButton.icon(
+                style: buttonStyle,
                 onPressed: _cycleFrameSaver,
                 icon: const Icon(Icons.speed, color: Colors.white, size: 18),
                 label: Text('${tr('Frame saver')}: ${_frameSaverLabel()}',
@@ -1805,6 +2377,18 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             }),
           ),
         ),
+        // Subtitles picked from the bar show on the full-screen tile.
+        if (_fullscreen case final full?)
+          if (_cells[full].controller case final c?)
+            Positioned.fill(
+                child: IgnorePointer(child: SubtitleOverlay(controller: c))),
+        if (_fullscreen case final full? when _barShown)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _buildFullscreenBar(full),
+          ),
         if (_swapMode && _rects[0] != null)
           Positioned(
             left: _rects[0]!.left,

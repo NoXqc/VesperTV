@@ -326,6 +326,24 @@ public class ReadAheadTest {
   }
 
   @Test(timeout = 30_000)
+  public void aOneConnectionSubscriptionNeverGetsASecond() throws IOException {
+    // LOG-88RB32 / owner: a second connection on a 1-connection account cuts the first.
+    perConnectionRate = 400 * 1024;
+    ReadAhead ra = readAhead();
+    ra.setNeededMbps(30);
+    ra.setMaxConnections(1);
+    ra.arm();
+    ReadAheadDataSource ds = source(ra);
+    ds.open(at(0, C.LENGTH_UNSET));
+    int[] most = {0};
+    byte[] got = read(ds, Integer.MAX_VALUE, () -> most[0] = Math.max(most[0], ra.connections()));
+    assertArrayEquals(data, got);
+    assertEquals("connections: " + most[0] + ", " + ra.note(), 1, most[0]);
+    ds.close();
+    ra.release();
+  }
+
+  @Test(timeout = 30_000)
   public void aConnectionThatBringsNoGainIsDropped() throws IOException {
     // The server's total is the limit: a second connection adds nothing.
     sharedRate = 400 * 1024;

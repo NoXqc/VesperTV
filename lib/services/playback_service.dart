@@ -165,7 +165,24 @@ class PlaybackService extends ChangeNotifier {
     final c = controller;
     final channel = currentChannel;
     return channel != null && VodBuffering.appliesTo(channel) ? c : null;
-  });
+  }, connections: _readAheadConnections);
+
+  /// How many connections the playing file's source allows, for the
+  /// read-ahead ([VodStallLog]): 3 for a Media Hub source (debrid / media
+  /// servers), the subscription's `max_connections` for a provider's file
+  /// (3 for "0" = unlimited), null when unknown (M3U, or an account that
+  /// never said).
+  int? _readAheadConnections() {
+    final channel = currentChannel;
+    if (channel == null) return null;
+    if (channel.playlistId == ArchiveService.playlistId) return 3;
+    for (final p in _playlistManager.profiles) {
+      if (p.id == channel.playlistId) {
+        return p.unlimitedConnections ? 3 : p.maxConnections;
+      }
+    }
+    return null;
+  }
 
   static const _recentlyPlayedCacheKey = 'recently_played';
   static const _maxRecentlyPlayed = 30;

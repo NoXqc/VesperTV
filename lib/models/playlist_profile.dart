@@ -27,6 +27,7 @@ class PlaylistProfile {
     required this.createdAt,
     this.expiresAt,
     this.maxConnections,
+    this.unlimitedConnections = false,
     this.serverTimeOffsetMinutes,
     List<String>? backupServers,
     this.lastWorkingServer,
@@ -140,6 +141,11 @@ class PlaylistProfile {
   /// error, no matter how healthy the device or network is.
   int? maxConnections;
 
+  /// The Xtream account reported `max_connections` "0" = unlimited
+  /// ([XtreamApiService.unlimitedConnections]); [maxConnections] stays null.
+  /// Refreshed with it on every connect.
+  bool unlimitedConnections;
+
   /// The Xtream server clock's offset from UTC in minutes
   /// (`XtreamApiService.serverTimeOffset`), kept so catch-up links can be
   /// built before the next login. Null = unknown (M3U, or never reported).
@@ -236,6 +242,7 @@ class PlaylistProfile {
     bool? liveHls,
     DateTime? expiresAt,
     int? maxConnections,
+    bool? unlimitedConnections,
     List<String>? backupServers,
     String? lastWorkingServer,
     List<String>? extraEpgUrls,
@@ -267,6 +274,7 @@ class PlaylistProfile {
         createdAt: createdAt,
         expiresAt: expiresAt ?? this.expiresAt,
         maxConnections: maxConnections ?? this.maxConnections,
+        unlimitedConnections: unlimitedConnections ?? this.unlimitedConnections,
         serverTimeOffsetMinutes: serverTimeOffsetMinutes,
         backupServers: backupServers ?? List<String>.from(this.backupServers),
         lastWorkingServer: lastWorkingServer ?? this.lastWorkingServer,
@@ -296,6 +304,7 @@ class PlaylistProfile {
         'createdAt': createdAt.toIso8601String(),
         'expiresAt': expiresAt?.toIso8601String(),
         'maxConnections': maxConnections,
+        if (unlimitedConnections) 'unlimitedConnections': true,
         if (serverTimeOffsetMinutes != null)
           'serverTimeOffsetMinutes': serverTimeOffsetMinutes,
         'backupServers': backupServers,
@@ -330,6 +339,7 @@ class PlaylistProfile {
             ? null
             : DateTime.tryParse(json['expiresAt'] as String),
         maxConnections: json['maxConnections'] as int?,
+        unlimitedConnections: json['unlimitedConnections'] == true,
         serverTimeOffsetMinutes: json['serverTimeOffsetMinutes'] as int?,
         backupServers: (json['backupServers'] as List?)
                 ?.map((e) => e.toString())

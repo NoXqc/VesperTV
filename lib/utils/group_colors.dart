@@ -61,10 +61,12 @@ class GroupColor {
 /// Settings > Appearance > Column lines (owner, 2026-11-25): the colour of
 /// the lines between the TV home's columns and the guide's own. '' (or an
 /// unknown id) = the theme's; 'accent' = the palette's colour; 'white';
-/// else one of [GroupColor.presets].
+/// 'none' = transparent (uzumaki, 2026-11-29: no lines at all; the space
+/// stays); else one of [GroupColor.presets].
 Color? columnLineColorOf(String id, ColorScheme scheme) => switch (id) {
       '' => null,
       'accent' => scheme.primary,
       'white' => Colors.white70,
+      'none' => Colors.transparent,
       _ => GroupColor.of(id),
     };
