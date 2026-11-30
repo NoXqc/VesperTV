@@ -4082,4 +4082,72 @@ const Map<String, String> kUk = {
       "Пігулка вгорі",
   "Top pill, slides away":
       "Пігулка вгорі, ховається",
+  // Data pool overlay (Settings > Advanced).
+  "Data pool overlay":
+      "Накладка даних потоку",
+  "Download speed and stream numbers in a corner":
+      "Швидкість завантаження та дані потоку в куті",
+  "Keeps the lines you tick below in a corner of the player while a channel, movie or episode plays: how fast your provider really sends the stream, how much the stream needs, the data used and the buffer. When the download speed stays under what the stream needs, it turns amber: the provider or the connection is too slow for that stream, and it will stop to buffer.":
+      "Тримає позначені нижче рядки в куті плеєра, поки грає канал, фільм або серія: як швидко постачальник насправді надсилає потік, скільки потрібно потоку, використані дані та буфер. Коли швидкість завантаження лишається нижчою, ніж потрібно потоку, вона стає бурштиновою: постачальник або з'єднання надто повільні для цього потоку, і він зупинятиметься для буферизації.",
+  "Overlay corner":
+      "Кут накладки",
+  "Top left":
+      "Угорі ліворуч",
+  "Top right":
+      "Угорі праворуч",
+  "Bottom left":
+      "Унизу ліворуч",
+  "Bottom right":
+      "Унизу праворуч",
+  "Overlay transparency":
+      "Прозорість накладки",
+  "How much of the picture shows through the background of the overlay. 100 %: only the text, with a shadow.":
+      "Скільки зображення видно крізь тло накладки. 100 %: лише текст із тінню.",
+  "Download speed":
+      "Швидкість завантаження",
+  "How fast the provider sends it (last 5 s)":
+      "Як швидко його надсилає постачальник (останні 5 с)",
+  "Stream needs":
+      "Потоку потрібно",
+  "The bitrate the stream plays at":
+      "Бітрейт, з яким відтворюється потік",
+  "Data used":
+      "Використано даних",
+  "Downloaded since the stream started":
+      "Завантажено від початку потоку",
+  "Seconds of video ready ahead":
+      "Секунди відео, готові наперед",
+  "Resolution, frame rate and codec":
+      "Роздільність, частота кадрів і кодек",
+  "Codec and channels":
+      "Кодек і канали",
+  "Frames the device could not show in time":
+      "Кадри, які пристрій не встиг показати",
+  "Reconnects":
+      "Перепідключення",
+  "Dropped connections the player opened again":
+      "Обірвані з'єднання, які плеєр відкрив знову",
+  "A line of the Data pool overlay.":
+      "Рядок накладки даних потоку.",
+  "{count} connections":
+      "{count} з'єднання",
+  "buffer full":
+      "буфер повний",
+  "(file average)":
+      "(середнє файлу)",
+  "(declared)":
+      "(заявлено)",
+  // Data pool overlay: the player's button + size.
+  "Hide overlay":
+      "Сховати накладку",
+  "Show overlay":
+      "Показати накладку",
+  "While it is on, the player has a Hide overlay / Show overlay button.":
+      "Поки її ввімкнено, у плеєрі є кнопка Сховати / Показати накладку.",
+  "Overlay size":
+      "Розмір накладки",
+  "How big the overlay's text is: 100 % is the usual size.":
+      "Розмір тексту накладки: 100 % — звичайний розмір.",
+  "Show / hide the Data pool overlay":
+      "Показати / сховати накладку даних потоку",
 };

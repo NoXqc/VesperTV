@@ -36,6 +36,7 @@ import '../widgets/player_side_panel.dart';
 import '../widgets/desktop_audio_button.dart';
 import '../services/desktop_catchup.dart';
 import '../utils/time_format.dart';
+import '../utils/data_overlay_options.dart';
 import '../widgets/desktop_data_pool_card.dart';
 import '../widgets/desktop_quality_badges.dart';
 import '../widgets/desktop_subtitles.dart';
@@ -52,6 +53,7 @@ import '../utils/skip_step.dart';
 import '../widgets/live_channel_info_card.dart';
 import '../widgets/audio_delay_adjuster.dart';
 import '../widgets/data_pool_card.dart';
+import '../widgets/data_pool_overlay.dart';
 import '../services/catchup_session.dart';
 import '../services/subtitle_tracks.dart' show languageName;
 import 'search_screen.dart';
@@ -1874,6 +1876,19 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                 tooltip: tr('Data pool'),
                 onPressed: _toggleDataPool,
               ),
+            // Only while Settings > Data pool overlay is on (owner).
+            if (context.watch<AppPreferences>().dataOverlay)
+              IconButton(
+                icon: Icon(Icons.speed,
+                    color: context.watch<AppPreferences>().dataOverlayShown
+                        ? Colors.amber
+                        : Colors.white),
+                tooltip: context.watch<AppPreferences>().dataOverlayShown
+                    ? tr('Hide overlay')
+                    : tr('Show overlay'),
+                onPressed:
+                    context.read<AppPreferences>().toggleDataOverlayShown,
+              ),
             DesktopAudioButton(
                 // A new stream is a new track list.
                 key: ValueKey('audio-${_currentChannel.id}'),
@@ -2425,6 +2440,43 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
 
   /// Android's error screen (VideoPlayerPane): what went wrong, then the
   /// technical details for a photo.
+  /// Settings > Advanced > Data pool overlay in its corner: under the
+  /// touch top bar / the clock at the top, above the player bar at the
+  /// bottom (same lift as the Data pool card).
+  Widget _dataOverlay(bool playerClock) {
+    final prefs = context.watch<AppPreferences>();
+    if (!prefs.dataOverlayVisible) {
+      return const Positioned(left: 0, top: 0, child: SizedBox.shrink());
+    }
+    final corner = prefs.dataOverlayCorner;
+    final pad = MediaQuery.paddingOf(context);
+    final clockShown =
+        playerClock && !(_touch && _controlsVisible) && !_tvInfoBarShown;
+    final top = _touch && _controlsVisible
+        ? pad.top + 72
+        : clockShown && !DataOverlayOptions.isLeft(corner)
+            ? pad.top + 6 + PlayerClockPill.height + 6
+            : pad.top + 12;
+    final bottom = _tvRemote
+        ? (_tvChromeShown ? PlayerControls.liveInfoBarHeight + 8 : 16)
+        : _controlsVisible
+            ? (_touch ? 170.0 : 120.0)
+            : pad.bottom + 16;
+    return DataPoolOverlay.positioned(
+      corner: corner,
+      top: top,
+      bottom: bottom + 0.0,
+      child: DesktopDataPoolOverlay(
+        key: ValueKey('data-overlay-${_currentChannel.id}'),
+        player: _player,
+        items: prefs.dataOverlayItems,
+        transparency: prefs.dataOverlayTransparency,
+        size: prefs.dataOverlaySize,
+        onDemand: !_currentChannel.isLive,
+      ),
+    );
+  }
+
   Widget _tvErrorView(String error) => Positioned.fill(
         child: Center(
           child: Container(
@@ -2538,6 +2590,16 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                 'stream_info',
                 tile(Icons.analytics_outlined, tr('Stream info'),
                     _showTvDataPool)
+              ),
+            if (prefs.dataOverlay)
+              (
+                'data_overlay',
+                tile(
+                    Icons.speed,
+                    prefs.dataOverlayShown
+                        ? tr('Hide overlay')
+                        : tr('Show overlay'),
+                    prefs.toggleDataOverlayShown)
               ),
             if (live)
               (
@@ -2887,6 +2949,14 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
             onTap: _toggleDataPool),
     ];
     final more = <Widget>[
+      if (prefs.dataOverlay)
+        PlayerPill.slot(
+            icon: Icons.speed,
+            label: prefs.dataOverlayShown
+                ? tr('Hide overlay')
+                : tr('Show overlay'),
+            selected: prefs.dataOverlayShown,
+            onTap: prefs.toggleDataOverlayShown),
       if (_previousEpisode != null)
         PlayerPill.slot(
             icon: Icons.skip_previous,
@@ -3106,6 +3176,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
               _toggleDataPool();
               return KeyEventResult.handled;
             }
+            // O = hide / show the Data pool overlay (while it's on).
+            if (event is KeyDownEvent &&
+                event.logicalKey == LogicalKeyboardKey.keyO &&
+                context.read<AppPreferences>().dataOverlay) {
+              context.read<AppPreferences>().toggleDataOverlayShown();
+              return KeyEventResult.handled;
+            }
             // M = mute / unmute, like most desktop players.
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.keyM) {
@@ -3260,6 +3337,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                       ),
                     ),
                   ),
+                // Settings > Advanced > Data pool overlay: under the bars and
+                // menus, lifted over them.
+                if (!_inPip && !_pipStarting) _dataOverlay(playerClock),
                 DesktopReconnectingBadge(
                     recovery: DesktopLiveRecovery.of(_player)),
                 if (_inPip || _pipStarting) _pipNotice(),

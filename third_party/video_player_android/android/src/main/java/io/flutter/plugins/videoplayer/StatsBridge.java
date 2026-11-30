@@ -143,6 +143,9 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
     }
     // Live buffer diagnostics for Send log.
     m.put("bufferedMs", player.getExoPlayer().getTotalBufferedDuration());
+    // Data pool overlay: false = the player rests on purpose (its buffer is full), so a
+    // download speed near 0 isn't a slow provider.
+    m.put("loading", player.getExoPlayer().isLoading());
     FrameThinning thinning = player.frameThinning;
     if (thinning != null) {
       m.put("thinning", thinning.isOn());
@@ -208,6 +211,16 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
       if (format.sampleMimeType != null) m.put("mime", format.sampleMimeType);
       m.put("width", format.width);
       m.put("height", format.height);
+      // Data pool overlay: the declared bitrate (an HLS variant's BANDWIDTH) and codecs.
+      if (format.bitrate > 0) m.put("bitrate", format.bitrate);
+      if (format.codecs != null) m.put("codecs", format.codecs);
+    }
+    @Nullable Format audio = player.getExoPlayer().getAudioFormat();
+    if (audio != null) {
+      if (audio.sampleMimeType != null) m.put("audioMime", audio.sampleMimeType);
+      if (audio.codecs != null) m.put("audioCodecs", audio.codecs);
+      if (audio.channelCount > 0) m.put("audioChannels", audio.channelCount);
+      if (audio.bitrate > 0) m.put("audioBitrate", audio.bitrate);
     }
     double ptsFps = player.frameRateProbe.fps();
     if (ptsFps > 0) m.put("ptsFps", ptsFps);

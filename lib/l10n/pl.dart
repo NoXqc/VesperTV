@@ -4095,4 +4095,72 @@ const Map<String, String> kPl = {
       "Pigułka u góry",
   "Top pill, slides away":
       "Pigułka u góry, chowa się",
+  // Data pool overlay (Settings > Advanced).
+  "Data pool overlay":
+      "Nakładka Data pool",
+  "Download speed and stream numbers in a corner":
+      "Prędkość pobierania i dane strumienia w rogu",
+  "Keeps the lines you tick below in a corner of the player while a channel, movie or episode plays: how fast your provider really sends the stream, how much the stream needs, the data used and the buffer. When the download speed stays under what the stream needs, it turns amber: the provider or the connection is too slow for that stream, and it will stop to buffer.":
+      "Pokazuje zaznaczone niżej wiersze w rogu odtwarzacza, gdy gra kanał, film lub odcinek: jak szybko dostawca naprawdę wysyła strumień, ile strumień potrzebuje, zużyte dane i bufor. Gdy prędkość pobierania zostaje poniżej tego, czego potrzebuje strumień, robi się bursztynowa: dostawca lub połączenie są za wolne dla tego strumienia i będzie się on zatrzymywał na buforowanie.",
+  "Overlay corner":
+      "Róg nakładki",
+  "Top left":
+      "Lewy górny",
+  "Top right":
+      "Prawy górny",
+  "Bottom left":
+      "Lewy dolny",
+  "Bottom right":
+      "Prawy dolny",
+  "Overlay transparency":
+      "Przezroczystość nakładki",
+  "How much of the picture shows through the background of the overlay. 100 %: only the text, with a shadow.":
+      "Ile obrazu widać przez tło nakładki. 100 %: tylko tekst, z cieniem.",
+  "Download speed":
+      "Prędkość pobierania",
+  "How fast the provider sends it (last 5 s)":
+      "Jak szybko wysyła go dostawca (ostatnie 5 s)",
+  "Stream needs":
+      "Strumień potrzebuje",
+  "The bitrate the stream plays at":
+      "Bitrate, z jakim gra strumień",
+  "Data used":
+      "Zużyte dane",
+  "Downloaded since the stream started":
+      "Pobrane od startu strumienia",
+  "Seconds of video ready ahead":
+      "Sekundy wideo gotowe z wyprzedzeniem",
+  "Resolution, frame rate and codec":
+      "Rozdzielczość, liczba klatek i kodek",
+  "Codec and channels":
+      "Kodek i kanały",
+  "Frames the device could not show in time":
+      "Klatki, których urządzenie nie zdążyło pokazać",
+  "Reconnects":
+      "Ponowne połączenia",
+  "Dropped connections the player opened again":
+      "Zerwane połączenia, które odtwarzacz otworzył ponownie",
+  "A line of the Data pool overlay.":
+      "Wiersz nakładki Data pool.",
+  "{count} connections":
+      "{count} połączenia",
+  "buffer full":
+      "bufor pełny",
+  "(file average)":
+      "(średnia pliku)",
+  "(declared)":
+      "(deklarowany)",
+  // Data pool overlay: the player's button + size.
+  "Hide overlay":
+      "Ukryj nakładkę",
+  "Show overlay":
+      "Pokaż nakładkę",
+  "While it is on, the player has a Hide overlay / Show overlay button.":
+      "Gdy jest włączona, odtwarzacz ma przycisk Ukryj / Pokaż nakładkę.",
+  "Overlay size":
+      "Rozmiar nakładki",
+  "How big the overlay's text is: 100 % is the usual size.":
+      "Jak duży jest tekst nakładki: 100 % to zwykły rozmiar.",
+  "Show / hide the Data pool overlay":
+      "Pokaż / ukryj nakładkę Data pool",
 };

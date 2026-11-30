@@ -974,6 +974,31 @@ class StorageService {
   Future<void> setDataPool(bool value) =>
       _prefs.setBool(AppConstants.keyDataPool, value);
 
+  /// Settings > Advanced > Data pool overlay (off by default): the ticked
+  /// lines (`DataOverlayOptions`) stay in a corner while a stream plays.
+  bool getDataOverlay() => _prefs.getBool(AppConstants.keyDataOverlay) ?? false;
+  Future<void> setDataOverlay(bool value) =>
+      _prefs.setBool(AppConstants.keyDataOverlay, value);
+  String? getDataOverlayItems() =>
+      _prefs.getString(AppConstants.keyDataOverlayItems);
+  Future<void> setDataOverlayItems(String value) =>
+      _prefs.setString(AppConstants.keyDataOverlayItems, value);
+  String? getDataOverlayCorner() =>
+      _prefs.getString(AppConstants.keyDataOverlayCorner);
+  Future<void> setDataOverlayCorner(String value) =>
+      _prefs.setString(AppConstants.keyDataOverlayCorner, value);
+  int? getDataOverlayTransparency() =>
+      _prefs.getInt(AppConstants.keyDataOverlayTransparency);
+  Future<void> setDataOverlayTransparency(int value) =>
+      _prefs.setInt(AppConstants.keyDataOverlayTransparency, value);
+  int? getDataOverlaySize() => _prefs.getInt(AppConstants.keyDataOverlaySize);
+  Future<void> setDataOverlaySize(int value) =>
+      _prefs.setInt(AppConstants.keyDataOverlaySize, value);
+  bool getDataOverlayShown() =>
+      _prefs.getBool(AppConstants.keyDataOverlayShown) ?? true;
+  Future<void> setDataOverlayShown(bool value) =>
+      _prefs.setBool(AppConstants.keyDataOverlayShown, value);
+
   /// Settings > Playback > Catch-up: keep playing past the programme it was
   /// started on (off by default: it stops at the programme's end).
   bool getCatchupKeepPlaying() =>
@@ -2348,6 +2373,13 @@ class StorageService {
     AppConstants.keyBackgroundSync,
     AppConstants.keyLaunchWithProfiles,
     AppConstants.keyProfileRelock,
+    // Each box's own diagnosis: two boxes in sync keep their own overlay.
+    AppConstants.keyDataOverlay,
+    AppConstants.keyDataOverlayItems,
+    AppConstants.keyDataOverlayCorner,
+    AppConstants.keyDataOverlayTransparency,
+    AppConstants.keyDataOverlaySize,
+    AppConstants.keyDataOverlayShown,
   };
 
   static bool _syncable(String key) =>

@@ -4262,4 +4262,72 @@ const Map<String, String> kPt = {
       "Pílula no topo",
   "Top pill, slides away":
       "Pílula no topo, recolhe-se",
+  // Data pool overlay (Settings > Advanced).
+  "Data pool overlay":
+      "Sobreposição do Data pool",
+  "Download speed and stream numbers in a corner":
+      "Velocidade de transferência e dados do stream num canto",
+  "Keeps the lines you tick below in a corner of the player while a channel, movie or episode plays: how fast your provider really sends the stream, how much the stream needs, the data used and the buffer. When the download speed stays under what the stream needs, it turns amber: the provider or the connection is too slow for that stream, and it will stop to buffer.":
+      "Mantém as linhas que marcar abaixo num canto do reprodutor enquanto um canal, filme ou episódio é reproduzido: a velocidade real a que o seu fornecedor envia o stream, o que o stream precisa, os dados usados e o buffer. Quando a velocidade de transferência fica abaixo do que o stream precisa, fica âmbar: o fornecedor ou a ligação é demasiado lento para esse stream e ele vai parar para carregar.",
+  "Overlay corner":
+      "Canto da sobreposição",
+  "Top left":
+      "Em cima à esquerda",
+  "Top right":
+      "Em cima à direita",
+  "Bottom left":
+      "Em baixo à esquerda",
+  "Bottom right":
+      "Em baixo à direita",
+  "Overlay transparency":
+      "Transparência da sobreposição",
+  "How much of the picture shows through the background of the overlay. 100 %: only the text, with a shadow.":
+      "Quanto da imagem se vê através do fundo da sobreposição. 100 %: só o texto, com sombra.",
+  "Download speed":
+      "Velocidade de transferência",
+  "How fast the provider sends it (last 5 s)":
+      "A que velocidade o fornecedor o envia (últimos 5 s)",
+  "Stream needs":
+      "O stream precisa",
+  "The bitrate the stream plays at":
+      "A taxa de bits a que o stream é reproduzido",
+  "Data used":
+      "Dados usados",
+  "Downloaded since the stream started":
+      "Transferido desde o início do stream",
+  "Seconds of video ready ahead":
+      "Segundos de vídeo prontos à frente",
+  "Resolution, frame rate and codec":
+      "Resolução, taxa de fotogramas e codec",
+  "Codec and channels":
+      "Codec e canais",
+  "Frames the device could not show in time":
+      "Fotogramas que o dispositivo não conseguiu mostrar a tempo",
+  "Reconnects":
+      "Religações",
+  "Dropped connections the player opened again":
+      "Ligações perdidas que o reprodutor voltou a abrir",
+  "A line of the Data pool overlay.":
+      "Uma linha da sobreposição do Data pool.",
+  "{count} connections":
+      "{count} ligações",
+  "buffer full":
+      "buffer cheio",
+  "(file average)":
+      "(média do ficheiro)",
+  "(declared)":
+      "(declarado)",
+  // Data pool overlay: the player's button + size.
+  "Hide overlay":
+      "Ocultar sobreposição",
+  "Show overlay":
+      "Mostrar sobreposição",
+  "While it is on, the player has a Hide overlay / Show overlay button.":
+      "Enquanto está ligada, o reprodutor tem um botão Ocultar / Mostrar sobreposição.",
+  "Overlay size":
+      "Tamanho da sobreposição",
+  "How big the overlay's text is: 100 % is the usual size.":
+      "O tamanho do texto da sobreposição: 100 % é o tamanho habitual.",
+  "Show / hide the Data pool overlay":
+      "Mostrar / ocultar a sobreposição do Data pool",
 };

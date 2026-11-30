@@ -413,3 +413,36 @@ movies = `getHeroVodDescription` (get_vod_info, backdrop saved to the catalog DB
 `getHeroSeriesDescription` (most panels already send it in get_series). M3U movies: poster style only.
 The Expand catalog grid follows it too (`GroupCatalogScreen._wide`, sizes `PosterCard.wideStyle*`).
 Not yet wide: Media Hub rows (fixed stride math + its own focused wide card), Search.
+
+## Data pool overlay (2026-11-29, Claude, `claude/stats-overlay`)
+Owner, after davidbenWered's provider sent a 6 Mbit/s episode at 4.5 (LOG-8JJQCQ): "a download speed and data
+overlay so users can see how much they are actually downloading. Also the stream data request and what the provider
+is giving ... tick some parts of the data pool to keep as an overlay ... 4 corners and ... transparency ... similar to
+a RTSS overlay". Settings > Advanced > **Data pool overlay** (folding section): on/off, Overlay corner (4), Overlay
+transparency (0 / 25 / 50 / 75 / 100 % of the black background; 100 = text with a shadow), one toggle per line
+(`utils/data_overlay_options.dart`: download, need, data, buffer ticked by default; video, audio, dropped, reconnects
+(Android only)). Device keys `vesper_data_overlay*`: transfers / backups keep them, sync never (each box its own).
+- `services/stream_meter.dart` (`StreamMeter`, pure Dart, tested): Download speed = bytes over the last 5 s; Data used
+  = Android's network byte counter since the player opened / mpv's `cache-speed` added up (gaps > 3 s not counted);
+  Stream needs = the file's average (movie / episode with size + duration), else **measured** = bits per second of
+  stream that arrived (played while playing + what the buffer gained, last minute, 10 s minimum, buffer drops left
+  out: works for live MPEG-TS, which declares nothing), else the declared bitrate (HLS BANDWIDTH). mpv: `video-bitrate`
+  + `audio-bitrate` (its own packet measure) when there is no file average.
+- `StreamReading.slow` (Download speed in amber): the 30 s average under 90 % of Stream needs after 20 s of samples,
+  never while a movie / episode rests on a full buffer (StatsBridge `loading` false / mpv `demuxer-cache-idle`; not live: HLS waits between segments), which also
+  appends "buffer full". Read-ahead connections show as "· N connections".
+- `widgets/data_pool_overlay.dart`: `DataPoolOverlayPanel` (Table of label / value, tabular figures, 12 px on phones,
+  14 elsewhere), `AndroidDataPoolOverlay` (StatsBridge `getStats` once a second; new keys `loading`, `bitrate`,
+  `codecs`, `audioMime`, `audioCodecs`, `audioChannels`, `audioBitrate`), `DesktopDataPoolOverlay` (only the mpv
+  properties the ticked lines need). `DataPoolOverlay.positioned` = an AnimatedPositioned the players place under
+  their bars: Android `PlayerScreen._dataOverlayTop/_dataOverlayBottom` (under the touch top bar, under the clock in a
+  top-right corner, above the measured bar / options row `_optionsRowKey`), `DesktopPlayerScreen._dataOverlay` (same
+  lift as the Data pool card). Not in PiP, Multiview or the guide preview.
+Same day, owner: "only have it shown when it's On in the settings. Also add a size % alongside the transparency":
+**Overlay size** (75 / 100 / 125 / 150 / 200 %, `vesper_data_overlay_size`, scales text + padding) and a player
+**Hide overlay / Show overlay** button shown only while the Settings switch is on (`vesper_data_overlay_shown`, device,
+default shown, never synced; `AppPreferences.dataOverlayVisible` = switch && shown && a line ticked): Android options row
+tile `data_overlay` (so `opt:data_overlay` for Remote buttons), the phone pill's More (`PlayerControls.onToggleDataOverlay`),
+computers' bar button + **O** key, Apple TV options tile, iPhone pill More. The button never changes the Settings switch, so
+it doesn't disappear when used.
+Tests: test/stream_meter_test.dart (24), player_touch_layout_test (+1). Not box-tested.

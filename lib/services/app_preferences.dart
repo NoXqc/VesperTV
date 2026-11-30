@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../models/cyberpunk_palette.dart';
 import '../utils/constants.dart';
+import '../utils/data_overlay_options.dart';
 import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
 import '../utils/video_fit.dart';
@@ -183,6 +184,26 @@ class AppPreferences extends ChangeNotifier {
   /// OK on a live channel also opens the Data pool card (stream details,
   /// `widgets/data_pool_card.dart`). Settings > General, off by default.
   late bool dataPool;
+
+  /// The Data pool overlay ([DataOverlayOptions]): on/off, the ticked
+  /// lines, the corner and the background's transparency (0-100 %).
+  /// Device-only, off by default.
+  late bool dataOverlay;
+  late Set<String> dataOverlayItems;
+  late String dataOverlayCorner;
+  late int dataOverlayTransparency;
+
+  /// Text size in percent ([DataOverlayOptions.sizes]).
+  late int dataOverlaySize;
+
+  /// The player's Show / Hide overlay button (only there while [dataOverlay]
+  /// is on): false = the overlay is switched on but hidden for now.
+  late bool dataOverlayShown;
+
+  /// The overlay is on screen in the players: the Settings switch, the
+  /// player's button, at least one line ticked.
+  bool get dataOverlayVisible =>
+      dataOverlay && dataOverlayShown && dataOverlayItems.isNotEmpty;
 
   /// Sports Trak / Settings / Search hide the background live channel's
   /// picture while open (stream and sound keep going) — see
@@ -605,6 +626,15 @@ class AppPreferences extends ChangeNotifier {
     panelKeepOpen = _storage.getPanelKeepOpen();
     panelZapOnMove = _storage.getPanelZapOnMove();
     dataPool = _storage.getDataPool();
+    dataOverlay = _storage.getDataOverlay();
+    dataOverlayItems =
+        DataOverlayOptions.parseItems(_storage.getDataOverlayItems());
+    dataOverlayCorner =
+        DataOverlayOptions.corner(_storage.getDataOverlayCorner());
+    dataOverlayTransparency =
+        DataOverlayOptions.transparency(_storage.getDataOverlayTransparency());
+    dataOverlaySize = DataOverlayOptions.size(_storage.getDataOverlaySize());
+    dataOverlayShown = _storage.getDataOverlayShown();
     TimeFormat.use24h = _storage.getTime24h();
   }
 
@@ -878,6 +908,46 @@ class AppPreferences extends ChangeNotifier {
   void setDataPool(bool value) {
     dataPool = value;
     _storage.setDataPool(value);
+    notifyListeners();
+  }
+
+  void setDataOverlay(bool value) {
+    dataOverlay = value;
+    _storage.setDataOverlay(value);
+    notifyListeners();
+  }
+
+  /// Ticks or unticks one line of the overlay.
+  void setDataOverlayItem(String id, bool shown) {
+    final items = {...dataOverlayItems};
+    shown ? items.add(id) : items.remove(id);
+    dataOverlayItems = items;
+    _storage.setDataOverlayItems(DataOverlayOptions.joinItems(items));
+    notifyListeners();
+  }
+
+  void setDataOverlayCorner(String corner) {
+    dataOverlayCorner = DataOverlayOptions.corner(corner);
+    _storage.setDataOverlayCorner(dataOverlayCorner);
+    notifyListeners();
+  }
+
+  void setDataOverlayTransparency(int percent) {
+    dataOverlayTransparency = DataOverlayOptions.transparency(percent);
+    _storage.setDataOverlayTransparency(dataOverlayTransparency);
+    notifyListeners();
+  }
+
+  void setDataOverlaySize(int percent) {
+    dataOverlaySize = DataOverlayOptions.size(percent);
+    _storage.setDataOverlaySize(dataOverlaySize);
+    notifyListeners();
+  }
+
+  /// The player's Show / Hide overlay button.
+  void toggleDataOverlayShown() {
+    dataOverlayShown = !dataOverlayShown;
+    _storage.setDataOverlayShown(dataOverlayShown);
     notifyListeners();
   }
 
