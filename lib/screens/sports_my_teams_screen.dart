@@ -22,6 +22,7 @@ import 'sports_schedule_screen.dart';
 import 'sports_standings_screen.dart';
 import 'sports_channels_screen.dart';
 import '../l10n/l10n.dart';
+import '../utils/refined_finish.dart';
 
 /// Signature of the Sports screen's game actions, so My Teams plays and
 /// picks channels exactly like the game cards do (same picks, same player).
@@ -909,13 +910,13 @@ class _FocusBox extends StatelessWidget {
                   : Colors.transparent),
           width: focused ? 2.5 : 1,
         ),
-        boxShadow: focused
+        boxShadow: GlassBlur.shadows(focused
             ? [
                 BoxShadow(
                     color: scheme.primary.withValues(alpha: 0.3),
                     blurRadius: 10)
               ]
-            : const [],
+            : const []),
       ),
       child: child,
     );

@@ -53,6 +53,7 @@ import '../widgets/media_file_info_overlay.dart';
 import '../widgets/player_clock_pill.dart';
 import '../widgets/phone_picture_in_picture.dart';
 import '../widgets/player_touch_lock.dart';
+import '../utils/refined_finish.dart';
 
 /// The route every full-screen player opens with, except from the guide's
 /// preview with the native surface on ([PlayerGlideRoute]).
@@ -2987,13 +2988,13 @@ class _TopBarIconButtonState extends State<_TopBarIconButton> {
                   stops: const [0.0, 0.5, 1.0],
                 )
               : null,
-          boxShadow: _focused
+          boxShadow: GlassBlur.shadows(_focused
               ? [
                   BoxShadow(
                       color: scheme.primary.withValues(alpha: 0.45),
                       blurRadius: 12)
                 ]
-              : const [],
+              : const []),
         ),
         child: Material(
           color: Colors.transparent,

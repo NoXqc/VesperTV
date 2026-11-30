@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import '../utils/refined_finish.dart';
 
 /// One slot of a [PhonePillBar].
 class PhonePillItem {
@@ -61,12 +64,15 @@ class PhonePillSlot extends StatelessWidget {
           margin: const EdgeInsets.all(5),
           padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(
+            // A lighter bubble of the same glass, not a grey one.
             color: selected
-                ? Colors.white.withValues(alpha: 0.14)
+                ? Colors.white.withValues(alpha: 0.10)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(28),
             border: Border.all(
-                color: selected ? Colors.white24 : Colors.transparent),
+                color: selected
+                    ? Colors.white.withValues(alpha: 0.18)
+                    : Colors.transparent),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -112,7 +118,13 @@ class PhonePillSlot extends StatelessWidget {
   }
 }
 
-/// The pill's own shape: the dark rounded bar with the faint light edge.
+/// The pill's own shape: dark glass (owner, 2026-11-30, a photo of the
+/// Apple TV: "Can the pill be more of a frosted/glass type of pill". The
+/// white wash it had read as a grey slab, more so on an Apple TV showing
+/// its menus in Dolby Vision.) A see-through dark body, lighter at the top,
+/// a soft sheen inside the top and a bright rim along the top edge fading
+/// down the sides. No blur: the same on every device, and free on Apple TV,
+/// where every video frame redraws the whole screen.
 class PhonePillShell extends StatelessWidget {
   const PhonePillShell({super.key, required this.child});
 
@@ -124,21 +136,86 @@ class PhonePillShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [
-          Colors.white.withValues(alpha: 0.10),
-          Colors.white.withValues(alpha: 0.04),
-        ]),
-        color: Colors.black,
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x9E2B3039), Color(0xB80D0F13)],
+        ),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: Colors.white24),
-        boxShadow: const [
-          BoxShadow(color: Colors.black54, blurRadius: 12),
-        ],
+        // No blurred shadow on Apple TV (GlassBlur.shadows).
+        boxShadow: GlassBlur.shadows(const [
+          BoxShadow(color: Colors.black54, blurRadius: 14),
+        ]),
       ),
-      child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius - 1), child: child),
+      child: CustomPaint(
+        painter: const _GlassSheenPainter(radius),
+        foregroundPainter: const _GlassRimPainter(radius),
+        child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius - 1), child: child),
+      ),
     );
   }
+}
+
+/// Light falling on the top of the pill's glass (under its slots).
+class _GlassSheenPainter extends CustomPainter {
+  const _GlassSheenPainter(this.radius);
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final top = Rect.fromLTWH(0, 0, size.width, size.height * 0.55);
+    canvas.save();
+    canvas.clipRRect(RRect.fromRectAndRadius(
+        rect, Radius.circular(math.min(radius, size.height / 2))));
+    canvas.drawRect(
+        top,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x17FFFFFF), Color(0x00FFFFFF)],
+          ).createShader(top));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_GlassSheenPainter old) => old.radius != radius;
+}
+
+/// The glass edge: bright along the top, fading down the sides, a faint
+/// catch of light along the bottom.
+class _GlassRimPainter extends CustomPainter {
+  const _GlassRimPainter(this.radius);
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final r = math.min(radius, size.height / 2);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(rect.deflate(0.6), Radius.circular(r - 0.6)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0x73FFFFFF),
+              Color(0x1FFFFFFF),
+              Color(0x0DFFFFFF),
+              Color(0x24FFFFFF),
+            ],
+            stops: [0, 0.45, 0.8, 1],
+          ).createShader(rect));
+  }
+
+  @override
+  bool shouldRepaint(_GlassRimPainter old) => old.radius != radius;
 }
 
 /// Portrait phone: the floating tab bar under the pages (streaming-app

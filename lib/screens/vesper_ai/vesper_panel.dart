@@ -240,7 +240,8 @@ class _VesperPanelState extends State<VesperPanel> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(22),
             child: BackdropFilter(
-              enabled: GlassBlur.live,
+              // Apple TV: a tint, never a live blur (GlassBlur.backdrop).
+              enabled: GlassBlur.backdrop,
               filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
               child: Material(
                 color: Colors.black.withValues(alpha: 0.78),
@@ -438,11 +439,11 @@ class _OrbState extends State<_Orb> with SingleTickerProviderStateMixin {
                   0.45,
                   1.0
                 ]),
-                boxShadow: [
+                boxShadow: GlassBlur.shadows([
                   BoxShadow(
                       color: widget.color.withValues(alpha: 0.5 + 0.4 * grow),
                       blurRadius: 10 + 14 * grow),
-                ],
+                ]),
               ),
               child: const Icon(Icons.auto_awesome,
                   size: 14, color: Colors.black87),

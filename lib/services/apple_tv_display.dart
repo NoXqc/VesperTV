@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 
 import '../utils/desktop_platform.dart';
 import 'app_log.dart';
+import 'apple_tv_video_plane.dart';
 import 'storage_service.dart';
 
 /// Reads one mpv property ('' when it has none yet).
@@ -45,11 +46,109 @@ class AppleTvDisplayMatch {
   static bool enabled(StorageService storage) =>
       isAppleTv && storage.getMatchFrameRate();
 
+  static bool _listening = false;
+  static int? _switchStep;
+  static DateTime? _switchStarted;
+
+  /// The TV is switching now (between tvOS's start and end).
+  static bool _switching = false;
+
+  /// When the last ask that tvOS took went out: a switch starts within
+  /// moments of it, or not at all (the TV was in that mode already).
+  static DateTime? _lastAsk;
+
+  /// The rate and range last asked for (`59.940/sdr`).
+  static String? _askedKey;
+
+  /// tvOS's own mode switch (Swift `AVDisplayManagerModeSwitchStart` /
+  /// `End`): a Send-log line each, and the switch is an [AppLog.step], so a
+  /// crash during it is named next session (GitHub #20: the app ended
+  /// around the switch on 968, nothing said whether during or after).
+  static void _listen() {
+    if (_listening) return;
+    _listening = true;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method != 'modeSwitch') return null;
+      onModeSwitch(call.arguments == 'start');
+      return null;
+    });
+  }
+
+  @visibleForTesting
+  static void onModeSwitch(bool started) {
+    _switching = started;
+    if (started) {
+      _switchStarted = DateTime.now();
+      final rate = _asked == null ? 'its own mode' : '${_asked!} Hz';
+      _switchStep = AppLog.step('DisplayMatch: the TV is switching to $rate');
+      debugPrint('DisplayMatch: the TV started switching to $rate');
+      return;
+    }
+    final step = _switchStep;
+    if (step != null) AppLog.stepDone(step);
+    _switchStep = null;
+    final began = _switchStarted;
+    _switchStarted = null;
+    final took = began == null
+        ? ''
+        : ' after ${DateTime.now().difference(began).inMilliseconds} ms';
+    debugPrint('DisplayMatch: the TV finished switching$took');
+  }
+
   /// Called when the full-screen player starts (or takes over) [player];
   /// [isCurrent] says whether that stream is still the one playing.
+  static bool _statusLogged = false;
+
+  /// Once per run, at the first full-screen play: the Apple TV's own Match
+  /// Content switch and VesperTV's, for the Send log (GitHub #20 only broke
+  /// with both on).
+  static Future<void> _logStatusOnce(StorageService storage) async {
+    if (!isAppleTv || _statusLogged) return;
+    _statusLogged = true;
+    try {
+      final s = await _channel.invokeMapMethod<String, Object?>('status');
+      debugPrint('DisplayMatch: tvOS Match Content '
+          '${s?['enabled'] == true ? 'on' : 'off'} (supported '
+          '${s?['supported']}), VesperTV Match frame rate '
+          '${storage.getMatchFrameRate() ? 'on' : 'off'}, 50/60 only '
+          '${storage.getMatch5060Only()}');
+    } catch (e) {
+      debugPrint('DisplayMatch: status failed ($e)');
+    }
+  }
+
+  /// Once the TV isn't switching and no ask (since [maybeFrom], if later)
+  /// can still start one within [startWait]; at most [timeout]. The native
+  /// video plane waits for it before mpv draws there (AppleTvVideoPlane).
+  static Future<void> settled({
+    DateTime? maybeFrom,
+    Duration startWait = const Duration(milliseconds: 1200),
+    Duration timeout = const Duration(seconds: 12),
+  }) async {
+    final began = DateTime.now();
+    while (DateTime.now().difference(began) < timeout) {
+      var from = _lastAsk;
+      if (maybeFrom != null && (from == null || maybeFrom.isAfter(from))) {
+        from = maybeFrom;
+      }
+      final mayStart =
+          from != null && DateTime.now().difference(from) < startWait;
+      if (!_switching && !mayStart) return;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
+  @visibleForTesting
+  static void debugSetSwitch({bool? switching, DateTime? lastAsk}) {
+    if (switching != null) _switching = switching;
+    _lastAsk = lastAsk;
+  }
+
   static Future<void> start(
       StorageService storage, Player player, bool Function() isCurrent) async {
+    unawaited(_logStatusOnce(storage));
     if (!enabled(storage)) return;
+    _listen();
     _pendingReset?.cancel();
     _pendingReset = null;
     final generation = ++_generation;
@@ -77,23 +176,51 @@ class AppleTvDisplayMatch {
     // GitHub #20: on 968 every movie closed the app and the log ended
     // before any DisplayMatch line. The TV switches in the seconds after the
     // answer, so the step stays named for 8 s.
+    // The native video plane shows HDR as HDR: the TV's dynamic range
+    // follows the stream (Match Dynamic Range). The texture turns HDR into
+    // SDR, so the TV stays SDR for it.
+    final plane = AppleTvVideoPlane.available;
+    final range =
+        plane ? dynamicRangeOf(await read('video-params/gamma')) : 'sdr';
+    final codec = await read('current-tracks/video/codec');
+    if (!isCurrent() || generation != _generation) return;
+    final key = '${wanted.toStringAsFixed(3)}/$range';
     final step = AppLog.step('DisplayMatch: asked the TV for '
-        '${wanted.toStringAsFixed(3)} Hz (video ${video.width}x${video.height} '
+        '${wanted.toStringAsFixed(3)} Hz $range (video ${video.width}x${video.height} '
         '${video.fps.toStringAsFixed(3)} fps)');
     Timer(const Duration(seconds: 8), () => AppLog.stepDone(step));
+    // Presenting on the plane while the TV switches crashes MoltenVK: its
+    // video stops first (only when the TV may switch: another rate / range).
+    final hold = key == _askedKey
+        ? null
+        : await AppleTvVideoPlane.holdForModeSwitch(player);
     String? answer;
     try {
       answer = await _channel.invokeMethod<String>('match', {
         'fps': wanted,
         'width': video.width,
         'height': video.height,
+        'range': range,
+        'codec': codec,
       });
     } catch (e) {
       answer = 'failed ($e)';
     }
-    if (answer != null && answer.startsWith('asked')) _asked = wanted;
+    if (answer != null && answer.startsWith('asked')) {
+      _asked = wanted;
+      _askedKey = key;
+      _lastAsk = DateTime.now();
+    }
+    if (hold != null) {
+      unawaited(() async {
+        await settled();
+        // The pipeline a moment more after tvOS says it's done.
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        await hold();
+      }());
+    }
     debugPrint('DisplayMatch: video ${video.width}x${video.height} '
-        '${video.fps.toStringAsFixed(3)} fps after $took ms -> '
+        '${video.fps.toStringAsFixed(3)} fps $range after $took ms -> '
         '${wanted.toStringAsFixed(3)} Hz: $answer');
   }
 
@@ -144,10 +271,24 @@ class AppleTvDisplayMatch {
     _pendingReset = null;
     if (_asked == null) return;
     _asked = null;
+    _askedKey = null;
+    _lastAsk = DateTime.now();
     ++_generation;
-    unawaited(_channel.invokeMethod<void>('reset').then((_) {
-      debugPrint('DisplayMatch: back to the TV\'s mode');
-    }, onError: (Object _) {}));
+    unawaited(() async {
+      // The guide's preview may be on the native video plane: its video
+      // stops while the TV switches (MoltenVK, AppleTvVideoPlane).
+      final hold = await AppleTvVideoPlane.holdAttachedForModeSwitch();
+      _lastAsk = DateTime.now();
+      try {
+        await _channel.invokeMethod<void>('reset');
+        debugPrint('DisplayMatch: back to the TV\'s mode');
+      } catch (_) {}
+      if (hold != null) {
+        await settled();
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        await hold();
+      }
+    }());
   }
 
   /// The stream's size and frame rate, once mpv knows them: the declared

@@ -43,6 +43,11 @@ public class VideoOutputManager: NSObject {
     )
   }
 
+  // VesperTV: see VideoOutput.setQuiet.
+  public func setQuiet(handle: Int64, quiet: Bool) {
+    videoOutputs[handle]?.setQuiet(quiet)
+  }
+
   public func destroy(
     handle: Int64
   ) {

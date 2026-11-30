@@ -10,9 +10,12 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../models/channel.dart';
 import '../models/stream_drm.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
+import 'apple_tv_render_size.dart';
+import 'apple_tv_video_plane.dart';
 import 'desktop_audio.dart';
 import 'recording_service.dart';
 import 'live_stream_format.dart';
+import 'mpv_live_cushion.dart';
 import 'vod_buffering.dart';
 
 /// mpv's forward cache (`demuxer-max-bytes`) for the full-screen and mini
@@ -118,12 +121,19 @@ class _IosBackgroundVideo with WidgetsBindingObserver {
     if (_parked.isEmpty) return;
     final parked = Map.of(_parked);
     _parked.clear();
+    final back = DateTime.now();
     for (final MapEntry(key: player, value: track) in parked.entries) {
       // Closed while the app was away.
       if (!_openPlayers.contains(player)) continue;
-      unawaited(player
-          .setVideoTrack(track)
-          .catchError((Object e) => debugPrint('IosBackground: restore $e')));
+      // Apple TV, native video plane: tvOS switches the TV back to the
+      // app's mode now, and presenting meanwhile crashes MoltenVK.
+      final safe = AppleTvVideoPlane.isOn(player)
+          ? AppleTvVideoPlane.whenDisplaySafe(back)
+          : Future<void>.value();
+      unawaited(safe.then((_) {
+        if (!_openPlayers.contains(player)) return null;
+        return player.setVideoTrack(track);
+      }).catchError((Object e) => debugPrint('IosBackground: restore $e')));
     }
     debugPrint('IosBackground: video back for ${parked.length} player(s)');
   }
@@ -142,9 +152,14 @@ void _reportStreams() {
 
 /// Disposes [player] once: a screen closing after quitting already
 /// disposed it does nothing (media_kit throws on a second dispose).
-Future<void> disposeDesktopPlayer(Player player) {
+Future<void> disposeDesktopPlayer(Player player) async {
   if (_streamAccounts.remove(player) != null) _reportStreams();
-  if (!_openPlayers.remove(player)) return Future.value();
+  if (!_openPlayers.remove(player)) return;
+  // Apple TV: mpv lets go of the native video plane first.
+  if (AppleTvVideoPlane.isOn(player)) {
+    await AppleTvVideoPlane.playerClosing(player)
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
+  }
   return player.dispose();
 }
 
@@ -174,9 +189,22 @@ Future<void> disposeAllDesktopPlayers() async {
 /// panels' blocked list for live streams: a Windows user had black live TV
 /// (no picture, no sound, no error) while VOD, Media Hub and the same
 /// playlist on their phone all worked (LOG-HCLSJZ, 2026-11-02). Android's
-/// player identifies as Dalvik, which panels accept.
-const kDesktopStreamUserAgent =
-    'Dalvik/2.1.0 (Linux; U; Android 11; VesperTV Windows)';
+/// player identifies as Dalvik, which panels accept. The last word names
+/// the device (Tuliprox's player column called every Apple TV, iPhone and
+/// Mac "VesperTV Windows").
+String get kDesktopStreamUserAgent =>
+    'Dalvik/2.1.0 (Linux; U; Android 11; VesperTV $desktopDeviceName)';
+
+/// Windows, Mac, Linux, iPhone (iPad too) or Apple TV.
+String get desktopDeviceName => isAppleTv
+    ? 'Apple TV'
+    : Platform.isIOS
+        ? 'iPhone'
+        : Platform.isMacOS
+            ? 'Mac'
+            : Platform.isLinux
+                ? 'Linux'
+                : 'Windows';
 
 /// The shared mpv setup for every Windows stream player (full screen, mini
 /// player, Multiview): reconnect tuning, the User-Agent above, mpv errors
@@ -194,6 +222,9 @@ void configureDesktopStreamPlayer(Player player, String tag) {
   // Data pool showed it decoding (Apple TV tester, 2026-11-20). 8-bit
   // frames map; mpv still knows the stream is HDR10 and tone-maps it.
   if (Platform.isIOS) native.setProperty('hwdec-image-format', 'nv12');
+  // Apple TV: mpv's `fast` drawing from the start ([appleTvFastDrawing];
+  // 4K at 60 fps dropped 85 % of its frames with the default, LOG-B7D5U7).
+  if (isAppleTv) unawaited(_appleTvFastDrawing(native));
   native.setProperty(
       'demuxer-lavf-o', desktopLavfOptions(apple: Platform.isIOS));
   // mpv's network-timeout (media_kit sets 5 s) becomes ffmpeg's tcp
@@ -204,7 +235,9 @@ void configureDesktopStreamPlayer(Player player, String tag) {
   // media_kit turns on cache-on-disk; inside the macOS sandbox mpv can't
   // create its cache folder ("Failed to create file cache"). iPhone apps are
   // sandboxed the same way. The demuxer cache stays in memory
-  // (demuxer-max-bytes).
+  // (demuxer-max-bytes). Live pause & rewind ([DesktopTimeshift]) turns it
+  // on for the full-screen live player only, with a folder in the app's
+  // temporary directory, and turns it off again when it stops.
   if (Platform.isMacOS || Platform.isIOS) {
     native.setProperty('cache-on-disk', 'no');
   }
@@ -218,26 +251,101 @@ void configureDesktopStreamPlayer(Player player, String tag) {
   // track before the list naming its codec arrives (the selection alone
   // then reads as an unknown codec), and an Apple TV viewer had captions
   // on (Discord, 2026-11-20).
-  void captionsOff() {
-    if (desktopCaptionsWanted[player] == true) return;
+  //
+  // Apple TV, build 1050 (owner's photo, ESPN 4K): a row of "H@H@H@" over
+  // the picture with nobody picking captions. When mpv picks a track by
+  // itself media_kit can report it as `auto` (no codec), so the check above
+  // never matched: mpv is asked which track it really shows, and on Apple
+  // TV / iPhone every track list and choice goes to Send log (`Captions:`).
+  final logTracks = isAppleTv || Platform.isIOS;
+  String? lastTracks;
+  String? lastChoice;
+  var autoLooks = 0;
+  Timer? lookAgain;
+  Future<void> captionsOff() async {
+    if (native.disposed) return;
+    if (logTracks) {
+      final list = [
+        for (final t in player.state.tracks.subtitle)
+          if (t.id != 'auto' && t.id != 'no')
+            '${t.id}:${t.codec ?? '?'}'
+                '${t.title == null ? '' : ' "${t.title}"'}'
+                '${t.language == null ? '' : ' ${t.language}'}'
+      ].join(', ');
+      if (list != lastTracks) {
+        lastTracks = list;
+        debugPrint('Captions[$tag]: tracks [${list.isEmpty ? 'none' : list}]');
+      }
+    }
     final current = player.state.track.subtitle;
+    if (logTracks && current.id != lastChoice) {
+      lastChoice = current.id;
+      debugPrint('Captions[$tag]: showing ${current.id}'
+          '${current.codec == null ? '' : ' (${current.codec})'}'
+          '${desktopCaptionsWanted[player] == true ? ', picked by the viewer' : ''}');
+    }
+    if (desktopCaptionsWanted[player] == true) return;
     if (current.id == 'no') return;
     final listed =
         player.state.tracks.subtitle.where((t) => t.id == current.id);
-    if (isClosedCaptionTrack(current) || listed.any(isClosedCaptionTrack)) {
-      unawaited(player.setSubtitleTrack(SubtitleTrack.no()));
+    var captions =
+        isClosedCaptionTrack(current) || listed.any(isClosedCaptionTrack);
+    var codec = current.codec;
+    if (!captions && (current.codec == null || current.id == 'auto')) {
+      try {
+        codec = (await native.getProperty('current-tracks/sub/codec')).trim();
+      } catch (_) {
+        codec = null;
+      }
+      captions = isClosedCaptionCodec(codec);
+      // mpv picks its default track (the captions, often) a moment after
+      // the list arrives and media_kit still says `auto`: look again, up
+      // to 5 s (1069, owner: captions on the first channel until the
+      // Subtitles menu was opened).
+      if (!captions &&
+          current.id == 'auto' &&
+          (codec == null || codec.isEmpty) &&
+          autoLooks < 10) {
+        autoLooks++;
+        lookAgain?.cancel();
+        lookAgain = Timer(
+            const Duration(milliseconds: 500), () => unawaited(captionsOff()));
+      }
     }
+    if (!captions) return;
+    if (logTracks) {
+      debugPrint('Captions[$tag]: turned off ${current.id} (${codec ?? '?'}): '
+          'not picked by the viewer');
+    }
+    unawaited(player.setSubtitleTrack(SubtitleTrack.no()));
   }
 
-  player.stream.track.listen((_) => captionsOff());
-  player.stream.tracks.listen((_) => captionsOff());
+  player.stream.track.listen((_) => unawaited(captionsOff()));
+  player.stream.tracks.listen((_) {
+    autoLooks = 0;
+    unawaited(captionsOff());
+  });
   player.stream.error.listen((e) => debugPrint('DesktopPlayer[$tag]: $e'));
   String? lastWarning;
   var lastWarningAt = DateTime(0);
+  String? lastError;
+  var lastErrorAt = DateTime(0);
   player.stream.log.listen((log) {
     if (log.level == 'error' || log.level == 'fatal') {
-      debugPrint('DesktopPlayer[$tag] mpv ${log.prefix}: ${log.text.trim()}');
-    } else if (log.level == 'warn' && isHlsTroubleLog(log.prefix, log.text)) {
+      // The same line again within 1 s once is enough (a copy file that
+      // can't be written fails on every packet).
+      final text = log.text.trim();
+      final now = DateTime.now();
+      if (text == lastError &&
+          now.difference(lastErrorAt) < const Duration(seconds: 1)) {
+        return;
+      }
+      lastError = text;
+      lastErrorAt = now;
+      debugPrint('DesktopPlayer[$tag] mpv ${log.prefix}: $text');
+    } else if (log.level == 'warn' &&
+        (isHlsTroubleLog(log.prefix, log.text) ||
+            (isAppleTv && isVideoOutputLog(log.prefix)))) {
       // The same line again within 5 s (each segment retry) once is enough.
       final text = log.text.trim();
       final now = DateTime.now();
@@ -278,6 +386,17 @@ String desktopLavfOptions({required bool apple}) => [
       if (apple) 'http_multiple=0',
     ].join(',');
 
+/// An mpv warning from the video output (Apple TV's native video plane:
+/// `vo/gpu-next`, its Vulkan / libplacebo parts, the hardware decoder).
+bool isVideoOutputLog(String prefix) {
+  final p = prefix.toLowerCase();
+  return p.startsWith('vo') ||
+      p.contains('vulkan') ||
+      p.contains('placebo') ||
+      p.contains('moltenvk') ||
+      p.contains('hwdec');
+}
+
 /// An mpv warning worth Send log on the iPhone: the HLS reader giving up on
 /// a playlist reload or a segment, which ends or skips a live channel. The
 /// decoder's many warnings stay out.
@@ -290,13 +409,40 @@ bool isHlsTroubleLog(String prefix, String text) {
       t.contains('eof');
 }
 
+bool _drawingLogged = false;
+
+Future<void> _appleTvFastDrawing(NativePlayer native) async {
+  final before = <String>[];
+  if (!_drawingLogged) {
+    for (final k in ['mpv-version', ...appleTvFastDrawing.keys]) {
+      try {
+        before.add('$k=${(await native.getProperty(k)).trim()}');
+      } catch (_) {}
+    }
+  }
+  for (final e in appleTvFastDrawing.entries) {
+    try {
+      await native.setProperty(e.key, e.value);
+    } catch (_) {}
+  }
+  if (_drawingLogged) return;
+  _drawingLogged = true;
+  debugPrint("RenderSize: Apple TV players draw with mpv's fast settings "
+      '(was ${before.join(' ')})');
+}
+
 /// The viewer picked the closed captions track on this player (set by the
 /// Subtitles menu and Vesper's subtitle command).
 final desktopCaptionsWanted = Expando<bool>('desktopCaptionsWanted');
 
 /// mpv's closed captions track ([configureDesktopStreamPlayer]).
-bool isClosedCaptionTrack(SubtitleTrack? t) =>
-    t?.codec?.toLowerCase() == 'eia_608';
+bool isClosedCaptionTrack(SubtitleTrack? t) => isClosedCaptionCodec(t?.codec);
+
+/// mpv / ffmpeg's names for broadcast captions (EIA-608 / CEA-708).
+bool isClosedCaptionCodec(String? codec) {
+  final c = codec?.toLowerCase() ?? '';
+  return c.contains('608') || c.contains('708') || c == 'cc_dec';
+}
 
 /// Shows [track] (null = off) and remembers whether captions were wanted.
 Future<void> setDesktopSubtitle(Player player, SubtitleTrack? track) {
@@ -307,7 +453,8 @@ Future<void> setDesktopSubtitle(Player player, SubtitleTrack? track) {
 /// Opens [channel] on [player] the way every Windows player does: the
 /// playlist's HLS stream format ([LiveStreamFormat]), and for live TV the
 /// Settings > Playback > Live buffer (mpv waits until that much is cached
-/// before it starts; Gradual has no mpv equivalent and plays as Off).
+/// before it starts; Gradual: [MpvLiveCushion], 96 % speed while the
+/// reserve is low, as on Android).
 Future<void> openDesktopStream(Player player, Channel channel,
     {Duration? start, bool play = true}) async {
   final native = player.platform as NativePlayer;
@@ -347,6 +494,8 @@ Future<void> openDesktopStream(Player player, Channel channel,
           httpHeaders:
               channel.httpHeaders.isEmpty ? null : channel.httpHeaders),
       play: play);
+  MpvLiveCushion.opened(player,
+      live: live, gradual: VodBuffering.liveBufferMs < 0, name: channel.name);
 }
 
 /// Settings > Playback > Software video (Windows; StorageService
@@ -374,7 +523,12 @@ String? get desktopSoftwareHwdec =>
 /// Every computer player's [VideoController] (full screen, mini player,
 /// Multiview, trailers). media_kit_video sets `hwdec` itself when the
 /// controller is created, so the software choice goes in here too.
-VideoController desktopVideoController(Player player) => VideoController(player,
-    configuration: VideoControllerConfiguration(
-        enableHardwareAcceleration: !desktopSoftwareVideo,
-        hwdec: desktopSoftwareHwdec));
+VideoController desktopVideoController(Player player, {String tag = 'player'}) {
+  final controller = VideoController(player,
+      configuration: VideoControllerConfiguration(
+          enableHardwareAcceleration: !desktopSoftwareVideo,
+          hwdec: desktopSoftwareHwdec));
+  // Apple TV / iPhone: a 4K picture the box can't draw in time goes to 1080p.
+  AppleTvRenderSize.attach(player, controller, tag);
+  return controller;
+}

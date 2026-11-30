@@ -1869,6 +1869,8 @@ const Map<String, String> kPt = {
   "Ask before exiting": "Perguntar antes de sair",
   "Back on the first screen asks before leaving, so one Back too many doesn't close the app.":
       "Voltar no primeiro ecrã pergunta antes de sair, para que um Voltar a mais não feche a aplicação.",
+  "Menu on the first screen shows a hint, and a second Menu goes to the Apple TV Home screen, so one Menu too many doesn't close the app.":
+      "Menu no primeiro ecrã mostra um aviso, e um segundo Menu vai para o ecrã principal da Apple TV, para que um Menu a mais não feche a app.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Abre a aplicação sem esperar que Filmes e Séries carreguem; preenchem-se alguns segundos depois. Para dispositivos rápidos — deixa desativado numa box mais antiga se a aplicação fechar sozinha logo após arrancar. Aplica-se a partir do próximo arranque.",
   // Group hold menu: New group
@@ -4132,8 +4134,15 @@ const Map<String, String> kPt = {
   "Use another account on this profile": "Usar outra conta neste perfil",
   "Every profile that uses it is disconnected: {profiles}.":
       "Todos os perfis que a usam ficam desligados: {profiles}.",
-  "Copied": "Copiado",
-  "Copy code": "Copiar código",
+  "Copied":
+      "Copiado",
+  "Copy code":
+      "Copiar código",
+  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
+      "Ainda não há nada no servidor Tuliprox. Mantém OK premido num canal em direto e escolhe Gravar no servidor.",
+  // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
+  "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel or stop). Applies from the next channel.":
+      "Os canais em direto guardam os últimos minutos neste dispositivo enquanto vês em ecrã inteiro, na mesma ligação: Pausa pára a imagem, não o stream, e Reproduzir continua onde paraste. Os botões recuar / avançar andam para trás e para a frente nele, EM DIRETO salta para agora; com um comando, Cima a partir dos botões chega à linha do tempo (Esquerda / Direita, depois OK). Usa armazenamento enquanto vês (cerca de 2 GB por 30 minutos de um canal HD, apagados quando mudas de canal ou paras). Aplica-se a partir do próximo canal.",
 
   // Multiview presets (2026-11-28).
   "Presets": "Predefinições",

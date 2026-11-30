@@ -36,6 +36,7 @@ import 'desktop_player_screen.dart';
 import 'player_screen.dart';
 import '../utils/desktop_platform.dart';
 import '../models/stream_drm.dart';
+import '../utils/refined_finish.dart';
 
 /// A movie's detail page, in the same visual language as
 /// `SeriesDetailScreen` (shared pieces in `widgets/detail_header.dart`):
@@ -521,7 +522,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             fontSize: (narrow ? 26 : 34) * s,
             fontWeight: FontWeight.w800,
             height: 1.1,
-            shadows: const [Shadow(color: Colors.black87, blurRadius: 12)],
+            shadows: GlassBlur.shadows(
+                const [Shadow(color: Colors.black87, blurRadius: 12)]),
           ),
         ),
         SizedBox(height: 10 * s),
@@ -550,7 +552,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               color: Colors.white.withValues(alpha: 0.82),
               fontSize: 13.5 * s,
               height: 1.4,
-              shadows: const [Shadow(color: Colors.black, blurRadius: 8)],
+              shadows: GlassBlur.shadows(
+                  const [Shadow(color: Colors.black, blurRadius: 8)]),
             ),
           ),
         ] else if (_loading) ...[

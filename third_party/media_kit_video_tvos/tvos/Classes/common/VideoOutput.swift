@@ -35,6 +35,10 @@ public class VideoOutput: NSObject {
   private var textureId: Int64 = -1
   private var currentSize: CGSize = CGSize.zero
   private var disposed: Bool = false
+  // VesperTV: a page covers the picture (Dart `AppleTvRenderSize`): mpv
+  // keeps drawing, but Flutter isn't told, since every texture frame makes the
+  // engine draw the whole last scene again.
+  private var quiet: Bool = false
 
   init(
     handle: Int64,
@@ -141,6 +145,19 @@ public class VideoOutput: NSObject {
     }
   }
 
+  // VesperTV: see [quiet]. Back on screen, the newest picture is shown at once.
+  public func setQuiet(_ value: Bool) {
+    quiet = value
+    if value || disposed || textureId == -1 {
+      return
+    }
+    let registry_ = registry
+    let textureId_ = textureId
+    DispatchQueue.main.async {
+      registry_.textureFrameAvailable(textureId_)
+    }
+  }
+
   public func updateCallback() {
     worker.enqueue {
       self._updateCallback()
@@ -170,6 +187,9 @@ public class VideoOutput: NSObject {
     }
 
     texture.render(size)
+    if quiet {
+      return
+    }
     DispatchQueue.main.sync { [weak self] in
       guard let that = self else { return }
       // Textures must be marked as available from the main thread

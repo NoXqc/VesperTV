@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'desktop_platform.dart' show isAppleTv;
+
 /// Reversible glass finish. Existing stable focus wrappers supply bounded blur;
 /// decorations preserve geometry and never sample or reconfigure native video.
 /// Live blurs (BackdropFilter: glass menus, the focused glass row) are off
@@ -15,8 +17,16 @@ class GlassBlur {
 
   static int _videoScreens = 0;
 
-  /// False while a moving-video screen is open (Multiview).
-  static bool get live => _videoScreens == 0;
+  /// False while a moving-video screen is open (Multiview, Apple TV's full
+  /// screen player) or [movingVideo] says video moves on screen.
+  static bool get live => _videoScreens == 0 && !movingVideo();
+
+  /// Apple TV: the guide's preview channel plays on screen (main.dart).
+  /// Every texture frame makes the engine draw the whole scene again, so a
+  /// hold menu's glass (big blurred shadow, frost, gradients) was drawn 60
+  /// times a second over ESPN 4K: 44 ms frames, up to 109 (owner, 1058:
+  /// "laggy and even froze", LOG-DUWFSK).
+  static bool Function() movingVideo = () => false;
 
   /// How long a menu's open / focus animation runs: none over moving video.
   /// With Multiview's tiles playing, the GPU puts 2-4 full-HD videos on
@@ -28,6 +38,44 @@ class GlassBlur {
 
   static void videoScreenClosed() =>
       _videoScreens = math.max(0, _videoScreens - 1);
+
+  /// Apple TV: no blur is drawn anywhere (owner, 2026-11-28: "investigate
+  /// every blur menu and fix them on tvOS"). Each video frame there makes
+  /// the engine draw the whole scene again (`textureFrameAvailable`), so
+  /// every blurred shadow and glow on screen was blurred again 50-60 times
+  /// a second with a channel playing: hold menus at 44 ms a frame, 109 at
+  /// worst (LOG-DUWFSK). Live backdrop blurs are off ([backdrop]) and
+  /// [shadows] makes shadows sharp.
+  static bool cheapShadows = isAppleTv;
+
+  /// A live BackdropFilter may run (not over moving video, never on Apple
+  /// TV: a tint shows instead).
+  static bool get backdrop => live && !cheapShadows;
+
+  /// [list] as drawn on this device. Apple TV ([cheapShadows]): a glow (no
+  /// offset) becomes a sharp ring of its colour, a drop shadow goes, a
+  /// text shadow keeps its offset without the blur. Elsewhere unchanged.
+  static List<T>? shadows<T extends Shadow>(List<T>? list) {
+    if (!cheapShadows || list == null || list.isEmpty) return list;
+    final out = <Shadow>[];
+    for (final s in list) {
+      if (s.blurRadius <= 0) {
+        out.add(s);
+      } else if (s is BoxShadow) {
+        if (s.offset == Offset.zero) {
+          out.add(BoxShadow(
+              color: s.color,
+              spreadRadius: s.spreadRadius + (s.blurRadius / 6).clamp(1.0, 3.0),
+              blurStyle: s.blurStyle));
+        }
+      } else {
+        out.add(Shadow(
+            color: s.color,
+            offset: s.offset == Offset.zero ? const Offset(0, 1) : s.offset));
+      }
+    }
+    return out.cast<T>();
+  }
 }
 
 class RefinedFinish extends ThemeExtension<RefinedFinish> {
@@ -110,7 +158,8 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
       {bool focused = false, bool artwork = false, bool focusOnly = false}) {
     if (!of(context) || (focusOnly && !focused)) return original;
     final translucent = RefinedFinishBackdrop.of(context);
-    final shadows = <BoxShadow>[
+    // Every glass row, tile and button: Apple TV draws them sharp.
+    final shadows = GlassBlur.shadows(<BoxShadow>[
       if (focused)
         BoxShadow(
             color: Theme.of(context)
@@ -126,11 +175,16 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
                   : (focused ? 0.65 : 0.4)),
           blurRadius: focused ? 18 : 11,
           offset: Offset(0, focused ? 7 : 4)),
-    ];
+    ])!;
     if (artwork || original.image != null) {
       return original.copyWith(boxShadow: shadows);
     }
     final base = surface(context, original.color ?? Colors.black);
+    // Apple TV: no blur behind the glass ([GlassBlur.cheapShadows]), so its
+    // light layers read as grey slabs with a grey outline (owner's photo,
+    // 2026-11-30: "the groups their grey shadow pops a lot more"): the
+    // bevel and the rim at about half strength there.
+    final flat = GlassBlur.cheapShadows;
     final tint = Color.alphaBlend(
         Theme.of(context)
             .colorScheme
@@ -148,10 +202,15 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
         colors: [
           reflection(
               Color.alphaBlend(
-                  Colors.white.withValues(alpha: focused ? 0.25 : 0.15), tint),
+                  Colors.white.withValues(
+                      alpha: focused
+                          ? (flat ? 0.16 : 0.25)
+                          : (flat ? 0.07 : 0.15)),
+                  tint),
               focused ? 0.32 : 0.18),
           reflection(
-              Color.alphaBlend(Colors.white.withValues(alpha: 0.055), tint),
+              Color.alphaBlend(
+                  Colors.white.withValues(alpha: flat ? 0.03 : 0.055), tint),
               focused ? 0.24 : 0.10),
           reflection(tint, focused ? 0.22 : 0.08),
           reflection(
@@ -162,7 +221,8 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
       ),
       boxShadow: shadows,
     );
-    return _GlassDecoration(painted, rim: focused ? 0.68 : 0.32);
+    return _GlassDecoration(painted,
+        rim: focused ? (flat ? 0.5 : 0.68) : (flat ? 0.16 : 0.32));
   }
 
   /// Always provide a foreground decoration so the image subtree keeps its slot
@@ -181,7 +241,13 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
     // Low-alpha white/accent fills were designed over OLED black. Resolve that
     // appearance first; raising their alpha directly would create a white panel.
     final resolved = Color.alphaBlend(original, const Color(0xFF14171C));
-    final tinted = Color.alphaBlend(const Color(0x267C8CA4), resolved);
+    // Apple TV (no blur behind it): half the cool grey-blue lift, so panels
+    // stay dark glass instead of grey slabs (owner's photo, 2026-11-30).
+    final tinted = Color.alphaBlend(
+        GlassBlur.cheapShadows
+            ? const Color(0x137C8CA4)
+            : const Color(0x267C8CA4),
+        resolved);
     return tinted.withValues(
         alpha: RefinedFinishBackdrop.of(context)
             ? math.min(original.a, 0.20)

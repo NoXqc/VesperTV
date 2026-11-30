@@ -96,13 +96,13 @@ class _TvAppBarButtonState extends State<TvAppBarButton> {
                     stops: const [0.0, 0.5, 1.0],
                   )
                 : null,
-            boxShadow: _focused
+            boxShadow: GlassBlur.shadows(_focused
                 ? [
                     BoxShadow(
                         color: scheme.primary.withValues(alpha: 0.45),
                         blurRadius: 12)
                   ]
-                : const [],
+                : const []),
           ),
           focused: _focused),
       // The stable wrapper adds focus blur only for the opt-in glass finish.

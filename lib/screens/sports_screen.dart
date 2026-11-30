@@ -52,6 +52,7 @@ import '../services/sports_follows.dart';
 import '../services/sports_ranks.dart';
 import '../services/sports_service.dart';
 import '../services/storage_service.dart';
+import '../services/apple_tv_render_size.dart';
 import '../utils/time_format.dart';
 import '../utils/route_observer.dart';
 import '../utils/tv_theme.dart';
@@ -77,10 +78,15 @@ import 'sports_standings_screen.dart';
 import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/desktop_video_status.dart';
+import '../widgets/plane_video.dart';
 
 // Keep UI and playback routing on the same Flutter target. This also lets
 // Android widget tests on a Windows development PC exercise the TV path.
 bool get _desktopSports => usesMediaKitTarget;
+
+/// Hints worded for a mouse and keyboard (Click, Esc): computers only, not
+/// Apple TV's remote (it said "Click ... Esc: stop" there).
+bool get _mouseHints => _desktopSports && !isAppleTv;
 
 /// [games] grouped by league in [leagues]' order (start order kept inside
 /// each league), so a night of NHL + NBA + NFL reads as blocks with a league
@@ -456,6 +462,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Apple TV: its mini player shows the guide's channel (never a cover).
+    AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
     if (context.watch<AppPreferences>().hideLiveTv && _liveOpen) {
       _liveOpen = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1311,6 +1319,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   /// Hold OK on a live game > Play in Multiview: OK checks more live games,
   /// Play/Pause, hold OK or "Open Multiview" opens them, Back cancels.
   void _startMultiviewPicks(SportsGame game) {
+    if (_desktopSports) {
+      debugPrint('DesktopMultiview: Sports Trak Play in Multiview started on '
+          '${game.league.id} ${game.away.abbreviation}@'
+          '${game.home.abbreviation}');
+    }
     setState(() => _mvPicks = [_gameKey(game)]);
     _toast(tr('Check up to 4 live games, then choose Open Multiview'));
   }
@@ -1348,6 +1361,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         if (_matches[key]?.firstOrNull case final m?) m.channel,
     ];
     setState(() => _mvPicks = null);
+    if (_desktopSports) {
+      debugPrint('DesktopMultiview: Sports Trak Open Multiview with '
+          '${picks.length} pick(s), ${channels.length} with a channel'
+          '${channels.isEmpty ? '' : ': ${channels.map((c) => c.name).join(' | ')}'}');
+    }
     if (channels.isEmpty) {
       _toast(tr('Check at least one live game'));
       return;
@@ -1356,10 +1374,19 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     // (CLAUDE.md §10, "Open in Multiview").
     final playback = context.read<PlaybackService>();
     await _setPreview(null, null);
-    await playback.stop();
+    if (_desktopSports) {
+      // media_kit (computers, iPhone, Apple TV): Multiview runs its own
+      // players, so the small player lets go of whatever it plays (a
+      // background channel too): one connection per screen.
+      DesktopMiniPlayer.instance.clear();
+    } else {
+      await playback.stop();
+    }
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => MultiviewScreen(initialChannels: channels)));
+        builder: (_) => _desktopSports
+            ? DesktopMultiviewScreen(initialChannels: channels)
+            : MultiviewScreen(initialChannels: channels)));
   }
 
   // -------------------------------------------------------------- actions
@@ -1875,7 +1902,6 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         hasPick: _picks.channelIdFor(game) != null,
         offerPlayHere: watch != null || !_isPreviewing(game),
         offerMultiview: watch == null &&
-            !_desktopSports &&
             game.state == GameState.live &&
             matches.isNotEmpty &&
             !context.read<AppPreferences>().hideMultiview,
@@ -5198,13 +5224,13 @@ class _GuideRow extends StatelessWidget {
                             ? scheme.primary.withValues(alpha: 0.6)
                             : Colors.white10,
                     width: selected ? 2.5 : (previewing ? 1.5 : 1)),
-                boxShadow: selected
+                boxShadow: GlassBlur.shadows(selected
                     ? [
                         BoxShadow(
                             color: scheme.primary.withValues(alpha: 0.35),
                             blurRadius: 12)
                       ]
-                    : null,
+                    : null),
               ),
               focused: selected),
           child: content,
@@ -5255,11 +5281,14 @@ class _HeroVideo extends StatelessWidget {
                     // Windows: media_kit renders the mini player's texture.
                     ? DesktopVideoWithSpinner(
                         player: miniController.player,
-                        video: Video(
-                            controller: miniController,
-                            controls: NoVideoControls,
-                            pauseUponEnteringBackgroundMode:
-                                mediaKitPausesInBackground))
+                        video: PlaneVideo(
+                            player: miniController.player,
+                            why: 'Sports Trak',
+                            child: Video(
+                                controller: miniController,
+                                controls: NoVideoControls,
+                                pauseUponEnteringBackgroundMode:
+                                    mediaKitPausesInBackground)))
                     : VideoPlayerPane(
                         key: ValueKey(playingChannel.id),
                         showEpgBar: false,
@@ -5418,12 +5447,12 @@ class _Hero extends StatelessWidget {
         showingOther
             ? touch
                 ? tr('Tap: watch here  ·  Hold: pick the channel')
-                : _desktopSports
+                : _mouseHints
                     ? tr('Click: watch here  ·  Hold: pick the channel')
                     : tr('OK: watch here  ·  Hold: pick the channel')
             : touch
                 ? tr('Tap the game again: full screen  ·  Back: stop')
-                : _desktopSports
+                : _mouseHints
                     ? tr(
                         'Click the game again or Enter: full screen  ·  Esc: stop')
                     : tr('OK: full screen  ·  ▶❚❚ or Back: stop'),
@@ -5778,7 +5807,7 @@ class _HoldHint extends StatelessWidget {
                 Icon(Icons.touch_app, size: 11, color: scheme.primary),
                 const SizedBox(width: 4),
                 _KeyHintText(
-                    _desktopSports
+                    _mouseHints
                         ? tr('Click: watch here  ·  Hold: pick the channel')
                         : !context.read<AppPreferences>().isTelevision
                             ? tr('Tap: watch here  ·  Hold: pick the channel')
@@ -5989,14 +6018,14 @@ class _GameCardState extends State<_GameCard> {
                               width: _focused
                                   ? 2.5
                                   : (widget.previewing ? 1.5 : 1)),
-                          boxShadow: _focused
+                          boxShadow: GlassBlur.shadows(_focused
                               ? [
                                   BoxShadow(
                                       color: scheme.primary
                                           .withValues(alpha: 0.35),
                                       blurRadius: 16)
                                 ]
-                              : null,
+                              : null),
                         ),
                         focused: _focused),
                     child: Column(

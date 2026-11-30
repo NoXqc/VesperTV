@@ -29,7 +29,9 @@ import 'screens/welcome_add_playlist_screen.dart';
 import 'screens/from_another_device_screen.dart';
 import 'screens/startup_profile_screen.dart';
 import 'services/app_log.dart';
+import 'services/apple_tv_comeback.dart' show appleTvRelaunchDue;
 import 'services/apple_tv_menu.dart';
+import 'services/apple_tv_render_size.dart';
 import 'services/apple_tv_storage.dart';
 import 'services/held_ok_repeat.dart';
 import 'services/app_exit.dart';
@@ -205,6 +207,12 @@ Future<void> _main() async {
     final prefs = await SharedPreferences.getInstance();
     // Apple TV: the Siri Remote's touch surface (a no-op elsewhere).
     AppleTvRemote.apply(prefs.getString(AppConstants.keyAppleTvTouch));
+    AppleTvMenu.listen();
+    AppleTvRenderSize.miniPlayer = () => DesktopMiniPlayer.instance.player;
+    GlassBlur.movingVideo = () {
+      final p = DesktopMiniPlayer.instance.player;
+      return p != null && p.state.playing && !AppleTvRenderSize.isCovered(p);
+    };
     await L10n.apply(prefs.getString(AppConstants.keyLanguage) ?? 'auto');
     await SplashGreeting.pickNext(prefs);
   } catch (_) {
@@ -302,10 +310,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// player is pushed ([_dropResumeCover]), or after 8 s whatever happens.
   final _resumeCover = ValueNotifier<bool>(false);
 
-  /// The Startup choice will open the last channel full screen (Android).
-  bool get _fullscreenResumePlanned =>
-      Platform.isAndroid &&
-      !usesMediaKit &&
+  /// The Startup choice will open the last channel full screen: Android (the
+  /// launch and a warm return), and the media_kit player (Apple TV,
+  /// computers, iPhone) at [launch] only: it has no warm exit, and a computer
+  /// quits after AppExit.beforeWarm.
+  bool _fullscreenResumePlanned({bool launch = false}) =>
+      // media_kit: Apple TV only for now (box test 2026-11-28); computers
+      // and iPhone keep the resume after the live lists until tried there.
+      (Platform.isAndroid || (launch && isAppleTv)) &&
       !_preferences.launchWithProfiles &&
       _profileSelection == null &&
       !_preferences.sportsMode &&
@@ -320,18 +332,45 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// The launch's last channel, started before the TV home's first build.
   ({Channel channel, Future<void> started})? _earlyResume;
 
-  /// A notification or a launcher card opened the app: it opens that, not
-  /// the last channel.
+  /// A notification or a launcher card (Apple TV: a Top Shelf item) opened
+  /// the app: it opens that, not the last channel.
   Future<bool> _openedFromOutside() async =>
-      Platform.isAndroid &&
-      (await _episodeBackground?.pendingTap == true ||
-          await _sportsNotifications?.pendingTap == true ||
-          _episodeNotificationOpened ||
-          await LauncherChannels.instance.hasPendingLink ||
-          LauncherChannels.instance.openedRecently);
+      (Platform.isAndroid &&
+          (await _episodeBackground?.pendingTap == true ||
+              await _sportsNotifications?.pendingTap == true ||
+              _episodeNotificationOpened)) ||
+      await LauncherChannels.instance.hasPendingLink ||
+      LauncherChannels.instance.openedRecently;
 
-  void _coverForResume() {
-    if (!_fullscreenResumePlanned) return;
+  /// Send log: the launch's resume, step by step, with the time since
+  /// launch (`StartupResume: +1234ms ...`). Channel ids only, never links.
+  static void _startupLog(String what) =>
+      debugPrint('StartupResume: +${PerfDiagnostics.sinceLaunchMs}ms $what');
+
+  /// Why [_fullscreenResumePlanned] is false at launch (first reason).
+  String _whyNoFullscreenPlan() {
+    if (!(Platform.isAndroid || isAppleTv)) {
+      return usesMediaKit
+          ? 'early resume is Apple TV only: after the live lists'
+          : 'not this player';
+    }
+    if (_preferences.launchWithProfiles || _profileSelection != null) {
+      return "Who's watching first";
+    }
+    if (_preferences.sportsMode) return 'Sports Mode';
+    if (_preferences.hideLiveTv) return 'Live TV hidden';
+    if (_preferences.effectiveStartSection != 'tv') {
+      return 'Open on ${_preferences.effectiveStartSection}';
+    }
+    if (!_storage.getResumeLastChannelAtStartup()) {
+      return 'Resume last channel in full screen is off';
+    }
+    if (_storage.getLastChannelId() == null) return 'no last channel';
+    return '?';
+  }
+
+  void _coverForResume({bool launch = false}) {
+    if (!_fullscreenResumePlanned(launch: launch)) return;
     _resumeCover.value = true;
     Future<void>.delayed(const Duration(seconds: 8), _dropResumeCover);
   }
@@ -467,6 +506,92 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }
       if (mounted && _profileSelection == selection) setState(() {});
     }());
+  }
+
+  /// Apple TV: when the app went off screen, and whether Menu took it there
+  /// (the viewer left it), for [_relaunchIfDue].
+  DateTime? _hiddenAt;
+  DateTime? _menuLeftAt;
+  AppLifecycleListener? _relaunchLifecycle;
+
+  /// One frame without the application (its Navigator and every page go),
+  /// then built again from its first route like a launch.
+  bool _relaunching = false;
+
+  /// Menu took the viewer out and the app was built again from its first
+  /// route at once ([_relaunchOnLeave]): back on screen, only the Startup
+  /// resume choice is left.
+  bool _relaunchedOnLeave = false;
+
+  /// Apple TV, Menu leaves the app: the start page (Startup > Open on) is
+  /// built now, while the app is still on screen, so the picture tvOS keeps
+  /// of it and shows on the way back is that page. Built on the way back
+  /// (1064), the guide showed first and Home replaced it (owner, 1069: "It
+  /// shows the main tab then switch to home"). The guide's preview stops
+  /// now; the Startup resume choice waits for the return.
+  void _relaunchOnLeave() {
+    _menuLeftAt = DateTime.now();
+    if (!_ready ||
+        _profileSelection != null ||
+        _relaunching ||
+        _preferences.launchWithProfiles) {
+      return;
+    }
+    debugPrint('Relaunch: Menu left the app: built again from '
+        '${_preferences.effectiveStartSection} now, the resume waits for the '
+        'return');
+    DesktopMiniPlayer.instance.clear();
+    _startupRoutes.reopen(_storage);
+    _relaunchedOnLeave = true;
+    setState(() => _relaunching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _relaunching = false);
+    });
+  }
+
+  /// Apple TV, back on screen: after Menu took the viewer out of the app,
+  /// or after [appleTvRelaunchAfter] away, it opens like a launch: Startup >
+  /// Open on (or Who's watching first when Launch with profiles selector
+  /// is on) and the Startup resume choice. A short trip out (the TV button,
+  /// Control Center) comes back where it was.
+  void _relaunchIfDue() {
+    final at = _hiddenAt;
+    final menuAt = _menuLeftAt;
+    _hiddenAt = null;
+    _menuLeftAt = null;
+    if (_relaunchedOnLeave) {
+      _relaunchedOnLeave = false;
+      debugPrint('Relaunch: back after Menu: the start page is up, Startup '
+          'resume now');
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => unawaited(_autoResumeLastChannel()));
+      return;
+    }
+    if (at == null || !_ready || _profileSelection != null || _relaunching) {
+      return;
+    }
+    final now = DateTime.now();
+    final away = now.difference(at);
+    final (:due, :byMenu) =
+        appleTvRelaunchDue(hiddenAt: at, backAt: now, menuLeftAt: menuAt);
+    if (!due) return;
+    debugPrint('Relaunch: back after ${away.inSeconds} s '
+        '(${byMenu ? 'left with Menu' : 'away a long time'}): opens like a '
+        'launch (${_preferences.launchWithProfiles ? "Who's watching, then " : ''}'
+        '${_preferences.effectiveStartSection})');
+    if (_preferences.launchWithProfiles) {
+      unawaited(_returnToProfiles());
+      return;
+    }
+    DesktopMiniPlayer.instance.clear();
+    _startupRoutes.reopen(_storage);
+    setState(() => _relaunching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _relaunching = false);
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => unawaited(_autoResumeLastChannel()));
+    });
   }
 
   final _startupRoutes = StartupRoutes();
@@ -608,6 +733,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     HardwareKeyboard.instance.removeHandler(_onVoiceKey);
     _syncLifecycle?.dispose();
     _lockLifecycle?.dispose();
+    _relaunchLifecycle?.dispose();
     _vesperLifecycle?.dispose();
     _launcherLifecycle?.dispose();
     McpBridge.instance.stop();
@@ -938,6 +1064,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       DesktopLiveRecovery.copiesOf = (channel) => _storage.getCopyFallback()
           ? _playlistManager.failoverCandidatesFor(channel)
           : const [];
+      // ...and the playlist's backup servers (Android: PlaybackService
+      // _retryOnBackupServers), the one that plays tried first next time.
+      DesktopLiveRecovery.playlistOf = (id) =>
+          _playlistManager.profiles.where((p) => p.id == id).firstOrNull;
+      DesktopLiveRecovery.rememberServer = (id, server) =>
+          unawaited(_playlistManager.rememberWorkingServer(id, server));
       PerfDiagnostics.start({
         'catalog': _playlistManager.pingCatalog,
         'epg': _epgService.pingDatabase,
@@ -1012,6 +1144,17 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           onViewerChanged: _preferences.reloadPaletteForViewer);
       _lockLifecycle = AppLifecycleListener(
           onHide: () => _leftAt ??= DateTime.now(), onResume: _relockIfDue);
+      // Apple TV: tvOS keeps the app alive, so it never launched again and
+      // Startup > Open on never applied (owner, 2026-11-28: "Because the
+      // app never fully closed, we can never launch on home screen").
+      // After the relock above (which may show Who's watching first) and
+      // before the preview's own comeback (registered when it first plays).
+      if (isAppleTv) {
+        AppleTvMenu.onLeftApp = _relaunchOnLeave;
+        _relaunchLifecycle = AppLifecycleListener(
+            onHide: () => _hiddenAt ??= DateTime.now(),
+            onResume: _relaunchIfDue);
+      }
 
       // From here sync only writes what these services re-read (the same
       // reload as a profile switch, no network); the rest waits for the
@@ -1322,11 +1465,21 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           enabled: () => _preferences.launchWithProfiles,
           show: _returnToProfiles);
       final selection = _profileSelection;
-      _coverForResume();
+      _coverForResume(launch: true);
       // The last channel starts connecting now, from the history's copy,
       // while the TV home builds under the cover (it was pushed only after
       // that first build: ~0.8 s + the stream's own ~2 s, owner's
       // stopwatch 2026-11-19). The resume below opens the player on it.
+      // media_kit: its player is a page that opens its own stream, so it
+      // can't start before the UI; [_resumeLastChannel] pushes it from the
+      // same copy as soon as the navigator is there. No copy (the channel
+      // only played in the guide's preview, say), or a Top Shelf item opened
+      // the app: no cover, the TV home shows while the live lists load.
+      final player = usesMediaKit ? 'media_kit' : 'Android';
+      if (!_resumeCover.value) {
+        _startupLog('$player: no full-screen resume planned '
+            '(${_whyNoFullscreenPlan()})');
+      }
       if (_resumeCover.value && !await _openedFromOutside()) {
         await _playbackService.init();
         _historyReadEarly = true;
@@ -1334,11 +1487,27 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         final early = _playbackService.recentlyPlayed
             .where((c) => c.id == lastId && c.isLive)
             .firstOrNull;
-        if (early != null) {
+        _startupLog('$player: cover up, last channel $lastId '
+            '${early == null ? 'not in the history (${_playbackService.recentlyPlayed.length} items)' : 'found in the history'}');
+        if (early == null) {
+          if (usesMediaKit) {
+            _resumeCover.value = false;
+            _startupLog('media_kit: cover dropped, the resume waits for the '
+                'live lists');
+          }
+        } else if (!usesMediaKit) {
           PerfDiagnostics.mark('earlyPlay');
+          _startupLog('Android: playing ${early.id} before the UI');
           _earlyResume =
               (channel: early, started: _playbackService.play(early));
+        } else {
+          _startupLog('media_kit: the player opens on ${early.id} once the '
+              'navigator is there');
         }
+      } else if (_resumeCover.value) {
+        _startupLog('$player: a notification or launcher card opened the '
+            'app${usesMediaKit ? ', cover dropped' : ''}');
+        if (usesMediaKit) _resumeCover.value = false;
       }
       setState(() => _ready = true);
       // Never mount a previous viewer's home, consume startup routes, or resume
@@ -1568,18 +1737,34 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   /// After a resume from the history's copy: once the live lists are in,
   /// a channel this viewer can no longer see (its group hidden since)
-  /// stops.
-  Future<void> _checkResumedStillVisible(String id) async {
+  /// stops. [mediaKit]: the media_kit player plays it (its page, or the
+  /// guide's preview after Back), not [PlaybackService]; a viewer who
+  /// already moved on to another channel keeps it.
+  Future<void> _checkResumedStillVisible(String id,
+      {bool mediaKit = false}) async {
     await PerfDiagnostics.task(
         'liveList', _playlistManager.ensureLiveChannelsLoaded);
     PerfDiagnostics.mark('liveList');
     final visible =
         _playlistManager.visibleChannels(category: 'tv').any((c) => c.id == id);
-    if (!visible && mounted) {
-      debugPrint('Resume: stopped (no longer in the live list)');
-      await _playbackService.stop();
-      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    _startupLog(
+        'live lists in: $id ${visible ? 'still visible' : 'no longer in the live list'}');
+    if (visible || !mounted) return;
+    if (mediaKit && _storage.getLastChannelId() != id) {
+      _startupLog('media_kit: the viewer moved on to another channel, kept');
+      return;
     }
+    debugPrint('Resume: stopped (no longer in the live list)');
+    _startupLog('stopped $id (its group is hidden now)');
+    if (mediaKit) {
+      final mini = DesktopMiniPlayer.instance;
+      if (mini.channel.value?.id == id) mini.clear();
+    } else {
+      await _playbackService.stop();
+    }
+    // A player page closes without its Back (the media_kit one disposes
+    // its stream instead of handing it to the preview).
+    _navigatorKey.currentState?.popUntil((route) => route.isFirst);
   }
 
   Future<void> _autoResumeLastChannel() async {
@@ -1592,7 +1777,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   Future<void> _resumeLastChannel() async {
     // Send log: why a launch or warm return did or didn't resume.
-    void skipped(String why) => debugPrint('Resume: skipped ($why)');
+    void skipped(String why) {
+      debugPrint('Resume: skipped ($why)');
+      _startupLog('skipped ($why)');
+    }
+
+    _startupLog('resume asked (${usesMediaKit ? 'media_kit' : 'Android'}, '
+        'cover ${_resumeCover.value ? 'up' : 'down'})');
     // Started before the UI (_bootstrap): open the player on it.
     final early = _earlyResume;
     _earlyResume = null;
@@ -1615,6 +1806,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }
       if (navigator != null && mounted) {
         debugPrint('Resume: full screen (started before the UI)');
+        _startupLog('Android: full screen on ${early.channel.id} (started '
+            'before the UI)');
         PerfDiagnostics.mark('playerPushed');
         GuideKey.guideLayoutBehindPlayer();
         unawaited(navigator.push(_resumeRoute(navigator, early.channel)));
@@ -1665,6 +1858,62 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         return;
       }
     }
+    if (usesMediaKit) {
+      _startupLog('media_kit: last channel $lastId, '
+          '${fullscreen ? 'full screen' : inGuide ? 'in the guide' : 'nothing'}'
+          '${elsewhere ? ' (Open on ${_preferences.effectiveStartSection})' : ''}');
+    }
+    if (fullscreen &&
+        usesMediaKit &&
+        DesktopMiniPlayer.instance.channel.value != null) {
+      _startupLog('media_kit: the preview already plays '
+          '${DesktopMiniPlayer.instance.channel.value?.id}: no early resume');
+    }
+    // Apple TV (media_kit; computers / iPhone wait for the lists below until
+    // tried there): the same, with its own player page, from the history's
+    // copy before the lists are in. No page animation: the
+    // launch's cover ([_coverForResume]) drops on the player, not on the TV
+    // home sliding away under it.
+    if (fullscreen &&
+        isAppleTv &&
+        DesktopMiniPlayer.instance.channel.value == null) {
+      final early = _playbackService.recentlyPlayed
+          .where((c) => c.id == lastId && c.isLive)
+          .firstOrNull;
+      var navigator = _navigatorKey.currentState;
+      // The application's first frame (its navigator) can still be ahead.
+      var frames = 0;
+      for (;
+          early != null && navigator == null && mounted && frames < 30;
+          frames++) {
+        await WidgetsBinding.instance.endOfFrame;
+        navigator = _navigatorKey.currentState;
+      }
+      if (early == null) {
+        _startupLog('media_kit: $lastId not in the history '
+            '(${_playbackService.recentlyPlayed.length} items): falls back '
+            'to the live lists');
+      } else if (navigator == null || !mounted) {
+        _startupLog('media_kit: no navigator after $frames frame(s): falls '
+            'back to the live lists');
+      }
+      if (early != null && navigator != null && mounted) {
+        debugPrint('Resume: full screen (from history)');
+        _startupLog('media_kit: full screen on ${early.id} from the history '
+            '(early, ${frames == 0 ? 'navigator ready' : 'after $frames frame(s)'})');
+        PerfDiagnostics.mark('playerPushed');
+        // No forced landscape on a phone (see below).
+        final route = PlayerPageRoute<void>(
+            instant: true,
+            builder: (_) =>
+                DesktopPlayerScreen(channel: early, turnSideways: false));
+        unawaited(navigator.push(route));
+        GuideKey.showPlayingGroupOnHome();
+        _dropResumeCover();
+        await _checkResumedStillVisible(lastId, mediaKit: true);
+        return;
+      }
+    }
     await PerfDiagnostics.task(
         'liveList', _playlistManager.ensureLiveChannelsLoaded);
     PerfDiagnostics.mark('liveList');
@@ -1681,6 +1930,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       if (channel.id == lastId) {
         debugPrint(
             'Resume: ${fullscreen ? 'full screen' : inGuide ? 'in the guide' : 'pill only'}');
+        _startupLog(
+            '${fullscreen ? 'full screen' : inGuide ? 'in the guide' : 'pill only'} '
+            'on ${channel.id} after the live lists');
         if (usesMediaKit) {
           if (fullscreen) {
             // No forced landscape on a phone: nobody asked for this one
@@ -1846,14 +2098,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                         Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            boxShadow: [
+                            boxShadow: GlassBlur.shadows([
                               BoxShadow(
                                 color: const Color(0xFFF0C75E)
                                     .withValues(alpha: glow),
                                 blurRadius: 40,
                                 spreadRadius: 6,
                               ),
-                            ],
+                            ]),
                           ),
                           child: Transform.scale(
                             scale: scale,
@@ -1968,13 +2220,20 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             home: StartupProfileScreen(onSelected: _finishProfileSelection),
           );
         }
+        // Apple TV relaunch ([_relaunchIfDue]): one frame without the
+        // application, so its Navigator is built again from the first route.
+        if (_relaunching) return const ColoredBox(color: Colors.black);
         return MaterialApp(
           key: const ValueKey('application'),
           title: AppConstants.appName,
           debugShowCheckedModeBanner: false,
           scaffoldMessengerKey: _scaffoldMessengerKey,
           navigatorKey: _navigatorKey,
-          navigatorObservers: [appRouteObserver, AppleTvMenu.observer],
+          navigatorObservers: [
+            appRouteObserver,
+            AppleTvMenu.observer,
+            AppleTvRenderSize.coverObserver,
+          ],
           // macOS: Esc (Flutter's DismissIntent) is Back when nothing
           // closer handles it. Dialogs, menus and screens with their own
           // Esc key handling still win; maybePop honours every PopScope.
@@ -2065,6 +2324,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       useMaterial3: true,
       filledButtonTheme:
           tv ? FilledButtonThemeData(style: tvFilledButtonStyle(scheme)) : null,
+      // TVs: titles on the left (Apple TV centred them, iPhone style).
+      appBarTheme: tv ? const AppBarTheme(centerTitle: false) : null,
     );
   }
 

@@ -164,6 +164,11 @@ class AppConstants {
   /// (vendored player's Timeshift, Android).
   static const String keyLiveRewindMinutes = 'vesper_live_rewind_min';
 
+  /// Device-only (a backup keeps it): the lowest frame rate at which this
+  /// Apple TV / iPhone dropped most 4K frames; 4K streams at that rate are
+  /// drawn at 1080p (`AppleTvRenderSize`).
+  static const String keyAppleTvRender1080 = 'vesper_atv_render_1080';
+
   /// Seconds one tap of the skip buttons / the remote's Rewind and
   /// Fast-forward jumps (5, 10, 15, 30 or 60; 10 by default).
   static const String keySkipSeconds = 'vesper_skip_seconds';

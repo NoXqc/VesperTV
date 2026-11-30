@@ -58,9 +58,11 @@ import 'settings/settings_menu_screen.dart';
 import '../widgets/profile_card.dart';
 import 'sports_screen.dart';
 import '../services/vesper_ai/watch_list.dart';
+import '../services/apple_tv_render_size.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/ink_layer.dart';
 import '../widgets/desktop_video_status.dart';
+import '../widgets/plane_video.dart';
 
 /// The Home page (top of the tabs column, or Settings > Startup > Open on:
 /// Home): the viewer's profiles strip, a hero for the focused card, then
@@ -379,6 +381,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Apple TV: Home's mini player shows the guide's channel (never a cover).
+    AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
     final hidden = context.watch<AppPreferences>().hideProfiles;
     if (hidden != _profilesHidden) {
       _profilesHidden = hidden;
@@ -1211,12 +1215,17 @@ class _HomeScreenState extends State<HomeScreen> {
     _miniTimer?.cancel();
     _miniTimer = null;
     final card = _inProfiles ? null : _focused?.preview;
+    final playing = _miniChannelId();
     if (key != LogicalKeyboardKey.mediaStop &&
         card != null &&
-        _miniChannelId() == null) {
+        playing == null) {
+      debugPrint('HomeMini: Play/Pause plays ${card.name}');
       _miniOff = false;
       unawaited(_miniPlay(card));
     } else {
+      debugPrint('HomeMini: Play/Pause turns the mini player off '
+          '(${playing == null ? 'nothing playing' : 'was playing'}, '
+          '${card == null ? 'not on a live card' : 'on ${card.name}'})');
       unawaited(_stopMini());
     }
   }
@@ -1510,6 +1519,21 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (_playKeys.contains(key) && HomeScreen.showsMiniPlayer(context)) {
       if (event is KeyDownEvent) _onPlayKey(key);
+      return KeyEventResult.handled;
+    }
+    // No mini player on Home (switched off, as on the owner's Apple TV):
+    // Play / Play-Pause plays the card the remote is on, as OK does (1067,
+    // live log: the presses reached Home and did nothing).
+    if ((key == LogicalKeyboardKey.mediaPlayPause ||
+            key == LogicalKeyboardKey.mediaPlay) &&
+        !_inProfiles &&
+        _focused != null) {
+      if (event is KeyDownEvent) {
+        final item = _focused!;
+        debugPrint('HomeMini: Play/Pause opens ${item.title} '
+            '(no mini player on Home)');
+        unawaited(_open(item));
+      }
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp ||
@@ -2750,11 +2774,14 @@ class _MiniPlayer extends StatelessWidget {
             showName: channel.id != focusedChannelId,
             video: DesktopVideoWithSpinner(
                 player: controller.player,
-                video: Video(
-                    controller: controller,
-                    controls: NoVideoControls,
-                    pauseUponEnteringBackgroundMode:
-                        mediaKitPausesInBackground)),
+                video: PlaneVideo(
+                    player: controller.player,
+                    why: 'Home',
+                    child: Video(
+                        controller: controller,
+                        controls: NoVideoControls,
+                        pauseUponEnteringBackgroundMode:
+                            mediaKitPausesInBackground))),
             onTap: () => _HomeScreenState._playChannel(context, channel),
           );
         },
@@ -2814,9 +2841,9 @@ class _MiniPlayer extends StatelessWidget {
               border: Border.all(
                   color: Colors.white.withValues(alpha: 0.7), width: 2),
               borderRadius: BorderRadius.circular(6),
-              boxShadow: const [
+              boxShadow: GlassBlur.shadows(const [
                 BoxShadow(color: Color(0x99000000), blurRadius: 14),
-              ],
+              ]),
             ),
             child: Padding(
               padding: const EdgeInsets.all(2),
@@ -2836,13 +2863,14 @@ class _MiniPlayer extends StatelessWidget {
                         child: Text(name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.white,
-                                shadows: [
-                                  Shadow(blurRadius: 4, color: Colors.black)
-                                ])),
+                                shadows: GlassBlur.shadows([
+                                  const Shadow(
+                                      blurRadius: 4, color: Colors.black)
+                                ]))),
                       ),
                     ]),
                   ),
@@ -3058,14 +3086,14 @@ class _HomeCardState extends State<_HomeCard> {
               border: Border.all(
                   color: _focused ? scheme.primary : Colors.white10,
                   width: _focused ? 3 : 1),
-              boxShadow: _focused
+              boxShadow: GlassBlur.shadows(_focused
                   ? [
                       BoxShadow(
                           color: scheme.primary.withValues(alpha: 0.35),
                           blurRadius: 18,
                           spreadRadius: 1)
                     ]
-                  : const [],
+                  : const []),
             ),
             focused: _focused,
             artwork: true),

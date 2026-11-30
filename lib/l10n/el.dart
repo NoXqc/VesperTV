@@ -1821,6 +1821,8 @@ const Map<String, String> kEl = {
   "Ask before exiting": "Ερώτηση πριν την έξοδο",
   "Back on the first screen asks before leaving, so one Back too many doesn't close the app.":
       "Το Πίσω στην πρώτη οθόνη ρωτά πριν την έξοδο, ώστε ένα Πίσω παραπάνω να μην κλείνει την εφαρμογή.",
+  "Menu on the first screen shows a hint, and a second Menu goes to the Apple TV Home screen, so one Menu too many doesn't close the app.":
+      "Το Menu στην πρώτη οθόνη δείχνει μια υπενθύμιση και ένα δεύτερο Menu πηγαίνει στην αρχική οθόνη του Apple TV, ώστε ένα Menu παραπάνω να μην κλείνει την εφαρμογή.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Ανοίγει την εφαρμογή χωρίς να περιμένει να φορτώσουν οι Ταινίες και οι Σειρές· συμπληρώνονται λίγα δευτερόλεπτα αργότερα. Για γρήγορες συσκευές — αφήστε το κλειστό σε παλιότερο αποκωδικοποιητή αν η εφαρμογή κλείνει μόνη της αμέσως μετά την εκκίνηση. Ισχύει από την επόμενη εκκίνηση.",
   // Group hold menu: New group
@@ -4093,8 +4095,15 @@ const Map<String, String> kEl = {
       "Χρήση άλλου λογαριασμού σε αυτό το προφίλ",
   "Every profile that uses it is disconnected: {profiles}.":
       "Αποσυνδέονται όλα τα προφίλ που τον χρησιμοποιούν: {profiles}.",
-  "Copied": "Αντιγράφηκε",
-  "Copy code": "Αντιγραφή κωδικού",
+  "Copied":
+      "Αντιγράφηκε",
+  "Copy code":
+      "Αντιγραφή κωδικού",
+  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
+      "Τίποτα ακόμα στον διακομιστή Tuliprox. Κρατήστε OK σε ένα ζωντανό κανάλι και επιλέξτε Εγγραφή στον διακομιστή.",
+  // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
+  "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel or stop). Applies from the next channel.":
+      "Τα ζωντανά κανάλια κρατούν τα τελευταία τους λεπτά σε αυτή τη συσκευή όσο βλέπετε σε πλήρη οθόνη, με την ίδια σύνδεση: η Παύση σταματά την εικόνα, όχι τη ροή, και η Αναπαραγωγή συνεχίζει από εκεί που σταματήσατε. Τα κουμπιά πίσω / μπροστά κινούνται μέσα σε αυτά, το ΖΩΝΤΑΝΑ πηγαίνει στο τώρα· με τηλεχειριστήριο, το Πάνω από τα κουμπιά φτάνει στη γραμμή χρόνου (Αριστερά / Δεξιά, μετά OK). Χρησιμοποιεί αποθηκευτικό χώρο όσο βλέπετε (περίπου 2 GB για 30 λεπτά ενός καναλιού HD, διαγράφεται όταν αλλάζετε κανάλι ή σταματάτε). Ισχύει από το επόμενο κανάλι.",
 
   // Multiview presets (2026-11-28).
   "Presets": "Προρρυθμίσεις",

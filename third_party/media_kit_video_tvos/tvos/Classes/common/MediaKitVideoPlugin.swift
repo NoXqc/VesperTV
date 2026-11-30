@@ -57,6 +57,35 @@ public class MediaKitVideoPlugin: NSObject, FlutterPlugin {
       handleSetSizeMethodCall(call.arguments, result)
     case "VideoOutputManager.Dispose":
       handleDisposeMethodCall(call.arguments, result)
+    // VesperTV: the native video plane (VesperVideoPlane.swift).
+    case "VesperPlane.Show":
+      if let address = VesperVideoPlane.shared.show() {
+        result(["layer": address, "info": VesperVideoPlane.shared.describe()])
+      } else {
+        result(nil)
+      }
+    case "VesperPlane.Frame":
+      let args = call.arguments as? [String: Any] ?? [:]
+      func number(_ key: String) -> CGFloat {
+        CGFloat((args[key] as? NSNumber)?.doubleValue ?? 0)
+      }
+      VesperVideoPlane.shared.frame(
+        CGRect(x: number("x"), y: number("y"), width: number("w"), height: number("h")),
+        radius: number("radius"))
+      result(nil)
+    case "VesperPlane.Hide":
+      VesperVideoPlane.shared.hide()
+      result(nil)
+    // VesperTV: a covered picture stops asking Flutter to redraw.
+    case "VideoOutputManager.SetQuiet":
+      let args = call.arguments as? [String: Any]
+      if let handleStr = args?["handle"] as? String,
+        let handle = Int64(handleStr)
+      {
+        videoOutputManager.setQuiet(
+          handle: handle, quiet: (args?["quiet"] as? Bool) ?? false)
+      }
+      result(nil)
     case "Utils.EnterNativeFullscreen":
       handleEnterNativeFullscreenMethodCall(call.arguments, result)
     case "Utils.ExitNativeFullscreen":

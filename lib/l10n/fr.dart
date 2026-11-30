@@ -1874,6 +1874,8 @@ const Map<String, String> kFr = {
   "Ask before exiting": "Demander avant de quitter",
   "Back on the first screen asks before leaving, so one Back too many doesn't close the app.":
       "Retour sur le premier écran demande avant de quitter : un Retour de trop ne ferme pas l’application.",
+  "Menu on the first screen shows a hint, and a second Menu goes to the Apple TV Home screen, so one Menu too many doesn't close the app.":
+      "Menu sur le premier écran affiche un rappel, et un deuxième Menu va à l’écran d’accueil de l’Apple TV : un Menu de trop ne ferme pas l’application.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Ouvre l’app sans attendre le chargement des Films et Séries ; ils se remplissent quelques secondes plus tard. Pour les appareils rapides — laissez-le désactivé sur un boîtier plus ancien si l’app se ferme toute seule juste après le démarrage. S’applique au prochain démarrage.",
   // Group hold menu: New group
@@ -4143,8 +4145,15 @@ const Map<String, String> kFr = {
       "Utiliser un autre compte sur ce profil",
   "Every profile that uses it is disconnected: {profiles}.":
       "Tous les profils qui l’utilisent sont déconnectés : {profiles}.",
-  "Copied": "Copié",
-  "Copy code": "Copier le code",
+  "Copied":
+      "Copié",
+  "Copy code":
+      "Copier le code",
+  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
+      "Rien sur le serveur Tuliprox pour l'instant. Maintenez OK sur une chaîne en direct et choisissez Enregistrer sur le serveur.",
+  // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
+  "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel or stop). Applies from the next channel.":
+      "Les chaînes en direct gardent leurs dernières minutes sur cet appareil pendant que vous regardez en plein écran, sur la même connexion : Pause arrête l'image, pas le flux, et Lecture reprend là où vous étiez. Les boutons reculer / avancer s'y déplacent, EN DIRECT revient au présent; avec une télécommande, Haut depuis les boutons atteint la ligne du temps (Gauche / Droite, puis OK). Utilise du stockage pendant le visionnement (environ 2 Go pour 30 minutes d'une chaîne HD, effacé au changement de chaîne ou à l'arrêt). S'applique à partir de la prochaine chaîne.",
 
   // Multiview presets (2026-11-28).
   "Presets": "Préréglages",

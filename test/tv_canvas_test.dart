@@ -28,6 +28,28 @@ void main() {
     expect(rect, const Rect.fromLTWH(1728, 972, 192, 108));
   });
 
+  testWidgets(
+      "tvOS's TV-safe area is dropped: laid out like an Android TV box "
+      '(owner: Settings "zoomed in" on Apple TV)', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding =
+        const FakeViewPadding(left: 80, top: 60, right: 80, bottom: 60);
+    tester.view.viewPadding =
+        const FakeViewPadding(left: 80, top: 60, right: 80, bottom: 60);
+    addTearDown(tester.view.reset);
+    late MediaQueryData seen;
+    await tester.pumpWidget(TvCanvas(
+      child: Builder(builder: (context) {
+        seen = MediaQuery.of(context);
+        return const SizedBox();
+      }),
+    ));
+    expect(seen.padding, EdgeInsets.zero);
+    expect(seen.viewPadding, EdgeInsets.zero);
+    expect(seen.size, const Size(960, 540));
+  });
+
   testWidgets('a TV box canvas (960x540) is left as is', (tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 2;

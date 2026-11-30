@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../utils/image_urls.dart';
 import 'hd_network_image.dart';
 import 'hold_to_activate.dart';
+import '../utils/refined_finish.dart';
 
 /// Shared pieces of the series and movie detail pages
 /// (`SeriesDetailScreen`, `MovieDetailScreen`): the pill buttons, metadata
@@ -47,12 +48,12 @@ BoxDecoration detailFocusDecoration(
               : Colors.white24,
       width: focused ? 2.5 : 1.2,
     ),
-    boxShadow: focused
+    boxShadow: GlassBlur.shadows(focused
         ? [
             BoxShadow(
                 color: scheme.primary.withValues(alpha: 0.35), blurRadius: 10),
           ]
-        : const [],
+        : const []),
   );
 }
 

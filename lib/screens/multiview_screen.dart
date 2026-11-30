@@ -3054,12 +3054,13 @@ class _MultiviewCellTileState extends State<MultiviewCellTile> {
                           child: Row(
                             children: [
                               if (widget.active) ...[
-                                const Icon(Icons.volume_up,
+                                Icon(Icons.volume_up,
                                     color: Colors.amber,
                                     size: 15,
-                                    shadows: [
-                                      Shadow(color: Colors.black, blurRadius: 4)
-                                    ]),
+                                    shadows: GlassBlur.shadows([
+                                      const Shadow(
+                                          color: Colors.black, blurRadius: 4)
+                                    ])),
                                 const SizedBox(width: 4),
                               ],
                               Expanded(
@@ -3067,14 +3068,14 @@ class _MultiviewCellTileState extends State<MultiviewCellTile> {
                                   widget.channel!.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: Colors.white,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      shadows: [
-                                        Shadow(
+                                      shadows: GlassBlur.shadows([
+                                        const Shadow(
                                             color: Colors.black, blurRadius: 4)
-                                      ]),
+                                      ])),
                                 ),
                               ),
                             ],

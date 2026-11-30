@@ -317,6 +317,10 @@ development costs, you can [donate on Liberapay](https://liberapay.com/NoXQc/don
 - Skip intro / credits timings come from [IntroDB](https://introdb.app); VesperTV is not
   affiliated with or endorsed by IntroDB.
 - The macOS build was contributed by [gmtherien](https://github.com/gmtherien).
+- Apple TV (tvOS) only: the full-screen player draws its picture the way
+  [NuvioTVOS](https://github.com/bobsupra/NuvioTVOS) does (GPL-3.0; mpv drawing through MoltenVK
+  into its own Metal layer), with mpv built from [MPVKit](https://github.com/mpvkit/MPVKit).
+  VesperTV is not affiliated with or endorsed by either.
 
 ## License and trademarks
 

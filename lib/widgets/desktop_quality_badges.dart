@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import '../utils/video_quality.dart';
 import 'data_pool_card.dart';
 import 'gold_tag.dart';
+import '../utils/refined_finish.dart';
 
 /// The Windows player bar's badges, like Android's quality / FPS / audio
 /// channel pills: HD / FHD / 4K from the decoded picture
@@ -125,12 +126,12 @@ class _Pill extends StatelessWidget {
         color: Colors.black.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: glow, width: 1),
-        boxShadow: [
+        boxShadow: GlassBlur.shadows([
           BoxShadow(
               color: glow.withValues(alpha: 0.6),
               blurRadius: 10,
               spreadRadius: 0.5),
-        ],
+        ]),
       ),
       child: Text(text,
           style: TextStyle(

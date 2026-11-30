@@ -47,6 +47,7 @@ import 'desktop_player_screen.dart';
 import 'player_screen.dart';
 import '../utils/desktop_platform.dart';
 import '../models/stream_drm.dart';
+import '../utils/refined_finish.dart';
 
 /// What the primary button plays: the episode to resume (saved position,
 /// not finished), else the one after the last finished, else the first.
@@ -1193,7 +1194,8 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
             fontSize: (narrow ? 26 : 32) * s,
             fontWeight: FontWeight.w800,
             height: 1.1,
-            shadows: const [Shadow(color: Colors.black87, blurRadius: 12)],
+            shadows: GlassBlur.shadows(
+                const [Shadow(color: Colors.black87, blurRadius: 12)]),
           ),
         ),
         SizedBox(height: 8 * s),
@@ -1234,7 +1236,8 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
               color: Colors.white.withValues(alpha: 0.82),
               fontSize: 13.5 * s,
               height: 1.4,
-              shadows: const [Shadow(color: Colors.black, blurRadius: 8)],
+              shadows: GlassBlur.shadows(
+                  const [Shadow(color: Colors.black, blurRadius: 8)]),
             ),
           ),
         ],
@@ -1868,7 +1871,8 @@ class _EpisodeNumberMark extends StatelessWidget {
           fontSize: 30 * scale,
           fontWeight: FontWeight.w900,
           letterSpacing: 1,
-          shadows: const [Shadow(color: Colors.black, blurRadius: 10)],
+          shadows: GlassBlur.shadows(
+              const [Shadow(color: Colors.black, blurRadius: 10)]),
         ),
       );
 }
@@ -1988,7 +1992,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                               : Colors.white12,
                       width: _focused ? 3 : 1,
                     ),
-                    boxShadow: _focused
+                    boxShadow: GlassBlur.shadows(_focused
                         ? [
                             BoxShadow(
                               color: Color.lerp(
@@ -1998,7 +2002,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                               spreadRadius: 1,
                             ),
                           ]
-                        : const [],
+                        : const []),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Stack(

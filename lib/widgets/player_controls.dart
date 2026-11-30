@@ -2066,13 +2066,13 @@ class _InfoPill extends StatelessWidget {
         color: Colors.black.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: glowColor, width: 1),
-        boxShadow: [
+        boxShadow: GlassBlur.shadows([
           BoxShadow(
             color: glowColor.withValues(alpha: 0.6),
             blurRadius: 10,
             spreadRadius: 0.5,
           ),
-        ],
+        ]),
       ),
       child: Text(
         text,
@@ -3329,11 +3329,11 @@ class PlayerOptionsPill extends StatelessWidget {
                       color: const Color(0xE6000000),
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(color: Colors.white24),
-                      boxShadow: [
+                      boxShadow: GlassBlur.shadows([
                         BoxShadow(
                             color: playerMenuColor(Colors.black54, t),
                             blurRadius: 8),
-                      ],
+                      ]),
                     ),
                     child: _OptionTiles(
                       child: SingleChildScrollView(
@@ -3540,13 +3540,13 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
                 color: _focused ? accent : Colors.white.withValues(alpha: 0.06),
                 border: Border.all(
                     color: _focused ? accent : Colors.white38, width: 1),
-                boxShadow: _focused
+                boxShadow: GlassBlur.shadows(_focused
                     ? [
                         BoxShadow(
                             color: accent.withValues(alpha: 0.45),
                             blurRadius: 8)
                       ]
-                    : null,
+                    : null),
               ),
               child: Icon(widget.icon,
                   color: _focused ? Colors.black : Colors.white, size: 18),
@@ -4247,13 +4247,13 @@ Decoration _ringDecoration(BuildContext context, bool focused) {
               )
             : null,
         border: focused ? Border.all(color: scheme.primary, width: 2) : null,
-        boxShadow: focused
+        boxShadow: GlassBlur.shadows(focused
             ? [
                 BoxShadow(
                     color: scheme.primary.withValues(alpha: 0.45),
                     blurRadius: 12)
               ]
-            : const [],
+            : const []),
       ),
       focused: focused);
 }

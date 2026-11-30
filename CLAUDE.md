@@ -442,7 +442,14 @@ Widevine / PlayReady / ClearKey license servers) arrives as the reserved header 
   handler handled it (Add Playlist's `_handleFieldEscapeKey`), and that handler must win.
   `test/tv_text_field_gate_test.dart`. Those overrides are enabled only while the field itself has focus
   (`_FieldArrowAction`): they also cover buttons inside the field (clear X, password eye), where an always-enabled
-  one swallowed the arrow (Settings search, 2026-11-27).
+  one swallowed the arrow (Settings search, 2026-11-27). **Apple TV (2026-11-22):** the system keyboard is a full-screen
+  page that has the remote to itself, and Menu closes it without telling the app (no inset, no Back,
+  the input connection stays open), so the gate stayed "typing" and Down moved the cursor: Search
+  results were unreachable (Mycue66, TestFlight 954). On Apple TV only (`_fullScreenKeyboard`): an
+  arrow reaching a typing field ends typing in the HardwareKeyboard handler; `isEditing` is always
+  false (screens' own field handlers registered before the gate's, like Add Playlist's, take the first
+  Down); Menu pops the page at once; the app going to the background keeps typing (Siri dictation,
+  unconfirmed: `TextGate:` Send-log lines). Never on Android: Gboard forwards cursor arrows while up.
 - **Sports Trak, Settings and Search keep a background live channel playing** (owner reverted the
   1.0.24 parking on all three, 2026-10-20). Movies/TV Shows/Media Hub still park it
   (`_parkLiveChannel`). The parking was added because the video stayed on screen over those pages
@@ -594,6 +601,42 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   Multiview bar Left / Right; grid screens' subtitles keep media_kit's fit; the pill's More menu anchored with
   `rollDownAnchorOf`. Tests: home_pill_remount_test (failed before), home_top_pill_test (+1), home_whats_new_test (+1).
   Analyze 16, 2925 tests. Not box-tested on Android.
+- **Claude, 2026-11-30 - Apple TV up to par with main, build 1092 (`claude/appletv-catchup`, worktree
+  `VesperTV-claude-atvcatchup`; NOT merged into main):** owner: "Can you put tvOS up to par and double check
+  everything for new bugs. I will test TvOS when done". main (1.0.74 + 1091) merged in (aeeed950), four review passes,
+  fixes in 7828f2eb + d6365076; details: dev-notes/apple-tv.md "Up to par with main (build 1092)". **Fixes that
+  matter on Android / computers too, only on this branch so far:** Home crash after a profile switch with the top pill
+  (`HomeScreen.rootPill`), Home's pill missing at start with Open on = Home, Home + What's New + top pill overflowing a
+  540-high TV, Play / Pause on Home's slideshow / pill playing the card under them, Up from Home's first row after the
+  mini player stopped, Media Hub keys under 520 px high, computers' Multiview bar Left / Right. Analyze 16, all tests
+  pass; tvOS CI build 1.0.75+1092. Next build > 1092.
+- **Claude, 2026-11-28 - Pause & rewind live TV + the live timeline on mpv (`claude/atv-timeshift`, worktree
+  `VesperTV-claude-atv-timeshift`):** Android's Live pause & rewind on computers / iPhone / Apple TV through mpv's demuxer
+  cache on disk (`services/desktop_timeshift.dart`: `cache=yes`, `demuxer-seekable-cache=yes`, `cache-on-disk=yes` +
+  `demuxer-cache-dir` in the temp folder, `demuxer-donate-buffer=no`, `demuxer-max-back-bytes` = minutes x 2 MiB of index),
+  full-screen live only; skips / LIVE / "−1:23" tag / Play after a pause like Android; past what's kept = catch-up; copy
+  file limits (append-only file: reopen at live past it). Apple TV bar's live timeline is a remote target
+  (`widgets/desktop_live_timeline.dart`: Left / Right, OK, Back cancels) into the copy and catch-up. Settings row on
+  media_kit too. Measured on Windows libmpv 0.36 (harness + a real Player); not on an Apple TV yet. Details + Send-log
+  lines: dev-notes/live-pause.md "Computers / iPhone / Apple TV".
+- **Claude, 2026-11-28 - Apple TV catch-up round + sideload .ipa (`claude/appletv-catchup`, worktree
+  `VesperTV-claude-atvcatchup`, from main d32d2d4, uncommitted):** owner borrows an Apple TV 4K 1st gen (A1842, tvOS 26)
+  and asked for a sideload path + "any Linux Windows or Android bug and features that is missing on the TvOS". (1)
+  `tvos-build.yml` uploads the release build as an unsigned `.ipa` on every run (artifact `VesperTV-tvOS-ipa`,
+  `tools/tvos/package_ipa.sh`) for atvloadly on Windows (dev-notes/apple-tv.md "Sideloading"). (2) GitHub #20 (968: every
+  movie closed the app; the tester's Match frame rate off = fixed): **Match frame rate off by default**, tvOS mode-switch
+  start / end logged + an `AppLog.step`, `VesperCrashNote` (uncaught NSException -> `NativeCrash:` next session); cause
+  still unknown. (3) Merged in: text-field fix 10e5528, Receive keypad layout. (4) From two audits: back from the Home
+  screen reopens live (`AppleTvComeback`: media_kit paused it forever), Tuliprox release in the preview / on close / before
+  Multiview, Multiview from the tabs resumes in the guide, Dispatcharr source-pick reconnect on media_kit, User-Agent names
+  the device, Sports Trak remote hints, Vesper `sources` / settings gates. (5) Second pass (owner: "Why not adding them
+  now"; four parallel branches `claude/atv-*` merged in): mpv live pause & rewind (`DesktopTimeshift`, disk copy), live
+  timeline scrub, Settings > Remote arrows + holds in `DesktopPlayerScreen`, backup-server failover + frozen-picture
+  watchdog in `DesktopLiveRecovery` (`live_backup_servers.dart`, `mpv_freeze_guard.dart`), Recall after a relaunch, Sports
+  Trak Play in Multiview + the Multiview tip on media_kit, Live buffer tile, Read replies aloud (`VesperSpeech`), Tuliprox
+  server Recordings row, instant startup resume (Apple TV only). Generous Send-log lines everywhere (owner). Test build
+  **1050** (pushed branch, tvos-build run 46148429304); list + log prefixes: dev-notes/apple-tv.md "Second pass".
+  Next build > 1050.
 - **Claude, 2026-11-30 - top pill: Down stuck after a tab change (`claude/pill-whatsnew-down`, worktree
   `VesperTV-claude-pillwhatsnew`, from main 1ce7495e):** Evilmaggot (Discord, Fire Stick + 4K Max, 1.0.74): Main tabs = top
   pill + Tabs > What's New on, going between Live TV / Movies / TV Shows "eventually gets stuck", Down no longer enters the
@@ -1260,7 +1303,8 @@ the track-rank fix is in 1006. Still needs dajokahn's onn (test build).
   opens a later 6 h window like catch-up's, up to 7 days (`_anchorFor`, `_shiftTo`, `_shiftPastEdge`); Back = now; a
   programme crossing a window edge is one press. Every OS (one shared guide). (3) Details card line heights (Compact cut
   2 px). `test/guide_whole_rows_test.dart`. Apple TV: touch surface setting (dev-notes/apple-tv.md, TestFlight 954), hold
-  OK repeats (`held_ok_repeat.dart`, 952), 4K HDR `hwdec-image-format nv12` on iOS / tvOS (929). Next build > 954.
+  OK repeats (`held_ok_repeat.dart`, 952), 4K HDR `hwdec-image-format nv12` on iOS / tvOS (929). **Unbeaten82 confirmed on
+  TestFlight 954 (2026-11-22): no more solid blue on UHD channels, and the guide's bottom row shows whole.** Next build > 954.
 - **Claude, 2026-11-21 - Silo media server (`claude/silo-server`, worktree `VesperTV-claude-silo`):** Discord (BallerMC)
   + owner: Silo (siloserver.org) in the servers connector, every OS incl. iOS, standalone (owner: "not just through
   jellyfin"). Settings > Media Hub sources > **Connect Silo** (its own row; also inside Connect a media server): the

@@ -106,6 +106,7 @@ import '../services/vesper_ai/watch_list.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/app_store.dart';
 import '../widgets/tv_canvas.dart';
+import '../widgets/plane_video.dart';
 
 /// Directional D-pad focus movement between widgets (arrow keys via the
 /// default `FocusTraversalPolicy`) does *not* automatically scroll a newly
@@ -3348,6 +3349,20 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     WatchList.instance.changes.addListener(_watchListChanged);
     // A Home opened without its pill (Startup > Open on = Home) asks here.
     HomeScreen.rootPill.value = _homePill;
+    // Apple TV (no recording, no downloads): the Tuliprox server's
+    // Recordings show once a server says its DVR is on. The tabs column's
+    // row asked the servers itself; with the top pill that row isn't built,
+    // so the screen asks (once a run) and the pill follows the answer.
+    if (RecordingService.serverRecordingsOnly) {
+      Tuliprox.instance.serverDvr.addListener(_serverDvrChanged);
+      final manager = context.read<PlaylistManager>();
+      unawaited(() async {
+        await manager.ensureLiveChannelsLoaded();
+        if (!mounted) return;
+        await Tuliprox.instance
+            .checkServerDvrOnce(manager.visibleChannels(category: 'tv'));
+      }());
+    }
     final handOver = _remountHandOver;
     _remountHandOver = null;
     _returnToTv = widget.startupBrowseCovered ||
@@ -3477,6 +3492,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (HomeScreen.rootPill.value == _homePill) {
       HomeScreen.rootPill.value = null;
     }
+    Tuliprox.instance.serverDvr.removeListener(_serverDvrChanged);
     _returnBackGuard?.cancel();
     _remountHandOver = null;
     appRouteObserver.unsubscribe(this);
@@ -3537,9 +3553,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (isAppleTv) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reportAppleTvRoot());
     }
+    // Back from full screen: Android's PlaybackService flag, or the
+    // media_kit player handing its channel to the guide's preview.
+    final fromFullScreen = context.read<PlaybackService>().isFullscreenActive ||
+        (usesMediaKitTarget && DesktopMiniPlayer.instance.takeJustMinimized());
     debugPrint('GuideFocus: back on the TV home (tab $_tab, depth '
-        '$_focusDepth, full screen '
-        '${context.read<PlaybackService>().isFullscreenActive}, '
+        '$_focusDepth, full screen $fromFullScreen, '
         'returnToTv $_returnToTv)');
     if (_instantColumns) {
       // The first frame on screen still jumps (it may be the one that
@@ -3619,7 +3638,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       // reset applied: closing Search after deliberately browsing a
       // group should land back on that same group, not jump away to
       // whatever's live.
-      if (context.read<PlaybackService>().isFullscreenActive) {
+      if (fromFullScreen) {
         // Reported directly: picking a channel from the pinned
         // "Favourites" entry (_favoritesGroupSentinel — a real channel's
         // *own* group is never this value, it's synthetic), going
@@ -3634,7 +3653,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         // always loses the selection outright. Keep it selected here
         // specifically when it's still true to what's actually playing.
         // liveChannel: a catch-up programme counts as its live channel.
-        final playing = context.read<PlaybackService>().liveChannel;
+        // media_kit: the guide preview's channel.
+        final playing = _playingLive(context.read<PlaybackService>());
         final stayOnFavorites = _selectedGroup == _favoritesGroupSentinel &&
             playing != null &&
             context
@@ -3859,11 +3879,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   bool _gridFocusHasPrimary() =>
       _timelineGuideKey.currentState?.hasRowFocus ?? false;
 
+  /// The live channel playing. Apple TV / iPhone / iPad / computers: the
+  /// mini player's, where the full-screen player hands it on Back
+  /// (PlaybackService plays nothing there). Apple TV build 1050 (owner):
+  /// Back from full screen always landed on the tabs column with every
+  /// column open, because only PlaybackService was asked.
+  Channel? _playingLive(PlaybackService playback) =>
+      playback.liveChannel ??
+      (usesMediaKitTarget ? DesktopMiniPlayer.instance.channel.value : null);
+
   void _focusPlayingInGuide([int tries = 3]) {
     if (!mounted) return;
     final playback = context.read<PlaybackService>();
-    final channel = playback.liveChannel;
+    final channel = _playingLive(playback);
     if (channel == null) {
+      debugPrint('GuideFocus: restore: nothing playing, tabs column');
       _col0Scope.requestFocus();
       return;
     }
@@ -3914,7 +3944,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   Future<void> _restoreLiveFocus() async {
     final playback = context.read<PlaybackService>();
-    final channel = playback.liveChannel;
+    final channel = _playingLive(playback);
     // Every early return below used to just do nothing — fine in theory
     // (there's nothing *specific* to scroll/focus), but it left Flutter's
     // own implicit pop-focus-restoration to fend for itself with no
@@ -4373,6 +4403,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final hideVideo =
         !usesMediaKit && context.read<AppPreferences>().hideVideoOnSports;
     if (hideVideo) setState(() => _videoHiddenForSports = true);
+    // Apple TV: the guide's channel is drawn tiny while a page covers it
+    // (AppleTvRenderSize.coverObserver, every full page).
     await Navigator.of(context).push(route);
     if (mounted && hideVideo) setState(() => _videoHiddenForSports = false);
   }
@@ -4399,6 +4431,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   void _leavePillDown() => _moveColumnFocus(_pillReturnDepth.clamp(1, 2), 2);
+
+  /// A Tuliprox server's DVR turned on / off: the pill's Recordings slot
+  /// (Apple TV) comes or goes. The tabs column's row listens by itself.
+  void _serverDvrChanged() {
+    debugPrint('TuliproxRec: pill Recordings '
+        '${Tuliprox.instance.serverDvr.value ? 'shown' : 'hidden'}');
+    if (mounted && _topPill) setState(() {});
+  }
 
   /// Up in a column or the channel list: the row above when there is one,
   /// else the pill.
@@ -4492,6 +4532,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               RecordingService.supported ? tr('Recordings') : tr('Downloads'),
           onTap: (_) => go(() => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const RecordingsScreen()))),
+        )
+      // Apple TV (no recording, no downloads): the Tuliprox server's
+      // recordings, once a server says its DVR is on (_ServerRecordingsRow
+      // in the tabs column).
+      else if (RecordingService.serverRecordingsOnly &&
+          !prefs.hideRecordings &&
+          Tuliprox.instance.serverDvr.value)
+        TvPillItem(
+          id: 'recordings',
+          icon: Icons.fiber_smart_record_outlined,
+          label: tr('Recordings'),
+          onTap: (_) => go(() => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RecordingsScreen()))),
         ),
       TvPillItem(
           id: 'more',
@@ -4551,7 +4604,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   Future<void> _openPillMore(BuildContext slot, {BuildContext? home}) async {
     // In the menu's own space: Apple TV draws the app at 2x (TvCanvas), and
-    // the screen position put the menu at twice the slot's place.
+    // the screen position put the menu at twice the slot's place, off to the
+    // right under the pill.
     final anchor = rollDownAnchorOf(slot);
     final pick = await showRollDownMenu<String>(slot,
         anchor: anchor,
@@ -4970,7 +5024,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         _movingGroupKey == null &&
         !(context.read<AppPreferences>().sportsMode &&
             Navigator.of(context).canPop()) &&
-        !ProfileGate.wouldReturnToSelector);
+        !ProfileGate.wouldReturnToSelector &&
+        // Ask before exiting: Menu comes to the app as Back, which arms a
+        // second Menu with a hint (AppExit.back).
+        !AppExit.askFirst());
   }
 
   Widget _build(BuildContext context) {
@@ -5772,9 +5829,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 shape: BoxShape.circle,
                 color: Colors.white.withValues(alpha: 0.12),
                 border: Border.all(color: Colors.white24),
-                boxShadow: const [
+                boxShadow: GlassBlur.shadows(const [
                   BoxShadow(color: Colors.black45, blurRadius: 10),
-                ],
+                ]),
               ),
               child: const Icon(Icons.menu, color: Colors.white, size: 22),
             ),
@@ -5966,9 +6023,29 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Multiview from the tabs column or the phone's gear menu.
   void _openMultiview() {
     if (usesMediaKit) {
-      DesktopMiniPlayer.instance.clear();
-      Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const DesktopMultiviewScreen()));
+      // Back from Multiview the guide plays the screen that had the sound
+      // (DesktopMultiviewScreen._leave pops it), else the channel from
+      // before, like Android below (Apple TV / computers played nothing).
+      final mini = DesktopMiniPlayer.instance;
+      final before = mini.channel.value;
+      mini.clear();
+      unawaited(Navigator.of(context)
+          .push<Object?>(
+              MaterialPageRoute(builder: (_) => const DesktopMultiviewScreen()))
+          .then((back) {
+        if (!mounted) return;
+        final channel = back is Channel && back.isLive
+            ? back
+            : (before != null && before.isLive ? before : null);
+        debugPrint(
+            'MultiviewBack: heard ${back is Channel ? back.name : 'none'}'
+            ', before ${before?.name ?? 'none'} -> '
+            '${channel?.name ?? 'nothing'} (tab $_tab)');
+        if (channel == null) return;
+        _parkedDesktopChannel = channel;
+        // Elsewhere it waits for the TV tab ([_onTabChanged]).
+        if (_tab == 'TV') _resumeParkedDesktop();
+      }));
       return;
     }
     // PlaybackService's own background-kept-alive live channel
@@ -6090,7 +6167,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               collapsed: collapsed,
               onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const RecordingsScreen())),
-            ),
+            )
+          // Apple TV (no recording, no downloads): the Tuliprox server's.
+          else if (RecordingService.serverRecordingsOnly &&
+              !context.watch<AppPreferences>().hideRecordings)
+            _ServerRecordingsRow(collapsed: collapsed),
         ],
         Divider(height: 16, color: _columnLineColor ?? Colors.white24),
         // Vesper AI, under the tabs (Settings > Vesper AI > Vesper shortcut, on by default).
@@ -7054,11 +7135,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 fit: StackFit.expand,
                 children: [
                   if (controller != null)
-                    Video(
-                        controller: controller,
-                        controls: NoVideoControls,
-                        pauseUponEnteringBackgroundMode:
-                            mediaKitPausesInBackground)
+                    PlaneVideo(
+                        player: controller.player,
+                        why: 'the guide',
+                        child: Video(
+                            controller: controller,
+                            controls: NoVideoControls,
+                            pauseUponEnteringBackgroundMode:
+                                mediaKitPausesInBackground))
                   else
                     const ColoredBox(color: Colors.black),
                   if (controller != null)
@@ -8281,13 +8365,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   Widget _buildMoviesBrowse(PlaylistManager playlist) {
     if (_showFavorites) unawaited(playlist.ensureFavoriteCatalogLoaded());
-    // Temporary diagnostic — see PlaylistManager.ensureCategoryLoaded's
-    // matching comment. Pins down whether a ~10s gap seen between
-    // category-load batches is because this build method itself is only
-    // being re-entered every ~10s (a rebuild-triggering problem upstream
-    // of ensureCategoriesLoaded), or because it's called constantly but
-    // something inside the loading path is silently stalling.
-    debugPrint('BuildMovies at ${DateTime.now().toIso8601String()}');
     // !isHidden matters here, not just in the groups quick-jump column —
     // without it, a category filtered out via the content filter or Group
     // Management still showed up in the actual catalog, just missing from
@@ -9014,13 +9091,13 @@ class _SelectableRowState extends State<_SelectableRow> {
                       stops: const [0.0, 0.5, 1.0],
                     )
                   : null,
-              boxShadow: _focused
+              boxShadow: GlassBlur.shadows(_focused
                   ? [
                       BoxShadow(
                           color: scheme.primary.withValues(alpha: 0.35),
                           blurRadius: 10)
                     ]
-                  : const [],
+                  : const []),
             ),
             focused: _focused),
         // The stable wrapper adds focus blur only for the opt-in glass finish.
@@ -9120,11 +9197,11 @@ class _SelectableRowState extends State<_SelectableRow> {
                                               // behind it is. Harmless on the solid
                                               // backgrounds this row is also used
                                               // on (tabs, groups).
-                                              shadows: const [
+                                              shadows: GlassBlur.shadows(const [
                                                 Shadow(
                                                     color: Colors.black,
                                                     blurRadius: 4)
-                                              ],
+                                              ]),
                                             ),
                                           ),
                                         ),
@@ -9153,6 +9230,64 @@ class _SelectableRowState extends State<_SelectableRow> {
       ),
     );
   }
+}
+
+/// Apple TV (and other devices that neither record nor download,
+/// [RecordingService.serverRecordingsOnly]): Recordings for what a Tuliprox
+/// server records ("Record on the server"), shown once a playlist's server
+/// says its DVR is on for this account ([Tuliprox.serverDvr]). The servers
+/// are asked once a run when the live lists are in, so the row doesn't wait
+/// for a channel to play.
+class _ServerRecordingsRow extends StatefulWidget {
+  const _ServerRecordingsRow({required this.collapsed});
+
+  final bool collapsed;
+
+  @override
+  State<_ServerRecordingsRow> createState() => _ServerRecordingsRowState();
+}
+
+class _ServerRecordingsRowState extends State<_ServerRecordingsRow> {
+  final _dvr = Tuliprox.instance.serverDvr;
+
+  @override
+  void initState() {
+    super.initState();
+    _dvr.addListener(_logChange);
+    debugPrint('TuliproxRec: Recordings row '
+        '${_dvr.value ? 'shown (a server DVR is on)' : 'hidden until a Tuliprox server says its DVR is on'}');
+    final manager = context.read<PlaylistManager>();
+    unawaited(() async {
+      await manager.ensureLiveChannelsLoaded();
+      if (!mounted) return;
+      await Tuliprox.instance
+          .checkServerDvrOnce(manager.visibleChannels(category: 'tv'));
+    }());
+  }
+
+  void _logChange() => debugPrint('TuliproxRec: Recordings row '
+      '${_dvr.value ? 'shown (a server DVR is on)' : 'hidden (no server DVR on for this account)'}');
+
+  @override
+  void dispose() {
+    _dvr.removeListener(_logChange);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: _dvr,
+        builder: (context, dvr, _) => !dvr
+            ? const SizedBox.shrink()
+            : _SelectableRow(
+                icon: Icons.fiber_smart_record_outlined,
+                label: tr('Recordings'),
+                selected: false,
+                collapsed: widget.collapsed,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const RecordingsScreen())),
+              ),
+      );
 }
 
 /// A group row's colour layer: its fade ([decoration]) and, for a live
@@ -9439,9 +9574,11 @@ class _GroupRowState extends State<_GroupRow> {
     // Focused or merely selected, both are border-only now (see `side:`
     // below) rather than a filled block — see `_SelectableRow`'s doc
     // comment for the full story.
+    // Apple TV: half the white wash (no blur behind it there: rows read as
+    // grey slabs; owner's photo, 2026-11-30).
     final backgroundColor = (_focused || widget.selected)
         ? Colors.transparent
-        : Colors.white.withValues(alpha: 0.04);
+        : Colors.white.withValues(alpha: GlassBlur.cheapShadows ? 0.02 : 0.04);
     // The group's own colour as a fine fade behind the row (owner,
     // 2026-11-25: a gradient instead of an outline and coloured name),
     // whenever the remote isn't on it: on it, the usual highlight.
@@ -9514,13 +9651,13 @@ class _GroupRowState extends State<_GroupRow> {
                             stops: const [0.0, 0.5, 1.0],
                           )
                         : null,
-                    boxShadow: _focused
+                    boxShadow: GlassBlur.shadows(_focused
                         ? [
                             BoxShadow(
                                 color: scheme.primary.withValues(alpha: 0.35),
                                 blurRadius: 10)
                           ]
-                        : const [],
+                        : const []),
                   ),
                   focused: _focused),
               // The stable wrapper adds focus blur only for the opt-in glass finish.
@@ -9573,13 +9710,14 @@ class _GroupRowState extends State<_GroupRow> {
                                           ? FontWeight.bold
                                           : FontWeight.normal,
                                       // Readable over a live style.
-                                      shadows: widget.liveStyleId == null
-                                          ? null
-                                          : const [
-                                              Shadow(
-                                                  color: Colors.black,
-                                                  blurRadius: 4)
-                                            ],
+                                      shadows: GlassBlur.shadows(
+                                          widget.liveStyleId == null
+                                              ? null
+                                              : const [
+                                                  Shadow(
+                                                      color: Colors.black,
+                                                      blurRadius: 4)
+                                                ]),
                                     ),
                                   ),
                                 ),
@@ -10568,9 +10706,8 @@ class _WhatsNewCarouselState<T> extends State<_WhatsNewCarousel<T>>
                   fontSize: 34 * s,
                   fontWeight: FontWeight.w800,
                   height: 1.1,
-                  shadows: const [
-                    Shadow(color: Colors.black87, blurRadius: 12)
-                  ],
+                  shadows: GlassBlur.shadows(
+                      const [Shadow(color: Colors.black87, blurRadius: 12)]),
                 ),
               ),
               if (rating != null || year != null) ...[
@@ -10601,7 +10738,8 @@ class _WhatsNewCarouselState<T> extends State<_WhatsNewCarousel<T>>
                     color: Colors.white.withValues(alpha: 0.82),
                     fontSize: 13.5 * s,
                     height: 1.4,
-                    shadows: const [Shadow(color: Colors.black, blurRadius: 8)],
+                    shadows: GlassBlur.shadows(
+                        const [Shadow(color: Colors.black, blurRadius: 8)]),
                   ),
                 ),
               ],
@@ -13183,7 +13321,7 @@ class _GuideRowDetailsState extends State<_GuideRowDetails> {
         color: Colors.white70,
         fontSize: small ? 11 : 12,
         height: 1.25,
-        shadows: shadows);
+        shadows: GlassBlur.shadows(shadows));
     final descStyle = lineStyle.copyWith(height: 1.3);
     return AnimatedOpacity(
       opacity: _shown ? 1 : 0,
@@ -13208,7 +13346,7 @@ class _GuideRowDetailsState extends State<_GuideRowDetails> {
                   fontSize: small ? 13 : 15,
                   height: 1.25,
                   fontWeight: FontWeight.w600,
-                  shadows: shadows),
+                  shadows: GlassBlur.shadows(shadows)),
             ),
             SizedBox(height: small ? 1 : 2),
             Row(
@@ -14156,9 +14294,9 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                             ? FontStyle.italic
                             : FontStyle.normal,
                         // Readable over the video in full-video mode.
-                        shadows: widget.translucent
+                        shadows: GlassBlur.shadows(widget.translucent
                             ? const [Shadow(color: Colors.black, blurRadius: 4)]
-                            : null),
+                            : null)),
                   );
                   // The marks only where they fit beside some title (a
                   // few-minute block at the window's edge is narrow).
@@ -14223,13 +14361,13 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                               width: _focused ? 2 : (widget.isNow ? 1.5 : 1),
                             ),
                             borderRadius: BorderRadius.circular(6),
-                            boxShadow: _focused
+                            boxShadow: GlassBlur.shadows(_focused
                                 ? [
                                     BoxShadow(
                                         color: accent.withValues(alpha: 0.5),
                                         blurRadius: 10)
                                   ]
-                                : const [],
+                                : const []),
                           ),
                           focused: _focused,
                           focusOnly: true),

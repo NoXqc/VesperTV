@@ -10,6 +10,7 @@ import '../l10n/l10n.dart';
 import '../services/stream_meter.dart';
 import '../services/subtitle_tracks.dart';
 import '../utils/data_overlay_options.dart';
+import '../utils/refined_finish.dart';
 import 'data_pool_card.dart';
 
 /// Settings > Advanced > Data pool overlay: the lines the viewer ticked
@@ -176,7 +177,7 @@ class DataPoolOverlayPanel extends StatelessWidget {
           height: 1.3,
           fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
           fontFeatures: const [FontFeature.tabularFigures()],
-          shadows: shadows,
+          shadows: GlassBlur.shadows(shadows),
         );
     final accent = Theme.of(context).colorScheme.primary;
     return RepaintBoundary(

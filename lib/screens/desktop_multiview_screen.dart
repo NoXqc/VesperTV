@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../utils/desktop_platform.dart';
 import '../models/channel.dart';
 import '../services/app_preferences.dart';
+import '../services/apple_tv_comeback.dart';
 import '../services/epg_service.dart';
 import '../services/multiview_presets.dart';
 import '../services/multiview_sports.dart';
@@ -36,6 +37,7 @@ import '../widgets/roll_down_menu.dart';
 import '../widgets/top_notice_overlay.dart';
 import '../widgets/live_source_drawer.dart';
 import '../widgets/sports_mode_live_panel.dart';
+import '../utils/refined_finish.dart';
 import 'multiview_screen.dart'
     show
         swapRotation,
@@ -71,13 +73,19 @@ import 'multiview_screen.dart'
 /// the sound opens Change channel / Reload / Remove (the hover buttons on
 /// each screen are for a mouse only).
 class DesktopMultiviewScreen extends StatefulWidget {
-  const DesktopMultiviewScreen({super.key, this.initialChannel});
+  const DesktopMultiviewScreen(
+      {super.key, this.initialChannel, this.initialChannels = const []});
 
   /// Plays on the first screen when Multiview opens: the player bar's
   /// Multiview button brings the channel it was playing. Back returns the
   /// channel with the sound ([Navigator.pop] result) so the player can go
   /// on with it.
   final Channel? initialChannel;
+
+  /// Sports Trak's "Play in Multiview": one screen per checked live game
+  /// (up to 4, after [initialChannel] if both are given), in order, the
+  /// first with the sound ([desktopMultiviewOpening] picks the layout).
+  final List<Channel> initialChannels;
 
   @override
   State<DesktopMultiviewScreen> createState() => _DesktopMultiviewScreenState();
@@ -107,14 +115,64 @@ class _MultiviewCell {
 /// Swap mode rotates the playing screens through the big one (Android's,
 /// owner 2026-10-29). Remembered with the Android keys
 /// (`getMultiviewMain` / `getMultiviewQuad`).
-enum _MultiviewLayout { dual, quad, main, pip }
+enum DesktopMultiviewLayout { dual, quad, main, pip }
+
+/// How Multiview opens with [channels] channels handed to it (Sports Trak's
+/// Play in Multiview, the player bar's Multiview button): equal screens,
+/// one per channel, like Android's `MultiviewScreen.initialChannels`.
+/// [slots] = the screens on show.
+///
+/// A remote (Apple TV, Android's model): 1-4 channels = that many equal
+/// screens (2 side by side, 3-4 in the 2 x 2 grid); none = one screen, or
+/// 1 + 3 / picture-in-picture when it was chosen last ([remembered]).
+///
+/// A mouse: 2 channels = the 2-screen layout, 3-4 = the 4-screen grid;
+/// none or one keeps the layout chosen last. Never remembered itself.
+({DesktopMultiviewLayout layout, int slots}) desktopMultiviewOpening(
+    int channels,
+    {required bool remote,
+    required DesktopMultiviewLayout remembered}) {
+  final n = channels.clamp(0, 4);
+  if (remote) {
+    return n == 0 &&
+            (remembered == DesktopMultiviewLayout.main ||
+                remembered == DesktopMultiviewLayout.pip)
+        ? (layout: remembered, slots: 4)
+        : (layout: DesktopMultiviewLayout.quad, slots: math.max(1, n));
+  }
+  final layout = n >= 3
+      ? DesktopMultiviewLayout.quad
+      : n == 2
+          ? DesktopMultiviewLayout.dual
+          : remembered;
+  return (layout: layout, slots: layout == DesktopMultiviewLayout.dual ? 2 : 4);
+}
+
+/// Why [desktopMultiviewOpening] chose its layout, for the Send log.
+String _openingWhy(int channels,
+    {required bool remote, required DesktopMultiviewLayout remembered}) {
+  final n = channels.clamp(0, 4);
+  if (remote) {
+    if (n > 0) return 'one equal screen per channel (Android\'s)';
+    return switch (remembered) {
+      DesktopMultiviewLayout.main =>
+        'no channel handed over, 1 + 3 chosen last',
+      DesktopMultiviewLayout.pip =>
+        'no channel handed over, picture in picture chosen last',
+      _ => 'no channel handed over: one screen',
+    };
+  }
+  if (n >= 3) return '3-4 channels = the 4-screen grid';
+  if (n == 2) return '2 channels = the 2-screen layout';
+  return '$n channel(s): the layout chosen last';
+}
 
 class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   static const _cellCount = 4;
   final List<_MultiviewCell> _cells =
       List.generate(_cellCount, (_) => _MultiviewCell());
   int _activeCell = 0;
-  _MultiviewLayout _layout = _MultiviewLayout.quad;
+  DesktopMultiviewLayout _layout = DesktopMultiviewLayout.quad;
 
   /// 1 + 3 Swap mode: arrows (or a click on a small screen) move the
   /// playing screens through the big one; only the big one has sound. The
@@ -176,13 +234,13 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   final _barScope = FocusScopeNode(debugLabel: 'desktop-multiview-bar');
   static const _barIdle = Duration(seconds: 6);
 
-  bool get _main => _layout == _MultiviewLayout.main;
+  bool get _main => _layout == DesktopMultiviewLayout.main;
 
   /// Picture in picture (.r.o.m.a.n., Discord 2026-11-30): screen 1 over the
   /// whole area, the others small over it on the right
   /// ([multiviewSlotRects] `pip`). Like 1 + 3, the 4 places stay (screen 1
   /// = the big one), Swap mode and Move to the big screen work.
-  bool get _pip => _layout == _MultiviewLayout.pip;
+  bool get _pip => _layout == DesktopMultiviewLayout.pip;
 
   /// 1 + 3 or picture in picture: screen 1 is the big one.
   bool get _bigLayout => _main || _pip;
@@ -199,43 +257,158 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   @override
   void initState() {
     super.initState();
+    _comeback = AppleTvComeback.listen(_onBackOnScreen);
     final storage = context.read<StorageService>();
     _layout = storage.getMultiviewMain()
-        ? _MultiviewLayout.main
+        ? DesktopMultiviewLayout.main
         : storage.getMultiviewPip()
-            ? _MultiviewLayout.pip
+            ? DesktopMultiviewLayout.pip
             : storage.getMultiviewQuad()
-                ? _MultiviewLayout.quad
-                : _MultiviewLayout.dual;
-    final first = widget.initialChannel;
+                ? DesktopMultiviewLayout.quad
+                : DesktopMultiviewLayout.dual;
+    final initial = [
+      if (widget.initialChannel case final c?) c,
+      ...widget.initialChannels,
+    ].take(_cellCount).toList();
+    // From the player or Sports Trak: equal screens, one per channel
+    // (Android's); else the layout chosen last.
+    final remote = _tv;
+    final remembered = _layout;
+    final opening = desktopMultiviewOpening(initial.length,
+        remote: remote, remembered: remembered);
+    _layout = opening.layout;
+    final given =
+        (widget.initialChannel == null ? 0 : 1) + widget.initialChannels.length;
+    debugPrint('DesktopMultiview: open with ${initial.length} channel(s)'
+        '${given > initial.length ? ' ($given given, first $_cellCount kept)' : ''}'
+        ' [player ${widget.initialChannel == null ? 0 : 1}, '
+        'picks ${widget.initialChannels.length}], '
+        '${remote ? 'remote' : 'mouse'}, remembered ${remembered.name} -> '
+        '${opening.layout.name}, ${opening.slots} screen(s): '
+        '${_openingWhy(initial.length, remote: remote, remembered: remembered)}');
     if (_tv) {
-      // From the player: equal screens first (Android's); else 1 + 3 or
-      // picture in picture when it was chosen last.
-      if (first != null || !_bigLayout) {
-        _layout = _MultiviewLayout.quad;
-        _slots = 1;
-      } else {
-        _slots = _cellCount;
-      }
+      _slots = opening.slots;
       _headerScope.addListener(_onHeaderFocus);
       _hideHeaderSoon(const Duration(seconds: 4));
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) return;
-        _cellFocus[0].requestFocus();
+    }
+    // The connections tip (one per screen) first, Android's popup, until
+    // "Don't show this again" (Settings' "Show the Multiview tip" brings it
+    // back). A remote: screen 1 has focus under it and again after it; OK
+    // is focused in it, Up reaches the check box. Opened empty: the saved
+    // presets come next (Back = empty screens).
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final tv = _tv;
+      if (tv) _cellFocus[0].requestFocus();
+      final storage = context.read<StorageService>();
+      if (storage.getMultiviewHideTips()) {
+        debugPrint(
+            'DesktopMultiview: tip not shown (Don\'t show again is set)');
+      } else {
+        debugPrint('DesktopMultiview: tip shown (${tv ? 'remote' : 'mouse'})');
+        final shown = Stopwatch()..start();
         await showMultiviewTips(context);
-        if (mounted) _cellFocus[0].requestFocus();
-        if (mounted && first == null) await _presetsOnOpen();
-      });
-    } else if (first == null) {
+        debugPrint('DesktopMultiview: tip dismissed after '
+            '${shown.elapsedMilliseconds} ms, Don\'t show again '
+            '${storage.getMultiviewHideTips() ? 'ticked' : 'not ticked'}');
+      }
+      if (mounted && tv) _cellFocus[0].requestFocus();
+      if (mounted && initial.isEmpty) await _presetsOnOpen();
+    });
+    if (initial.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_presetsOnOpen());
+        if (mounted) unawaited(_openInitial(initial));
       });
     }
-    if (first != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _assign(0, first);
-      });
+  }
+
+  /// The longest a screen of [DesktopMultiviewScreen.initialChannels] or a
+  /// preset waits for the one before it to show a picture ([_openOneByOne]).
+  static const _openGap = Duration(seconds: 4);
+
+  /// Bumped by each [_openOneByOne]: an older one still connecting its
+  /// screens stops (a preset picked while the last one was opening).
+  int _openRun = 0;
+
+  /// The channels Multiview opened with, one screen each in order.
+  Future<void> _openInitial(List<Channel> channels) =>
+      _openOneByOne([for (final (i, channel) in channels.indexed) (i, channel)],
+          what: 'open');
+
+  /// [screens] (place, channel) one at a time like Android's: the next
+  /// screen connects once the one before shows a picture (at most
+  /// [_openGap]), as a 1-connection account or a weak device (Apple TV)
+  /// chokes on several streams opening together. A screen the viewer filled
+  /// meanwhile, or that is no longer on show, is skipped. [what] = `open`
+  /// (Multiview's first channels: screen 1 always takes its channel) or
+  /// `preset`.
+  ///
+  /// Send log: one `DesktopMultiview: screen i/n ...` line per screen when
+  /// it connects (ms since Multiview started opening them) and one when its
+  /// first picture came, it timed out or it closed first (ms since it
+  /// connected); the last screen's wait is watched without holding anything.
+  Future<void> _openOneByOne(List<(int, Channel)> screens,
+      {required String what}) async {
+    final run = ++_openRun;
+    final opening = Stopwatch()..start();
+    final n = screens.length;
+    for (final (k, (i, channel)) in screens.indexed) {
+      if (!mounted) return;
+      final screen = '${k + 1}/$n';
+      if (run != _openRun) {
+        debugPrint('DesktopMultiview: $what stopped before screen $screen: '
+            'a newer one started');
+        return;
+      }
+      if ((what != 'open' || i > 0) && _cells[i].channel != null) {
+        debugPrint('DesktopMultiview: screen $screen skipped: the viewer '
+            'filled it (${_cells[i].channel!.name})');
+        continue;
+      }
+      if (i > 0 && i >= _placesShown) {
+        debugPrint('DesktopMultiview: screen $screen skipped: not on show '
+            '(${_layout.name}, $_placesShown screen(s))');
+        continue;
+      }
+      debugPrint('DesktopMultiview: screen $screen ($what, place ${i + 1}) '
+          'connecting at +${opening.elapsedMilliseconds} ms: ${channel.name}'
+          '${i == _activeCell ? ' (sound)' : ''}');
+      final player = _assign(i, channel);
+      final picture = _firstPicture(screen, player, last: k == n - 1);
+      if (k < n - 1) {
+        await picture;
+      } else {
+        unawaited(picture);
+      }
     }
+  }
+
+  /// [player]'s first picture, at most [_openGap], logged as [screen]'s
+  /// (once: the first frame size only, never every change).
+  static Future<void> _firstPicture(String screen, Player player,
+      {required bool last}) async {
+    final waited = Stopwatch()..start();
+    String result;
+    if ((player.state.width ?? 0) > 0) {
+      result = 'first picture at once '
+          '(${player.state.width}x${player.state.height ?? 0})';
+    } else {
+      try {
+        final width = await player.stream.width
+            .firstWhere((w) => (w ?? 0) > 0)
+            .timeout(_openGap);
+        result = 'first picture after ${waited.elapsedMilliseconds} ms '
+            '(${width}x${player.state.height ?? 0})';
+      } on TimeoutException {
+        result = 'no picture in ${_openGap.inMilliseconds} ms (timeout)'
+            '${last ? '' : ', the next screen connects now'}';
+      } catch (_) {
+        // The screen closed (Remove, Change channel, Back) first.
+        result = 'closed before a picture '
+            '(${waited.elapsedMilliseconds} ms)';
+      }
+    }
+    debugPrint('DesktopMultiview: screen $screen $result');
   }
 
   /// Opened empty: the saved presets first (Back = empty screens).
@@ -251,7 +424,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       ? _cellCount
       : _tv
           ? _slots
-          : _layout == _MultiviewLayout.dual
+          : _layout == DesktopMultiviewLayout.dual
               ? 2
               : _cellCount;
 
@@ -304,12 +477,12 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
             ? playing.remove(wanted[i]!.id)
             : null);
     final layout = pip
-        ? _MultiviewLayout.pip
+        ? DesktopMultiviewLayout.pip
         : main
-            ? _MultiviewLayout.main
+            ? DesktopMultiviewLayout.main
             : _tv || wanted.length > 2
-                ? _MultiviewLayout.quad
-                : _MultiviewLayout.dual;
+                ? DesktopMultiviewLayout.quad
+                : DesktopMultiviewLayout.dual;
     setState(() {
       _swapMode = false;
       _enlarged = null;
@@ -330,16 +503,19 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     unawaited(storage.setMultiviewMain(main && !pip));
     unawaited(storage.setMultiviewPip(pip));
     if (!main && !pip) {
-      unawaited(
-          storage.setMultiviewQuad(!_tv && layout == _MultiviewLayout.quad));
+      unawaited(storage
+          .setMultiviewQuad(!_tv && layout == DesktopMultiviewLayout.quad));
     }
     for (var i = 0; i < _cellCount; i++) {
       _cells[i].player?.setVolume(i == sound ? 100 : 0);
     }
-    for (var i = 0; i < wanted.length; i++) {
-      final channel = wanted[i];
-      if (channel != null && _cells[i].channel == null) _assign(i, channel);
-    }
+    // The screens the preset adds connect one by one (a channel it kept
+    // plays on); Android's preset waits for each screen the same way.
+    unawaited(_openOneByOne([
+      for (var i = 0; i < wanted.length; i++)
+        if (wanted[i] case final channel? when _cells[i].channel == null)
+          (i, channel),
+    ], what: 'preset'));
     if (_tv) _cellFocus[sound].requestFocus();
   }
 
@@ -384,10 +560,11 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       _enlarged = null;
       _pipPicking = null;
       if (main || pip) {
-        _layout = pip ? _MultiviewLayout.pip : _MultiviewLayout.main;
+        _layout =
+            pip ? DesktopMultiviewLayout.pip : DesktopMultiviewLayout.main;
         _slots = _cellCount;
       } else {
-        _layout = _MultiviewLayout.quad;
+        _layout = DesktopMultiviewLayout.quad;
         final active = _cells[_activeCell];
         final order = [
           for (final c in _cells)
@@ -1272,19 +1449,20 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     return KeyEventResult.handled;
   }
 
-  void _setLayout(_MultiviewLayout layout) {
+  void _setLayout(DesktopMultiviewLayout layout) {
     if (layout == _layout) return;
     final storage = context.read<StorageService>();
-    final big =
-        layout == _MultiviewLayout.main || layout == _MultiviewLayout.pip;
-    unawaited(storage.setMultiviewMain(layout == _MultiviewLayout.main));
-    unawaited(storage.setMultiviewPip(layout == _MultiviewLayout.pip));
+    final big = layout == DesktopMultiviewLayout.main ||
+        layout == DesktopMultiviewLayout.pip;
+    unawaited(storage.setMultiviewMain(layout == DesktopMultiviewLayout.main));
+    unawaited(storage.setMultiviewPip(layout == DesktopMultiviewLayout.pip));
     _pipPicking = null;
     if (!big) {
-      unawaited(storage.setMultiviewQuad(layout == _MultiviewLayout.quad));
+      unawaited(
+          storage.setMultiviewQuad(layout == DesktopMultiviewLayout.quad));
       _swapMode = false;
     }
-    if (layout == _MultiviewLayout.dual) {
+    if (layout == DesktopMultiviewLayout.dual) {
       // Actually free cells 2/3's connections/decode sessions, not just
       // hide them — leaving them playing, muted, off-screen would still
       // hold a connection slot and a decoder for nothing visible.
@@ -1298,8 +1476,22 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     setState(() => _layout = layout);
   }
 
+  /// Apple TV: back from the Home screen every screen opens again at live
+  /// (media_kit paused them, tvOS cut their connections: [AppleTvComeback]).
+  AppLifecycleListener? _comeback;
+
+  void _onBackOnScreen(Duration away) {
+    if (!mounted) return;
+    debugPrint('AppleTvComeback: Multiview opened again after '
+        '${away.inSeconds} s away');
+    for (var i = 0; i < _cells.length; i++) {
+      _reload(i);
+    }
+  }
+
   @override
   void dispose() {
+    _comeback?.dispose();
     _headerTimer?.cancel();
     _barTimer?.cancel();
     _barScope.dispose();
@@ -1318,7 +1510,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     super.dispose();
   }
 
-  void _assign(int index, Channel channel) {
+  /// [channel] on screen [index] (its old stream closes); the new player.
+  Player _assign(int index, Channel channel) {
     final cell = _cells[index];
     cell.completedSubscription?.cancel();
     DesktopLiveRecovery.disposePlayer(cell.player);
@@ -1334,7 +1527,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     // server that doesn't support it) to a fixed ceiling instead of
     // letting it hang forever, so ffmpeg's own reconnect loop can retry.
     configureDesktopStreamPlayer(player, 'multiview');
-    final controller = desktopVideoController(player);
+    final controller = desktopVideoController(player, tag: 'multiview');
     unawaited(openDesktopStream(player, channel)
         .then((_) => DesktopLiveRecovery.of(player).watch(channel)));
     player.setVolume(index == _activeCell ? 100 : 0);
@@ -1345,6 +1538,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       cell.controller = controller;
       cell.completedSubscription = null;
     });
+    return player;
   }
 
   /// Hold menu > Stream sources (AMD, 2026-11-29): the player's Sources
@@ -1530,30 +1724,34 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600)),
                                 const SizedBox(width: 8),
-                                PopupMenuButton<_MultiviewLayout>(
+                                PopupMenuButton<DesktopMultiviewLayout>(
                                   tooltip: tr('Layout'),
                                   icon: const Icon(Icons.grid_view,
                                       color: Colors.white),
                                   onSelected: _setLayout,
                                   itemBuilder: (context) => [
                                     CheckedPopupMenuItem(
-                                      value: _MultiviewLayout.dual,
-                                      checked: _layout == _MultiviewLayout.dual,
+                                      value: DesktopMultiviewLayout.dual,
+                                      checked: _layout ==
+                                          DesktopMultiviewLayout.dual,
                                       child: Text(tr('2 channels')),
                                     ),
                                     CheckedPopupMenuItem(
-                                      value: _MultiviewLayout.quad,
-                                      checked: _layout == _MultiviewLayout.quad,
+                                      value: DesktopMultiviewLayout.quad,
+                                      checked: _layout ==
+                                          DesktopMultiviewLayout.quad,
                                       child: Text(tr('4 channels')),
                                     ),
                                     CheckedPopupMenuItem(
-                                      value: _MultiviewLayout.main,
-                                      checked: _layout == _MultiviewLayout.main,
+                                      value: DesktopMultiviewLayout.main,
+                                      checked: _layout ==
+                                          DesktopMultiviewLayout.main,
                                       child: Text(tr('1 + 3 screens')),
                                     ),
                                     CheckedPopupMenuItem(
-                                      value: _MultiviewLayout.pip,
-                                      checked: _layout == _MultiviewLayout.pip,
+                                      value: DesktopMultiviewLayout.pip,
+                                      checked:
+                                          _layout == DesktopMultiviewLayout.pip,
                                       child: Text(tr('Picture-in-picture')),
                                     ),
                                   ],
@@ -1638,7 +1836,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                               // (13:13) and split evenly like a normal multiview grid.
                               child: _pip
                                   ? _buildPipGrid()
-                                  : _layout == _MultiviewLayout.main
+                                  : _layout == DesktopMultiviewLayout.main
                                       ? Row(
                                           children: [
                                             Expanded(
@@ -1667,7 +1865,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                                             ),
                                           ],
                                         )
-                                      : _layout == _MultiviewLayout.dual
+                                      : _layout == DesktopMultiviewLayout.dual
                                           ? Column(
                                               children: [
                                                 Expanded(
@@ -2176,12 +2374,13 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                       child: Row(
                         children: [
                           if (active) ...[
-                            const Icon(Icons.volume_up,
+                            Icon(Icons.volume_up,
                                 color: Colors.amber,
                                 size: 15,
-                                shadows: [
-                                  Shadow(color: Colors.black, blurRadius: 4)
-                                ]),
+                                shadows: GlassBlur.shadows([
+                                  const Shadow(
+                                      color: Colors.black, blurRadius: 4)
+                                ])),
                             const SizedBox(width: 4),
                           ],
                           Expanded(
@@ -2189,13 +2388,14 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                               cell.channel!.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  shadows: [
-                                    Shadow(color: Colors.black, blurRadius: 4)
-                                  ]),
+                                  shadows: GlassBlur.shadows([
+                                    const Shadow(
+                                        color: Colors.black, blurRadius: 4)
+                                  ])),
                             ),
                           ),
                           IconButton(

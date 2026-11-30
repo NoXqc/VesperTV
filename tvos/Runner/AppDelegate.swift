@@ -1,3 +1,4 @@
+import AVFoundation
 import AVKit
 import CloudKit
 import CoreMedia
@@ -13,6 +14,7 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    VesperCrashNote.install()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -24,6 +26,49 @@ import UIKit
     }
     VesperDisplay.register(engineBridge.pluginRegistry)
     VesperTopShelf.register(engineBridge.pluginRegistry)
+    VesperCrashNote.register(engineBridge.pluginRegistry)
+    VesperSpeech.register(engineBridge.pluginRegistry)
+  }
+}
+
+/// An Objective-C exception that ends the app (an AVFoundation call refusing its
+/// arguments, say) is written to Caches before tvOS ends it; the next session's
+/// Send log prints it (`NativeCrash:`, lib/services/app_log.dart). Signals (a bad
+/// pointer in the engine or a driver) never get here: `AppLog.step` names what was
+/// running then (`LastStep:`). GitHub #20: movies closed the app on 968, no trace.
+enum VesperCrashNote {
+  static var file: URL? {
+    FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+      .appendingPathComponent("vespertv_native_crash.txt")
+  }
+
+  static func install() {
+    NSSetUncaughtExceptionHandler { exception in
+      let frames = exception.callStackSymbols.prefix(24).joined(separator: "\n")
+      let note =
+        "\(Date()) \(exception.name.rawValue): \(exception.reason ?? "no reason")\n\(frames)"
+      if let url = VesperCrashNote.file {
+        try? note.write(to: url, atomically: true, encoding: .utf8)
+      }
+    }
+  }
+
+  static func register(_ registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "VesperCrashNote") else { return }
+    let channel = FlutterMethodChannel(
+      name: "vespertv/crash", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "take" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let url = file, let note = try? String(contentsOf: url, encoding: .utf8) else {
+        result(nil)
+        return
+      }
+      try? FileManager.default.removeItem(at: url)
+      result(note)
+    }
   }
 }
 
@@ -129,10 +174,23 @@ final class VesperTopShelf: NSObject, FlutterSceneLifeCycleDelegate {
 /// tvOS 17+. Always SDR (BT.709): mpv tone-maps HDR into the 8-bit Flutter texture, so an
 /// HDR mode would show wrong colours.
 enum VesperDisplay {
+  private static var observers: [NSObjectProtocol] = []
+
   static func register(_ registry: FlutterPluginRegistry) {
     guard let registrar = registry.registrar(forPlugin: "VesperDisplay") else { return }
     let channel = FlutterMethodChannel(
       name: "vespertv/display", binaryMessenger: registrar.messenger())
+    // The TV's own mode switch, for the Send log and `AppLog.step` (GitHub #20:
+    // did the app end while the TV was switching, or after?).
+    let center = NotificationCenter.default
+    observers = [
+      center.addObserver(forName: .AVDisplayManagerModeSwitchStart, object: nil, queue: .main) {
+        _ in channel.invokeMethod("modeSwitch", arguments: "start")
+      },
+      center.addObserver(forName: .AVDisplayManagerModeSwitchEnd, object: nil, queue: .main) {
+        _ in channel.invokeMethod("modeSwitch", arguments: "end")
+      },
+    ]
     channel.setMethodCallHandler { call, result in
       DispatchQueue.main.async {
         switch call.method {
@@ -141,7 +199,9 @@ enum VesperDisplay {
           let fps = (args["fps"] as? NSNumber)?.doubleValue ?? 0
           let width = (args["width"] as? NSNumber)?.int32Value ?? 1920
           let height = (args["height"] as? NSNumber)?.int32Value ?? 1080
-          result(match(fps: fps, width: width, height: height))
+          let range = args["range"] as? String ?? "sdr"
+          let codec = args["codec"] as? String ?? ""
+          result(match(fps: fps, width: width, height: height, range: range, codec: codec))
         case "reset":
           manager()?.preferredDisplayCriteria = nil
           result(nil)
@@ -169,27 +229,50 @@ enum VesperDisplay {
     return window?.avDisplayManager
   }
 
-  private static func match(fps: Double, width: Int32, height: Int32) -> String {
+  /// [range]: "sdr", or "pq" / "hlg" for an HDR10 / HLG stream that the native video plane
+  /// shows as HDR (lib/services/apple_tv_video_plane.dart): the TV switches to HDR with the
+  /// Apple TV's Match Dynamic Range (NuvioTVOS asks the same way). [codec]: mpv's name.
+  private static func match(
+    fps: Double, width: Int32, height: Int32, range: String, codec: String
+  ) -> String {
     guard fps > 0 else { return "no rate" }
     guard #available(tvOS 17.0, *) else { return "unsupported (tvOS 16 or older)" }
     guard let manager = manager() else { return "unsupported (no window)" }
     guard manager.isDisplayCriteriaMatchingEnabled else {
       return "off in the Apple TV's Settings (Match Content)"
     }
+    let hdr = range == "pq" || range == "hlg"
+    var primaries: CFString = kCVImageBufferColorPrimaries_ITU_R_709_2
+    var transfer: CFString = kCVImageBufferTransferFunction_ITU_R_709_2
+    var matrix: CFString = kCVImageBufferYCbCrMatrix_ITU_R_709_2
+    if hdr {
+      primaries = kCVImageBufferColorPrimaries_ITU_R_2020
+      transfer =
+        range == "hlg"
+        ? kCVImageBufferTransferFunction_ITU_R_2100_HLG
+        : kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ
+      matrix = kCVImageBufferYCbCrMatrix_ITU_R_2020
+    }
     let extensions: [String: Any] = [
-      kCVImageBufferColorPrimariesKey as String: kCVImageBufferColorPrimaries_ITU_R_709_2,
-      kCVImageBufferTransferFunctionKey as String: kCVImageBufferTransferFunction_ITU_R_709_2,
-      kCVImageBufferYCbCrMatrixKey as String: kCVImageBufferYCbCrMatrix_ITU_R_709_2,
+      kCVImageBufferColorPrimariesKey as String: primaries,
+      kCVImageBufferTransferFunctionKey as String: transfer,
+      kCVImageBufferYCbCrMatrixKey as String: matrix,
     ]
+    let codecType: CMVideoCodecType
+    switch codec.lowercased() {
+    case "hevc", "h265": codecType = kCMVideoCodecType_HEVC
+    case "av1", "av01": codecType = kCMVideoCodecType_AV1
+    default: codecType = hdr ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264
+    }
     var description: CMVideoFormatDescription?
     let status = CMVideoFormatDescriptionCreate(
-      allocator: kCFAllocatorDefault, codecType: kCMVideoCodecType_H264,
+      allocator: kCFAllocatorDefault, codecType: codecType,
       width: max(width, 16), height: max(height, 16),
       extensions: extensions as CFDictionary, formatDescriptionOut: &description)
     guard status == noErr, let format = description else { return "no format (\(status))" }
     manager.preferredDisplayCriteria = AVDisplayCriteria(
       refreshRate: Float(fps), formatDescription: format)
-    return String(format: "asked %.3f", fps)
+    return String(format: "asked %.3f", fps) + (hdr ? " " + range : "")
   }
 }
 
@@ -202,19 +285,29 @@ enum VesperDisplay {
 enum VesperMenu {
   static var exits = false
   static var armedUntil: Date?
+  static var channel: FlutterMethodChannel?
 
   static func register(_ registry: FlutterPluginRegistry) {
     guard let registrar = registry.registrar(forPlugin: "VesperMenu") else { return }
     let channel = FlutterMethodChannel(
       name: "vespertv/tvos", binaryMessenger: registrar.messenger())
+    VesperMenu.channel = channel
     channel.setMethodCallHandler { call, result in
       switch call.method {
       case "setMenuExits":
         exits = (call.arguments as? Bool) ?? false
-        result(nil)
+        result(syncRecognizers())
       case "armMenuExit":
         armedUntil = Date().addingTimeInterval(10)
+        let switched = syncRecognizers()
+        NSLog("VesperMenu: armed for 10 s, engine Menu recognizers off: \(switched)")
+        // Back to Back after the 10 s, unless pressed meanwhile.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10.5) { _ = syncRecognizers() }
         result(true)
+      case "timeZoneId":
+        // The device's IANA zone ("Europe/Paris"): Tuliprox weekly
+        // recordings (Dart Tuliprox.deviceTimeZone).
+        result(TimeZone.current.identifier)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -225,15 +318,58 @@ enum VesperMenu {
   /// button disarms [armedUntil].
   static func leaves(_ press: UIPress) -> Bool {
     guard press.type == .menu else {
-      armedUntil = nil
+      if armedUntil != nil {
+        armedUntil = nil
+        _ = syncRecognizers()
+      }
       return false
     }
-    if exits { return true }
+    if exits {
+      tell("top screen")
+      return true
+    }
     if let until = armedUntil, Date() < until {
       armedUntil = nil
+      tell("armed")
       return true
     }
     return false
+  }
+
+  /// Send log: a Menu press Flutter never sees (owner, build 1050: a page
+  /// that Menu couldn't close; if that's a stale "top screen", this says so).
+  private static func tell(_ why: String) {
+    channel?.invokeMethod("menuToSystem", arguments: why)
+  }
+
+  /// A Menu press meant as Back (not leaving). Owner, 1053 / 1055: the Send
+  /// log page Menu couldn't close, and no press went to tvOS meanwhile. If
+  /// the engine's Menu recognizers are off then, the press reaches nothing:
+  /// they're switched back on and Back is sent to Flutter here. Send log
+  /// either way (`AppleTvMenu: Menu pressed`).
+  static func notePress(_ controller: VesperViewController) {
+    let counts = controller.menuRecognizerCounts()
+    var note = "engine Menu recognizers on: \(counts.on) of \(counts.total)"
+    if counts.total > 0 && counts.on == 0 {
+      _ = controller.setMenuRecognizers(enabled: true)
+      controller.popRoute()
+      note += "; they were off: switched on, Back sent"
+    }
+    channel?.invokeMethod("menuPress", arguments: note)
+  }
+
+  /// The app's Flutter view controller (set when it loads).
+  static weak var controller: VesperViewController?
+
+  /// Box test, build 1050 (owner): "Press Menu again" showed, the press did
+  /// nothing. The flutter-tvos engine catches Menu with its own gesture
+  /// recognizer (`menuPressRecognizer`, `allowedPressTypes` = menu), so
+  /// passing the press up the chain never reached tvOS's "leave the app".
+  /// While Menu should leave, that recognizer is off; it's back on as soon
+  /// as Menu means Back again. Returns how many recognizers were switched.
+  static func syncRecognizers() -> Int {
+    let armed = armedUntil.map { Date() < $0 } ?? false
+    return controller?.setMenuRecognizers(enabled: !(exits || armed)) ?? -1
   }
 }
 
@@ -242,11 +378,70 @@ enum VesperMenu {
 class VesperViewController: FlutterViewController {
   private var toSystem = Set<UIPress>()
 
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    VesperMenu.controller = self
+  }
+
+  /// Every gesture recognizer that takes Menu presses on this screen (the
+  /// engine's own).
+  private func menuRecognizers() -> [UIGestureRecognizer] {
+    let menu = NSNumber(value: UIPress.PressType.menu.rawValue)
+    var views: [UIView] = []
+    func collect(_ v: UIView) {
+      views.append(v)
+      v.subviews.forEach(collect)
+    }
+    if let root = viewIfLoaded { collect(root) }
+    if let window = viewIfLoaded?.window { views.append(window) }
+    return views.flatMap { v in
+      (v.gestureRecognizers ?? []).filter { $0.allowedPressTypes.contains(menu) }
+    }
+  }
+
+  func menuRecognizerCounts() -> (on: Int, total: Int) {
+    let all = menuRecognizers()
+    return (all.filter { $0.isEnabled }.count, all.count)
+  }
+
+  /// Those recognizers on or off. Returns how many changed.
+  func setMenuRecognizers(enabled: Bool) -> Int {
+    var changed = 0
+    for g in menuRecognizers() where g.isEnabled != enabled {
+      g.isEnabled = enabled
+      changed += 1
+    }
+    if changed > 0 {
+      NSLog("VesperMenu: \(changed) Menu recognizer(s) \(enabled ? "on (Menu = Back)" : "off (Menu leaves)")")
+    }
+    return changed
+  }
+
   override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
     let leaving = presses.filter { VesperMenu.leaves($0) }
     toSystem.formUnion(leaving)
     if !leaving.isEmpty { next?.pressesBegan(leaving, with: event) }
     let rest = presses.subtracting(leaving)
+    if rest.contains(where: { $0.type == .menu }) { VesperMenu.notePress(self) }
+    if rest.contains(where: { $0.type == .playPause }) {
+      // Send log: Play/Pause reached the app's view, and whether any of the
+      // engine's recognizers take it (owner, 1063: nothing on Home).
+      let play = NSNumber(value: UIPress.PressType.playPause.rawValue)
+      var views: [UIView] = []
+      func collect(_ v: UIView) {
+        views.append(v)
+        v.subviews.forEach(collect)
+      }
+      if let root = viewIfLoaded { collect(root) }
+      if let window = viewIfLoaded?.window { views.append(window) }
+      let takers = views.flatMap { v in
+        (v.gestureRecognizers ?? []).filter { $0.allowedPressTypes.contains(play) }
+      }
+      VesperMenu.channel?.invokeMethod(
+        "menuPress",
+        arguments: "Play/Pause, engine recognizers for it on: "
+          + "\(takers.filter { $0.isEnabled }.count) of \(takers.count)")
+    }
     if !rest.isEmpty { super.pressesBegan(rest, with: event) }
   }
 
@@ -542,5 +737,114 @@ final class VesperICloud {
       }
     }
     return FlutterError(code: code, message: error.localizedDescription, details: nil)
+  }
+}
+
+/// Vesper's Read replies aloud on Apple TV (`vespertv/voice`, Dart `VoiceInput`): the
+/// iPhone's VesperVoice (ios/Runner/AppDelegate.swift) and Android's VoiceBridge.kt speak
+/// on the same channel. Speaking only: tvOS has no speech recognizer (no Speech
+/// framework), so `available` is false, the Vesper panel shows no Talk button and the
+/// viewer types or talks from the phone. `speak` answers with the voice picked and the
+/// synthesizer reports started / finished / cancelled (`speech`): Dart's `Speech:`
+/// Send-log lines. Never the words themselves.
+final class VesperSpeech: NSObject, AVSpeechSynthesizerDelegate {
+  private static let shared = VesperSpeech()
+  private let synth = AVSpeechSynthesizer()
+  private var channel: FlutterMethodChannel?
+  private var startedAt: Date?
+
+  override init() {
+    super.init()
+    synth.delegate = self
+  }
+
+  static func register(_ registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "VesperSpeech") else { return }
+    let channel = FlutterMethodChannel(
+      name: "vespertv/voice", binaryMessenger: registrar.messenger())
+    shared.channel = channel
+    channel.setMethodCallHandler { call, result in
+      shared.handle(call, result: result)
+    }
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any]
+    switch call.method {
+    case "speak":
+      let text = args?["text"] as? String ?? ""
+      guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        result(FlutterError(code: "EMPTY", message: "nothing to say", details: nil))
+        return
+      }
+      result(speak(text, lang: args?["lang"] as? String ?? "en-US"))
+    case "stopSpeaking":
+      let was = synth.isSpeaking
+      synth.stopSpeaking(at: .immediate)
+      result(was ? "stopped while speaking" : "stop (nothing was speaking)")
+    case "available", "hasPermission", "requestPermission", "takeAssist":
+      result(false)
+    case "stop", "cancel":
+      result(nil)
+    case "start":
+      result(
+        FlutterError(
+          code: "UNAVAILABLE", message: "no speech recognizer on Apple TV", details: nil))
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  /// A new reply cuts the one being read. The app's language ("fr-CA"), else that
+  /// language's other voice ("fr"), else the Apple TV's own. Returns the Send-log line.
+  private func speak(_ text: String, lang: String) -> String {
+    let cut = synth.isSpeaking
+    synth.stopSpeaking(at: .immediate)
+    let prefix = String(lang.prefix(2))
+    let exact = AVSpeechSynthesisVoice(language: lang)
+    let voice = exact ?? AVSpeechSynthesisVoice(language: prefix)
+    let installed = AVSpeechSynthesisVoice.speechVoices().filter {
+      $0.language.hasPrefix(prefix)
+    }.count
+    let utterance = AVSpeechUtterance(string: text)
+    utterance.voice = voice
+    synth.speak(utterance)
+    let missing = exact == nil ? " (no \(lang) voice)" : ""
+    let picked: String
+    if let voice = voice {
+      picked = "voice \(voice.language) '\(voice.name)'\(missing)"
+    } else {
+      picked = "no \(prefix) voice: the Apple TV's default"
+    }
+    let session = AVAudioSession.sharedInstance()
+    let previous = cut ? ", cut the previous reply" : ""
+    return "speaking with \(picked), \(installed) \(prefix) voice(s) installed, "
+      + "audio session \(session.category.rawValue)\(previous)"
+  }
+
+  private func report(_ event: String) {
+    DispatchQueue.main.async { self.channel?.invokeMethod("speech", arguments: event) }
+  }
+
+  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+    startedAt = Date()
+    report("started")
+  }
+
+  func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
+  ) {
+    report("finished after \(seconds()) s")
+  }
+
+  func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance
+  ) {
+    report("cancelled after \(seconds()) s")
+  }
+
+  private func seconds() -> String {
+    guard let at = startedAt else { return "?" }
+    return String(format: "%.1f", Date().timeIntervalSince(at))
   }
 }

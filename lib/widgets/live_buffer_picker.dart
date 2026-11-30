@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../l10n/l10n.dart';
 import '../services/storage_service.dart';
 import '../services/vod_buffering.dart';
-import '../utils/desktop_platform.dart';
 import 'tv_dialog_option.dart';
 
 /// Live buffer choices: how much live video is stored before playing (and
@@ -13,8 +12,8 @@ import 'tv_dialog_option.dart';
 /// Live buffer and the player's options row.
 const _liveBufferChoices = [
   (0, 'Off'),
-  // Native player: fast start, then plays at 96 % until a reserve covers
-  // the server's gaps (VideoPlayer.cushionTick).
+  // Fast start, then plays at 96 % until a reserve covers the server's gaps:
+  // Android's VideoPlayer.cushionTick, mpv's MpvLiveCushion.
   (-1, 'Gradual (starts fast, builds up)'),
   (1500, 'Small (1.5 seconds)'),
   (4000, '4 seconds'),
@@ -22,12 +21,10 @@ const _liveBufferChoices = [
   (12000, '12 seconds'),
 ];
 
-/// The choices on this device: Windows/macOS (mpv) has no Gradual, it plays
-/// as Off there.
-List<(int, String)> liveBufferChoices() => [
-      for (final c in _liveBufferChoices)
-        if (c.$1 >= 0 || !usesMediaKit) c
-    ];
+/// The choices on this device: every player has them all since mpv got
+/// Gradual ([MpvLiveCushion], Apple TV 1058: it was hidden and played as
+/// Off there).
+List<(int, String)> liveBufferChoices() => _liveBufferChoices;
 
 /// The full (untranslated) name of [ms], for Settings.
 String liveBufferName(int ms) {

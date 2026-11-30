@@ -15,6 +15,7 @@ import '../../utils/tv_theme.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_menu_tile.dart';
 import '../../l10n/l10n.dart';
+import '../../utils/refined_finish.dart';
 
 /// Settings > Transfer to another device — see `device_transfer.dart`.
 /// "Include Archive tab data" (on by default) decides whether Send takes
@@ -1065,13 +1066,13 @@ class _ChoiceButton extends StatelessWidget {
                     stops: const [0.0, 0.5, 1.0],
                   )
                 : null,
-            boxShadow: focused
+            boxShadow: GlassBlur.shadows(focused
                 ? [
                     BoxShadow(
                         color: scheme.primary.withValues(alpha: 0.45),
                         blurRadius: 14)
                   ]
-                : const [],
+                : const []),
           ),
           child: OutlinedButton(
             focusNode: focusNode,

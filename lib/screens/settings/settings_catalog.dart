@@ -17,6 +17,7 @@ import '../../services/device_defaults.dart';
 import '../../services/launcher_channels.dart';
 import '../../services/playback_service.dart';
 import '../../services/recording_service.dart';
+import '../../services/tuliprox.dart';
 import '../../services/apple_tv_remote.dart';
 import '../../services/auto_start.dart';
 import '../../widgets/settings_scaffold.dart';
@@ -580,14 +581,17 @@ class SettingsCatalog {
               tr('Removes the Media Hub tab.'),
               !prefs.hideArchive,
               (v) => prefs.setHideArchive(!v)),
-          if (RecordingService.downloadsSupported)
+          // Apple TV: the Tuliprox server's recordings, once its DVR is on.
+          if (RecordingService.downloadsSupported ||
+              (RecordingService.serverRecordingsOnly &&
+                  Tuliprox.instance.serverDvr.value))
             _tab(
                 'tab_recordings',
-                RecordingService.supported
+                _recordingsTab
                     ? Icons.fiber_smart_record_outlined
                     : Icons.download_outlined,
-                RecordingService.supported ? tr('Recordings') : tr('Downloads'),
-                RecordingService.supported
+                _recordingsTab ? tr('Recordings') : tr('Downloads'),
+                _recordingsTab
                     ? tr('Removes the Recordings tab.')
                     : tr('Removes the Downloads tab.'),
                 !prefs.hideRecordings,
@@ -1120,14 +1124,18 @@ class SettingsCatalog {
                       await _storage.setLiveBufferMs(ms);
                       await VodBuffering.setLiveBufferDefault(ms);
                     })),
-            // The Android player only (vendored ExoPlayer's Timeshift).
-            if (Platform.isAndroid)
+            // The Android player (vendored ExoPlayer's Timeshift) and the
+            // media_kit one (mpv's cache on disk, DesktopTimeshift).
+            if (Platform.isAndroid || usesMediaKit)
               SettingsChoice(
                   id: 'live_rewind',
                   icon: Icons.history,
                   title: tr('Pause & rewind live TV'),
-                  help: tr(
-                      'Live channels keep their last minutes on this device while you watch, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons and Rewind go back and forward in it (a replay), LIVE jumps to now. Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel); with little free space it keeps about 30 seconds in memory. Channels in the HLS format (.m3u8) don\'t have it. Applies from the next channel.'),
+                  help: Platform.isAndroid
+                      ? tr(
+                          'Live channels keep their last minutes on this device while you watch, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons and Rewind go back and forward in it (a replay), LIVE jumps to now. Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel); with little free space it keeps about 30 seconds in memory. Channels in the HLS format (.m3u8) don\'t have it. Applies from the next channel.')
+                      : tr(
+                          'Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel or stop). Applies from the next channel.'),
                   options: [
                     for (final m in LiveTimeshift.choices)
                       SettingsOption('$m',
@@ -1610,14 +1618,19 @@ class SettingsCatalog {
                   'Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.'),
               value: prefs.fastStartup,
               onChanged: prefs.setFastStartup),
-          // Android only: a computer always asks, an iPhone never exits.
-          if (Platform.isAndroid)
+          // Android and Apple TV: a computer always asks, an iPhone never
+          // exits. Apple TV: the first Menu shows a hint, a second one leaves
+          // (owner, 2026-11-28; off by default: App Review expects one Menu).
+          if (Platform.isAndroid || isAppleTv)
             SettingsToggle(
                 id: 'ask_before_exit',
                 icon: Icons.exit_to_app,
                 title: tr('Ask before exiting'),
-                help: tr(
-                    "Back on the first screen asks before leaving, so one Back too many doesn't close the app."),
+                help: isAppleTv
+                    ? tr(
+                        "Menu on the first screen shows a hint, and a second Menu goes to the Apple TV Home screen, so one Menu too many doesn't close the app.")
+                    : tr(
+                        "Back on the first screen asks before leaving, so one Back too many doesn't close the app."),
                 value: prefs.askBeforeExit,
                 onChanged: prefs.setAskBeforeExit),
           SettingsToggle(
@@ -1972,6 +1985,11 @@ class SettingsCatalog {
         ],
       );
 
+  /// The Recordings tab (Android; Apple TV: the Tuliprox server's), else
+  /// Windows' Downloads.
+  static bool get _recordingsTab =>
+      RecordingService.supported || RecordingService.serverRecordingsOnly;
+
   // ----------------------------------------------------------------- devices
 
   SettingsCategory _devices() => SettingsCategory(
@@ -2046,16 +2064,19 @@ class SettingsCatalog {
               await _storage.setAppleTvTouch(v);
               refresh();
             }),
-      SettingsLink(
-          id: 'remote_buttons',
-          floating: true,
-          icon: Icons.settings_remote_outlined,
-          title: tr('Remote buttons'),
-          subtitle: tr('Give spare buttons a job'),
-          help: tr(
-              'Press a button on your remote, then choose what a short press and a hold do: open Favourites or the guide, change the audio track, record... For this profile on this device.'),
-          value: count == 0 ? null : '$count',
-          page: (_) => const RemoteButtonsScreen()),
+      // Apple TV: the Siri Remote has no spare buttons to learn (Menu, TV
+      // and Siri belong to the system); its player arrows below work.
+      if (!isAppleTv)
+        SettingsLink(
+            id: 'remote_buttons',
+            floating: true,
+            icon: Icons.settings_remote_outlined,
+            title: tr('Remote buttons'),
+            subtitle: tr('Give spare buttons a job'),
+            help: tr(
+                'Press a button on your remote, then choose what a short press and a hold do: open Favourites or the guide, change the audio track, record... For this profile on this device.'),
+            value: count == 0 ? null : '$count',
+            page: (_) => const RemoteButtonsScreen()),
       for (final arrow in PlayerArrow.values) ...[
         SettingsChoice(
             id: 'player_arrow_${arrow.name}',
@@ -2275,16 +2296,16 @@ class SettingsCatalog {
                         'Press OK while a channel, movie or episode plays to open a card with the stream\'s details: resolution, frame rate, codecs, bitrate, quality variants, audio tracks, buffer and HDR. Off: OK shows only the channel info.'),
                 value: prefs.dataPool,
                 onChanged: prefs.setDataPool),
-            if (!usesMediaKit)
-              SettingsToggle(
-                  id: 'multiview_tip',
-                  icon: Icons.grid_view,
-                  title: tr('Show the Multiview tip'),
-                  help: tr(
-                      'The connections reminder shown when opening Multiview.'),
-                  value: !_storage.getMultiviewHideTips(),
-                  onChanged: (v) =>
-                      _save(() => _storage.setMultiviewHideTips(!v))),
+            // Every Multiview shows the tip (DesktopMultiviewScreen too).
+            SettingsToggle(
+                id: 'multiview_tip',
+                icon: Icons.grid_view,
+                title: tr('Show the Multiview tip'),
+                help: tr(
+                    'The connections reminder shown when opening Multiview.'),
+                value: !_storage.getMultiviewHideTips(),
+                onChanged: (v) =>
+                    _save(() => _storage.setMultiviewHideTips(!v))),
             if (!usesMediaKit)
               SettingsChoice(
                   id: 'multiview_frame_saver',

@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import '../services/hub_digital_releases.dart';
 import '../utils/image_urls.dart';
+import '../utils/refined_finish.dart';
 import 'hd_network_image.dart';
 import 'ink_layer.dart';
 
@@ -335,7 +336,7 @@ class _Slide extends StatelessWidget {
                         color: Colors.white,
                         fontSize: 17 * scale,
                         fontWeight: FontWeight.w600,
-                        shadows: shadow)),
+                        shadows: GlassBlur.shadows(shadow))),
                 if ((meta.description ?? '').isNotEmpty) ...[
                   SizedBox(height: 8 * scale),
                   Text(meta.description!,
@@ -345,7 +346,7 @@ class _Slide extends StatelessWidget {
                           color: Colors.white.withValues(alpha: 0.9),
                           fontSize: 15 * scale,
                           height: 1.3,
-                          shadows: shadow)),
+                          shadows: GlassBlur.shadows(shadow))),
                 ],
                 SizedBox(height: 16 * scale),
                 buttons,
@@ -379,7 +380,7 @@ class _Title extends StatelessWidget {
             fontSize: 40 * scale,
             height: 1.05,
             fontWeight: FontWeight.w800,
-            shadows: const [Shadow(blurRadius: 10)]));
+            shadows: GlassBlur.shadows(const [Shadow(blurRadius: 10)])));
     final logo = meta.logoUrl;
     if (logo == null) return name;
     final width = (maxWidth * 0.75).clamp(120.0, 460.0 * scale);

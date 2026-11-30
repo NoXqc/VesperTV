@@ -22,6 +22,7 @@ import '../widgets/tv_dialog_option.dart';
 import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
 import 'hub_folder_screen.dart';
+import '../utils/refined_finish.dart';
 
 /// One Media Hub row (Popular / New / Featured / Recently watched / a
 /// source's catalog) expanded into a full poster grid — "Expand catalog" in
@@ -779,10 +780,11 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
         child: Text(cleanDisplayTitle(spot.name),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
-                shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
+                shadows: GlassBlur.shadows(
+                    [const Shadow(color: Colors.black, blurRadius: 8)]))),
       ),
       if (info.isNotEmpty) ...[
         const SizedBox(width: 14),

@@ -14,6 +14,7 @@ import '../services/playlist_manager.dart';
 import '../services/sports_channel_library.dart';
 import '../services/sports_networks.dart';
 import '../services/storage_service.dart';
+import '../services/apple_tv_render_size.dart';
 import '../utils/time_format.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/player_controls.dart';
@@ -23,6 +24,7 @@ import '../widgets/tv_menu_tile.dart';
 import '../widgets/tv_text_field_gate.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/desktop_video_status.dart';
+import '../widgets/plane_video.dart';
 
 /// Shared all-channel picker: selection is independent of filters and paging.
 class SportsChannelPicker extends StatefulWidget {
@@ -1197,6 +1199,8 @@ class _ChannelsHero extends StatelessWidget {
     final now = c == null ? null : epg.getCurrentProgram(c.epgId);
     final next = c == null ? null : epg.getNextProgram(c.epgId);
     final mini = usesMediaKit ? DesktopMiniPlayer.instance.controller : null;
+    // Apple TV: this page shows the guide's channel (never a cover).
+    if (mini != null) AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
     String hm(DateTime t) => TimeFormat.hm.format(t.toLocal());
     return SizedBox(
       height: height,
@@ -1213,11 +1217,14 @@ class _ChannelsHero extends StatelessWidget {
                     ? (mini != null
                         ? DesktopVideoWithSpinner(
                             player: mini.player,
-                            video: Video(
-                                controller: mini,
-                                controls: NoVideoControls,
-                                pauseUponEnteringBackgroundMode:
-                                    mediaKitPausesInBackground))
+                            video: PlaneVideo(
+                                player: mini.player,
+                                why: 'Sports Trak channels',
+                                child: Video(
+                                    controller: mini,
+                                    controls: NoVideoControls,
+                                    pauseUponEnteringBackgroundMode:
+                                        mediaKitPausesInBackground)))
                         : const VideoPlayerPane(
                             showEpgBar: false, showControls: false))
                     : Center(

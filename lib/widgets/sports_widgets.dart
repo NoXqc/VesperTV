@@ -318,13 +318,13 @@ class _SportsChipState extends State<SportsChip> {
                             : Colors.transparent),
                     width: _focused ? 2.5 : 1,
                   ),
-                  boxShadow: _focused
+                  boxShadow: GlassBlur.shadows(_focused
                       ? [
                           BoxShadow(
                               color: scheme.primary.withValues(alpha: 0.35),
                               blurRadius: 10)
                         ]
-                      : const [],
+                      : const []),
                 ),
                 focused: _focused),
             child: Row(
@@ -450,7 +450,7 @@ class _RedZonePillState extends State<RedZonePill>
                                     .withValues(alpha: 0.35 + 0.3 * t),
                             width: _focused ? 2.5 : 1,
                           ),
-                          boxShadow: [
+                          boxShadow: GlassBlur.shadows([
                             BoxShadow(
                               color: (_focused ? scheme.primary : _red)
                                   .withValues(alpha: 0.35 + 0.35 * t),
@@ -458,7 +458,7 @@ class _RedZonePillState extends State<RedZonePill>
                               spreadRadius: 1 * t,
                               offset: Offset(0, 2 + 2 * t),
                             ),
-                          ],
+                          ]),
                         ),
                         focused: _focused),
                     child: child,
