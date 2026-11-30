@@ -1199,6 +1199,25 @@ class CatalogDatabase {
     return rows.map(_rowToChannel).toList();
   }
 
+  /// Every movie of [playlistIds] that has the provider's TMDB id, as
+  /// (channel id, TMDB id): Trakt / Simkl marks for the whole catalog
+  /// (`TrackerSync.syncCatalog`), loaded categories or not.
+  Future<List<(String, String)>> vodTmdbIds(List<String> playlistIds) async {
+    if (playlistIds.isEmpty) return const [];
+    final db = await _database;
+    final placeholders = List.filled(playlistIds.length, '?').join(', ');
+    final rows = await db.query('vod_channels',
+        columns: ['id', 'tmdb_id'],
+        where: "playlist_id IN ($placeholders) AND tmdb_id IS NOT NULL "
+            "AND tmdb_id NOT IN ('', '0')",
+        whereArgs: playlistIds);
+    return [
+      for (final r in rows)
+        if (r['id'] is String && r['tmdb_id'] != null)
+          (r['id'] as String, '${r['tmdb_id']}'),
+    ];
+  }
+
   Future<List<XtreamSeries>> getAllFavoriteSeries(
       List<String> playlistIds) async {
     if (playlistIds.isEmpty) return [];

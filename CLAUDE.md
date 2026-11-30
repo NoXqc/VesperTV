@@ -539,6 +539,13 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-30 - Trakt history read-back after Trakt's July API change (`claude/trakt-watched-pages`,
+  worktree `VesperTV-claude-traktpages`, from main f4305423):** cillfog (Discord): Trakt history never pulled down,
+  scrobbling fine. Trakt 2026-07-03 (#775): `/sync/watched/*` = page 1 of 100 unless paged, shows' seasons only with
+  `extended=progress`: no episode was ever marked. `TrackerApi._traktPages` (250 a page, page-count header / empty /
+  repeated page stop) + `extended=progress`; the film backfill reads every film with a provider TMDB id from the
+  catalog database (`CatalogDatabase.vodTmdbIds`). Row in dev-notes/bugs-and-fixes.md. Tests: trakt_watched_pages_test,
+  catalog_vod_tmdb_ids_test. Not tested against a real Trakt account.
 - **Claude, 2026-11-30 - shared fixes from the Apple TV 1092 review (`claude/shared-fixes-1092`, worktree
   `VesperTV-claude-sharedfixes`, from main 6d3db439; owner: "Yes add them to main"):** found while merging main into
   `claude/appletv-catchup` (dev-notes/apple-tv.md "Up to par with main (build 1092)"). Home asks the mounted TV home for

@@ -476,6 +476,20 @@ class PlaylistManager extends ChangeNotifier {
   /// stops reading that column. Runs at most once per install, ever —
   /// guarded, not once per launch — and only ever touches Main's keys
   /// (this runs before any viewer other than Main can exist).
+  /// Every movie with the provider's TMDB id in the enabled playlists'
+  /// catalogs, as (channel id, TMDB id), straight from the database: the
+  /// Trakt / Simkl backfill must not depend on which categories the launch
+  /// pre-load reached (`TrackerSync.syncCatalog`).
+  Future<List<(String, String)>> catalogMovieTmdbIds() async {
+    final ids = _sessions.map((s) => s.profile.id).toList();
+    try {
+      return await _catalogDb.vodTmdbIds(ids);
+    } catch (e) {
+      debugPrint('PlaylistManager: catalog TMDB ids failed: $e');
+      return const [];
+    }
+  }
+
   Future<void> _reconcileFavoritesFromDbOnce() async {
     if (_storage.getFavoritesDbReconciled()) return;
     final playlistIds = _storage.getPlaylists().map((p) => p.id).toList();
