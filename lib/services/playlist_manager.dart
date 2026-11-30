@@ -1974,9 +1974,44 @@ class PlaylistManager extends ChangeNotifier {
               (url: url, knownChannelIds: knownChannelIdsFor(p.id)),
       ];
 
-  Set<String> knownChannelIdsFor(String playlistId) {
+  Set<String> knownChannelIdsFor(String playlistId) =>
+      _shownGuideIds(playlistId) ?? const {};
+
+  /// Each enabled playlist's guide links -> the guide ids of its shown
+  /// live channels ([knownChannelIdsFor]), merged when playlists share a
+  /// guide: what a guide update stores. Read by `EpgService` once the live
+  /// lists are loaded (`guideFilters`), not when the update was asked
+  /// for: a filter built before the list loaded was empty, and an empty
+  /// filter stores the whole guide, hidden channels included (owner's
+  /// Homatics, 2026-11-30: ~154,000 programmes for one guide). Null = a
+  /// playlist of that guide has no live list yet (the update skips that
+  /// guide and keeps its rows); an empty set = every channel is hidden.
+  Map<String, Set<String>?> guideFilters() {
+    final out = <String, Set<String>?>{};
+    for (final p in profiles) {
+      if (!p.enabled) continue;
+      final ids = _shownGuideIds(p.id);
+      for (final url in p.guideUrls) {
+        if (url.isEmpty) continue;
+        if (ids == null) {
+          out[url] = null;
+        } else if (!out.containsKey(url)) {
+          out[url] = {...ids};
+        } else {
+          out[url]?.addAll(ids);
+        }
+      }
+    }
+    return out;
+  }
+
+  /// The guide ids of [playlistId]'s shown live channels; null when its
+  /// live list isn't loaded (no session, or no channel yet).
+  Set<String>? _shownGuideIds(String playlistId) {
     final session = _sessionFor(playlistId);
-    if (session == null) return const {};
+    if (session == null) return null;
+    final live = session.isXtream ? session.liveChannels : session.channels;
+    if (live.isEmpty) return null;
     // Skip hidden groups/channels — a catalog with thousands of live
     // channels but only a handful of groups actually kept visible (a real
     // 8kStrong setup: 1,747 groups, ~15-20 active) was retaining EPG
@@ -1986,7 +2021,7 @@ class PlaylistManager extends ChangeNotifier {
     // memory for nothing, which is real pressure on a Fire Stick's tight
     // heap during an EPG refresh — confirmed as a contributing factor in a
     // real low-memory kill on real hardware.
-    return (session.isXtream ? session.liveChannels : session.channels)
+    return live
         .where((c) =>
             !session.hiddenGroups.contains(session.liveGroupOf(c)) &&
             !session.isLiveHidden(c.rawId))

@@ -251,8 +251,16 @@
     "id": "736aa18527839790",
     "category": "Live TV",
     "title": "Add or fix a guide",
-    "answer": "Each playlist can take its own guide link (XMLTV) and More guides for this playlist (up to 5) that fill the gaps in its own. An M3U playlist with no guide link uses the guides named in its first line (url-tvg), .xz files included. Update EPG Now reloads them all; a guide that fails is tried again later by itself.",
+    "answer": "Each playlist can take its own guide link (XMLTV) and More guides for this playlist (up to 15) that fill the gaps in its own. An M3U playlist with no guide link uses the guides named in its first line (url-tvg), .xz files included. Update EPG Now reloads them all; a guide that fails is tried again later by itself.",
     "controls": "Settings > Playlists & sources > TV guide (EPG)",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
+    "id": "c2d59d58a84b464c",
+    "category": "Live TV",
+    "title": "Free guides by country",
+    "answer": "Channels with no guide can be filled from free guides by country (epgshare01, a free site run on donations): 69 countries plus network and sports guides, read from the site when you open the page. The countries your groups are named after (UK | …, USA | …) come first, ticked, with how many channels have no guide. Add downloads them, links your channels to theirs by name (only the sure matches: the others can be linked in EPG Matching) and loads the programmes; it takes a few minutes and goes on if you leave the page. A playlist takes up to 15 extra guides, a guide only fills the channels no earlier guide fills, and it updates with the rest of the guide. OK on an added country removes it, with the links it made. Vesper AI and AI apps can do it too (\"fill my UK channels with a free guide\").",
+    "controls": "Settings > Playlists & sources > TV guide (EPG) > Free guides by country",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {

@@ -549,8 +549,21 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   previous / next programme, skips don't. Forgotten: < 1 min in, last 2 min / 5 %, caught up with live, stopped at
   its programme end; 15 days, 150 places. Guide: `CatchupPlaceLine` (light blue `0xFF4FC3F7`) under part-watched past
   programmes. 1 string x 8 languages; remote.html "Carry on a catch-up programme" + guide.json; dev-notes/catchup-plan.md
-  (last section). Tests: catchup_resume_test (8), catchup_resume_playback_test (4), catchup_guide_test (+1). Not
-  box-tested; desktop path untested (needs libmpv).
+  (last section). Tests: catchup_resume_test (8), catchup_resume_playback_test (4), catchup_guide_test (+1). Owner-
+  confirmed on the Homatics (1099) and the Apple TV (1098).
+- **Claude, 2026-11-30 - free guides by country + guide updates off the main thread (`claude/epg-update-filter`,
+  worktree `VesperTV-claude-epgfilter`, from main aedea300):** owner: Update EPG spun ~7 min on the Homatics (one guide
+  wrote ~154,000 programmes) + "even hidden channels" -> "Build 1-3"; then "fetch free EPG directly from the app"
+  + "The more countries the better" -> "Yes build it". (1) Each guide's channel filter is read after the live lists
+  load (`PlaylistManager.guideFilters` -> `EpgService.guideFilters`; not loaded = skipped + retried, all hidden =
+  skipped). (2) `EpgService.stallGuard` (2 min idle / 60 min) replaces the 10-minute cap. (3) Per-guide log lines.
+  (4) Guides are read on a background isolate (`xmltv_parser.dart`, `parseXmltvInIsolate`). (5) Settings > TV guide
+  (EPG) > More guides > **Free guides by country** (`free_guides.dart`, `free_guides_screen.dart`): epgshare01's own
+  list (69 countries + networks), the countries the groups name ticked, add -> link sure matches -> load, remove with
+  its links; AI `epg_matching` action `free_guides`. Extra guides cap 5 -> 15 (`PlaylistProfile.maxExtraGuides`).
+  23 strings x 8 languages; remote.html "Free guides by country" + guide.json. Details: dev-notes/free-guides.md.
+  Tests: epg_update_filter_test (8), free_guides_test (4), free_guides_screen_test (2). Owner on the Homatics (1102):
+  free guides worked, 156 channels matched ("usually the most watched ones").
 - **Claude, 2026-11-30 - Trakt history read-back after Trakt's July API change (`claude/trakt-watched-pages`,
   worktree `VesperTV-claude-traktpages`, from main f4305423):** cillfog (Discord): Trakt history never pulled down,
   scrobbling fine. Trakt 2026-07-03 (#775): `/sync/watched/*` = page 1 of 100 unless paged, shows' seasons only with

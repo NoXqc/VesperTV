@@ -29,8 +29,10 @@ class AppConstants {
   /// check, so the universal APK (built for TV boxes/Firesticks, where
   /// "auto" detection isn't reliable on non-certified hardware) can default
   /// straight to the TV layout, while the phone/arm64 build keeps "auto".
-  static const String defaultLayoutMode =
-      String.fromEnvironment('DEFAULT_LAYOUT_MODE', defaultValue: 'auto');
+  static const String defaultLayoutMode = String.fromEnvironment(
+    'DEFAULT_LAYOUT_MODE',
+    defaultValue: 'auto',
+  );
 
   /// Fresh-install default for [AppPreferences.guideViewMode] — 'live'
   /// (the original single-channel now/next view) or 'timeline' (the
@@ -314,7 +316,7 @@ class AppConstants {
     72,
     168,
     240,
-    336
+    336,
   ];
 
   // LEGACY global scalars — one playlist's mode/login, superseded by
@@ -534,6 +536,10 @@ class AppConstants {
   /// Per viewer, device-only: where catch-up programmes were left
   /// (`CatchupResume`), so picking one again in the guide carries on there.
   static const String keyCatchupPlaces = 'vesper_catchup_places';
+
+  /// Device-only: the guide links the free guides by country made, per
+  /// playlist and guide (`FreeGuideFill.remove` takes them back).
+  static const String keyFreeGuideLinks = 'vesper_free_guide_links';
 
   /// Settings > General > Startup: Update in the background (opt-in,
   /// device-only). A due full catalog sync runs behind the app instead of

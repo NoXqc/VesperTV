@@ -13,6 +13,7 @@ import '../../utils/constants.dart';
 import '../../utils/tv_theme.dart';
 import '../../utils/xtream.dart';
 import '../../models/playlist_profile.dart';
+import 'free_guides_screen.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../catalog_sync_screen.dart';
@@ -475,7 +476,7 @@ class _ExtraGuides extends StatefulWidget {
 }
 
 class _ExtraGuidesState extends State<_ExtraGuides> {
-  static const _max = 5;
+  static const _max = PlaylistProfile.maxExtraGuides;
   final _controller = TextEditingController();
   final _fieldFocus = FocusNode(debugLabel: 'extra-epg-field');
 
@@ -512,7 +513,7 @@ class _ExtraGuidesState extends State<_ExtraGuides> {
       return;
     }
     if (urls.length >= _max) {
-      _say(tr('Five extra guides at most.'));
+      _say(tr('Up to {count} extra guides per playlist.', {'count': _max}));
       return;
     }
     _controller.clear();
@@ -556,6 +557,14 @@ class _ExtraGuidesState extends State<_ExtraGuides> {
         Text(
           tr('They load after the guide of the playlist, in this order. A channel an earlier guide already fills keeps it, so these only fill the gaps. A channel is filled when the ids in the feed match it, or once you assign it a guide channel.'),
           style: text.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        // Free guides by country (FreeGuides): the site's list, read now.
+        OutlinedButton.icon(
+          icon: const Icon(Icons.public),
+          label: Text(tr('Free guides by country')),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => FreeGuidesScreen(playlistId: widget.profile.id))),
         ),
         const SizedBox(height: 8),
         for (final (i, url) in urls.indexed)

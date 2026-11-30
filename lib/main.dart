@@ -915,7 +915,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         ..catchupDaysProvider = _playlistManager.catchupDaysByEpgId
         ..nameEventsProvider = _playlistManager.channelNameEventsByEpgId
         ..idleEventIdsProvider = _playlistManager.idleEventChannelEpgIds
-        ..beforeRefresh = _playlistManager.ensureLiveChannelsLoaded;
+        ..beforeRefresh = _playlistManager.ensureLiveChannelsLoaded
+        // Each guide's channel filter, read after the lists loaded.
+        ..guideFilters = _playlistManager.guideFilters;
       // An M3U's own guides (`#EXTM3U url-tvg`), found at a download or the
       // first launch after an update: loaded at once.
       _playlistManager.onGuidesFound =

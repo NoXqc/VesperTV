@@ -4342,4 +4342,51 @@ const Map<String, String> kEl = {
       "{count} κρυμμένα — θα τα βρείτε ξανά στις Ρυθμίσεις > Διαχείριση λιστών > Κρυμμένα κανάλια",
   // Catch-up picked again in the guide: where it was left.
   "Resumed at {time}": "Συνέχεια από τις {time}",
+  // Free guides by country (epgshare01).
+  "Up to {count} extra guides per playlist.":
+      "Έως {count} επιπλέον οδηγοί ανά λίστα.",
+  "Remove this guide from the playlist? The channels it filled go back to no guide.":
+      "Αφαίρεση αυτού του οδηγού από τη λίστα; Τα κανάλια που συμπλήρωνε μένουν ξανά χωρίς οδηγό.",
+  "Free guides by country":
+      "Δωρεάν οδηγοί ανά χώρα",
+  "The list of free guides did not answer. Try again later.":
+      "Η λίστα με τους δωρεάν οδηγούς δεν απαντά. Δοκιμάστε ξανά αργότερα.",
+  "Reading the list of free guides…":
+      "Ανάγνωση της λίστας δωρεάν οδηγών…",
+  "Added":
+      "Προστέθηκε",
+  "{count} channels without a guide":
+      "{count} κανάλια χωρίς οδηγό",
+  "Fill the channels that have no guide with free guides from {site}, a free site run on donations. VesperTV links your channels to their channels by name. A guide only fills the channels no earlier guide fills.":
+      "Συμπληρώστε τα κανάλια χωρίς οδηγό με δωρεάν οδηγούς από το {site}, έναν δωρεάν ιστότοπο που ζει από δωρεές. Το VesperTV συνδέει τα κανάλια σας με τα δικά τους με βάση το όνομα. Ένας οδηγός συμπληρώνει μόνο τα κανάλια που δεν συμπληρώνει κανένας προηγούμενος οδηγός.",
+  "Add the ticked guides ({count})":
+      "Προσθήκη των επιλεγμένων οδηγών ({count})",
+  "Suggested for this playlist":
+      "Προτεινόμενοι για αυτή τη λίστα",
+  "Added to this playlist":
+      "Προστέθηκαν σε αυτή τη λίστα",
+  "Networks and sports":
+      "Δίκτυα και αθλητικά",
+  "Linking your channels…":
+      "Σύνδεση των καναλιών σας…",
+  "Loading the programmes…":
+      "Φόρτωση των προγραμμάτων…",
+  "Downloading the guides…":
+      "Λήψη των οδηγών…",
+  "This can take a few minutes. You can leave this page: it carries on.":
+      "Μπορεί να πάρει μερικά λεπτά. Μπορείτε να φύγετε από αυτή τη σελίδα: συνεχίζει.",
+  "Adding the guides did not work: {error}":
+      "Η προσθήκη των οδηγών δεν πέτυχε: {error}",
+  "No channel was linked: the names in these guides did not match your channels.":
+      "Κανένα κανάλι δεν συνδέθηκε: τα ονόματα σε αυτούς τους οδηγούς δεν ταιριάζουν με τα κανάλια σας.",
+  "{count} channels now have a guide.":
+      "{count} κανάλια έχουν πλέον οδηγό.",
+  "{count} more might be a match: link them yourself in EPG Matching (the next tab).":
+      "Άλλα {count} ίσως ταιριάζουν: συνδέστε τα εσείς στην Αντιστοίχιση EPG (την επόμενη καρτέλα).",
+  "Not downloaded: {names}. They are tried again at the next guide update.":
+      "Δεν έγινε λήψη: {names}. Θα ξαναδοκιμαστούν στην επόμενη ενημέρωση του οδηγού.",
+  "An AI app wants to add {count} free guides.":
+      "Μια εφαρμογή AI θέλει να προσθέσει {count} δωρεάν οδηγούς.",
+  "An AI app wants to remove {count} free guides.":
+      "Μια εφαρμογή AI θέλει να αφαιρέσει {count} δωρεάν οδηγούς.",
 };

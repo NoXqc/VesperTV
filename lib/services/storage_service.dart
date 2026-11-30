@@ -56,13 +56,14 @@ class StorageService {
 
   /// Include associated private files alongside the preference payload.
   Future<Map<String, Object>> withProfilePhotos(
-      Map<String, Object> values) async {
+    Map<String, Object> values,
+  ) async {
     final snapshots = await localPlaylists.export(getPlaylists());
     return {
       ...values,
-      'vesper_profile_photos': await profilePhotos.export(getViewerProfiles()
-          .where((p) => p.photoVersion > 0)
-          .map((p) => p.id)),
+      'vesper_profile_photos': await profilePhotos.export(
+        getViewerProfiles().where((p) => p.photoVersion > 0).map((p) => p.id),
+      ),
       if (snapshots.isNotEmpty) 'vesper_imported_playlists': snapshots,
       // Every viewer's Continue Watching / channel history: cache files, not
       // prefs, so a transfer used to arrive with empty History rows (owner,
@@ -130,8 +131,11 @@ class StorageService {
   }
 
   /// Only a newly created viewer is a valid destination. Main is read-only.
-  Future<void> copyMainToViewer(String id, Set<ProfileCopy> options,
-      {required bool restricted}) async {
+  Future<void> copyMainToViewer(
+    String id,
+    Set<ProfileCopy> options, {
+    required bool restricted,
+  }) async {
     if (id == AppConstants.mainViewerId ||
         !ProfilePhotos.validId(id) ||
         getViewerProfiles().any((p) => p.id == id)) {
@@ -166,17 +170,27 @@ class StorageService {
 
   /// [allowed]: a kids profile's allowlist, without adult-named groups
   /// (always hidden there, `isAdultGroupName`).
-  int viewerGroupCount(String playlistId, String viewerId,
-          {bool allowed = false}) =>
-      (_prefs.getStringList(_vk(
+  int viewerGroupCount(
+    String playlistId,
+    String viewerId, {
+    bool allowed = false,
+  }) =>
+      (_prefs.getStringList(
+                _vk(
                   '${allowed ? AppConstants.keyShownGroups : AppConstants.keyHiddenGroups}_$playlistId',
-                  viewerId: viewerId)) ??
+                  viewerId: viewerId,
+                ),
+              ) ??
               [])
           .where((g) => !allowed || !isAdultGroupName(g))
           .length;
   int viewerHiddenChannelCount(String playlistId, String viewerId) =>
-      (_prefs.getStringList(_vk('${AppConstants.keyHiddenChannels}_$playlistId',
-                  viewerId: viewerId)) ??
+      (_prefs.getStringList(
+                _vk(
+                  '${AppConstants.keyHiddenChannels}_$playlistId',
+                  viewerId: viewerId,
+                ),
+              ) ??
               [])
           .length;
 
@@ -367,8 +381,10 @@ class StorageService {
   }
 
   Future<void> setPlaylists(List<PlaylistProfile> playlists) =>
-      _prefs.setString(AppConstants.keyPlaylists,
-          jsonEncode(playlists.map((p) => p.toJson()).toList()));
+      _prefs.setString(
+        AppConstants.keyPlaylists,
+        jsonEncode(playlists.map((p) => p.toJson()).toList()),
+      );
 
   bool getMigratedToMultiPlaylist() =>
       _prefs.getBool(AppConstants.keyMigratedToMultiPlaylist) ?? false;
@@ -559,11 +575,14 @@ class StorageService {
 
   /// Per viewer (see [AppConstants.keyArchiveSourcePrefs]); [viewerId] =
   /// another profile's (a source's Profiles picker), else the one in use.
-  String? getArchiveSourcePrefsJson({String? viewerId}) => _prefs
-      .getString(_vk(AppConstants.keyArchiveSourcePrefs, viewerId: viewerId));
+  String? getArchiveSourcePrefsJson({String? viewerId}) => _prefs.getString(
+        _vk(AppConstants.keyArchiveSourcePrefs, viewerId: viewerId),
+      );
   Future<void> setArchiveSourcePrefsJson(String json, {String? viewerId}) =>
       _prefs.setString(
-          _vk(AppConstants.keyArchiveSourcePrefs, viewerId: viewerId), json);
+        _vk(AppConstants.keyArchiveSourcePrefs, viewerId: viewerId),
+        json,
+      );
 
   /// Languages picked from online subtitles (add-on codes like "fre"),
   /// most recent first — the player's Subtitles list offers them directly.
@@ -590,7 +609,9 @@ class StorageService {
   Future<void> addOnlineSubtitleLang(String lang) {
     final list = [lang, ...getOnlineSubtitleLangs().where((l) => l != lang)];
     return _prefs.setStringList(
-        AppConstants.keyOnlineSubtitleLangs, list.take(3).toList());
+      AppConstants.keyOnlineSubtitleLangs,
+      list.take(3).toList(),
+    );
   }
 
   /// When "What's New" was last TMDB-enriched — see
@@ -602,7 +623,9 @@ class StorageService {
   }
 
   Future<void> setWhatsNewTmdbLastRefreshed(DateTime time) => _prefs.setString(
-      AppConstants.keyWhatsNewTmdbLastRefreshed, time.toIso8601String());
+        AppConstants.keyWhatsNewTmdbLastRefreshed,
+        time.toIso8601String(),
+      );
 
   /// See `AppConstants.keyWhatsNewVodIds`'s doc comment. Empty (not null)
   /// when never refreshed yet — callers treat that as "nothing curated
@@ -795,6 +818,12 @@ class StorageService {
   /// The key the viewer in use keeps them under (`CatchupResume` reads
   /// again after a profile switch).
   String catchupPlacesKey() => _vk(AppConstants.keyCatchupPlaces);
+
+  /// The guide links the free guides by country made (`FreeGuideFill`).
+  String? getFreeGuideLinks() =>
+      _prefs.getString(AppConstants.keyFreeGuideLinks);
+  Future<void> setFreeGuideLinks(String json) =>
+      _prefs.setString(AppConstants.keyFreeGuideLinks, json);
   Future<void> setFastStartup(bool value) =>
       _prefs.setBool(AppConstants.keyFastStartup, value);
   Future<void> setAskBeforeExit(bool value) =>
@@ -819,7 +848,9 @@ class StorageService {
 
   /// See [AppConstants.keyContentUpdatesNextDue]. 0 = check at the next run.
   Future<void> setContentUpdatesNextDue(DateTime? at) => _prefs.setInt(
-      AppConstants.keyContentUpdatesNextDue, at?.millisecondsSinceEpoch ?? 0);
+        AppConstants.keyContentUpdatesNextDue,
+        at?.millisecondsSinceEpoch ?? 0,
+      );
 
   String? getLiveGroupSort() => _prefs.getString(AppConstants.keyLiveGroupSort);
   Future<void> setLiveGroupSort(String value) =>
@@ -868,11 +899,12 @@ class StorageService {
   String? getAiBaseUrl() => _prefs.getString(AppConstants.keyAiBaseUrl);
 
   /// Saves the Your AI form at once; an empty value removes that key.
-  Future<void> setAiConfig(
-      {required String? provider,
-      required String model,
-      required String apiKey,
-      required String baseUrl}) async {
+  Future<void> setAiConfig({
+    required String? provider,
+    required String model,
+    required String apiKey,
+    required String baseUrl,
+  }) async {
     Future<void> put(String key, String? v) => v == null || v.trim().isEmpty
         ? _prefs.remove(key)
         : _prefs.setString(key, v.trim());
@@ -1024,7 +1056,9 @@ class StorageService {
       (_prefs.getStringList(AppConstants.keyCatchupTsPlaylists) ?? const [])
           .toSet();
   Future<void> setCatchupTsPlaylists(Set<String> ids) => _prefs.setStringList(
-      AppConstants.keyCatchupTsPlaylists, ids.toList()..sort());
+        AppConstants.keyCatchupTsPlaylists,
+        ids.toList()..sort(),
+      );
 
   bool getSkipSegments() =>
       _prefs.getBool(AppConstants.keySkipSegments) ?? true;
@@ -1122,7 +1156,8 @@ class StorageService {
 
   bool getWallpaperOnProfiles({String? viewerId}) =>
       _prefs.getBool(
-          _vk(AppConstants.keyWallpaperOnProfiles, viewerId: viewerId)) ??
+        _vk(AppConstants.keyWallpaperOnProfiles, viewerId: viewerId),
+      ) ??
       false;
   Future<void> setWallpaperOnProfiles(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyWallpaperOnProfiles), value);
@@ -1166,12 +1201,15 @@ class StorageService {
   int getPlayerBarTransparency() =>
       _playerMenuPercent(AppConstants.keyPlayerBarTransparency);
   Future<void> setPlayerBarTransparency(int value) => _prefs.setInt(
-      _vk(AppConstants.keyPlayerBarTransparency), value.clamp(0, 100).toInt());
+        _vk(AppConstants.keyPlayerBarTransparency),
+        value.clamp(0, 100).toInt(),
+      );
   int getPlayerOptionsTransparency() =>
       _playerMenuPercent(AppConstants.keyPlayerOptionsTransparency);
   Future<void> setPlayerOptionsTransparency(int value) => _prefs.setInt(
-      _vk(AppConstants.keyPlayerOptionsTransparency),
-      value.clamp(0, 100).toInt());
+        _vk(AppConstants.keyPlayerOptionsTransparency),
+        value.clamp(0, 100).toInt(),
+      );
 
   /// The TV player's options row order (tile ids, see
   /// `ReorderableOptionTiles`); empty = the default order.
@@ -1301,7 +1339,8 @@ class StorageService {
   Future<void> setSportsMode(bool value) =>
       _prefs.setBool(_vk(AppConstants.keySportsMode), value);
   Future<void> setSportsHideScores(bool value) => _sportsChanged(
-      _prefs.setBool(_vk(AppConstants.keySportsHideScores), value));
+        _prefs.setBool(_vk(AppConstants.keySportsHideScores), value),
+      );
 
   /// Raw JSON of the user's game/team -> channel picks; parsed by
   /// `SportsChannelPicks` (null = none yet).
@@ -1335,7 +1374,8 @@ class StorageService {
       _prefs.getStringList(_vk(AppConstants.keySportsFollowedTeams)) ??
       const [];
   Future<void> setSportsFollowedTeams(List<String> teams) => _sportsChanged(
-      _prefs.setStringList(_vk(AppConstants.keySportsFollowedTeams), teams));
+        _prefs.setStringList(_vk(AppConstants.keySportsFollowedTeams), teams),
+      );
 
   /// Last Multiview layout: true = 4 screens (2x2), false = 2 stacked.
   bool getMultiviewQuad() =>
@@ -1416,7 +1456,9 @@ class StorageService {
           .clamp(0, 100)
           .toInt();
   Future<void> setGuideTransparency(int value) => _prefs.setInt(
-      _vk(AppConstants.keyGuideTransparency), value.clamp(0, 100).toInt());
+        _vk(AppConstants.keyGuideTransparency),
+        value.clamp(0, 100).toInt(),
+      );
 
   bool getAutoTrailers() =>
       _prefs.getBool(AppConstants.keyAutoTrailers) ?? false;
@@ -1531,7 +1573,9 @@ class StorageService {
           .toSet();
   Future<void> setHiddenGroups(String playlistId, Set<String> groups) =>
       _prefs.setStringList(
-          _vkp(AppConstants.keyHiddenGroups, playlistId), groups.toList());
+        _vkp(AppConstants.keyHiddenGroups, playlistId),
+        groups.toList(),
+      );
 
   /// Keyed by `Channel.rawId` (not the composite `id`) — this is already
   /// namespaced per playlist and per viewer via the key suffixes, same as
@@ -1542,7 +1586,9 @@ class StorageService {
           .toSet();
   Future<void> setHiddenChannels(String playlistId, Set<String> rawIds) =>
       _prefs.setStringList(
-          _vkp(AppConstants.keyHiddenChannels, playlistId), rawIds.toList());
+        _vkp(AppConstants.keyHiddenChannels, playlistId),
+        rawIds.toList(),
+      );
 
   /// See [AppConstants.keyPlaylistEdits].
   String? getPlaylistEditsJson(String playlistId) =>
@@ -1594,21 +1640,27 @@ class StorageService {
   /// entry isn't unheard of elsewhere in this file) reads back as empty
   /// rather than throwing.
   Map<String, String> getEpgIdOverrides(String playlistId) {
-    final raw =
-        _prefs.getString('${AppConstants.keyEpgIdOverrides}_$playlistId');
+    final raw = _prefs.getString(
+      '${AppConstants.keyEpgIdOverrides}_$playlistId',
+    );
     if (raw == null) return {};
     try {
-      return (jsonDecode(raw) as Map<String, dynamic>)
-          .map((k, v) => MapEntry(k, v as String));
+      return (jsonDecode(raw) as Map<String, dynamic>).map(
+        (k, v) => MapEntry(k, v as String),
+      );
     } catch (_) {
       return {};
     }
   }
 
   Future<void> setEpgIdOverrides(
-          String playlistId, Map<String, String> overrides) =>
-      _prefs.setString('${AppConstants.keyEpgIdOverrides}_$playlistId',
-          jsonEncode(overrides));
+    String playlistId,
+    Map<String, String> overrides,
+  ) =>
+      _prefs.setString(
+        '${AppConstants.keyEpgIdOverrides}_$playlistId',
+        jsonEncode(overrides),
+      );
 
   /// Keyed by `Channel.rawId` -> the linked channel's own (playlistId,
   /// rawId) — see [AppConstants.keyChannelLinks]'s doc comment. Same
@@ -1622,7 +1674,7 @@ class StorageService {
         final m = v as Map<String, dynamic>;
         return MapEntry(k, (
           playlistId: m['playlistId'] as String,
-          rawId: m['rawId'] as String
+          rawId: m['rawId'] as String,
         ));
       });
     } catch (_) {
@@ -1631,43 +1683,61 @@ class StorageService {
   }
 
   Future<void> setChannelLinks(
-          String playlistId, Map<String, ChannelLink> links) =>
+    String playlistId,
+    Map<String, ChannelLink> links,
+  ) =>
       _prefs.setString(
-          '${AppConstants.keyChannelLinks}_$playlistId',
-          jsonEncode(links.map((k, v) =>
-              MapEntry(k, {'playlistId': v.playlistId, 'rawId': v.rawId}))));
+        '${AppConstants.keyChannelLinks}_$playlistId',
+        jsonEncode(
+          links.map(
+            (k, v) =>
+                MapEntry(k, {'playlistId': v.playlistId, 'rawId': v.rawId}),
+          ),
+        ),
+      );
 
   /// See [AppConstants.keyAutoPairedChannelLinks]'s doc comment.
   Set<String> getAutoPairedChannelLinks(String playlistId) =>
       (_prefs.getStringList(
-                  '${AppConstants.keyAutoPairedChannelLinks}_$playlistId') ??
+                '${AppConstants.keyAutoPairedChannelLinks}_$playlistId',
+              ) ??
               [])
           .toSet();
   Future<void> setAutoPairedChannelLinks(
-          String playlistId, Set<String> rawIds) =>
+    String playlistId,
+    Set<String> rawIds,
+  ) =>
       _prefs.setStringList(
-          '${AppConstants.keyAutoPairedChannelLinks}_$playlistId',
-          rawIds.toList());
+        '${AppConstants.keyAutoPairedChannelLinks}_$playlistId',
+        rawIds.toList(),
+      );
 
   /// See [AppConstants.keyAutoPairedEpgOverrides]'s doc comment.
   Set<String> getAutoPairedEpgOverrides(String playlistId) =>
       (_prefs.getStringList(
-                  '${AppConstants.keyAutoPairedEpgOverrides}_$playlistId') ??
+                '${AppConstants.keyAutoPairedEpgOverrides}_$playlistId',
+              ) ??
               [])
           .toSet();
   Future<void> setAutoPairedEpgOverrides(
-          String playlistId, Set<String> rawIds) =>
+    String playlistId,
+    Set<String> rawIds,
+  ) =>
       _prefs.setStringList(
-          '${AppConstants.keyAutoPairedEpgOverrides}_$playlistId',
-          rawIds.toList());
+        '${AppConstants.keyAutoPairedEpgOverrides}_$playlistId',
+        rawIds.toList(),
+      );
 
   Set<String> getFavoritedGroups(String playlistId) => (_prefs.getStringList(
-              _vkp(AppConstants.keyFavoritedGroups, playlistId)) ??
+            _vkp(AppConstants.keyFavoritedGroups, playlistId),
+          ) ??
           [])
       .toSet();
   Future<void> setFavoritedGroups(String playlistId, Set<String> groups) =>
       _prefs.setStringList(
-          _vkp(AppConstants.keyFavoritedGroups, playlistId), groups.toList());
+        _vkp(AppConstants.keyFavoritedGroups, playlistId),
+        groups.toList(),
+      );
 
   /// See [AppConstants.keyGroupColors]: group title -> colour id, for a
   /// playlist's groups ([scope] = its id) or the viewer's own groups
@@ -1698,29 +1768,38 @@ class StorageService {
   /// Empty = provider order (nothing moved yet).
   List<String> getGroupOrder(String playlistId, String type) =>
       _prefs.getStringList(
-          _vkp('${AppConstants.keyGroupOrder}_$type', playlistId)) ??
+        _vkp('${AppConstants.keyGroupOrder}_$type', playlistId),
+      ) ??
       [];
   Future<void> setGroupOrder(
-          String playlistId, String type, List<String> titles) =>
+    String playlistId,
+    String type,
+    List<String> titles,
+  ) =>
       _prefs.setStringList(
-          _vkp('${AppConstants.keyGroupOrder}_$type', playlistId), titles);
+        _vkp('${AppConstants.keyGroupOrder}_$type', playlistId),
+        titles,
+      );
 
   /// See [AppConstants.keyHiddenPlaylistGroups]; [category] is
   /// 'tv'/'vod'/'series'.
   Set<String> getHiddenPlaylistGroups(String category) => (_prefs.getStringList(
-              _vk('${AppConstants.keyHiddenPlaylistGroups}_$category')) ??
+            _vk('${AppConstants.keyHiddenPlaylistGroups}_$category'),
+          ) ??
           const <String>[])
       .toSet();
   Future<void> setHiddenPlaylistGroups(String category, Set<String> ids) =>
       _prefs.setStringList(
-          _vk('${AppConstants.keyHiddenPlaylistGroups}_$category'),
-          ids.toList());
+        _vk('${AppConstants.keyHiddenPlaylistGroups}_$category'),
+        ids.toList(),
+      );
 
   /// Group title → ordered live channel rawIds — see
   /// [AppConstants.keyChannelOrder]. Empty = provider order everywhere.
   Map<String, List<String>> getChannelOrder(String playlistId) {
-    final raw =
-        _prefs.getString(_vkp(AppConstants.keyChannelOrder, playlistId));
+    final raw = _prefs.getString(
+      _vkp(AppConstants.keyChannelOrder, playlistId),
+    );
     if (raw == null || raw.isEmpty) return {};
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
@@ -1734,9 +1813,13 @@ class StorageService {
   }
 
   Future<void> setChannelOrder(
-          String playlistId, Map<String, List<String>> order) =>
+    String playlistId,
+    Map<String, List<String>> order,
+  ) =>
       _prefs.setString(
-          _vkp(AppConstants.keyChannelOrder, playlistId), jsonEncode(order));
+        _vkp(AppConstants.keyChannelOrder, playlistId),
+        jsonEncode(order),
+      );
 
   /// [AppConstants.keyMyGroups]'s raw JSON (parsed by `UserGroups`).
   String? getMyGroups() => _prefs.getString(_vk(AppConstants.keyMyGroups));
@@ -1750,17 +1833,22 @@ class StorageService {
       await save(viewer, json);
     } else {
       await _prefs.setString(
-          _vk(AppConstants.keyGameReminders, viewerId: viewer), json);
+        _vk(AppConstants.keyGameReminders, viewerId: viewer),
+        json,
+      );
     }
     onSportsNotificationsChanged?.call();
   }
 
   /// Programme reminders belong to this viewer and stay on this device.
-  String? getProgrammeReminders({String? viewerId}) => _prefs
-      .getString(_vk(AppConstants.keyProgrammeReminders, viewerId: viewerId));
+  String? getProgrammeReminders({String? viewerId}) => _prefs.getString(
+        _vk(AppConstants.keyProgrammeReminders, viewerId: viewerId),
+      );
   Future<void> setProgrammeReminders(String json, {String? viewerId}) =>
       _prefs.setString(
-          _vk(AppConstants.keyProgrammeReminders, viewerId: viewerId), json);
+        _vk(AppConstants.keyProgrammeReminders, viewerId: viewerId),
+        json,
+      );
 
   String? getEpisodeAlerts({String? viewerId}) =>
       _prefs.getString(_vk(AppConstants.keyEpisodeAlerts, viewerId: viewerId));
@@ -1768,26 +1856,39 @@ class StorageService {
       .setString(_vk(AppConstants.keyEpisodeAlerts, viewerId: viewerId), json);
 
   /// Match score subscriptions belong to this viewer and device, like reminders.
-  String? getMatchScoreAlerts({String? viewerId}) => _prefs
-      .getString(_vk(AppConstants.keyMatchScoreAlerts, viewerId: viewerId));
+  String? getMatchScoreAlerts({String? viewerId}) => _prefs.getString(
+        _vk(AppConstants.keyMatchScoreAlerts, viewerId: viewerId),
+      );
   Future<void> setMatchScoreAlerts(String json, {String? viewerId}) =>
-      _sportsChanged(_prefs.setString(
-          _vk(AppConstants.keyMatchScoreAlerts, viewerId: viewerId), json));
+      _sportsChanged(
+        _prefs.setString(
+          _vk(AppConstants.keyMatchScoreAlerts, viewerId: viewerId),
+          json,
+        ),
+      );
 
   /// Leagues whose every goal alerts this viewer (league ids).
   List<String> getLeagueGoalAlerts({String? viewerId}) =>
       _prefs.getStringList(
-          _vk(AppConstants.keyLeagueGoalAlerts, viewerId: viewerId)) ??
+        _vk(AppConstants.keyLeagueGoalAlerts, viewerId: viewerId),
+      ) ??
       const [];
   Future<void> setLeagueGoalAlerts(List<String> ids, {String? viewerId}) =>
-      _sportsChanged(_prefs.setStringList(
-          _vk(AppConstants.keyLeagueGoalAlerts, viewerId: viewerId), ids));
+      _sportsChanged(
+        _prefs.setStringList(
+          _vk(AppConstants.keyLeagueGoalAlerts, viewerId: viewerId),
+          ids,
+        ),
+      );
 
-  String? getSportsChannelLists({String? viewerId}) => _prefs
-      .getString(_vk(AppConstants.keySportsChannelLists, viewerId: viewerId));
+  String? getSportsChannelLists({String? viewerId}) => _prefs.getString(
+        _vk(AppConstants.keySportsChannelLists, viewerId: viewerId),
+      );
   Future<void> setSportsChannelLists(String json, {String? viewerId}) =>
       _prefs.setString(
-          _vk(AppConstants.keySportsChannelLists, viewerId: viewerId), json);
+        _vk(AppConstants.keySportsChannelLists, viewerId: viewerId),
+        json,
+      );
   Future<void> setMyGroups(String json) =>
       _prefs.setString(_vk(AppConstants.keyMyGroups), json);
 
@@ -1800,16 +1901,22 @@ class StorageService {
   /// Live Favourites order across playlists (per viewer).
   List<String> getFavoriteLiveOrder() =>
       _prefs.getStringList(_vk(AppConstants.keyFavoriteLiveOrder)) ?? [];
-  Future<void> setFavoriteLiveOrder(List<String> ids,
-          {String? viewerId}) async =>
+  Future<void> setFavoriteLiveOrder(
+    List<String> ids, {
+    String? viewerId,
+  }) async =>
       _prefs.setStringList(
-          _vk(AppConstants.keyFavoriteLiveOrder, viewerId: viewerId), ids);
+        _vk(AppConstants.keyFavoriteLiveOrder, viewerId: viewerId),
+        ids,
+      );
 
   String? getFavoriteLiveSort() =>
       _prefs.getString(_vk(AppConstants.keyFavoriteLiveSort));
   Future<void> setFavoriteLiveSort(String value, {String? viewerId}) async =>
       _prefs.setString(
-          _vk(AppConstants.keyFavoriteLiveSort, viewerId: viewerId), value);
+        _vk(AppConstants.keyFavoriteLiveSort, viewerId: viewerId),
+        value,
+      );
 
   // --- Search history (per viewer) ------------------------------------------
 
@@ -1854,21 +1961,25 @@ class StorageService {
   // actually run" timestamp needs its own namespaced key here.
 
   DateTime? getLastFullSyncAt(String playlistId) {
-    final raw =
-        _prefs.getString('${AppConstants.keyLastFullSyncAt}_$playlistId');
+    final raw = _prefs.getString(
+      '${AppConstants.keyLastFullSyncAt}_$playlistId',
+    );
     return raw == null ? null : DateTime.tryParse(raw);
   }
 
   Future<void> setLastFullSyncAt(String playlistId, DateTime time) =>
-      _prefs.setString('${AppConstants.keyLastFullSyncAt}_$playlistId',
-          time.toIso8601String());
+      _prefs.setString(
+        '${AppConstants.keyLastFullSyncAt}_$playlistId',
+        time.toIso8601String(),
+      );
 
   /// When Update Content's one-request list last failed on this playlist's
   /// server: one request per category for a week after (no wasted wait at
   /// every update). Null = never, or it worked since.
   DateTime? getXtreamListFailedAt(String playlistId) {
-    final raw =
-        _prefs.getString('${AppConstants.keyXtreamListFailed}_$playlistId');
+    final raw = _prefs.getString(
+      '${AppConstants.keyXtreamListFailed}_$playlistId',
+    );
     return raw == null ? null : DateTime.tryParse(raw);
   }
 
@@ -1899,9 +2010,14 @@ class StorageService {
   Map<String, String> _aliasesFor(String viewer) =>
       _archiveAliases.putIfAbsent(viewer, () {
         try {
-          return Map<String, String>.from(jsonDecode(_prefs.getString(
-                  _vk('vesper_archive_identities', viewerId: viewer)) ??
-              '{}') as Map);
+          return Map<String, String>.from(
+            jsonDecode(
+              _prefs.getString(
+                    _vk('vesper_archive_identities', viewerId: viewer),
+                  ) ??
+                  '{}',
+            ) as Map,
+          );
         } catch (_) {
           return <String, String>{};
         }
@@ -1935,42 +2051,63 @@ class StorageService {
       final legacy = entry.key, canonical = entry.value;
       if (aliases[legacy] == canonical || legacy == canonical) continue;
       final previous = _progressId(legacy, viewer: viewer);
-      final position =
-          _prefs.getInt(key(AppConstants.keyLastPositionPrefix, previous));
-      final duration =
-          _prefs.getInt(key(AppConstants.keyLastDurationPrefix, previous));
-      final fraction = _prefs
-          .getBool(key(AppConstants.keyLastPositionPrefix, 'frac:$previous'));
+      final position = _prefs.getInt(
+        key(AppConstants.keyLastPositionPrefix, previous),
+      );
+      final duration = _prefs.getInt(
+        key(AppConstants.keyLastDurationPrefix, previous),
+      );
+      final fraction = _prefs.getBool(
+        key(AppConstants.keyLastPositionPrefix, 'frac:$previous'),
+      );
       aliases[legacy] = canonical;
       archiveIdentityRevision++;
       changed = true;
       if (position != null &&
           !_prefs.containsKey(
-              key(AppConstants.keyLastPositionPrefix, canonical))) {
-        writes.add(_prefs.setInt(
-            key(AppConstants.keyLastPositionPrefix, canonical), position));
+            key(AppConstants.keyLastPositionPrefix, canonical),
+          )) {
+        writes.add(
+          _prefs.setInt(
+            key(AppConstants.keyLastPositionPrefix, canonical),
+            position,
+          ),
+        );
         if (duration != null) {
-          writes.add(_prefs.setInt(
-              key(AppConstants.keyLastDurationPrefix, canonical), duration));
+          writes.add(
+            _prefs.setInt(
+              key(AppConstants.keyLastDurationPrefix, canonical),
+              duration,
+            ),
+          );
         }
         if (fraction == true) {
-          writes.add(_prefs.setBool(
+          writes.add(
+            _prefs.setBool(
               key(AppConstants.keyLastPositionPrefix, 'frac:$canonical'),
-              true));
+              true,
+            ),
+          );
         }
       }
-      final resumeKey =
-          _vk('vesper_archive_resume_source_$canonical', viewerId: viewer);
+      final resumeKey = _vk(
+        'vesper_archive_resume_source_$canonical',
+        viewerId: viewer,
+      );
       final choice = _prefs.getString(
-          _vk('vesper_archive_resume_source_$previous', viewerId: viewer));
+        _vk('vesper_archive_resume_source_$previous', viewerId: viewer),
+      );
       if (choice != null && !_prefs.containsKey(resumeKey)) {
         writes.add(_prefs.setString(resumeKey, choice));
       }
     }
     if (changed) {
-      writes.add(_prefs.setString(
+      writes.add(
+        _prefs.setString(
           _vk('vesper_archive_identities', viewerId: viewer),
-          jsonEncode(aliases)));
+          jsonEncode(aliases),
+        ),
+      );
     }
     await Future.wait(writes);
   }
@@ -1981,16 +2118,28 @@ class StorageService {
       _vk('${AppConstants.keyLastDurationPrefix}${_progressId(channelId)}');
 
   /// Fingerprints only: never persist expiring add-on/CDN links here.
-  String? getArchiveResumeSource(String channelId, {String? viewerId}) =>
-      _prefs.getString(_vk(
+  String? getArchiveResumeSource(
+    String channelId, {
+    String? viewerId,
+  }) =>
+      _prefs.getString(
+        _vk(
           'vesper_archive_resume_source_${_progressId(channelId, viewer: viewerId)}',
-          viewerId: viewerId));
-  Future<void> setArchiveResumeSource(String channelId, String json,
-          {String? viewerId}) =>
+          viewerId: viewerId,
+        ),
+      );
+  Future<void> setArchiveResumeSource(
+    String channelId,
+    String json, {
+    String? viewerId,
+  }) =>
       _prefs.setString(
-          _vk('vesper_archive_resume_source_${_progressId(channelId, viewer: viewerId)}',
-              viewerId: viewerId),
-          json);
+        _vk(
+          'vesper_archive_resume_source_${_progressId(channelId, viewer: viewerId)}',
+          viewerId: viewerId,
+        ),
+        json,
+      );
 
   int getLastPosition(String channelId) =>
       _prefs.getInt(_positionKey(channelId)) ?? 0;
@@ -2008,13 +2157,16 @@ class StorageService {
   /// with the position prefix, so clearing history sweeps it too.
   static const resumeFractionScale = 1000000;
   String _fractionKey(String channelId) => _vk(
-      '${AppConstants.keyLastPositionPrefix}frac:${_progressId(channelId)}');
+        '${AppConstants.keyLastPositionPrefix}frac:${_progressId(channelId)}',
+      );
 
   Future<void> setResumeFraction(String channelId, double fraction) async {
     await _prefs.setBool(_fractionKey(channelId), true);
     await setLastDuration(channelId, resumeFractionScale);
     await setLastPosition(
-        channelId, (fraction.clamp(0.0, 1.0) * resumeFractionScale).round());
+      channelId,
+      (fraction.clamp(0.0, 1.0) * resumeFractionScale).round(),
+    );
   }
 
   bool isResumeFraction(String channelId) =>
@@ -2052,12 +2204,14 @@ class StorageService {
     final isMain = _activeViewerId == AppConstants.mainViewerId;
     final keys = _prefs
         .getKeys()
-        .where((k) =>
-            (k.startsWith(AppConstants.keyLastPositionPrefix) ||
-                k.startsWith(AppConstants.keyLastDurationPrefix)) &&
-            (isMain
-                ? !k.contains(AppConstants.viewerKeySuffix)
-                : k.endsWith(ownSuffix)))
+        .where(
+          (k) =>
+              (k.startsWith(AppConstants.keyLastPositionPrefix) ||
+                  k.startsWith(AppConstants.keyLastDurationPrefix)) &&
+              (isMain
+                  ? !k.contains(AppConstants.viewerKeySuffix)
+                  : k.endsWith(ownSuffix)),
+        )
         .toList();
     for (final key in keys) {
       await _prefs.remove(key);
@@ -2119,6 +2273,8 @@ class StorageService {
     AppConstants.keyContentUpdatesNextDue,
     // This box's own start (Open by itself).
     AppConstants.keyAutoStart,
+    // Which links the free guides made here (their own device's record).
+    AppConstants.keyFreeGuideLinks,
     // Not the Dispatcharr / Tuliprox sign-ins: Transfer and sync carry them,
     // encrypted like the playlists' passwords (owner, 2026-11-20).
   };
@@ -2195,7 +2351,8 @@ class StorageService {
   };
 
   static bool Function(String key) _keepSignInsUnless(
-          Map<String, Object?> values) =>
+    Map<String, Object?> values,
+  ) =>
       (key) => _signInKeys.contains(key) && !values.containsKey(key);
 
   /// Everything [_backupable] in the same type-tagged form as
@@ -2207,8 +2364,10 @@ class StorageService {
   Future<void> importForBackup(Map<String, Object?> values) =>
       _importWhere(values, _backupable, keep: _keepSignInsUnless(values));
 
-  Map<String, Object> _exportWhere(bool Function(String key) include,
-      {bool Function(String key)? skip}) {
+  Map<String, Object> _exportWhere(
+    bool Function(String key) include, {
+    bool Function(String key)? skip,
+  }) {
     final out = <String, Object>{};
     for (final key in _prefs.getKeys()) {
       if (!include(key) || (skip?.call(key) ?? false)) continue;
@@ -2225,7 +2384,7 @@ class StorageService {
         // every device (LOG-SHHSZH + LOG-2AJK8E, 2026-11-24).
         List l => {
             't': 'l',
-            'v': [for (final x in l) '$x']
+            'v': [for (final x in l) '$x'],
           },
         _ => null,
       };
@@ -2237,8 +2396,10 @@ class StorageService {
   /// Removes every [include] key not [keep]-protected, then writes
   /// [values]' [include] keys back with their tagged types.
   Future<void> _importWhere(
-      Map<String, Object?> values, bool Function(String key) include,
-      {bool Function(String key)? keep}) async {
+    Map<String, Object?> values,
+    bool Function(String key) include, {
+    bool Function(String key)? keep,
+  }) async {
     final previous = getViewerProfiles();
     for (final key in _prefs.getKeys().toList()) {
       if (keep?.call(key) ?? false) continue;
@@ -2269,7 +2430,7 @@ class StorageService {
         case 'l' when v is List:
           await _prefs.setStringList(entry.key, [
             for (final s in v)
-              if (s is String) s
+              if (s is String) s,
           ]);
       }
     }
@@ -2288,16 +2449,19 @@ class StorageService {
     final snapshots = values['vesper_imported_playlists'];
     if (snapshots is Map && snapshots.isNotEmpty) {
       await setPlaylists(
-          await localPlaylists.restore(getPlaylists(), snapshots));
+        await localPlaylists.restore(getPlaylists(), snapshots),
+      );
     }
     final photoIds = {
       ...previous.where((p) => p.photoVersion > 0).map((p) => p.id),
-      ...getViewerProfiles().where((p) => p.photoVersion > 0).map((p) => p.id)
+      ...getViewerProfiles().where((p) => p.photoVersion > 0).map((p) => p.id),
     };
     if (photoIds.isNotEmpty) {
       final photos = values['vesper_profile_photos'];
       await profilePhotos.restore(
-          photos is Map ? photos : {}, photoIds.where(ProfilePhotos.validId));
+        photos is Map ? photos : {},
+        photoIds.where(ProfilePhotos.validId),
+      );
     }
   }
 
@@ -2326,7 +2490,9 @@ class StorageService {
   }
 
   Future<void> setLastAutoBackup(DateTime when) => _prefs.setInt(
-      AppConstants.keyLastAutoBackup, when.millisecondsSinceEpoch);
+        AppConstants.keyLastAutoBackup,
+        when.millisecondsSinceEpoch,
+      );
 
   /// The Archive tab's data: its sources, plus the watch progress of its
   /// titles (position/duration keys of `archive::arc_…` channel ids — see
@@ -2367,8 +2533,11 @@ class StorageService {
   Future<void> importForTransfer(Map<String, Object?> values) {
     final keepSignIns = _keepSignInsUnless(values);
     final archive = values.containsKey(_transferArchiveExcluded);
-    return _importWhere(values, _transferable,
-        keep: (key) => keepSignIns(key) || (archive && _isArchiveKey(key)));
+    return _importWhere(
+      values,
+      _transferable,
+      keep: (key) => keepSignIns(key) || (archive && _isArchiveKey(key)),
+    );
   }
 
   /// Kept per device even when syncing, on top of what Transfer leaves
@@ -2449,7 +2618,9 @@ class StorageService {
   /// Writes values merged in from other devices ([exportForSync] form) and
   /// removes [removed] keys; device-only keys are never touched.
   Future<void> applySyncChanges(
-      Map<String, Object?> changed, Set<String> removed) async {
+    Map<String, Object?> changed,
+    Set<String> removed,
+  ) async {
     final before = getViewerProfiles();
     // All at once: each write updates the in-memory copy at once and Android
     // saves the queued ones together. One at a time, each waited for its
@@ -2471,7 +2642,7 @@ class StorageService {
         'd' when v is num => _prefs.setDouble(entry.key, v.toDouble()),
         'l' when v is List => _prefs.setStringList(entry.key, [
             for (final s in v)
-              if (s is String) s
+              if (s is String) s,
           ]),
         _ => null,
       };
@@ -2493,7 +2664,8 @@ class StorageService {
     final name = syncProfileNameKey(old.name);
     final target = now
         .where(
-            (p) => !known.contains(p.id) && syncProfileNameKey(p.name) == name)
+          (p) => !known.contains(p.id) && syncProfileNameKey(p.name) == name,
+        )
         .toList();
     if (target.length == 1) await setActiveViewerId(target.single.id);
   }
@@ -2504,10 +2676,12 @@ class StorageService {
     await _prefs.remove(AppConstants.keyLastFullSyncAt);
     final positionKeys = _prefs
         .getKeys()
-        .where((k) =>
-            k.startsWith(AppConstants.keyLastPositionPrefix) ||
-            k.startsWith(AppConstants.keyLastDurationPrefix) ||
-            k.startsWith('${AppConstants.keyLastFullSyncAt}_'))
+        .where(
+          (k) =>
+              k.startsWith(AppConstants.keyLastPositionPrefix) ||
+              k.startsWith(AppConstants.keyLastDurationPrefix) ||
+              k.startsWith('${AppConstants.keyLastFullSyncAt}_'),
+        )
         .toList();
     for (final key in positionKeys) {
       await _prefs.remove(key);
@@ -2569,8 +2743,10 @@ class StorageService {
   }
 
   Future<void> setViewerProfiles(List<ViewerProfile> profiles) =>
-      _prefs.setString(AppConstants.keyViewerProfiles,
-          jsonEncode(profiles.map((p) => p.toJson()).toList()));
+      _prefs.setString(
+        AppConstants.keyViewerProfiles,
+        jsonEncode(profiles.map((p) => p.toJson()).toList()),
+      );
 
   /// `{v, salt, hash}` — see `ParentalPin` for how this is produced/checked.
   /// Null means no PIN has ever been set (no restricted profile exists yet).
@@ -2604,7 +2780,9 @@ class StorageService {
   Future<void> setPinLockedUntil(DateTime? time) => time == null
       ? _prefs.remove(AppConstants.keyPinLockedUntil)
       : _prefs.setString(
-          AppConstants.keyPinLockedUntil, time.toIso8601String());
+          AppConstants.keyPinLockedUntil,
+          time.toIso8601String(),
+        );
 
   bool getFavoritesDbReconciled() =>
       _prefs.getBool(AppConstants.keyFavoritesDbReconciled) ?? false;
@@ -2619,20 +2797,30 @@ class StorageService {
           .toSet();
   Future<void> setShownGroups(String playlistId, Set<String> groups) =>
       _prefs.setStringList(
-          _vkp(AppConstants.keyShownGroups, playlistId), groups.toList());
+        _vkp(AppConstants.keyShownGroups, playlistId),
+        groups.toList(),
+      );
 
   /// [getShownGroups] of any viewer, active or not (Vesper AI edits a kids
   /// profile from a parent's).
   Set<String> getShownGroupsFor(String viewerId, String playlistId) =>
-      (_prefs.getStringList(_vk('${AppConstants.keyShownGroups}_$playlistId',
-                  viewerId: viewerId)) ??
+      (_prefs.getStringList(
+                _vk(
+                  '${AppConstants.keyShownGroups}_$playlistId',
+                  viewerId: viewerId,
+                ),
+              ) ??
               [])
           .toSet();
   Future<void> setShownGroupsFor(
-          String viewerId, String playlistId, Set<String> groups) =>
+    String viewerId,
+    String playlistId,
+    Set<String> groups,
+  ) =>
       _prefs.setStringList(
-          _vk('${AppConstants.keyShownGroups}_$playlistId', viewerId: viewerId),
-          groups.toList());
+        _vk('${AppConstants.keyShownGroups}_$playlistId', viewerId: viewerId),
+        groups.toList(),
+      );
 
   /// Removes every one of [viewerId]'s own keys — favorites, hidden/shown/
   /// favorited groups and hidden channels for every playlist, positions/

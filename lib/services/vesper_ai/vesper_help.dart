@@ -213,7 +213,7 @@ Actions
 - find_guide playlist query [from_playlist]: guide channels whose name or
   id has the words (up to 30), with now.
 - add_guide playlist (url | from_playlist): adds extra guide(s) and
-  updates the guide. At most five extra guides per playlist.
+  updates the guide. At most 15 extra guides per playlist.
 - remove_guide playlist guide: removes extra guide n (from status). The
   playlist's own guide (n 1) can't be removed here.
 - move_guide playlist guide to [steps]: moves extra guide n to top,
@@ -227,6 +227,17 @@ Actions
 - undo [change_id]: takes back one AI guide change (default: the latest):
   links and the guides it added or removed. Links changed again since are
   kept. preview: true works on every change.
+- free_guides playlist [countries] [remove]: free guides by country from
+  epgshare01 (a free site, its list read now): 69 countries plus network and
+  sports guides (beIN, US local channels...). Without countries: suggested
+  (the countries the playlist's groups name, with channels without a guide),
+  added, available, room (15 extra guides at most; a country with two files
+  takes two), running / last_result. With countries ["UK", "US"] (key or
+  name): adds them after the playlist's guides, links the channels without a
+  guide that surely match (the rest: suggest / link), and loads them, in
+  the background (minutes on a TV box): call free_guides again for
+  last_result. remove: true takes them off with the links they made. Use it
+  when the viewer has no guide link of their own ("fill my UK channels").
 
 Notes
 - A link shows data only after the next guide update (it starts by itself
