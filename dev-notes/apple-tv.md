@@ -5,6 +5,21 @@ the community engine, (4) libmpv player on tvOS, (5) TV layout, storage,
 Siri Remote, (6) TestFlight, then the App Store on the same app record as
 the iPhone app. Branch `claude/tvos-test` is step 3.
 
+## Dark glass pill + darker Refined rows (build 1097, 2026-11-30)
+
+Owner's photo of the Apple TV (TV tab, top pill): "Can the pill be more of a frosted/glass type of pill. Not sure if
+it's the apple.box Dolby vision profile but it looks lot grey-er. Even the groups their grey shadow pops a lot more".
+The pill (`PhonePillShell`, also the TV top pill and the phone tab bar) had no blur on any device: a 10 -> 4 % white
+wash (its black `color` ignored under the gradient) + a `white24` border = a grey bar. Now dark glass: a dark
+see-through body lighter at the top (0x9E2B3039 -> 0xB80D0F13), a sheen inside the top (`_GlassSheenPainter`) and a
+rim bright along the top fading down the sides (`_GlassRimPainter`); the selected slot's bubble 10 % white + 18 % edge
+(was 14 % + white24), phone and TV. Apple TV only (`GlassBlur.cheapShadows`): the Refined finish's grey-blue lift
+halved (`surface`), its top bevel / rim at about half strength (`decorate`), the group rows' white wash 2 % (was 4 %).
+No live blur anywhere (still none on Apple TV). A one-time frost capture (GlassFrost) wasn't added: on the TV tab the
+preview video counts as moving video (no capture), and over the dark page a blur looks like the dark glass anyway.
+Tip for the owner: an Apple TV set to Format 4K Dolby Vision shows every menu in Dolby Vision, which lifts greys on
+many TVs; 4K SDR + Match Dynamic Range / Frame Rate keeps the menus SDR.
+
 ## Engine
 
 Flutter has no tvOS. [flutter-tvos](https://github.com/fluttertv/flutter-tvos)

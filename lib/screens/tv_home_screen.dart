@@ -9560,9 +9560,11 @@ class _GroupRowState extends State<_GroupRow> {
     // Focused or merely selected, both are border-only now (see `side:`
     // below) rather than a filled block — see `_SelectableRow`'s doc
     // comment for the full story.
+    // Apple TV: half the white wash (no blur behind it there: rows read as
+    // grey slabs; owner's photo, 2026-11-30).
     final backgroundColor = (_focused || widget.selected)
         ? Colors.transparent
-        : Colors.white.withValues(alpha: 0.04);
+        : Colors.white.withValues(alpha: GlassBlur.cheapShadows ? 0.02 : 0.04);
     // The group's own colour as a fine fade behind the row (owner,
     // 2026-11-25: a gradient instead of an outline and coloured name),
     // whenever the remote isn't on it: on it, the usual highlight.

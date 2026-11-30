@@ -180,6 +180,11 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
       return original.copyWith(boxShadow: shadows);
     }
     final base = surface(context, original.color ?? Colors.black);
+    // Apple TV: no blur behind the glass ([GlassBlur.cheapShadows]), so its
+    // light layers read as grey slabs with a grey outline (owner's photo,
+    // 2026-11-30: "the groups their grey shadow pops a lot more"): the
+    // bevel and the rim at about half strength there.
+    final flat = GlassBlur.cheapShadows;
     final tint = Color.alphaBlend(
         Theme.of(context)
             .colorScheme
@@ -197,10 +202,15 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
         colors: [
           reflection(
               Color.alphaBlend(
-                  Colors.white.withValues(alpha: focused ? 0.25 : 0.15), tint),
+                  Colors.white.withValues(
+                      alpha: focused
+                          ? (flat ? 0.16 : 0.25)
+                          : (flat ? 0.07 : 0.15)),
+                  tint),
               focused ? 0.32 : 0.18),
           reflection(
-              Color.alphaBlend(Colors.white.withValues(alpha: 0.055), tint),
+              Color.alphaBlend(
+                  Colors.white.withValues(alpha: flat ? 0.03 : 0.055), tint),
               focused ? 0.24 : 0.10),
           reflection(tint, focused ? 0.22 : 0.08),
           reflection(
@@ -211,7 +221,8 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
       ),
       boxShadow: shadows,
     );
-    return _GlassDecoration(painted, rim: focused ? 0.68 : 0.32);
+    return _GlassDecoration(painted,
+        rim: focused ? (flat ? 0.5 : 0.68) : (flat ? 0.16 : 0.32));
   }
 
   /// Always provide a foreground decoration so the image subtree keeps its slot
@@ -230,7 +241,13 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
     // Low-alpha white/accent fills were designed over OLED black. Resolve that
     // appearance first; raising their alpha directly would create a white panel.
     final resolved = Color.alphaBlend(original, const Color(0xFF14171C));
-    final tinted = Color.alphaBlend(const Color(0x267C8CA4), resolved);
+    // Apple TV (no blur behind it): half the cool grey-blue lift, so panels
+    // stay dark glass instead of grey slabs (owner's photo, 2026-11-30).
+    final tinted = Color.alphaBlend(
+        GlassBlur.cheapShadows
+            ? const Color(0x137C8CA4)
+            : const Color(0x267C8CA4),
+        resolved);
     return tinted.withValues(
         alpha: RefinedFinishBackdrop.of(context)
             ? math.min(original.a, 0.20)

@@ -234,17 +234,19 @@ class _TvPillSlotState extends State<_TvPillSlot> {
               margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
               padding: const EdgeInsets.symmetric(vertical: 4),
               decoration: BoxDecoration(
+                // The tab in use: a lighter bubble of the pill's glass,
+                // not a grey one (owner's Apple TV photo, 2026-11-30).
                 color: _focused
                     ? accent.withValues(alpha: 0.22)
                     : item.selected
-                        ? Colors.white.withValues(alpha: 0.14)
+                        ? Colors.white.withValues(alpha: 0.10)
                         : Colors.transparent,
                 borderRadius: BorderRadius.circular(26),
                 border: Border.all(
                   color: _focused
                       ? accent
                       : item.selected
-                          ? Colors.white24
+                          ? Colors.white.withValues(alpha: 0.18)
                           : Colors.transparent,
                   width: _focused ? 2 : 1,
                 ),
