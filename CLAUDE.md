@@ -539,6 +539,13 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-29 - Tuliprox sources name their provider (`claude/tuliprox-input-names`, worktree
+  `VesperTV-claude-tpxnames`, from main 9ec0ac96):** uzumaki (via the owner's photo of Stream sources: "Tuliprox · Quelle 1
+  · 90 % zuverlässig"): "add the input name for the sources so we can know which provider it is". The Player API redacts
+  input names by design; with an admin login in Settings > Tuliprox, `Tuliprox._withInputNames` fills them from the admin
+  failover-members route (same uid, by member_vid, 1.5 s cap, 403 remembered). An `input_name` on the player routes'
+  members would show for everyone with no app change. remote.html Tuliprox Sources row + guide.json;
+  dev-notes/tuliprox-player-api.md item 2. test/tuliprox_player_routes_test.dart (+2). Not box-tested.
 - **Claude, 2026-11-29 - Settings sections fold (`claude/settings-folds`, worktree `VesperTV-claude-settingsfolds`, from main
   17835303):** owner: "a sub group has a drop down ... In appearance if I want to tweak my live tv I need to scroll through all
   the tabs toggles". `settingsSectionWidgets` (TV pane + phone category page): a category with 2+ titled sections shows
