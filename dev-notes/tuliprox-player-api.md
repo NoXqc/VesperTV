@@ -21,7 +21,12 @@ All in `lib/services/tuliprox.dart` (`Tuliprox` singleton, `TuliproxApi`).
    streams `GET /me/streams`, the one of this channel (`TuliproxOwnStream.isOf`: virtual id, group
    virtual id or member vid), then `GET /me/streams/{uid}/failover-members` (health = quality
    label `1080p · H.264 · 5.5 Mbit/s`, failing members say "Not working right now"). Rows name no
-   input ("Tuliprox · Source 2"): the player routes don't expose input names. A pick switches with
+   input ("Tuliprox · Source 2"): the player routes don't expose input names (player-api.md: "never contains input
+   names"). 2026-11-29 (uzumaki: "add the input name for the sources so we can know which provider it is", branch
+   `claude/tuliprox-input-names`): with an admin login in Settings > Tuliprox on the same server, `_withInputNames`
+   asks the admin `GET /api/v1/streams/{uid}/failover-members` for the same uid (1.5 s cap) and fills `input` by
+   `member_vid` ("Tuliprox · silver"); a 403 is remembered per login (`_namesRefused`). Normal users need Tuliprox to
+   send a name on the player routes: as `input_name` on each member it shows with no app change. A pick switches with
    `POST /me/streams/{uid}/failover-switch`; refusals get words (`tuliproxRefusalText`: 409
    shared stream = "Someone else is watching…", switch in progress, 429 cooldown, 502 = "That
    source didn't start. Still on the one before."). No player routes (old Tuliprox, feature off,
