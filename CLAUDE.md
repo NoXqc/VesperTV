@@ -539,6 +539,22 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-29 - release 1.0.74 (beta), +1090 (latest): the second Sunday weekly stable** (owner: "/cutr" right
+  after "Commit all uncommitted work"). Android + Windows (zip from the same commit) + Linux (Flatpak + tarball) + Mac
+  (`VesperTV-macos.dmg`, the first weekly with the Mac app's own Check for Updates) via CI `release_tag`. Since 1.0.73:
+  live pause & rewind + Skip buttons, Data pool overlay, faster downloads for any slow file, Media Hub What's New +
+  spotlight (Home option), fast trailers + card trailers, Search again / Torrents only, sources + Trakt / Simkl per
+  profile, top pill, group colours + live styles (+ scenes, own styles), group rename, Select… Hide, History group
+  switch, Multiview presets / sources / full-screen bar (all platforms), player Episodes + arrow holds, subtitle style,
+  DTS in software, MKV second-SeekHead seeks, Tuliprox Player API (+ extras, DVR, input names), Dispatcharr Redirect,
+  Silo #21, faster Update Content + closed updates after a reboot, sort groups on your phone, profile lock + tabs per
+  profile + kids safeguards, Sync devices, From another device, Open by itself, remote buttons add-on, Settings folds,
+  Mac weekly, desktop catch-up .ts, pt-PT (PR #19), Android 7.0 roots, #23 Streamer crash, live-pause crash, Sports
+  Trak ANR / hidden groups / off switch. Analyze 16, 2919 tests (native 310 on the merged main). Notes:
+  dev-notes/releases/1.0.74.md. For the owner, not public: the 8 branches merged on the release day (overlay button +
+  size, What's New Home v3, Select Hide, phone groups, read-ahead-all, desktop Multiview bar, input names, Transfer
+  keypad) ran only in box / Downloader APKs 1081-1089, never in a published test build. `main` moves to 1.0.75 after
+  the cut. Next build > 1090.
 - **Claude, 2026-11-29 - Tuliprox sources name their provider (`claude/tuliprox-input-names`, worktree
   `VesperTV-claude-tpxnames`, from main 9ec0ac96):** uzumaki (via the owner's photo of Stream sources: "Tuliprox · Quelle 1
   · 90 % zuverlässig"): "add the input name for the sources so we can know which provider it is". The Player API redacts
