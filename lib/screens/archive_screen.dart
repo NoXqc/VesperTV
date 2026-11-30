@@ -1086,6 +1086,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// Newest filter on, and the titles loaded.
   bool _spotlightOn(ArchiveService service) =>
       !_phoneLayout &&
+      // Under 520 px high the page builds no hero and no slideshow (a phone
+      // on its side, a short computer window): the keys aimed at a slideshow
+      // that wasn't there and Down / Up / Right did nothing.
+      MediaQuery.sizeOf(context).height >= 520 &&
       service.whatsNewSource != null &&
       service.searchQuery(_type) == null &&
       service.genre(_type) == null &&

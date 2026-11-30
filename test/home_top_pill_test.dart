@@ -24,100 +24,115 @@ import 'wide_guide_back_test.dart' show GuidePlaylist;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Home with the top pill: Up reaches it, Down comes back',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final taps = <String>[];
-    final storage = ZapStorage();
-    await storage.init();
-    await storage.setHomeRows([
-      for (final kind in HomeRowKind.values)
-        kind == HomeRowKind.recentChannels ? kind.id : '-${kind.id}',
-    ]);
-    final playlist = GuidePlaylist(storage);
-    final playback = PlaybackService(storage, playlist);
-    final prefs = AppPreferences(storage);
-    await prefs.init();
-    final viewers = ViewerProfileService(storage, playlist, playback);
-    final epg = EpgService(storage);
-    final archive = ArchiveService(storage);
-    await playback.recordWatched(playlist.live);
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMessageHandler(
-            'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
-            (_) async => const StandardMessageCodec().encodeMessage([null]));
-    await tester.pumpWidget(MultiProvider(
-        providers: [
-          Provider<StorageService>.value(value: storage),
-          ChangeNotifierProvider<PlaylistManager>.value(value: playlist),
-          ChangeNotifierProvider<PlaybackService>.value(value: playback),
-          ChangeNotifierProvider<AppPreferences>.value(value: prefs),
-          ChangeNotifierProvider<ViewerProfileService>.value(value: viewers),
-          ChangeNotifierProvider<EpgService>.value(value: epg),
-          ChangeNotifierProvider<ArchiveService>.value(value: archive),
-        ],
-        child: MaterialApp(
-            home: Builder(
-                builder: (context) => Scaffold(
-                    body: TextButton(
-                        onPressed: () =>
-                            Navigator.of(context).push(MaterialPageRoute<void>(
-                                builder: (_) => HomeScreen(
-                                    topPill: TopPillSpec(
-                                        items: (_) => [
-                                              TvPillItem(
-                                                  id: 'Home',
-                                                  icon: Icons.home,
-                                                  label: 'Home',
-                                                  selected: true,
-                                                  onTap: (_) {}),
-                                              TvPillItem(
-                                                  id: 'TV',
-                                                  icon: Icons.live_tv,
-                                                  label: 'TV',
-                                                  onTap: (_) => taps.add('TV')),
-                                            ])))),
-                        child: const Text('Open Home')))))));
-    await tester.tap(find.text('Open Home'));
-    await tester.pumpAndSettle();
+  for (final fromRoot in [false, true]) {
+    testWidgets(
+        'Home with the top pill${fromRoot ? ' (from the TV home: Home opened '
+            'without one, Startup > Open on = Home)' : ''}: Up reaches it, Down '
+        'comes back', (tester) async {
+      addTearDown(() => HomeScreen.rootPill.value = null);
+      SharedPreferences.setMockInitialValues({});
+      final taps = <String>[];
+      final storage = ZapStorage();
+      await storage.init();
+      await storage.setHomeRows([
+        for (final kind in HomeRowKind.values)
+          kind == HomeRowKind.recentChannels ? kind.id : '-${kind.id}',
+      ]);
+      final playlist = GuidePlaylist(storage);
+      final playback = PlaybackService(storage, playlist);
+      final prefs = AppPreferences(storage);
+      await prefs.init();
+      final viewers = ViewerProfileService(storage, playlist, playback);
+      final epg = EpgService(storage);
+      final archive = ArchiveService(storage);
+      await playback.recordWatched(playlist.live);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMessageHandler(
+              'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
+              (_) async => const StandardMessageCodec().encodeMessage([null]));
+      TopPillSpec pill() => TopPillSpec(
+          items: (_) => [
+                TvPillItem(
+                    id: 'Home',
+                    icon: Icons.home,
+                    label: 'Home',
+                    selected: true,
+                    onTap: (_) {}),
+                TvPillItem(
+                    id: 'TV',
+                    icon: Icons.live_tv,
+                    label: 'TV',
+                    onTap: (_) => taps.add('TV')),
+              ]);
+      // The TV home registers its pill for a Home built without one.
+      if (fromRoot) HomeScreen.rootPill.value = pill;
+      await tester.pumpWidget(MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<PlaylistManager>.value(value: playlist),
+            ChangeNotifierProvider<PlaybackService>.value(value: playback),
+            ChangeNotifierProvider<AppPreferences>.value(value: prefs),
+            ChangeNotifierProvider<ViewerProfileService>.value(value: viewers),
+            ChangeNotifierProvider<EpgService>.value(value: epg),
+            ChangeNotifierProvider<ArchiveService>.value(value: archive),
+          ],
+          child: MaterialApp(
+              home: Builder(
+                  builder: (context) => Scaffold(
+                      body: TextButton(
+                          onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                  builder: (_) => fromRoot
+                                      ? const HomeScreen()
+                                      : HomeScreen(topPill: pill()))),
+                          child: const Text('Open Home')))))));
+      await tester.tap(find.text('Open Home'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(TvTopPill), findsOneWidget);
-    bool onProfile() =>
-        FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<ProfileCard>() !=
-        null;
-    bool inPill() =>
-        FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<TvTopPill>() !=
-        null;
+      expect(find.byType(TvTopPill), findsOneWidget);
+      bool onProfile() =>
+          FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<ProfileCard>() !=
+          null;
+      bool inPill() =>
+          FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<TvTopPill>() !=
+          null;
 
-    // Rows -> profiles -> the pill (on Home's slot, the selected one).
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    await tester.pumpAndSettle();
-    expect(onProfile(), isTrue);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    await tester.pumpAndSettle();
-    expect(inPill(), isTrue);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'top-pill-Home');
+      // Rows -> profiles -> the pill (on Home's slot, the selected one).
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(onProfile(), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(inPill(), isTrue);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'top-pill-Home');
 
-    // Right along the pill, OK acts; Down back to the profiles.
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.pumpAndSettle();
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'top-pill-TV');
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pumpAndSettle();
-    expect(taps, ['TV']);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pumpAndSettle();
-    expect(onProfile(), isTrue);
-    expect(tester.takeException(), isNull);
+      // Right along the pill, OK acts; Down back to the profiles.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'top-pill-TV');
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(taps, ['TV']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(onProfile(), isTrue);
+      if (fromRoot) {
+        // The TV home went (a profile switch remounts it): its pill goes too.
+        HomeScreen.rootPill.value = null;
+        await tester.pumpAndSettle();
+        expect(find.byType(TvTopPill), findsNothing);
+      }
+      expect(tester.takeException(), isNull);
 
-    await tester.pumpWidget(const SizedBox.shrink());
-    viewers.dispose();
-    playback.dispose();
-    playlist.dispose();
-    epg.dispose();
-    archive.dispose();
-    prefs.dispose();
-  });
+      await tester.pumpWidget(const SizedBox.shrink());
+      viewers.dispose();
+      playback.dispose();
+      playlist.dispose();
+      epg.dispose();
+      archive.dispose();
+      prefs.dispose();
+    });
+  }
 }

@@ -539,6 +539,16 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-30 - shared fixes from the Apple TV 1092 review (`claude/shared-fixes-1092`, worktree
+  `VesperTV-claude-sharedfixes`, from main 6d3db439; owner: "Yes add them to main"):** found while merging main into
+  `claude/appletv-catchup` (dev-notes/apple-tv.md "Up to par with main (build 1092)"). Home asks the mounted TV home for
+  its pill (`HomeScreen.rootPill`): a profile switch on Home with the top pill crashed Home (the kept pill called the
+  disposed TV home), and Home opened at start (Open on = Home) had no pill; Play / Pause on Home's slideshow presses its
+  button, on the pill nothing; the slideshow takes the room the pill + profiles leave (overflowed a 540-high TV by
+  ~50 px); Up from Home's first row after the mini player stopped; Media Hub keys under 520 px high; computers'
+  Multiview bar Left / Right; grid screens' subtitles keep media_kit's fit; the pill's More menu anchored with
+  `rollDownAnchorOf`. Tests: home_pill_remount_test (failed before), home_top_pill_test (+1), home_whats_new_test (+1).
+  Analyze 16, 2925 tests. Not box-tested on Android.
 - **Claude, 2026-11-30 - top pill: Down stuck after a tab change (`claude/pill-whatsnew-down`, worktree
   `VesperTV-claude-pillwhatsnew`, from main 1ce7495e):** Evilmaggot (Discord, Fire Stick + 4K Max, 1.0.74): Main tabs = top
   pill + Tabs > What's New on, going between Live TV / Movies / TV Shows "eventually gets stuck", Down no longer enters the

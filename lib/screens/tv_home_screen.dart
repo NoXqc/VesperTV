@@ -3344,6 +3344,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     FocusManager.instance.addListener(_scheduleFocusRecovery);
     HardwareKeyboard.instance.addHandler(_noteKey);
     WatchList.instance.changes.addListener(_watchListChanged);
+    // A Home opened without its pill (Startup > Open on = Home) asks here.
+    HomeScreen.rootPill.value = _homePill;
     final handOver = _remountHandOver;
     _remountHandOver = null;
     _returnToTv = widget.startupBrowseCovered ||
@@ -3470,6 +3472,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _groupFollowTimer?.cancel();
     _focusPreviewHistory?.cancel();
     WatchList.instance.changes.removeListener(_watchListChanged);
+    if (HomeScreen.rootPill.value == _homePill) {
+      HomeScreen.rootPill.value = null;
+    }
     _returnBackGuard?.cancel();
     _remountHandOver = null;
     appRouteObserver.unsubscribe(this);
@@ -4531,10 +4536,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   Future<void> _openPillMore(BuildContext slot, {BuildContext? home}) async {
-    final box = slot.findRenderObject() as RenderBox?;
-    final anchor = box == null || !box.hasSize
-        ? null
-        : box.localToGlobal(Offset.zero) & box.size;
+    // In the menu's own space: Apple TV draws the app at 2x (TvCanvas), and
+    // the screen position put the menu at twice the slot's place.
+    final anchor = rollDownAnchorOf(slot);
     final pick = await showRollDownMenu<String>(slot,
         anchor: anchor,
         title: tr('More'),
@@ -4612,16 +4616,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     _returnToTv = true;
     _returnHomeToFavorites = true;
-    // Top pill: Home shows the same pill (Home is a page over this one).
-    final pill = _topPill
-        ? TopPillSpec(
-            items: (home) => _pillItems(home: home),
-            slides: context.read<AppPreferences>().topPillSlides,
-            trailing: PillBarStatus(
-                showClock: context.read<AppPreferences>().showClock))
-        : null;
-    final route =
-        MaterialPageRoute<void>(builder: (_) => HomeScreen(topPill: pill));
+    // Top pill: Home shows the same pill (Home is a page over this one),
+    // asked from the TV home that's mounted when Home builds
+    // ([HomeScreen.rootPill]): a profile switch on Home remounts this screen
+    // (main.dart keys it by viewer), and a pill kept from here called the
+    // disposed one (Home turned into an error box).
+    final route = MaterialPageRoute<void>(builder: (_) => const HomeScreen());
     if (HomeScreen.showsMiniPlayer(context)) {
       unawaited(_pushOverLiveVideo(route));
       return;
@@ -4629,6 +4629,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _parkLiveChannel(resumeOnReturn: true);
     Navigator.of(context).push(route);
   }
+
+  /// Top pill: the pill Home shows along its top, Home being a page over
+  /// this one; null with the left column. Also Home's when Startup > Open
+  /// on = Home built it without one ([HomeScreen.rootPill]).
+  TopPillSpec? _homePill() => mounted && _topPill
+      ? TopPillSpec(
+          items: (home) => mounted ? _pillItems(home: home) : const [],
+          slides: context.read<AppPreferences>().topPillSlides,
+          trailing: PillBarStatus(
+              showClock: context.read<AppPreferences>().showClock))
+      : null;
 
   Future<void> _openSearch() => _pushOverLiveVideo(
       MaterialPageRoute(builder: (_) => SearchScreen(initialScope: _tab)));

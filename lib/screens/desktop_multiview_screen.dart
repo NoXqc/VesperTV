@@ -511,7 +511,14 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         _togglePause(index);
         return KeyEventResult.handled;
       }
-      if (_skipKey(index, e.logicalKey)) return KeyEventResult.handled;
+      // In the bar only the remote's Rewind / Fast forward skip: on a
+      // computer Left / Right seeked there too, so the bar's buttons past
+      // Play / Pause could only be reached with Tab or the mouse.
+      if ((e.logicalKey == LogicalKeyboardKey.mediaRewind ||
+              e.logicalKey == LogicalKeyboardKey.mediaFastForward) &&
+          _skipKey(index, e.logicalKey)) {
+        return KeyEventResult.handled;
+      }
     }
     return KeyEventResult.ignored;
   }
@@ -1846,8 +1853,13 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 subtitleViewConfiguration: SubtitleViewConfiguration(
                     style:
                         context.read<AppPreferences>().subtitleStyle.mediaKit(),
-                    textScaler: TextScaler.linear(
-                        context.read<AppPreferences>().subtitleScale))),
+                    // The viewer's size in full screen only: a screen of the
+                    // grid keeps media_kit's own fit to its size (pinned, two
+                    // caption lines covered a third of a 2 x 2 screen).
+                    textScaler: full
+                        ? TextScaler.linear(
+                            context.read<AppPreferences>().subtitleScale)
+                        : null)),
         active: index == _activeCell && cell.channel != null,
         onTap: onTap,
         onLongPress: cell.channel == null ? null : onHold,
