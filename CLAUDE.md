@@ -1042,6 +1042,16 @@ the track-rank fix is in 1006. Still needs dajokahn's onn (test build).
   Down's repeats never wrap (`_noteDownRelease` HardwareKeyboard watcher, armed row cleared in `_trackFocus`).
   Tests: playlist_editor_groups_test (redraw: failed without the fix), guide_programme_steps_test (second Down, held
   Down), guide_whole_rows_test. Analyze 16, 2402 tests. Test APK +965. Not box-tested.
+- **Claude, 2026-11-22 - Transfer keypad fits a TV screen (`claude/tvos-receive-keypad`, worktree
+  `VesperTV-claude-tvkeypad`, from main 75e94a6):** owner's Apple TV photo: Settings > Transfer > Receive on this device
+  cut the Back / 0 / OK row off. Measured at 960x540: the stacked page (notes, 16-slot code, status, 4 rows of 76x58
+  keys) ended at 584 px, so Android TV boxes scrolled too; Apple TV's safe area (60/80 pt = 30/40 here) cut row 3 as
+  well. Wide and short (>= 720 wide, < 600 high): code + notes on the left, keypad on the right
+  (`_entrySideBySide`; the code shrinks to fit, `FittedBox`); upright phones keep the stack. By size, not OS
+  (owner: "this needs to carry over other os"): tested on an Android TV box, Apple TV, Android / iPhone on their side
+  (390 high: the stack didn't fit there either), Windows / Mac / Linux windows. Keys' remote moves are explicit
+  (`_onKey` grid), so nothing changed there. Last row now ends at 422 px. `test/transfer_keypad_fits_test.dart`.
+  Analyze 16, 2408 tests. Not box-tested.
 - **Claude, 2026-11-22 - M3U header guides + `.xz` guides (`claude/m3u-header-epg`, worktree `VesperTV-claude-m3uepg`,
   74de60a, merged into main + pushed for Sunday 2026-11-29's 1.0.74):** a user's M3UPT list (m3upt.com/iptv, Portuguese public channels) showed no guide.
   Its guides are named in the list's own header, `#EXTM3U url-tvg="…epg-m3upt.xml.xz,…epg-locomotion.xml.xz"`, which
