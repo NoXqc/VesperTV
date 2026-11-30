@@ -4262,4 +4262,10 @@ const Map<String, String> kPt = {
       "Pílula no topo",
   "Top pill, slides away":
       "Pílula no topo, recolhe-se",
+  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+  "Unlimited": "Ilimitadas",
+  "Faster downloads":
+      "Transferências mais rápidas",
+  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
+      "Filmes e episódios descarregam por até 3 ligações ao mesmo tempo quando uma é mais lenta do que a reprodução: os ficheiros grandes (remux 4K) sempre, os outros quando a transferência fica para trás, e só se a fonte permitir mais de uma ligação. Assim um servidor lento não congela a imagem.",
 };

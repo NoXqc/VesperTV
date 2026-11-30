@@ -152,7 +152,9 @@ class AppConstants {
 
   /// Device-only, on by default: big movie files (40 Mbit/s+ average, 4K
   /// remuxes) download over up to 3 connections when one is slower than the
-  /// file (ReadAhead in the vendored player; owner's Homatics, 2026-11-21).
+  /// file (ReadAhead in the vendored player; owner's Homatics, 2026-11-21);
+  /// since 2026-11-29 any movie / episode once its download falls behind,
+  /// when its source allows 2+ connections (VodStallLog.readAheadPlan).
   static const String keyReadAhead = 'vesper_read_ahead';
 
   /// Device-only (a backup keeps it), 30 by default: Live pause & rewind

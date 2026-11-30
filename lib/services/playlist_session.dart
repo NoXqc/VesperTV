@@ -1429,8 +1429,10 @@ class PlaylistSession {
       // Same reasoning/pattern as expiresAt just above — see
       // PlaylistProfile.maxConnections' own doc comment for why this is
       // worth persisting and surfacing to the user at all.
-      if (api.maxConnections != profile.maxConnections) {
+      if (api.maxConnections != profile.maxConnections ||
+          api.unlimitedConnections != profile.unlimitedConnections) {
         profile.maxConnections = api.maxConnections;
+        profile.unlimitedConnections = api.unlimitedConnections;
         final updated = storage
             .getPlaylists()
             .map((p) => p.id == profile.id ? profile : p)

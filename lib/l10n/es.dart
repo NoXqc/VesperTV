@@ -4249,4 +4249,10 @@ const Map<String, String> kEs = {
       "Píldora arriba",
   "Top pill, slides away":
       "Píldora arriba, se esconde",
+  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+  "Unlimited": "Ilimitadas",
+  "Faster downloads":
+      "Descargas más rápidas",
+  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
+      "Las películas y los episodios se descargan con hasta 3 conexiones a la vez cuando una sola es más lenta que la reproducción: siempre los archivos grandes (remux 4K), los demás cuando la descarga se queda atrás, y solo si la fuente permite más de una conexión. Así un servidor lento no congela la imagen.",
 };

@@ -4155,4 +4155,10 @@ const Map<String, String> kDe = {
       "Pille oben",
   "Top pill, slides away":
       "Pille oben, fährt weg",
+  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+  "Unlimited": "Unbegrenzt",
+  "Faster downloads":
+      "Schnellere Downloads",
+  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
+      "Filme und Folgen laden über bis zu 3 Verbindungen gleichzeitig, wenn eine allein langsamer ist als die Wiedergabe: große Dateien (4K-Remuxe) immer, andere sobald der Download zurückfällt, und nur wenn die Quelle mehr als eine Verbindung erlaubt. So friert ein langsamer Server das Bild nicht ein.",
 };

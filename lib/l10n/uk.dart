@@ -4082,4 +4082,10 @@ const Map<String, String> kUk = {
       "Пігулка вгорі",
   "Top pill, slides away":
       "Пігулка вгорі, ховається",
+  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+  "Unlimited": "Без обмежень",
+  "Faster downloads":
+      "Швидше завантаження",
+  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
+      "Фільми та епізоди завантажуються через до 3 з'єднань одночасно, коли одне повільніше за відтворення: великі файли (ремукси 4K) завжди, інші — коли завантаження відстає, і лише якщо джерело дозволяє більше одного з'єднання. Так повільний сервер не заморожує зображення.",
 };

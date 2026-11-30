@@ -115,7 +115,9 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
     if (readAhead) {
       boolean on = Boolean.TRUE.equals(call.argument("on"));
       Number mbps = call.argument("fileMbps");
-      String why = player.setReadAhead(on, mbps == null ? 0 : mbps.doubleValue());
+      Number connections = call.argument("maxConnections");
+      String why = player.setReadAhead(on, mbps == null ? 0 : mbps.doubleValue(),
+          connections == null ? 3 : connections.intValue());
       Map<String, Object> r = new HashMap<>();
       r.put("on", on && why == null);
       if (why != null) r.put("reason", why);
