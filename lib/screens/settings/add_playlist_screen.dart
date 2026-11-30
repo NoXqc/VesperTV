@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/playlist_profile.dart';
+import '../../services/app_preferences.dart';
 import '../../services/epg_service.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/xtream_api_service.dart';
 import '../../utils/constants.dart';
+import '../../utils/desktop_platform.dart' show isDesktopTarget;
 import '../../utils/smart_add_parser.dart';
 import '../../utils/tv_theme.dart';
 import '../../utils/xtream.dart';
@@ -777,6 +779,8 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
   /// around.
   Future<void> _promptDownloadScope(
       PlaylistManager playlist, String playlistId) async {
+    final phoneOffered =
+        context.read<AppPreferences>().isTelevision || isDesktopTarget;
     final choice = await showDialog<String>(
       context: context,
       barrierDismissible: false,
@@ -795,6 +799,14 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
             selected: false,
             onTap: () => Navigator.of(context).pop('choose'),
           ),
+          // TV boxes / computers: the same, with the phone's QR code open
+          // (Group Management > Use your phone).
+          if (phoneOffered)
+            ModeButton(
+              label: tr('Choose on your phone'),
+              selected: false,
+              onTap: () => Navigator.of(context).pop('phone'),
+            ),
           ModeButton(
               label: tr('Download All'),
               selected: false,
@@ -803,11 +815,13 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       ),
     );
 
-    if (choice == 'choose' && mounted) {
+    if ((choice == 'choose' || choice == 'phone') && mounted) {
       final finished = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
             builder: (_) => GroupManagementScreen(
-                playlistId: playlistId, deferLoading: true)),
+                playlistId: playlistId,
+                deferLoading: true,
+                openPhone: choice == 'phone')),
       );
       if (finished != true) {
         // Left without pressing "Done" — physical back, or (what was

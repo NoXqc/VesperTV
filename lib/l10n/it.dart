@@ -4262,4 +4262,17 @@ const Map<String, String> kIt = {
       "Pillola in alto",
   "Top pill, slides away":
       "Pillola in alto, si nasconde",
+  // Group Management > Use your phone.
+  "Use your phone":
+      "Usa il telefono",
+  "Sort the groups on your phone":
+      "Ordina i gruppi sul telefono",
+  "Choose on your phone":
+      "Scegli sul telefono",
+  "Scan the code with your phone: the playlist editor opens on these groups (Live TV, Movies and TV Shows at the top). Hide, show and move them, then press Save groups there: they change here at once.":
+      "Inquadra il codice con il telefono: l'editor della playlist si apre su questi gruppi (Live TV, Movies e TV Shows in alto). Nascondili, mostrali e spostali, poi premi Save groups: cambiano qui subito.",
+  "When you are done, press Confirm here to save the playlist and download the groups you kept.":
+      "Quando hai finito, premi Conferma qui per salvare la playlist e scaricare i gruppi che hai tenuto.",
+  "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
+      "Stessa rete Wi-Fi o rete di questo dispositivo. Il telefono resta collegato finché non esci da Gestione gruppi.",
 };

@@ -4273,4 +4273,17 @@ const Map<String, String> kFr = {
       "Pilule en haut",
   "Top pill, slides away":
       "Pilule en haut, se replie",
+  // Group Management > Use your phone.
+  "Use your phone":
+      "Utiliser votre téléphone",
+  "Sort the groups on your phone":
+      "Classer les groupes sur votre téléphone",
+  "Choose on your phone":
+      "Choisir sur votre téléphone",
+  "Scan the code with your phone: the playlist editor opens on these groups (Live TV, Movies and TV Shows at the top). Hide, show and move them, then press Save groups there: they change here at once.":
+      "Scannez le code avec votre téléphone : l'éditeur de liste s'ouvre sur ces groupes (Live TV, Movies et TV Shows en haut). Masquez, affichez et déplacez-les, puis appuyez sur Save groups : ils changent ici aussitôt.",
+  "When you are done, press Confirm here to save the playlist and download the groups you kept.":
+      "Quand vous avez terminé, appuyez sur Confirmer ici pour enregistrer la liste et télécharger les groupes gardés.",
+  "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
+      "Même Wi-Fi ou réseau que cet appareil. Le téléphone reste connecté jusqu'à ce que vous quittiez la Gestion des groupes.",
 };

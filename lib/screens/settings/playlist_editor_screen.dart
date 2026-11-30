@@ -20,6 +20,19 @@ import '../../widgets/settings_scaffold.dart';
 class PlaylistEditorScreen extends StatefulWidget {
   const PlaylistEditorScreen({super.key});
 
+  /// The editor's server with the guide hooks the page uses (this screen
+  /// and Group Management's "Use your phone").
+  static PlaylistEditorServer newServer(BuildContext context) {
+    final epg = context.read<EpgService>();
+    return PlaylistEditorServer(context.read<PlaylistManager>(),
+        context.read<PlaybackService>(), context.read<StorageService>())
+      ..hasNoGuide =
+          ((c) => epg.lastUpdated != null && !epg.hasPrograms(c.epgId))
+      ..guideChannels = epg.channelsFromSource
+      ..refreshGuide = epg.refreshAll
+      ..guideLoading = (() => epg.isLoading);
+  }
+
   @override
   State<PlaylistEditorScreen> createState() => _PlaylistEditorScreenState();
 }
@@ -36,15 +49,7 @@ class _PlaylistEditorScreenState extends State<PlaylistEditorScreen> {
   @override
   void initState() {
     super.initState();
-    final epg = context.read<EpgService>();
-    _server = PlaylistEditorServer(context.read<PlaylistManager>(),
-        context.read<PlaybackService>(), context.read<StorageService>())
-      ..hasNoGuide =
-          ((c) => epg.lastUpdated != null && !epg.hasPrograms(c.epgId))
-      ..guideChannels = epg.channelsFromSource
-      ..refreshGuide = epg.refreshAll
-      ..guideLoading = (() => epg.isLoading)
-      ..addListener(_changed);
+    _server = PlaylistEditorScreen.newServer(context)..addListener(_changed);
     _server.start().catchError((Object e) {
       if (mounted) setState(() => _error = e.toString());
     });
@@ -73,8 +78,8 @@ class _PlaylistEditorScreenState extends State<PlaylistEditorScreen> {
     return SettingsScaffold(
       title: tr('Playlist editor (Test flight)'),
       body: ListView(
-          // Sized to its rows: a floating panel hugs them.
-          shrinkWrap: true,
+        // Sized to its rows: a floating panel hugs them.
+        shrinkWrap: true,
         controller: _scroll,
         padding: const EdgeInsets.all(16),
         children: [
@@ -150,7 +155,8 @@ class _PlaylistEditorScreenState extends State<PlaylistEditorScreen> {
             onFocusChange: (focused) {
               if (focused && _scroll.hasClients) _scroll.jumpTo(0);
             },
-            child: GlassFocusFrame(child: SwitchListTile(
+            child: GlassFocusFrame(
+                child: SwitchListTile(
               autofocus: true,
               title: Text(tr('Switch to another copy when a channel fails')),
               subtitle: Text(tr(
@@ -166,7 +172,8 @@ class _PlaylistEditorScreenState extends State<PlaylistEditorScreen> {
             if (playlists.editorSession(p.id) case final s?) ...[
               const SizedBox(height: 8),
               Text(p.name, style: Theme.of(context).textTheme.titleMedium),
-              GlassFocusFrame(child: SwitchListTile(
+              GlassFocusFrame(
+                  child: SwitchListTile(
                 title: Text(tr('Hide lower-quality copies')),
                 subtitle: Text(tr(
                     'Only the best copy of each channel is listed; the others stay as automatic fallbacks.')),
@@ -177,7 +184,8 @@ class _PlaylistEditorScreenState extends State<PlaylistEditorScreen> {
                   setState(() {});
                 },
               )),
-              GlassFocusFrame(child: SwitchListTile(
+              GlassFocusFrame(
+                  child: SwitchListTile(
                 title: Text(tr('Hide separator rows')),
                 subtitle: Text(tr('Rows like ##### SPORTS #####')),
                 value: s.edits.hideSeparators,

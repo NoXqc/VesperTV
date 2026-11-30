@@ -2222,6 +2222,49 @@ class PlaylistSession {
     return api.getVodInfo(rawStreamId);
   }
 
+  /// Playlist editor (Groups > Movies / TV Shows, Group Management's "Use
+  /// your phone"): the order of the [type] ('vod' / 'series') categories
+  /// and which of them are hidden; other types' hidden titles are kept.
+  /// [loadNewlyShown] false = a category shown again waits for the next
+  /// catalog load (Add Playlist's "Choose groups first" downloads after
+  /// Confirm). 'tv' = [setTvGroupLayout].
+  Future<void> setGroupLayout(String type,
+      {List<String>? order,
+      Set<String>? hidden,
+      bool loadNewlyShown = true}) async {
+    if (type == 'tv') return setTvGroupLayout(order: order, hidden: hidden);
+    final titles = {
+      for (final g
+          in type == 'vod' ? _providerVodGroups : _providerSeriesGroups)
+        g.title
+    };
+    if (order != null) {
+      final kept = [
+        for (final t in order)
+          if (titles.contains(t)) t
+      ];
+      groupOrder[type] = kept;
+      await storage.setGroupOrder(profile.id, type, kept);
+    }
+    final shownAgain = <String>[];
+    if (hidden != null && !isRestrictedViewer()) {
+      for (final t in titles) {
+        if (hiddenGroups.contains(t) && !hidden.contains(t)) shownAgain.add(t);
+      }
+      hiddenGroups = {
+        ...hiddenGroups.where((t) => !titles.contains(t)),
+        ...hidden.where(titles.contains),
+      };
+      await storage.setHiddenGroups(profile.id, hiddenGroups);
+    }
+    onNotify();
+    if (loadNewlyShown) {
+      for (final t in shownAgain) {
+        unawaited(_loadIfNewlyShown(t));
+      }
+    }
+  }
+
   /// Applies [groupOrder] for [type]: titles the user has ordered come
   /// first in that order, anything not in it yet (e.g. a category the
   /// provider added since) follows in provider order.

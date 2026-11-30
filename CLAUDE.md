@@ -539,6 +539,16 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-29 - Sort the groups on your phone (`claude/phone-groups`, worktree `VesperTV-claude-phonegroups`, from
+  main 9ec0ac96):** owner: "a QR code when a playlist is being added / inside the group management ... sort with your
+  phone before even saving the playlist". Group Management > **Use your phone** (TV boxes / computers; app bar + under
+  Confirm): a QR opening the playlist editor on that playlist's Groups page; one editor server per Group Management page,
+  kept until it closes (phone saves show at once). Add Playlist's Download content question: **Choose on your phone**
+  (Choose Groups First + the QR; categories shown from the phone wait for Confirm's download). Editor page Groups tab:
+  **Live TV / Movies / TV Shows** (Movies / TV Shows: hide + order; `GET/POST /api/groups?kind=`,
+  `PlaylistSession.setGroupLayout`), deep link `#code&pl=&tab=groups&kind=`. 6 strings x 8 languages; remote.html +
+  guide.json. Details: dev-notes/editor-group-move-copy.md (last section). Tests: playlist_editor_groups_test (+3),
+  group_management_phone_test (3). Not box-tested.
 - **Claude, 2026-11-29 - Settings sections fold (`claude/settings-folds`, worktree `VesperTV-claude-settingsfolds`, from main
   17835303):** owner: "a sub group has a drop down ... In appearance if I want to tweak my live tv I need to scroll through all
   the tabs toggles". `settingsSectionWidgets` (TV pane + phone category page): a category with 2+ titled sections shows

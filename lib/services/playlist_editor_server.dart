@@ -44,6 +44,24 @@ class PlaylistEditorServer extends ChangeNotifier {
   /// QR target: the address with the code, so a phone signs in at once.
   String? get qrUrl => _address == null ? null : '$_address/#$code';
 
+  /// [qrUrl] that also opens [playlistId]'s [tab] ('groups'), on [kind]
+  /// ('tv' / 'vod' / 'series') there: Group Management's "Use your phone".
+  String? qrUrlFor({String? playlistId, String? tab, String? kind}) {
+    final base = qrUrl;
+    if (base == null) return null;
+    return [
+      base,
+      if (playlistId != null) 'pl=${Uri.encodeComponent(playlistId)}',
+      if (tab != null) 'tab=$tab',
+      if (kind != null) 'kind=$kind',
+    ].join('&');
+  }
+
+  /// False while Add Playlist's "Choose groups first" is open: a Movies /
+  /// TV Shows category shown from the phone waits for the download that
+  /// starts after Confirm, as on the TV (`GroupManagementScreen.deferLoading`).
+  bool loadShownGroups = true;
+
   /// Set when the last change came from the phone/PC (the TV shows it).
   String? lastChange;
 
@@ -97,6 +115,41 @@ class PlaylistEditorServer extends ChangeNotifier {
     final s = _server;
     _server = null;
     await s?.close(force: true);
+  }
+
+  /// Movies ('vod') or TV Shows ('series') categories for the page's
+  /// Groups tab: the same shape as the live groups, names only (they
+  /// can't be renamed or merged), in the TV's order with hidden flags.
+  Map<String, Object?> _categoriesJson(PlaylistSession s, String kind) {
+    final groups = kind == 'vod' ? s.vodGroups : s.seriesGroups;
+    final titles = <String>[];
+    final counts = <String, int>{};
+    for (final g in groups) {
+      if (!counts.containsKey(g.title)) titles.add(g.title);
+      counts[g.title] = (counts[g.title] ?? 0) + g.channels.length;
+    }
+    return {
+      'kind': kind,
+      'restricted': s.isRestrictedViewer(),
+      'groups': [
+        for (final t in titles)
+          {'t': t, 'd': t, if (counts[t]! > 0) 'n': counts[t]},
+      ],
+      'order': [
+        for (final t in titles)
+          {'d': t, if (s.hiddenGroups.contains(t)) 'h': 1},
+      ],
+      'shown': titles,
+      'regions': [
+        for (final r in GroupRegions.detect(titles))
+          {
+            'k': r.key,
+            if (r.flag != null) 'f': r.flag,
+            if (r.country) 'c': 1,
+            't': r.titles,
+          },
+      ],
+    };
   }
 
   static String _newCode() {
@@ -248,6 +301,32 @@ class PlaylistEditorServer extends ChangeNotifier {
           _playlists.recomputeMerge();
           _playlists.notifyListeners();
         }
+        return {'ok': true};
+      case ('GET', '/api/groups')
+          when q['kind'] == 'vod' || q['kind'] == 'series':
+        final s = _session(q['pl']);
+        if (s == null) return null;
+        return _categoriesJson(s, q['kind']!);
+      case ('POST', '/api/groups')
+          when q['kind'] == 'vod' || q['kind'] == 'series':
+        final s = _session(q['pl']);
+        if (s == null || body is! Map) return null;
+        await s.setGroupLayout(q['kind']!,
+            order: body['order'] is List
+                ? [
+                    for (final x in body['order'] as List)
+                      if (x is String) x,
+                  ]
+                : null,
+            hidden: body['hidden'] is List
+                ? {
+                    for (final x in body['hidden'] as List)
+                      if (x is String) x,
+                  }
+                : null,
+            loadNewlyShown: loadShownGroups);
+        lastChange = s.profile.name;
+        notifyListeners();
         return {'ok': true};
       case ('GET', '/api/groups'):
         final s = _session(q['pl']);

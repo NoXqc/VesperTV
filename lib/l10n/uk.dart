@@ -4082,4 +4082,17 @@ const Map<String, String> kUk = {
       "Пігулка вгорі",
   "Top pill, slides away":
       "Пігулка вгорі, ховається",
+  // Group Management > Use your phone.
+  "Use your phone":
+      "Використати телефон",
+  "Sort the groups on your phone":
+      "Упорядкувати групи на телефоні",
+  "Choose on your phone":
+      "Вибрати на телефоні",
+  "Scan the code with your phone: the playlist editor opens on these groups (Live TV, Movies and TV Shows at the top). Hide, show and move them, then press Save groups there: they change here at once.":
+      "Відскануйте код телефоном: редактор плейлиста відкриється на цих групах (Live TV, Movies і TV Shows угорі). Приховуйте, показуйте й переміщуйте їх, а потім натисніть там Save groups: тут вони зміняться одразу.",
+  "When you are done, press Confirm here to save the playlist and download the groups you kept.":
+      "Коли закінчите, натисніть тут «Підтвердити», щоб зберегти плейлист і завантажити залишені групи.",
+  "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
+      "Та сама Wi-Fi чи мережа, що й у цього пристрою. Телефон лишається підключеним, доки ви не вийдете з Керування групами.",
 };

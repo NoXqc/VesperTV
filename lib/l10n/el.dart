@@ -4224,4 +4224,17 @@ const Map<String, String> kEl = {
       "Μπάρα επάνω",
   "Top pill, slides away":
       "Μπάρα επάνω, κρύβεται",
+  // Group Management > Use your phone.
+  "Use your phone":
+      "Χρήση του κινητού σας",
+  "Sort the groups on your phone":
+      "Ταξινόμηση ομάδων στο κινητό",
+  "Choose on your phone":
+      "Επιλογή στο κινητό",
+  "Scan the code with your phone: the playlist editor opens on these groups (Live TV, Movies and TV Shows at the top). Hide, show and move them, then press Save groups there: they change here at once.":
+      "Σαρώστε τον κωδικό με το κινητό: ο επεξεργαστής λίστας ανοίγει σε αυτές τις ομάδες (Live TV, Movies και TV Shows επάνω). Αποκρύψτε, εμφανίστε και μετακινήστε τις, και πατήστε Save groups: αλλάζουν εδώ αμέσως.",
+  "When you are done, press Confirm here to save the playlist and download the groups you kept.":
+      "Όταν τελειώσετε, πατήστε Επιβεβαίωση εδώ για να αποθηκευτεί η λίστα και να ληφθούν οι ομάδες που κρατήσατε.",
+  "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
+      "Ίδιο Wi-Fi ή δίκτυο με αυτή τη συσκευή. Το κινητό μένει συνδεδεμένο μέχρι να βγείτε από τη Διαχείριση ομάδων.",
 };

@@ -4249,4 +4249,17 @@ const Map<String, String> kEs = {
       "Píldora arriba",
   "Top pill, slides away":
       "Píldora arriba, se esconde",
+  // Group Management > Use your phone.
+  "Use your phone":
+      "Usar tu teléfono",
+  "Sort the groups on your phone":
+      "Ordenar los grupos en tu teléfono",
+  "Choose on your phone":
+      "Elegir en tu teléfono",
+  "Scan the code with your phone: the playlist editor opens on these groups (Live TV, Movies and TV Shows at the top). Hide, show and move them, then press Save groups there: they change here at once.":
+      "Escanea el código con tu teléfono: el editor de listas se abre en estos grupos (Live TV, Movies y TV Shows arriba). Ocúltalos, muéstralos y muévelos, y pulsa Save groups: cambian aquí al instante.",
+  "When you are done, press Confirm here to save the playlist and download the groups you kept.":
+      "Cuando termines, pulsa Confirmar aquí para guardar la lista y descargar los grupos que hayas dejado.",
+  "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
+      "La misma Wi-Fi o red que este dispositivo. El teléfono sigue conectado hasta que salgas de Gestión de grupos.",
 };
