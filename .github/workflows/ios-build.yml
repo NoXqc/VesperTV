@@ -41,19 +41,28 @@ jobs:
         # -v: on a failure Flutter alone printed only its generic "Development
         # Team" hint (runs 46523240751 / 46535797622): the Xcode lines that say
         # what failed are only in the verbose output, shown on failure.
+        # DIAGNOSTIC (claude/ios-build-fix): with -v the build passed (run
+        # 46538314491), without it it failed twice. Without -v Flutter runs
+        # xcodebuild with -quiet: the same command here, its result bundle kept.
         run: |
-          flutter build ios --release --no-codesign -v > build-ios.log 2>&1
+          flutter build ios --release --no-codesign --config-only > build-ios.log 2>&1 || { tail -40 build-ios.log; exit 1; }
+          cd ios
+          rb="$RUNNER_TEMP/diag.xcresult"
+          /usr/bin/arch -arm64e xcrun xcodebuild -clonedSourcePackagesDirPath "$GITHUB_WORKSPACE/build/ios/SourcePackages" \
+            -configuration Release -quiet -workspace Runner.xcworkspace -scheme Runner \
+            BUILD_DIR="$GITHUB_WORKSPACE/build/ios" -sdk iphoneos -destination generic/platform=iOS \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" \
+            -resultBundlePath "$rb" -resultBundleVersion 3 FLUTTER_SUPPRESS_ANALYTICS=true \
+            COMPILER_INDEX_STORE_ENABLE=NO >> ../build-ios.log 2>&1
           code=$?
-          if [ $code -ne 0 ]; then
-            echo "::group::Xcode errors"
-            grep -nE "error:|\*\* BUILD FAILED|Command .* failed|Error \(Xcode\)|Target .* failed|exited with|Unhandled exception|Oops|gen_snapshot|Failed to" build-ios.log | grep -v "^.*warning:" | head -80
-            echo "::endgroup::"
-            echo "::group::Last 150 lines"
-            tail -150 build-ios.log
-            echo "::endgroup::"
-          else
-            tail -5 build-ios.log
-          fi
+          cd ..
+          echo "xcodebuild -quiet exit: $code"
+          echo "::group::xcodebuild output (errors / warnings, -quiet)"
+          grep -v "^$" build-ios.log | tail -120
+          echo "::endgroup::"
+          echo "::group::Result bundle: build results"
+          xcrun xcresulttool get build-results --path "$rb" 2>&1 | head -200 || true
+          echo "::endgroup::"
           exit $code
         shell: bash
         env:
