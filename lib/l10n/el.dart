@@ -3673,8 +3673,8 @@ const Map<String, String> kEl = {
   "Add to group…": "Προσθήκη σε ομάδα…",
   "Add {count} channels to": "Προσθήκη {count} καναλιών σε",
   "{count} added to {group}": "{count} προστέθηκαν στο {group}",
-  "{count} selected · OK: tick · Hold OK: add them · Back: done":
-      "{count} επιλεγμένα · OK: σημείωση · Κράτα OK: προσθήκη · Πίσω: τέλος",
+  "{count} selected · OK: tick · Hold OK: see options · Back: done":
+      "{count} επιλεγμένα · OK: σημείωση · Κράτα OK: επιλογές · Πίσω: τέλος",
   "Subscription ended": "Η συνδρομή έληξε",
   "Subscription ends today": "Η συνδρομή λήγει σήμερα",
   "Subscription ends tomorrow": "Η συνδρομή λήγει αύριο",
@@ -4329,4 +4329,15 @@ const Map<String, String> kEl = {
       "Παρουσίαση με νέες ταινίες και σειρές",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
       "Η παρουσίαση «Τι νέο υπάρχει» του Media Hub στην κορυφή της Αρχικής: ταινίες που μόλις κυκλοφόρησαν ψηφιακά (ενοικίαση, αγορά ή streaming) και σειρές με νέα σεζόν, οι πιο δημοφιλείς πρώτα. Αναπαραγωγή ή Περισσότερα σε καθεμία· παίζουν από τα πρόσθετα ροών του Media Hub.",
+  // Select… > Hide + the History group switch.
+  "History group":
+      "Ομάδα Ιστορικό",
+  "The TV tab's History row (the channels you watched last). Each profile has its own.":
+      "Η γραμμή Ιστορικό της καρτέλας TV (τα κανάλια που είδατε τελευταία). Κάθε προφίλ έχει τη δική του.",
+  "Hide History group":
+      "Απόκρυψη ομάδας Ιστορικό",
+  "Hide these channels":
+      "Απόκρυψη αυτών των καναλιών",
+  "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
+      "{count} κρυμμένα — θα τα βρείτε ξανά στις Ρυθμίσεις > Διαχείριση λιστών > Κρυμμένα κανάλια",
 };

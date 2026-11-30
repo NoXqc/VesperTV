@@ -3712,8 +3712,8 @@ const Map<String, String> kIt = {
   "Add to group…": "Aggiungi a un gruppo…",
   "Add {count} channels to": "Aggiungi {count} canali a",
   "{count} added to {group}": "{count} aggiunti a {group}",
-  "{count} selected · OK: tick · Hold OK: add them · Back: done":
-      "{count} selezionati · OK: spunta · Tieni premuto OK: aggiungili · Indietro: fine",
+  "{count} selected · OK: tick · Hold OK: see options · Back: done":
+      "{count} selezionati · OK: spunta · Tieni premuto OK: vedi le opzioni · Indietro: fine",
   "Subscription ended": "Abbonamento scaduto",
   "Subscription ends today": "L'abbonamento scade oggi",
   "Subscription ends tomorrow": "L'abbonamento scade domani",
@@ -4367,4 +4367,15 @@ const Map<String, String> kIt = {
       "Una presentazione di nuovi film e serie",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
       "La presentazione Novità del Media Hub in cima alla Home: film appena usciti in digitale (noleggio, acquisto o streaming) e serie con una nuova stagione, i più visti prima. Riproduci o Altre info su ognuno; si riproducono con i tuoi add-on di stream del Media Hub.",
+  // Select… > Hide + the History group switch.
+  "History group":
+      "Gruppo Cronologia",
+  "The TV tab's History row (the channels you watched last). Each profile has its own.":
+      "La riga Cronologia della scheda TV (gli ultimi canali guardati). Ogni profilo ha la sua.",
+  "Hide History group":
+      "Nascondi il gruppo Cronologia",
+  "Hide these channels":
+      "Nascondi questi canali",
+  "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
+      "{count} nascosti: li ritrovi in Impostazioni > Gestione liste > Canali nascosti",
 };

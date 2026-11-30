@@ -3713,8 +3713,8 @@ const Map<String, String> kPt = {
   "Add to group…": "Adicionar ao grupo…",
   "Add {count} channels to": "Adicionar {count} canais a",
   "{count} added to {group}": "{count} adicionados a {group}",
-  "{count} selected · OK: tick · Hold OK: add them · Back: done":
-      "{count} selecionados · OK: marcar · Manter OK: adicioná-los · Voltar: concluído",
+  "{count} selected · OK: tick · Hold OK: see options · Back: done":
+      "{count} selecionados · OK: marcar · Manter OK: ver opções · Voltar: concluído",
   "Subscription ended": "Subscrição terminada",
   "Subscription ends today": "A subscrição termina hoje",
   "Subscription ends tomorrow": "A subscrição termina amanhã",
@@ -4367,4 +4367,15 @@ const Map<String, String> kPt = {
       "Uma apresentação de filmes e séries novos",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
       "A apresentação Novidades do Media Hub no topo do Início: filmes acabados de lançar em digital (aluguer, compra ou streaming) e séries com uma nova temporada, os mais vistos primeiro. Reproduzir ou Mais informações em cada um; são reproduzidos pelos seus add-ons de streams do Media Hub.",
+  // Select… > Hide + the History group switch.
+  "History group":
+      "Grupo Histórico",
+  "The TV tab's History row (the channels you watched last). Each profile has its own.":
+      "A fila Histórico do separador TV (os últimos canais que viu). Cada perfil tem a sua.",
+  "Hide History group":
+      "Ocultar o grupo Histórico",
+  "Hide these channels":
+      "Ocultar estes canais",
+  "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
+      "{count} ocultos — encontra-os outra vez em Definições > Gestor de Listas > Canais Ocultos",
 };

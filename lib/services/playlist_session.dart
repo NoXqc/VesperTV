@@ -2624,6 +2624,21 @@ class PlaylistSession {
     return index[groupTitle] ?? const <Channel>[];
   }
 
+  /// Hides (or shows) many channels with one save (Select… > Hide these
+  /// channels). Returns how many changed.
+  Future<int> setChannelsHidden(Iterable<String> rawIds, bool hidden) async {
+    var changed = 0;
+    for (final id in rawIds) {
+      if (hidden ? hiddenChannels.add(id) : hiddenChannels.remove(id)) {
+        changed++;
+      }
+    }
+    if (changed == 0) return 0;
+    await storage.setHiddenChannels(profile.id, hiddenChannels);
+    onNotify();
+    return changed;
+  }
+
   Future<void> toggleChannelHidden(String rawId) async {
     if (hiddenChannels.contains(rawId)) {
       hiddenChannels.remove(rawId);

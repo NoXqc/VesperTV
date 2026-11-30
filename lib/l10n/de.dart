@@ -3603,8 +3603,8 @@ const Map<String, String> kDe = {
   "Add to group…": "Zu Gruppe hinzufügen…",
   "Add {count} channels to": "{count} Sender hinzufügen zu",
   "{count} added to {group}": "{count} zu {group} hinzugefügt",
-  "{count} selected · OK: tick · Hold OK: add them · Back: done":
-      "{count} ausgewählt · OK: abhaken · OK halten: hinzufügen · Zurück: fertig",
+  "{count} selected · OK: tick · Hold OK: see options · Back: done":
+      "{count} ausgewählt · OK: abhaken · OK halten: Optionen · Zurück: fertig",
   "Subscription ended": "Abo abgelaufen",
   "Subscription ends today": "Abo endet heute",
   "Subscription ends tomorrow": "Abo endet morgen",
@@ -4260,4 +4260,15 @@ const Map<String, String> kDe = {
       "Eine Diashow mit neuen Filmen und Serien",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
       "Die Neuheiten-Diashow des Media Hub oben auf der Startseite: Filme, die gerade digital erschienen sind (Leihen, Kaufen oder Streaming), und Serien mit einer neuen Staffel, die meistgesehenen zuerst. Wiedergabe oder Mehr Infos bei jedem; sie spielen über Ihre Stream-Add-ons im Media Hub.",
+  // Select… > Hide + the History group switch.
+  "History group":
+      "Verlauf-Gruppe",
+  "The TV tab's History row (the channels you watched last). Each profile has its own.":
+      "Die Verlauf-Zeile im TV-Tab (die zuletzt gesehenen Sender). Jedes Profil hat seine eigene.",
+  "Hide History group":
+      "Verlauf-Gruppe ausblenden",
+  "Hide these channels":
+      "Diese Sender ausblenden",
+  "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
+      "{count} ausgeblendet – du findest sie wieder unter Einstellungen > Playlist-Manager > Ausgeblendete Sender",
 };

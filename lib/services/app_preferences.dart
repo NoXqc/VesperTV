@@ -121,6 +121,9 @@ class AppPreferences extends ChangeNotifier {
   /// The TV tab's Catch-up row (every channel with catch-up).
   late bool hideCatchupGroup;
 
+  /// The TV tab's History row (owner, 2026-11-29), per viewer.
+  late bool hideHistoryGroup;
+
   /// The TV tab's "Recently added" channels group (opt in).
   late bool recentChannelsGroup;
 
@@ -623,6 +626,7 @@ class AppPreferences extends ChangeNotifier {
     hideArchive = _storage.getHideArchive();
     hideRecordings = _storage.getHideRecordings();
     hideCatchupGroup = _storage.getHideCatchupGroup();
+    hideHistoryGroup = _storage.getHideHistoryGroup();
     recentChannelsGroup = _storage.getRecentChannelsGroup();
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
@@ -703,6 +707,7 @@ class AppPreferences extends ChangeNotifier {
     hideRecordings = _storage.getHideRecordings();
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
+    hideHistoryGroup = _storage.getHideHistoryGroup();
     notifyListeners();
   }
 
@@ -1023,6 +1028,12 @@ class AppPreferences extends ChangeNotifier {
   void setHideCatchupGroup(bool value) {
     hideCatchupGroup = value;
     _storage.setHideCatchupGroup(value);
+    notifyListeners();
+  }
+
+  void setHideHistoryGroup(bool value) {
+    hideHistoryGroup = value;
+    _storage.setHideHistoryGroup(value);
     notifyListeners();
   }
 

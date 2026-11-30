@@ -667,6 +667,13 @@ final List<_AiSetting> _aiSettings = [
       (b) => b.prefs.hideMultiview,
       (b, on) => b.prefs.setHideMultiview(on)),
   _switch(
+      'hide_history_group',
+      'tabs',
+      'Hide History group',
+      'Hides the TV tab\'s History group (this profile).',
+      (b) => b.prefs.hideHistoryGroup,
+      (b, on) => b.prefs.setHideHistoryGroup(on)),
+  _switch(
       'hide_catch_up_group',
       'tabs',
       'Hide Catch-up group',

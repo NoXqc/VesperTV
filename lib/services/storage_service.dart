@@ -1072,6 +1072,10 @@ class StorageService {
       _prefs.getBool(AppConstants.keyHideCatchupGroup) ?? false;
   Future<void> setHideCatchupGroup(bool value) =>
       _prefs.setBool(AppConstants.keyHideCatchupGroup, value);
+  bool getHideHistoryGroup() =>
+      _prefs.getBool(_vk(AppConstants.keyHideHistoryGroup)) ?? false;
+  Future<void> setHideHistoryGroup(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyHideHistoryGroup), value);
   bool getHideMultiview() =>
       _prefs.getBool(_vk(AppConstants.keyHideMultiview)) ?? false;
   Future<void> setHideMultiview(bool value) =>

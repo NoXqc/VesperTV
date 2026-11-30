@@ -1280,6 +1280,21 @@ class PlaylistManager extends ChangeNotifier {
       _sessionFor(channel.playlistId)?.hiddenChannels.contains(channel.rawId) ??
       false;
 
+  /// Hold OK > Select… > Hide these channels (owner, 2026-11-29): one save
+  /// per playlist. Returns how many changed.
+  Future<int> setChannelsHidden(Iterable<Channel> channels, bool hidden) async {
+    final byPlaylist = <String, List<String>>{};
+    for (final c in channels) {
+      (byPlaylist[c.playlistId] ??= []).add(c.rawId);
+    }
+    var changed = 0;
+    for (final e in byPlaylist.entries) {
+      changed +=
+          await _sessionFor(e.key)?.setChannelsHidden(e.value, hidden) ?? 0;
+    }
+    return changed;
+  }
+
   Future<void> toggleChannelHidden(Channel channel) =>
       _sessionFor(channel.playlistId)?.toggleChannelHidden(channel.rawId) ??
       Future.value();

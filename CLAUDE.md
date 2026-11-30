@@ -606,6 +606,15 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   Home (opens on it; full width, 58 % high, the backdrop blank behind it, gone while the mini player plays; slides = the
   Trakt list: 1087 tried the playlists' New rows, which hold 1990s films a provider added lately, reverted in 1088). 8 strings x 8 languages; remote.html + guide.json; dev-notes/hub-collections.md (last section).
   Tests: hub_digital_releases_test (7), hub_spotlight_test (5), home_whats_new_test (2). Not box-tested.
+- **Claude, 2026-11-29 - Hide from Select… + History group switch (`claude/select-hide-history`, worktree
+  `VesperTV-claude-selecthide`, from main 9ec0ac96):** owner: "Add a toggle to hide the history group. When hold Ok-
+  select... On channels. Add an option to hide them. Instead of promoting : hold ok: add them. Maybe Hold ok: see options".
+  Hold OK > Select… > hold OK menu gains **Hide these channels** (`_hideSelection`; `PlaylistManager.setChannelsHidden` /
+  `PlaylistSession.setChannelsHidden`: one save per playlist, hidden channels are in `liveViewSignature` already; the remote
+  stays on a channel left); the Select bar says "Hold OK: see options" (was "add them"). Settings > Appearance > Live TV >
+  **History group** (per viewer `_vk`, `vesper_hide_history_group`, reloaded on a profile switch; Playlists-row
+  `rowsAbove` and Select more groups follow it); Vesper AI `settings` key `hide_history_group`. 7 strings x 8 languages
+  (l10n not dart-formatted). remote.html + guide.json. test/select_hide_history_test.dart (3). Not box-tested.
 - **Claude, 2026-11-29 - Settings sections fold (`claude/settings-folds`, worktree `VesperTV-claude-settingsfolds`, from main
   17835303):** owner: "a sub group has a drop down ... In appearance if I want to tweak my live tv I need to scroll through all
   the tabs toggles". `settingsSectionWidgets` (TV pane + phone category page): a category with 2+ titled sections shows
