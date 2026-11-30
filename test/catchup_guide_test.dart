@@ -9,6 +9,7 @@ import 'package:nox_iptv/screens/tv_home_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/catchup_resume.dart';
 import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
@@ -16,6 +17,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/top_notice_overlay.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
@@ -132,6 +134,7 @@ class _FakePlayer extends VideoPlayerHdrController {
 void main() {
   late PlaybackService playback;
   late _Epg epgRef;
+  late StorageService storageRef;
   final opened = <String>[];
 
   setUp(() {
@@ -161,6 +164,7 @@ void main() {
     });
     final storage = StorageService();
     await storage.init();
+    storageRef = storage;
     final prefs = AppPreferences(storage);
     await prefs.init();
     prefs.isTelevision = true;
@@ -489,6 +493,39 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(playback.catchup, isNull);
     expect(opened.last, _cu.url);
+    await playback.stop();
+    await tester.pump(const Duration(seconds: 20));
+  });
+
+  testWidgets('a programme left part-way: a line under it, OK carries on there',
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+      (tester) async {
+    await pumpHome(tester);
+    CatchupResume.init(storageRef);
+    addTearDown(CatchupResume.debugReset);
+    playback.catchupGuide = (live) => epgRef.getPrograms(live.epgId);
+    await intoGuide(tester);
+    await key(tester, LogicalKeyboardKey.arrowLeft, times: 4);
+    expect(find.byType(CatchupPlaceLine), findsNothing);
+    await key(tester, LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(seconds: 1));
+    final start = playback.catchup!.requestStart;
+    // Watched 12 minutes of the half hour, then stopped.
+    final c = playback.controller!;
+    c.value = c.value.copyWith(position: const Duration(minutes: 12));
+    await playback.stop();
+    await tester.pump();
+    expect(find.byType(CatchupPlaceLine), findsOneWidget);
+    expect(
+        tester.widget<CatchupPlaceLine>(find.byType(CatchupPlaceLine)).watched,
+        closeTo(12 / 30, 0.01));
+    // OK on it again: catch-up from where it was left, and the viewer is
+    // told.
+    await key(tester, LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+        playback.catchup!.requestStart, start.add(const Duration(minutes: 12)));
+    expect(TopNotice.current.value?.text, startsWith('Resumed at '));
     await playback.stop();
     await tester.pump(const Duration(seconds: 20));
   });

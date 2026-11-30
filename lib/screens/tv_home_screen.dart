@@ -35,6 +35,8 @@ import '../widgets/desktop_video_status.dart';
 import '../services/app_update_service.dart';
 import '../services/desktop_window.dart';
 import '../services/desktop_mini_player.dart';
+import '../services/catchup_resume.dart';
+import '../widgets/top_notice_overlay.dart';
 import '../services/epg_service.dart';
 import '../services/recording_service.dart';
 import '../widgets/programme_actions.dart';
@@ -4024,7 +4026,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// OK on a past programme (or Watch from the start): plays [channel]'s
   /// catch-up from [at] in the preview; OK again on the same one = full
   /// screen. Windows opens it full screen at once (DesktopCatchup).
-  Future<void> _previewOrOpenCatchup(Channel channel, DateTime at) async {
+  /// [resume] (a programme picked in the guide): carries on where it was
+  /// left ([CatchupResume]); Watch from the start doesn't.
+  Future<void> _previewOrOpenCatchup(Channel channel, DateTime at,
+      {bool resume = false}) async {
     if (!channel.hasCatchup) return _previewOrOpenChannel(channel);
     // The target platform (not dart:io), so Android tests on a Windows PC
     // take the Android path.
@@ -4053,7 +4058,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         return;
       }
       _catchupPreview = (id: channel.id, at: at);
-      mini.playCatchup(channel, at,
+      mini.playCatchup(channel, _catchupFrom(channel, at, resume),
           playlists: context.read<PlaylistManager>(),
           epg: context.read<EpgService>(),
           storage: context.read<StorageService>());
@@ -4073,7 +4078,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       return;
     }
     _catchupPreview = (id: channel.id, at: at);
-    await playback.playCatchup(channel, at);
+    await playback.playCatchup(channel, _catchupFrom(channel, at, resume));
+  }
+
+  /// A programme picked again carries on where it was left, and says so
+  /// ("Resumed at 21:43"); else it starts at [at].
+  DateTime _catchupFrom(Channel channel, DateTime at, bool resume) {
+    if (!resume) return at;
+    final reopened = CatchupResume.reopen(channel, at);
+    if (reopened.notice case final notice?) TopNotice.show(notice);
+    return reopened.at;
   }
 
   Future<void> _previewOrOpenChannel(Channel channel) async {
@@ -7504,7 +7518,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               return;
             }
             if (_timelineFilterActive) _closeTimelineFilter();
-            _previewOrOpenCatchup(channel, at);
+            _previewOrOpenCatchup(channel, at, resume: true);
           },
           // Closes the filter (if it's open) before actually opening the
           // channel — reported directly: picking a channel while filtering,
@@ -14157,7 +14171,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                       widget.program != null;
                   return Padding(
                     padding: EdgeInsets.only(left: inset),
-                    child: Container(
+                    child: _withPlaceLine(Container(
                       clipBehavior: Clip.antiAlias,
                       decoration: RefinedFinish.decorate(
                           context,
@@ -14236,7 +14250,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                               Expanded(child: title),
                             ])
                           : title,
-                    ),
+                    )),
                   );
                 },
               ),
@@ -14246,6 +14260,58 @@ class _ProgramBlockState extends State<_ProgramBlock> {
       ),
     );
   }
+
+  /// A past programme left part-way in catch-up ([CatchupResume]): a cyan
+  /// line along its bottom up to where it was left (OK carries on there).
+  /// Not gold: gold is the theme's focus and the replay mark (owner,
+  /// 2026-11-30: "Another progress line colour maybe ?").
+  Widget _withPlaceLine(Widget box) {
+    final p = widget.program;
+    final ch = widget.channel;
+    if (!widget.replayable || p == null || ch == null) return box;
+    return ValueListenableBuilder<int>(
+      valueListenable: CatchupResume.changes,
+      child: box,
+      builder: (context, _, box) {
+        final watched = CatchupResume.watchedFraction(ch.id, p.start, p.stop);
+        if (watched == null) return box!;
+        return Stack(fit: StackFit.expand, children: [
+          box!,
+          Positioned(
+            left: 6,
+            right: 6,
+            bottom: 2,
+            height: 3,
+            child: CatchupPlaceLine(watched: watched),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+/// How much of a catch-up programme was watched when it was left: a thin
+/// cyan bar on a faint track ([CatchupResume]; the guide's programmes).
+class CatchupPlaceLine extends StatelessWidget {
+  const CatchupPlaceLine({super.key, required this.watched});
+
+  /// 0..1.
+  final double watched;
+
+  static const color = Color(0xFF4FC3F7);
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(1.5),
+        child: Stack(fit: StackFit.expand, children: [
+          const ColoredBox(color: Color(0x26FFFFFF)),
+          FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: watched.clamp(0.0, 1.0),
+            child: const ColoredBox(color: color),
+          ),
+        ]),
+      );
 }
 
 /// A red dot before a Timeline programme that is scheduled to record (or

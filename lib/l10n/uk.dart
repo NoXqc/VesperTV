@@ -4198,4 +4198,6 @@ const Map<String, String> kUk = {
       "Приховати ці канали",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "Приховано: {count} — знайдіть їх знову в Налаштування > Менеджер плейлистів > Приховані канали",
+  // Catch-up picked again in the guide: where it was left.
+  "Resumed at {time}": "Продовжено з {time}",
 };
