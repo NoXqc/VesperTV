@@ -4262,4 +4262,17 @@ const Map<String, String> kPt = {
       "Pílula no topo",
   "Top pill, slides away":
       "Pílula no topo, recolhe-se",
+  // Group Management > Use your phone.
+  "Use your phone":
+      "Usar o telemóvel",
+  "Sort the groups on your phone":
+      "Ordenar os grupos no telemóvel",
+  "Choose on your phone":
+      "Escolher no telemóvel",
+  "Scan the code with your phone: the playlist editor opens on these groups (Live TV, Movies and TV Shows at the top). Hide, show and move them, then press Save groups there: they change here at once.":
+      "Leia o código com o telemóvel: o editor da lista abre nestes grupos (Live TV, Movies e TV Shows em cima). Oculte, mostre e mova-os e prima Save groups: mudam aqui de imediato.",
+  "When you are done, press Confirm here to save the playlist and download the groups you kept.":
+      "Quando terminar, prima Confirmar aqui para guardar a lista e transferir os grupos que manteve.",
+  "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
+      "A mesma rede Wi-Fi ou rede que este dispositivo. O telemóvel fica ligado até sair da Gestão de Grupos.",
 };

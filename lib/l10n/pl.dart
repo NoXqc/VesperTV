@@ -4095,4 +4095,17 @@ const Map<String, String> kPl = {
       "Pigułka u góry",
   "Top pill, slides away":
       "Pigułka u góry, chowa się",
+  // Group Management > Use your phone.
+  "Use your phone":
+      "Użyj telefonu",
+  "Sort the groups on your phone":
+      "Ułóż grupy w telefonie",
+  "Choose on your phone":
+      "Wybierz w telefonie",
+  "Scan the code with your phone: the playlist editor opens on these groups (Live TV, Movies and TV Shows at the top). Hide, show and move them, then press Save groups there: they change here at once.":
+      "Zeskanuj kod telefonem: edytor listy otworzy się na tych grupach (Live TV, Movies i TV Shows na górze). Ukryj, pokaż i przesuń je, a potem naciśnij tam Save groups: tutaj zmienią się od razu.",
+  "When you are done, press Confirm here to save the playlist and download the groups you kept.":
+      "Gdy skończysz, naciśnij tutaj Potwierdź, aby zapisać listę i pobrać zostawione grupy.",
+  "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
+      "Ta sama sieć Wi-Fi lub sieć co to urządzenie. Telefon pozostaje połączony, dopóki nie opuścisz Zarządzania grupami.",
 };

@@ -54,6 +54,8 @@ label.opt:has(input:checked){background:#d8b25a22}
 .gdrag{opacity:.4}.gsel{border-color:#d8b25a88}
 #groupOrder .drop-before,#coList .drop-before{box-shadow:0 -3px 0 var(--gold)}#groupOrder .drop-after,#coList .drop-after{box-shadow:0 3px 0 var(--gold)}
 button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
+/* Groups: Live TV / Movies / TV Shows, big enough for a thumb. */
+#gKinds button.tag{font-size:15px;padding:6px 16px;border-radius:16px;margin-right:6px}
 #groupOrder h3 button{font:inherit;font-size:15px}
 @media (max-width:700px){.wide{display:none}td,th{padding:5px 3px}}
 </style>
@@ -97,7 +99,7 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
     <div class="card"><h3 style="margin-top:0">Channels</h3>
       <p>Search or filter (hidden, renamed, copies, no guide, dead...). Type over a name to rename it. Tick channels, then use the bottom bar: <b>Hide</b>, <b>Show</b>, <b>Reset name</b>, <b>Set logo</b>, <b>Link guide</b> (one guide channel, and its logo if you want, for every ticked channel: handy for many copies of the same channel), <b>Move to group</b> (the channels leave their group and show only in the one you pick), <b>Copy to group</b> (they stay where they are and also show in the one you pick) and <b>Reset group</b> (back in their own groups, copies removed). The destination can be one of your own custom groups (new or existing) or a group of any playlist; it is applied on the TV at once, without Save. <b>Fallbacks</b> on a row: channels to play, in your order, if this one fails (from any playlist).</p></div>
     <div class="card"><h3 style="margin-top:0">Groups</h3>
-      <p><b>Rename</b> a group by typing its new name. <b>Merge</b>: tick two or more groups, press <b>Merge selected</b> and give the new group a name (typing the same name on several groups does the same). <b>Move</b> groups by dragging the &#8942;&#8942; handle (ticked groups move together) or with the arrows, and <b>hide</b> them with the box. Hold <b>Shift</b> and tick a second box to tick every group in between. Press <b>Save groups</b>. <b>Channels…</b> on a group (or <b>Channel order…</b>, which also lists your custom groups) puts its channels in your own order: drag them or use the arrows, then <b>Save order</b>. The guide's channel numbers follow it.</p></div>
+      <p><b>Rename</b> a group by typing its new name. <b>Merge</b>: tick two or more groups, press <b>Merge selected</b> and give the new group a name (typing the same name on several groups does the same). <b>Move</b> groups by dragging the &#8942;&#8942; handle (ticked groups move together) or with the arrows, and <b>hide</b> them with the box. Hold <b>Shift</b> and tick a second box to tick every group in between. Press <b>Save groups</b>. <b>Movies</b> and <b>TV Shows</b> at the top list those categories: hide and move them the same way (they keep their provider's names). <b>Channels…</b> on a group (or <b>Channel order…</b>, which also lists your custom groups) puts its channels in your own order: drag them or use the arrows, then <b>Save order</b>. The guide's channel numbers follow it.</p></div>
     <div class="card"><h3 style="margin-top:0">Duplicates &amp; cleanup</h3>
       <p>In <b>Rules &amp; cleanup</b>, tick <b>Hide lower-quality copies</b>: only the best copy of each channel (4K / FHD / HD) stays listed, the others become automatic fallbacks. Add rules to rename (for example remove <code>US| </code>) or hide (for example <code>PPV</code>) many channels at once; they keep working after every update. <b>Preview</b> shows the effect before saving. The <b>Duplicates</b> tab shows which copy is kept.</p></div>
     <div class="card"><h3 style="margin-top:0">Several playlists</h3>
@@ -110,6 +112,7 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
 
   <section id="t-groups" style="display:none">
     <div class="card dim">Type in a group's name box to <b>rename</b> it (in either list); give several groups the <b>same name to merge</b> them. Drag the &#8942;&#8942; handle (or use the arrows) to move a group; tick several and drag one of them to move them together. <b>Shift</b>-click a second box to tick a whole range. The hide box hides it: hidden groups move to <b>Hidden groups</b> at the bottom (tap it to open). To hide many at once, tick them (or filter, then <b>Tick listed</b>) and press <b>Hide ticked</b>. <b>Countries</b>: tap UK, US… to list only those groups; <b>Keep only these countries</b> hides every other group. Then <b>Save groups</b>.</div>
+    <div class="row" id="gKinds" role="tablist" aria-label="Which groups"><button class="tag on" data-gk="tv">Live TV</button><button class="tag" data-gk="vod">Movies</button><button class="tag" data-gk="series">TV Shows</button><span class="dim" id="gKindMsg"></span></div>
     <div class="row"><input id="gq" placeholder="Search groups" class="grow"><button id="mergeGroups">Merge selected…</button><button id="coOpen" title="Put a group's channels in your own order">Channel order…</button><button class="gold" id="saveGroups">Save groups</button></div>
     <div class="row"><select id="gView" aria-label="Which groups"><option value="">All groups</option><option value="shown">Shown only</option><option value="hidden">Hidden only</option></select>
       <button id="gTickAll" title="Tick every group listed now">Tick listed</button><button id="gUntick">Untick all</button>
@@ -121,8 +124,8 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
     </div>
     <h3>Order on the TV</h3>
     <div id="groupOrder"></div>
-    <h3>Provider groups</h3>
-    <table><thead><tr><th>Provider group</th><th>Shown as</th><th>Channels</th></tr></thead><tbody id="groupRows"></tbody></table>
+    <h3 id="gProvHead">Provider groups</h3>
+    <table id="gProvTable"><thead><tr><th>Provider group</th><th>Shown as</th><th>Channels</th></tr></thead><tbody id="groupRows"></tbody></table>
   </section>
 
   <section id="t-playlists" style="display:none">
@@ -259,6 +262,11 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
 <script>
 'use strict';
 let probeMax = 60, groupData = null, groupOrder = [], groupHidden = new Set(), groupSel = new Set();
+// Groups tab: 'tv' (live groups: rename, merge, channel order), 'vod' or
+// 'series' (Movies / TV Shows categories: hide and order only).
+let gKind = 'tv', groupSnap = '';
+// From the TV's QR (Group Management > Use your phone): #code&pl=..&tab=groups&kind=vod
+let deepLink = {};
 let code = '', pl = '', data = null, edits = null, playlists = [], page = 300, sel = new Set(), dirty = false, tab = 'channels';
 let viewer = '', epgTexts = {}, loadEpoch = 0;
 const epgText = key => epgTexts[key] || key;
@@ -288,7 +296,14 @@ async function login() {
     $('login').style.display = 'none'; $('app').style.display = '';
     $('pl').innerHTML = playlists.map(x => `<option value="${esc(x.id)}">${esc(x.name)} (${x.count})${x.enabled ? '' : ' - off'}</option>`).join('');
     $('fbPl').innerHTML = $('pl').innerHTML;
-    await load(playlists[0]?.id);
+    const start = playlists.some(x => x.id === deepLink.pl) ? deepLink.pl : playlists[0]?.id;
+    if (start) $('pl').value = start;
+    await load(start);
+    if (deepLink.tab === 'groups') {
+      gKind = ['vod', 'series'].includes(deepLink.kind) ? deepLink.kind : 'tv';
+      showTab('groups');
+    }
+    deepLink = {};
   } catch (e) { if (e.message !== 'auth') $('loginMsg').textContent = 'Could not reach the TV: ' + e.message; }
 }
 async function load(id) {
@@ -307,6 +322,8 @@ async function load(id) {
   $('lower').checked = !!edits.hideLowerCopies; $('sep').checked = !!edits.hideSeparators;
   $('status').textContent = data.channels.length + ' live channels';
   renderAll();
+  // Another playlist picked while Groups is open: its groups.
+  if (tab === 'groups') loadGroups().catch(() => {});
 }
 function setDirty(v) { dirty = v; $('dirty').textContent = v ? 'Unsaved changes' : ''; }
 // Same as the app's channelCopyKey (channel_name_matching.dart), on the
@@ -438,15 +455,16 @@ $('pl').onchange = () => load($('pl').value);
 for (const id of ['q', 'grp', 'flt']) $(id).addEventListener('input', () => { page = 300; lastSel = null; renderChannels(); });
 $('dq').addEventListener('input', renderDupes);
 $('more').onclick = () => { page += 300; renderChannels(); };
-$('tabs').onclick = e => {
-  const t = e.target.dataset.t; if (!t) return; tab = t;
+$('tabs').onclick = e => { const t = e.target.dataset.t; if (t) showTab(t); };
+function showTab(t) {
+  tab = t;
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === t);
   for (const s of ['howto', 'channels', 'groups', 'dupes', 'rules', 'playlists', 'test']) $('t-' + s).style.display = s === t ? '' : 'none';
   if (t === 'test') checkGate();
   if (t === 'groups') loadGroups();
   // The channel actions bar only belongs to the tabs it edits.
   $('chanBar').style.display = ['channels', 'dupes', 'rules'].includes(t) ? '' : 'none';
-};
+}
 $('rows').addEventListener('change', e => {
   const s = e.target.dataset.s, n = e.target.dataset.n;
   if (n !== undefined) { edits.names[n] = e.target.value; setDirty(true); renderDupes(); }
@@ -837,14 +855,31 @@ $('gdRefresh').onclick = async () => {
 $('gdDone').onclick = closeGuide;
 
 // Groups
+function groupsUrl() { return '/api/groups?pl=' + encodeURIComponent(pl) + (gKind === 'tv' ? '' : '&kind=' + gKind); }
+function groupState() { return groupData ? JSON.stringify([groupOrder, [...groupHidden].sort(), groupData.groups.map(g => g.d)]) : ''; }
+function applyKindUi() {
+  const live = gKind === 'tv';
+  for (const b of $('gKinds').querySelectorAll('[data-gk]')) b.classList.toggle('on', b.dataset.gk === gKind);
+  for (const id of ['mergeGroups', 'coOpen', 'gProvHead', 'gProvTable']) $(id).style.display = live ? '' : 'none';
+  $('gq').placeholder = live ? 'Search groups' : 'Search categories';
+}
+$('gKinds').addEventListener('click', async e => {
+  const k = e.target.closest && e.target.closest('[data-gk]'); if (!k || k.dataset.gk === gKind) return;
+  if (groupData && groupState() !== groupSnap && !confirm('Unsaved group changes will be lost. Continue?')) return;
+  gKind = k.dataset.gk; $('gq').value = ''; groupHiddenOpen = false; applyKindUi();
+  try { await loadGroups(); } catch (err) { if (err.message !== 'auth') $('status').textContent = 'Could not load: ' + err.message; }
+});
 async function loadGroups() {
-  groupData = await api('/api/groups?pl=' + encodeURIComponent(pl));
+  applyKindUi();
+  groupData = await api(groupsUrl());
   for (const g of groupData.groups) g.d0 = g.d;
   groupOrder = groupData.order.map(g => g.d);  // shown titles at load (d0)
   groupHidden = new Set(groupData.order.filter(g => g.h).map(g => g.d));
   groupSel = new Set(); groupRegionSel = new Set();
   groupRegions = groupData.regions || [];
   groupOrder = hiddenLast(groupOrder, groupHidden);
+  groupSnap = groupState();
+  $('gKindMsg').textContent = gKind === 'tv' ? '' : groupOrder.length + (groupOrder.length === 1 ? ' category' : ' categories');
   renderRegions();
   renderGroups();
 }
@@ -907,9 +942,9 @@ function renderGroups() {
   const listed = new Set(listedGroups()), row = (d, i) => `<div class="row card${groupSel.has(d) ? ' gsel' : ''}" data-grow="${i}" style="margin:4px 0;padding:6px 10px">
     <span class="grip" data-grip="${i}" title="Drag to move (ticked groups move together)" aria-hidden="true">&#8942;&#8942;</span>
     <input type="checkbox" data-gsel="${i}" ${groupSel.has(d) ? 'checked' : ''} aria-label="Select for merge">
-    <input class="grow" data-orename="${i}" value="${esc(shownOf(d))}" aria-label="Group name" style="min-width:120px">
+    ${gKind === 'tv' ? `<input class="grow" data-orename="${i}" value="${esc(shownOf(d))}" aria-label="Group name" style="min-width:120px">` : `<span class="grow" style="min-width:120px">${esc(d)}</span>`}
     <label class="dim"><input type="checkbox" data-gh="${i}" ${groupHidden.has(d) ? 'checked' : ''}> hide</label>
-    <button data-gup="${i}" aria-label="Move up">&#9650;</button><button data-gdn="${i}" aria-label="Move down">&#9660;</button><button data-gco="${i}" title="Order this group's channels">Channels…</button></div>`;
+    <button data-gup="${i}" aria-label="Move up">&#9650;</button><button data-gdn="${i}" aria-label="Move down">&#9660;</button>${gKind === 'tv' ? `<button data-gco="${i}" title="Order this group's channels">Channels…</button>` : ''}</div>`;
   // Shown groups first; the hidden ones fold under one header at the bottom
   // (open on Hidden only or a search).
   const shownRows = [], hiddenRows = [];
@@ -1011,11 +1046,19 @@ $('mergeGroups').onclick = () => {
   $('status').textContent = 'Merged. Press Save groups to apply on the TV.';
 };
 $('saveGroups').onclick = async () => {
+  if (gKind !== 'tv') {
+    try {
+      await api(groupsUrl(), {order: groupOrder, hidden: [...groupHidden]});
+      $('status').textContent = (gKind === 'vod' ? 'Movies' : 'TV Shows') + ' categories saved: the TV shows them now.';
+      await loadGroups();
+    } catch (e) { alert('Could not save: ' + e.message); }
+    return;
+  }
   const names = {}; for (const g of groupData.groups) if (g.d && g.d !== g.t) names[g.t] = g.d;
   const order = []; for (const d of groupOrder) { const n = shownOf(d); if (!order.includes(n)) order.push(n); }
   for (const g of groupData.groups) if (!order.includes(g.d)) order.push(g.d);
   const hidden = [...groupHidden].map(shownOf);
-  try { await api('/api/groups?pl=' + encodeURIComponent(pl), {names, order, hidden}); $('status').textContent = 'Groups saved.'; await loadGroups(); await load(pl); }
+  try { await api('/api/groups?pl=' + encodeURIComponent(pl), {names, order, hidden}); $('status').textContent = 'Groups saved: the TV shows them now.'; await loadGroups(); await load(pl); }
   catch (e) { alert('Could not save: ' + e.message); }
 };
 $('savePl').onclick = async () => {
@@ -1060,7 +1103,8 @@ $('testDupes').onclick = () => { const ids = []; for (const l of copies().values
 $('testSel').onclick = () => startTest([...sel]);
 $('testStop').onclick = () => api('/api/probe/stop', {});
 
-const h = location.hash.slice(1);
+const [h, ...hashRest] = location.hash.slice(1).split('&');
+for (const kv of hashRest) { const i = kv.indexOf('='); if (i > 0) deepLink[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); }
 if (/^\d{6}$/.test(h)) { $('code').value = h; history.replaceState(null, '', '/'); login(); }
 </script>
 </body>

@@ -559,6 +559,16 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   Right. The full screen and Apple TV tiles draw subtitles in the viewer's Subtitle style. `_BarButton` moved to
   `widgets/multiview_bar_button.dart` (`MultiviewBarButton`, + mouse hover), used by both screens. No new strings.
   remote.html + guide.json. No widget test (a playing screen needs libmpv). Not tested on a computer / Apple TV.
+- **Claude, 2026-11-29 - Sort the groups on your phone (`claude/phone-groups`, worktree `VesperTV-claude-phonegroups`, from
+  main 9ec0ac96):** owner: "a QR code when a playlist is being added / inside the group management ... sort with your
+  phone before even saving the playlist". Group Management > **Use your phone** (TV boxes / computers; app bar + under
+  Confirm): a QR opening the playlist editor on that playlist's Groups page; one editor server per Group Management page,
+  kept until it closes (phone saves show at once). Add Playlist's Download content question: **Choose on your phone**
+  (Choose Groups First + the QR; categories shown from the phone wait for Confirm's download). Editor page Groups tab:
+  **Live TV / Movies / TV Shows** (Movies / TV Shows: hide + order; `GET/POST /api/groups?kind=`,
+  `PlaylistSession.setGroupLayout`), deep link `#code&pl=&tab=groups&kind=`. 6 strings x 8 languages; remote.html +
+  guide.json. Details: dev-notes/editor-group-move-copy.md (last section). Tests: playlist_editor_groups_test (+3),
+  group_management_phone_test (3). Not box-tested.
 - **Claude, 2026-11-29 - Settings sections fold (`claude/settings-folds`, worktree `VesperTV-claude-settingsfolds`, from main
   17835303):** owner: "a sub group has a drop down ... In appearance if I want to tweak my live tv I need to scroll through all
   the tabs toggles". `settingsSectionWidgets` (TV pane + phone category page): a category with 2+ titled sections shows

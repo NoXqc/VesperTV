@@ -4155,4 +4155,17 @@ const Map<String, String> kDe = {
       "Pille oben",
   "Top pill, slides away":
       "Pille oben, fährt weg",
+  // Group Management > Use your phone.
+  "Use your phone":
+      "Handy verwenden",
+  "Sort the groups on your phone":
+      "Gruppen am Handy sortieren",
+  "Choose on your phone":
+      "Am Handy auswählen",
+  "Scan the code with your phone: the playlist editor opens on these groups (Live TV, Movies and TV Shows at the top). Hide, show and move them, then press Save groups there: they change here at once.":
+      "Scannen Sie den Code mit dem Handy: Der Playlist-Editor öffnet sich bei diesen Gruppen (Live TV, Movies und TV Shows oben). Blenden Sie sie aus oder ein, verschieben Sie sie und drücken Sie dort Save groups: Hier ändern sie sich sofort.",
+  "When you are done, press Confirm here to save the playlist and download the groups you kept.":
+      "Wenn Sie fertig sind, drücken Sie hier Bestätigen, um die Playlist zu speichern und die behaltenen Gruppen herunterzuladen.",
+  "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
+      "Gleiches WLAN oder Netzwerk wie dieses Gerät. Das Handy bleibt verbunden, bis Sie die Gruppenverwaltung verlassen.",
 };

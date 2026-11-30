@@ -1360,6 +1360,14 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "600359f47d8855ef",
+    "category": "Settings",
+    "title": "Sort the groups on your phone",
+    "answer": "On a TV box or computer, Use your phone (top right of Group Management, or under Confirm) shows a QR code. Scan it: the playlist editor opens on your phone at that playlist's Groups page. Live TV, Movies and TV Shows at the top switch between the three lists; hide, show and drag the groups, then press Save groups: Group Management on the TV changes at once. The phone stays connected until you leave Group Management. When you add an Xtream playlist, the Download content question also offers Choose on your phone: the same, before the playlist is saved, and nothing downloads until you press Confirm on the TV.",
+    "controls": "Group Management → Use your phone",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "4cef55da0128803f",
     "category": "Settings",
     "title": "Show or hide a whole country",
