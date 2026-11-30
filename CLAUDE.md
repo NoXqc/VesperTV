@@ -546,6 +546,15 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-30 - Apple TV up to par with main, build 1092 (`claude/appletv-catchup`, worktree
+  `VesperTV-claude-atvcatchup`; NOT merged into main):** owner: "Can you put tvOS up to par and double check
+  everything for new bugs. I will test TvOS when done". main (1.0.74 + 1091) merged in (aeeed950), four review passes,
+  fixes in 7828f2eb + d6365076; details: dev-notes/apple-tv.md "Up to par with main (build 1092)". **Fixes that
+  matter on Android / computers too, only on this branch so far:** Home crash after a profile switch with the top pill
+  (`HomeScreen.rootPill`), Home's pill missing at start with Open on = Home, Home + What's New + top pill overflowing a
+  540-high TV, Play / Pause on Home's slideshow / pill playing the card under them, Up from Home's first row after the
+  mini player stopped, Media Hub keys under 520 px high, computers' Multiview bar Left / Right. Analyze 16, all tests
+  pass; tvOS CI build 1.0.75+1092. Next build > 1092.
 - **Claude, 2026-11-28 - Pause & rewind live TV + the live timeline on mpv (`claude/atv-timeshift`, worktree
   `VesperTV-claude-atv-timeshift`):** Android's Live pause & rewind on computers / iPhone / Apple TV through mpv's demuxer
   cache on disk (`services/desktop_timeshift.dart`: `cache=yes`, `demuxer-seekable-cache=yes`, `cache-on-disk=yes` +

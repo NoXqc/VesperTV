@@ -656,7 +656,8 @@ keeps its own texture players.
 - Same build: **see-through hold menus** (owner photo: the guide showed through "Move Up / Down", text over
   text). `GlassMenuSurface` drew its "darker fill without the frost" as a BoxDecoration `color` beside a
   `gradient`, which Flutter ignores: over moving video (`GlassBlur.live` false: Apple TV's playing
-  preview, Multiview) the panel was only the faint gradient. `glassMenuFill`: the gradient over the dark
+  preview, Multiview) the panel was only the faint gradient. `glassMenuFill` (since 1092: main's own fix, a
+  dark `ColoredBox` under the gradient, replaced it): the gradient over the dark
   fill there; the frosted look unchanged (the old colour only lent its 0xC2 opacity).
   test/glass_menu_test.dart.
 - Same build, owner on 1067: hold menus slow again, Home slow, Multiview "more laggy". The live log: UI
@@ -697,6 +698,38 @@ is way faster than any other devices I've tried". 1070 fixes:
   Startup > Open on as Menu leaves (the preview stops then); the Startup resume runs on the return.
 - Owner's request, not in this build: **Multiview presets** (save up to 5 layouts + channels, every
   platform).
+
+### Up to par with main (build 1092, 2026-11-30)
+
+Owner: "Can you put tvOS up to par and double check everything for new bugs". `main` (1.0.74 + test build 1091:
+top pill, Data pool overlay, Media Hub / Home What's New, Select Hide, Multiview presets / sources / full-screen bar,
+subtitle style, sync devices, settings folds, ...) merged into `claude/appletv-catchup` (aeeed950). Conflicts: l10n
+tails (both sides added "Copied" / "Copy code": one copy kept), the glass menu panel (main's `ColoredBox` kept),
+the phone / top pill shell (main's `PhonePillShell` + the sharp shadow), the Timeline programme cell (main's ring-edge
+layout + sharp shadows), `DesktopMultiviewScreen` (main's presets / sources / bar + the branch's Sports Trak
+`initialChannels`, public `DesktopMultiviewLayout`, the tip everywhere, `AppleTvComeback` reloads). Four review passes
+(merge player side, merge UI side, main's features on Apple TV, a bug hunt in 1.0.74's release-day code); fixes:
+- **No blur:** main's new shadows (subtitle outline / shadow, Data pool overlay, the What's New slideshow) through
+  `GlassBlur.shadows` (test/apple_tv_no_blur_test.dart failed on the merge).
+- **Top pill on Apple TV:** the Tuliprox server's **Recordings** slot (the tabs column's `_ServerRecordingsRow` isn't
+  built with the pill; `TvHomeScreen` asks the servers once, `_serverDvrChanged` rebuilds the pill); the **More** menu
+  anchored with `rollDownAnchorOf` (screen coordinates put it at 2x under TvCanvas).
+- **Home's pill:** Home always asks the mounted TV home (`HomeScreen.rootPill`): a profile switch on Home remounted the
+  TV home and the kept pill called the disposed one (Home = error box; test/home_pill_remount_test.dart); Home opened
+  at start / on the comeback (Open on = Home) had no pill.
+- **Home:** Play / Pause on the slideshow presses its button, on the pill nothing (they played the card under them);
+  the slideshow takes what the pill + profiles leave (overflowed a 540-high TV by ~50 px); Up from the first row after
+  the mini player stopped.
+- **Player / Multiview:** a remote arrow set to Show / hide the Data pool overlay toggles it (it opened the options
+  row); presets connect their screens one by one like `initialChannels` (`_openOneByOne`, a newer one stops the
+  older); grid screens keep media_kit's subtitle fit (only full screen pins the viewer's size); computers' bar:
+  Left / Right move between buttons.
+- Media Hub under 520 px high (computers): the keys aimed at a slideshow that isn't built.
+Checked fine on Apple TV: the subtitle style on the plane (Flutter's `SubtitleView` draws them; libass off), What's New
+(off: `appStoreBuild`), the Data pool overlay over the plane, the Multiview bar (texture players), Menu / Exit with the
+pill, every Android-only row hidden (Open by itself, Faster downloads, closed-app updates, network folder). The guard
+test catches `boxShadow:` / `shadows:` only (not `BackdropFilter` / `elevation:`); main added none. Analyze 16,
+3056+ tests; tvOS CI build of 1092. Not box-tested.
 
 ## Sideloading (no Mac, no TestFlight review)
 
