@@ -4262,4 +4262,10 @@ const Map<String, String> kEs = {
       "Cuando termines, pulsa Confirmar aquí para guardar la lista y descargar los grupos que hayas dejado.",
   "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
       "La misma Wi-Fi o red que este dispositivo. El teléfono sigue conectado hasta que salgas de Gestión de grupos.",
+  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+  "Unlimited": "Ilimitadas",
+  "Faster downloads":
+      "Descargas más rápidas",
+  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
+      "Las películas y los episodios se descargan con hasta 3 conexiones a la vez cuando una sola es más lenta que la reproducción: siempre los archivos grandes (remux 4K), los demás cuando la descarga se queda atrás, y solo si la fuente permite más de una conexión. Así un servidor lento no congela la imagen.",
 };

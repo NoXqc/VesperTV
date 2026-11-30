@@ -4108,4 +4108,10 @@ const Map<String, String> kPl = {
       "Gdy skończysz, naciśnij tutaj Potwierdź, aby zapisać listę i pobrać zostawione grupy.",
   "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
       "Ta sama sieć Wi-Fi lub sieć co to urządzenie. Telefon pozostaje połączony, dopóki nie opuścisz Zarządzania grupami.",
+  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+  "Unlimited": "Bez limitu",
+  "Faster downloads":
+      "Szybsze pobieranie",
+  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
+      "Filmy i odcinki pobierają się przez maksymalnie 3 połączenia naraz, gdy jedno jest wolniejsze niż odtwarzanie: duże pliki (remuksy 4K) zawsze, inne gdy pobieranie zostaje w tyle, i tylko gdy źródło pozwala na więcej niż jedno połączenie. Wolny serwer nie zamraża wtedy obrazu.",
 };

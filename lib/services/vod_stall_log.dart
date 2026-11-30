@@ -16,12 +16,19 @@ import 'vod_buffering.dart';
 /// nothing. This polls the player's stats every 5 s while a movie or episode
 /// plays (see [VodStallTracker] for the lines).
 class VodStallLog {
-  VodStallLog(this._current);
+  VodStallLog(this._current, {int? Function()? connections})
+      : _connections = connections ?? (() => null);
 
   static const _stats = MethodChannel('vespertv/stats');
 
   /// The playing controller when it is a movie / episode, else null.
   final VideoPlayerHdrController? Function() _current;
+
+  /// How many connections the playing file's source allows: the
+  /// subscription's `max_connections` for a provider's file (3 for "0" =
+  /// unlimited), 3 for a Media Hub source, null when unknown (M3U, or an
+  /// account that never said).
+  final int? Function() _connections;
   final _tracker = VodStallTracker();
   Timer? _timer;
   int? _readAheadAsked;
@@ -43,19 +50,53 @@ class VodStallLog {
   /// TorBox connection gave 41-65 Mbit/s for an 80 Mbit/s file, three gave
   /// 114. (A 4 GB ring on storage was tried first: the box read it back
   /// from flash at 6 MB/s and froze.)
+  ///
+  /// Any other file once its download falls behind it ([VodStallTracker
+  /// .downloadBehind]), when its source allows 2+ connections (LOG-88RB32:
+  /// a 6.3 Mbit/s episode came in at 3.2-5.4 and froze at 0:34 / 1:21 while
+  /// another player played it; owner: "extend that feature to all files ...
+  /// only if your IPTV provider gives you more than 1 connection"). The
+  /// subscription's limit caps the connections: a second one on a
+  /// 1-connection account cuts the first.
+  /// The read-ahead for a file of [fileMbps]: how many connections it may
+  /// use, or null to leave it off. A big file always (3, or fewer when the
+  /// source says so); any other file once the download fell behind it
+  /// ([behind]) and only when its source allows 2+ connections ([allowed];
+  /// null = unknown = not).
+  static int? readAheadPlan(
+      {required double fileMbps, required bool behind, required int? allowed}) {
+    final big = fileMbps >= VodStallTracker.readAheadMbps;
+    if (big) return (allowed ?? 3).clamp(1, 3);
+    if (!behind || allowed == null || allowed < 2) return null;
+    return allowed.clamp(2, 3);
+  }
+
   Future<void> _readAhead(int id) async {
     final mbps = _tracker.fileMbps;
     if (mbps == null || _readAheadAsked == id) return;
+    final big = mbps >= VodStallTracker.readAheadMbps;
+    if (!big && !_tracker.downloadBehind) return;
     _readAheadAsked = id;
-    if (mbps < VodStallTracker.readAheadMbps) return;
     if (!VodBuffering.readAhead) {
       debugPrint('VodBuffer: read-ahead off (Settings)');
       return;
     }
-    final r = await _stats.invokeMapMethod<Object?, Object?>(
-        'setReadAhead', {'playerId': id, 'on': true, 'fileMbps': mbps});
+    final allowed = _connections();
+    final most = readAheadPlan(fileMbps: mbps, behind: true, allowed: allowed);
+    if (most == null) {
+      debugPrint('VodBuffer: download slower than the file; read-ahead not '
+          'used: ${allowed == null ? 'the connection limit of the source is unknown' : 'the subscription allows 1 connection'}');
+      return;
+    }
+    final r = await _stats.invokeMapMethod<Object?, Object?>('setReadAhead', {
+      'playerId': id,
+      'on': true,
+      'fileMbps': mbps,
+      'maxConnections': most,
+    });
     debugPrint(r?['on'] == true
-        ? 'VodBuffer: read-ahead on, up to ${r?['windowMb']} MB in memory'
+        ? 'VodBuffer: read-ahead on${big ? '' : ' (download slower than the file)'}, '
+            'up to $most connection${most == 1 ? '' : 's'}, ${r?['windowMb']} MB in memory'
         : 'VodBuffer: read-ahead not used: ${r?['reason'] ?? '?'}');
   }
 
@@ -99,6 +140,12 @@ class VodStallTracker {
   /// The file's average bitrate once known (size over duration).
   double? get fileMbps => _fileMbps;
 
+  /// The download fell behind the file: a freeze with the download slower
+  /// than the file, or 15 s+ of playing on a thin buffer (under 8 s) while
+  /// the last 10 s came in slower than it plays.
+  bool get downloadBehind => _behind;
+  bool _behind = false;
+
   int? _player;
   final _samples = <(int, int)>[]; // (nowMs, network bytes)
   int _stalls = 0;
@@ -129,6 +176,7 @@ class VodStallTracker {
       _headerDone = false;
       _fileMbps = null;
       _readAheadNote = null;
+      _behind = false;
     }
     _polls++;
     _samples
@@ -167,6 +215,16 @@ class VodStallTracker {
     }
 
     final r10 = _rate(now, 10), r60 = _rate(now, 60);
+    final fileRate = _fileMbps;
+    if (playing &&
+        fileRate != null &&
+        _polls >= 4 &&
+        n('bufferedMs') < 8000 &&
+        r10 != null &&
+        r10 < fileRate * 0.9 &&
+        (r60 == null || r60 < fileRate * 0.95)) {
+      _behind = true;
+    }
     final speed = 'download ${_mbps(r10)} Mbit/s last 10 s, '
         '${_mbps(r60)} last 60 s, file ${_mbps(_fileMbps)}';
 
@@ -181,6 +239,7 @@ class VodStallTracker {
               : file != null
                   ? 'download kept up on average: a peak or a slow reconnect'
                   : null;
+      if (why != null && why.startsWith('download slower')) _behind = true;
       lines.add(
           'VodBuffer: freeze ${stalls - _stalls > 1 ? '+${stalls - _stalls} ' : ''}'
           '(#$stalls, ${_secs(n('lastStallMs'))} s) at ${_clock(Duration(milliseconds: n('lastStallPosMs')))}, '

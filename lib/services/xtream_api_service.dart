@@ -53,6 +53,11 @@ class XtreamApiService {
   /// rejected requests forever for the rest of the session.
   int? maxConnections;
 
+  /// The account reported `max_connections` "0", which Xtream panels use for
+  /// unlimited ([maxConnections] stays null for it). Owner, 2026-11-29: "0
+  /// can be counted as unlimited" (the read-ahead's extra connections).
+  bool unlimitedConnections = false;
+
   /// From the account's own `user_info.exp_date` (an epoch-seconds
   /// string) — null until [authenticate] runs, and also left null if the
   /// field is missing, unparseable, or "0" (some panels use that for a
@@ -140,6 +145,7 @@ class XtreamApiService {
     maxConnections = (rawMaxConnections != null && rawMaxConnections > 0)
         ? rawMaxConnections
         : null;
+    unlimitedConnections = rawMaxConnections == 0;
     final rawExpDate = int.tryParse(userInfo['exp_date']?.toString() ?? '');
     expiryDate = (rawExpDate != null && rawExpDate > 0)
         ? DateTime.fromMillisecondsSinceEpoch(rawExpDate * 1000)

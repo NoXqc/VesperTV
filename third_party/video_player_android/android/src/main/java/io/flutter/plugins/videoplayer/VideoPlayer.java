@@ -558,7 +558,7 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
    * Dart asks only for big files; never for live.
    */
   @Nullable
-  String setReadAhead(boolean on, double fileMbps) {
+  String setReadAhead(boolean on, double fileMbps, int maxConnections) {
     StreamStats stats = streamStats;
     ReadAhead readAhead = stats == null ? null : stats.readAhead;
     if (readAhead == null) return "not a single file";
@@ -568,6 +568,7 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
     }
     if (!stats.onDemand) return "not a movie or episode";
     readAhead.setNeededMbps(fileMbps);
+    readAhead.setMaxConnections(maxConnections);
     return readAhead.arm();
   }
 

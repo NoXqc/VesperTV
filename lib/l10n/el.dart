@@ -4237,4 +4237,10 @@ const Map<String, String> kEl = {
       "Όταν τελειώσετε, πατήστε Επιβεβαίωση εδώ για να αποθηκευτεί η λίστα και να ληφθούν οι ομάδες που κρατήσατε.",
   "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
       "Ίδιο Wi-Fi ή δίκτυο με αυτή τη συσκευή. Το κινητό μένει συνδεδεμένο μέχρι να βγείτε από τη Διαχείριση ομάδων.",
+  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+  "Unlimited": "Απεριόριστες",
+  "Faster downloads":
+      "Ταχύτερες λήψεις",
+  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
+      "Οι ταινίες και τα επεισόδια κατεβαίνουν με έως 3 συνδέσεις μαζί όταν μία είναι πιο αργή από την αναπαραγωγή: πάντα τα μεγάλα αρχεία (remux 4K), τα άλλα όταν η λήψη μένει πίσω, και μόνο αν η πηγή επιτρέπει πάνω από μία σύνδεση. Έτσι ένας αργός διακομιστής δεν παγώνει την εικόνα.",
 };

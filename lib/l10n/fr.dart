@@ -4286,4 +4286,10 @@ const Map<String, String> kFr = {
       "Quand vous avez terminé, appuyez sur Confirmer ici pour enregistrer la liste et télécharger les groupes gardés.",
   "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
       "Même Wi-Fi ou réseau que cet appareil. Le téléphone reste connecté jusqu'à ce que vous quittiez la Gestion des groupes.",
+  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+  "Unlimited": "Illimité",
+  "Faster downloads":
+      "Téléchargement plus rapide",
+  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
+      "Les films et épisodes se téléchargent sur jusqu'à 3 connexions à la fois quand une seule est plus lente que la lecture : toujours pour les gros fichiers (remux 4K), sinon dès que le téléchargement prend du retard, et seulement si la source permet plus d'une connexion. Un serveur lent ne fige plus l'image.",
 };

@@ -1169,9 +1169,9 @@ class SettingsCatalog {
             SettingsToggle(
                 id: 'read_ahead',
                 icon: Icons.speed,
-                title: tr('Faster downloads for big files'),
+                title: tr('Faster downloads'),
                 help: tr(
-                    "Big movie files (4K remuxes) download over up to 3 connections at once when one connection is slower than the movie needs, so a slow server doesn't freeze the picture."),
+                    "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture."),
                 value: _storage.getReadAhead(),
                 onChanged: (v) => _save(() async {
                       await _storage.setReadAhead(v);

@@ -4275,4 +4275,10 @@ const Map<String, String> kIt = {
       "Quando hai finito, premi Conferma qui per salvare la playlist e scaricare i gruppi che hai tenuto.",
   "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
       "Stessa rete Wi-Fi o rete di questo dispositivo. Il telefono resta collegato finché non esci da Gestione gruppi.",
+  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+  "Unlimited": "Illimitate",
+  "Faster downloads":
+      "Download più veloci",
+  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
+      "Film ed episodi si scaricano con fino a 3 connessioni insieme quando una sola è più lenta della riproduzione: sempre i file grandi (remux 4K), gli altri quando il download resta indietro, e solo se la fonte consente più di una connessione. Così un server lento non blocca l'immagine.",
 };

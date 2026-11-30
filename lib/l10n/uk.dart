@@ -4095,4 +4095,10 @@ const Map<String, String> kUk = {
       "Коли закінчите, натисніть тут «Підтвердити», щоб зберегти плейлист і завантажити залишені групи.",
   "Same Wi-Fi or network as this device. The phone stays connected until you leave Group Management.":
       "Та сама Wi-Fi чи мережа, що й у цього пристрою. Телефон лишається підключеним, доки ви не вийдете з Керування групами.",
+  // Settings > Faster downloads: any file that comes in slower than it plays (2026-11-29).
+  "Unlimited": "Без обмежень",
+  "Faster downloads":
+      "Швидше завантаження",
+  "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
+      "Фільми та епізоди завантажуються через до 3 з'єднань одночасно, коли одне повільніше за відтворення: великі файли (ремукси 4K) завжди, інші — коли завантаження відстає, і лише якщо джерело дозволяє більше одного з'єднання. Так повільний сервер не заморожує зображення.",
 };

@@ -569,6 +569,18 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   `PlaylistSession.setGroupLayout`), deep link `#code&pl=&tab=groups&kind=`. 6 strings x 8 languages; remote.html +
   guide.json. Details: dev-notes/editor-group-move-copy.md (last section). Tests: playlist_editor_groups_test (+3),
   group_management_phone_test (3). Not box-tested.
+- **Claude, 2026-11-29 - Faster downloads for any file that falls behind (`claude/read-ahead-all`, worktree
+  `VesperTV-claude-readaheadall`, from main 9ec0ac96):** Reddit (davidbenWered, LOG-88RB32): a 6.3 Mbit/s episode came in
+  at 3.2-5.4 and froze twice; owner: "extend that feature to all files ... only works if your IPTV provider gives you more
+  than 1 connection". The read-ahead (several connections + 64 MB memory ring, +956) arms for files under 40 Mbit/s too,
+  once the download falls behind (`VodStallTracker.downloadBehind`), and only when the source allows 2+ connections
+  (`PlaybackService._readAheadConnections`: Media Hub = 3, the playlist's Xtream `max_connections`, "0" = unlimited = 3 (owner: "0 can be counted as unlimited";
+  `XtreamApiService` / `PlaylistProfile.unlimitedConnections`, Playlists shows Max connections: Unlimited), M3U / unknown = off);
+  big files keep arming at the start, now capped by the account's limit too (`setReadAhead` `maxConnections` ->
+  `ReadAhead.setMaxConnections`, 1-3). `VodStallLog.readAheadPlan`. Settings row renamed **Faster downloads** + new help
+  (8 languages). Logs `VodBuffer: read-ahead on (download slower than the file), up to N connections` / `... not used: the
+  subscription allows 1 connection`. Tests: vod_stall_log_test (+4), xtream_unlimited_connections_test (2), ReadAheadTest (+1, 11). dev-notes/read-ahead.md.
+  Not box-tested.
 - **Claude, 2026-11-29 - Settings sections fold (`claude/settings-folds`, worktree `VesperTV-claude-settingsfolds`, from main
   17835303):** owner: "a sub group has a drop down ... In appearance if I want to tweak my live tv I need to scroll through all
   the tabs toggles". `settingsSectionWidgets` (TV pane + phone category page): a category with 2+ titled sections shows

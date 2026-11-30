@@ -181,4 +181,77 @@ void main() {
           'file 97 -> download slower than the file: source or network',
     ]);
   });
+
+  // LOG-88RB32 (KPN box): a 6.3 Mbit/s episode came in at 3.2-5.4 Mbit/s and
+  // froze at 0:34 / 1:21 while another player played it. Owner: extend the
+  // read-ahead to every file, only when the provider allows 2+ connections.
+  group('read-ahead for any file that comes in slower than it plays', () {
+    const episode = Duration(minutes: 50);
+    const episodeSize = 2362500000; // 6.3 Mbit/s over 50 min
+
+    Map<Object?, Object?> s(int nowMs, int bytes,
+            {int bufferedMs = 2000, int stalls = 0}) =>
+        {
+          'nowMs': nowMs,
+          'bytes': bytes,
+          'fileSizeBytes': episodeSize,
+          'bufferedMs': bufferedMs,
+          'stalls': stalls,
+          'lastStallMs': 28300,
+          'lastStallPosMs': 34000,
+          'lastStallAheadMs': 100,
+        };
+
+    test('a thin buffer with the download behind the file = behind', () {
+      final t = VodStallTracker();
+      // 3.3 Mbit/s = 2.06 MB per 5 s.
+      const step = 2062500;
+      for (var i = 0; i <= 2; i++) {
+        t.add(1, s(i * 5000, i * step), duration: episode);
+        expect(t.downloadBehind, isFalse, reason: 'too early ($i)');
+      }
+      // The 4th look (15 s in).
+      t.add(1, s(15000, 3 * step), duration: episode);
+      expect(t.fileMbps!, closeTo(6.3, 0.05));
+      expect(t.downloadBehind, isTrue);
+    });
+
+    test('a freeze with the download slower than the file = behind', () {
+      final t = VodStallTracker();
+      const step = 2062500;
+      t.add(1, s(0, 0, bufferedMs: 20000), duration: episode);
+      t.add(1, s(5000, step, bufferedMs: 20000), duration: episode);
+      expect(t.downloadBehind, isFalse);
+      final lines = t.add(1, s(10000, 2 * step, bufferedMs: 20000, stalls: 1),
+          duration: episode);
+      expect(lines.last, contains('download slower than the file'));
+      expect(t.downloadBehind, isTrue);
+    });
+
+    test('a download that keeps up = not behind', () {
+      final t = VodStallTracker();
+      const step = 6250000; // 10 Mbit/s
+      for (var i = 0; i <= 8; i++) {
+        t.add(1, s(i * 5000, i * step), duration: episode);
+      }
+      expect(t.downloadBehind, isFalse);
+    });
+
+    test('connections: only with 2+ allowed, capped by the subscription', () {
+      int? plan(double mbps, {bool behind = true, int? allowed}) =>
+          VodStallLog.readAheadPlan(
+              fileMbps: mbps, behind: behind, allowed: allowed);
+      // A small file: never ahead of the download falling behind.
+      expect(plan(6.3, behind: false, allowed: 3), isNull);
+      // 1 connection or unknown: a second one would cut the first.
+      expect(plan(6.3, allowed: 1), isNull);
+      expect(plan(6.3), isNull);
+      expect(plan(6.3, allowed: 2), 2);
+      expect(plan(6.3, allowed: 5), 3);
+      // Big files as before (3), fewer when the source says so.
+      expect(plan(80), 3);
+      expect(plan(80, allowed: 1), 1);
+      expect(plan(80, allowed: 2), 2);
+    });
+  });
 }
