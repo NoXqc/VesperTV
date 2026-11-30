@@ -3231,6 +3231,22 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       return;
     }
     if (target == 2 && _enterLiveList()) return;
+    // Movies / TV Shows with nothing left to restore in the content (a tab
+    // change gives it a fresh scope, or the remembered button is gone):
+    // the scope itself took focus and the recovery sent it back to the
+    // tabs. With the top pill, Down after Up from the content and a new
+    // tab did exactly that, every time (Evilmaggot, Fire Stick,
+    // 2026-11-30: "can't go down into the section"). Land where Right from
+    // the groups does instead (What's New's Play, else the first row).
+    if (target == 2 && _isBrowseTab(_tab)) {
+      final remembered = _col2Scope.focusedChild;
+      if (remembered == null ||
+          remembered.context == null ||
+          !remembered.canRequestFocus) {
+        _enterBrowseColumn();
+        return;
+      }
+    }
     // See _firstGroupRowFocusNode's own doc comment — only when nothing's
     // already focused in the groups column (so returning to a previously-
     // browsed group still restores where you left off, same as before).

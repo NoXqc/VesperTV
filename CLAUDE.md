@@ -539,6 +539,14 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-30 - top pill: Down stuck after a tab change (`claude/pill-whatsnew-down`, worktree
+  `VesperTV-claude-pillwhatsnew`, from main 1ce7495e):** Evilmaggot (Discord, Fire Stick + 4K Max, 1.0.74): Main tabs = top
+  pill + Tabs > What's New on, going between Live TV / Movies / TV Shows "eventually gets stuck", Down no longer enters the
+  section. Up from the content sets `_pillReturnDepth` 2; a new tab = fresh `_col2Scope`, so Down focused the empty scope
+  and the recovery put focus back on the pill. `_moveColumnFocus`: depth 2 on a browse tab with nothing to restore =
+  `_enterBrowseColumn`. Also true with What's New off (the test fails there too without the fix). Row in
+  dev-notes/bugs-and-fixes.md; test/top_pill_whats_new_test.dart (3). Analyze 16, 2922 tests. Released as **test build
+  1.0.75-dev.1091** (owner: "Test build since it's a pretty urgent one"). Not box-tested. Next build > 1091.
 - **Claude, 2026-11-29 - release 1.0.74 (beta), +1090 (latest): the second Sunday weekly stable** (owner: "/cutr" right
   after "Commit all uncommitted work"). Android + Windows (zip from the same commit) + Linux (Flatpak + tarball) + Mac
   (`VesperTV-macos.dmg`, the first weekly with the Mac app's own Check for Updates) via CI `release_tag`. Since 1.0.73:
