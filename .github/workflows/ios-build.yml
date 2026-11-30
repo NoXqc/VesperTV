@@ -38,7 +38,23 @@ jobs:
         if: ${{ !inputs.testflight }}
         # CocoaPods is preinstalled on the runner; flutter runs pod install.
         # Release, not debug: a debug build only starts from Xcode.
-        run: flutter build ios --release --no-codesign 2>&1 | tee build-ios.log; exit ${PIPESTATUS[0]}
+        # -v: on a failure Flutter alone printed only its generic "Development
+        # Team" hint (runs 46523240751 / 46535797622): the Xcode lines that say
+        # what failed are only in the verbose output, shown on failure.
+        run: |
+          flutter build ios --release --no-codesign -v > build-ios.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            echo "::group::Xcode errors"
+            grep -nE "error:|\*\* BUILD FAILED|Command .* failed|Error \(Xcode\)|Target .* failed|exited with|Unhandled exception|Oops|gen_snapshot|Failed to" build-ios.log | grep -v "^.*warning:" | head -80
+            echo "::endgroup::"
+            echo "::group::Last 150 lines"
+            tail -150 build-ios.log
+            echo "::endgroup::"
+          else
+            tail -5 build-ios.log
+          fi
+          exit $code
         shell: bash
         env:
           LANG: en_US.UTF-8
