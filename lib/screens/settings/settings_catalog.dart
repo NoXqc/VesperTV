@@ -510,6 +510,17 @@ class SettingsCatalog {
                     'OK on a live card plays it at the top right of Home, OK again opens it full screen (with Preview on highlight on, the card you stop on plays by itself). Play/Pause or hold OK turns it off.'),
                 value: prefs.homeMiniPlayer,
                 onChanged: prefs.setHomeMiniPlayer),
+          // Media Hub's spotlight (HubSpotlight): needs a stream add-on.
+          if (!_isPhone(prefs) && !appStoreBuild)
+            SettingsToggle(
+                id: 'home_whats_new',
+                icon: Icons.new_releases_outlined,
+                title: tr("What's New on Home"),
+                subtitle: tr('A slideshow of new movies and shows'),
+                help: tr(
+                    "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons."),
+                value: prefs.homeWhatsNew,
+                onChanged: prefs.setHomeWhatsNew),
           SettingsToggle(
               id: 'home_profiles',
               icon: Icons.groups_outlined,

@@ -4311,4 +4311,22 @@ const Map<String, String> kEl = {
       "Το μέγεθος του κειμένου της επικάλυψης: 100 % είναι το συνηθισμένο.",
   "Show / hide the Data pool overlay":
       "Εμφάνιση / απόκρυψη της επικάλυψης Data pool",
+  // Media Hub > Movies > What's New (digital releases).
+  "Movies out on digital in the last 30 days":
+      "Ταινίες που κυκλοφόρησαν ψηφιακά τις τελευταίες 30 ημέρες",
+  // What's New spotlight (Media Hub / Home).
+  "TV Show":
+      "Σειρά",
+  "New series":
+      "Νέα σειρά",
+  "New season {n}":
+      "Νέα σεζόν {n}",
+  "More info":
+      "Περισσότερα",
+  "What's New on Home":
+      "Τι νέο υπάρχει στην Αρχική",
+  "A slideshow of new movies and shows":
+      "Παρουσίαση με νέες ταινίες και σειρές",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
+      "Η παρουσίαση «Τι νέο υπάρχει» του Media Hub στην κορυφή της Αρχικής: ταινίες που μόλις κυκλοφόρησαν ψηφιακά (ενοικίαση, αγορά ή streaming) και σειρές με νέα σεζόν, οι πιο δημοφιλείς πρώτα. Αναπαραγωγή ή Περισσότερα σε καθεμία· παίζουν από τα πρόσθετα ροών του Media Hub.",
 };

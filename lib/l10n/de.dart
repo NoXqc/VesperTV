@@ -4242,4 +4242,22 @@ const Map<String, String> kDe = {
       "Wie groß der Text der Einblendung ist: 100 % ist die übliche Größe.",
   "Show / hide the Data pool overlay":
       "Datenpool-Einblendung zeigen / ausblenden",
+  // Media Hub > Movies > What's New (digital releases).
+  "Movies out on digital in the last 30 days":
+      "Filme, die in den letzten 30 Tagen digital erschienen sind",
+  // What's New spotlight (Media Hub / Home).
+  "TV Show":
+      "Serie",
+  "New series":
+      "Neue Serie",
+  "New season {n}":
+      "Neue Staffel {n}",
+  "More info":
+      "Mehr Infos",
+  "What's New on Home":
+      "Neuheiten auf der Startseite",
+  "A slideshow of new movies and shows":
+      "Eine Diashow mit neuen Filmen und Serien",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
+      "Die Neuheiten-Diashow des Media Hub oben auf der Startseite: Filme, die gerade digital erschienen sind (Leihen, Kaufen oder Streaming), und Serien mit einer neuen Staffel, die meistgesehenen zuerst. Wiedergabe oder Mehr Infos bei jedem; sie spielen über Ihre Stream-Add-ons im Media Hub.",
 };

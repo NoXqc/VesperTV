@@ -593,6 +593,19 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   O key, Apple TV tile; it never flips the setting). Details: dev-notes/features.md "Data pool overlay". 33 strings x 8
   languages (l10n not dart-formatted); remote.html + guide.json. test/stream_meter_test.dart (24),
   player_touch_layout_test (+1). Not box-tested.
+- **Claude, 2026-11-29 - Media Hub What's New: digital releases + Netflix-style spotlight (`claude/hub-whats-new`, worktree
+  `VesperTV-claude-hubnew`, from main 9ec0ac96):** owner: "a what's new to media hub but we'd need to target the digital
+  releases not what's in theater", "can't this be used instead of having a user adding a TMDB API key?", then a photo of
+  Netflix's home: "it's a slide show. Build it for tv show also and add an option to show it on home". Lists = Trakt's
+  public calendars with only the app's own Trakt client id (no viewer key): films `calendars/all/streaming` (this / last
+  year's), shows `calendars/all/shows/premieres` (new seasons + series), last 30 days, most votes first, IMDb ids, metahub
+  posters / backdrops / logos (`services/hub_digital_releases.dart`). Rows: a virtual list-only source first in
+  `ArchiveService.enabledSources` (not on kids profiles / App Store / without a stream add-on / with Show Cinemeta catalog
+  off). **Spotlight** `widgets/hub_spotlight.dart` at the top of Media Hub Movies / TV Shows (in the hero's place while the
+  remote is above the rows) and, with Settings > Appearance > Home > **What's New on Home** (per viewer, off), across the top of
+  Home (opens on it; full width, 58 % high, the backdrop blank behind it, gone while the mini player plays; slides = the
+  Trakt list: 1087 tried the playlists' New rows, which hold 1990s films a provider added lately, reverted in 1088). 8 strings x 8 languages; remote.html + guide.json; dev-notes/hub-collections.md (last section).
+  Tests: hub_digital_releases_test (7), hub_spotlight_test (5), home_whats_new_test (2). Not box-tested.
 - **Claude, 2026-11-29 - Settings sections fold (`claude/settings-folds`, worktree `VesperTV-claude-settingsfolds`, from main
   17835303):** owner: "a sub group has a drop down ... In appearance if I want to tweak my live tv I need to scroll through all
   the tabs toggles". `settingsSectionWidgets` (TV pane + phone category page): a category with 2+ titled sections shows

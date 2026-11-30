@@ -613,6 +613,8 @@ class AppConstants {
 
   /// Home's mini player (top right), per viewer; null = on.
   static const String keyHomeMiniPlayer = 'vesper_home_mini_player';
+  // Settings > Appearance > Home > What's New on Home (per viewer, off).
+  static const String keyHomeWhatsNew = 'vesper_home_whats_new';
 
   /// Per viewer, null = off: Who's watching shows this viewer's Home
   /// wallpaper while their card is highlighted. Not transferred (the

@@ -4349,4 +4349,22 @@ const Map<String, String> kPt = {
       "O tamanho do texto da sobreposição: 100 % é o tamanho habitual.",
   "Show / hide the Data pool overlay":
       "Mostrar / ocultar a sobreposição do Data pool",
+  // Media Hub > Movies > What's New (digital releases).
+  "Movies out on digital in the last 30 days":
+      "Filmes lançados em digital nos últimos 30 dias",
+  // What's New spotlight (Media Hub / Home).
+  "TV Show":
+      "Série",
+  "New series":
+      "Série nova",
+  "New season {n}":
+      "Nova temporada {n}",
+  "More info":
+      "Mais informações",
+  "What's New on Home":
+      "Novidades no Início",
+  "A slideshow of new movies and shows":
+      "Uma apresentação de filmes e séries novos",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
+      "A apresentação Novidades do Media Hub no topo do Início: filmes acabados de lançar em digital (aluguer, compra ou streaming) e séries com uma nova temporada, os mais vistos primeiro. Reproduzir ou Mais informações em cada um; são reproduzidos pelos seus add-ons de streams do Media Hub.",
 };

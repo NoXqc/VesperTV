@@ -150,6 +150,15 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Media Hub's What's New slideshow at the top of Home (films just out
+  /// on digital + new seasons). Per viewer, off by default.
+  bool get homeWhatsNew => _storage.getHomeWhatsNew();
+
+  void setHomeWhatsNew(bool value) {
+    _storage.setHomeWhatsNew(value);
+    notifyListeners();
+  }
+
   /// How the full-screen player sizes the picture (the options row's
   /// cycling button; device-only).
   late VideoFit videoFit;
