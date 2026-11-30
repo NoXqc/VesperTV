@@ -14,8 +14,13 @@ import 'move_to_group_dialog.dart';
 import 'tv_dialog_option.dart';
 
 /// The screens on show, for Save / Replace: each place's channel (null =
-/// empty), the 1 + 3 layout, the screen with the sound.
-typedef MultiviewScreensNow = ({List<Channel?> channels, bool main, int audio});
+/// empty), the 1 + 3 layout, picture in picture, the screen with the sound.
+typedef MultiviewScreensNow = ({
+  List<Channel?> channels,
+  bool main,
+  int audio,
+  bool pip
+});
 
 /// Multiview's **Presets** menu (header button, and on opening Multiview
 /// empty when presets exist): the viewer's presets (OK opens one; hold =
@@ -29,7 +34,10 @@ Future<MultiviewPreset?> showMultiviewPresets(BuildContext context,
   final current = now == null
       ? null
       : MultiviewPresets.fromScreens(
-          channels: now.channels, main: now.main, audio: now.audio);
+          channels: now.channels,
+          main: now.main,
+          pip: now.pip,
+          audio: now.audio);
   String? focusId;
   while (true) {
     if (!context.mounted) return null;
@@ -90,12 +98,14 @@ Future<void> _save(BuildContext context, StorageService storage,
         id: replace,
         name: current.name,
         main: current.main,
+        pip: current.pip,
         screens: current.screens,
         audio: current.audio);
   }
   await MultiviewPresets.write(storage, MultiviewPresets.put(presets, preset));
   debugPrint('MultiviewPresets: saved "${preset.name}" '
-      '(${preset.count} screen(s), ${preset.main ? '1 + 3' : 'equal'})');
+      '(${preset.count} screen(s), '
+      '${preset.pip ? 'picture in picture' : preset.main ? '1 + 3' : 'equal'})');
   if (!context.mounted) return;
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
       duration: const Duration(seconds: 3),
@@ -160,6 +170,7 @@ Future<bool> _manage(
                   id: preset.id,
                   name: preset.name == auto ? current.name : preset.name,
                   main: current.main,
+                  pip: current.pip,
                   screens: current.screens,
                   audio: current.audio)));
       return true;
@@ -231,14 +242,22 @@ class _PresetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = preset.count;
-    final layout = preset.main
-        ? tr('1 + 3 screens')
-        : count == 1
-            ? tr('1 screen')
-            : tr('{n} screens', {'n': count});
+    final layout = preset.pip
+        ? tr('Picture-in-picture')
+        : preset.main
+            ? tr('1 + 3 screens')
+            : count == 1
+                ? tr('1 screen')
+                : tr('{n} screens', {'n': count});
     return Row(
       children: [
-        Icon(preset.main ? Icons.view_quilt : Icons.grid_view, size: 20),
+        Icon(
+            preset.pip
+                ? Icons.picture_in_picture_alt
+                : preset.main
+                    ? Icons.view_quilt
+                    : Icons.grid_view,
+            size: 20),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

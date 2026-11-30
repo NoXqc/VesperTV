@@ -539,6 +539,18 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-30 - Multiview picture-in-picture (`claude/multiview-pip`, worktree `VesperTV-claude-mvpip`, from
+  main aedea300):** .r.o.m.a.n. (Discord) + owner ("Next project a multiview / pip style"): "a PiP mode with up to 3
+  PiP's on the right overlaying a full screen". Third layout after Equal / 1 + 3 on every platform (header button
+  cycles; computers' Layout menu), `vesper_multiview_pip`, presets `pip`. Screen 1 = the whole area, small screens
+  (only those playing or being picked) on its right edge bottom-up (`multiviewSlotRects(pip:)`); Add screen,
+  `_pipKey` (Right / Down = small ones, Up / Down among them, Left = big, Up past the top = header), hold OK / Move to
+  the big screen / Swap mode as 1 + 3, removing the big one moves the first small one up. Android native tiles: a
+  small screen's SurfaceView goes to the media overlay layer (`NativeTileHole.overlay` -> `setTiles` `overlay` ->
+  `MultiviewTiles.restack`, surface made again: a short blink on a swap). No new strings (reuses "Picture-in-picture").
+  remote.html Multiview rows (also fixed: OK = menu, hold = enlarge / swap) + guide.json rebuilt;
+  dev-notes/features.md. Tests: multiview_layout_test (+3), multiview_presets_test (+2), desktop_multiview_test (+1),
+  desktop_multiview_remote_test (+2), native MultiviewTilesTest (3). Not box-tested.
 - **Claude, 2026-11-30 - Trakt history read-back after Trakt's July API change (`claude/trakt-watched-pages`,
   worktree `VesperTV-claude-traktpages`, from main f4305423):** cillfog (Discord): Trakt history never pulled down,
   scrobbling fine. Trakt 2026-07-03 (#775): `/sync/watched/*` = page 1 of 100 unless paged, shows' seasons only with

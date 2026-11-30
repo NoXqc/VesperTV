@@ -44,6 +44,12 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
   private final Map<Long, SurfaceView> tiles = new HashMap<>();
   /** Last rect per tile, {left, top, width, height}; absent = off screen. */
   private final Map<Long, int[]> rects = new HashMap<>();
+  /**
+   * Tiles drawn over the others (Multiview's picture in picture): in the media overlay layer.
+   * Plain SurfaceViews have no order among themselves, so a small screen over the full one could
+   * show under it.
+   */
+  private final Set<Long> overlays = new HashSet<>();
 
   MultiviewTiles(
       @NonNull BinaryMessenger messenger,
@@ -237,6 +243,8 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
         (int) num(m.get("left")), (int) num(m.get("top")),
         (int) Math.max(1, num(m.get("width"))), (int) Math.max(1, num(m.get("height")))
       };
+      boolean overlay = num(m.get("overlay")) == 1;
+      if (overlay != overlays.contains(id)) restack(id, view, overlay);
       int[] old = rects.get(id);
       if (old != null && java.util.Arrays.equals(old, r)) continue;
       if (old == null || old[2] != r[2] || old[3] != r[3]) {
@@ -257,11 +265,35 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
     }
   }
 
+  /**
+   * Moves a tile into (or out of) the media overlay layer. The layer of a SurfaceView's surface is
+   * set when the surface is made, so it is made again: invisible for a frame, then visible (the
+   * player follows its SurfaceHolder: ExoPlayer re-attaches on surfaceCreated). Picture in
+   * picture's small screens over the full one, owner 2026-11-30.
+   */
+  private void restack(long id, SurfaceView view, boolean overlay) {
+    if (overlay) {
+      overlays.add(id);
+    } else {
+      overlays.remove(id);
+    }
+    view.setZOrderMediaOverlay(overlay);
+    Log.i(TAG, "tile " + id + (overlay ? " over the other tiles" : " with the other tiles"));
+    if (view.getVisibility() != android.view.View.VISIBLE) return;
+    view.setVisibility(android.view.View.INVISIBLE);
+    main.postDelayed(
+        () -> {
+          if (tiles.get(id) == view) view.setVisibility(android.view.View.VISIBLE);
+        },
+        32);
+  }
+
   private static long num(Object o) {
     return o instanceof Number ? ((Number) o).longValue() : 0;
   }
 
   private void removeTile(long id) {
+    overlays.remove(id);
     SurfaceView view = tiles.remove(id);
     rects.remove(id);
     Runnable pending = whenCreated.remove(id);

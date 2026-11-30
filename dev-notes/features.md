@@ -86,6 +86,22 @@ Read before changing guide/Multiview/profiles/palettes/backup-server logic.
   presets shows the menu first. Stored per viewer in `vesper_multiview_presets` (JSON object
   `{"presets": [...]}`), live-sync key, ids remapped by sync (`_SyncPlaylistRemap._json`). Portrait phone:
   first 2 channels, equal screens. Log `MultiviewPresets:`. test/multiview_presets_test.dart.
+  **Picture-in-picture (2026-11-30, .r.o.m.a.n. on Discord: "a PiP mode with up to 3 PiP's on the right overlaying
+  a full screen"):** third layout after Equal / 1 + 3 (header button cycles them; computers: the Layout menu),
+  remembered in `vesper_multiview_pip` (device key, like `vesper_multiview_main`), saved in presets (`pip`, left out
+  of the JSON when false so older apps read equal / 1 + 3). Geometry `multiviewSlotRects(pip: [...])` (shared):
+  cell 0 = the whole area, the listed small cells (1-3, those with a channel or being picked) on the right edge,
+  ~24 % wide, 16:9, bottom first; no empty boxes over the picture, so **Add screen** (header / screen menu,
+  `_addPipScreen`) shows the place only while the picker is open. Same 4 places as 1 + 3 (`_bigLayout`): Swap mode,
+  Move to the big screen, hold OK = swap / full screen; removing the big one moves the first small one up. The
+  D-pad finds small screens by no direction (they sit inside the big one's rect): `_pipKey` (both screens) =
+  Right / Down from the big one -> the bottom small one, Up / Down among them, Left -> the big one, Up past the
+  top -> header. Paint order: cell 0 first. Android native tiles: SurfaceViews have no order among themselves,
+  so a small screen's hole reports `overlay` and `MultiviewTiles.restack` puts its SurfaceView in the media
+  overlay layer (`setZOrderMediaOverlay`; the surface is made again: INVISIBLE 32 ms -> VISIBLE, ExoPlayer
+  re-attaches on surfaceCreated). A swap restacks the two players that changed role (a short blink). Logs
+  `Multiview: layout ...`, `DesktopMultiview: layout ...`, native `tile N over the other tiles`. Tests:
+  multiview_layout_test, multiview_presets_test, desktop_multiview_test, desktop_multiview_remote_test.
   **Full-screen bar (2026-11-29):** a screen in full screen, Down = its bar (Pause / Play, skip by the Skip step,
   Audio track, Subtitles, Stream sources, Reload, Exit full screen; `widgets/multiview_bar_button.dart`). Android
   `MultiviewScreen` also arms Live pause & rewind on a live screen (`LiveTimeshift.arm(tile: true)`); computers /

@@ -1338,6 +1338,12 @@ class StorageService {
   Future<void> setMultiviewMain(bool value) =>
       _prefs.setBool(AppConstants.keyMultiviewMain, value);
 
+  /// Picture in picture (one full screen, small ones over it on the right).
+  bool getMultiviewPip() =>
+      _prefs.getBool(AppConstants.keyMultiviewPip) ?? false;
+  Future<void> setMultiviewPip(bool value) =>
+      _prefs.setBool(AppConstants.keyMultiviewPip, value);
+
   /// Multiview presets (per viewer): `MultiviewPresets.encode`'s JSON.
   String? getMultiviewPresets() =>
       _prefs.getString(_vk(AppConstants.keyMultiviewPresets));

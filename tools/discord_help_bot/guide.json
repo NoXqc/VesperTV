@@ -1139,15 +1139,23 @@
     "id": "57a77f9a32518492",
     "category": "Multiview",
     "title": "Move the sound",
-    "answer": "The speaker dot shows which screen you hear.",
-    "controls": "OK on a screen",
+    "answer": "The sound follows the screen you select. The speaker dot shows which screen you hear.",
+    "controls": "Arrows to a screen",
     "url": "https://vespertv.app/remote.html#Multiview"
   },
   {
     "id": "386b965a76a6dd71",
     "category": "Multiview",
     "title": "Screen menu",
-    "answer": "Full screen, Reload, Change channel and Remove. In Android 1 + 3, a small screen also offers Move to the big screen, and Swap mode is available from the hold menu or header. The menu scrolls when needed.",
+    "answer": "Add screen, Change channel, Stream sources, Pause, Full screen, Reload and Remove screen. In 1 + 3 and picture-in-picture, a small screen also offers Move to the big screen, and Swap mode is in the menu or the header. The menu scrolls when needed. OK on an empty screen picks its channel.",
+    "controls": "OK on a screen",
+    "url": "https://vespertv.app/remote.html#Multiview"
+  },
+  {
+    "id": "79d475a4afaef3b1",
+    "category": "Multiview",
+    "title": "Enlarge, swap or full screen",
+    "answer": "Equal screens: that screen grows, the others line up under it (hold again for equal screens). 1 + 3 and picture-in-picture: a small screen swaps places with the big one (streams keep playing), the big one goes full screen. One screen alone goes full screen.",
     "controls": "Hold OK on a screen",
     "url": "https://vespertv.app/remote.html#Multiview"
   },
@@ -1155,16 +1163,24 @@
     "id": "05e2c5b295a593a9",
     "category": "Multiview",
     "title": "Swap mode",
-    "answer": "In the 1 + 3 layout, start Swap mode to rotate the playing screens through the big screen with the arrows. Streams keep playing without reconnecting, and sound follows the big screen. A blinking SWAP label beneath it and a brief flash mark each change. OK or Back finishes swapping. Windows keeps its existing 2- and 4-screen layouts.",
-    "controls": "Android · 1 + 3 · Hold OK → Swap mode, or the header button",
+    "answer": "Start Swap mode to rotate the playing screens through the big screen with the arrows. Streams keep playing without reconnecting, and sound follows the big screen. A blinking SWAP label beneath it and a brief flash mark each change. OK or Back finishes swapping.",
+    "controls": "1 + 3 or picture-in-picture · the screen menu → Swap mode, or the header button",
     "url": "https://vespertv.app/remote.html#Multiview"
   },
   {
     "id": "01b3be2f69ff07db",
     "category": "Multiview",
     "title": "Header",
-    "answer": "The layout switch and Multiview's other buttons. Android in landscape offers 2 screens, 4 screens, or 1 + 3: one big screen with three small ones. Windows keeps the 2- and 4-screen layouts. ↓ goes back to the screens.",
+    "answer": "The layout switch and Multiview's other buttons. In landscape the layout button goes Equal screens → 1 + 3 (one big screen with three small ones) → Picture-in-picture → Equal screens. On computers the Layout menu has 2 channels, 4 channels, 1 + 3 screens and Picture-in-picture. ↓ goes back to the screens.",
     "controls": "↑ from the top row",
+    "url": "https://vespertv.app/remote.html#Multiview"
+  },
+  {
+    "id": "7348952f53e701d3",
+    "category": "Multiview",
+    "title": "Picture-in-picture: one full screen, up to 3 small ones over it",
+    "answer": "Screen 1 fills the TV and Add screen puts up to three small screens over its right edge, the first at the bottom, the next ones above it. → (or ↓) from the big screen goes to the small ones, ↑ and ↓ move between them, ← goes back to the big one; ↑ past the top one opens the header. Hold OK on a small screen (or its menu's Move to the big screen) swaps it with the big one; Swap mode rotates them all. Remove the big screen and the first small one takes its place. The layout is remembered and kept in presets. Android, Apple TV, iPhone and computers.",
+    "controls": "Header > layout button > Picture-in-picture",
     "url": "https://vespertv.app/remote.html#Multiview"
   },
   {
@@ -1211,7 +1227,7 @@
     "id": "5300574fc690cdc1",
     "category": "Multiview",
     "title": "Save your Multiview screens (presets)",
-    "answer": "Up to 5 sets of screens you come back to, like your usual four games: Presets in the header > Save these screens as a preset keeps the channels, the layout (equal screens or 1 + 3) and the screen you hear. OK on a preset puts it back in one step; channels already playing keep playing. Hold a preset (hold OK, or press and hold on a touch screen or with the mouse) to rename it, replace it with the screens on show, or delete it. Opening Multiview empty shows your presets first; Back gives empty screens. Each profile has its own presets, and they go with sync, Transfer and backups. A channel you hid since, or one gone from the playlist, is left out. Android, Apple TV, iPhone and computers.",
+    "answer": "Up to 5 sets of screens you come back to, like your usual four games: Presets in the header > Save these screens as a preset keeps the channels, the layout (equal screens, 1 + 3 or picture-in-picture) and the screen you hear. OK on a preset puts it back in one step; channels already playing keep playing. Hold a preset (hold OK, or press and hold on a touch screen or with the mouse) to rename it, replace it with the screens on show, or delete it. Opening Multiview empty shows your presets first; Back gives empty screens. Each profile has its own presets, and they go with sync, Transfer and backups. A channel you hid since, or one gone from the playlist, is left out. Android, Apple TV, iPhone and computers.",
     "controls": "Multiview > Presets",
     "url": "https://vespertv.app/remote.html#Multiview"
   },
