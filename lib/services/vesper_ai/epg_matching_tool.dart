@@ -361,8 +361,9 @@ Future<Map<String, Object?>> _guideAdd(VesperToolbox box,
     if (s.profile.mainEpgUrls.contains(u) || after.contains(u)) continue;
     after.add(u);
   }
-  if (after.length > 5) {
-    throw VesperToolError('A playlist takes five extra guides at most; '
+  if (after.length > PlaylistProfile.maxExtraGuides) {
+    throw VesperToolError('A playlist takes '
+        '${PlaylistProfile.maxExtraGuides} extra guides at most; '
         '${s.profile.name} would have ${after.length}. Remove one first '
         '(remove_guide).');
   }
@@ -603,9 +604,11 @@ Future<Map<String, Object?>> _guideLink(VesperToolbox box,
         if (g.url.isNotEmpty && !own.contains(g.url)) g.url
     }.toList();
     if (need.isEmpty) continue;
-    if (e.key.profile.extraEpgUrls.length + need.length > 5) {
+    if (e.key.profile.extraEpgUrls.length + need.length >
+        PlaylistProfile.maxExtraGuides) {
       throw VesperToolError('These links need ${need.length} more guide(s) on '
-          '${e.key.profile.name}, which can take five extra guides at most. '
+          '${e.key.profile.name}, which can take '
+          '${PlaylistProfile.maxExtraGuides} extra guides at most. '
           'Remove one first (remove_guide), or add_guide it yourself.');
     }
     guidesToAdd[e.key] = need;
@@ -788,6 +791,148 @@ bool _sameStrings(List<String> a, List<String> b) =>
     a.length == b.length &&
     Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
 
+/// Free guides by country ([FreeGuides], the free site's list read now):
+/// without countries, the list for the playlist (suggested = the countries
+/// its groups name, with channels to fill); with countries, adds them (or
+/// removes them, [remove]) like Settings > EPG > Free guides by country.
+/// Adding runs on after the answer (downloads, links, loads: minutes).
+Future<Map<String, Object?>> _freeGuides(VesperToolbox box,
+    Map<String, Object?> args, VesperCaller caller, bool preview) async {
+  final s = _guideSession(box, _str(args, 'playlist'));
+  final List<FreeGuide> guides;
+  try {
+    guides = await FreeGuides.fetchIndex();
+  } catch (e) {
+    throw VesperToolError(
+        'The free guide site (${FreeGuides.site}) did not answer: $e');
+  }
+  final choices = freeGuideChoices(guides,
+      playlists: box.playlist, epg: box.epg, playlistId: s.profile.id);
+  final fill = FreeGuideFill.instance;
+  final room = PlaylistProfile.maxExtraGuides - s.profile.extraEpgUrls.length;
+  final wanted = args['countries'];
+  if (wanted is! List || wanted.isEmpty) {
+    final last = fill.progress.value;
+    return {
+      'playlist': s.profile.name,
+      'site': FreeGuides.site,
+      'room': room,
+      if (fill.running) 'running': [...?last?.names],
+      if (last?.report case final r?)
+        'last_result': {
+          'linked': r.linked,
+          'unsure': r.unsure,
+          'by_guide': r.byGuide,
+          if (r.notLoaded.isNotEmpty) 'not_loaded': r.notLoaded,
+        },
+      'suggested': [
+        for (final c in choices)
+          if (!c.added && c.withoutGuide > 0)
+            {'key': c.key, 'name': c.name, 'without_guide': c.withoutGuide}
+      ],
+      'added': [
+        for (final c in choices)
+          if (c.added) {'key': c.key, 'name': c.name}
+      ],
+      'available': [
+        for (final c in choices)
+          if (!c.added && c.withoutGuide == 0) '${c.key}: ${c.name}'
+      ],
+      'note': 'Add with countries: ["UK", "US"] (key or name; a country with '
+          'two files counts two of the room). remove: true with countries '
+          'takes them off again (and the links they made).',
+    };
+  }
+  final picked = <FreeGuideChoice>[];
+  final unknown = <String>[];
+  for (final w in wanted) {
+    final q = '$w'.trim().toLowerCase();
+    final c = choices
+        .where((c) => c.key.toLowerCase() == q || c.name.toLowerCase() == q)
+        .firstOrNull;
+    if (c == null) {
+      unknown.add('$w');
+    } else if (!picked.contains(c)) {
+      picked.add(c);
+    }
+  }
+  if (picked.isEmpty) {
+    throw VesperToolError('Not on the list: ${unknown.join(', ')}. Call '
+        'free_guides without countries for the list.');
+  }
+  if (_bool(args, 'remove') ?? false) {
+    final going = [
+      for (final c in picked)
+        if (c.added) c
+    ];
+    final names = [for (final c in going) c.name];
+    if (going.isEmpty) {
+      return {'changed': false, 'note': 'None of them is added.'};
+    }
+    if (preview) return {'preview': true, 'removes': names};
+    if (box.restrictedViewer) {
+      throw VesperToolError('This profile cannot change playlists.');
+    }
+    await _confirmRemote(
+        box,
+        caller,
+        'An AI app wants to remove {count} free guides.',
+        {'count': going.length});
+    for (final c in going) {
+      for (final g in c.guides) {
+        await fill.remove(g.url,
+            playlistId: s.profile.id,
+            playlists: box.playlist,
+            epg: box.epg,
+            storage: box.storage);
+      }
+    }
+    return {
+      'changed': true,
+      'removed': names,
+      if (unknown.isNotEmpty) 'not_on_the_list': unknown,
+    };
+  }
+  final adding = [
+    for (final c in picked)
+      if (!c.added) c
+  ];
+  final names = [for (final c in adding) c.name];
+  final files = adding.fold(0, (n, c) => n + c.guides.length);
+  if (adding.isEmpty) {
+    return {'changed': false, 'note': 'Already added.'};
+  }
+  if (files > room) {
+    throw VesperToolError('${s.profile.name} has room for $room more guide '
+        'file(s) and these need $files (${PlaylistProfile.maxExtraGuides} '
+        'extra guides at most). Remove some first.');
+  }
+  if (fill.running) {
+    throw VesperToolError('Free guides are being added already. Call '
+        'free_guides in a few minutes for the result.');
+  }
+  if (preview) return {'preview': true, 'adds': names, 'files': files};
+  if (box.restrictedViewer) {
+    throw VesperToolError('This profile cannot change playlists.');
+  }
+  await _confirmRemote(box, caller,
+      'An AI app wants to add {count} free guides.', {'count': adding.length});
+  unawaited(fill.add([for (final c in adding) ...c.guides],
+      playlistId: s.profile.id,
+      playlists: box.playlist,
+      epg: box.epg,
+      storage: box.storage));
+  return {
+    'changed': true,
+    'adding': names,
+    if (unknown.isNotEmpty) 'not_on_the_list': unknown,
+    'note': 'Downloading, linking and loading take a few minutes on a TV box. '
+        'Call free_guides again for last_result: how many channels got a '
+        'guide, and how many might match (look at those with suggest, then '
+        'link).',
+  };
+}
+
 Future<Map<String, Object?>> _runEpgMatching(
     VesperToolbox box, Map<String, Object?> args, VesperCaller caller) async {
   final action = _str(args, 'action');
@@ -812,6 +957,8 @@ Future<Map<String, Object?>> _runEpgMatching(
       return _guideUnlink(box, args, caller, preview);
     case 'undo':
       return _guideUndo(box, args, caller, preview);
+    case 'free_guides':
+      return _freeGuides(box, args, caller, preview);
   }
   throw VesperToolError('Unknown action "$action". Call vesper_help with '
       'topic "epg_matching".');
@@ -825,10 +972,12 @@ const _epgMatchingTool = VesperTool(
       'guide), get guide matches for the channels without guide data '
       '(prefixes, spelling and spacing differences handled, a score and '
       'what airs now on each), and link channels to guide channels. A '
-      'playlist has its own guide and up to five extra guides (Settings > '
+      'playlist has its own guide and up to 15 extra guides (Settings > '
       'EPG > More guides): add, remove or reorder them (they load in order, '
-      'an earlier guide keeps the channels it fills). Every change returns '
-      'a change_id and can be undone. Call vesper_help topic "epg_matching" '
+      'an earlier guide keeps the channels it fills). No guide link at '
+      'hand: free_guides lists free guides by country (a free site, read '
+      'now) and adds them with their links. Every change returns a '
+      'change_id and can be undone. Call vesper_help topic "epg_matching" '
       'first.',
   schema: {
     'type': 'object',
@@ -845,7 +994,19 @@ const _epgMatchingTool = VesperTool(
           'link',
           'unlink',
           'undo',
+          'free_guides',
         ],
+      },
+      'countries': {
+        'type': 'array',
+        'items': {'type': 'string'},
+        'description': 'free_guides: the free guides to add (or remove with '
+            'remove: true), by key or name from the list (UK, US, '
+            '"New Zealand", BEIN).',
+      },
+      'remove': {
+        'type': 'boolean',
+        'description': 'free_guides: remove these countries instead.',
       },
       'playlist': {
         'type': 'string',

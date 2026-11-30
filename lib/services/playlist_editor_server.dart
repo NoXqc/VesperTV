@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../models/channel.dart';
+import '../models/playlist_profile.dart';
 import '../l10n/l10n.dart';
 import 'epg_channel_info.dart';
 import 'playlist_editor_epg.dart';
@@ -543,7 +544,12 @@ class PlaylistEditorServer extends ChangeNotifier {
               uri.host.isEmpty) {
             return {'error': 'Enter a full http(s):// link to an XMLTV file.'};
           }
-          if (urls.length >= 5) return {'error': 'Five extra guides at most.'};
+          if (urls.length >= PlaylistProfile.maxExtraGuides) {
+            return {
+              'error': 'Up to ${PlaylistProfile.maxExtraGuides} extra guides '
+                  'per playlist.'
+            };
+          }
           if (!urls.contains(add) && !s.profile.mainEpgUrls.contains(add)) {
             urls.add(add);
           }

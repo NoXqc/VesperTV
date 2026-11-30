@@ -4271,4 +4271,51 @@ const Map<String, String> kDe = {
       "Diese Sender ausblenden",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "{count} ausgeblendet – du findest sie wieder unter Einstellungen > Playlist-Manager > Ausgeblendete Sender",
+  // Free guides by country (epgshare01).
+  "Up to {count} extra guides per playlist.":
+      "Bis zu {count} zusätzliche Guides pro Playlist.",
+  "Remove this guide from the playlist? The channels it filled go back to no guide.":
+      "Diesen Guide aus der Playlist entfernen? Die Sender, die er gefüllt hat, haben dann wieder keinen Guide.",
+  "Free guides by country":
+      "Kostenlose Guides nach Land",
+  "The list of free guides did not answer. Try again later.":
+      "Die Liste der kostenlosen Guides antwortet nicht. Versuche es später noch einmal.",
+  "Reading the list of free guides…":
+      "Liste der kostenlosen Guides wird gelesen…",
+  "Added":
+      "Hinzugefügt",
+  "{count} channels without a guide":
+      "{count} Sender ohne Guide",
+  "Fill the channels that have no guide with free guides from {site}, a free site run on donations. VesperTV links your channels to their channels by name. A guide only fills the channels no earlier guide fills.":
+      "Fülle Sender ohne Guide mit kostenlosen Guides von {site}, einer kostenlosen, spendenfinanzierten Seite. VesperTV verknüpft deine Sender anhand des Namens mit deren Sendern. Ein Guide füllt nur Sender, die kein früherer Guide füllt.",
+  "Add the ticked guides ({count})":
+      "Angehakte Guides hinzufügen ({count})",
+  "Suggested for this playlist":
+      "Vorschläge für diese Playlist",
+  "Added to this playlist":
+      "Zu dieser Playlist hinzugefügt",
+  "Networks and sports":
+      "Sendergruppen und Sport",
+  "Linking your channels…":
+      "Deine Sender werden verknüpft…",
+  "Loading the programmes…":
+      "Sendungen werden geladen…",
+  "Downloading the guides…":
+      "Guides werden heruntergeladen…",
+  "This can take a few minutes. You can leave this page: it carries on.":
+      "Das kann ein paar Minuten dauern. Du kannst diese Seite verlassen: Es läuft weiter.",
+  "Adding the guides did not work: {error}":
+      "Hinzufügen der Guides hat nicht geklappt: {error}",
+  "No channel was linked: the names in these guides did not match your channels.":
+      "Kein Sender wurde verknüpft: Die Namen in diesen Guides passen nicht zu deinen Sendern.",
+  "{count} channels now have a guide.":
+      "{count} Sender haben jetzt einen Guide.",
+  "{count} more might be a match: link them yourself in EPG Matching (the next tab).":
+      "{count} weitere könnten passen: Verknüpfe sie selbst unter EPG-Zuordnung (der nächste Tab).",
+  "Not downloaded: {names}. They are tried again at the next guide update.":
+      "Nicht geladen: {names}. Sie werden beim nächsten Guide-Update erneut versucht.",
+  "An AI app wants to add {count} free guides.":
+      "Eine KI-App möchte {count} kostenlose Guides hinzufügen.",
+  "An AI app wants to remove {count} free guides.":
+      "Eine KI-App möchte {count} kostenlose Guides entfernen.",
 };

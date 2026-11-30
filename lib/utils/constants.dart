@@ -531,6 +531,10 @@ class AppConstants {
   /// IPTV show (PlaybackService), for the launcher's next episode card.
   static const String keyNextEpisodes = 'vesper_next_episodes';
 
+  /// Device-only: the guide links the free guides by country made, per
+  /// playlist and guide (`FreeGuideFill.remove` takes them back).
+  static const String keyFreeGuideLinks = 'vesper_free_guide_links';
+
   /// Settings > General > Startup: Update in the background (opt-in,
   /// device-only). A due full catalog sync runs behind the app instead of
   /// behind the blocking "Updating Content" screen.

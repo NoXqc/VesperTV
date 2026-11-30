@@ -783,6 +783,12 @@ class StorageService {
 
   Future<void> setNextEpisodes(Map<String, dynamic> map) =>
       _prefs.setString(_vk(AppConstants.keyNextEpisodes), jsonEncode(map));
+
+  /// The guide links the free guides by country made (`FreeGuideFill`).
+  String? getFreeGuideLinks() =>
+      _prefs.getString(AppConstants.keyFreeGuideLinks);
+  Future<void> setFreeGuideLinks(String json) =>
+      _prefs.setString(AppConstants.keyFreeGuideLinks, json);
   Future<void> setFastStartup(bool value) =>
       _prefs.setBool(AppConstants.keyFastStartup, value);
   Future<void> setAskBeforeExit(bool value) =>
@@ -2107,6 +2113,8 @@ class StorageService {
     AppConstants.keyContentUpdatesNextDue,
     // This box's own start (Open by itself).
     AppConstants.keyAutoStart,
+    // Which links the free guides made here (their own device's record).
+    AppConstants.keyFreeGuideLinks,
     // Not the Dispatcharr / Tuliprox sign-ins: Transfer and sync carry them,
     // encrypted like the playlists' passwords (owner, 2026-11-20).
   };

@@ -4365,4 +4365,51 @@ const Map<String, String> kEs = {
       "Ocultar estos canales",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "{count} ocultos: los encontrarás en Ajustes > Gestor de listas > Canales ocultos",
+  // Free guides by country (epgshare01).
+  "Up to {count} extra guides per playlist.":
+      "Hasta {count} guías adicionales por lista.",
+  "Remove this guide from the playlist? The channels it filled go back to no guide.":
+      "¿Quitar esta guía de la lista? Los canales que llenaba vuelven a quedarse sin guía.",
+  "Free guides by country":
+      "Guías gratuitas por país",
+  "The list of free guides did not answer. Try again later.":
+      "La lista de guías gratuitas no responde. Inténtalo más tarde.",
+  "Reading the list of free guides…":
+      "Leyendo la lista de guías gratuitas…",
+  "Added":
+      "Añadida",
+  "{count} channels without a guide":
+      "{count} canales sin guía",
+  "Fill the channels that have no guide with free guides from {site}, a free site run on donations. VesperTV links your channels to their channels by name. A guide only fills the channels no earlier guide fills.":
+      "Llena los canales sin guía con guías gratuitas de {site}, un sitio gratuito que vive de donaciones. VesperTV vincula tus canales con los suyos por el nombre. Una guía solo llena los canales que ninguna guía anterior llena.",
+  "Add the ticked guides ({count})":
+      "Añadir las guías marcadas ({count})",
+  "Suggested for this playlist":
+      "Sugeridas para esta lista",
+  "Added to this playlist":
+      "Añadidas a esta lista",
+  "Networks and sports":
+      "Cadenas y deportes",
+  "Linking your channels…":
+      "Vinculando tus canales…",
+  "Loading the programmes…":
+      "Cargando la programación…",
+  "Downloading the guides…":
+      "Descargando las guías…",
+  "This can take a few minutes. You can leave this page: it carries on.":
+      "Puede tardar unos minutos. Puedes salir de esta página: sigue en marcha.",
+  "Adding the guides did not work: {error}":
+      "No se pudieron añadir las guías: {error}",
+  "No channel was linked: the names in these guides did not match your channels.":
+      "No se vinculó ningún canal: los nombres de estas guías no coinciden con tus canales.",
+  "{count} channels now have a guide.":
+      "{count} canales ya tienen guía.",
+  "{count} more might be a match: link them yourself in EPG Matching (the next tab).":
+      "{count} más podrían coincidir: vincúlalos tú en Asoc. de guía (la pestaña siguiente).",
+  "Not downloaded: {names}. They are tried again at the next guide update.":
+      "No descargadas: {names}. Se intentará de nuevo en la próxima actualización de la guía.",
+  "An AI app wants to add {count} free guides.":
+      "Una app de IA quiere añadir {count} guías gratuitas.",
+  "An AI app wants to remove {count} free guides.":
+      "Una app de IA quiere quitar {count} guías gratuitas.",
 };

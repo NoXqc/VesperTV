@@ -380,6 +380,18 @@ class EpgDatabase {
     _invalidateSports();
   }
 
+  /// The (normalized) channel ids [sourceUrl] has programmes for: the
+  /// channels it fills, when this run didn't load it (a guide loaded on its
+  /// own after a restart must leave them to it). Read from the source index
+  /// alone (WITHOUT ROWID: it holds the channel id).
+  Future<Set<String>> channelIdsFromSource(String sourceUrl) async {
+    final db = await _database;
+    final rows = await db.rawQuery(
+        'SELECT DISTINCT channel_id FROM programme WHERE source_url = ?',
+        [sourceUrl]);
+    return {for (final r in rows) r['channel_id'] as String};
+  }
+
   /// After a *successful* refresh of [sourceUrl]: drops every row that
   /// source wrote in an earlier refresh but didn't re-send this time
   /// (channel removed from the feed, programme rescheduled). Never touches

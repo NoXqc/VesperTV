@@ -4198,4 +4198,51 @@ const Map<String, String> kUk = {
       "Приховати ці канали",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "Приховано: {count} — знайдіть їх знову в Налаштування > Менеджер плейлистів > Приховані канали",
+  // Free guides by country (epgshare01).
+  "Up to {count} extra guides per playlist.":
+      "До {count} додаткових телегідів на плейлист.",
+  "Remove this guide from the playlist? The channels it filled go back to no guide.":
+      "Видалити цей телегід із плейлиста? Канали, які він заповнював, знову залишаться без телегіда.",
+  "Free guides by country":
+      "Безкоштовні телегіди за країною",
+  "The list of free guides did not answer. Try again later.":
+      "Список безкоштовних телегідів не відповідає. Спробуйте пізніше.",
+  "Reading the list of free guides…":
+      "Читання списку безкоштовних телегідів…",
+  "Added":
+      "Додано",
+  "{count} channels without a guide":
+      "Канали без телегіда: {count}",
+  "Fill the channels that have no guide with free guides from {site}, a free site run on donations. VesperTV links your channels to their channels by name. A guide only fills the channels no earlier guide fills.":
+      "Заповніть канали без телегіда безкоштовними телегідами з {site}, безкоштовного сайту, що живе на пожертви. VesperTV пов'язує ваші канали з їхніми за назвою. Телегід заповнює лише ті канали, які не заповнює жоден попередній телегід.",
+  "Add the ticked guides ({count})":
+      "Додати позначені телегіди ({count})",
+  "Suggested for this playlist":
+      "Рекомендовані для цього плейлиста",
+  "Added to this playlist":
+      "Додані до цього плейлиста",
+  "Networks and sports":
+      "Мережі та спорт",
+  "Linking your channels…":
+      "Пов'язування ваших каналів…",
+  "Loading the programmes…":
+      "Завантаження програм…",
+  "Downloading the guides…":
+      "Завантаження телегідів…",
+  "This can take a few minutes. You can leave this page: it carries on.":
+      "Це може тривати кілька хвилин. Можна покинути цю сторінку: процес триває.",
+  "Adding the guides did not work: {error}":
+      "Не вдалося додати телегіди: {error}",
+  "No channel was linked: the names in these guides did not match your channels.":
+      "Жоден канал не пов'язано: назви в цих телегідах не збігаються з вашими каналами.",
+  "{count} channels now have a guide.":
+      "Каналів із телегідом тепер: {count}.",
+  "{count} more might be a match: link them yourself in EPG Matching (the next tab).":
+      "Ще можуть підійти: {count}. Пов'яжіть їх самі в «Зіставлення EPG» (наступна вкладка).",
+  "Not downloaded: {names}. They are tried again at the next guide update.":
+      "Не завантажено: {names}. Повторна спроба під час наступного оновлення телегіда.",
+  "An AI app wants to add {count} free guides.":
+      "ШІ-застосунок хоче додати безкоштовні телегіди ({count}).",
+  "An AI app wants to remove {count} free guides.":
+      "ШІ-застосунок хоче видалити безкоштовні телегіди ({count}).",
 };

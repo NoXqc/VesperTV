@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -7,7 +6,6 @@ import 'package:archive/archive_io.dart'
     show InputFileStream, OutputFileStream, XZDecoder;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:xml/xml_events.dart';
 
 import '../models/epg_program.dart';
 import 'channel_name_events.dart';
@@ -15,6 +13,7 @@ import 'perf_diagnostics.dart';
 import '../utils/constants.dart';
 import 'epg_database.dart';
 import 'epg_channel_info.dart';
+import 'xmltv_parser.dart';
 import 'storage_service.dart';
 import '../l10n/l10n.dart';
 
@@ -118,6 +117,122 @@ class EpgService extends ChangeNotifier {
   /// only 2 h of past, and a refresh then dropped the catch-up past
   /// (owner, +460: only Update EPG brought it back).
   Future<void> Function()? beforeRefresh;
+
+  /// The guides' channel filters as they are now, by guide link
+  /// (`PlaylistManager.guideFilters`): read once [beforeRefresh] loaded
+  /// the live lists. The sources an update gets were built when it was
+  /// asked for (at launch, after a playlist switch: before the lists), and
+  /// an empty filter stores the whole guide, hidden channels included.
+  /// Null for a link = its playlist's live list isn't loaded: that guide is
+  /// skipped (its rows stay) and retried like a failed one; an empty set =
+  /// every channel hidden (skipped). Unset (tests) = the sources' own.
+  Map<String, Set<String>?> Function()? guideFilters;
+
+  /// How long a guide download may go without a byte arriving or a batch
+  /// being stored before it counts as stalled. It used to be 10 minutes
+  /// for the whole guide however it went: a big guide on a slow box was
+  /// cut off every time and retried forever (an onn 4K Pro, LOG-RJQ6N6;
+  /// the owner's Homatics wrote one guide's ~154,000 programmes in 5.5 min
+  /// while playing, 2026-11-30).
+  @visibleForTesting
+  static Duration stallLimit = const Duration(minutes: 2);
+
+  /// Guides are read on a background isolate ([parseXmltvInIsolate]); off
+  /// = on the UI isolate, as before (tests in a fake-time zone).
+  @visibleForTesting
+  static bool readOffMainThread = true;
+
+  /// A download still going after this long stops anyway (a server that
+  /// never ends the file).
+  @visibleForTesting
+  static Duration downloadLimit = const Duration(minutes: 60);
+
+  @visibleForTesting
+  static Duration stallCheckEvery = const Duration(seconds: 5);
+
+  /// [input] passed through, each chunk noted with [onProgress]. While it
+  /// still downloads, no chunk and no [lastProgress] move (a stored batch)
+  /// for [stallLimit], or [downloadLimit] in all, ends it with a
+  /// [TimeoutException] and cancels the download. Once the download is in
+  /// (a `.xz` unpacking, the last batches stored) nothing can stall it.
+  @visibleForTesting
+  static Stream<List<int>> stallGuard(Stream<List<int>> input,
+      {required void Function() onProgress,
+      required DateTime Function() lastProgress,
+      DateTime Function() now = DateTime.now}) {
+    final started = now();
+    StreamSubscription<List<int>>? upstream;
+    Timer? check;
+    late final StreamController<List<int>> out;
+    void stopChecking() {
+      check?.cancel();
+      check = null;
+    }
+
+    out = StreamController<List<int>>(
+      onListen: () {
+        upstream = input.listen(
+          (chunk) {
+            onProgress();
+            out.add(chunk);
+          },
+          onError: out.addError,
+          onDone: () {
+            stopChecking();
+            unawaited(out.close());
+          },
+        );
+        check = Timer.periodic(stallCheckEvery, (_) {
+          final t = now();
+          final String why;
+          if (t.difference(lastProgress()) >= stallLimit) {
+            why = 'nothing for ${stallLimit.inSeconds} s';
+          } else if (t.difference(started) >= downloadLimit) {
+            why = 'still downloading after ${downloadLimit.inMinutes} min';
+          } else {
+            return;
+          }
+          stopChecking();
+          _cancelQuietly(upstream);
+          out.addError(TimeoutException('EPG download stopped: $why'));
+          unawaited(out.close());
+        });
+      },
+      onPause: () => upstream?.pause(),
+      onResume: () => upstream?.resume(),
+      // The download's own cancel isn't waited for: a stalled one can take
+      // as long as the stall, and a listener's error waits for the cancel
+      // its error caused (StreamIterator, await for).
+      onCancel: () {
+        stopChecking();
+        _cancelQuietly(upstream);
+      },
+    );
+    return out.stream;
+  }
+
+  static void _cancelQuietly(StreamSubscription<List<int>>? subscription) {
+    if (subscription == null) return;
+    unawaited(subscription.cancel().catchError((Object _) {}));
+  }
+
+  /// A guide link for the log: its host only (the link carries the
+  /// account's user and password).
+  static String _hostOf(String url) => Uri.tryParse(url)?.host ?? '?';
+
+  static String _secondsSince(DateTime t) =>
+      (DateTime.now().difference(t).inMilliseconds / 1000).toStringAsFixed(1);
+
+  Map<String, Set<String>?>? _currentFilters() {
+    final read = guideFilters;
+    if (read == null) return null;
+    try {
+      return read();
+    } catch (e) {
+      debugPrint('EpgService: guide filters unavailable: $e');
+      return null;
+    }
+  }
 
   /// Checked before each batch of parsed programmes is written: true ends
   /// the refresh like a failed download (the source keeps its old rows).
@@ -543,6 +658,31 @@ class EpgService extends ChangeNotifier {
     await _runRefresh(sources, countsAsUpdate: false);
   }
 
+  /// Downloads just [urls] of [sources] now, or right after the update
+  /// running: guides a playlist just got (free guides by country). The
+  /// others keep the channels they fill (the order is still the priority).
+  /// Not a guide update: [lastUpdated] and the retries stay as they are.
+  Future<void> loadGuides(List<EpgSource> sources, Set<String> urls) async {
+    while (isLoading) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+    await _runRefresh(sources, countsAsUpdate: false, only: urls);
+  }
+
+  /// The channels guide [url] fills: this run's, else what it left in the
+  /// database (after a restart this run knows none, and a guide loaded
+  /// alone would mix its rows into channels an earlier guide fills).
+  Future<Set<String>> _filledBy(String url) async {
+    final known = _filledBySource[url];
+    if (known != null) return known;
+    try {
+      return await _db.channelIdsFromSource(url);
+    } catch (e) {
+      debugPrint('EpgService: filled channels of ${_hostOf(url)} unknown: $e');
+      return const {};
+    }
+  }
+
   /// [only]: a retry ([_retryFailed]) downloads just these guides; the
   /// others keep the channels they filled (the guides' order is still the
   /// priority) and [lastUpdated] stays (their next update stays due).
@@ -588,21 +728,49 @@ class EpgService extends ChangeNotifier {
       // of the later ones (a playlist's own guide first, then its extra
       // guides), so a second guide only fills the gaps instead of mixing
       // two schedules into one row.
+      // The filters as they are now that the live lists loaded ([sources]
+      // were built when the update was asked for).
+      final fresh = _currentFilters();
       final covered = <String>{};
       final failed = <String>{};
+      final started = DateTime.now();
+      var loaded = 0;
       for (final entry in merged.entries) {
-        if (only != null && !only.contains(entry.key)) {
-          covered.addAll(_filledBySource[entry.key] ?? const <String>{});
+        final url = entry.key;
+        if (only != null && !only.contains(url)) {
+          covered.addAll(await _filledBy(url));
           continue;
         }
-        final count = await _refreshOne(entry.key,
-            knownChannelIds: entry.value ?? const <String>{}, covered: covered);
+        var filter = entry.value ?? const <String>{};
+        if (fresh != null && fresh.containsKey(url)) {
+          final shown = fresh[url];
+          if (shown == null) {
+            // Its playlist's live list didn't load (refused, offline):
+            // unfiltered, the guide would fill every hidden channel too.
+            debugPrint('EpgService: guide ${_hostOf(url)} skipped: its '
+                "playlist's channels are not loaded");
+            covered.addAll(await _filledBy(url));
+            failed.add(url);
+            continue;
+          }
+          if (shown.isEmpty) {
+            debugPrint('EpgService: guide ${_hostOf(url)} skipped: every '
+                'channel of its playlist is hidden');
+            continue;
+          }
+          filter = shown;
+        }
+        final count =
+            await _refreshOne(url, knownChannelIds: filter, covered: covered);
         if (count != null) {
           anySucceeded = true;
+          loaded++;
         } else {
-          failed.add(entry.key);
+          failed.add(url);
         }
       }
+      debugPrint('EpgService: update took ${_secondsSince(started)} s: '
+          '$loaded guide(s) loaded, ${failed.length} failed');
       if (countsAsUpdate) _scheduleRetry(failed, of: merged.length);
       if (anySucceeded) {
         final now = DateTime.now();
@@ -657,6 +825,12 @@ class EpgService extends ChangeNotifier {
     if (url.isEmpty || (shouldStop?.call() ?? false)) return null;
     error = null;
     notifyListeners();
+    final host = _hostOf(url);
+    final started = DateTime.now();
+    final skipped = covered?.length ?? 0;
+    debugPrint('EpgService: guide $host: '
+        '${knownChannelIds.isEmpty ? 'every channel (no filter)' : '${knownChannelIds.length} channel(s) asked'}'
+        '${skipped == 0 ? '' : ', $skipped filled by an earlier guide'}');
 
     final client = http.Client();
     try {
@@ -679,18 +853,34 @@ class EpgService extends ChangeNotifier {
       // Unique per refresh across app restarts — see
       // [EpgDatabase.deleteStaleFromSource].
       final gen = DateTime.now().millisecondsSinceEpoch;
-      final result = await _parseXmltvStream(
-        await _autoDecompress(streamedResponse.stream),
+      // Progress = a chunk arriving or a batch stored ([stallGuard]): a big
+      // guide on a slow box takes as long as it takes, a stalled one stops.
+      var lastProgress = DateTime.now();
+      final setup = XmltvParseSetup(
         knownChannelIds: effectiveFilter,
-        skipChannelIds: covered == null || covered.isEmpty ? null : covered,
-        onRows: (rows) {
-          if (shouldStop?.call() ?? false) {
-            throw StateError('EPG refresh stopped');
-          }
-          return _db.insertBatch(rows, url, gen);
-        },
+        skipChannelIds:
+            covered == null || covered.isEmpty ? null : {...covered},
         sourceUrl: url,
-      ).timeout(const Duration(minutes: 10));
+        now: DateTime.now(),
+        catchupDays: _catchupDays,
+        noTitle: tr('No Title'),
+      );
+      Future<void> onRows(List<EpgRow> rows) async {
+        if (shouldStop?.call() ?? false) {
+          throw StateError('EPG refresh stopped');
+        }
+        await _db.insertBatch(rows, url, gen);
+        lastProgress = DateTime.now();
+      }
+
+      final bytes = await _autoDecompress(stallGuard(streamedResponse.stream,
+          onProgress: () => lastProgress = DateTime.now(),
+          lastProgress: () => lastProgress));
+      // Read on a background isolate: on the UI isolate a big guide held
+      // the TV's frames for minutes.
+      final result = readOffMainThread
+          ? await parseXmltvInIsolate(bytes, setup, onRows: onRows)
+          : await parseXmltv(bytes, setup, onRows: onRows);
       _filledBySource[url] = result.filled;
       covered?.addAll(result.filled);
       _sourceChannels[url] = List.unmodifiable(result.channels.values);
@@ -710,10 +900,14 @@ class EpgService extends ChangeNotifier {
       // source's, which used to wrongly wipe a manual override pointing at
       // a different playlist's feed.
       await _db.deleteStaleFromSource(url, gen);
+      debugPrint('EpgService: guide $host: ${result.stored} programmes for '
+          '${result.filled.length} of ${result.channels.length} channel(s) in '
+          '${_secondsSince(started)} s');
       return result.stored;
     } catch (e) {
       error = e.toString();
-      debugPrint('EpgService error: $e');
+      debugPrint('EpgService error: $e (guide $host, after '
+          '${_secondsSince(started)} s)');
       covered?.addAll(_filledBySource[url] ?? const <String>{});
       return null;
     } finally {
@@ -805,270 +999,6 @@ class EpgService extends ChangeNotifier {
         await dir.delete(recursive: true);
       } catch (_) {}
     }
-  }
-
-  /// Parses XMLTV as a stream of events rather than building a full DOM —
-  /// full program guides (many channels x many days) are routinely well
-  /// over 100MB of XML, and loading that into one String plus a full
-  /// [XmlDocument] tree is exactly the kind of allocation that triggers an
-  /// OutOfMemoryError on a phone's capped per-app heap.
-  ///
-  /// Programmes are handed to [onRows] in batches as they're parsed, never
-  /// accumulated — only those inside the stored window
-  /// ([AppConstants.epgPastRetention]/[AppConstants.epgFutureWindow]) and,
-  /// when [knownChannelIds] is non-null, only for channels in it (a shared
-  /// multi-provider source routinely covers far more channels than any
-  /// one playlist actually has).
-  Future<
-      ({
-        int stored,
-        Map<String, String> channelNames,
-        Map<String, EpgChannelInfo> channels,
-        Map<String, EpgProgram> nowPlaying,
-        Set<String> filled
-      })> _parseXmltvStream(
-    Stream<List<int>> byteStream, {
-    Set<String>? knownChannelIds,
-    Set<String>? skipChannelIds,
-    required Future<void> Function(List<EpgRow> rows) onRows,
-    required String sourceUrl,
-  }) async {
-    const batchSize = 1000;
-    var pending = <EpgRow>[];
-    var stored = 0;
-    // Every <channel id>'s first <display-name> — never filtered by
-    // [knownChannelIds]: see [EpgService._channelCatalog]'s doc comment for
-    // why the *whole* feed's directory matters here, not just whatever one
-    // playlist already owns.
-    final channelNames = <String, String>{};
-    final channels = <String, EpgChannelInfo>{};
-    // Every <channel id>'s own currently-airing programme, same
-    // unfiltered-by-design reasoning as [channelNames] — "Assign EPG
-    // channel" needs to show what's actually on right now for each
-    // *candidate* id, most of which aren't in [knownChannelIds] at all
-    // (that's the whole point of searching for one). Bounded the same
-    // way [channelNames] is (one entry per channel, not per programme),
-    // so keeping it unfiltered costs nothing worth guarding against.
-    final nowPlaying = <String, EpgProgram>{};
-    // Channels this guide stored a programme for ([skipChannelIds]).
-    final filled = <String>{};
-    final now = DateTime.now();
-    final minStopMs =
-        now.subtract(AppConstants.epgPastRetention).millisecondsSinceEpoch;
-    final catchupDays = _catchupDays;
-    final maxStartMs =
-        now.add(AppConstants.epgFutureWindow).millisecondsSinceEpoch;
-
-    String? channelId;
-    String? startRaw;
-    String? stopRaw;
-    // 'title'/'desc' while inside a <programme>, or 'display-name' while
-    // inside a <channel> — safe to share one flag either way since XMLTV
-    // never nests one inside the other.
-    String? currentTextTag;
-    String? title;
-    String? desc;
-    String? catalogChannelId;
-    String? catalogDisplayName;
-    String? catalogLogo;
-    final parents = <String>[];
-
-    void finalizeProgramme() {
-      if (channelId == null || startRaw == null || stopRaw == null) return;
-      try {
-        final start = _parseXmltvTime(startRaw);
-        final stop = _parseXmltvTime(stopRaw);
-        final cleanTitle =
-            title?.trim().isNotEmpty == true ? title!.trim() : tr('No Title');
-        final cleanDesc =
-            (desc?.trim().isNotEmpty ?? false) ? desc!.trim() : null;
-        if (!now.isBefore(start) && now.isBefore(stop)) {
-          nowPlaying[channelId] = EpgProgram(
-            channelId: channelId,
-            title: cleanTitle,
-            description: cleanDesc,
-            start: start,
-            stop: stop,
-          );
-        }
-        if (knownChannelIds != null && !knownChannelIds.contains(channelId)) {
-          return;
-        }
-        // An earlier (higher-priority) guide already fills this channel.
-        if (skipChannelIds != null && skipChannelIds.contains(channelId)) {
-          return;
-        }
-        final startMs = start.millisecondsSinceEpoch;
-        final stopMs = stop.millisecondsSinceEpoch;
-        if (startMs >= maxStartMs) return;
-        if (stopMs <= minStopMs &&
-            (catchupDays[channelId] == null ||
-                stopMs <= _minStopMsFor(channelId, now))) {
-          return;
-        }
-        filled.add(channelId);
-        pending.add((
-          channelId: channelId,
-          startMs: startMs,
-          stopMs: stopMs,
-          title: cleanTitle,
-          description: cleanDesc,
-        ));
-      } catch (_) {
-        // Unparseable timestamp — skip this one programme, keep going.
-      }
-    }
-
-    Future<void> flush() async {
-      if (pending.isEmpty) return;
-      final rows = pending;
-      pending = <EpgRow>[];
-      stored += rows.length;
-      await onRows(rows);
-    }
-
-    final events = byteStream
-        .transform(const Utf8Decoder(allowMalformed: true))
-        .toXmlEvents()
-        .normalizeEvents()
-        .flatten();
-
-    // A full-catalog EPG can be hundreds of thousands of XML events. Stream
-    // delivery yields between them at the microtask level, but that's not
-    // the same as yielding to the Flutter engine's frame scheduler — on
-    // weak hardware, long enough runs of back-to-back microtask work can
-    // still stall UI responsiveness badly enough to look frozen. Force a
-    // real yield periodically so a frame always gets a chance to run.
-    var eventsSinceYield = 0;
-    await for (final event in events) {
-      if (++eventsSinceYield >= 500) {
-        eventsSinceYield = 0;
-        await Future<void>.delayed(Duration.zero);
-      }
-      if (event is XmlStartElementEvent) {
-        final parent = parents.lastOrNull;
-        if (!event.isSelfClosing) parents.add(event.name);
-        if (event.name == 'programme') {
-          channelId = null;
-          startRaw = null;
-          stopRaw = null;
-          title = null;
-          desc = null;
-          currentTextTag = null;
-          for (final attr in event.attributes) {
-            switch (attr.name) {
-              case 'channel':
-                channelId = normalizeEpgId(attr.value);
-              case 'start':
-                startRaw = attr.value;
-              case 'stop':
-                stopRaw = attr.value;
-            }
-          }
-          // A self-closing <programme/> has no title/desc children and no
-          // matching end event, so it must be recorded right here.
-          if (event.isSelfClosing) finalizeProgramme();
-        } else if (event.name == 'channel') {
-          catalogChannelId = null;
-          catalogDisplayName = null;
-          catalogLogo = null;
-          currentTextTag = null;
-          for (final attr in event.attributes) {
-            if (attr.name == 'id') {
-              catalogChannelId = normalizeEpgId(attr.value);
-            }
-          }
-        } else if (event.name == 'icon' && parent == 'channel') {
-          for (final attr in event.attributes) {
-            if (attr.name == 'src' && catalogLogo == null) {
-              catalogLogo = epgLogoUrl(attr.value, sourceUrl: sourceUrl);
-            }
-          }
-        } else if ((event.name == 'title' ||
-                event.name == 'desc' ||
-                event.name == 'display-name') &&
-            !event.isSelfClosing) {
-          // Self-closing versions of these carry no text — leave
-          // currentTextTag unset so we don't wait on an end event that
-          // will never arrive for them.
-          currentTextTag = event.name;
-        }
-      } else if (event is XmlTextEvent) {
-        if (currentTextTag == 'title') {
-          title = (title ?? '') + event.value;
-        } else if (currentTextTag == 'desc') {
-          desc = (desc ?? '') + event.value;
-        } else if (currentTextTag == 'display-name' &&
-            catalogDisplayName == null) {
-          // First <display-name> only — a channel can list several
-          // (language variants, abbreviations); the first is XMLTV's own
-          // convention for "the" name.
-          catalogDisplayName = event.value;
-        }
-      } else if (event is XmlEndElementEvent) {
-        if (event.name == 'title' || event.name == 'desc') {
-          currentTextTag = null;
-        } else if (event.name == 'display-name') {
-          currentTextTag = null;
-        } else if (event.name == 'programme') {
-          finalizeProgramme();
-        } else if (event.name == 'channel') {
-          final id = catalogChannelId;
-          if (id != null) {
-            channels.putIfAbsent(
-                id,
-                () => EpgChannelInfo(
-                    id,
-                    catalogDisplayName?.trim().isNotEmpty == true
-                        ? catalogDisplayName!.trim()
-                        : id,
-                    catalogLogo));
-          }
-          if (id != null && catalogDisplayName != null) {
-            channelNames.putIfAbsent(id, () => catalogDisplayName!.trim());
-          }
-        }
-        if (parents.isNotEmpty) parents.removeLast();
-      }
-      if (pending.length >= batchSize) await flush();
-    }
-    await flush();
-
-    return (
-      stored: stored,
-      channelNames: channelNames,
-      channels: channels,
-      nowPlaying: nowPlaying,
-      filled: filled
-    );
-  }
-
-  /// Parses XMLTV timestamps such as `20240101120000 +0000`.
-  DateTime _parseXmltvTime(String raw) {
-    final cleaned = raw.trim();
-    final datePart = cleaned.substring(0, 14);
-    final year = int.parse(datePart.substring(0, 4));
-    final month = int.parse(datePart.substring(4, 6));
-    final day = int.parse(datePart.substring(6, 8));
-    final hour = int.parse(datePart.substring(8, 10));
-    final minute = int.parse(datePart.substring(10, 12));
-    final second = int.parse(datePart.substring(12, 14));
-
-    var offsetHours = 0;
-    var offsetMinutes = 0;
-    if (cleaned.length > 15) {
-      final offsetPart = cleaned.substring(15).trim();
-      final sign = offsetPart.startsWith('-') ? -1 : 1;
-      final digits = offsetPart.replaceAll(RegExp(r'[^0-9]'), '');
-      if (digits.length >= 4) {
-        offsetHours = sign * int.parse(digits.substring(0, 2));
-        offsetMinutes = sign * int.parse(digits.substring(2, 4));
-      }
-    }
-
-    return DateTime.utc(year, month, day, hour, minute, second)
-        .subtract(Duration(hours: offsetHours, minutes: offsetMinutes))
-        .toLocal();
   }
 
   List<EpgProgram> _cached(String id) =>

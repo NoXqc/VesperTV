@@ -166,7 +166,12 @@ class PlaylistProfile {
   /// More XMLTV guides for this playlist's channels, added in the
   /// playlist editor (a channel with no guide in [epgUrl] gets linked to
   /// one of their channels). Loaded alongside [epgUrl].
+  /// [maxExtraGuides] at most.
   List<String> extraEpgUrls;
+
+  /// Extra guides one playlist can have: 15 since the free guides by country
+  /// (owner, 2026-11-30: "the more countries the better"; was 5).
+  static const maxExtraGuides = 15;
 
   /// The guides an M3U names in its own `#EXTM3U` line (`url-tvg="a,b"`,
   /// `x-tvg-url`), read at each download of the list and once from its

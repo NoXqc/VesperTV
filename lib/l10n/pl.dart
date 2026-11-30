@@ -4211,4 +4211,51 @@ const Map<String, String> kPl = {
       "Ukryj te kanały",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "Ukryto: {count} — znajdziesz je ponownie w Ustawienia > Menedżer playlist > Ukryte kanały",
+  // Free guides by country (epgshare01).
+  "Up to {count} extra guides per playlist.":
+      "Do {count} dodatkowych przewodników na playlistę.",
+  "Remove this guide from the playlist? The channels it filled go back to no guide.":
+      "Usunąć ten przewodnik z playlisty? Kanały, które wypełniał, znowu nie będą miały przewodnika.",
+  "Free guides by country":
+      "Darmowe przewodniki według kraju",
+  "The list of free guides did not answer. Try again later.":
+      "Lista darmowych przewodników nie odpowiada. Spróbuj ponownie później.",
+  "Reading the list of free guides…":
+      "Wczytywanie listy darmowych przewodników…",
+  "Added":
+      "Dodano",
+  "{count} channels without a guide":
+      "Kanały bez przewodnika: {count}",
+  "Fill the channels that have no guide with free guides from {site}, a free site run on donations. VesperTV links your channels to their channels by name. A guide only fills the channels no earlier guide fills.":
+      "Uzupełnij kanały bez przewodnika darmowymi przewodnikami z {site}, darmowej strony utrzymywanej z darowizn. VesperTV łączy twoje kanały z ich kanałami po nazwie. Przewodnik wypełnia tylko kanały, których nie wypełnia żaden wcześniejszy przewodnik.",
+  "Add the ticked guides ({count})":
+      "Dodaj zaznaczone przewodniki ({count})",
+  "Suggested for this playlist":
+      "Sugerowane dla tej playlisty",
+  "Added to this playlist":
+      "Dodane do tej playlisty",
+  "Networks and sports":
+      "Sieci i sport",
+  "Linking your channels…":
+      "Łączenie twoich kanałów…",
+  "Loading the programmes…":
+      "Wczytywanie programów…",
+  "Downloading the guides…":
+      "Pobieranie przewodników…",
+  "This can take a few minutes. You can leave this page: it carries on.":
+      "To może potrwać kilka minut. Możesz opuścić tę stronę: proces trwa dalej.",
+  "Adding the guides did not work: {error}":
+      "Nie udało się dodać przewodników: {error}",
+  "No channel was linked: the names in these guides did not match your channels.":
+      "Nie połączono żadnego kanału: nazwy w tych przewodnikach nie pasują do twoich kanałów.",
+  "{count} channels now have a guide.":
+      "Kanały z przewodnikiem: {count}.",
+  "{count} more might be a match: link them yourself in EPG Matching (the next tab).":
+      "Mogą pasować jeszcze: {count}. Połącz je sam w Dopasowanie EPG (następna karta).",
+  "Not downloaded: {names}. They are tried again at the next guide update.":
+      "Nie pobrano: {names}. Kolejna próba przy następnej aktualizacji przewodnika.",
+  "An AI app wants to add {count} free guides.":
+      "Aplikacja AI chce dodać darmowe przewodniki ({count}).",
+  "An AI app wants to remove {count} free guides.":
+      "Aplikacja AI chce usunąć darmowe przewodniki ({count}).",
 };
