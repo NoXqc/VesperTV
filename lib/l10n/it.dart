@@ -4281,4 +4281,72 @@ const Map<String, String> kIt = {
       "Download più veloci",
   "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
       "Film ed episodi si scaricano con fino a 3 connessioni insieme quando una sola è più lenta della riproduzione: sempre i file grandi (remux 4K), gli altri quando il download resta indietro, e solo se la fonte consente più di una connessione. Così un server lento non blocca l'immagine.",
+  // Data pool overlay (Settings > Advanced).
+  "Data pool overlay":
+      "Sovrapposizione del Data pool",
+  "Download speed and stream numbers in a corner":
+      "Velocità di download e dati dello stream in un angolo",
+  "Keeps the lines you tick below in a corner of the player while a channel, movie or episode plays: how fast your provider really sends the stream, how much the stream needs, the data used and the buffer. When the download speed stays under what the stream needs, it turns amber: the provider or the connection is too slow for that stream, and it will stop to buffer.":
+      "Tiene le righe che spunti qui sotto in un angolo del lettore mentre è in riproduzione un canale, un film o un episodio: la velocità reale con cui il tuo provider invia lo stream, quanto serve allo stream, i dati usati e il buffer. Quando la velocità di download resta sotto quanto serve allo stream diventa ambra: il provider o la connessione è troppo lento per quello stream e si fermerà a caricare.",
+  "Overlay corner":
+      "Angolo della sovrapposizione",
+  "Top left":
+      "In alto a sinistra",
+  "Top right":
+      "In alto a destra",
+  "Bottom left":
+      "In basso a sinistra",
+  "Bottom right":
+      "In basso a destra",
+  "Overlay transparency":
+      "Trasparenza della sovrapposizione",
+  "How much of the picture shows through the background of the overlay. 100 %: only the text, with a shadow.":
+      "Quanto dell'immagine si vede attraverso lo sfondo della sovrapposizione. 100 %: solo il testo, con un'ombra.",
+  "Download speed":
+      "Velocità di download",
+  "How fast the provider sends it (last 5 s)":
+      "Quanto velocemente lo invia il provider (ultimi 5 s)",
+  "Stream needs":
+      "Lo stream richiede",
+  "The bitrate the stream plays at":
+      "Il bitrate a cui viene riprodotto lo stream",
+  "Data used":
+      "Dati usati",
+  "Downloaded since the stream started":
+      "Scaricato dall'inizio dello stream",
+  "Seconds of video ready ahead":
+      "Secondi di video pronti in anticipo",
+  "Resolution, frame rate and codec":
+      "Risoluzione, frame rate e codec",
+  "Codec and channels":
+      "Codec e canali",
+  "Frames the device could not show in time":
+      "Fotogrammi che il dispositivo non è riuscito a mostrare in tempo",
+  "Reconnects":
+      "Riconnessioni",
+  "Dropped connections the player opened again":
+      "Connessioni cadute che il lettore ha riaperto",
+  "A line of the Data pool overlay.":
+      "Una riga della sovrapposizione del Data pool.",
+  "{count} connections":
+      "{count} connessioni",
+  "buffer full":
+      "buffer pieno",
+  "(file average)":
+      "(media del file)",
+  "(declared)":
+      "(dichiarato)",
+  // Data pool overlay: the player's button + size.
+  "Hide overlay":
+      "Nascondi sovrapposizione",
+  "Show overlay":
+      "Mostra sovrapposizione",
+  "While it is on, the player has a Hide overlay / Show overlay button.":
+      "Quando è attiva, il lettore ha un pulsante Nascondi / Mostra sovrapposizione.",
+  "Overlay size":
+      "Dimensione della sovrapposizione",
+  "How big the overlay's text is: 100 % is the usual size.":
+      "La dimensione del testo della sovrapposizione: 100 % è quella abituale.",
+  "Show / hide the Data pool overlay":
+      "Mostra / nascondi la sovrapposizione del Data pool",
 };

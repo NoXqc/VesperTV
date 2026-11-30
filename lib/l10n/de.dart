@@ -4174,4 +4174,72 @@ const Map<String, String> kDe = {
       "Schnellere Downloads",
   "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
       "Filme und Folgen laden über bis zu 3 Verbindungen gleichzeitig, wenn eine allein langsamer ist als die Wiedergabe: große Dateien (4K-Remuxe) immer, andere sobald der Download zurückfällt, und nur wenn die Quelle mehr als eine Verbindung erlaubt. So friert ein langsamer Server das Bild nicht ein.",
+  // Data pool overlay (Settings > Advanced).
+  "Data pool overlay":
+      "Datenpool-Einblendung",
+  "Download speed and stream numbers in a corner":
+      "Download-Geschwindigkeit und Stream-Werte in einer Ecke",
+  "Keeps the lines you tick below in a corner of the player while a channel, movie or episode plays: how fast your provider really sends the stream, how much the stream needs, the data used and the buffer. When the download speed stays under what the stream needs, it turns amber: the provider or the connection is too slow for that stream, and it will stop to buffer.":
+      "Zeigt die unten angehakten Zeilen in einer Ecke des Players, während ein Sender, Film oder eine Folge läuft: wie schnell Ihr Anbieter den Stream wirklich sendet, wie viel der Stream braucht, die verbrauchten Daten und den Puffer. Bleibt die Download-Geschwindigkeit unter dem, was der Stream braucht, wird sie gelb: Anbieter oder Verbindung sind für diesen Stream zu langsam, und er wird zum Puffern anhalten.",
+  "Overlay corner":
+      "Ecke der Einblendung",
+  "Top left":
+      "Oben links",
+  "Top right":
+      "Oben rechts",
+  "Bottom left":
+      "Unten links",
+  "Bottom right":
+      "Unten rechts",
+  "Overlay transparency":
+      "Transparenz der Einblendung",
+  "How much of the picture shows through the background of the overlay. 100 %: only the text, with a shadow.":
+      "Wie viel vom Bild durch den Hintergrund der Einblendung scheint. 100 %: nur der Text, mit Schatten.",
+  "Download speed":
+      "Download-Geschwindigkeit",
+  "How fast the provider sends it (last 5 s)":
+      "Wie schnell der Anbieter ihn sendet (letzte 5 s)",
+  "Stream needs":
+      "Stream braucht",
+  "The bitrate the stream plays at":
+      "Die Bitrate, mit der der Stream läuft",
+  "Data used":
+      "Verbrauchte Daten",
+  "Downloaded since the stream started":
+      "Heruntergeladen seit Beginn des Streams",
+  "Seconds of video ready ahead":
+      "Sekunden Video im Voraus bereit",
+  "Resolution, frame rate and codec":
+      "Auflösung, Bildrate und Codec",
+  "Codec and channels":
+      "Codec und Kanäle",
+  "Frames the device could not show in time":
+      "Bilder, die das Gerät nicht rechtzeitig zeigen konnte",
+  "Reconnects":
+      "Neuverbindungen",
+  "Dropped connections the player opened again":
+      "Abgebrochene Verbindungen, die der Player neu geöffnet hat",
+  "A line of the Data pool overlay.":
+      "Eine Zeile der Datenpool-Einblendung.",
+  "{count} connections":
+      "{count} Verbindungen",
+  "buffer full":
+      "Puffer voll",
+  "(file average)":
+      "(Durchschnitt der Datei)",
+  "(declared)":
+      "(angegeben)",
+  // Data pool overlay: the player's button + size.
+  "Hide overlay":
+      "Einblendung ausblenden",
+  "Show overlay":
+      "Einblendung zeigen",
+  "While it is on, the player has a Hide overlay / Show overlay button.":
+      "Solange sie an ist, hat der Player eine Taste Einblendung ausblenden / zeigen.",
+  "Overlay size":
+      "Größe der Einblendung",
+  "How big the overlay's text is: 100 % is the usual size.":
+      "Wie groß der Text der Einblendung ist: 100 % ist die übliche Größe.",
+  "Show / hide the Data pool overlay":
+      "Datenpool-Einblendung zeigen / ausblenden",
 };

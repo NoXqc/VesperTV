@@ -137,7 +137,9 @@ void main() {
   group('player pill', () {
     late PlaybackService playback;
 
-    Widget movieBar({bool active = true}) => MultiProvider(
+    var overlayToggles = 0;
+    Widget movieBar({bool active = true, bool overlay = false}) =>
+        MultiProvider(
           providers: [
             ChangeNotifierProvider.value(value: playback),
           ],
@@ -158,12 +160,13 @@ void main() {
               onNext: () {},
               onPrevious: () {},
               onStreamInfo: () {},
+              onToggleDataOverlay: overlay ? () => overlayToggles++ : null,
             ),
           ),
         );
 
     Future<void> pumpBar(WidgetTester tester, Size size,
-        {bool active = true}) async {
+        {bool active = true, bool overlay = false}) async {
       SharedPreferences.setMockInitialValues({});
       final storage = StorageService();
       await storage.init();
@@ -177,7 +180,8 @@ void main() {
           Provider.value(value: storage),
           ChangeNotifierProvider.value(value: AppPreferences(storage)),
         ],
-        child: MaterialApp(home: Scaffold(body: movieBar(active: active))),
+        child: MaterialApp(
+            home: Scaffold(body: movieBar(active: active, overlay: overlay))),
       ));
       await tester.pumpAndSettle();
     }
@@ -232,6 +236,26 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    // Owner, 2026-11-29: a Hide / Show overlay button, only while Settings >
+    // Data pool overlay is on (the caller passes it then).
+    testWidgets("More has Hide overlay while the overlay's switch is on",
+        (tester) async {
+      overlayToggles = 0;
+      await pumpBar(tester, const Size(412, 900), overlay: true);
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hide overlay'));
+      await tester.pumpAndSettle();
+      expect(overlayToggles, 1);
+
+      await tester.pumpWidget(const SizedBox());
+      await pumpBar(tester, const Size(412, 900));
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hide overlay'), findsNothing,
+          reason: 'no button while the switch is off');
+    });
 
     // cillfog, 2026-11-29 (phone in portrait): the gap after More was
     // smaller than the one before Favourite: five 70 px slots didn't fit

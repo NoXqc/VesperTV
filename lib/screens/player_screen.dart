@@ -27,6 +27,7 @@ import '../services/tuliprox.dart';
 import '../widgets/top_notice_overlay.dart';
 import '../utils/channel_name_matching.dart';
 import '../utils/constants.dart';
+import '../utils/data_overlay_options.dart';
 import '../utils/scrub_steps.dart';
 import '../utils/tv_theme.dart';
 import '../utils/video_fit.dart';
@@ -34,6 +35,7 @@ import '../widgets/channel_schedule_panel.dart';
 import '../widgets/live_channel_info_card.dart';
 import '../widgets/native_video_hole.dart';
 import '../widgets/data_pool_card.dart';
+import '../widgets/data_pool_overlay.dart';
 import '../widgets/epg_guide.dart';
 import '../widgets/player_bar_title.dart';
 import '../widgets/player_controls.dart';
@@ -562,11 +564,43 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   void _measureBottomBar() {
     final box = _bottomBarKey.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return;
-    final h = box.size.height;
-    if ((h - _bottomBarHeight).abs() > 1 && mounted) {
-      setState(() => _bottomBarHeight = h);
+    if (box is RenderBox && box.hasSize) {
+      final h = box.size.height;
+      if ((h - _bottomBarHeight).abs() > 1 && mounted) {
+        setState(() => _bottomBarHeight = h);
+      }
     }
+    final row = _optionsRowKey.currentContext?.findRenderObject();
+    if (row is RenderBox && row.hasSize) {
+      final h = row.size.height;
+      if ((h - _optionsRowHeight).abs() > 1 && mounted) {
+        setState(() => _optionsRowHeight = h);
+      }
+    }
+  }
+
+  /// The options row's measured height: the Data pool overlay in a bottom
+  /// corner sits above it.
+  final _optionsRowKey = GlobalKey();
+  double _optionsRowHeight = 120;
+
+  /// The Data pool overlay's distance from the top: under the touch top
+  /// bar while it shows, under the clock in the top-right corner.
+  double _dataOverlayTop(AppPreferences prefs, bool infoBarShown) {
+    final pad = MediaQuery.paddingOf(context).top;
+    if (_touch && _topVisible) return pad + 72;
+    final clockShown = prefs.playerClock && !infoBarShown;
+    if (clockShown && !DataOverlayOptions.isLeft(prefs.dataOverlayCorner)) {
+      return pad + 6 + PlayerClockPill.height + 6;
+    }
+    return pad + 12;
+  }
+
+  /// ... and from the bottom: above the player bar / options row.
+  double _dataOverlayBottom(bool infoBarShown) {
+    if (_bottomVisible || infoBarShown) return _bottomBarHeight + 8;
+    if (_optionsVisible) return _optionsRowHeight + 8;
+    return MediaQuery.paddingOf(context).bottom + 16;
   }
 
   void _armWatchTimer() {
@@ -1958,12 +1992,15 @@ class _PlayerScreenState extends State<PlayerScreen>
       );
 
   Widget _buildPlayer(BuildContext context, bool inPip) {
-    if (WatchGameOffer.current.value != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _measureBottomBar());
-    }
     final playback = context.watch<PlaybackService>();
     final controller = playback.controller;
     final prefs = context.watch<AppPreferences>();
+    final dataOverlay =
+        !inPip && controller != null && prefs.dataOverlayVisible;
+    if (WatchGameOffer.current.value != null ||
+        (dataOverlay && !DataOverlayOptions.isTop(prefs.dataOverlayCorner))) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measureBottomBar());
+    }
     // Just to rebuild (and so the star reflects the current state) when
     // toggled from this screen — widget.channel is the same object
     // instance PlaylistManager.toggleFavorite mutates, not a copy.
@@ -2183,6 +2220,24 @@ class _PlayerScreenState extends State<PlayerScreen>
                                 duration: const Duration(milliseconds: 180),
                                 child: Center(child: _FitPill(fit: _fitPill)),
                               ),
+                            ),
+                          ),
+                        // Settings > Advanced > Data pool overlay: under the
+                        // bars and menus, lifted over them.
+                        if (dataOverlay)
+                          DataPoolOverlay.positioned(
+                            corner: prefs.dataOverlayCorner,
+                            top: _dataOverlayTop(prefs, infoBarShown),
+                            bottom: _dataOverlayBottom(infoBarShown),
+                            child: AndroidDataPoolOverlay(
+                              key: ValueKey('data-overlay-${channel.id}'),
+                              controller: controller,
+                              items: prefs.dataOverlayItems,
+                              transparency: prefs.dataOverlayTransparency,
+                              size: prefs.dataOverlaySize,
+                              onDemand:
+                                  !channel.isLive && !channel.transientPlayback,
+                              fileSizeBytes: channel.mediaFileInfo?.sizeBytes,
                             ),
                           ),
                         if (!inPip) ...[
@@ -2500,6 +2555,12 @@ class _PlayerScreenState extends State<PlayerScreen>
                                         onStreamInfo: _touch && prefs.dataPool
                                             ? _toggleTouchDataPool
                                             : null,
+                                        onToggleDataOverlay:
+                                            _touch && prefs.dataOverlay
+                                                ? prefs.toggleDataOverlayShown
+                                                : null,
+                                        dataOverlayShown:
+                                            prefs.dataOverlayShown,
                                         onOpenMultiview:
                                             _multiviewable(channel) &&
                                                     !prefs.hideMultiview
@@ -2543,6 +2604,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                               right: 0,
                               bottom: 0,
                               child: IgnorePointer(
+                                key: _optionsRowKey,
                                 ignoring: !_optionsVisible,
                                 child: ExcludeFocus(
                                   excluding: !_optionsVisible,
@@ -2604,6 +2666,19 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                 icon: Icons.analytics_outlined,
                                                 label: tr('Stream info'),
                                                 onPressed: _showDataPool,
+                                              ),
+                                            // Only while Settings > Data pool
+                                            // overlay is on (owner): hides /
+                                            // shows it, the setting stays.
+                                            if (prefs.dataOverlay)
+                                              PlayerOption(
+                                                id: 'data_overlay',
+                                                icon: Icons.speed,
+                                                label: prefs.dataOverlayShown
+                                                    ? tr('Hide overlay')
+                                                    : tr('Show overlay'),
+                                                onPressed: prefs
+                                                    .toggleDataOverlayShown,
                                               ),
                                           ],
                                           trailingOptions: [

@@ -523,6 +523,8 @@ class PlayerControls extends StatelessWidget {
     this.onToggleMore,
     this.onOpenMultiview,
     this.onStreamInfo,
+    this.onToggleDataOverlay,
+    this.dataOverlayShown = true,
     this.playFocusNode,
     this.showActions = true,
     this.optionsRow = false,
@@ -663,6 +665,11 @@ class PlayerControls extends StatelessWidget {
   /// Data pool display). A remote opens it from the options row's Stream
   /// info; a phone had no way to (owner, 2026-11-29). Null hides it.
   final VoidCallback? onStreamInfo;
+
+  /// [touchLayout]: the pill's More > Hide overlay / Show overlay, while
+  /// Settings > Data pool overlay is on. Null hides it.
+  final VoidCallback? onToggleDataOverlay;
+  final bool dataOverlayShown;
 
   /// Play/Pause's node, so the caller can land the remote's focus on it
   /// when the bar opens (PlayerScreen._focusBottomBar).
@@ -1539,6 +1546,16 @@ class PlayerControls extends StatelessWidget {
         slots: audio));
     if (catchup == null && info != null) first.add(info);
     more.addAll(tiles.values);
+    if (onToggleDataOverlay != null) {
+      more.add(PlayerPill.slot(
+          icon: Icons.speed,
+          label: dataOverlayShown ? tr('Hide overlay') : tr('Show overlay'),
+          selected: dataOverlayShown,
+          onTap: () {
+            onActivity?.call();
+            onToggleDataOverlay!();
+          }));
+    }
     first.add(PlayerPillPage(
         id: 'more', icon: Icons.more_horiz, label: tr('More'), slots: more));
     return first;

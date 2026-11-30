@@ -4243,4 +4243,72 @@ const Map<String, String> kEl = {
       "Ταχύτερες λήψεις",
   "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
       "Οι ταινίες και τα επεισόδια κατεβαίνουν με έως 3 συνδέσεις μαζί όταν μία είναι πιο αργή από την αναπαραγωγή: πάντα τα μεγάλα αρχεία (remux 4K), τα άλλα όταν η λήψη μένει πίσω, και μόνο αν η πηγή επιτρέπει πάνω από μία σύνδεση. Έτσι ένας αργός διακομιστής δεν παγώνει την εικόνα.",
+  // Data pool overlay (Settings > Advanced).
+  "Data pool overlay":
+      "Επικάλυψη Data pool",
+  "Download speed and stream numbers in a corner":
+      "Ταχύτητα λήψης και στοιχεία ροής σε μια γωνία",
+  "Keeps the lines you tick below in a corner of the player while a channel, movie or episode plays: how fast your provider really sends the stream, how much the stream needs, the data used and the buffer. When the download speed stays under what the stream needs, it turns amber: the provider or the connection is too slow for that stream, and it will stop to buffer.":
+      "Κρατά τις γραμμές που επιλέγετε παρακάτω σε μια γωνία της αναπαραγωγής όσο παίζει ένα κανάλι, μια ταινία ή ένα επεισόδιο: πόσο γρήγορα στέλνει πραγματικά τη ροή ο πάροχός σας, πόσα χρειάζεται η ροή, τα δεδομένα που χρησιμοποιήθηκαν και το buffer. Όταν η ταχύτητα λήψης μένει κάτω από όσα χρειάζεται η ροή, γίνεται πορτοκαλί: ο πάροχος ή η σύνδεση είναι πολύ αργή για αυτή τη ροή και θα σταματά για φόρτωση.",
+  "Overlay corner":
+      "Γωνία επικάλυψης",
+  "Top left":
+      "Πάνω αριστερά",
+  "Top right":
+      "Πάνω δεξιά",
+  "Bottom left":
+      "Κάτω αριστερά",
+  "Bottom right":
+      "Κάτω δεξιά",
+  "Overlay transparency":
+      "Διαφάνεια επικάλυψης",
+  "How much of the picture shows through the background of the overlay. 100 %: only the text, with a shadow.":
+      "Πόσο από την εικόνα φαίνεται μέσα από το φόντο της επικάλυψης. 100 %: μόνο το κείμενο, με σκιά.",
+  "Download speed":
+      "Ταχύτητα λήψης",
+  "How fast the provider sends it (last 5 s)":
+      "Πόσο γρήγορα το στέλνει ο πάροχος (τελευταία 5 δευτ.)",
+  "Stream needs":
+      "Απαιτεί η ροή",
+  "The bitrate the stream plays at":
+      "Ο ρυθμός bit με τον οποίο παίζει η ροή",
+  "Data used":
+      "Χρήση δεδομένων",
+  "Downloaded since the stream started":
+      "Λήφθηκαν από την αρχή της ροής",
+  "Seconds of video ready ahead":
+      "Δευτερόλεπτα βίντεο έτοιμα μπροστά",
+  "Resolution, frame rate and codec":
+      "Ανάλυση, ρυθμός καρέ και codec",
+  "Codec and channels":
+      "Codec και κανάλια",
+  "Frames the device could not show in time":
+      "Καρέ που η συσκευή δεν πρόλαβε να δείξει",
+  "Reconnects":
+      "Επανασυνδέσεις",
+  "Dropped connections the player opened again":
+      "Συνδέσεις που έπεσαν και άνοιξαν ξανά",
+  "A line of the Data pool overlay.":
+      "Μια γραμμή της επικάλυψης Data pool.",
+  "{count} connections":
+      "{count} συνδέσεις",
+  "buffer full":
+      "buffer γεμάτο",
+  "(file average)":
+      "(μέσος όρος αρχείου)",
+  "(declared)":
+      "(δηλωμένο)",
+  // Data pool overlay: the player's button + size.
+  "Hide overlay":
+      "Απόκρυψη επικάλυψης",
+  "Show overlay":
+      "Εμφάνιση επικάλυψης",
+  "While it is on, the player has a Hide overlay / Show overlay button.":
+      "Όσο είναι ενεργή, η αναπαραγωγή έχει κουμπί Απόκρυψη / Εμφάνιση επικάλυψης.",
+  "Overlay size":
+      "Μέγεθος επικάλυψης",
+  "How big the overlay's text is: 100 % is the usual size.":
+      "Το μέγεθος του κειμένου της επικάλυψης: 100 % είναι το συνηθισμένο.",
+  "Show / hide the Data pool overlay":
+      "Εμφάνιση / απόκρυψη της επικάλυψης Data pool",
 };

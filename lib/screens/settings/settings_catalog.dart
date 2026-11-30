@@ -29,6 +29,7 @@ import '../../utils/skip_step.dart';
 import '../../utils/subtitle_style.dart';
 import '../../utils/app_store.dart';
 import '../../utils/constants.dart';
+import '../../utils/data_overlay_options.dart';
 import '../../utils/desktop_platform.dart';
 import '../../utils/group_colors.dart';
 import '../../widgets/audio_delay_adjuster.dart';
@@ -2294,6 +2295,134 @@ class SettingsCatalog {
                       LiveResumeHint.pillEnabled.value = v;
                       await _storage.setShowResumePill(v);
                     })),
+          ]),
+          // Numbers kept on screen while a stream plays, like a game's
+          // performance overlay (widgets/data_pool_overlay.dart).
+          SettingsSection(title: tr('Data pool overlay'), [
+            SettingsToggle(
+                id: 'data_overlay',
+                icon: Icons.speed,
+                title: tr('Data pool overlay'),
+                subtitle: tr('Download speed and stream numbers in a corner'),
+                help: [
+                  tr('Keeps the lines you tick below in a corner of the player while a channel, movie or episode plays: how fast your provider really sends the stream, how much the stream needs, the data used and the buffer. When the download speed stays under what the stream needs, it turns amber: the provider or the connection is too slow for that stream, and it will stop to buffer.'),
+                  tr('While it is on, the player has a Hide overlay / Show overlay button.'),
+                ].join(' '),
+                value: prefs.dataOverlay,
+                onChanged: prefs.setDataOverlay),
+            if (prefs.dataOverlay) ...[
+              SettingsChoice(
+                  id: 'data_overlay_corner',
+                  icon: Icons.picture_in_picture_alt_outlined,
+                  title: tr('Overlay corner'),
+                  options: [
+                    SettingsOption(DataOverlayOptions.topLeft, tr('Top left')),
+                    SettingsOption(
+                        DataOverlayOptions.topRight, tr('Top right')),
+                    SettingsOption(
+                        DataOverlayOptions.bottomLeft, tr('Bottom left')),
+                    SettingsOption(
+                        DataOverlayOptions.bottomRight, tr('Bottom right')),
+                  ],
+                  selected: prefs.dataOverlayCorner,
+                  onPick: prefs.setDataOverlayCorner),
+              SettingsChoice(
+                  id: 'data_overlay_transparency',
+                  icon: Icons.opacity,
+                  title: tr('Overlay transparency'),
+                  help: tr(
+                      'How much of the picture shows through the background of the overlay. 100 %: only the text, with a shadow.'),
+                  options: [
+                    for (final t in DataOverlayOptions.transparencies)
+                      SettingsOption('$t', '$t %'),
+                  ],
+                  selected: '${prefs.dataOverlayTransparency}',
+                  onPick: (v) => prefs.setDataOverlayTransparency(int.parse(v)),
+                  onStep: (step) {
+                    const all = DataOverlayOptions.transparencies;
+                    final i = all.indexOf(prefs.dataOverlayTransparency);
+                    prefs.setDataOverlayTransparency(
+                        all[(i + step).clamp(0, all.length - 1)]);
+                  }),
+              SettingsChoice(
+                  id: 'data_overlay_size',
+                  icon: Icons.format_size,
+                  title: tr('Overlay size'),
+                  help: tr(
+                      'How big the overlay\'s text is: 100 % is the usual size.'),
+                  options: [
+                    for (final s in DataOverlayOptions.sizes)
+                      SettingsOption('$s', '$s %'),
+                  ],
+                  selected: '${prefs.dataOverlaySize}',
+                  onPick: (v) => prefs.setDataOverlaySize(int.parse(v)),
+                  onStep: (step) {
+                    const all = DataOverlayOptions.sizes;
+                    final i = all.indexOf(prefs.dataOverlaySize);
+                    prefs.setDataOverlaySize(
+                        all[(i + step).clamp(0, all.length - 1)]);
+                  }),
+              for (final (id, icon, title, subtitle) in [
+                (
+                  DataOverlayOptions.download,
+                  Icons.download_outlined,
+                  tr('Download speed'),
+                  tr('How fast the provider sends it (last 5 s)'),
+                ),
+                (
+                  DataOverlayOptions.need,
+                  Icons.ssid_chart,
+                  tr('Stream needs'),
+                  tr('The bitrate the stream plays at'),
+                ),
+                (
+                  DataOverlayOptions.data,
+                  Icons.data_usage,
+                  tr('Data used'),
+                  tr('Downloaded since the stream started'),
+                ),
+                (
+                  DataOverlayOptions.buffer,
+                  Icons.hourglass_bottom,
+                  tr('Buffered'),
+                  tr('Seconds of video ready ahead'),
+                ),
+                (
+                  DataOverlayOptions.video,
+                  Icons.high_quality_outlined,
+                  tr('Video'),
+                  tr('Resolution, frame rate and codec'),
+                ),
+                (
+                  DataOverlayOptions.audio,
+                  Icons.surround_sound_outlined,
+                  tr('Audio'),
+                  tr('Codec and channels'),
+                ),
+                (
+                  DataOverlayOptions.dropped,
+                  Icons.broken_image_outlined,
+                  tr('Dropped frames'),
+                  tr('Frames the device could not show in time'),
+                ),
+                // Android's player counts them; mpv doesn't say.
+                if (!usesMediaKit)
+                  (
+                    DataOverlayOptions.reconnects,
+                    Icons.sync_problem,
+                    tr('Reconnects'),
+                    tr('Dropped connections the player opened again'),
+                  ),
+              ])
+                SettingsToggle(
+                    id: 'data_overlay_$id',
+                    icon: icon,
+                    title: title,
+                    subtitle: subtitle,
+                    help: tr('A line of the Data pool overlay.'),
+                    value: prefs.dataOverlayItems.contains(id),
+                    onChanged: (v) => prefs.setDataOverlayItem(id, v)),
+            ],
           ]),
           SettingsSection(title: tr('Keys and services'), [
             SettingsLink(

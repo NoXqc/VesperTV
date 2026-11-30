@@ -384,6 +384,14 @@
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
+    "id": "310a11700a9325de",
+    "category": "Full screen",
+    "title": "Keep the download speed on screen",
+    "answer": "Settings › Advanced › Data pool overlay keeps a few numbers in a corner while a channel, movie or episode plays, like a game's performance overlay: Download speed (how fast your provider really sends the stream, last 5 seconds), Stream needs (the bitrate the stream plays at), Data used and Buffered, and if you tick them Video, Audio, Dropped frames and Reconnects. Download speed turns amber when the provider keeps sending slower than the stream needs: the stream will stop to buffer, and no player can go faster than the server sends (Download the movie or episode instead). \"buffer full\" means the player is resting with enough ready. Pick the corner, the background's transparency (0 % solid, 100 % only the text) and the text size (75–200 %). While it's on, the player has a Hide overlay / Show overlay button (TV: the options row, which you can also put on a spare remote button; phones: the pill's More; computers: the bar, or the O key) that hides it without turning it off in Settings. Every device: TV boxes, phones, computers, iPhone and Apple TV (Reconnects on Android only).",
+    "controls": "Settings: Data pool overlay",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
     "id": "5f71da8ddda39a6a",
     "category": "Full screen",
     "title": "More options",

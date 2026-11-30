@@ -581,6 +581,18 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   (8 languages). Logs `VodBuffer: read-ahead on (download slower than the file), up to N connections` / `... not used: the
   subscription allows 1 connection`. Tests: vod_stall_log_test (+4), xtream_unlimited_connections_test (2), ReadAheadTest (+1, 11). dev-notes/read-ahead.md.
   Not box-tested.
+- **Claude, 2026-11-29 - Data pool overlay (`claude/stats-overlay`, worktree `VesperTV-claude-statsoverlay`, from main
+  9ec0ac96):** owner after LOG-8JJQCQ (provider slower than the file): "download speed and data overlay ... the stream
+  data request and what the provider is giving ... tick some parts of the data pool to keep as an overlay ... 4 corners
+  ... transparency ... similar to a RTSS overlay". Settings > Advanced > **Data pool overlay**: on/off, corner,
+  transparency, a toggle per line (Download speed, Stream needs, Data used, Buffered ticked; Video, Audio, Dropped frames,
+  Reconnects). Download speed turns amber when the provider stays under what the stream needs (`StreamReading.slow`).
+  Both players (Android StatsBridge + new keys `loading` / `bitrate` / `codecs` / audio format; mpv `cache-speed` etc.).
+  Device-only keys, never synced. Then (owner): **Overlay size** (75-200 %) and a player **Hide overlay / Show overlay**
+  button only while the Settings switch is on (options row tile `data_overlay`, phone / iPhone pill More, computers' bar +
+  O key, Apple TV tile; it never flips the setting). Details: dev-notes/features.md "Data pool overlay". 33 strings x 8
+  languages (l10n not dart-formatted); remote.html + guide.json. test/stream_meter_test.dart (24),
+  player_touch_layout_test (+1). Not box-tested.
 - **Claude, 2026-11-29 - Settings sections fold (`claude/settings-folds`, worktree `VesperTV-claude-settingsfolds`, from main
   17835303):** owner: "a sub group has a drop down ... In appearance if I want to tweak my live tv I need to scroll through all
   the tabs toggles". `settingsSectionWidgets` (TV pane + phone category page): a category with 2+ titled sections shows

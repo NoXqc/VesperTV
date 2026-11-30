@@ -4268,4 +4268,72 @@ const Map<String, String> kEs = {
       "Descargas más rápidas",
   "Movies and episodes download over up to 3 connections at once when one connection is slower than they play: big files (4K remuxes) always, others once the download falls behind, and only when the source allows more than one connection, so a slow server doesn't freeze the picture.":
       "Las películas y los episodios se descargan con hasta 3 conexiones a la vez cuando una sola es más lenta que la reproducción: siempre los archivos grandes (remux 4K), los demás cuando la descarga se queda atrás, y solo si la fuente permite más de una conexión. Así un servidor lento no congela la imagen.",
+  // Data pool overlay (Settings > Advanced).
+  "Data pool overlay":
+      "Superposición del Data pool",
+  "Download speed and stream numbers in a corner":
+      "Velocidad de descarga y datos del stream en una esquina",
+  "Keeps the lines you tick below in a corner of the player while a channel, movie or episode plays: how fast your provider really sends the stream, how much the stream needs, the data used and the buffer. When the download speed stays under what the stream needs, it turns amber: the provider or the connection is too slow for that stream, and it will stop to buffer.":
+      "Mantiene las líneas que marques abajo en una esquina del reproductor mientras se reproduce un canal, una película o un episodio: la velocidad real a la que tu proveedor envía el stream, lo que necesita el stream, los datos usados y el búfer. Cuando la velocidad de descarga se queda por debajo de lo que necesita el stream, se pone ámbar: el proveedor o la conexión es demasiado lento para ese stream y se detendrá para cargar.",
+  "Overlay corner":
+      "Esquina de la superposición",
+  "Top left":
+      "Arriba a la izquierda",
+  "Top right":
+      "Arriba a la derecha",
+  "Bottom left":
+      "Abajo a la izquierda",
+  "Bottom right":
+      "Abajo a la derecha",
+  "Overlay transparency":
+      "Transparencia de la superposición",
+  "How much of the picture shows through the background of the overlay. 100 %: only the text, with a shadow.":
+      "Cuánto de la imagen se ve a través del fondo de la superposición. 100 %: solo el texto, con sombra.",
+  "Download speed":
+      "Velocidad de descarga",
+  "How fast the provider sends it (last 5 s)":
+      "A qué velocidad lo envía el proveedor (últimos 5 s)",
+  "Stream needs":
+      "El stream necesita",
+  "The bitrate the stream plays at":
+      "La tasa de bits a la que se reproduce el stream",
+  "Data used":
+      "Datos usados",
+  "Downloaded since the stream started":
+      "Descargado desde que empezó el stream",
+  "Seconds of video ready ahead":
+      "Segundos de vídeo listos por delante",
+  "Resolution, frame rate and codec":
+      "Resolución, fotogramas por segundo y códec",
+  "Codec and channels":
+      "Códec y canales",
+  "Frames the device could not show in time":
+      "Fotogramas que el dispositivo no pudo mostrar a tiempo",
+  "Reconnects":
+      "Reconexiones",
+  "Dropped connections the player opened again":
+      "Conexiones caídas que el reproductor volvió a abrir",
+  "A line of the Data pool overlay.":
+      "Una línea de la superposición del Data pool.",
+  "{count} connections":
+      "{count} conexiones",
+  "buffer full":
+      "búfer lleno",
+  "(file average)":
+      "(media del archivo)",
+  "(declared)":
+      "(declarado)",
+  // Data pool overlay: the player's button + size.
+  "Hide overlay":
+      "Ocultar superposición",
+  "Show overlay":
+      "Mostrar superposición",
+  "While it is on, the player has a Hide overlay / Show overlay button.":
+      "Mientras está activada, el reproductor tiene un botón Ocultar / Mostrar superposición.",
+  "Overlay size":
+      "Tamaño de la superposición",
+  "How big the overlay's text is: 100 % is the usual size.":
+      "El tamaño del texto de la superposición: 100 % es el tamaño habitual.",
+  "Show / hide the Data pool overlay":
+      "Mostrar / ocultar la superposición del Data pool",
 };

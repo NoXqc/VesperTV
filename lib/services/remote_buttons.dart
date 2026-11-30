@@ -178,6 +178,7 @@ enum PlayerArrow {
     ('opt:reload', 'Reload channel'),
     ('opt:buffer', 'Live buffer'),
     ('opt:stream_info', 'Stream info'),
+    ('opt:data_overlay', 'Show / hide the Data pool overlay'),
     ('opt:picture', 'Picture'),
     ('opt:multiview', 'Open in Multiview'),
     ('opt:search', 'Search'),

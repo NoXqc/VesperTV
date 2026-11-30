@@ -555,6 +555,16 @@ class AppConstants {
   /// or automatic playback. Backups retain it; transfers keep the target choice.
   static const String keyLaunchWithProfiles = 'vesper_launch_with_profiles';
   static const String keyDataPool = 'vesper_data_pool';
+  // Settings > Advanced > Data pool overlay: lines kept on screen while a
+  // stream plays (device-only: kept by transfers / backups, never synced).
+  static const String keyDataOverlay = 'vesper_data_overlay';
+  static const String keyDataOverlayItems = 'vesper_data_overlay_items';
+  static const String keyDataOverlayCorner = 'vesper_data_overlay_corner';
+  static const String keyDataOverlayTransparency =
+      'vesper_data_overlay_transparency';
+  static const String keyDataOverlaySize = 'vesper_data_overlay_size';
+  // The player's Show / Hide overlay button (false = hidden there).
+  static const String keyDataOverlayShown = 'vesper_data_overlay_shown';
   // Settings > Playback > Catch-up: carry on past the programme (off =
   // stop at its end).
   static const String keyCatchupKeepPlaying = 'vesper_catchup_keep_playing';
