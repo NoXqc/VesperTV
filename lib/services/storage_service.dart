@@ -783,6 +783,18 @@ class StorageService {
 
   Future<void> setNextEpisodes(Map<String, dynamic> map) =>
       _prefs.setString(_vk(AppConstants.keyNextEpisodes), jsonEncode(map));
+
+  /// Catch-up places (`CatchupResume`): `liveChannelId|programmeStart` ->
+  /// [playhead, programme end, noted] in epoch seconds. Null removes them.
+  String? getCatchupPlaces() =>
+      _prefs.getString(_vk(AppConstants.keyCatchupPlaces));
+  Future<void> setCatchupPlaces(String? json) => json == null
+      ? _prefs.remove(_vk(AppConstants.keyCatchupPlaces))
+      : _prefs.setString(_vk(AppConstants.keyCatchupPlaces), json);
+
+  /// The key the viewer in use keeps them under (`CatchupResume` reads
+  /// again after a profile switch).
+  String catchupPlacesKey() => _vk(AppConstants.keyCatchupPlaces);
   Future<void> setFastStartup(bool value) =>
       _prefs.setBool(AppConstants.keyFastStartup, value);
   Future<void> setAskBeforeExit(bool value) =>
@@ -2128,6 +2140,8 @@ class StorageService {
     AppConstants.keyAiDevicePrefix,
     AppConstants.keySportsDbRounds,
     AppConstants.keyNextEpisodes,
+    // Rewritten every 15 s while catch-up plays (CatchupResume).
+    AppConstants.keyCatchupPlaces,
     // Every viewer's copy: the wallpaper file itself never transfers.
     AppConstants.keyWallpaperOnProfiles,
   ];

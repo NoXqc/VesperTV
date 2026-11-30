@@ -539,6 +539,18 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-11-30 - catch-up carries on where it was left (`claude/catchup-resume`, worktree
+  `VesperTV-claude-catchupresume`, from main aedea300):** owner: "is there a way for the player to remember its last
+  position when resuming on that catch-up" + "Another progress line colour maybe ?". `services/catchup_resume.dart`
+  (`CatchupResume`): per viewer, device-only (`vesper_catchup_places` in `_transferSkipPrefixes`: written every 15 s
+  while catch-up plays). Both players note the place (Android `PlaybackService._noteCatchupPlace`: 5 s timer, `stop`,
+  `_teardown`; computers / iPhone / Apple TV `DesktopCatchup._notePlace`). A programme picked again in the Timeline
+  guide or the player's Channel schedule carries on there + TopNotice "Resumed at {time}"; Watch from the start,
+  previous / next programme, skips don't. Forgotten: < 1 min in, last 2 min / 5 %, caught up with live, stopped at
+  its programme end; 15 days, 150 places. Guide: `CatchupPlaceLine` (light blue `0xFF4FC3F7`) under part-watched past
+  programmes. 1 string x 8 languages; remote.html "Carry on a catch-up programme" + guide.json; dev-notes/catchup-plan.md
+  (last section). Tests: catchup_resume_test (8), catchup_resume_playback_test (4), catchup_guide_test (+1). Not
+  box-tested; desktop path untested (needs libmpv).
 - **Claude, 2026-11-30 - Trakt history read-back after Trakt's July API change (`claude/trakt-watched-pages`,
   worktree `VesperTV-claude-traktpages`, from main f4305423):** cillfog (Discord): Trakt history never pulled down,
   scrobbling fine. Trakt 2026-07-03 (#775): `/sync/watched/*` = page 1 of 100 unless paged, shows' seasons only with
