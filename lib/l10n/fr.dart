@@ -4398,4 +4398,6 @@ const Map<String, String> kFr = {
       "Masquer ces chaînes",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "{count} masquées — retrouvez-les dans Paramètres > Gestion des listes > Chaînes masquées",
+  // Catch-up picked again in the guide: where it was left.
+  "Resumed at {time}": "Reprise à {time}",
 };

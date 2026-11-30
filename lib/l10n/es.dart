@@ -4374,4 +4374,6 @@ const Map<String, String> kEs = {
       "Ocultar estos canales",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "{count} ocultos: los encontrarás en Ajustes > Gestor de listas > Canales ocultos",
+  // Catch-up picked again in the guide: where it was left.
+  "Resumed at {time}": "Se reanuda a las {time}",
 };

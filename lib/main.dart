@@ -62,6 +62,7 @@ import 'services/player_user_agent.dart';
 import 'services/guide_key.dart';
 import 'services/profile_gate.dart';
 import 'services/archive_ready_watch.dart';
+import 'services/catchup_resume.dart';
 import 'services/real_4k_channels.dart';
 import 'services/recording_service.dart';
 import 'services/sports_channel_library.dart';
@@ -990,6 +991,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       Tuliprox.instance.attach(_storage);
 
       Real4kChannels.init(_storage);
+      // Where catch-up programmes were left (per viewer).
+      CatchupResume.init(_storage);
       ArchiveReadyWatch.instance.init(_storage);
       _preferences = AppPreferences(_storage);
       await _preferences.init();

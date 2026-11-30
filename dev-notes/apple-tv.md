@@ -5,6 +5,14 @@ the community engine, (4) libmpv player on tvOS, (5) TV layout, storage,
 Siri Remote, (6) TestFlight, then the App Store on the same app record as
 the iPhone app. Branch `claude/tvos-test` is step 3.
 
+## Catch-up carries on where it was left (build 1098, 2026-11-30)
+
+`claude/catchup-resume` merged in (with main's f4305423 shared fixes + aedea300 Trakt read-back): a programme
+picked again in the guide or the Channel schedule resumes where it was left ("Resumed at 21:43"), light-blue
+line under part-watched past programmes (`CatchupResume`, `DesktopCatchup._notePlace`; dev-notes/catchup-plan.md
+last section). Merge conflicts: tv_home_screen.dart kept this branch's Tuliprox server-DVR listener + pill More
+comment. Analyze 16, 61 catch-up / merged tests.
+
 ## Dark glass pill + darker Refined rows (build 1097, 2026-11-30)
 
 Owner's photo of the Apple TV (TV tab, top pill): "Can the pill be more of a frosted/glass type of pill. Not sure if

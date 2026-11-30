@@ -25,6 +25,7 @@ import '../services/skip_segments.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
 import '../widgets/top_notice_overlay.dart';
+import '../services/catchup_resume.dart';
 import '../utils/channel_name_matching.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
@@ -2902,8 +2903,17 @@ class _PlayerScreenState extends State<PlayerScreen>
                                 channel: playback.liveChannel ?? channel,
                                 at: catchupAt,
                                 onClose: _closeSchedule,
-                                onCatchup: (start) => _playback.playCatchup(
-                                    playback.liveChannel ?? channel, start),
+                                // A programme picked again carries on
+                                // where it was left (CatchupResume).
+                                onCatchup: (start) {
+                                  final live = playback.liveChannel ?? channel;
+                                  final reopened =
+                                      CatchupResume.reopen(live, start);
+                                  if (reopened.notice case final notice?) {
+                                    TopNotice.show(notice);
+                                  }
+                                  _playback.playCatchup(live, reopened.at);
+                                },
                                 onLive: () {
                                   if (_playback.catchup != null) {
                                     _playback.backToLive();

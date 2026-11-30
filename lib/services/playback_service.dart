@@ -31,6 +31,7 @@ import 'storage_service.dart';
 import 'tuliprox.dart';
 import 'audio_track_preferences.dart';
 import 'catchup_format.dart';
+import 'catchup_resume.dart';
 import 'catchup_session.dart';
 import 'archive_ready_watch.dart';
 import 'device_memory_service.dart';
@@ -918,6 +919,7 @@ class PlaybackService extends ChangeNotifier {
 
     _positionSaveTimer?.cancel();
     _positionSaveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      _noteCatchupPlace();
       final c = controller;
       final ch = currentChannel;
       // See the doc comment above `isLive` — never persist a "resume
@@ -1040,6 +1042,30 @@ class PlaybackService extends ChangeNotifier {
     unawaited(_recordRecentlyPlayed(live));
     _catchupAskedAt = now;
     await play(ch);
+  }
+
+  /// Where this catch-up is in its programme, for picking it again later
+  /// in the guide ([CatchupResume]); [leaving] = the last note before the
+  /// player closes.
+  void _noteCatchupPlace({bool leaving = false}) {
+    final s = catchup;
+    final c = controller;
+    final guide = catchupGuide;
+    if (s == null ||
+        c == null ||
+        guide == null ||
+        !c.value.isInitialized ||
+        currentChannel?.id != s.channel.id ||
+        // Not at its start point yet (the seek there hasn't landed).
+        c.value.position < s.startOffset) {
+      return;
+    }
+    try {
+      CatchupResume.noteSession(s, guide(s.live), s.playhead(c.value.position),
+          leaving: leaving);
+    } catch (e) {
+      debugPrint('Catchup: place not noted ($e)');
+    }
   }
 
   /// Back to now: leaves catch-up for its live channel. The catch-up
@@ -2189,6 +2215,7 @@ class PlaybackService extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    _noteCatchupPlace(leaving: true);
     _stopTimeshift();
     _nativeZapGeneration++;
     _playGen++;
@@ -2269,6 +2296,7 @@ class PlaybackService extends ChangeNotifier {
   }
 
   Future<void> _teardown() async {
+    _noteCatchupPlace(leaving: true);
     _catchupSlowStart?.cancel();
     _positionSaveTimer?.cancel();
     _positionSaveTimer = null;

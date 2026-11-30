@@ -536,6 +536,10 @@ class AppConstants {
   /// IPTV show (PlaybackService), for the launcher's next episode card.
   static const String keyNextEpisodes = 'vesper_next_episodes';
 
+  /// Per viewer, device-only: where catch-up programmes were left
+  /// (`CatchupResume`), so picking one again in the guide carries on there.
+  static const String keyCatchupPlaces = 'vesper_catchup_places';
+
   /// Settings > General > Startup: Update in the background (opt-in,
   /// device-only). A due full catalog sync runs behind the app instead of
   /// behind the blocking "Updating Content" screen.

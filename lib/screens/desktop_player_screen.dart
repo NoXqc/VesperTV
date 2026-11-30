@@ -64,6 +64,7 @@ import '../widgets/audio_delay_adjuster.dart';
 import '../widgets/data_pool_card.dart';
 import '../widgets/data_pool_overlay.dart';
 import '../services/catchup_session.dart';
+import '../services/catchup_resume.dart';
 import '../services/subtitle_tracks.dart' show languageName;
 import 'search_screen.dart';
 import '../widgets/gold_tag.dart';
@@ -4184,7 +4185,16 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                       channel: _currentChannel,
                       at: _inCatchup ? _catchupCtl.playhead : null,
                       onClose: _closeSchedule,
-                      onCatchup: (start) => unawaited(_startCatchup(start)),
+                      // A programme picked again carries on where it was
+                      // left (CatchupResume).
+                      onCatchup: (start) {
+                        final reopened =
+                            CatchupResume.reopen(_currentChannel, start);
+                        if (reopened.notice case final notice?) {
+                          TopNotice.show(notice);
+                        }
+                        unawaited(_startCatchup(reopened.at));
+                      },
                       onLive: () {
                         if (_inCatchup) unawaited(_catchupCtl.backToLive());
                       },

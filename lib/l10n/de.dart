@@ -4280,4 +4280,6 @@ const Map<String, String> kDe = {
       "Diese Sender ausblenden",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "{count} ausgeblendet – du findest sie wieder unter Einstellungen > Playlist-Manager > Ausgeblendete Sender",
+  // Catch-up picked again in the guide: where it was left.
+  "Resumed at {time}": "Weiter ab {time}",
 };

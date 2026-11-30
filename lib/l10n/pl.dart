@@ -4220,4 +4220,6 @@ const Map<String, String> kPl = {
       "Ukryj te kanały",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "Ukryto: {count} — znajdziesz je ponownie w Ustawienia > Menedżer playlist > Ukryte kanały",
+  // Catch-up picked again in the guide: where it was left.
+  "Resumed at {time}": "Wznowiono od {time}",
 };

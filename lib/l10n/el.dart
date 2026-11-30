@@ -4349,4 +4349,6 @@ const Map<String, String> kEl = {
       "Απόκρυψη αυτών των καναλιών",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "{count} κρυμμένα — θα τα βρείτε ξανά στις Ρυθμίσεις > Διαχείριση λιστών > Κρυμμένα κανάλια",
+  // Catch-up picked again in the guide: where it was left.
+  "Resumed at {time}": "Συνέχεια από τις {time}",
 };

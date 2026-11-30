@@ -525,6 +525,10 @@ class TrackerApi {
   // ---- watched history (read back) ----------------------------------------
 
   Future<Object?> _getJson(TrackerLogin login, String url,
+          [Map<String, String>? query]) async =>
+      _decode(await _get(login, url, query));
+
+  Future<http.Response> _get(TrackerLogin login, String url,
       [Map<String, String>? query]) async {
     var uri = Uri.parse(url);
     if (login.kind == TrackerKind.simkl) {
@@ -543,11 +547,40 @@ class TrackerApi {
     if (r.statusCode != 200) {
       throw TrackerAuthException('history ${r.statusCode}');
     }
-    return _decode(r);
+    return r;
+  }
+
+  /// At most this many pages of one Trakt list (62,500 items at 250).
+  static const _maxPages = 250;
+
+  /// Every page of a Trakt list. Since 2026-07-03 Trakt's watched lists
+  /// (`/sync/watched/{movies,shows}`) answer page 1 of up to 100 items
+  /// when no page is asked for (trakt-api discussion #775): an account
+  /// with more watched titles than that lost the rest. Pages of up to 250
+  /// until Trakt's page count (`X-Pagination-Page-Count`; Trakt may apply a
+  /// smaller limit than asked), an empty page, or a page that starts like
+  /// one already read (an out-of-range page has come back as old data).
+  Future<List<Object?>> _traktPages(TrackerLogin login, String url,
+      [Map<String, String>? query]) async {
+    final out = <Object?>[];
+    final starts = <String>{};
+    for (var page = 1; page <= _maxPages; page++) {
+      final r =
+          await _get(login, url, {...?query, 'page': '$page', 'limit': '250'});
+      final body = _decode(r);
+      if (body is! List || body.isEmpty) break;
+      if (!starts.add(jsonEncode(body.first))) break;
+      out.addAll(body);
+      final pages = int.tryParse(r.headers['x-pagination-page-count'] ?? '');
+      if (pages != null && page >= pages) break;
+    }
+    return out;
   }
 
   /// Everything [login] has watched (episodes per show, movies) and its
-  /// paused items. Trakt: `/sync/watched/{shows,movies}` + `/sync/playback`;
+  /// paused items. Trakt: `/sync/watched/{shows,movies}` (every page;
+  /// shows with `extended=progress`, the only way they still list their
+  /// seasons since 2026-07-03) + `/sync/playback`;
   /// Simkl: `/sync/all-items` (`extended=full` for the episodes) +
   /// `/sync/playback`.
   Future<TrackerHistory> fetchHistory(TrackerLogin login) async {
@@ -570,12 +603,15 @@ class TrackerApi {
         .addAll(TrackerHistory._keysOf(movie is Map ? movie['ids'] : null));
 
     if (login.kind == TrackerKind.trakt) {
-      final shows = await _getJson(login, '$_trakt/sync/watched/shows');
-      for (final s in (shows is List ? shows : const [])) {
+      // Without extended=progress Trakt now leaves the seasons out, so no
+      // episode was ever marked (cillfog, Discord, 2026-11-30).
+      final shows = await _traktPages(
+          login, '$_trakt/sync/watched/shows', {'extended': 'progress'});
+      for (final s in shows) {
         if (s is Map) addShow(s['show'], s['seasons']);
       }
-      final movies = await _getJson(login, '$_trakt/sync/watched/movies');
-      for (final m in (movies is List ? movies : const [])) {
+      final movies = await _traktPages(login, '$_trakt/sync/watched/movies');
+      for (final m in movies) {
         if (m is Map) addMovie(m['movie']);
       }
     } else {
@@ -601,8 +637,9 @@ class TrackerApi {
   /// [login]'s paused movies and episodes, newest first.
   Future<List<PausedItem>> fetchPaused(TrackerLogin login) async {
     final out = <PausedItem>[];
-    final playback = await _getJson(login,
-        '${login.kind == TrackerKind.trakt ? _trakt : _simkl}/sync/playback');
+    final playback = login.kind == TrackerKind.trakt
+        ? await _traktPages(login, '$_trakt/sync/playback')
+        : await _getJson(login, '$_simkl/sync/playback');
     for (final p in (playback is List ? playback : const [])) {
       if (p is! Map) continue;
       final episode = p['episode'];

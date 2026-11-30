@@ -4387,4 +4387,6 @@ const Map<String, String> kIt = {
       "Nascondi questi canali",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "{count} nascosti: li ritrovi in Impostazioni > Gestione liste > Canali nascosti",
+  // Catch-up picked again in the guide: where it was left.
+  "Resumed at {time}": "Ripreso dalle {time}",
 };

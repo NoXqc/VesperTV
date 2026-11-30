@@ -126,20 +126,25 @@ class TrackerSync {
   /// their checkmark and paused ones join Continue Watching without being
   /// opened first. Run in the background after startup / connecting.
   Future<int> applyToCatalog(
-      StorageService storage, Iterable<Channel> movies) async {
+          StorageService storage, Iterable<Channel> movies) =>
+      applyToMovieIds(storage, [for (final c in movies) (c.id, c.tmdbId)]);
+
+  /// [applyToCatalog] for (channel id, TMDB id) pairs.
+  Future<int> applyToMovieIds(
+      StorageService storage, Iterable<(String, String?)> movies) async {
     final h = await history();
     if (h == null || (h.movies.isEmpty && h.paused.isEmpty)) return 0;
     var n = 0;
     var i = 0;
-    for (final c in movies) {
+    for (final (id, tmdb) in movies) {
       // Yield now and then: a catalog can be tens of thousands of titles.
       if (++i % 2000 == 0) await Future<void>.delayed(Duration.zero);
-      final keys = TrackerHistory.keys(tmdb: c.tmdbId);
+      final keys = TrackerHistory.keys(tmdb: tmdb);
       if (keys.isEmpty) continue;
       if (h.movieWatched(keys)) {
-        if (await _markWatched(storage, c.id)) n++;
+        if (await _markWatched(storage, id)) n++;
       } else if (h.pausedMovie(keys) case final p?) {
-        if (await _resumeAt(storage, c.id, p.progress)) n++;
+        if (await _resumeAt(storage, id, p.progress)) n++;
       }
     }
     return n;
@@ -152,9 +157,21 @@ class TrackerSync {
       StorageService storage, PlaylistManager playlist) async {
     try {
       if ((await _service?.trackerLogins())?.isEmpty ?? true) return;
-      final n = await applyToCatalog(
-          storage, playlist.visibleChannels(category: 'vod'));
-      if (n > 0) debugPrint('TrackerSync: $n movies filled in from trackers');
+      // Every movie in the catalog database, not only the categories the
+      // launch pre-load reached by now (it runs 20 s after the splash; a
+      // big catalog takes minutes), plus loaded ones the database lacks.
+      final movies = <String, String?>{
+        for (final (id, tmdb) in await playlist.catalogMovieTmdbIds()) id: tmdb,
+      };
+      for (final c in playlist.visibleChannels(category: 'vod')) {
+        movies.putIfAbsent(c.id, () => c.tmdbId);
+      }
+      final n = await applyToMovieIds(
+          storage, [for (final e in movies.entries) (e.key, e.value)]);
+      final h = _cached;
+      debugPrint('TrackerSync: ${h?.movies.length ?? 0} watched film keys, '
+          '${h?.episodes.length ?? 0} show keys from trackers; '
+          '${movies.length} catalog films, $n filled in');
     } catch (e) {
       debugPrint('TrackerSync: catalog sync failed: $e');
     }

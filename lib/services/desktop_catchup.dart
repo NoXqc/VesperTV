@@ -7,6 +7,7 @@ import '../models/channel.dart';
 import '../models/epg_program.dart';
 import '../models/playlist_profile.dart';
 import 'catchup_format.dart';
+import 'catchup_resume.dart';
 import 'epg_service.dart';
 import 'playlist_manager.dart';
 import 'storage_service.dart';
@@ -71,6 +72,14 @@ class DesktopCatchup {
   Timer? _slowStart;
   void Function()? _standDown;
   int _gen = 0;
+
+  /// The last place noted for [CatchupResume] (every few seconds), and
+  /// when this request started: for its first seconds the player may still
+  /// report the previous stream's position, so nothing is noted then (the
+  /// place from before stays).
+  DateTime? _lastNote;
+  DateTime? _sessionSince;
+  static const _noteEvery = Duration(seconds: 5);
 
   /// mpv's words for a stream that never opened. media_kit's error stream
   /// leaves these out (it only passes on file / tcp / decoder / stream
@@ -143,6 +152,7 @@ class DesktopCatchup {
   /// plays the live channel instead; returns whether catch-up started.
   Future<bool> play(Channel live, DateTime at,
       {bool toProgrammeEnd = true}) async {
+    _notePlace(leaving: true);
     final gen = ++_gen;
     final s = plan(live, at,
         now: clock(),
@@ -155,6 +165,7 @@ class DesktopCatchup {
       return false;
     }
     session = s;
+    _lastNote = _sessionSince = clock();
     debugPrint('DesktopCatchup: ${live.name} from '
         '${s.requestStart.toIso8601String()} +${s.startOffset.inSeconds}s · '
         '${CatchupSession.linkShape(s.channel.url)}'
@@ -236,7 +247,13 @@ class DesktopCatchup {
       unawaited(play(s.live, at, toProgrammeEnd: s.until != null));
     });
     _position = player.stream.position.listen((position) {
-      if (gen != _gen || session != s || s.endReached) return;
+      if (gen != _gen || session != s) return;
+      final now = clock();
+      if (_lastNote == null || now.difference(_lastNote!) >= _noteEvery) {
+        _lastNote = now;
+        _notePlace(position: position);
+      }
+      if (s.endReached) return;
       if (s.pastEnd(s.playhead(position))) {
         s.endReached = true;
         debugPrint('DesktopCatchup: programme ended, paused');
@@ -290,6 +307,7 @@ class DesktopCatchup {
   }
 
   Future<void> _goLive(Channel live) async {
+    _notePlace(leaving: true);
     _gen++;
     _completed?.cancel();
     _position?.cancel();
@@ -301,11 +319,28 @@ class DesktopCatchup {
 
   /// The screen is closing or switching to another title: stop watching.
   void dispose() {
+    _notePlace(leaving: true);
     _gen++;
     _completed?.cancel();
     _position?.cancel();
     _stopFormatWatch();
     session = null;
+  }
+
+  /// Where this catch-up is in its programme, for picking it again later
+  /// in the guide ([CatchupResume]); [leaving] = the last note before it
+  /// closes or asks again.
+  void _notePlace({Duration? position, bool leaving = false}) {
+    final s = session, since = _sessionSince;
+    if (s == null || since == null || clock().difference(since) < _noteEvery) {
+      return;
+    }
+    try {
+      final at = s.playhead(position ?? player.state.position);
+      CatchupResume.noteSession(s, guide(s.live), at, leaving: leaving);
+    } catch (e) {
+      debugPrint('DesktopCatchup: place not noted ($e)');
+    }
   }
 
   void _stopFormatWatch() {

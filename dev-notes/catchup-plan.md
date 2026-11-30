@@ -443,3 +443,31 @@ check (the wait was for the Formuler platform-view black frame). (3) `StreamStat
 network requests (sent / answered / bytes); `Catchup: server requests ...` after ready, to see whether a slow `.ts`
 start is the first request or the end-of-file length read (media3 TsExtractor reads the last PCR, then seeks back).
 Native suite 252 pass.
+
+## Carry on where it was left (`CatchupResume`, 2026-11-30)
+
+Owner: "is there a way for the player to remember its last position when resuming on that catch-up", then "Another
+progress line colour maybe ?" (gold is the focus and the replay mark).
+
+- **Store:** `lib/services/catchup_resume.dart`. Key `liveChannelId|programmeStartEpochSec` -> `[playhead, programme
+  end, noted]` (epoch seconds) under `vesper_catchup_places` per viewer (`_vk`). Device-only: in
+  `_transferSkipPrefixes` (never synced, transferred or backed up: it is rewritten every 15 s while catch-up plays, like
+  the goal checkpoint that froze the remote on every sync upload). Pruned after 15 days, at most 150 places.
+- **Noting:** `CatchupResume.noteSession(session, guide, playhead)`. Android `PlaybackService._noteCatchupPlace`: the 5 s
+  position timer, `stop()` (before the session is dropped) and `_teardown` (channel change, Back to now, a new
+  request); skipped until the player reached the request's start offset. Computers / iPhone / Apple TV
+  `DesktopCatchup._notePlace`: its position stream every 5 s, `play()` (the old request), `_goLive`, `dispose`;
+  skipped for a request's first 5 s (mpv still reports the previous stream's position). Writes: a moving place every
+  15 s, leaving always, an unchanged one never.
+- **Forgotten:** under 1 min in, the last 2 min / 5 % (watched), the playhead within 3 min of now (catch-up caught up
+  with live: the rest played live), and a session stopped at its programme end (`until`): that programme is watched,
+  the grace minutes past it give the next one no place.
+- **Reopening:** only a programme picked in the Timeline guide (`_previewOrOpenCatchup(resume: true)`, both players)
+  or in the player's Channel schedule (Android `PlayerScreen`, `DesktopPlayerScreen`): `CatchupResume.reopen` = the
+  place + TopNotice "Resumed at {time}". Watch from the start, previous / next programme, skips, rewinds and Vesper's
+  "go back N seconds" start where they ask. The guide's second OK (full screen) still compares the block's own start.
+- **Guide line:** `_ProgramBlock._withPlaceLine` on replayable (ended, in the archive) blocks: `CatchupPlaceLine`, a 3 px
+  light-blue (`0xFF4FC3F7`) bar on a faint track along the block's bottom, as far as it was watched; a
+  `ValueListenableBuilder` on `CatchupResume.changes` per replayable block (repaints the line only).
+- Tests: `test/catchup_resume_test.dart` (rules), `test/catchup_resume_playback_test.dart` (Android player),
+  `test/catchup_guide_test.dart` (line + OK carries on). The desktop path has no test (a real libmpv `Player`).

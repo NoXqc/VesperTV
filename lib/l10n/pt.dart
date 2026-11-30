@@ -4387,4 +4387,6 @@ const Map<String, String> kPt = {
       "Ocultar estes canais",
   "{count} hidden — find them again in Settings > Playlist Manager > Hidden Channels":
       "{count} ocultos — encontra-os outra vez em Definições > Gestor de Listas > Canais Ocultos",
+  // Catch-up picked again in the guide: where it was left.
+  "Resumed at {time}": "Retomado às {time}",
 };
