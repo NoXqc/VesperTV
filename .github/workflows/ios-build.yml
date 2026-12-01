@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, claude/appstore-build]
+    branches: [main, claude/appstore-build, claude/ios-build-fix]
 
 jobs:
   build:
@@ -35,9 +35,9 @@ jobs:
           - try: 2
             mode: tee
           - try: 3
-            mode: file
+            mode: shim
           - try: 4
-            mode: file
+            mode: shim
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -53,15 +53,30 @@ jobs:
         if: ${{ !inputs.testflight }}
         # CocoaPods is preinstalled on the runner; flutter runs pod install.
         # Release, not debug: a debug build only starts from Xcode.
+        # DIAGNOSTIC: only push-started runs failed (dispatch on main passed,
+        # 46544813223): this branch builds on push too. shim = xcrun stand-in
+        # keeping xcodebuild's output (tools/ci/xcrun_shim.sh).
         run: |
           if [ "${{ matrix.mode }}" = tee ]; then
             flutter build ios --release --no-codesign 2>&1 | tee build-ios.log; exit ${PIPESTATUS[0]}
-          else
-            flutter build ios --release --no-codesign > build-ios.log 2>&1
-            code=$?
-            tail -20 build-ios.log
-            exit $code
           fi
+          mkdir -p "$RUNNER_TEMP/shim"
+          cp tools/ci/xcrun_shim.sh "$RUNNER_TEMP/shim/xcrun"
+          chmod +x "$RUNNER_TEMP/shim/xcrun"
+          export PATH="$RUNNER_TEMP/shim:$PATH"
+          set +e
+          flutter build ios --release --no-codesign > build-ios.log 2>&1
+          code=$?
+          echo "flutter exit: $code"
+          tail -30 build-ios.log
+          echo "::group::xcodebuild errors"
+          grep -nE "error|Error|BUILD FAILED|=== xcodebuild exit|Command .* failed|exited with|Unhandled|Exception|Oops|Target .* failed|Failed" xcodebuild-raw.log | grep -viE "warning:|deprecated|statusOfValueForKey" | head -80
+          echo "::endgroup::"
+          echo "::group::xcodebuild last 80 lines"
+          tail -80 xcodebuild-raw.log
+          echo "::endgroup::"
+          cat xcodebuild-raw.log >> build-ios.log
+          exit $code
         shell: bash
         env:
           LANG: en_US.UTF-8
