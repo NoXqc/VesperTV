@@ -736,6 +736,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "61906cd823f678eb",
+    "category": "Media Hub",
+    "title": "Put a Media Hub row on Home",
+    "answer": "Any Media Hub row can be on Home too: your Trakt watchlist, Trending on Trakt, a Simkl list, What's New, Favourites or an add-on's catalog. Hold OK on the row's button in the bar above the rows (or use the house button in Customize rows) and pick Show on Home. The rows sit on Home under your collections, in the order you added them, with their titles; OK on a card opens its page. Each profile chooses its own. To take one off, pick Remove from Home in the same place, or hold OK on its card on Home. Move or hide them all with Home's other rows (Media Hub rows). Continue watching isn't offered: Home has its own.",
+    "controls": "Hold OK on a Media Hub row's button > Show on Home",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "c529c45153b59203",
     "category": "Media Hub",
     "title": "Trailers on Media Hub cards",

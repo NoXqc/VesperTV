@@ -11,7 +11,11 @@ enum HomeRowKind {
   newShows('new_shows', 'New TV shows'),
 
   /// The Media Hub collections chosen for Home: one row per collection.
-  collections('collections', 'Collections');
+  collections('collections', 'Collections'),
+
+  /// Media Hub rows chosen for Home (hold OK on a Media Hub row > Show on
+  /// Home): one row each, in the order they were added.
+  hubRows('hub_rows', 'Media Hub rows');
 
   const HomeRowKind(this.id, this.title);
 
@@ -55,6 +59,10 @@ class HomeRows {
       if (k == HomeRowKind.watchList && cw >= 0) {
         // Vesper AI's watch list: under Continue Watching.
         order.insert(cw + 1, k);
+      } else if (k == HomeRowKind.hubRows &&
+          order.contains(HomeRowKind.collections)) {
+        // Chosen Media Hub rows: under the collections' tiles.
+        order.insert(order.indexOf(HomeRowKind.collections) + 1, k);
       } else if (k == HomeRowKind.collections && cw >= 0) {
         // Like Nuvio: the tiles under Continue Watching (and its rows).
         final wl = order.indexOf(HomeRowKind.watchList);

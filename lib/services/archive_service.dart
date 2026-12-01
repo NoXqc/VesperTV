@@ -2035,6 +2035,42 @@ class ArchiveService extends ChangeNotifier {
     ];
   }
 
+  // ---- rows on Home ------------------------------------------------------
+
+  /// Media Hub rows shown on Home, in the order they were added (owner,
+  /// 2026-11-30, for Critical on Discord: "put a media hub trakt row on the
+  /// homescreen"; any row, not just Trakt's). Per profile, beside the rows'
+  /// other flags (hidden / pinned).
+  List<String> get homeRowKeys =>
+      List<String>.from(rowPreferences['home'] as List? ?? const []);
+
+  bool rowOnHome(String key) => homeRowKeys.contains(key);
+
+  Future<void> setRowOnHome(String key, bool on) => setRowFlag(key, 'home', on);
+
+  /// A row that can go on Home: a catalog, Favourites or Recently watched
+  /// (Continue watching is Home's own row; search results come and go).
+  static bool canShowOnHome(ArchiveRow row) =>
+      !row.isSearch && row.collection == null && row.continuations == null;
+
+  /// The rows chosen for Home, in that order, with their titles as loaded.
+  /// A row whose source is gone, off for this profile or not loaded yet is
+  /// left out (it comes back once its catalog loads). Hidden in the Media
+  /// Hub doesn't matter: Home is where it was asked for.
+  List<ArchiveRow> homeRows() {
+    final keys = homeRowKeys;
+    if (keys.isEmpty) return const [];
+    final byKey = <String, ArchiveRow>{
+      for (final type in ArchiveType.values)
+        for (final row in rows(type, includeHidden: true))
+          if (canShowOnHome(row)) row.key: row,
+    };
+    return [
+      for (final key in keys)
+        if (byKey[key] case final row? when row.items.isNotEmpty) row,
+    ];
+  }
+
   // ---- collections (Nuvio's tiles) ---------------------------------------
 
   /// Saved per profile: `{list: [collections], hideRows: bool}`.

@@ -4423,4 +4423,5 @@ const Map<String, String> kEs = {
       "Una app de IA quiere añadir {count} guías gratuitas.",
   "An AI app wants to remove {count} free guides.":
       "Una app de IA quiere quitar {count} guías gratuitas.",
+  "Media Hub rows": "Filas del Media Hub",
 };

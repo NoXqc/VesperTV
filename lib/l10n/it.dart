@@ -4436,4 +4436,5 @@ const Map<String, String> kIt = {
       "Un'app di IA vuole aggiungere {count} guide gratuite.",
   "An AI app wants to remove {count} free guides.":
       "Un'app di IA vuole rimuovere {count} guide gratuite.",
+  "Media Hub rows": "Righe del Media Hub",
 };

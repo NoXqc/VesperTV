@@ -10,6 +10,7 @@ void main() {
       HomeRowKind.continueWatching,
       HomeRowKind.watchList,
       HomeRowKind.collections,
+      HomeRowKind.hubRows,
       HomeRowKind.recentChannels,
       HomeRowKind.favourites,
       HomeRowKind.newMovies,
@@ -32,6 +33,8 @@ void main() {
     final continueAt = rows.order.indexOf(HomeRowKind.continueWatching);
     expect(rows.order[continueAt + 1], HomeRowKind.watchList);
     expect(rows.order[continueAt + 2], HomeRowKind.collections);
+    // Media Hub rows chosen for Home: under the collections (2026-11-30).
+    expect(rows.order[continueAt + 3], HomeRowKind.hubRows);
     expect(HomeRows.parse(rows.encoded).encoded, rows.encoded);
   });
 
@@ -42,6 +45,7 @@ void main() {
       '-new_episodes',
       '-watchlist',
       '-collections',
+      '-hub_rows',
       'recent',
       'favourites',
       'new_movies',
@@ -56,7 +60,8 @@ void main() {
     expect(rows.hidden, {
       HomeRowKind.continueWatching,
       HomeRowKind.watchList,
-      HomeRowKind.collections
+      HomeRowKind.collections,
+      HomeRowKind.hubRows
     });
   });
 

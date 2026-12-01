@@ -80,7 +80,8 @@ void main() {
       'Move up',
       'Move down',
       'Rename row',
-      'Rename row'
+      'Show on Home',
+      'Show on Home'
     ]) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
@@ -88,7 +89,7 @@ void main() {
     }
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
-    expect(_tool, 'Move down');
+    expect(_tool, 'Rename row');
     await tester.pumpWidget(const SizedBox());
     service.dispose();
   });
