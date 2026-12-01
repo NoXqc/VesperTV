@@ -521,6 +521,9 @@ Future<void> openDesktopStream(Player player, Channel channel,
 /// are: 1.00 ES ...") and every channel shows blue / wrong colours (Steam
 /// Machine, SteamOS, AMD, LOG-CUBM2E, 2026-11-08). The software path
 /// renders on the CPU (at most 1920x1080, media_kit_video's limit).
+/// media_kit_video 2.0.1 (GitHub #30) gives mpv its own OpenGL ES context,
+/// which should end the blue picture; the default stays on until that is
+/// confirmed on real Linux hardware.
 bool desktopSoftwareVideo = false;
 
 /// mpv's `hwdec` with Software video on, null = media_kit's default

@@ -16,8 +16,13 @@ command: vespertv
 finish-args:
   - --share=ipc
   - --share=network
-  - --socket=fallback-x11
+  # X11 first (XWayland on a Wayland desktop), Wayland when there is no X server
+  # (GitHub #30: on KDE Wayland + an RX 9070 XT, GTK found no OpenGL setup for the
+  # window and it stayed black; over XWayland it drew fine). Back to Wayland:
+  # flatpak override --user --env=GDK_BACKEND=wayland app.vespertv.VesperTV
+  - --socket=x11
   - --socket=wayland
+  - --env=GDK_BACKEND=x11,wayland
   - --socket=pulseaudio
   # GPU drawing + VA-API decoding (AMD's driver comes with the runtime's Mesa;
   # Intel's is the org.freedesktop.Platform.VAAPI.Intel extension).
@@ -69,7 +74,7 @@ modules:
         commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
 
   # mpv's DRM support (needed for VA-API without X11, i.e. on a Wayland desktop
-  # where fallback-x11 gives no X socket) requires libdisplay-info.
+  # without an X server) requires libdisplay-info.
   - name: libdisplay-info
     buildsystem: meson
     sources:

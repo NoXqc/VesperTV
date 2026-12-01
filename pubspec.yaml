@@ -54,7 +54,10 @@ dependencies:
   # abstraction threaded through PlaybackService/the existing mobile player
   # widgets.
   media_kit: ^1.1.11
-  media_kit_video: ^1.2.5
+  # 2.0.1: Linux GPU video in its own OpenGL ES context (GitHub #30: Flutter's
+  # Linux window draws with OpenGL ES, 1.3.1 set mpv up for desktop OpenGL ->
+  # blue picture). Windows / Mac / iPhone / Android code unchanged from 1.3.1.
+  media_kit_video: ^2.0.1
   media_kit_libs_windows_video: ^1.0.10
   # macOS desktop build: same media_kit (mpv) stack as Windows.
   media_kit_libs_macos_video: ^1.1.4
