@@ -1196,19 +1196,29 @@ class PlaybackService extends ChangeNotifier {
   /// one. Returns true once the picture moves after the arrival, false when
   /// the channel or player changed, a newer watch began or nothing settled
   /// in time. Android only.
-  Future<bool> watchSourceSwitch() async {
+  ///
+  /// [onPicture]: the new source's picture is on screen (the first frames
+  /// moving after the arrival), said before the watch ends: "landed" waits
+  /// for 2 s of steady picture, and the "Source changed" message came ~2 s
+  /// after the new picture (owner's video, Homatics 1095, 2026-11-30).
+  Future<bool> watchSourceSwitch({void Function()? onPicture}) async {
     _switchWatches++;
     try {
-      return await _watchSourceSwitch();
+      return await _watchSourceSwitch(onPicture);
     } finally {
       _switchWatches--;
     }
   }
 
-  Future<bool> _watchSourceSwitch() async {
+  Future<bool> _watchSourceSwitch(void Function()? onPicture) async {
     final c = controller;
     final ch = currentChannel;
-    if (c == null || ch == null || kIsWeb || !Platform.isAndroid) return false;
+    if (c == null ||
+        ch == null ||
+        kIsWeb ||
+        !(Platform.isAndroid || debugSourceSwitchAnywhere)) {
+      return false;
+    }
     final gen = ++_switchWatchGen;
     final start = clock();
     final id = SubtitleTracks.playerIdOf(c);
@@ -1223,11 +1233,25 @@ class PlaybackService extends ChangeNotifier {
 
     final first = await stats();
     final bufferedMs = (first?['bufferedMs'] as num?)?.toInt() ?? 0;
-    final arrival = start.add(Duration(milliseconds: bufferedMs));
-    final deadline = arrival.add(const Duration(seconds: 25));
+    var arrival = start.add(Duration(milliseconds: bufferedMs));
     debugPrint(
         'SourceSwitch: lands in ~${(bufferedMs / 1000).toStringAsFixed(1)} s');
+    // After the jump the player reads only the new source (the jump reset
+    // its load): any frame from here on is the new picture, so the count
+    // starts there (the first poll can already see it move).
     int? lastFrames;
+    if (await _skipToNewSource(c, gen, start, bufferedMs)) {
+      arrival = clock();
+      lastFrames = ((await stats())?['rendered'] as num?)?.toInt();
+    }
+    var told = false;
+    void tell() {
+      if (told) return;
+      told = true;
+      onPicture?.call();
+    }
+
+    final deadline = arrival.add(const Duration(seconds: 25));
     var stuckPolls = 0;
     var movingPolls = 0;
     var nudges = 0;
@@ -1262,10 +1286,18 @@ class PlaybackService extends ChangeNotifier {
       }
       if (moved) {
         stuckPolls = 0;
+        if (!now.isBefore(arrival)) {
+          if (!told) {
+            debugPrint('SourceSwitch: new picture after '
+                '${now.difference(start).inMilliseconds} ms');
+          }
+          tell();
+        }
         // Two seconds of moving picture after the arrival: landed.
         if (++movingPolls >= 4 && now.isAfter(arrival)) {
           debugPrint('SourceSwitch: landed after '
               '${now.difference(start).inMilliseconds} ms, $nudges nudge(s)');
+          tell();
           notifyListeners();
           return true;
         }
@@ -1287,6 +1319,74 @@ class PlaybackService extends ChangeNotifier {
     debugPrint(
         'SourceSwitch: no steady picture by the deadline, $nudges nudge(s)');
     return false;
+  }
+
+  /// Tests: [watchSourceSwitch] off Android too (the suite runs on Windows).
+  @visibleForTesting
+  static bool debugSourceSwitchAnywhere = false;
+
+  /// The player holds at least this much of the old source after a switch:
+  /// worth jumping over ([_skipToNewSource]).
+  static const _skipQueueMs = 4000;
+
+  /// More of the copy than this unread past the player's buffer = the viewer
+  /// is behind on purpose (a pause, a rewind): their place stays.
+  static const _skipUnreadMs = 6000;
+
+  /// After a server switched the live stream to another source (Tuliprox's
+  /// failover, any server splicing the next source into the same stream),
+  /// the player still holds [bufferedMs] of the old one: the provider's
+  /// start-up burst queued it there (owner's Homatics, 1091, Tuliprox:
+  /// 26 s queued, the new source on screen 26.7 s after the switch; "not
+  /// everyone use this same server. We have to find a way to dump that
+  /// queued time"). With Live pause & rewind's copy on, the newest bytes of
+  /// the copy are already the new source: jump there (the copy's live edge,
+  /// a keyframe ~1 s behind its newest byte; its time index counts a switch
+  /// as a jump) instead of playing the old one out. Only when that queue is
+  /// all the player is behind ([_skipUnreadMs]): a viewer who paused or
+  /// rewound keeps their place. Waits 1.5 s first so the new source's
+  /// keyframes are in the copy. True = jumped.
+  Future<bool> _skipToNewSource(VideoPlayerHdrController c, int gen,
+      DateTime start, int bufferedMs) async {
+    if (bufferedMs < _skipQueueMs) return false;
+    if (_timeshiftPlayer != c || timeshift.value == null) {
+      debugPrint('SourceSwitch: no Live pause & rewind copy, the old source '
+          'plays out');
+      return false;
+    }
+    // How far behind the picture was BEFORE the switch (the last poll, at
+    // most a second old): the new source's own start-up burst lands in the
+    // copy within a second of the switch, and a fresh state then reads as
+    // far behind on purpose (Homatics 1093: 49 s "behind" with 30 s queued,
+    // no pause).
+    final before = timeshift.value ?? await LiveTimeshift.state(c);
+    if (before == null || !before.on) return false;
+    final unreadMs = before.behind.inMilliseconds - bufferedMs;
+    if (unreadMs > _skipUnreadMs) {
+      debugPrint('SourceSwitch: ${before.behind.inSeconds} s behind live on '
+          'purpose (paused or rewound), the old source plays out');
+      return false;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    if (gen != _switchWatchGen || controller != c || _timeshiftPlayer != c) {
+      return false;
+    }
+    if (_viewerPausedAt != null && _viewerPausedAt!.isAfter(start)) {
+      return false;
+    }
+    final next = await LiveTimeshift.jump(c, const Duration(days: 1));
+    if (gen != _switchWatchGen || controller != c) return false;
+    if (next == null || !next.on) {
+      debugPrint('SourceSwitch: the copy could not jump, the old source '
+          'plays out');
+      return false;
+    }
+    if (_timeshiftPlayer == c) timeshift.value = next;
+    if (!c.value.isPlaying) await c.play();
+    debugPrint('SourceSwitch: skipped ~${(bufferedMs / 1000).round()} s of '
+        'the old source in the copy, now ${next.behind.inSeconds} s behind '
+        'live');
+    return true;
   }
 
   /// Play/Pause from the remote or the bar. Pausing a live channel with
