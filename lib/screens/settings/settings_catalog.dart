@@ -64,6 +64,7 @@ import 'add_playlist_screen.dart';
 import 'remote_buttons_screen.dart';
 import 'remote_tips_screen.dart';
 import 'send_log_screen.dart';
+import 'speed_test_screen.dart';
 import 'sports_country_settings_screen.dart';
 import 'support_screen.dart';
 import 'sync_screen.dart';
@@ -2188,6 +2189,16 @@ class SettingsCatalog {
                 title: tr('Send log'),
                 subtitle: tr('Send the app\'s log to the developer'),
                 page: (_) => const SendLogScreen()),
+            // Owner, 2026-11-30: how much internet the app is getting.
+            SettingsLink(
+                id: 'speed_test',
+                floating: true,
+                icon: Icons.speed,
+                title: tr('Speed test'),
+                subtitle: tr('How fast your internet and your provider are'),
+                help: tr(
+                    'Tests this device\'s internet, then your provider on one of your live channels. Whatever is playing stops during the test.'),
+                page: (_) => const SpeedTestScreen()),
             // App Store rules: donations only through Apple's in-app
             // purchase, never a link out.
             if (!appStoreBuild)

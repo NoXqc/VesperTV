@@ -4275,4 +4275,73 @@ const Map<String, String> kPl = {
       "Twój dostawca odrzucił ten kanał (HTTP {code}). Konto może być używane na innym urządzeniu, wygasło lub zostało zablokowane. Nadal próbujemy połączyć ponownie...",
   "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
       "Twój dostawca nie ma już tego kanału (HTTP {code}). Nadal próbujemy połączyć ponownie...",
+  // Speed test (2026-11-30).
+  "Speed test":
+      "Test prędkości",
+  "How fast your internet and your provider are":
+      "Jak szybki jest Twój internet i Twój dostawca",
+  "Tests this device's internet, then your provider on one of your live channels. Whatever is playing stops during the test.":
+      "Testuje internet tego urządzenia, a potem Twojego dostawcę na jednym z Twoich kanałów na żywo. To, co jest odtwarzane, zatrzyma się na czas testu.",
+  "See how fast this device's internet is, and how fast your provider sends one of your channels.":
+      "Sprawdź, jak szybki jest internet tego urządzenia i jak szybko Twój dostawca wysyła jeden z Twoich kanałów.",
+  "Whatever is playing stops during the test. The internet part uses Cloudflare's free speed test: about 10 seconds, up to 300 MB on a fast line.":
+      "To, co jest odtwarzane, zatrzyma się na czas testu. Część internetowa korzysta z darmowego testu prędkości Cloudflare: około 10 sekund, do 300 MB na szybkim łączu.",
+  "Start the test":
+      "Rozpocznij test",
+  "Test again":
+      "Testuj ponownie",
+  "Channel: {name}":
+      "Kanał: {name}",
+  "Choose the channel to test":
+      "Wybierz kanał do testu",
+  "Play a live channel once to test your provider too.":
+      "Odtwórz raz kanał na żywo, aby przetestować też swojego dostawcę.",
+  "Testing the internet...":
+      "Testowanie internetu...",
+  "Testing {name}...":
+      "Testowanie: {name}...",
+  "Internet":
+      "Internet",
+  "Ping {n} ms":
+      "Ping {n} ms",
+  "Enough for 4K":
+      "Wystarczy do 4K",
+  "Enough for HD, not 4K":
+      "Wystarczy do HD, nie do 4K",
+  "Enough for SD only":
+      "Wystarczy tylko do SD",
+  "Too slow for most channels":
+      "Za wolny dla większości kanałów",
+  "Your provider":
+      "Twój dostawca",
+  "Keeps up: this channel comes in faster than it plays.":
+      "Nadąża: ten kanał przychodzi szybciej, niż jest odtwarzany.",
+  "Just keeps up: a busy moment could make it buffer.":
+      "Ledwo nadąża: chwila większego obciążenia może spowodować buforowanie.",
+  "Too slow: this channel comes in slower than it plays, so it will buffer.":
+      "Za wolno: ten kanał przychodzi wolniej, niż jest odtwarzany, więc będzie się buforował.",
+  "Needs {need} Mbit/s, came in at {got} Mbit/s":
+      "Potrzebuje {need} Mbit/s, przyszedł z prędkością {got} Mbit/s",
+  "Came in at {n} Mbit/s. VesperTV can't tell what this channel needs (not MPEG-TS or HLS).":
+      "Przyszedł z prędkością {n} Mbit/s. VesperTV nie wie, czego potrzebuje ten kanał (to nie MPEG-TS ani HLS).",
+  "Started in {s} s":
+      "Start w {s} s",
+  "The provider refused the channel (HTTP {code}). If your subscription allows one connection, make sure nothing else is playing on it.":
+      "Dostawca odrzucił kanał (HTTP {code}). Jeśli Twoja subskrypcja pozwala na jedno połączenie, upewnij się, że nic innego na nim nie jest odtwarzane.",
+  "The provider answered but sent no picture.":
+      "Dostawca odpowiedział, ale nie wysłał obrazu.",
+  "The provider didn't answer.":
+      "Dostawca nie odpowiedział.",
+  "Skipped: a recording is using your provider connection.":
+      "Pominięto: nagrywanie korzysta z połączenia z Twoim dostawcą.",
+  "Couldn't reach the speed test server. Check the internet connection.":
+      "Nie można połączyć się z serwerem testu prędkości. Sprawdź połączenie z internetem.",
+  "All good: your internet and your provider keep up with this channel.":
+      "Wszystko w porządku: Twój internet i dostawca nadążają za tym kanałem.",
+  "Your internet is fast enough: the slow part is your provider (or the way to its server).":
+      "Twój internet jest wystarczająco szybki: wolny jest Twój dostawca (albo droga do jego serwera).",
+  "Your internet is too slow for this channel.":
+      "Twój internet jest za wolny dla tego kanału.",
+  "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
+      "Test prędkości Cloudflare wstrzymał to połączenie po zbyt wielu testach. Spróbuj ponownie za {n} min.",
 };
