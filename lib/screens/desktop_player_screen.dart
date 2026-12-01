@@ -952,6 +952,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     _comeback = AppleTvComeback.listen(_onBackOnScreen);
     _armWatchTimer();
     _progress = DesktopVodProgress(context.read<StorageService>());
+    _segments.addListener(_onSegmentsChanged);
     _history = context.read<PlaybackService>();
     if (widget.existingPlayer != null && widget.existingController != null) {
       _player = widget.existingPlayer!;
@@ -1344,6 +1345,20 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
   // then only while the player bar shows; a click switches, it never
   // switches by itself.
   final _watchFocus = FocusNode(debugLabel: 'desktop-watch-game');
+
+  /// The Skip intro / recap / credits pill, focused by Up from the player
+  /// bar on a remote (Android's `_skipFocus`). It had no focus node here:
+  /// the Siri Remote could never reach it (owner, Apple TV 1106: "I can't
+  /// reach skip intro or outro in any tv shows").
+  final _skipFocus = FocusNode(debugLabel: 'desktop-skip');
+
+  bool get _skipShowing => _segments.visibleWith(_controlsVisible) != null;
+
+  /// The pill went away under the focus: the picture takes it back.
+  void _onSegmentsChanged() {
+    if (_skipFocus.hasFocus && !_skipShowing) _rootFocus.requestFocus();
+  }
+
   DateTime? _watchShownUntil;
   Timer? _watchTimer;
 
@@ -1590,6 +1605,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     WatchGameOffer.current.removeListener(_onWatchOfferChanged);
     _watchTimer?.cancel();
     _watchFocus.dispose();
+    _segments.removeListener(_onSegmentsChanged);
+    _skipFocus.dispose();
     _zapHud?.cancel();
     _tvBarIdle?.cancel();
     _playPauseFocus.dispose();
@@ -3773,10 +3790,34 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                         up ? TraversalDirection.up : TraversalDirection.down)) {
                   if (!up) {
                     _openTvOptions();
+                  } else if (_skipShowing && _skipFocus.context != null) {
+                    // The Skip intro / credits pill above the bar (Android).
+                    _skipFocus.requestFocus();
+                  } else if (_watchOffer != null &&
+                      _watchFocus.context != null) {
+                    _watchFocus.requestFocus();
                   } else if (_inCatchup && _scheduleChipFocus.context != null) {
                     _scheduleChipFocus.requestFocus();
                   }
                 }
+                return KeyEventResult.handled;
+              }
+            }
+            // OK on the picture while the Skip intro / credits pill shows:
+            // skip, as on Android (the bar opens with OK otherwise).
+            if (event is KeyDownEvent &&
+                !_touch &&
+                _rootFocus.hasPrimaryFocus &&
+                !_panelOpen &&
+                !_scheduleOpen &&
+                [
+                  LogicalKeyboardKey.select,
+                  LogicalKeyboardKey.enter,
+                  LogicalKeyboardKey.numpadEnter
+                ].contains(event.logicalKey)) {
+              final segment = _segments.visibleWith(_controlsVisible);
+              if (segment != null) {
+                _skipSegment(segment);
                 return KeyEventResult.handled;
               }
             }
@@ -4005,8 +4046,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                     watcher: _segments,
                     controlsVisible: _controlsVisible,
                     hasNext: _nextEpisode != null,
-                    hint: SkipHint.none,
+                    hint: !_tvRemote
+                        ? SkipHint.none
+                        : _tvBarScope.hasFocus
+                            ? SkipHint.up
+                            : SkipHint.ok,
                     onSkip: _skipSegment,
+                    focusNode: _tvRemote ? _skipFocus : null,
+                    onDown: _showBarFocused,
+                    onUp: _watchOffer == null ? null : _watchFocus.requestFocus,
                   );
                 }),
                 if (!_inPip && !_pipStarting)
@@ -4024,6 +4072,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                     showUpHint: false,
                     onWatch: _watchGame,
                     focusNode: _watchFocus,
+                    // Down from the pill: back to the bar (it stayed put).
+                    onDown: _tvRemote ? _showBarFocused : null,
                   ),
                 // While PiP has the stream, mpv is stopped: its controls
                 // would do nothing ([_pipNotice] has Back and Watch here).

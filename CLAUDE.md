@@ -582,6 +582,17 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (apple session), 2026-12-01 - Apple TV build 1113 (`claude/apple-1113`, from main 96f90f8a):** (1) **Skip
+  intro / credits / Next episode unreachable with the Siri Remote** (owner on 1106: "I can't reach skip intro or outro in any
+  tv shows"): `DesktopPlayerScreen` gave `SkipSegmentButton` no focus node and never mapped OK to it. Now Android's flow:
+  OK on the picture while the pill shows = skip, Up from the player bar = the pill (else the Watch game pill), Down = the
+  bar, pill hint OK / Up (`_skipFocus`, `_skipShowing`, `_onSegmentsChanged`); the Watch game pill's Down returns to the
+  bar. No widget test (needs libmpv). (2) Plane Send log: the first 10 s line adds `AppleTvVideoPlane._output` (draw size
+  `osd-dimensions`, `video-target-params` gamma / primaries / max-luma / pixelformat = HDR or tone-mapped SDR to the TV,
+  `video-bitrate`), for the owner's 4K DV episode that looked "dotted" on 1106 (LOG-LTBHA4: plane on, 4K p010 PQ, 0
+  dropped; Rings of Power 40 GB looked crisp = likely the file). Also in 1113 through main: What's New dates, Media Hub rows
+  on Home, slideshow trailer (off on every Apple build: `appStoreBuild` includes `Platform.isIOS`), speed test, hold Right =
+  Sources. Next (owner): trailers on Apple = iTunes previews on Apple TV (films, 640x356) + YouTube embed on iPhone.
 - **Claude, 2026-12-01 - merged into main + pushed (owner: "commit all branches push them and create a test build"),
   for test build 1.0.75-dev.1112:** Apple's `claude/mpv-source-switch` (entry below) + `claude/ios-build-fix` (verbose
   iOS build log) + the branches below. **Held back (uncommitted in `VesperTV-claude-sharedfixes`):** the mpv LiveCopy
