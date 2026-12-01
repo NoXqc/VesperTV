@@ -315,7 +315,7 @@
     "id": "140dca14f3547071",
     "category": "Full screen",
     "title": "Pause & rewind live TV (replay)",
-    "answer": "Live channels keep their last 30 minutes on your box while you watch, using the same connection (no second connection on your provider). Pause stops the picture, not the stream: Play carries on from the paused frame, even after a long pause. The back / ahead buttons beside Play/Pause and the remote's Rewind / Fast-forward jump in it (a replay of the goal you just missed); a gold tag shows how far behind live you are (−1:23) and the gold LIVE button jumps back to now. Up from the buttons reaches the time bar: Left / Right move in it too, and further back than the box kept on a catch-up channel goes on through catch-up. Settings > Playback > Live TV > Pause & rewind live TV: Off, 10, 30 or 60 minutes. It uses storage while you watch (about 2 GB for 30 minutes of an HD channel), deleted when you change channel; with little free space it keeps about 30 seconds in memory. Channels in the HLS format (.m3u8) and Multiview screens don't have it; on Windows, Mac and Apple TV, not yet.",
+    "answer": "Live channels keep their last 30 minutes on your box while you watch, using the same connection (no second connection on your provider). Pause stops the picture, not the stream: Play carries on from the paused frame, even after a long pause. The back / ahead buttons beside Play/Pause and the remote's Rewind / Fast-forward jump in it (a replay of the goal you just missed); a gold tag shows how far behind live you are (−1:23) and the gold LIVE button jumps back to now. Up from the buttons reaches the time bar: Left / Right move in it too, and further back than the box kept on a catch-up channel goes on through catch-up. Settings > Playback > Live TV > Pause & rewind live TV: Off, 10, 30 or 60 minutes. It uses storage while you watch (about 2 GB for 30 minutes of an HD channel), deleted when you change channel; with little free space it keeps about 30 seconds in memory. Channels in the HLS format (.m3u8) and Multiview screens don't have it. Computers, iPhone and Apple TV have it in full screen too; there the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to 16 GB on a computer, 6 GB on Apple TV and 3 GB on an iPhone (less when the device is short of space), then the channel opens again at live for a moment.",
     "controls": "Android · live channel · ⏯ Pause, ⏪ / ⏩, the back / ahead buttons LIVE · ANDROID",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
@@ -1509,6 +1509,14 @@
     "title": "Give spare remote buttons a job",
     "answer": "Press a button, then pick what a short press and a hold do (Live guide, Favourites, Multiview, Record, next audio track, rewind / fast forward…). For buttons the box keeps for itself (TV, YouTube, Prime), Buttons your box keeps offers the free VesperTV remote buttons add-on; turn it on in Accessibility (on Android 13 and later, allow restricted settings first). Reset remote buttons clears them.",
     "controls": "Settings > Backup & devices > Remote > Remote buttons",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
+    "id": "296731d117dd94ae",
+    "category": "Settings",
+    "title": "How fast is my internet, and my provider?",
+    "answer": "Start the test: first this device's internet (Cloudflare's free speed test, about 10 seconds: download speed, ping, and whether that is enough for 4K, HD or SD), then your provider on one of your live channels for 10 seconds, over one connection like the player. It says whether the channel comes in faster than it plays (keeps up), only just, or too slowly (it will buffer), what the channel needs and what came in, and which side is the slow one. Channel: picks another channel you watched lately. Whatever is playing stops during the test, and the provider part is skipped while a recording is running.",
+    "controls": "Settings > Help > Speed test",
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {

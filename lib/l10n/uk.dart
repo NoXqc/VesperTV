@@ -3962,8 +3962,8 @@ const Map<String, String> kUk = {
   "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
       "На сервері Tuliprox ще нічого немає. Утримуйте OK на каналі в ефірі й виберіть «Записати на сервері».",
   // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
-  "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel or stop). Applies from the next channel.":
-      "Канали прямого ефіру зберігають останні хвилини на цьому пристрої, поки ви дивитеся на весь екран, через те саме з'єднання: Пауза зупиняє зображення, а не потік, і Відтворення продовжує з місця паузи. Кнопки назад / вперед рухаються в ньому, НАЖИВО повертає до зараз; з пультом Вгору від кнопок веде до шкали часу (Ліворуч / Праворуч, потім OK). Займає пам'ять пристрою під час перегляду (близько 2 ГБ на 30 хвилин HD-каналу, видаляється при зміні каналу або зупинці). Діє з наступного каналу.",
+  "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.":
+      "Канали прямого ефіру зберігають останні хвилини на цьому пристрої, поки ви дивитеся на весь екран, через те саме з'єднання: Пауза зупиняє зображення, а не потік, і Відтворення продовжує з місця паузи. Кнопки назад / вперед рухаються в ньому, НАЖИВО повертає до зараз; з пультом Вгору від кнопок веде до шкали часу (Ліворуч / Праворуч, потім OK). Займає пам'ять пристрою під час перегляду: копія росте, поки канал грає (близько 3 ГБ на годину HD-каналу), до {gb} ГБ на цьому пристрої, потім канал на мить відкривається знову в прямому ефірі. Видаляється при зміні каналу або зупинці. Діє з наступного каналу.",
 
   // Multiview presets (2026-11-28).
   "Presets": "Набори",
@@ -4256,4 +4256,79 @@ const Map<String, String> kUk = {
       "ШІ-застосунок хоче додати безкоштовні телегіди ({count}).",
   "An AI app wants to remove {count} free guides.":
       "ШІ-застосунок хоче видалити безкоштовні телегіди ({count}).",
+  "Your provider refused this channel: too many connections on this account. Still trying to reconnect...":
+      "Ваш провайдер відхилив цей канал: забагато підключень на цьому обліковому записі. Спроби перепідключення тривають...",
+  "Your provider refused this channel (HTTP {code}). The account may be in use on another device, expired or blocked. Still trying to reconnect...":
+      "Ваш провайдер відхилив цей канал (HTTP {code}). Обліковий запис може використовуватися на іншому пристрої, бути простроченим або заблокованим. Спроби перепідключення тривають...",
+  "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
+      "Ваш провайдер більше не має цього каналу (HTTP {code}). Спроби перепідключення тривають...",
+  // Speed test (2026-11-30).
+  "Speed test":
+      "Тест швидкості",
+  "How fast your internet and your provider are":
+      "Наскільки швидкі ваш інтернет і ваш провайдер",
+  "Tests this device's internet, then your provider on one of your live channels. Whatever is playing stops during the test.":
+      "Перевіряє інтернет цього пристрою, а потім вашого провайдера на одному з ваших каналів наживо. Те, що відтворюється, зупиниться на час тесту.",
+  "See how fast this device's internet is, and how fast your provider sends one of your channels.":
+      "Дізнайтеся, наскільки швидкий інтернет цього пристрою і як швидко ваш провайдер надсилає один із ваших каналів.",
+  "Whatever is playing stops during the test. The internet part uses Cloudflare's free speed test: about 10 seconds, up to 300 MB on a fast line.":
+      "Те, що відтворюється, зупиниться на час тесту. Для інтернету використовується безкоштовний тест швидкості Cloudflare: близько 10 секунд, до 300 МБ на швидкому з'єднанні.",
+  "Start the test":
+      "Почати тест",
+  "Test again":
+      "Перевірити ще раз",
+  "Channel: {name}":
+      "Канал: {name}",
+  "Choose the channel to test":
+      "Виберіть канал для тесту",
+  "Play a live channel once to test your provider too.":
+      "Увімкніть один раз канал наживо, щоб перевірити й провайдера.",
+  "Testing the internet...":
+      "Перевірка інтернету...",
+  "Testing {name}...":
+      "Перевірка: {name}...",
+  "Internet":
+      "Інтернет",
+  "Ping {n} ms":
+      "Пінг {n} мс",
+  "Enough for 4K":
+      "Достатньо для 4K",
+  "Enough for HD, not 4K":
+      "Достатньо для HD, але не для 4K",
+  "Enough for SD only":
+      "Достатньо лише для SD",
+  "Too slow for most channels":
+      "Надто повільно для більшості каналів",
+  "Your provider":
+      "Ваш провайдер",
+  "Keeps up: this channel comes in faster than it plays.":
+      "Встигає: цей канал надходить швидше, ніж відтворюється.",
+  "Just keeps up: a busy moment could make it buffer.":
+      "Ледве встигає: у завантажений момент може почати буферизуватися.",
+  "Too slow: this channel comes in slower than it plays, so it will buffer.":
+      "Надто повільно: цей канал надходить повільніше, ніж відтворюється, тож буферизуватиметься.",
+  "Needs {need} Mbit/s, came in at {got} Mbit/s":
+      "Потрібно {need} Мбіт/с, надходило {got} Мбіт/с",
+  "Came in at {n} Mbit/s. VesperTV can't tell what this channel needs (not MPEG-TS or HLS).":
+      "Надходило {n} Мбіт/с. VesperTV не може визначити, що потрібно цьому каналу (це не MPEG-TS і не HLS).",
+  "Started in {s} s":
+      "Почалося за {s} с",
+  "The provider refused the channel (HTTP {code}). If your subscription allows one connection, make sure nothing else is playing on it.":
+      "Провайдер відхилив канал (HTTP {code}). Якщо ваша підписка дозволяє одне з'єднання, переконайтеся, що через нього більше нічого не відтворюється.",
+  "The provider answered but sent no picture.":
+      "Провайдер відповів, але не надіслав зображення.",
+  "The provider didn't answer.":
+      "Провайдер не відповів.",
+  "Skipped: a recording is using your provider connection.":
+      "Пропущено: запис використовує з'єднання з вашим провайдером.",
+  "Couldn't reach the speed test server. Check the internet connection.":
+      "Не вдалося зв'язатися з сервером тесту швидкості. Перевірте з'єднання з інтернетом.",
+  "All good: your internet and your provider keep up with this channel.":
+      "Усе гаразд: ваш інтернет і провайдер встигають за цим каналом.",
+  "Your internet is fast enough: the slow part is your provider (or the way to its server).":
+      "Ваш інтернет достатньо швидкий: повільний ваш провайдер (або шлях до його сервера).",
+  "Your internet is too slow for this channel.":
+      "Ваш інтернет надто повільний для цього каналу.",
+  "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
+      "Тест швидкості Cloudflare призупинив це з'єднання після надто багатьох тестів. Спробуйте ще раз за {n} хв.",
 };

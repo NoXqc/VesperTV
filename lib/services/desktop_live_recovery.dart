@@ -14,6 +14,7 @@ import 'desktop_audio.dart';
 import 'desktop_stream_setup.dart';
 import 'live_backup_servers.dart';
 import 'mpv_freeze_guard.dart';
+import 'stream_open_check.dart';
 
 /// Windows live TV recovery, one per mpv [Player] ([of]), so it follows the
 /// stream when full screen hands it to the mini player and back.
@@ -306,9 +307,12 @@ class DesktopLiveRecovery {
             : 'another copy or its own address';
     debugPrint('DesktopLive: $reason$played$on, reconnect $_attempt in '
         '$wait s (next: $next)');
-    status.value = _attempt > _giveUpAfter
-        ? tr('The channel stopped. Still trying to reconnect...')
-        : tr('Reconnecting...');
+    // The provider refused the stream (StreamOpenCheck asked it after
+    // mpv's "Failed to open"): say so instead of a bare Reconnecting.
+    status.value = StreamOpenCheck.viewerMessageFor(player) ??
+        (_attempt > _giveUpAfter
+            ? tr('The channel stopped. Still trying to reconnect...')
+            : tr('Reconnecting...'));
     _retry = Timer(Duration(seconds: wait), () => _reopen(channel));
   }
 

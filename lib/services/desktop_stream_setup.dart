@@ -14,6 +14,7 @@ import 'apple_tv_render_size.dart';
 import 'apple_tv_video_plane.dart';
 import 'desktop_audio.dart';
 import 'recording_service.dart';
+import 'stream_open_check.dart';
 import 'live_stream_format.dart';
 import 'mpv_live_cushion.dart';
 import 'vod_buffering.dart';
@@ -325,7 +326,14 @@ void configureDesktopStreamPlayer(Player player, String tag) {
     autoLooks = 0;
     unawaited(captionsOff());
   });
-  player.stream.error.listen((e) => debugPrint('DesktopPlayer[$tag]: $e'));
+  player.stream.error.listen((e) {
+    debugPrint('DesktopPlayer[$tag]: $e');
+    // mpv names no HTTP status: ask the provider what it answered
+    // (LOG-NSNXPY, StreamOpenCheck).
+    if (e.startsWith('Failed to open')) {
+      unawaited(StreamOpenCheck.afterFailedOpen(player, tag));
+    }
+  });
   String? lastWarning;
   var lastWarningAt = DateTime(0);
   String? lastError;
@@ -488,8 +496,11 @@ Future<void> openDesktopStream(Player player, Channel channel,
     await native.setProperty(
         'cache-pause-wait', (ms / 1000).toStringAsFixed(1));
   }
+  final openUrl = live ? LiveStreamFormat.urlFor(url) : url;
+  StreamOpenCheck.noteOpened(
+      player, openUrl, channel.httpHeaders, kDesktopStreamUserAgent);
   await player.open(
-      Media(live ? LiveStreamFormat.urlFor(url) : url,
+      Media(openUrl,
           start: start,
           httpHeaders:
               channel.httpHeaders.isEmpty ? null : channel.httpHeaders),

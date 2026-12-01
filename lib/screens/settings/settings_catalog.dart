@@ -13,6 +13,7 @@ import '../../services/backup_service.dart';
 import '../../services/content_updates.dart';
 import '../../services/desktop_mini_player.dart';
 import '../../services/desktop_stream_setup.dart';
+import '../../services/desktop_timeshift.dart' show copyLimitGb;
 import '../../services/device_defaults.dart';
 import '../../services/launcher_channels.dart';
 import '../../services/playback_service.dart';
@@ -64,6 +65,7 @@ import 'add_playlist_screen.dart';
 import 'remote_buttons_screen.dart';
 import 'remote_tips_screen.dart';
 import 'send_log_screen.dart';
+import 'speed_test_screen.dart';
 import 'sports_country_settings_screen.dart';
 import 'support_screen.dart';
 import 'sync_screen.dart';
@@ -1135,7 +1137,8 @@ class SettingsCatalog {
                       ? tr(
                           'Live channels keep their last minutes on this device while you watch, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons and Rewind go back and forward in it (a replay), LIVE jumps to now. Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel); with little free space it keeps about 30 seconds in memory. Channels in the HLS format (.m3u8) don\'t have it. Applies from the next channel.')
                       : tr(
-                          'Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel or stop). Applies from the next channel.'),
+                          'Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.',
+                          {'gb': '${copyLimitGb()}'}),
                   options: [
                     for (final m in LiveTimeshift.choices)
                       SettingsOption('$m',
@@ -2188,6 +2191,16 @@ class SettingsCatalog {
                 title: tr('Send log'),
                 subtitle: tr('Send the app\'s log to the developer'),
                 page: (_) => const SendLogScreen()),
+            // Owner, 2026-11-30: how much internet the app is getting.
+            SettingsLink(
+                id: 'speed_test',
+                floating: true,
+                icon: Icons.speed,
+                title: tr('Speed test'),
+                subtitle: tr('How fast your internet and your provider are'),
+                help: tr(
+                    'Tests this device\'s internet, then your provider on one of your live channels. Whatever is playing stops during the test.'),
+                page: (_) => const SpeedTestScreen()),
             // App Store rules: donations only through Apple's in-app
             // purchase, never a link out.
             if (!appStoreBuild)

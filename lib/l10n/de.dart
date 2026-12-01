@@ -4033,8 +4033,8 @@ const Map<String, String> kDe = {
   "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
       "Noch nichts auf dem Tuliprox-Server. Halte OK auf einem Live-Sender und wähle Auf dem Server aufnehmen.",
   // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
-  "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch (about 2 GB for 30 minutes of an HD channel, deleted when you change channel or stop). Applies from the next channel.":
-      "Live-Sender behalten beim Zuschauen im Vollbild ihre letzten Minuten auf diesem Gerät, über dieselbe Verbindung: Pause hält das Bild an, nicht den Stream, und Wiedergabe macht dort weiter, wo du angehalten hast. Die Zurück- / Vor-Tasten bewegen sich darin, LIVE springt zu jetzt; mit einer Fernbedienung führt Hoch von den Tasten zur Zeitleiste (Links / Rechts, dann OK). Belegt beim Zuschauen Speicher (etwa 2 GB für 30 Minuten eines HD-Senders, beim Senderwechsel oder Stoppen gelöscht). Gilt ab dem nächsten Sender.",
+  "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.":
+      "Live-Sender behalten beim Zuschauen im Vollbild ihre letzten Minuten auf diesem Gerät, über dieselbe Verbindung: Pause hält das Bild an, nicht den Stream, und Wiedergabe macht dort weiter, wo du angehalten hast. Die Zurück- / Vor-Tasten bewegen sich darin, LIVE springt zu jetzt; mit einer Fernbedienung führt Hoch von den Tasten zur Zeitleiste (Links / Rechts, dann OK). Belegt beim Zuschauen Speicher: die Kopie wächst, solange der Sender läuft (etwa 3 GB pro Stunde bei einem HD-Sender), bis zu {gb} GB auf diesem Gerät, dann öffnet sich der Sender kurz neu bei live. Sie wird beim Senderwechsel oder Stoppen gelöscht. Gilt ab dem nächsten Sender.",
 
   // Multiview presets (2026-11-28).
   "Presets": "Voreinstellungen",
@@ -4329,4 +4329,79 @@ const Map<String, String> kDe = {
       "Eine KI-App möchte {count} kostenlose Guides hinzufügen.",
   "An AI app wants to remove {count} free guides.":
       "Eine KI-App möchte {count} kostenlose Guides entfernen.",
+  "Your provider refused this channel: too many connections on this account. Still trying to reconnect...":
+      "Ihr Anbieter hat diesen Sender abgelehnt: zu viele Verbindungen auf diesem Konto. Verbindung wird weiter versucht…",
+  "Your provider refused this channel (HTTP {code}). The account may be in use on another device, expired or blocked. Still trying to reconnect...":
+      "Ihr Anbieter hat diesen Sender abgelehnt (HTTP {code}). Das Konto wird vielleicht auf einem anderen Gerät genutzt, ist abgelaufen oder gesperrt. Verbindung wird weiter versucht…",
+  "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
+      "Ihr Anbieter hat diesen Sender nicht mehr (HTTP {code}). Verbindung wird weiter versucht…",
+  // Speed test (2026-11-30).
+  "Speed test":
+      "Geschwindigkeitstest",
+  "How fast your internet and your provider are":
+      "Wie schnell dein Internet und dein Anbieter sind",
+  "Tests this device's internet, then your provider on one of your live channels. Whatever is playing stops during the test.":
+      "Testet das Internet dieses Geräts, dann deinen Anbieter mit einem deiner Live-Sender. Was gerade läuft, stoppt während des Tests.",
+  "See how fast this device's internet is, and how fast your provider sends one of your channels.":
+      "Sieh nach, wie schnell das Internet dieses Geräts ist und wie schnell dein Anbieter einen deiner Sender schickt.",
+  "Whatever is playing stops during the test. The internet part uses Cloudflare's free speed test: about 10 seconds, up to 300 MB on a fast line.":
+      "Was gerade läuft, stoppt während des Tests. Der Internet-Teil nutzt den kostenlosen Geschwindigkeitstest von Cloudflare: etwa 10 Sekunden, bis zu 300 MB bei einer schnellen Leitung.",
+  "Start the test":
+      "Test starten",
+  "Test again":
+      "Erneut testen",
+  "Channel: {name}":
+      "Sender: {name}",
+  "Choose the channel to test":
+      "Sender zum Testen wählen",
+  "Play a live channel once to test your provider too.":
+      "Spiele einmal einen Live-Sender ab, um auch deinen Anbieter zu testen.",
+  "Testing the internet...":
+      "Internet wird getestet...",
+  "Testing {name}...":
+      "{name} wird getestet...",
+  "Internet":
+      "Internet",
+  "Ping {n} ms":
+      "Ping {n} ms",
+  "Enough for 4K":
+      "Reicht für 4K",
+  "Enough for HD, not 4K":
+      "Reicht für HD, nicht für 4K",
+  "Enough for SD only":
+      "Reicht nur für SD",
+  "Too slow for most channels":
+      "Zu langsam für die meisten Sender",
+  "Your provider":
+      "Dein Anbieter",
+  "Keeps up: this channel comes in faster than it plays.":
+      "Hält mit: Dieser Sender kommt schneller an, als er abspielt.",
+  "Just keeps up: a busy moment could make it buffer.":
+      "Hält knapp mit: Ein voller Moment könnte ihn puffern lassen.",
+  "Too slow: this channel comes in slower than it plays, so it will buffer.":
+      "Zu langsam: Dieser Sender kommt langsamer an, als er abspielt, er wird also puffern.",
+  "Needs {need} Mbit/s, came in at {got} Mbit/s":
+      "Braucht {need} Mbit/s, kam mit {got} Mbit/s an",
+  "Came in at {n} Mbit/s. VesperTV can't tell what this channel needs (not MPEG-TS or HLS).":
+      "Kam mit {n} Mbit/s an. VesperTV kann nicht erkennen, was dieser Sender braucht (weder MPEG-TS noch HLS).",
+  "Started in {s} s":
+      "Gestartet in {s} s",
+  "The provider refused the channel (HTTP {code}). If your subscription allows one connection, make sure nothing else is playing on it.":
+      "Der Anbieter hat den Sender abgelehnt (HTTP {code}). Wenn dein Abo eine Verbindung erlaubt, achte darauf, dass darüber nichts anderes läuft.",
+  "The provider answered but sent no picture.":
+      "Der Anbieter hat geantwortet, aber kein Bild geschickt.",
+  "The provider didn't answer.":
+      "Der Anbieter hat nicht geantwortet.",
+  "Skipped: a recording is using your provider connection.":
+      "Übersprungen: Eine Aufnahme nutzt die Verbindung deines Anbieters.",
+  "Couldn't reach the speed test server. Check the internet connection.":
+      "Der Server des Geschwindigkeitstests ist nicht erreichbar. Prüfe die Internetverbindung.",
+  "All good: your internet and your provider keep up with this channel.":
+      "Alles gut: Dein Internet und dein Anbieter halten mit diesem Sender mit.",
+  "Your internet is fast enough: the slow part is your provider (or the way to its server).":
+      "Dein Internet ist schnell genug: Langsam ist dein Anbieter (oder der Weg zu seinem Server).",
+  "Your internet is too slow for this channel.":
+      "Dein Internet ist zu langsam für diesen Sender.",
+  "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
+      "Der Geschwindigkeitstest von Cloudflare pausiert diese Verbindung nach zu vielen Tests. Versuche es in {n} Min. erneut.",
 };

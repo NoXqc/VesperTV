@@ -765,6 +765,11 @@ int? budgetBytes(
   return math.min(most, room);
 }
 
+/// The copy file's limit on this device in whole GB, for Settings' text
+/// (free space can lower it: [budgetBytes]).
+int copyLimitGb([DesktopDeviceKind? kind]) =>
+    budgetBytes(free: -1, kind: kind ?? deviceKind, windows: false)! ~/ _gib;
+
 /// A copy file bigger than this is freed when full screen hands the
 /// stream to the guide's preview (by opening it again at live).
 int leaveLimitBytes(DesktopDeviceKind kind) =>

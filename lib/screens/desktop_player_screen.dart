@@ -70,6 +70,7 @@ import 'search_screen.dart';
 import '../widgets/gold_tag.dart';
 import '../services/desktop_stream_setup.dart';
 import '../services/desktop_live_recovery.dart';
+import '../services/desktop_source_switch.dart';
 import '../widgets/desktop_reconnecting_badge.dart';
 import '../widgets/skip_segment_button.dart';
 import '../widgets/watch_game_button.dart';
@@ -317,6 +318,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
   /// Playback > Live TV): mpv keeps the live stream behind the picture
   /// while it plays here (not in catch-up, Multiview or the preview).
   DesktopTimeshift get _timeshift => DesktopTimeshift.of(_player);
+
+  /// A newer Tuliprox source switch ends the watch of an older one.
+  int _switchWatchGen = 0;
   bool _timeshiftOn = false;
 
   /// The remote bar's live timeline ([DesktopLiveTimeline]).
@@ -543,6 +547,51 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     return false;
   }
 
+  /// A live channel played here: Recall's list, and the History group /
+  /// the speed test's channels ([PlaybackService.recordWatched]) like
+  /// Android, whose `PlaybackService.play` records every live play, zaps in
+  /// full screen too (they only reached the in-memory list here). Trailers
+  /// and catch-up stay out, as there.
+  void _recordLive(Channel channel) {
+    _DesktopLiveHistory.record(channel);
+    if (!channel.transientPlayback) unawaited(_history.recordWatched(channel));
+  }
+
+  /// A Tuliprox source switch: the server splices the new source into the
+  /// open stream while mpv still holds its burst of the old one. Drops
+  /// that queue (or opens the stream again when the new source has its own
+  /// PIDs) and says "Source changed" with the new picture, like Android's
+  /// `watchSourceSwitch` ([DesktopSourceSwitch]). No [name]: a refused
+  /// switch the server undid (no message).
+  void _watchServerSwitch(String? name) {
+    if (!_isLive || _inCatchup) return;
+    final gen = ++_switchWatchGen;
+    final channel = _currentChannel;
+    bool current() =>
+        mounted && gen == _switchWatchGen && _currentChannel.id == channel.id;
+    final shift = _timeshift.state.value;
+    // Paused, or back in Live pause & rewind's copy: that place is kept.
+    final behind = !_player.state.playing || (shift != null && !shift.atLive);
+    unawaited(DesktopSourceSwitch.watch(
+      MpvSwitchPlayer(_player),
+      current: current,
+      behindOnPurpose: behind,
+      reopen: () async {
+        if (!current()) return;
+        await openDesktopStream(_player, channel);
+        if (current()) DesktopLiveRecovery.of(_player).watch(channel);
+      },
+      onPicture: name == null
+          ? null
+          : () {
+              if (current()) {
+                TopNotice.show(
+                    tr('Source changed to {stream}.', {'stream': name}));
+              }
+            },
+    ));
+  }
+
   /// Remote Right on a live channel: the channel watched before it.
   void _lastChannel() {
     final previous =
@@ -762,6 +811,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
           final note = await playPickedLiveSource(
               playing, sources[picked], _playLiveSource,
               playChannel: (c) => _switchTo(c),
+              onServerSwitch: _watchServerSwitch,
               reconnect: _reconnectAfterServerSwitch);
           if (note != null && mounted) TopNotice.show(note);
           return;
@@ -965,7 +1015,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     if (widget.existingPlayer != null && _isLive && !_inCatchup) {
       unawaited(_armTimeshift(_currentChannel, 'from the preview'));
     }
-    if (_isLive) _DesktopLiveHistory.record(_currentChannel);
+    if (_isLive && widget.catchupAt == null && !_inCatchup) {
+      _recordLive(_currentChannel);
+    }
     // Trakt/Simkl: titles registered by their page, provider movies by
     // their TMDB id (a no-op otherwise).
     if (!_currentChannel.transientPlayback) {
@@ -1635,7 +1687,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     unawaited(WatchTracker.instance.startedChannel(channel));
     _siloPlaying();
     _applySeriesSubtitles();
-    if (_isLive) _DesktopLiveHistory.record(channel);
+    if (_isLive && !_inCatchup) _recordLive(channel);
     // See initState's identical call for why — keeps it current across a
     // channel switch too, not just the one this screen opened with.
     if (_isLive) {

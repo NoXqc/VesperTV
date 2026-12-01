@@ -278,6 +278,12 @@ void main() {
       expect(indexBytesFor(5), 16 * 1024 * 1024);
     });
 
+    test("Settings' text names the device's copy limit", () {
+      expect(copyLimitGb(DesktopDeviceKind.computer), 16);
+      expect(copyLimitGb(DesktopDeviceKind.appleTv), 6);
+      expect(copyLimitGb(DesktopDeviceKind.phone), 3);
+    });
+
     test('copy file limits', () {
       const gib = 1024 * 1024 * 1024;
       expect(
