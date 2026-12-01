@@ -17,6 +17,7 @@ import 'perf_diagnostics.dart';
 import '../utils/constants.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 import 'storage_service.dart';
+import 'sync_merge.dart' show keepSyncListWhenMissing, syncViewerIds;
 import 'tuliprox.dart' show Tuliprox;
 
 /// A playlist's server login: Xtream's, or an M3U link's `username` /
@@ -202,8 +203,16 @@ class CloudSyncService extends ChangeNotifier {
         '${(await getApplicationSupportDirectory()).path}/cloud_sync.json');
     return _engine = SyncEngine(_store!, _StorageSyncData(_storage),
         newestFirst: isHistoryKey,
-        keepWhenMissing: (key) => keepHistoryWhenMissing(
-            key, {for (final p in _storage.getViewerProfiles()) p.id}));
+        keepWhenMissing: (key) {
+          final viewers = {
+            AppConstants.mainViewerId,
+            for (final p in _storage.getViewerProfiles()) p.id,
+          };
+          return keepHistoryWhenMissing(key, viewers) ||
+              keepSyncListWhenMissing(key, viewers);
+        },
+        keepWhenServerMissing: (key, server) =>
+            keepSyncListWhenMissing(key, syncViewerIds(server)));
   }
 
   /// Reads the saved state; call once at startup.

@@ -210,6 +210,19 @@ waiting 30 days for a slot?" Settings > Backup & devices > Sync > **Devices on t
 - Tests: tools/pair_relay/test_sync.py (list, remove + gone, labels, reset), test/sync_devices_test.dart
   (sealed names against a local relay, removed device, refused device makes room, names).
 
+## Lists a device left out are kept (Claude, 2026-12-01, GitHub #29)
+
+A key missing from a device's upload used to be a removal everywhere. A build whose export drops lists (the non-Android
+builds before 1.0.74 lost every string list after a restart, 5231a10) then emptied every other device's hidden groups at
+their next sync (paulsmid: Mac + Android TV, every hidden group back after an update). Now hidden / shown groups, hidden
+channels, starred groups and favourites (`keepSyncListWhenMissing`, sync_merge.dart) missing on the server while this
+device and the base still hold them read as unchanged there (`SyncEngine.keepWhenServerMissing`, `_withKeptKeys`): this
+device keeps its list and its upload puts it back. The same rule covers this device's own export (`keepWhenMissing`). The
+app never removes these keys (none = an empty list, a deleted playlist keeps its keys); the one real removal is a deleted
+profile's keys (`deleteViewerData`): a key of a profile missing from the synced profile list (`syncViewerIds`) still goes.
+Log: `Sync: kept N list(s) another device left out: ...`; `syncKeyLabel` shortens playlist ids so keys stop showing as
+`<token>`. test/sync_keep_lists_test.dart.
+
 ### CODEX PICKUP (sync device limit — completed 2026-11-04)
 Done by Claude (committed on `claude/cloud-sync`): relay (`tools/pair_relay/relay.py`), client
 (`cloud_sync.dart`, `cloud_sync_service.dart`, `cloud_transfer.dart`), the link-code test updated.
