@@ -582,6 +582,14 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (apple session), 2026-12-01 - Linux: Flatpak on X11 first + GPU video through media_kit_video 2.0.1
+  (`claude/linux-video`, worktree `VesperTV-claude-linuxvideo`, from main b2522d62, uncommitted):** GitHub #30 (CachyOS KDE
+  Wayland, RX 9070 XT, LOG-3XHDZA): black window on Wayland (GTK had no OpenGL setup for it), blue picture on the GPU path,
+  4K stutter on Software video. Flatpak `--socket=x11` + `--env=GDK_BACKEND=x11,wayland`; `media_kit_video: ^2.0.1` (upstream
+  "fix(linux): flutter 3.38.x h/w render": mpv in its own OpenGL ES context, EGLImage to Flutter; Windows / Mac / iPhone /
+  Android code identical to 1.3.1, its unused controls + screen_brightness / volume_controller gone, registrants follow).
+  Software video stays the Linux default until the GPU path is confirmed on real hardware. No Linux machine here: not run.
+  dev-notes/linux.md "GitHub #30" + bugs-and-fixes row.
 - **Claude, 2026-12-01 - learned Play / Pause + HD slideshow trailers, merged into main + pushed (owner: "Great commit"
   after box APK 1118):** `claude/apple-trailers` (Apple's 1113 / 1116 / 1117 commits, entries below) came in under
   `claude/slide-trailer-hd`. (1) **A learned Play / Pause goes to what the remote is on first** (`claude/learned-playpause`):

@@ -41,7 +41,7 @@ that bundles libmpv: not done.
   link fails, no colour conversion. Fix in this branch: **Settings > Playback > Software video is on
   by default on Linux** (`getDesktopSoftwareVideo` -> `Platform.isLinux`), mpv's SW render API
   (CPU drawing, at most 1920x1080) with `hwdec=auto-copy` so VA-API still decodes 4K HEVC. Proper
-  fix (GPU drawing) = patch/upgrade media_kit_video's Linux output; not done.
+  fix (GPU drawing) = media_kit_video 2.0.1 (2026-12-01, see "GitHub #30" below).
 - **Reconnect every 30-40 s.** The branch predated main's 5b360ce / 3e7b392 (30 s network timeout,
   no reopen on mpv's "Cannot seek in this stream" while playback moves): merged main.
 - `Cannot load libcuda.so.1` lines are mpv probing NVDEC on an AMD box: harmless.
@@ -75,8 +75,8 @@ Discord (AMD, Steam Machine): the tarball needs `sudo apt install libmpv2`, Ubun
 - Settings live in `~/.var/app/app.vespertv.VesperTV/`: a tarball user starts fresh (Backup &
   restore or Transfer moves the setup).
 - VA-API: AMD's driver comes with the runtime's Mesa (GL extension); Intel needs the
-  `org.freedesktop.Platform.VAAPI.Intel` extension. `--socket=fallback-x11` means no X11 on a
-  Wayland desktop, so mpv's copy-back VA-API needs its DRM display (`-Ddrm` + libdisplay-info).
+  `org.freedesktop.Platform.VAAPI.Intel` extension. Since #30 the Flatpak runs on X11 first
+  (XWayland); without an X server mpv's copy-back VA-API uses its DRM display (`-Ddrm` + libdisplay-info).
   Software video stays on by default (the GPU drawing path's GLES problem above is media_kit_video's,
   not the packaging's); decoding still asks for `hwdec=auto-copy`. Data pool's Decoder row says
   which one ran (`hwdec-current`).
@@ -93,3 +93,25 @@ Install: `flatpak install --user VesperTV-*.flatpak` (needs the Flathub remote f
 `flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo`),
 run from the menu or `flatpak run app.vespertv.VesperTV`. Flathub itself (needs a source build of the
 Flutter app and a domain check on vespertv.app) is a later step.
+
+## GitHub #30 (CachyOS, KDE Plasma Wayland, RX 9070 XT, Flatpak 1.0.74, LOG-3XHDZA, 2026-12-01)
+
+- **Black window on Wayland.** GTK couldn't make an OpenGL context for the window (`Failed to create OpenGL
+  context: No available configurations for the given pixel format`, Flutter's `fl_view_renderer.cc`
+  `setup_opengl`); `GDK_BACKEND=x11` couldn't open a display (`--socket=fallback-x11` gives no X socket on
+  Wayland). With `--socket=x11 --env=GDK_BACKEND=x11` the UI drew fine. Now the Flatpak has `--socket=x11` +
+  `--socket=wayland` + `--env=GDK_BACKEND=x11,wayland` (GTK 3 tries X11 first, Wayland when there is no X
+  server). Back to Wayland: `flatpak override --user --env=GDK_BACKEND=wayland app.vespertv.VesperTV`. The
+  tarball is unchanged (the user's own environment).
+- **Blue video with Software video off** = the LOG-CUBM2E cause above. This Flutter's Linux embedder draws
+  through its own EGL OpenGL ES contexts (`fl_opengl_manager.cc`, client version 2) on X11 and Wayland, with
+  or without Impeller; media_kit_video 1.3.1 created mpv's render context on GTK's desktop-GL context and
+  rendered in Flutter's. **media_kit_video 2.0.1** ("fix(linux): flutter 3.38.x h/w render") gives mpv an
+  isolated OpenGL ES context on Flutter's EGL display (Flutter's own config) and hands frames over by
+  EGLImage. Only `linux/texture_gl.cc`, `video_output.cc`, `video_output.h` changed between the two; the
+  Windows / macOS / iOS / Android code is identical; the Dart changes are its built-in controls (unused here) +
+  the screen_brightness / volume_controller dependencies gone. Software video stays the Linux default until
+  someone confirms the GPU path on real hardware (turn it off in Settings > Advanced > Device fixes to try).
+- **4K choppy with Software video on**: the CPU path (copy per frame, max 1920x1080): expected; the GPU path is
+  the answer.
+- **Opens full screen**: by design on computers; Windowed (tabs column / More) is remembered.
