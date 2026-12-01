@@ -940,8 +940,13 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// player watches for it (and unsticks it), then says it changed. No
   /// [name]: a refused switch the server undid (the same jump, no message).
   void _watchServerSwitch(String? name) {
-    unawaited(_playback.watchSourceSwitch().then((landed) {
-      if (!landed || !mounted || name == null) return;
+    // Said as soon as the new picture is on screen (the watch goes on
+    // guarding it), not after the 2 s of steady picture "landed" waits for.
+    final ch = _playback.currentChannel?.id;
+    unawaited(_playback.watchSourceSwitch(onPicture: () {
+      if (!mounted || name == null || _playback.currentChannel?.id != ch) {
+        return;
+      }
       TopNotice.show(tr('Source changed to {stream}.', {'stream': name}));
     }));
   }

@@ -53,6 +53,12 @@ the section sits in **Backup & devices** (owner: a remote is a device), not Play
   `Actions`' `ActivateIntent` inside it (the tile's InkWell), like OK on it, without showing the row.
   A tile the channel doesn't have (Start over without catch-up, Audio track with one track) does
   nothing. Tile ids are saved: never rename them. Test: holding Right presses Audio sync.
+- **Hold Right = Sources out of the box** (owner, 2026-11-30: "Hold right should open the source menu directly -
+  right drawer-"): `PlayerArrow.defaultHoldAction` (Right `opt:live_sources`, others `none`); only a choice other than
+  the arrow's default is saved, so "Nothing" on Right is now stored as `rightHold: none` (an older version reads it as
+  Nothing too). Settings shows the arrow's default first with "Default". With the hold armed, a short Right (last
+  channel) runs at the release, not the key down. A channel with no other source opens the drawer with "No other
+  source for this channel." Tests: remote_buttons_test (default), player_arrow_remap_test (held Right = Stream sources).
 - **The rest of the press stays in the player** (owner, +983, 2026-11-24: hold Left = Back to the guide put the
   guide hours back in catch-up, drawn only at the release): a hold runs while the arrow is still down, so its repeats
   went to the guide (one programme back each). `HeldKeySwallow.restOfPress` (`services/held_key_swallow.dart`, an

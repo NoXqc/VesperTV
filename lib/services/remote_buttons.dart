@@ -138,18 +138,25 @@ class RemoteBinding {
 /// screen (owner, 2026-11-11: some want the side drawer on Right).
 enum PlayerArrow {
   left('Left', 'panel'),
-  right('Right', 'last'),
+  // Hold Right = the Sources drawer (owner, 2026-11-30: "Hold right should
+  // open the source menu directly - right drawer-").
+  right('Right', 'last', 'opt:live_sources'),
   up('Up', 'channel_up'),
   down('Down', 'channel_down');
 
-  const PlayerArrow(this.label, this.defaultAction);
+  const PlayerArrow(this.label, this.defaultAction,
+      [this.defaultHoldAction = defaultHold]);
 
   /// English UI string.
   final String label;
   final String defaultAction;
 
-  /// Holding the arrow ~0.5 s: nothing by default (owner, 2026-11-21: Left
-  /// = guide, hold Left = side drawer). Stored as `<name>Hold`.
+  /// What holding this arrow does until the viewer picks something else.
+  final String defaultHoldAction;
+
+  /// Holding the arrow ~0.5 s: `none` = nothing, the arrow acts at once
+  /// (owner, 2026-11-21: Left = guide, hold Left = side drawer). Stored as
+  /// `<name>Hold`; only a choice other than [defaultHoldAction] is saved.
   static const defaultHold = 'none';
   String get holdKey => '${name}Hold';
 
@@ -401,13 +408,13 @@ class RemoteButtons {
   /// as before; set, its normal action waits for the release).
   String arrowHold(PlayerArrow arrow) {
     _load();
-    return _holds[arrow] ?? PlayerArrow.defaultHold;
+    return _holds[arrow] ?? arrow.defaultHoldAction;
   }
 
   Future<void> setArrowHold(PlayerArrow arrow, String action) async {
     _load();
     final next = Map<PlayerArrow, String>.of(_holds);
-    if (action == PlayerArrow.defaultHold) {
+    if (action == arrow.defaultHoldAction) {
       next.remove(arrow);
     } else {
       next[arrow] = action;

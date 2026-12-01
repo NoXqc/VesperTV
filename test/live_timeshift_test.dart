@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +47,8 @@ void main() {
   late DateTime clockNow;
   late Map<String, Object?> nativeState;
   late bool nativeOn;
+  late int queuedMs;
+  var rendered = 0;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -55,6 +59,7 @@ void main() {
     players = [];
     clockNow = now;
     nativeOn = true;
+    queuedMs = 0;
     nativeState = {
       'on': true,
       'behindMs': 1500,
@@ -87,6 +92,8 @@ void main() {
           };
         case 'timeshiftState':
           return nativeState;
+        case 'getStats':
+          return {'bufferedMs': queuedMs, 'rendered': rendered += 25};
         case 'timeshiftJump':
           final delta = (call.arguments as Map)['deltaMs'] as int;
           final behind = (nativeState['behindMs'] as int) - delta;
@@ -247,6 +254,97 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await playback.timeshiftToLive();
     expect(calls('timeshiftJump').single, contains('deltaMs: 86400000'));
+  });
+
+  group('a server switched the source (owner, Homatics 1091: 26.7 s)', () {
+    setUp(() => PlaybackService.debugSourceSwitchAnywhere = true);
+    tearDown(() => PlaybackService.debugSourceSwitchAnywhere = false);
+
+    Future<bool>? watched;
+
+    Future<void> switchWith(WidgetTester tester,
+        {required int queued,
+        required int behind,
+        void Function()? onPicture}) async {
+      // The watch times its steps: the service's clock follows the test's
+      // simulated time here.
+      final t0 = tester.binding.clock.now();
+      playback.clock =
+          () => clockNow.add(tester.binding.clock.now().difference(t0));
+      await playback.play(plain);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      queuedMs = queued;
+      nativeState = {...nativeState, 'behindMs': behind};
+      // The once-a-second poll reads it before the switch.
+      await tester.pump(const Duration(milliseconds: 1100));
+      log.clear();
+      watched = playback.watchSourceSwitch(onPicture: onPicture);
+      unawaited(watched);
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    // Owner's video (Homatics 1095): the new picture was on screen ~2 s
+    // before "Source changed to ..." replaced "Changing source to ...".
+    tsTest('"Source changed" comes with the first new frames, before landed',
+        (tester) async {
+      var told = 0;
+      var landed = false;
+      await switchWith(tester,
+          queued: 26000, behind: 27000, onPicture: () => told++);
+      unawaited(watched!.then((v) => landed = v));
+      expect(calls('timeshiftJump').single, contains('deltaMs: 86400000'));
+      // The jump comes 1.5 s after the switch; the first poll after it sees
+      // the new frames moving.
+      expect(told, 1, reason: 'said with the first new frames');
+      expect(landed, isFalse, reason: 'the watch still guards the picture');
+      await tester.pump(const Duration(seconds: 3));
+      expect(landed, isTrue);
+      expect(told, 1, reason: 'said once');
+    });
+
+    tsTest('no skip: said when the queue has played out, once', (tester) async {
+      var told = 0;
+      await switchWith(tester,
+          queued: 2000, behind: 3000, onPicture: () => told++);
+      expect(calls('timeshiftJump'), isEmpty);
+      await tester.pump(const Duration(seconds: 4));
+      expect(told, 1);
+    });
+
+    tsTest('26 s of the old source queued: jumps to the new one in the copy',
+        (tester) async {
+      await switchWith(tester, queued: 26000, behind: 27000);
+      expect(calls('timeshiftJump').single, contains('deltaMs: 86400000'));
+    });
+
+    tsTest(
+        'the burst of the new source landing in the copy after the switch is '
+        'not "behind on purpose"', (tester) async {
+      await switchWith(tester, queued: 30000, behind: 31000);
+      // The new source's burst arrives: a fresh state now reads 49 s.
+      nativeState = {...nativeState, 'behindMs': 49000};
+      await tester.pump(const Duration(seconds: 2));
+      expect(calls('timeshiftJump').single, contains('deltaMs: 86400000'));
+    });
+
+    tsTest('behind on purpose (paused / rewound): keeps the place',
+        (tester) async {
+      await switchWith(tester, queued: 26000, behind: 120000);
+      expect(calls('timeshiftJump'), isEmpty);
+    });
+
+    tsTest('a short queue: nothing to skip', (tester) async {
+      await switchWith(tester, queued: 2000, behind: 3000);
+      expect(calls('timeshiftJump'), isEmpty);
+    });
+
+    tsTest('no copy (Pause & rewind off): the old source plays out',
+        (tester) async {
+      LiveTimeshift.minutes = 0;
+      await switchWith(tester, queued: 26000, behind: 27000);
+      expect(calls('timeshiftJump'), isEmpty);
+    });
   });
 
   test('state from the native map, labels', () {

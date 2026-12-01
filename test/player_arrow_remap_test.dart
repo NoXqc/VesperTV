@@ -187,6 +187,32 @@ void main() {
     });
   });
 
+  // Owner, 2026-11-30: "Hold right should open the source menu directly".
+  testWidgets(
+      'out of the box a held Right goes to Sources, not to Right\'s press',
+      (tester) async {
+    await open(tester, arrows: {PlayerArrow.right: 'panel'}, check: (_) async {
+      expect(RemoteButtons.instance.arrowHold(PlayerArrow.right),
+          'opt:live_sources');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.text('Stream sources'), findsOneWidget,
+          reason: 'the hold opened the Sources drawer');
+      expect(find.byType(PlayerSidePanel), findsNothing,
+          reason: 'not Right\'s own press as well');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Stream sources'), findsNothing);
+      // A quick Right with this default hold: 'Right can open the side
+      // drawer' above.
+    });
+  });
+
   // Owner, 2026-11-23: an arrow (or a held one) can press an options-row
   // tile (Sources, Audio track, Subtitles...) without opening the row.
   testWidgets('holding Right presses an options-row tile', (tester) async {

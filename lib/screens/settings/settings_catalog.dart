@@ -2093,11 +2093,11 @@ class SettingsCatalog {
             help: tr(
                 'Held about half a second. With one set, the normal press waits until you let go.'),
             options: [
-              SettingsOption(PlayerArrow.defaultHold,
-                  playerArrowLabel(PlayerArrow.defaultHold),
+              SettingsOption(arrow.defaultHoldAction,
+                  playerArrowLabel(arrow.defaultHoldAction),
                   subtitle: tr('Default')),
               for (final (id, _) in PlayerArrow.actions)
-                if (id != PlayerArrow.defaultHold)
+                if (id != arrow.defaultHoldAction)
                   SettingsOption(id, playerArrowLabel(id)),
             ],
             selected: buttons.arrowHold(arrow),

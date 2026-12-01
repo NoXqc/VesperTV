@@ -156,7 +156,8 @@ void main() {
     await buttons.setArrowHold(PlayerArrow.left, 'panel');
     expect(buttons.arrowAction(PlayerArrow.left), 'back');
     expect(buttons.arrowHold(PlayerArrow.left), 'panel');
-    expect(buttons.arrowHold(PlayerArrow.right), 'none');
+    // Owner, 2026-11-30: hold Right = the Sources drawer out of the box.
+    expect(buttons.arrowHold(PlayerArrow.right), 'opt:live_sources');
     final json = storage.getPlayerArrows();
     expect(RemoteButtons.decodeArrowHolds(json), {PlayerArrow.left: 'panel'});
     // An older version reads the same JSON: it keeps the press, skips the hold.
@@ -168,6 +169,23 @@ void main() {
     await buttons.setArrowHold(PlayerArrow.up, 'bar');
     await buttons.reset();
     expect(buttons.arrowHold(PlayerArrow.up), 'none');
+  });
+
+  test('hold Right opens Sources until the viewer picks something else',
+      () async {
+    expect(buttons.arrowHold(PlayerArrow.right), 'opt:live_sources');
+    expect(buttons.isCustomised, isFalse);
+    // Nothing is a choice now: saved, and it sticks.
+    await buttons.setArrowHold(PlayerArrow.right, 'none');
+    expect(buttons.arrowHold(PlayerArrow.right), 'none');
+    expect(RemoteButtons.decodeArrowHolds(storage.getPlayerArrows()),
+        {PlayerArrow.right: 'none'});
+    // Back to the default: nothing saved.
+    await buttons.setArrowHold(PlayerArrow.right, 'opt:live_sources');
+    expect(storage.getPlayerArrows(), isNull);
+    await buttons.setArrowHold(PlayerArrow.right, 'bar');
+    await buttons.reset();
+    expect(buttons.arrowHold(PlayerArrow.right), 'opt:live_sources');
   });
 
   test('stored JSON with unknown actions is dropped', () {
