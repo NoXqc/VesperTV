@@ -582,6 +582,29 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (apple session), 2026-12-01 - Apple batch (`claude/mpv-source-switch`, worktree
+  `VesperTV-claude-mpvswitch`, from main 5c422e03, uncommitted):** (1) **Tuliprox source switch on mpv** (owner: "add
+  all these to TVos and iOS"; Android's half on `claude/shared-fixes-1092`): `services/desktop_source_switch.dart`
+  (`DesktopSourceSwitch.watch`, `MpvSwitchPlayer`) from `DesktopPlayerScreen._watchServerSwitch` via
+  `playPickedLiveSource(onServerSwitch:)`. Measured with the Windows libmpv against a splicing fake server (15 s burst,
+  next source spliced in with a new PAT/PMT, scratch tool, not in the repo): same PIDs = 14.6 s with nothing done, 2.3 s
+  with `drop-buffers` 1.5 s after the switch (also with Live pause & rewind armed); new PIDs = mpv lists the new tracks
+  but stays on the old PID, picture frozen for good (drop or picking the tracks by hand didn't help) -> the stream
+  opens again (2.8 s). "Source changed to X." 0.75-1.5 s after the new picture (250 ms polls). Paused / back in the
+  copy = kept. Uses main's DesktopTimeshift, not the uncommitted LiveCopy (owner's plan). Hold Right = Sources comes
+  from the shared `PlayerArrow.right` default (Android's commit); `_pressOptionTile('live_sources')` already opens
+  Sources here. test/desktop_source_switch_test.dart (8). (2) **History includes channels zapped in full screen**
+  (`_recordLive` -> `PlaybackService.recordWatched`, like Android's `play()`; trailers / catch-up out): they only reached
+  the in-memory Recall list; also feeds the speed test's channel list. (3) **Apple TV plane gave up on slow 4K files**
+  (LOG-Q857UL, 1103): `AppleTvVideoPlane._confirm` counted 4 s from `time-pos`, which a 4K MKV had 6.6 s before its
+  first frame, and marked the player failed: the episode played on the texture (8-bit, SDR, stretched). Now
+  `planeVerdict`: 4 s from the first decoded picture (`video-params/w`), 12 s of playback moving (core-idle no, not
+  paused-for-cache) with nothing decoded, 60 s nothing at all (not failed). test/apple_tv_video_plane_test.dart (+4).
+  (4) **Pause & rewind text on mpv**: the copy grows while the channel plays (~3 GB/h HD) up to the device's limit
+  (`copyLimitGb`: computer 16, Apple TV 6, iPhone 3), then reopens at live; was "about 2 GB for 30 minutes" (owner kept
+  the default ON). 8 languages; remote.html Android row no longer says "not yet" for computers / Apple TV; guide.json.
+  Analyze 16, 3112 tests. Not tested on an Apple TV / iPhone. Also in the coming Apple TV build:
+  `claude/desktop-open-reason` (own worktree, rebased on 5c422e03) and the speed test (Android's `claude/speed-test`).
 - **Claude, 2026-11-30 - the Apple TV branch is in main (`claude/appletv-catchup` merged, owner: "Yes" to "one branch
   for both"):** 51 commits (mpv live pause + timeline, native video plane, Apple TV remote / Menu / comeback, render
   size steps, backup-server failover + freeze watchdog on mpv, Top Shelf / display match / no-blur pieces). Two review

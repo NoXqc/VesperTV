@@ -166,4 +166,31 @@ void main() {
       expect(sw.elapsedMilliseconds, lessThan(1500));
     });
   });
+
+  group('the plane waits for a decoded picture (LOG-Q857UL)', () {
+    const s = Duration(seconds: 1);
+    test(
+        'time-pos alone never gives up: a 4K MKV buffering 6.6 s keeps the plane',
+        () {
+      // 19:20:22 switched, 27 tracks, 31 gave up (old rule), 33.8 first frame.
+      expect(planeVerdict(since: s * 11), PlaneVerdict.wait);
+      expect(planeVerdict(since: s * 11, movingFor: s * 6), PlaneVerdict.wait);
+      expect(planeVerdict(since: s * 12, decodedFor: s * 0), PlaneVerdict.wait);
+    });
+    test('a decoded picture the plane never shows: texture after 4 s', () {
+      expect(planeVerdict(since: s * 20, decodedFor: s * 4), PlaneVerdict.wait);
+      expect(planeVerdict(since: s * 20, decodedFor: s * 5),
+          PlaneVerdict.noFrameShown);
+    });
+    test('playback moving 12 s with nothing decoded: texture for the player',
+        () {
+      expect(planeVerdict(since: s * 30, movingFor: s * 12), PlaneVerdict.wait);
+      expect(planeVerdict(since: s * 30, movingFor: s * 13),
+          PlaneVerdict.nothingDecoded);
+    });
+    test('nothing at all for 60 s: back to the texture, may try again', () {
+      expect(planeVerdict(since: s * 60), PlaneVerdict.wait);
+      expect(planeVerdict(since: s * 61), PlaneVerdict.gaveUpOpening);
+    });
+  });
 }

@@ -144,7 +144,17 @@ class AppleTvVideoPlane {
   /// to it, cleared a few seconds after its first frames).
   static const startingKey = 'vesper_atv_plane_starting';
 
+  /// A decoded picture this long without the plane showing it = the plane
+  /// doesn't work for this player ([planeVerdict]).
   static const startTimeout = Duration(seconds: 4);
+
+  /// Playback moving (not idle, not waiting for its cache) this long with
+  /// no picture decoded at all = the plane doesn't work for this player.
+  static const movingTimeout = Duration(seconds: 12);
+
+  /// Nothing decoded or moving after this: back to the texture for now (a
+  /// stream that never opened), the player may try the plane again.
+  static const openTimeout = Duration(seconds: 60);
 
   /// The player whose picture is on the plane: its page leaves the video
   /// area clear. Null = Flutter draws every picture (the texture).
@@ -302,12 +312,18 @@ class AppleTvVideoPlane {
   }
 
   /// Waits for mpv's first frame on the plane: then [showing]. A stream
-  /// still opening has none yet; [startTimeout] counts from when it plays.
-  /// No frame by then = back to the texture for this player.
+  /// still opening has none yet: [startTimeout] counts from the first
+  /// decoded picture (`video-params`), not from `time-pos`. A 4K MKV
+  /// (LOG-Q857UL, Apple TV 1103) had `time-pos` 6.6 s before its first
+  /// decoded frame: the plane gave up while it was still buffering and the
+  /// whole episode played on the texture (10-bit to 8-bit, SDR, stretched).
+  /// No frame [startTimeout] after one was decoded, or [movingTimeout] of
+  /// playback moving without any = back to the texture for this player.
   static Future<void> _confirm(Player player, NativePlayer native, String why,
       int step, String info) async {
     final began = DateTime.now();
-    DateTime? playingSince;
+    DateTime? decodedSince;
+    DateTime? movingSince;
     while (identical(_attached, player) && !native.disposed) {
       if (await _get(native, 'vo-configured') == 'yes' &&
           await _get(native, 'current-vo') == 'gpu-next') {
@@ -325,16 +341,35 @@ class AppleTvVideoPlane {
         return;
       }
       final now = DateTime.now();
-      if ((await _get(native, 'time-pos')).isNotEmpty) playingSince ??= now;
-      final gaveUp = playingSince != null
-          ? now.difference(playingSince) > startTimeout
-          : now.difference(began) > const Duration(seconds: 60);
-      if (gaveUp) {
+      final width = int.tryParse(await _get(native, 'video-params/w')) ?? 0;
+      if (width > 0) decodedSince ??= now;
+      final moving = (await _get(native, 'time-pos')).isNotEmpty &&
+          await _get(native, 'core-idle') == 'no' &&
+          await _get(native, 'paused-for-cache') != 'yes';
+      if (moving) {
+        movingSince ??= now;
+      } else {
+        movingSince = null;
+      }
+      final verdict = planeVerdict(
+          since: now.difference(began),
+          decodedFor:
+              decodedSince == null ? null : now.difference(decodedSince),
+          movingFor: movingSince == null ? null : now.difference(movingSince));
+      if (verdict != PlaneVerdict.wait) {
         AppLog.stepDone(step);
-        if (playingSince != null) _failed[player] = true;
-        debugPrint('VideoPlane: no picture on the plane '
-            '(${playingSince == null ? 'nothing played for 60 s' : 'playing ${startTimeout.inSeconds} s'}; '
-            '${await _describe(native)}): back to the texture');
+        final failed = verdict != PlaneVerdict.gaveUpOpening;
+        if (failed) _failed[player] = true;
+        final reason = switch (verdict) {
+          PlaneVerdict.noFrameShown =>
+            'a picture decoded ${startTimeout.inSeconds} s ago, none shown',
+          PlaneVerdict.nothingDecoded =>
+            'playing ${movingTimeout.inSeconds} s, no picture decoded',
+          _ => 'nothing played for ${openTimeout.inSeconds} s',
+        };
+        debugPrint('VideoPlane: no picture on the plane ($reason; '
+            '${await _describe(native)}): back to the texture'
+            '${failed ? ' for this player' : ''}');
         await detach(player, why: 'no picture on the plane');
         await _flagStarting(false);
         return;
@@ -661,4 +696,42 @@ class AppleTvVideoPlane {
     _checked = false;
     _queue = Future.value();
   }
+}
+
+/// What [AppleTvVideoPlane]'s start check decides each 100 ms.
+enum PlaneVerdict {
+  /// Keep waiting for the plane's first frame.
+  wait,
+
+  /// A picture was decoded [AppleTvVideoPlane.startTimeout] ago and the
+  /// plane never showed it: texture for this player.
+  noFrameShown,
+
+  /// Playback moved [AppleTvVideoPlane.movingTimeout] without one decoded
+  /// picture: texture for this player.
+  nothingDecoded,
+
+  /// Nothing decoded or moving for [AppleTvVideoPlane.openTimeout]: texture
+  /// for now (the stream never opened), the plane may be tried again.
+  gaveUpOpening,
+}
+
+/// [since] = since mpv switched to the plane; [decodedFor] = since the
+/// first decoded picture (`video-params`), null = none yet; [movingFor] =
+/// since playback last started moving, null = idle or waiting for its
+/// cache. A `time-pos` alone never starts a countdown (LOG-Q857UL).
+@visibleForTesting
+PlaneVerdict planeVerdict(
+    {required Duration since, Duration? decodedFor, Duration? movingFor}) {
+  if (decodedFor != null) {
+    return decodedFor > AppleTvVideoPlane.startTimeout
+        ? PlaneVerdict.noFrameShown
+        : PlaneVerdict.wait;
+  }
+  if (movingFor != null && movingFor > AppleTvVideoPlane.movingTimeout) {
+    return PlaneVerdict.nothingDecoded;
+  }
+  return since > AppleTvVideoPlane.openTimeout
+      ? PlaneVerdict.gaveUpOpening
+      : PlaneVerdict.wait;
 }

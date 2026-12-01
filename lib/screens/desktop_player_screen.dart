@@ -70,6 +70,7 @@ import 'search_screen.dart';
 import '../widgets/gold_tag.dart';
 import '../services/desktop_stream_setup.dart';
 import '../services/desktop_live_recovery.dart';
+import '../services/desktop_source_switch.dart';
 import '../widgets/desktop_reconnecting_badge.dart';
 import '../widgets/skip_segment_button.dart';
 import '../widgets/watch_game_button.dart';
@@ -317,6 +318,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
   /// Playback > Live TV): mpv keeps the live stream behind the picture
   /// while it plays here (not in catch-up, Multiview or the preview).
   DesktopTimeshift get _timeshift => DesktopTimeshift.of(_player);
+
+  /// A newer Tuliprox source switch ends the watch of an older one.
+  int _switchWatchGen = 0;
   bool _timeshiftOn = false;
 
   /// The remote bar's live timeline ([DesktopLiveTimeline]).
@@ -543,6 +547,41 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     return false;
   }
 
+  /// A Tuliprox source switch: the server splices the new source into the
+  /// open stream while mpv still holds its burst of the old one. Drops
+  /// that queue (or opens the stream again when the new source has its own
+  /// PIDs) and says "Source changed" with the new picture, like Android's
+  /// `watchSourceSwitch` ([DesktopSourceSwitch]). No [name]: a refused
+  /// switch the server undid (no message).
+  void _watchServerSwitch(String? name) {
+    if (!_isLive || _inCatchup) return;
+    final gen = ++_switchWatchGen;
+    final channel = _currentChannel;
+    bool current() =>
+        mounted && gen == _switchWatchGen && _currentChannel.id == channel.id;
+    final shift = _timeshift.state.value;
+    // Paused, or back in Live pause & rewind's copy: that place is kept.
+    final behind = !_player.state.playing || (shift != null && !shift.atLive);
+    unawaited(DesktopSourceSwitch.watch(
+      MpvSwitchPlayer(_player),
+      current: current,
+      behindOnPurpose: behind,
+      reopen: () async {
+        if (!current()) return;
+        await openDesktopStream(_player, channel);
+        if (current()) DesktopLiveRecovery.of(_player).watch(channel);
+      },
+      onPicture: name == null
+          ? null
+          : () {
+              if (current()) {
+                TopNotice.show(
+                    tr('Source changed to {stream}.', {'stream': name}));
+              }
+            },
+    ));
+  }
+
   /// Remote Right on a live channel: the channel watched before it.
   void _lastChannel() {
     final previous =
@@ -762,6 +801,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
           final note = await playPickedLiveSource(
               playing, sources[picked], _playLiveSource,
               playChannel: (c) => _switchTo(c),
+              onServerSwitch: _watchServerSwitch,
               reconnect: _reconnectAfterServerSwitch);
           if (note != null && mounted) TopNotice.show(note);
           return;
