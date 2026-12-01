@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/archive_models.dart';
+import 'package:nox_iptv/screens/remote_button_actions.dart';
 import 'package:nox_iptv/widgets/card_trailer.dart';
 import 'package:nox_iptv/widgets/hub_spotlight.dart';
 import 'package:nox_iptv/widgets/top_notice_overlay.dart';
@@ -142,6 +143,46 @@ void main() {
     await tester.pump();
     expect(video.calls, contains('dispose'));
     await tester.pumpWidget(const SizedBox());
+  });
+
+  // Owner, 2026-12-01 (Homatics, 1110): "nothing played from either media hub
+  // or home slideshow". His Play / Pause is a learned remote button
+  // (Settings > Remote buttons), which takes the key before the focus tree:
+  // a learned Play / Pause now reaches what the remote is on first.
+  testWidgets('a learned Play / Pause button reaches the slideshow',
+      (tester) async {
+    await pump(tester);
+    final took = RemoteButtonActions.sendMediaKey(
+        LogicalKeyboardKey.mediaPlayPause, PhysicalKeyboardKey.mediaPlayPause);
+    await tester.pump();
+    await tester.pump();
+    expect(took, isTrue);
+    expect(asked, ['show1']);
+    expect(find.byType(CardTrailer), findsOneWidget);
+    // Again = stop, as the remote's own key.
+    RemoteButtonActions.sendMediaKey(
+        LogicalKeyboardKey.mediaPlayPause, PhysicalKeyboardKey.mediaPlayPause);
+    await tester.pump();
+    expect(find.byType(CardTrailer), findsNothing);
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a learned Play / Pause somewhere else is left to the old path',
+      (tester) async {
+    await pump(tester);
+    final rows = FocusNode(debugLabel: 'rows');
+    addTearDown(rows.dispose);
+    await tester.pumpWidget(MaterialApp(
+        home: Focus(focusNode: rows, autofocus: true, child: const Text('x'))));
+    await tester.pump();
+    expect(
+        RemoteButtonActions.sendMediaKey(LogicalKeyboardKey.mediaPlayPause,
+            PhysicalKeyboardKey.mediaPlayPause),
+        isFalse);
+    expect(asked, isEmpty);
   });
 
   testWidgets('another slide or the remote leaving stops it', (tester) async {

@@ -67,6 +67,8 @@ the section sits in **Backup & devices** (owner: a remote is a device), not Play
   still zaps on). 5 s safety. Test: player_arrow_remap_test "keeps the rest of its press" (hold + long press).
 - Android player only; Windows' `DesktopPlayerScreen` arrows are unchanged.
 
+- **A learned Play / Pause** (2026-12-01): with no player open it is first handed to what the remote is on (`RemoteButtonActions.sendMediaKey`, the focused node and its parents' `onKeyEvent`), so the What's New slideshow (trailer), Home (mini player / slideshow button) and Sports Trak (preview / watch) act as with the remote's own key; only when nothing takes it does it go to Home's hook / `togglePlayPause` as before. Rewind / Fast forward already worked that way.
+
 ## Not verified
 Which Homatics buttons (YouTube / Netflix / Prime / rocket = vendor keycodes, Settings, Input) reach the
 app: learn mode on the box answers it (see `dev-notes/devices.md`). Not box-tested at all yet.

@@ -44,6 +44,17 @@ class RemoteButtonActions {
   Future<void> run(String action) async {
     final nav = navigatorKey.currentState;
     if (nav == null) return;
+    // A learned Play / Pause with no player open first goes to what the
+    // remote is on, as the remote's own key does (owner, 2026-12-01: Play /
+    // Pause on the What's New slideshow never started its trailer: his
+    // Play / Pause is a learned button, which took the key before the
+    // slideshow saw it). Nothing there takes it = as before.
+    if (_player == null &&
+        action == 'play_pause' &&
+        sendMediaKey(LogicalKeyboardKey.mediaPlayPause,
+            PhysicalKeyboardKey.mediaPlayPause)) {
+      return;
+    }
     if (_player == null &&
         (action == 'play_pause' || action == 'stop') &&
         (RemoteButtons.instance.home?.call(action) ?? false)) {
@@ -77,7 +88,7 @@ class RemoteButtonActions {
         if (player != null) {
           player.skip(1);
         } else {
-          _sendMediaKey(LogicalKeyboardKey.mediaFastForward,
+          sendMediaKey(LogicalKeyboardKey.mediaFastForward,
               PhysicalKeyboardKey.mediaFastForward);
         }
       case 'rewind':
@@ -85,7 +96,7 @@ class RemoteButtonActions {
         if (player != null) {
           player.skip(-1);
         } else {
-          _sendMediaKey(
+          sendMediaKey(
               LogicalKeyboardKey.mediaRewind, PhysicalKeyboardKey.mediaRewind);
         }
       case 'info':
@@ -120,7 +131,10 @@ class RemoteButtonActions {
   /// channel lists, schedule pages): the key goes up the focus tree from
   /// the focused widget, like a real key press. The button itself was taken
   /// before the focus tree, so nothing else sees it.
-  static void _sendMediaKey(
+  /// Hands [logical] to the focused widget and up its parents, as the
+  /// remote's own key would reach them; true when one of them took it.
+  @visibleForTesting
+  static bool sendMediaKey(
       LogicalKeyboardKey logical, PhysicalKeyboardKey physical) {
     final event = KeyDownEvent(
         physicalKey: physical,
@@ -133,9 +147,10 @@ class RemoteButtonActions {
       final result = node.onKeyEvent?.call(node, event);
       if (result == KeyEventResult.handled ||
           result == KeyEventResult.skipRemainingHandlers) {
-        return;
+        return true;
       }
     }
+    return false;
   }
 
   Future<bool> _openSection(NavigatorState nav, String section) async {
