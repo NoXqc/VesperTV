@@ -379,6 +379,29 @@ class AppleTvVideoPlane {
     AppLog.stepDone(step);
   }
 
+  /// Send log, once 10 s in: what reaches the TV. The size mpv draws at
+  /// (`osd-dimensions`: a swapchain smaller than the screen is stretched
+  /// by the system), what it sends (`video-target-params`: pq / bt.2020 =
+  /// HDR to the TV, bt.1886 = tone-mapped to SDR, which a TV in Dolby
+  /// Vision mode shows flat) and the stream's bit rate. Owner on 1106
+  /// (LOG-LTBHA4): a 4K HDR episode on the plane, 0 dropped, "doesn't look
+  /// like it's playing 4k".
+  static Future<String> _output(NativePlayer native) async {
+    Future<String> g(String k) => _get(native, k);
+    final w = await g('osd-dimensions/w');
+    final h = await g('osd-dimensions/h');
+    final trc = await g('video-target-params/gamma');
+    final prim = await g('video-target-params/primaries');
+    final peak = await g('video-target-params/max-luma');
+    final fmt = await g('video-target-params/pixelformat');
+    final bits = double.tryParse(await g('video-bitrate'));
+    final mbit = bits == null ? '?' : (bits / 1e6).toStringAsFixed(1);
+    return 'drawn ${w.isEmpty ? '?' : w}x${h.isEmpty ? '?' : h}, to the TV '
+        '${trc.isEmpty ? '?' : trc} / ${prim.isEmpty ? '?' : prim}'
+        '${peak.isEmpty ? '' : ' peak $peak nits'}'
+        '${fmt.isEmpty ? '' : ' $fmt'}, video $mbit Mbit/s';
+  }
+
   /// Send log: what mpv draws with.
   static Future<String> _describe(NativePlayer native) async {
     final parts = <String>[];
@@ -480,7 +503,8 @@ class AppleTvVideoPlane {
       }
       debugPrint('VideoPlane: 10 s: late ${delta(late, lastLate)}, dropped '
           '${delta(drops, lastDrops)}'
-          '${count == 0 ? '' : ', GPU per frame ${ms(avg)} ms (peak ${ms(peak)}, $count passes)$top'}');
+          '${count == 0 ? '' : ', GPU per frame ${ms(avg)} ms (peak ${ms(peak)}, $count passes)$top'}'
+          '${first ? ' · ${await _output(native)}' : ''}');
       // A channel change on the plane: its shape, for the picture mode.
       final last = _lastFit;
       if (last != null) {

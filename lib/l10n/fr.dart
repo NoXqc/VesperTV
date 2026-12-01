@@ -4387,6 +4387,8 @@ const Map<String, String> kFr = {
       "Un diaporama de nouveaux films et séries",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
       "Le diaporama Nouveautés du Media Hub en haut de l'Accueil : les films tout juste sortis en numérique (location, achat ou streaming) et les séries avec une nouvelle saison, les plus regardés d'abord. Lire ou Plus d'infos sur chacun ; ils jouent avec vos extensions de flux du Media Hub.",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.":
+      "Le diaporama Nouveautés du Media Hub en haut de l'Accueil : les films tout juste sortis en numérique (location, achat ou streaming) et les séries avec une nouvelle saison, les plus regardés d'abord. Lire ou Plus d'infos sur chacun ; ils jouent depuis votre propre serveur multimédia.",
   // Select… > Hide + the History group switch.
   "History group":
       "Groupe Historique",

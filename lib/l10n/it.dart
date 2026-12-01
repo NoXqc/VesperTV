@@ -4376,6 +4376,8 @@ const Map<String, String> kIt = {
       "Una presentazione di nuovi film e serie",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
       "La presentazione Novità del Media Hub in cima alla Home: film appena usciti in digitale (noleggio, acquisto o streaming) e serie con una nuova stagione, i più visti prima. Riproduci o Altre info su ognuno; si riproducono con i tuoi add-on di stream del Media Hub.",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.":
+      "La presentazione Novità del Media Hub in cima alla Home: film appena usciti in digitale (noleggio, acquisto o streaming) e serie con una nuova stagione, i più visti prima. Riproduci o Altre info su ognuno; si riproducono dal tuo server multimediale.",
   // Select… > Hide + the History group switch.
   "History group":
       "Gruppo Cronologia",

@@ -1,12 +1,16 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
+import '../services/app_preferences.dart';
 import '../services/hub_digital_releases.dart';
+import '../utils/desktop_platform.dart' show isIosTarget;
 import '../utils/image_urls.dart';
 import '../utils/refined_finish.dart';
 import 'card_trailer.dart';
@@ -42,6 +46,8 @@ class HubSpotlight extends StatefulWidget {
     this.compact = false,
     this.cut = false,
     this.findTrailer,
+    this.trailerFor,
+    this.touch,
   });
 
   /// The titles, most watched first; the first [maxSlides] are shown.
@@ -66,6 +72,21 @@ class HubSpotlight extends StatefulWidget {
   /// The trailer file for a slide ([CardTrailer.findIn]), null = none. Unset
   /// = Play/Pause is the page's (Home presses the focused button).
   final Future<Uri?> Function(ArchiveMeta meta)? findTrailer;
+
+  /// Whether a slide can have a trailer ([findTrailer]); null = every slide.
+  /// Apple TV's previews are films only: a show's Play / Pause stays the
+  /// page's (its Play button).
+  final bool Function(ArchiveMeta meta)? trailerFor;
+
+  /// A Trailer button on the slide (phones / tablets by touch: no remote
+  /// Play / Pause there; owner, 2026-12-01). Null = [touchScreen].
+  final bool? touch;
+
+  /// iPhone / iPad, or an Android device that isn't a TV.
+  static bool touchScreen(BuildContext context) =>
+      isIosTarget ||
+      (defaultTargetPlatform == TargetPlatform.android &&
+          !(context.read<AppPreferences?>()?.isTelevision ?? false));
 
   static const maxSlides = 10;
   static const advanceEvery = Duration(seconds: 8);
@@ -111,6 +132,8 @@ class _HubSpotlightState extends State<HubSpotlight> {
   bool _ticking = true;
   final _ownPlay = FocusNode(debugLabel: 'spotlight-play');
   final _more = FocusNode(debugLabel: 'spotlight-more');
+  final _trailerButton =
+      FocusNode(debugLabel: 'spotlight-trailer', skipTraversal: true);
 
   /// The slide whose trailer was asked for (looking it up, or playing).
   String? _trailerFor;
@@ -173,6 +196,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
     _more.removeListener(_focusMoved);
     _ownPlay.dispose();
     _more.dispose();
+    _trailerButton.dispose();
     super.dispose();
   }
 
@@ -201,6 +225,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
     final slides = _slides;
     if (find == null || slides.isEmpty) return;
     final meta = slides[_index.clamp(0, slides.length - 1)];
+    if (!_canHave(meta)) return;
     if (_trailerFor == meta.id) {
       debugPrint('Spotlight: Play/Pause stops the trailer of ${meta.name}');
       _stopTrailer();
@@ -215,7 +240,8 @@ class _HubSpotlightState extends State<HubSpotlight> {
     Uri? uri;
     try {
       uri = await find(meta);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Spotlight: trailer lookup for ${meta.name} failed: $e');
       uri = null;
     }
     if (!mounted || _trailerFor != meta.id) return;
@@ -238,10 +264,20 @@ class _HubSpotlightState extends State<HubSpotlight> {
     _arm();
   }
 
+  bool _canHave(ArchiveMeta meta) =>
+      widget.findTrailer != null && (widget.trailerFor?.call(meta) ?? true);
+
+  ArchiveMeta? get _current {
+    final slides = _slides;
+    return slides.isEmpty ? null : slides[_index.clamp(0, slides.length - 1)];
+  }
+
   KeyEventResult _key(KeyEvent event, {required bool play}) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
-    if (widget.findTrailer != null &&
+    final current = _current;
+    if (current != null &&
+        _canHave(current) &&
         (key == LogicalKeyboardKey.mediaPlayPause ||
             key == LogicalKeyboardKey.mediaPlay ||
             key == LogicalKeyboardKey.mediaPause)) {
@@ -295,8 +331,9 @@ class _HubSpotlightState extends State<HubSpotlight> {
                 meta: meta,
                 scale: scale,
                 compact: widget.compact || widget.height < 280,
-                buttons: Row(
-                  mainAxisSize: MainAxisSize.min,
+                buttons: Wrap(
+                  spacing: 14 * scale,
+                  runSpacing: 10 * scale,
                   children: [
                     _SpotButton(
                       focusNode: _play,
@@ -307,7 +344,6 @@ class _HubSpotlightState extends State<HubSpotlight> {
                       onKey: (e) => _key(e, play: true),
                       onTap: () => widget.onPlay(meta),
                     ),
-                    SizedBox(width: 14 * scale),
                     _SpotButton(
                       focusNode: _more,
                       icon: Icons.info_outline,
@@ -316,6 +352,21 @@ class _HubSpotlightState extends State<HubSpotlight> {
                       onKey: (e) => _key(e, play: false),
                       onTap: () => widget.onOpen(meta),
                     ),
+                    if ((widget.touch ?? HubSpotlight.touchScreen(context)) &&
+                        _canHave(meta))
+                      // Round, icon only: three labelled pills don't fit a
+                      // phone's text column.
+                      _SpotButton(
+                        focusNode: _trailerButton,
+                        icon: _trailerFor == meta.id
+                            ? Icons.stop_rounded
+                            : Icons.movie_outlined,
+                        label: tr('Trailer'),
+                        iconOnly: true,
+                        scale: scale,
+                        onKey: (_) => KeyEventResult.ignored,
+                        onTap: () => unawaited(_toggleTrailer()),
+                      ),
                   ],
                 ),
                 dots: slides.length > 1
@@ -586,6 +637,7 @@ class _SpotButton extends StatefulWidget {
     required this.onKey,
     required this.scale,
     this.primary = false,
+    this.iconOnly = false,
   });
 
   final FocusNode focusNode;
@@ -595,6 +647,9 @@ class _SpotButton extends StatefulWidget {
   final KeyEventResult Function(KeyEvent event) onKey;
   final double scale;
   final bool primary;
+
+  /// A round button, the label as its tooltip / spoken name.
+  final bool iconOnly;
 
   @override
   State<_SpotButton> createState() => _SpotButtonState();
@@ -623,7 +678,9 @@ class _SpotButtonState extends State<_SpotButton> {
           hoverColor: Colors.transparent,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
-            padding: EdgeInsets.symmetric(horizontal: 24 * s, vertical: 11 * s),
+            padding: widget.iconOnly
+                ? EdgeInsets.all(11 * s)
+                : EdgeInsets.symmetric(horizontal: 24 * s, vertical: 11 * s),
             decoration: BoxDecoration(
               color: lit
                   ? Colors.white
@@ -632,22 +689,31 @@ class _SpotButtonState extends State<_SpotButton> {
                       : Colors.white.withValues(alpha: 0.22),
               borderRadius: BorderRadius.circular(40),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(widget.icon,
-                    size: 26 * s,
-                    color: lit || widget.primary ? Colors.black : Colors.white),
-                SizedBox(width: 8 * s),
-                Text(widget.label,
-                    style: TextStyle(
-                        fontSize: 18 * s,
-                        fontWeight: FontWeight.w700,
-                        color: lit || widget.primary
-                            ? Colors.black
-                            : Colors.white)),
-              ],
-            ),
+            child: widget.iconOnly
+                ? Tooltip(
+                    message: widget.label,
+                    child: Icon(widget.icon,
+                        semanticLabel: widget.label,
+                        size: 26 * s,
+                        color: lit ? Colors.black : Colors.white))
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(widget.icon,
+                          size: 26 * s,
+                          color: lit || widget.primary
+                              ? Colors.black
+                              : Colors.white),
+                      SizedBox(width: 8 * s),
+                      Text(widget.label,
+                          style: TextStyle(
+                              fontSize: 18 * s,
+                              fontWeight: FontWeight.w700,
+                              color: lit || widget.primary
+                                  ? Colors.black
+                                  : Colors.white)),
+                    ],
+                  ),
           ),
         ),
       ),

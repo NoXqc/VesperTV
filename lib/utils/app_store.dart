@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 /// A build that follows the App Store's rules: every iPhone/iPad build, or
 /// an Android build made with `--dart-define=VESPER_APPSTORE=true` to
 /// preview one on a box.
@@ -25,4 +27,9 @@ import 'dart:io';
 /// own collections for their server (its libraries fill the tiles), with no
 /// community pack and no From phone (they are on their phone).
 bool get appStoreBuild =>
-    const bool.fromEnvironment('VESPER_APPSTORE') || Platform.isIOS;
+    debugAppStoreBuild ??
+    (const bool.fromEnvironment('VESPER_APPSTORE') || Platform.isIOS);
+
+/// Tests: act as an Apple (App Store) build, or not; null = the real build.
+@visibleForTesting
+bool? debugAppStoreBuild;

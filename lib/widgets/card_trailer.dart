@@ -7,10 +7,12 @@ import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import '../models/trailer.dart';
 import '../services/app_preferences.dart';
+import '../services/apple_trailers.dart';
 import '../services/archive_service.dart';
 import '../services/storage_service.dart';
 import '../services/trailer_service.dart';
 import '../services/youtube_streams.dart';
+import '../utils/desktop_platform.dart' show isAppleTv, isIosTarget;
 import 'detail_trailer.dart';
 
 /// Media Hub's focused card playing the title's trailer (Settings >
@@ -38,10 +40,11 @@ class CardTrailer extends StatefulWidget {
   static bool get canFind => YouTubeStreams.supported;
 
   static Future<Uri?> findIn(
-      BuildContext context, ArchiveMeta meta, ArchiveSource source) {
+      BuildContext context, ArchiveMeta meta, ArchiveSource source,
+      {bool large = false}) {
     final addons = context.read<ArchiveService>().enabledSources;
     final tmdbKey = context.read<StorageService?>()?.getTmdbApiKey() ?? '';
-    return find(meta, source, addons: addons, tmdbKey: tmdbKey);
+    return find(meta, source, addons: addons, tmdbKey: tmdbKey, large: large);
   }
 
   /// The trailer file for [meta], or null: the title page's lookup in its
@@ -49,9 +52,77 @@ class CardTrailer extends StatefulWidget {
   /// (a YouTube trailer's own file, or an add-on's direct link). YouTube's
   /// web player in a card is too heavy for a TV box.
   static Future<Uri?> find(ArchiveMeta meta, ArchiveSource source,
-      {required List<ArchiveSource> addons, required String tmdbKey}) async {
+      {required List<ArchiveSource> addons,
+      required String tmdbKey,
+      bool large = false}) async {
     if (debugFind case final fake?) return fake(meta);
-    final found = await TrailerService.instance.resolve(
+    final found =
+        await _resolve(meta, source, addons: addons, tmdbKey: tmdbKey);
+    if (found == null) return null;
+    final youtube = TrailerLinks.videoId(found.toString());
+    if (youtube == null) return found;
+    if (!YouTubeStreams.supported) return null;
+    final file = await fileFor(youtube, large: large);
+    if (file == null) tellIfYouTubeBlocked();
+    return file;
+  }
+
+  /// A YouTube trailer's own file: [large] = the HD playlist, for a player as
+  /// wide as the screen (the What's New slideshow; owner, 2026-12-01 on the
+  /// Homatics: "quality is bad" with the 360p file), else the small file that
+  /// starts at once (cards).
+  @visibleForTesting
+  static Future<Uri?> fileFor(String youtubeId, {bool large = false}) async {
+    if (debugStream case final fake?) {
+      final stream = await fake(youtubeId);
+      return large ? stream?.large : stream?.small;
+    }
+    if (large) return (await YouTubeStreams.instance.resolve(youtubeId))?.large;
+    return YouTubeStreams.instance.resolveSmall(youtubeId);
+  }
+
+  /// Tests: YouTube's answer for a trailer id.
+  @visibleForTesting
+  static Future<YouTubeTrailerStream?> Function(String id)? debugStream;
+
+  /// The What's New slideshow's trailers ([HubSpotlight.findTrailer]),
+  /// everywhere now (owner, 2026-12-01): Android and computers as [findIn];
+  /// Apple TV = Apple's own preview of a film ([AppleTrailers]: tvOS has no
+  /// web view for YouTube); iPhone / iPad = the trailer's YouTube link, which
+  /// [TrailerVideo] plays in YouTube's embedded player (YouTube's own files
+  /// are off on every Apple build, the embedded player is allowed).
+  static bool get canFindForSlides => canFind || isAppleTv || isIosTarget;
+
+  /// Whether a slide of [meta] can have one here: Apple TV's previews are
+  /// films only, so a show's Play / Pause keeps pressing its Play button.
+  static bool slideCanHave(ArchiveMeta meta) =>
+      !isAppleTv || meta.type != ArchiveType.series;
+
+  static Future<Uri?> findForSlide(
+      BuildContext context, ArchiveMeta meta, ArchiveSource source) async {
+    if (debugFind case final fake?) return fake(meta);
+    if (canFind) return findIn(context, meta, source, large: true);
+    final addons = context.read<ArchiveService>().enabledSources;
+    final tmdbKey = context.read<StorageService?>()?.getTmdbApiKey() ?? '';
+    if (isAppleTv) {
+      if (meta.type != ArchiveType.series) {
+        final preview = await AppleTrailers.instance
+            .previewFor(title: meta.name, year: int.tryParse(meta.year ?? ''));
+        if (preview != null) return preview;
+      }
+      // An add-on's own direct trailer file plays too; a YouTube link can't.
+      final found =
+          await _resolve(meta, source, addons: addons, tmdbKey: tmdbKey);
+      return found == null || TrailerLinks.videoId(found.toString()) != null
+          ? null
+          : found;
+    }
+    return _resolve(meta, source, addons: addons, tmdbKey: tmdbKey);
+  }
+
+  static Future<Uri?> _resolve(ArchiveMeta meta, ArchiveSource source,
+      {required List<ArchiveSource> addons, required String tmdbKey}) {
+    return TrailerService.instance.resolve(
         TrailerRequest(
             title: meta.name,
             series: meta.type == ArchiveType.series,
@@ -64,13 +135,6 @@ class CardTrailer extends StatefulWidget {
             tmdbKey: tmdbKey),
         addons: addons,
         quick: true);
-    if (found == null) return null;
-    final youtube = TrailerLinks.videoId(found.toString());
-    if (youtube == null) return found;
-    if (!YouTubeStreams.supported) return null;
-    final file = await YouTubeStreams.instance.resolveSmall(youtube);
-    if (file == null) tellIfYouTubeBlocked();
-    return file;
   }
 
   /// Tests: answers [find] instead of the trailer lookup.

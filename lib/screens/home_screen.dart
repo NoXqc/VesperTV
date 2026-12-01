@@ -1496,7 +1496,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<Uri?> _spotlightTrailer(ArchiveMeta meta) async {
     final source = _hub?.whatsNewSource;
     if (source == null) return null;
-    return CardTrailer.findIn(context, meta, source);
+    return CardTrailer.findForSlide(context, meta, source);
   }
 
   /// More info: the title's page (a show's page lists its episodes).
@@ -2181,9 +2181,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                               onPlay: _playSpotlight,
                                               // Play/Pause: the slide's
                                               // trailer (owner, 2026-11-30).
-                                              findTrailer: CardTrailer.canFind
-                                                  ? _spotlightTrailer
-                                                  : null,
+                                              findTrailer:
+                                                  CardTrailer.canFindForSlides
+                                                      ? _spotlightTrailer
+                                                      : null,
+                                              trailerFor:
+                                                  CardTrailer.slideCanHave,
                                             ),
                                           ),
                                         ),

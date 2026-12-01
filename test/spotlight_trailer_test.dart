@@ -73,7 +73,11 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester,
-      {Future<Uri?> Function(ArchiveMeta meta)? find}) async {
+      {Future<Uri?> Function(ArchiveMeta meta)? find,
+      bool touch = false,
+      bool compact = false,
+      double height = 360,
+      bool Function(ArchiveMeta meta)? trailerFor}) async {
     play = FocusNode(debugLabel: 'play');
     addTearDown(play.dispose);
     await tester.pumpWidget(MaterialApp(
@@ -81,7 +85,8 @@ void main() {
         body: Column(children: [
           HubSpotlight(
             items: _shows(3),
-            height: 360,
+            height: height,
+            compact: compact,
             playFocusNode: play,
             onPlay: (_) {},
             onOpen: (_) {},
@@ -90,6 +95,8 @@ void main() {
                   asked.add(meta.id);
                   return _file(meta.id);
                 },
+            touch: touch,
+            trailerFor: trailerFor,
           ),
           // Somewhere else to put the remote.
           const Focus(autofocus: false, child: Text('rows')),
@@ -171,6 +178,55 @@ void main() {
     await tester.pump(HubSpotlight.advanceEvery);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Show 2'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  // Owner, 2026-12-01: phones had no way to start it (no Play / Pause).
+  testWidgets('a phone: the Trailer button plays it, again stops it',
+      (tester) async {
+    await pump(tester, touch: true);
+    expect(find.byTooltip('Trailer'), findsOneWidget);
+    await tester.tap(find.byTooltip('Trailer'));
+    await tester.pump();
+    await tester.pump();
+    expect(asked, ['show1']);
+    expect(find.byType(CardTrailer), findsOneWidget);
+    await tester.tap(find.byTooltip('Trailer'));
+    await tester.pump();
+    expect(find.byType(CardTrailer), findsNothing);
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a TV: no Trailer button (Play / More info keep their order)',
+      (tester) async {
+    await pump(tester, touch: false);
+    expect(find.byTooltip('Trailer'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'a slide with none here (a show on Apple TV): no button, Play/Pause '
+      "stays the page's", (tester) async {
+    await pump(tester, touch: true, trailerFor: (_) => false);
+    expect(find.byTooltip('Trailer'), findsNothing);
+    await press(tester, LogicalKeyboardKey.mediaPlayPause);
+    expect(asked, isEmpty);
+    expect(find.byType(CardTrailer), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a 390-wide phone: Play, More info and Trailer fit the slide',
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await pump(tester, touch: true, compact: true, height: 300);
+    // An overflow would fail the test (Flutter reports it as an error).
+    expect(find.text('Play'), findsOneWidget);
+    expect(find.text('More info'), findsOneWidget);
+    expect(find.byTooltip('Trailer'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

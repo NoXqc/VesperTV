@@ -4196,6 +4196,8 @@ const Map<String, String> kUk = {
       "Слайд-шоу нових фільмів і серіалів",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
       "Слайд-шоу «Що нового» з Media Hub угорі Головної: фільми, що щойно вийшли в цифрі (оренда, купівля чи стримінг), і серіали з новим сезоном, найпопулярніші спершу. Відтворити або Докладніше на кожному; вони грають із ваших доповнень потоків у Media Hub.",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.":
+      "Слайд-шоу «Що нового» з Media Hub угорі Головної: фільми, що щойно вийшли в цифрі (оренда, купівля чи стримінг), і серіали з новим сезоном, найпопулярніші спершу. Відтворити або Докладніше на кожному; вони грають із вашого власного медіасервера.",
   // Select… > Hide + the History group switch.
   "History group":
       "Група «Історія»",
