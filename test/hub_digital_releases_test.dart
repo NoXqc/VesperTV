@@ -10,6 +10,7 @@ import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/hub_digital_releases.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/tracker_api.dart';
+import 'package:nox_iptv/utils/app_store.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -374,14 +375,31 @@ void main() {
         manifestUrl: 'https://streams.example/manifest.json',
         name: 'Streams',
         catalogProviderUrl: ArchiveCatalogProvider.baseUrl);
+    const jellyfin = ArchiveSource(
+      manifestUrl: 'https://jellyfin.example#fixture-user',
+      name: 'My Jellyfin',
+      server: MediaServerLogin(
+          kind: MediaServerKind.jellyfin,
+          userId: 'fixture-user',
+          token: 'fixture-token',
+          deviceId: 'fixture-device'),
+      catalogs: [
+        ArchiveCatalog(type: ArchiveType.movie, id: '1', name: 'Movies'),
+      ],
+    );
 
     late StorageService storage;
     late ArchiveService archive;
 
-    Future<void> start({bool streamSource = true, bool cinemeta = true}) async {
+    Future<void> start(
+        {bool streamSource = true,
+        bool server = false,
+        bool cinemeta = true}) async {
       SharedPreferences.setMockInitialValues({
-        AppConstants.keyArchiveSources:
-            jsonEncode([if (streamSource) streams.toJson()]),
+        AppConstants.keyArchiveSources: jsonEncode([
+          if (streamSource) streams.toJson(),
+          if (server) jellyfin.toJson(),
+        ]),
         AppConstants.keyArchiveCinemetaCatalog: cinemeta,
       });
       storage = StorageService();
@@ -431,6 +449,34 @@ void main() {
       await start();
       await storage.setActiveViewerId('kid');
       expect(archive.enabledSources, isEmpty);
+    });
+
+    // Owner, 2026-12-01: Apple TV / iPhone (App Store build: no add-ons)
+    // show What's New when the viewer's own media server can play it.
+    group('Apple TV / iPhone', () {
+      setUp(() => debugAppStoreBuild = true);
+      tearDown(() => debugAppStoreBuild = null);
+
+      test('the own media server turns it on', () async {
+        await start(streamSource: false, server: true);
+        expect(archive.whatsNewSource?.manifestUrl, HubDigitalReleases.url);
+        expect(archive.enabledSources.map((s) => s.manifestUrl),
+            [HubDigitalReleases.url, jellyfin.manifestUrl]);
+      });
+
+      test('a stream add-on alone does not (hidden on Apple)', () async {
+        await start();
+        expect(archive.whatsNewSource, isNull);
+        expect(archive.enabledSources, isEmpty);
+      });
+
+      test('a kids profile or built-in rows off: still no row', () async {
+        await start(streamSource: false, server: true, cinemeta: false);
+        expect(archive.whatsNewSource, isNull);
+        await start(streamSource: false, server: true);
+        await storage.setActiveViewerId('kid');
+        expect(archive.whatsNewSource, isNull);
+      });
     });
 
     test('hidden with Customize Media Hub like any row', () async {

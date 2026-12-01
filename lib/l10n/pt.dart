@@ -4376,6 +4376,8 @@ const Map<String, String> kPt = {
       "Uma apresentação de filmes e séries novos",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
       "A apresentação Novidades do Media Hub no topo do Início: filmes acabados de lançar em digital (aluguer, compra ou streaming) e séries com uma nova temporada, os mais vistos primeiro. Reproduzir ou Mais informações em cada um; são reproduzidos pelos seus add-ons de streams do Media Hub.",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.":
+      "A apresentação Novidades do Media Hub no topo do Início: filmes acabados de lançar em digital (aluguer, compra ou streaming) e séries com uma nova temporada, os mais vistos primeiro. Reproduzir ou Mais informações em cada um; são reproduzidos a partir do seu próprio servidor multimédia.",
   // Select… > Hide + the History group switch.
   "History group":
       "Grupo Histórico",

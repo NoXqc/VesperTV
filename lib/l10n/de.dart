@@ -4269,6 +4269,8 @@ const Map<String, String> kDe = {
       "Eine Diashow mit neuen Filmen und Serien",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
       "Die Neuheiten-Diashow des Media Hub oben auf der Startseite: Filme, die gerade digital erschienen sind (Leihen, Kaufen oder Streaming), und Serien mit einer neuen Staffel, die meistgesehenen zuerst. Wiedergabe oder Mehr Infos bei jedem; sie spielen über Ihre Stream-Add-ons im Media Hub.",
+  "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.":
+      "Die Neuheiten-Diashow des Media Hub oben auf der Startseite: Filme, die gerade digital erschienen sind (Leihen, Kaufen oder Streaming), und Serien mit einer neuen Staffel, die meistgesehenen zuerst. Wiedergabe oder Mehr Infos bei jedem; sie spielen von Ihrem eigenen Medienserver.",
   // Select… > Hide + the History group switch.
   "History group":
       "Verlauf-Gruppe",

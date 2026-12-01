@@ -615,19 +615,25 @@ class ArchiveService extends ChangeNotifier {
 
   /// Movies > What's New ([HubDigitalReleases], Trakt's calendar: no key from
   /// the viewer): never on a kids profile (no source reaches one until a
-  /// parent turns it on) or in the App Store build (no stream add-ons there),
-  /// and only when something can play its titles (an add-on with IMDb
-  /// streams, or the IPTV copies in Sources). A built-in row like Cinemeta's
+  /// parent turns it on), and only when something can play its titles: an
+  /// add-on with IMDb streams, or the IPTV copies in Sources. Apple TV /
+  /// iPhone (App Store build, no add-ons there; owner, 2026-12-01): the
+  /// viewer's own media server instead of an add-on (a title is looked up on
+  /// it by name, [_serverTitleStreams]). A built-in row like Cinemeta's
   /// Popular: off with "Show Cinemeta catalog". Hide / move it with
   /// Customize Media Hub.
   bool _digitalOn(List<ArchiveSource> enabled) =>
-      !appStoreBuild &&
       HubDigitalReleases.available &&
       showCinemetaCatalog &&
       !isKidsProfile &&
       ((iptvStreams != null && iptvSources) ||
-          enabled
-              .any((s) => s.streamOnly || s.supportsImdb('stream', 'movie')));
+          enabled.any((s) => appStoreBuild
+              ? s.server != null &&
+                  !s.underOther &&
+                  s.catalogs.any((c) =>
+                      c.type == ArchiveType.movie ||
+                      c.type == ArchiveType.series)
+              : s.streamOnly || s.supportsImdb('stream', 'movie')));
 
   bool get showCinemetaCatalog => _storage.getArchiveCinemetaCatalog();
 

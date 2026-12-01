@@ -582,6 +582,24 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (apple session), 2026-12-01 - slideshow trailers on Apple + a Trailer button on phones (`claude/apple-trailers`,
+  worktree `VesperTV-claude-appletrailers`, from `claude/apple-1113`, uncommitted):** owner chose "iTunes on Apple TV +
+  YouTube embed on iPhone" and "Trailer button on phones" (phones had no way to start the slideshow trailer: Play / Pause
+  only). `CardTrailer.findForSlide` / `canFindForSlides` / `slideCanHave` (the card trailers' `find` unchanged):
+  Android + computers = `findIn` as before; Apple TV = `AppleTrailers` (`services/apple_trailers.dart`: iTunes Search API,
+  keyless, films only, `kind == feature-movie`, same folded title + year +-1, the viewer's country then US, remembered;
+  `media=movie` answered nothing; previews 640x356), else an add-on's direct (non-YouTube) trailer; a show's Play / Pause
+  stays the slide's Play button (`trailerFor`); iPhone / iPad = the trailer's YouTube link, which `TrailerVideo` plays in
+  YouTube's embedded player (`YouTubePlatformView`, allowed on the App Store; YouTube's own files stay off). `HubSpotlight`:
+  touch screens (`touchScreen`: iPhone / iPad or a non-TV Android) get a round icon-only Trailer button (`_SpotButton
+  iconOnly`, tooltip "Trailer", stop icon while it plays) after More info, buttons in a `Wrap`; TV focus order unchanged.
+  remote.html + guide.json. Tests: apple_trailers_test (5), spotlight_trailer_test (+4: button, TV none, no slide trailer,
+  390-wide phone fits). Not run on an iPhone / Apple TV (web view + iTunes playback). **What's New on Apple** (owner on 1113:
+  no slideshow / Home switch on Apple TV; it was off in every App Store build): `_digitalOn` on `appStoreBuild` = a connected media
+  server with movie / series libraries (or the IPTV copies) instead of a stream add-on; same Trakt / TMDB list as Android, titles
+  play from the server (`_serverTitleStreams`, looked up by name). Settings > Appearance > Home > What's New on Home on Apple TV
+  too (help: "...they play from your own media server.", 8 languages). `debugAppStoreBuild` (app_store.dart) for tests;
+  hub_digital_releases_test +3. Owner for App Review: point to the server. Analyze 16, 3168 tests.
 - **Claude (apple session), 2026-12-01 - Apple TV build 1113 (`claude/apple-1113`, from main 96f90f8a):** (1) **Skip
   intro / credits / Next episode unreachable with the Siri Remote** (owner on 1106: "I can't reach skip intro or outro in any
   tv shows"): `DesktopPlayerScreen` gave `SkipSegmentButton` no focus node and never mapped OK to it. Now Android's flow:
