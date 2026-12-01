@@ -582,6 +582,54 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-12-01 - merged into main + pushed (owner: "commit all branches push them and create a test build"),
+  for test build 1.0.75-dev.1112:** Apple's `claude/mpv-source-switch` (entry below) + `claude/ios-build-fix` (verbose
+  iOS build log) + the branches below. **Held back (uncommitted in `VesperTV-claude-sharedfixes`):** the mpv LiveCopy
+  (`lib/services/live_copy/`, the app's own copy + loopback server for mpv; never run on a device, would replace main's
+  DesktopTimeshift), its older DesktopSourceSwitch (Apple's version is in main) and the Siri Remote `_rightHold`.
+- **Claude, 2026-12-01 - What's New films by their first digital release (`claude/whats-new-dates`):** owner: "spiderman
+  brand new day is many months old. The Odyssey too", then (1110, with his TMDB key) "titles nobody knows". A film is
+  listed when its FIRST digital release in the viewer's country (`PlatformDispatcher` locale country, else US, else
+  anywhere) is in the last 30 days. No key: Trakt streaming + dvd calendars, a theatrical pre-filter (180 days), top 60
+  by votes, then `movies/{id}/releases` each (`firstDigital`); all lookups failing = the old calendar pick. With the
+  viewer's TMDB key (owner: "tmdb should superceed the Trakt"): `discover/movie` (region, `with_release_type=4`,
+  popularity, `vote_count.gte=20`, 3 pages) + `movie/{id}?append_to_response=release_dates,external_ids` (type 4);
+  TMDB failing = Trakt. Order `bestKnownFirst` (Trakt votes / TMDB popularity, newer on a tie): newest first put
+  unknown films on the slideshow. Slides say "On digital {date}" (`HubSpotlight.metaLine`). Shows unchanged. Real
+  Trakt check (CA, 2026-11-30): The Odyssey, Resident Evil, Heart of the Beast, Primetime... (20). TMDB path not run
+  against the real API. test/hub_digital_releases_test.dart.
+- **Claude, 2026-11-30 - What's New slideshow trailer (`claude/spotlight-trailer`):** owner: "can our pause/play remote
+  starts the trailer for that movie or show". `HubSpotlight.findTrailer` (Media Hub: `CardTrailer.findIn` with the
+  page's source; Home: `_spotlightTrailer` via `whatsNewSource`): Play / Pause plays the trailer over the backdrop
+  with sound (spinner by the badge while it looks, TopNotice "No trailer found for this title."), again = stop; a
+  move, the next slide (`_cuts` remounts the AnimatedSwitcher so the old trailer's sound can't carry), leaving or
+  TickerMode off stops it; the slideshow waits while one plays. Only where `CardTrailer.canFind`
+  (`YouTubeStreams.supported`: never iOS / Apple TV / App Store builds): there Play / Pause still presses the slide's
+  Play button. Apple asked the owner about another source (iTunes previews / iPhone web player). 1 string x 8
+  languages; remote.html. test/spotlight_trailer_test.dart (3).
+- **Claude, 2026-11-30 - Media Hub rows on Home (`claude/hub-rows-home`):** Critical (Discord) asked for a Trakt row on
+  Home; owner chose "Any Media Hub row". Row bar menu **Show on Home / Remove from Home** + a house button in the row
+  settings (`archive_row_settings` nodes[5]); `rowPreferences` flag `home` (`ArchiveService.homeRowKeys`,
+  `setRowOnHome`, `canShowOnHome`: not search / collections / continuations, `homeRows()`); `HomeRowKind.hubRows`
+  (`hub_rows`, after collections); Home loads them (`_hubHomeRows`, 30 a row, `hub.open()` once), OK opens the title
+  page / show, hold = Remove from Home (`hub|` ids). Vesper AI `hub_rows` home / unhome + `on_home`.
+  `widgets/hub_row_label.dart`. 1 string x 8 languages; remote.html. Tests: home_hub_rows_test, home_rows_test,
+  archive_row_settings_keys_test. Not box-tested with the Siri Remote.
+- **Claude, 2026-11-30 - Speed test (`claude/speed-test`):** owner: "a speed test in the app so a user can see how
+  much internet the app is getting" (chose "Internet + your provider"). Settings > Help > **Speed test**
+  (`services/speed_test.dart`, `screens/settings/speed_test_screen.dart`): Cloudflare download (4 connections, each on
+  its own isolate: the main isolate capped it at ~55 Mbit/s) + ping from `Server-Timing` `cfL4 min_rtt` (two header
+  values: `headers[...]`, never `headers.value`), 429 / 403 = "pausing this connection ... Try again in {n} min"; then
+  the provider's own channel (the last watched) paced against its clock (TS PCR `TsClock` / HLS segment times):
+  keeps up >= 0.95, just keeps up >= 0.85, else too slow; playback stops first, skipped while recording. Side by side
+  from 700 px wide. Box-tested on the Homatics and Apple TV 1106. 34 strings x 8 languages; remote.html. Tests:
+  speed_test_test (12, local fake Cloudflare + provider), speed_test_screen_test (3).
+- **Claude, 2026-11-30 - /suggest + GitHub sponsors in Discord (tools only):** `tools/discord_help_bot/suggest.mjs`
+  (`claude/discord-suggest`): the /suggest form for #suggestions (forum post tagged Under review, 👍/👎, similar
+  open posts offered first, 10 min cooldown), live on the VPS. `.github/workflows/sponsors-discord.yml` +
+  `.github/scripts/discord_sponsors.py` (on main ef9c58b0): every 30 min, new GitHub sponsors thanked in #general
+  (public by name, private never; secrets SPONSORS_TOKEN with read:user only + DISCORD_SPONSORS_WEBHOOK; an
+  Organization's login would need read:org, so it isn't asked). First: @willo71.
 - **Claude (apple session), 2026-12-01 - Apple batch (`claude/mpv-source-switch`, worktree
   `VesperTV-claude-mpvswitch`, from main 5c422e03, uncommitted):** (1) **Tuliprox source switch on mpv** (owner: "add
   all these to TVos and iOS"; Android's half on `claude/shared-fixes-1092`): `services/desktop_source_switch.dart`
