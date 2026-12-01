@@ -54,6 +54,29 @@ void main() {
       expect(match('Some other name', tmdb: '1', otherTmdb: '1'), isTrue);
       expect(match('Violent Night', tmdb: '1', otherTmdb: '2'), isFalse);
     });
+    test('spaces don\'t make another title; the year still decides', () {
+      // cillfog (LOG-ZDAGD9): a film the Movies tab played found no copy.
+      bool spider(String name, {int? year}) => HubIptvSources.matches(
+          key: 'spider man brand new day',
+          tmdb: null,
+          year: 2026,
+          name: name,
+          otherTmdb: null,
+          otherYear: year);
+      expect(spider('Spiderman: Brand New Day (2026)', year: 2026), isTrue);
+      expect(spider('EN - Spider-Man: Brand New Day 4K'), isTrue);
+      expect(spider('Spiderman: Brand New Day', year: 2002), isFalse);
+      expect(spider('Spider-Man: No Way Home', year: 2026), isFalse);
+      expect(
+          HubIptvSources.mismatch(
+              key: 'violent night',
+              tmdb: null,
+              year: 2022,
+              name: 'Violent Night',
+              otherTmdb: null,
+              otherYear: 1998),
+          'other year');
+    });
     test('helpers', () {
       expect(HubIptvSources.tmdbOf(_meta), '899082');
       expect(HubIptvSources.yearOf('2019–2023'), 2019);
