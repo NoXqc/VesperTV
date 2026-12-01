@@ -4398,4 +4398,73 @@ const Map<String, String> kEl = {
       "Μια εφαρμογή AI θέλει να προσθέσει {count} δωρεάν οδηγούς.",
   "An AI app wants to remove {count} free guides.":
       "Μια εφαρμογή AI θέλει να αφαιρέσει {count} δωρεάν οδηγούς.",
+  // Speed test (2026-11-30).
+  "Speed test":
+      "Τεστ ταχύτητας",
+  "How fast your internet and your provider are":
+      "Πόσο γρήγορα είναι το ίντερνετ και ο πάροχός σας",
+  "Tests this device's internet, then your provider on one of your live channels. Whatever is playing stops during the test.":
+      "Ελέγχει το ίντερνετ αυτής της συσκευής και μετά τον πάροχό σας σε ένα από τα ζωντανά σας κανάλια. Ό,τι παίζει σταματά κατά τη διάρκεια του τεστ.",
+  "See how fast this device's internet is, and how fast your provider sends one of your channels.":
+      "Δείτε πόσο γρήγορο είναι το ίντερνετ αυτής της συσκευής και πόσο γρήγορα στέλνει ο πάροχός σας ένα από τα κανάλια σας.",
+  "Whatever is playing stops during the test. The internet part uses Cloudflare's free speed test: about 10 seconds, up to 300 MB on a fast line.":
+      "Ό,τι παίζει σταματά κατά τη διάρκεια του τεστ. Το κομμάτι του ίντερνετ χρησιμοποιεί το δωρεάν τεστ ταχύτητας της Cloudflare: περίπου 10 δευτερόλεπτα, έως 300 MB σε γρήγορη γραμμή.",
+  "Start the test":
+      "Έναρξη τεστ",
+  "Test again":
+      "Νέο τεστ",
+  "Channel: {name}":
+      "Κανάλι: {name}",
+  "Choose the channel to test":
+      "Επιλέξτε το κανάλι για το τεστ",
+  "Play a live channel once to test your provider too.":
+      "Παίξτε μία φορά ένα ζωντανό κανάλι για να ελεγχθεί και ο πάροχός σας.",
+  "Testing the internet...":
+      "Έλεγχος του ίντερνετ...",
+  "Testing {name}...":
+      "Έλεγχος του {name}...",
+  "Internet":
+      "Ίντερνετ",
+  "Ping {n} ms":
+      "Ping {n} ms",
+  "Enough for 4K":
+      "Αρκετό για 4K",
+  "Enough for HD, not 4K":
+      "Αρκετό για HD, όχι για 4K",
+  "Enough for SD only":
+      "Αρκετό μόνο για SD",
+  "Too slow for most channels":
+      "Πολύ αργό για τα περισσότερα κανάλια",
+  "Your provider":
+      "Ο πάροχός σας",
+  "Keeps up: this channel comes in faster than it plays.":
+      "Προλαβαίνει: αυτό το κανάλι έρχεται πιο γρήγορα από όσο παίζει.",
+  "Just keeps up: a busy moment could make it buffer.":
+      "Μόλις που προλαβαίνει: μια στιγμή φόρτου μπορεί να το κάνει να φορτώνει.",
+  "Too slow: this channel comes in slower than it plays, so it will buffer.":
+      "Πολύ αργό: αυτό το κανάλι έρχεται πιο αργά από όσο παίζει, οπότε θα κολλάει για φόρτωση.",
+  "Needs {need} Mbit/s, came in at {got} Mbit/s":
+      "Χρειάζεται {need} Mbit/s, ήρθε με {got} Mbit/s",
+  "Came in at {n} Mbit/s. VesperTV can't tell what this channel needs (not MPEG-TS or HLS).":
+      "Ήρθε με {n} Mbit/s. Το VesperTV δεν μπορεί να ξέρει τι χρειάζεται αυτό το κανάλι (δεν είναι MPEG-TS ή HLS).",
+  "Started in {s} s":
+      "Ξεκίνησε σε {s} δ",
+  "The provider refused the channel (HTTP {code}). If your subscription allows one connection, make sure nothing else is playing on it.":
+      "Ο πάροχος αρνήθηκε το κανάλι (HTTP {code}). Αν η συνδρομή σας επιτρέπει μία σύνδεση, βεβαιωθείτε ότι δεν παίζει τίποτε άλλο σε αυτήν.",
+  "The provider answered but sent no picture.":
+      "Ο πάροχος απάντησε αλλά δεν έστειλε εικόνα.",
+  "The provider didn't answer.":
+      "Ο πάροχος δεν απάντησε.",
+  "Skipped: a recording is using your provider connection.":
+      "Παραλείφθηκε: μια εγγραφή χρησιμοποιεί τη σύνδεση του παρόχου σας.",
+  "Couldn't reach the speed test server. Check the internet connection.":
+      "Δεν ήταν δυνατή η σύνδεση με τον διακομιστή του τεστ ταχύτητας. Ελέγξτε τη σύνδεση στο ίντερνετ.",
+  "All good: your internet and your provider keep up with this channel.":
+      "Όλα καλά: το ίντερνετ και ο πάροχός σας προλαβαίνουν αυτό το κανάλι.",
+  "Your internet is fast enough: the slow part is your provider (or the way to its server).":
+      "Το ίντερνετ σας είναι αρκετά γρήγορο: το αργό κομμάτι είναι ο πάροχός σας (ή η διαδρομή ως τον διακομιστή του).",
+  "Your internet is too slow for this channel.":
+      "Το ίντερνετ σας είναι πολύ αργό για αυτό το κανάλι.",
+  "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
+      "Το τεστ ταχύτητας της Cloudflare έχει βάλει σε παύση αυτή τη σύνδεση μετά από πάρα πολλά τεστ. Δοκιμάστε ξανά σε {n} λεπτά.",
 };

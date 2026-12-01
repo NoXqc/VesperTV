@@ -4447,4 +4447,73 @@ const Map<String, String> kFr = {
       "Une app d'IA veut ajouter {count} guides gratuits.",
   "An AI app wants to remove {count} free guides.":
       "Une app d'IA veut retirer {count} guides gratuits.",
+  // Speed test (2026-11-30).
+  "Speed test":
+      "Test de vitesse",
+  "How fast your internet and your provider are":
+      "La vitesse de votre internet et de votre fournisseur",
+  "Tests this device's internet, then your provider on one of your live channels. Whatever is playing stops during the test.":
+      "Teste l'internet de cet appareil, puis votre fournisseur sur une de vos chaînes en direct. Ce qui joue s'arrête pendant le test.",
+  "See how fast this device's internet is, and how fast your provider sends one of your channels.":
+      "Voyez la vitesse de l'internet de cet appareil, et à quelle vitesse votre fournisseur envoie une de vos chaînes.",
+  "Whatever is playing stops during the test. The internet part uses Cloudflare's free speed test: about 10 seconds, up to 300 MB on a fast line.":
+      "Ce qui joue s'arrête pendant le test. La partie internet utilise le test de vitesse gratuit de Cloudflare : environ 10 secondes, jusqu'à 300 Mo sur une connexion rapide.",
+  "Start the test":
+      "Lancer le test",
+  "Test again":
+      "Refaire le test",
+  "Channel: {name}":
+      "Chaîne : {name}",
+  "Choose the channel to test":
+      "Choisir la chaîne à tester",
+  "Play a live channel once to test your provider too.":
+      "Regardez une chaîne en direct une fois pour tester aussi votre fournisseur.",
+  "Testing the internet...":
+      "Test de l'internet...",
+  "Testing {name}...":
+      "Test de {name}...",
+  "Internet":
+      "Internet",
+  "Ping {n} ms":
+      "Ping {n} ms",
+  "Enough for 4K":
+      "Assez pour la 4K",
+  "Enough for HD, not 4K":
+      "Assez pour la HD, pas pour la 4K",
+  "Enough for SD only":
+      "Assez pour la SD seulement",
+  "Too slow for most channels":
+      "Trop lent pour la plupart des chaînes",
+  "Your provider":
+      "Votre fournisseur",
+  "Keeps up: this channel comes in faster than it plays.":
+      "Suit le rythme : cette chaîne arrive plus vite qu'elle ne joue.",
+  "Just keeps up: a busy moment could make it buffer.":
+      "Suit tout juste : un moment chargé pourrait la faire mettre en mémoire tampon.",
+  "Too slow: this channel comes in slower than it plays, so it will buffer.":
+      "Trop lent : cette chaîne arrive moins vite qu'elle ne joue, elle va se mettre en mémoire tampon.",
+  "Needs {need} Mbit/s, came in at {got} Mbit/s":
+      "Demande {need} Mbit/s, reçue à {got} Mbit/s",
+  "Came in at {n} Mbit/s. VesperTV can't tell what this channel needs (not MPEG-TS or HLS).":
+      "Reçue à {n} Mbit/s. VesperTV ne peut pas savoir ce dont cette chaîne a besoin (ni MPEG-TS ni HLS).",
+  "Started in {s} s":
+      "Démarrée en {s} s",
+  "The provider refused the channel (HTTP {code}). If your subscription allows one connection, make sure nothing else is playing on it.":
+      "Le fournisseur a refusé la chaîne (HTTP {code}). Si votre abonnement permet une seule connexion, vérifiez que rien d'autre ne joue dessus.",
+  "The provider answered but sent no picture.":
+      "Le fournisseur a répondu mais n'a envoyé aucune image.",
+  "The provider didn't answer.":
+      "Le fournisseur n'a pas répondu.",
+  "Skipped: a recording is using your provider connection.":
+      "Ignoré : un enregistrement utilise la connexion de votre fournisseur.",
+  "Couldn't reach the speed test server. Check the internet connection.":
+      "Impossible de joindre le serveur du test de vitesse. Vérifiez la connexion internet.",
+  "All good: your internet and your provider keep up with this channel.":
+      "Tout va bien : votre internet et votre fournisseur suivent le rythme de cette chaîne.",
+  "Your internet is fast enough: the slow part is your provider (or the way to its server).":
+      "Votre internet est assez rapide : c'est votre fournisseur (ou le chemin jusqu'à son serveur) qui est lent.",
+  "Your internet is too slow for this channel.":
+      "Votre internet est trop lent pour cette chaîne.",
+  "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
+      "Le test de vitesse de Cloudflare met cette connexion en pause après trop de tests. Réessayez dans {n} min.",
 };

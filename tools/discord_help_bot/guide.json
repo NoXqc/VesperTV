@@ -1512,6 +1512,14 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "296731d117dd94ae",
+    "category": "Settings",
+    "title": "How fast is my internet, and my provider?",
+    "answer": "Start the test: first this device's internet (Cloudflare's free speed test, about 10 seconds: download speed, ping, and whether that is enough for 4K, HD or SD), then your provider on one of your live channels for 10 seconds, over one connection like the player. It says whether the channel comes in faster than it plays (keeps up), only just, or too slowly (it will buffer), what the channel needs and what came in, and which side is the slow one. Channel: picks another channel you watched lately. Whatever is playing stops during the test, and the provider part is skipped while a recording is running.",
+    "controls": "Settings > Help > Speed test",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "3e6554cb66a382c6",
     "category": "Settings",
     "title": "Test builds",
