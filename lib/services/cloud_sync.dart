@@ -742,7 +742,10 @@ class SyncResult {
 /// retrying after another device's upload (up to 3 times).
 class SyncEngine {
   SyncEngine(this.store, this.data,
-      {DateTime Function()? clock, this.newestFirst, this.keepWhenMissing})
+      {DateTime Function()? clock,
+      this.newestFirst,
+      this.keepWhenMissing,
+      this.keepWhenServerMissing})
       : _now = clock ?? DateTime.now;
 
   final SyncStore store;
@@ -756,6 +759,14 @@ class SyncEngine {
   /// the cache folder, which Android may empty (an app-side clear writes
   /// an empty list instead). The synced value is written back.
   final bool Function(String key)? keepWhenMissing;
+
+  /// Keys whose absence on the server means "not known", never "removed"
+  /// ([keepSyncListWhenMissing], given the server's values): another
+  /// device's upload left the key out while this device and the last synced
+  /// copy still hold it. Read as unchanged there, so this device keeps its
+  /// value and the upload puts it back for the others (GitHub #29).
+  final bool Function(String key, Map<String, Object?> serverValues)?
+      keepWhenServerMissing;
 
   Future<void>? _running;
 
@@ -885,6 +896,36 @@ class SyncEngine {
     return out;
   }
 
+  /// [remote] as the merge reads it: each [keepWhenServerMissing] key the
+  /// server left out while the last synced copy ([base]) and this device
+  /// ([local]) still hold it counts as unchanged there (its base value).
+  /// The upload then compares the merge with the real snapshot, so the key
+  /// goes back to the server.
+  SyncSnapshot _withKeptKeys(
+      SyncSnapshot? base, SyncSnapshot remote, Map<String, Object?> local) {
+    final keep = keepWhenServerMissing;
+    if (keep == null || base == null) return remote;
+    final kept = [
+      for (final e in base.values.entries)
+        if (!remote.values.containsKey(e.key) &&
+            local.containsKey(e.key) &&
+            keep(e.key, remote.values))
+          e.key
+    ];
+    if (kept.isEmpty) return remote;
+    debugPrint('Sync: kept ${kept.length} list(s) another device left out: '
+        '${kept.take(6).map(syncKeyLabel).join(', ')}'
+        '${kept.length > 6 ? ' +${kept.length - 6} more' : ''}');
+    return SyncSnapshot({
+      ...remote.values,
+      for (final k in kept) k: base.values[k],
+    }, {
+      ...remote.stamps,
+      for (final k in kept)
+        if (base.stamps[k] != null) k: base.stamps[k]!,
+    });
+  }
+
   /// [offline] ([applyHeld]): the base stands in for the server's
   /// snapshot; nothing is fetched or uploaded and the base stays.
   Future<SyncResult?> _sync(http.Client? httpClient,
@@ -963,7 +1004,7 @@ class SyncEngine {
         final merged = mergeSync(
             base: base,
             local: matched,
-            remote: remoteSnap,
+            remote: _withKeptKeys(base, remoteSnap, matched),
             pending: remapped
                 ? stampLocalChanges(
                     base, matched, const {}, _now().millisecondsSinceEpoch)

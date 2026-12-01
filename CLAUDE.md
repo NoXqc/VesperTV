@@ -582,6 +582,16 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (apple session), 2026-12-01 - sync never removes hidden groups / favourites a device left out (`claude/sync-keep-lists`,
+  worktree `VesperTV-claude-synckeep`, from main b2522d62, uncommitted):** GitHub #29 (paulsmid, Mac 1.0.74 LOG-N89DVV + Android
+  TV, Sync on): every hidden group back after an update on both; favourites survived. The updater never touches settings;
+  the only automatic remover is sync: a key missing from one device's upload removed it everywhere, and a build whose export
+  drops lists (non-Android before 1.0.74, 5231a10) is still out there. `keepSyncListWhenMissing` / `syncViewerIds`
+  (sync_merge.dart) + `SyncEngine.keepWhenServerMissing` / `_withKeptKeys` + the service's `keepWhenMissing`: hidden / shown
+  groups, hidden channels, starred groups, favourites missing on one side = unknown (the upload puts them back); a deleted
+  profile's keys still go. `syncKeyLabel` shortens playlist ids (the log said `<token>`). dev-notes/cloud-sync.md "Lists a
+  device left out are kept" + bugs-and-fixes row. test/sync_keep_lists_test.dart (7; the #29 case fails without the fix).
+  Analyze 16, 3181 tests. Asked paulsmid for his Devices on this sync list + a TV Send log (#29 comment).
 - **Claude, 2026-12-01 - learned Play / Pause + HD slideshow trailers, merged into main + pushed (owner: "Great commit"
   after box APK 1118):** `claude/apple-trailers` (Apple's 1113 / 1116 / 1117 commits, entries below) came in under
   `claude/slide-trailer-hd`. (1) **A learned Play / Pause goes to what the remote is on first** (`claude/learned-playpause`):

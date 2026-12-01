@@ -414,6 +414,42 @@ class SyncSnapshot {
   }
 }
 
+/// Lists the app never removes: "none" is saved as an empty list, so a sync
+/// finding one missing reads "not known", never "removed" (GitHub #29: a
+/// Mac and an Android TV on one sync lost every hidden group after an
+/// update; a build that sent its settings without a list, like the
+/// non-Android builds before 1.0.74 whose export dropped every list, made
+/// each device delete its own copy at its next sync). Hidden / shown groups
+/// (a kids profile's allowlist), hidden channels, starred groups and
+/// favourites. The only real removals are a deleted viewer profile's keys
+/// (`StorageService.deleteViewerData`): a key of a viewer not in
+/// [viewerIds] is removed as before. A deleted playlist never removes its
+/// keys.
+bool keepSyncListWhenMissing(String key, Set<String> viewerIds) {
+  final at = key.indexOf(AppConstants.viewerKeySuffix);
+  final bare = at < 0 ? key : key.substring(0, at);
+  final kept = bare == AppConstants.keyFavorites ||
+      bare == AppConstants.keyFavoriteSeries ||
+      [
+        AppConstants.keyHiddenGroups,
+        AppConstants.keyShownGroups,
+        AppConstants.keyHiddenChannels,
+        AppConstants.keyFavoritedGroups,
+      ].any((prefix) => bare.startsWith('${prefix}_'));
+  if (!kept) return false;
+  return at < 0 ||
+      viewerIds
+          .contains(key.substring(at + AppConstants.viewerKeySuffix.length));
+}
+
+/// The viewer profiles a synced snapshot's [values] hold (Main always).
+Set<String> syncViewerIds(Map<String, Object?> values) => {
+      AppConstants.mainViewerId,
+      for (final p in _idList(values[AppConstants.keyViewerProfiles]) ??
+          const <Map<String, Object?>>[])
+        if (p['id'] is String) p['id'] as String,
+    };
+
 /// Dates this device's own changes: every key that differs from [base]
 /// keeps its earlier stamp in [pending], or gets [now] when first seen.
 /// Run on every sync attempt (also offline), so a change made while the
@@ -673,10 +709,19 @@ List<String>? _stringList(Object? tagged) {
 /// characters stay.
 String syncKeyLabel(String key) {
   final at = key.indexOf(AppConstants.viewerKeySuffix);
-  if (at < 0) return key;
+  var bare = at < 0 ? key : key.substring(0, at);
+  // A per-playlist key ends with the playlist's long id: the Send log
+  // turned `nox_hidden_groups_1795796151107415` (one 34-letter word) into
+  // `<token>` (GitHub #29).
+  final playlist = RegExp(r'^(.+)_(\d{8,})$').firstMatch(bare);
+  if (playlist != null) {
+    final id = playlist[2]!;
+    bare = '${playlist[1]}(playlist ..${id.substring(id.length - 4)})';
+  }
+  if (at < 0) return bare;
   final id = key.substring(at + AppConstants.viewerKeySuffix.length);
   final tail = id.length > 4 ? id.substring(id.length - 4) : id;
-  return '${key.substring(0, at)}(profile ..$tail)';
+  return '$bare(profile ..$tail)';
 }
 
 /// For the Send log: how a synced id list changes, in total and per
