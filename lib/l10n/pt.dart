@@ -4436,4 +4436,6 @@ const Map<String, String> kPt = {
       "Uma aplicação de IA quer adicionar {count} guias gratuitos.",
   "An AI app wants to remove {count} free guides.":
       "Uma aplicação de IA quer remover {count} guias gratuitos.",
+  "No trailer found for this title.":
+      "Não foi encontrado nenhum trailer para este título.",
 };

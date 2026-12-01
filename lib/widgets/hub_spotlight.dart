@@ -8,8 +8,10 @@ import '../models/archive_models.dart';
 import '../services/hub_digital_releases.dart';
 import '../utils/image_urls.dart';
 import '../utils/refined_finish.dart';
+import 'card_trailer.dart';
 import 'hd_network_image.dart';
 import 'ink_layer.dart';
+import 'top_notice_overlay.dart';
 
 /// The What's New spotlight: one big framed slide per title (backdrop, logo
 /// or title, "Movie · Drama · 2026", the plot, Play and More info), moving on
@@ -21,6 +23,11 @@ import 'ink_layer.dart';
 /// / Down go to [onUp] / [onDown] (else the usual traversal). The slides
 /// stop moving while the page is covered (TickerMode) and wait a full
 /// [advanceEvery] after the remote changed one.
+///
+/// The remote's Play/Pause with [findTrailer] (owner, 2026-11-30): the
+/// slide's trailer plays in it, with sound, over the backdrop and under the
+/// text; the slides wait. Play/Pause again, another slide, the remote
+/// leaving the slideshow or a page over it = back to the picture.
 class HubSpotlight extends StatefulWidget {
   const HubSpotlight({
     super.key,
@@ -33,6 +40,7 @@ class HubSpotlight extends StatefulWidget {
     this.height = 360,
     this.compact = false,
     this.cut = false,
+    this.findTrailer,
   });
 
   /// The titles, most watched first; the first [maxSlides] are shown.
@@ -53,6 +61,10 @@ class HubSpotlight extends StatefulWidget {
   /// video plays on the native surface (two big pictures fading over the
   /// video gave half-drawn frames on the Homatics, CLAUDE.md §10 (16)).
   final bool cut;
+
+  /// The trailer file for a slide ([CardTrailer.findIn]), null = none. Unset
+  /// = Play/Pause is the page's (Home presses the focused button).
+  final Future<Uri?> Function(ArchiveMeta meta)? findTrailer;
 
   static const maxSlides = 10;
   static const advanceEvery = Duration(seconds: 8);
@@ -92,6 +104,16 @@ class _HubSpotlightState extends State<HubSpotlight> {
   final _ownPlay = FocusNode(debugLabel: 'spotlight-play');
   final _more = FocusNode(debugLabel: 'spotlight-more');
 
+  /// The slide whose trailer was asked for (looking it up, or playing).
+  String? _trailerFor;
+  Uri? _trailer;
+
+  /// Bumped to cut to the next slide: a crossfade would keep the trailer (and
+  /// its sound) in the slide fading out. A new switcher has no outgoing
+  /// slide (a shorter duration wouldn't do: the outgoing slide keeps the
+  /// one it came in with).
+  int _cuts = 0;
+
   FocusNode get _play => widget.playFocusNode ?? _ownPlay;
 
   List<ArchiveMeta> get _slides =>
@@ -101,6 +123,16 @@ class _HubSpotlightState extends State<HubSpotlight> {
   void initState() {
     super.initState();
     _arm();
+    _play.addListener(_focusMoved);
+    _more.addListener(_focusMoved);
+  }
+
+  /// The remote left the slideshow: its trailer stops (its sound would
+  /// play on under the rows).
+  void _focusMoved() {
+    if (_trailerFor != null && !_play.hasFocus && !_more.hasFocus) {
+      _stopTrailer();
+    }
   }
 
   @override
@@ -110,6 +142,12 @@ class _HubSpotlightState extends State<HubSpotlight> {
     final ticking = TickerMode.valuesOf(context).enabled;
     if (ticking != _ticking) {
       _ticking = ticking;
+      // A page over the slideshow (More info, the player): no trailer
+      // behind it. The build that follows draws the picture again.
+      if (!ticking) {
+        _trailerFor = null;
+        _trailer = null;
+      }
       _arm();
     }
   }
@@ -123,6 +161,8 @@ class _HubSpotlightState extends State<HubSpotlight> {
   @override
   void dispose() {
     _timer?.cancel();
+    _play.removeListener(_focusMoved);
+    _more.removeListener(_focusMoved);
     _ownPlay.dispose();
     _more.dispose();
     super.dispose();
@@ -130,7 +170,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
 
   void _arm() {
     _timer?.cancel();
-    if (!_ticking || _slides.length < 2) return;
+    if (!_ticking || _slides.length < 2 || _trailerFor != null) return;
     _timer = Timer.periodic(HubSpotlight.advanceEvery, (_) {
       if (mounted) setState(() => _index = (_index + 1) % _slides.length);
     });
@@ -139,15 +179,67 @@ class _HubSpotlightState extends State<HubSpotlight> {
   void _step(int delta) {
     final n = _slides.length;
     if (n < 2) return;
+    if (_trailer != null) _cuts++;
+    _trailerFor = null;
+    _trailer = null;
     setState(() => _index = (_index + delta) % n < 0
         ? (_index + delta) % n + n
         : (_index + delta) % n);
     _arm();
   }
 
+  Future<void> _toggleTrailer() async {
+    final find = widget.findTrailer;
+    final slides = _slides;
+    if (find == null || slides.isEmpty) return;
+    final meta = slides[_index.clamp(0, slides.length - 1)];
+    if (_trailerFor == meta.id) {
+      debugPrint('Spotlight: Play/Pause stops the trailer of ${meta.name}');
+      _stopTrailer();
+      return;
+    }
+    debugPrint('Spotlight: Play/Pause asks for the trailer of ${meta.name}');
+    setState(() {
+      _trailerFor = meta.id;
+      _trailer = null;
+    });
+    _arm(); // The slides wait while it's looked up and plays.
+    Uri? uri;
+    try {
+      uri = await find(meta);
+    } catch (_) {
+      uri = null;
+    }
+    if (!mounted || _trailerFor != meta.id) return;
+    if (uri == null) {
+      debugPrint('Spotlight: no trailer file for ${meta.name}');
+      TopNotice.show(tr('No trailer found for this title.'),
+          duration: const Duration(seconds: 3));
+      _stopTrailer();
+      return;
+    }
+    setState(() => _trailer = uri);
+  }
+
+  void _stopTrailer() {
+    if (!mounted) return;
+    setState(() {
+      _trailerFor = null;
+      _trailer = null;
+    });
+    _arm();
+  }
+
   KeyEventResult _key(KeyEvent event, {required bool play}) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    if (widget.findTrailer != null &&
+        (key == LogicalKeyboardKey.mediaPlayPause ||
+            key == LogicalKeyboardKey.mediaPlay ||
+            key == LogicalKeyboardKey.mediaPause)) {
+      if (event is KeyDownEvent) unawaited(_toggleTrailer());
+      return KeyEventResult.handled;
+    }
     if (play && key == LogicalKeyboardKey.arrowLeft && _slides.length > 1) {
       _step(-1);
       return KeyEventResult.handled;
@@ -172,6 +264,8 @@ class _HubSpotlightState extends State<HubSpotlight> {
     final slides = _slides;
     if (slides.isEmpty) return const SizedBox.shrink();
     final meta = slides[_index.clamp(0, slides.length - 1)];
+    final trailer = _trailerFor == meta.id ? _trailer : null;
+    final finding = _trailerFor == meta.id && _trailer == null;
     // Sized to the slide: a TV box is 540 points tall (1080p at 2x).
     final scale =
         (widget.height / 380).clamp(0.6, 1.15) * (widget.compact ? 0.85 : 1);
@@ -184,6 +278,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: AnimatedSwitcher(
+              key: ValueKey(_cuts),
               duration: widget.cut
                   ? Duration.zero
                   : const Duration(milliseconds: 450),
@@ -218,6 +313,13 @@ class _HubSpotlightState extends State<HubSpotlight> {
                 dots: slides.length > 1
                     ? _Dots(count: slides.length, index: _index)
                     : null,
+                finding: finding,
+                video: trailer == null
+                    ? null
+                    : CardTrailer(
+                        key: ValueKey(trailer),
+                        uri: trailer,
+                        onDone: _stopTrailer),
               ),
             ),
           ),
@@ -261,6 +363,8 @@ class _Slide extends StatelessWidget {
     required this.compact,
     required this.buttons,
     this.dots,
+    this.video,
+    this.finding = false,
   });
 
   final ArchiveMeta meta;
@@ -268,6 +372,12 @@ class _Slide extends StatelessWidget {
   final bool compact;
   final Widget buttons;
   final Widget? dots;
+
+  /// The trailer playing in the slide (Play/Pause), over the backdrop.
+  final Widget? video;
+
+  /// Its trailer is being looked up: a small spinner by the badge.
+  final bool finding;
 
   @override
   Widget build(BuildContext context) {
@@ -289,6 +399,7 @@ class _Slide extends StatelessWidget {
               alignment: Alignment.topRight,
               errorWidget: (_) => const SizedBox.shrink(),
             ),
+          if (video case final video?) video,
           // Plain gradients only (weak boxes): dark behind the text.
           const DecoratedBox(
             decoration: BoxDecoration(
@@ -317,7 +428,18 @@ class _Slide extends StatelessWidget {
           Positioned(
             left: 28 * scale,
             top: 18 * scale,
-            child: _Badge(label: tr("What's New"), scale: scale),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              _Badge(label: tr("What's New"), scale: scale),
+              if (finding) ...[
+                SizedBox(width: 10 * scale),
+                SizedBox(
+                  width: 14 * scale,
+                  height: 14 * scale,
+                  child: const CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white),
+                ),
+              ],
+            ]),
           ),
           Positioned(
             left: 28 * scale,

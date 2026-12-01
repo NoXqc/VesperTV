@@ -2452,6 +2452,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           onPlay: (meta) => meta.type == ArchiveType.series
               ? _open(source, meta)
               : playArchiveTitle(context, source: source, meta: meta),
+          // Play/Pause: the slide's trailer (owner, 2026-11-30).
+          findTrailer: CardTrailer.canFind
+              ? (meta) => CardTrailer.findIn(context, meta, source)
+              : null,
         ),
       ),
     );

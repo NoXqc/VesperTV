@@ -4256,4 +4256,6 @@ const Map<String, String> kUk = {
       "ШІ-застосунок хоче додати безкоштовні телегіди ({count}).",
   "An AI app wants to remove {count} free guides.":
       "ШІ-застосунок хоче видалити безкоштовні телегіди ({count}).",
+  "No trailer found for this title.":
+      "Для цієї назви не знайдено трейлера.",
 };

@@ -32,6 +32,11 @@ class CardTrailer extends StatefulWidget {
       context.read<AppPreferences?>()?.cardTrailers ?? false;
 
   /// [find] with the viewer's add-ons and TMDB key.
+  /// Whether [findIn] can ever find one here: never on Apple TV / App Store
+  /// builds (YouTube's own files are off there), so the slideshow leaves
+  /// Play / Pause to its Play button.
+  static bool get canFind => YouTubeStreams.supported;
+
   static Future<Uri?> findIn(
       BuildContext context, ArchiveMeta meta, ArchiveSource source) {
     final addons = context.read<ArchiveService>().enabledSources;

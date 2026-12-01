@@ -46,6 +46,7 @@ import '../widgets/tv_dialog_option.dart';
 import '../widgets/video_tap_layer.dart';
 import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
+import '../widgets/card_trailer.dart';
 import '../widgets/hub_spotlight.dart';
 import 'archive_catalog_screen.dart';
 import 'hub_folder_screen.dart';
@@ -1430,6 +1431,13 @@ class _HomeScreenState extends State<HomeScreen> {
     _focusWhenBuilt(_spotPlay);
   }
 
+  /// Play/Pause on the slideshow: the slide's trailer file.
+  Future<Uri?> _spotlightTrailer(ArchiveMeta meta) async {
+    final source = _hub?.whatsNewSource;
+    if (source == null) return null;
+    return CardTrailer.findIn(context, meta, source);
+  }
+
   /// More info: the title's page (a show's page lists its episodes).
   Future<void> _openSpotlight(ArchiveMeta meta) async {
     final source = _hub?.whatsNewSource;
@@ -2104,6 +2112,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                               },
                                               onOpen: _openSpotlight,
                                               onPlay: _playSpotlight,
+                                              // Play/Pause: the slide's
+                                              // trailer (owner, 2026-11-30).
+                                              findTrailer: CardTrailer.canFind
+                                                  ? _spotlightTrailer
+                                                  : null,
                                             ),
                                           ),
                                         ),

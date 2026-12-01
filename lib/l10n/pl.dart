@@ -4269,4 +4269,6 @@ const Map<String, String> kPl = {
       "Aplikacja AI chce dodać darmowe przewodniki ({count}).",
   "An AI app wants to remove {count} free guides.":
       "Aplikacja AI chce usunąć darmowe przewodniki ({count}).",
+  "No trailer found for this title.":
+      "Nie znaleziono zwiastuna dla tego tytułu.",
 };
