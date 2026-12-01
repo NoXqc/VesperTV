@@ -547,6 +547,16 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     return false;
   }
 
+  /// A live channel played here: Recall's list, and the History group /
+  /// the speed test's channels ([PlaybackService.recordWatched]) like
+  /// Android, whose `PlaybackService.play` records every live play, zaps in
+  /// full screen too (they only reached the in-memory list here). Trailers
+  /// and catch-up stay out, as there.
+  void _recordLive(Channel channel) {
+    _DesktopLiveHistory.record(channel);
+    if (!channel.transientPlayback) unawaited(_history.recordWatched(channel));
+  }
+
   /// A Tuliprox source switch: the server splices the new source into the
   /// open stream while mpv still holds its burst of the old one. Drops
   /// that queue (or opens the stream again when the new source has its own
@@ -1005,7 +1015,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     if (widget.existingPlayer != null && _isLive && !_inCatchup) {
       unawaited(_armTimeshift(_currentChannel, 'from the preview'));
     }
-    if (_isLive) _DesktopLiveHistory.record(_currentChannel);
+    if (_isLive && widget.catchupAt == null && !_inCatchup) {
+      _recordLive(_currentChannel);
+    }
     // Trakt/Simkl: titles registered by their page, provider movies by
     // their TMDB id (a no-op otherwise).
     if (!_currentChannel.transientPlayback) {
@@ -1675,7 +1687,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     unawaited(WatchTracker.instance.startedChannel(channel));
     _siloPlaying();
     _applySeriesSubtitles();
-    if (_isLive) _DesktopLiveHistory.record(channel);
+    if (_isLive && !_inCatchup) _recordLive(channel);
     // See initState's identical call for why — keeps it current across a
     // channel switch too, not just the one this screen opened with.
     if (_isLive) {
