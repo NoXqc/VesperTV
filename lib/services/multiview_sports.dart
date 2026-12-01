@@ -33,7 +33,7 @@ class MultiviewSports {
   /// not match "HDF1".
   static final _sportsWords = RegExp(
       r'\b(sports?|deportes?|esportes?|espn\w*|tsn\d*|sportsnet|dazn|bein|'
-      r'eurosport|supersport|nfl|nba|nhl|mlb|mls|ncaa|ufc|wwe|pfl|ppv|f1|'
+      r'eurosport|supersport|nfl|nba|nhl|mlb|mls|ncaa|ufc|wwe|pfl|bkfc|ppv|f1|'
       r'formula 1|nascar|indycar|motogp|golf|tennis|boxing|hockey|soccer|'
       r'football|futbol|basketball|baseball|cricket|rugby|racing|redzone)\b',
       caseSensitive: false);

@@ -278,6 +278,16 @@ SportsGame? _combatEvent(Map<String, dynamic> e, SportsLeague league, String id,
         first = sides[0].trim();
         second = sides[1].trim();
       }
+    } else if (league.id == 'boxing.bkfc') {
+      // "BKFC 70 Hollywood FL Palomino vs Davis", "BKFC Fight Night Hershey
+      // Pague vs Richman": the headliners' surnames close the title.
+      final m = RegExp(r"(\p{L}[\p{L}'.-]*)\s+vs\.?\s+(\p{L}[\p{L}'.-]*)\s*$",
+              unicode: true, caseSensitive: false)
+          .firstMatch(title);
+      if (m != null) {
+        first = m.group(1)!;
+        second = m.group(2)!;
+      }
     }
   }
   SportsTeam fighter(String name, String badge) => SportsTeam(
@@ -304,7 +314,7 @@ SportsGame? _combatEvent(Map<String, dynamic> e, SportsLeague league, String id,
   // like golf (US-Eastern midnight, "Nov 4"), and the channel search looks
   // at that whole day instead of the evening before.
   DateTime? end;
-  if (league.isDarts && start.hour == 0 && start.minute == 0) {
+  if (league.dateOnlyAtMidnight && start.hour == 0 && start.minute == 0) {
     start = DateTime.utc(start.year, start.month, start.day, 4);
     end = start;
   }
@@ -363,6 +373,7 @@ const _qmjhlNicknames = [
 
 const _clubWords = {
   'ac', 'as', 'bc', 'bk', 'cf', 'fc', 'kb', 'kk', 'sc', 'sk', //
+  'rlfc', 'arlfc', // English rugby league: "Doncaster RLFC" = Doncaster
   'basket', 'basketball', 'basketbol', 'baloncesto', 'pallacanestro',
 };
 

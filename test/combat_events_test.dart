@@ -67,6 +67,43 @@ void main() {
     expect(finished.second.score, null);
   });
 
+  // Owner, 2026-12-01: "Add bkfc in the leagues". TheSportsDB 4567 lists
+  // every BKFC card at 00:00 UTC (no time) and names it "BKFC Fight Night
+  // Hershey Pague vs Richman" (no fighters in the home / away fields).
+  test('BKFC: TheSportsDB league, headliners from the title, date-only card',
+      () {
+    final league = sportsLeagueById('boxing.bkfc')!;
+    expect(league.sportsDbId, '4567');
+    expect(league.kind, SportsKind.fight);
+    expect(league.region, 'Fighting');
+    expect(league.hasStandings, false);
+
+    final g = parse('boxing.bkfc', 'BKFC Fight Night Hershey Pague vs Richman');
+    expect(g.isEventOnly, false);
+    expect(g.first.name, 'Pague');
+    expect(g.second.name, 'Richman');
+    expect(g.event!.title, 'BKFC Fight Night Hershey Pague vs Richman');
+    // Midnight UTC = no time: that day (US Eastern midnight), not the
+    // evening before.
+    expect(g.start, DateTime.utc(2026, 10, 27, 4));
+    expect(g.end, g.start);
+
+    final numbered =
+        parse('boxing.bkfc', 'BKFC 70 Hollywood FL Palomino vs Davis');
+    expect(numbered.first.name, 'Palomino');
+    expect(numbered.second.name, 'Davis');
+
+    final card = parse('boxing.bkfc', 'BKFC 77');
+    expect(card.isEventOnly, true);
+    expect(card.title, 'BKFC 77');
+
+    // A real time stays a time.
+    final timed = parse('boxing.bkfc', 'BKFC 80 Smith vs Jones',
+        extra: {'strTimestamp': '2026-10-28T01:00:00'});
+    expect(timed.start, DateTime.utc(2026, 10, 28, 1));
+    expect(timed.end, isNull);
+  });
+
   test('WWE/AEW retain show titles, UTC time and event-only layout', () {
     for (final (id, title) in [
       ('wrestling.wwe', 'RAW #1744'),
