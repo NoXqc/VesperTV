@@ -582,6 +582,16 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-12-01 - Media Hub IPTV copies from leftover catalog rows (`claude/hub-iptv-rows`, worktree
+  `VesperTV-claude-hubrows`, from main 2a055be4, APK 1124):** cillfog (LOG-66V8L3, 1122, fresh start): the copies still
+  answered 404 (the 1122 direct-link fix wasn't the whole story) while Movies played the film. Copies now come only from
+  categories the provider still lists (`HubIptvSources.copyMismatch`, `PlaylistManager.listedVodCategories`: an Xtream
+  category it stops listing keeps its rows in the catalog database) and the year is read from the provider's title first
+  (`copyYear`: a stored date can be another film's TMDB stamp). Log `HubIptvSources: same title: xt_vod_N ...` names the
+  rows and verdicts. 1124's log (LOG-DJBEBQ): the row Movies plays was "other title" ("The Odyssey 2026": a bare year
+  after the title) -> `mismatch` takes a bare year as the year when the rest is the title and the Hub year is known
+  (APK 1125). Row in dev-notes/bugs-and-fixes.md; hub_iptv_sources_test (+3). Analyze 16. Not
+  confirmed on his Dispatcharr yet.
 - **Claude, 2026-12-01 - merged into main + pushed (owner: "Merge&commit all and testbuild"):** (1) **Phone What's New slideshow + switch** (`claude/phone-slideshow`, owner on 1118: "No slide show" -> "a toggle"): Media Hub phone = slideshow as item 0 of the rows' list (`_phoneSpotlightOn`), Home on a phone = first in the page, Settings > Appearance > Movies & TV Shows > What's New slideshow (`vesper_hub_whats_new`, per viewer, on). (2) **Sync on the viewer's own Tuliprox**
   (`claude/tuliprox-sync`, uzumaki's Tuliprox 3.3.215 PR #1018): `SyncServer` (+ Player API login), `SyncServerRefused`, move / follow through the synced note `vesper_sync_home` (`SyncEngine.switchTo`: the mover replaces an older copy, followers keep their base), link codes carry the server, relay copy kept alive; Settings > Sync where / move / Devices no limit; Tuliprox admin sign-in refreshed on resume + 6 h, refused player sign-ins forgotten; timed syncs wait while off screen (`CloudSyncService.onScreen`). Owner-confirmed on the Homatics + phone (1121): moved, the other device followed on its own. dev-notes/cloud-sync.md (last section). (3) **Media Hub IPTV copies 404** (`claude/hub-iptv-direct`, cillfog LOG-ZDAGD9): `resolveArchiveOption` plays an IPTV copy's playlist address as is (a pre-followed one-time redirect was spent), no reuse on Resume; titles match without spaces. (4) **BKFC + Super League + RFL Championship** (`claude/sports-bkfc`): TheSportsDB 4567 / 4415 / 4589; BKFC date-only cards (`dateOnlyAtMidnight`), no rugby league tables on the free key. Plus Apple's `claude/sync-keep-lists` (#29) and `claude/linux-video`. Analyze 16, 3219 tests.
 - **Claude (apple session), 2026-12-01 - sync never removes hidden groups / favourites a device left out (`claude/sync-keep-lists`,
