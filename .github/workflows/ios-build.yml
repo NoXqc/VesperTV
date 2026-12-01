@@ -23,6 +23,11 @@ jobs:
   build:
     runs-on: macos-latest
     timeout-minutes: 60
+    # DIAGNOSTIC: four at once to catch the failure with its output kept.
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -83,7 +88,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.testflight }}
         with:
-          name: VesperTV-ios
+          name: VesperTV-ios-${{ matrix.try }}
           path: VesperTV-*-ios-unsigned.ipa
 
       # ---- Signed upload (TestFlight) ----------------------------------------
@@ -172,5 +177,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: build-ios-log
+          name: build-ios-log-${{ matrix.try }}
           path: build-ios.log
