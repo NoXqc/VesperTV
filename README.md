@@ -303,8 +303,12 @@ Bug reports, suggestions/improvements, or general discussion — join the
 GitHub. Please also visit us at r/VesperTV
 
 VesperTV is free and always will be. If you'd like to help with the server and
-development costs, you can [donate on Liberapay](https://liberapay.com/NoXQc/donate)
-(optional, it unlocks nothing: everyone gets the same app).
+development costs, you can [sponsor it on GitHub](https://github.com/sponsors/NoXqc)
+or [donate on Liberapay](https://liberapay.com/NoXQc/donate) (optional, it unlocks
+nothing: everyone gets the same app).
+
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/NoXqc)
+[![Donate on Liberapay](https://img.shields.io/badge/Donate-Liberapay-f6c915?logo=liberapay&logoColor=black)](https://liberapay.com/NoXQc/donate)
 
 ## Credits
 
