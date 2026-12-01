@@ -97,18 +97,26 @@ List<int>? parseSyncRecoveryCode(String code) {
 
 /// Puts [secret] on the vault under a new 16-digit code for
 /// [kSyncLinkLifetime]; one other device types the code to join (the
-/// relay deletes it on the first download). Throws [TransferException].
-Future<CloudTransfer> uploadSyncLink(List<int> secret) =>
-    uploadCloudTransfer({'secret': base64Url.encode(secret)}, kSyncLinkLifetime,
-        kind: 'sync-link', once: true);
+/// relay deletes it on the first download). [server]: where the sync lives
+/// when it isn't our relay (a Tuliprox, with its sign-in: the upload is
+/// sealed with the code). Throws [TransferException].
+Future<CloudTransfer> uploadSyncLink(List<int> secret, {SyncServer? server}) =>
+    uploadCloudTransfer({
+      'secret': base64Url.encode(secret),
+      if (server != null) 'server': server.toJson(),
+    }, kSyncLinkLifetime, kind: 'sync-link', once: true);
 
-/// The secret a link code holds. Throws [TransferException] (`notFound` =
-/// wrong or expired code, `invalid` = a Transfer code, not a link code).
-Future<List<int>> downloadSyncLink(String code) async {
+/// What a link code holds: the secret, and the sync's server when it isn't
+/// our relay. Throws [TransferException] (`notFound` = wrong or expired
+/// code, `invalid` = a Transfer code, not a link code).
+Future<({List<int> secret, SyncServer? server})> downloadSyncLink(
+    String code) async {
   final data = await downloadCloudTransfer(code, kind: 'sync-link');
   try {
     final secret = base64Url.decode(data['secret'] as String);
-    if (secret.length == kSyncSecretLength) return secret;
+    if (secret.length == kSyncSecretLength) {
+      return (secret: secret, server: SyncServer.fromJson(data['server']));
+    }
   } catch (_) {}
   throw const TransferException(TransferError.invalid);
 }
@@ -231,10 +239,129 @@ class SyncConflict implements Exception {
   final int current;
 }
 
-/// Talks to `/api/sync/<id>` for one secret.
+/// Where a sync lives. Null in [SyncState] = our relay (`/api/sync` on
+/// [cloudTransferBase], at most [kSyncMaxDevices] devices); else the
+/// viewer's own Tuliprox, whose Player API keeps VesperTV's sync since
+/// 3.3.215 (uzumaki's PR #1018; owner 2026-12-01: "they could sync as many
+/// devices as they wish"): the same routes under [root], no device limit.
+/// The sync still holds everything (every playlist, Tuliprox or not): the
+/// server only stores one blob sealed on the device (AES-256-GCM, keys from
+/// the sync secret) that it can't read.
+class SyncServer {
+  const SyncServer(this.root,
+      {this.tuliprox = false, this.base = '', this.user = '', this.pass = ''});
+
+  /// Absolute address the sync's routes sit under, no trailing slash:
+  /// `<root>/<id>`, `<root>/<id>/device`, `<root>/<id>/devices[/<slot>]`.
+  final String root;
+
+  /// A Tuliprox: its requests carry a playlist user's Player API sign-in
+  /// ([authFor]) as [user] on [base].
+  final bool tuliprox;
+
+  /// The Tuliprox's Player API address (`https://host[:port]/<web ui
+  /// path>`) and the playlist user it signs in as. The password travels
+  /// only sealed, like the playlist's own: in the sync's data (the note
+  /// that moves the other devices), a link code (sealed on the vault) and
+  /// this device's sync state file. So a device without that playlist can
+  /// join too.
+  final String base, user, pass;
+
+  /// For Settings: `tv.example.com` (never the path or the login).
+  String get host => Uri.tryParse(root)?.host ?? '';
+
+  /// Our relay's routes.
+  static String get relayRoot => '$cloudTransferBase/api/sync';
+
+  /// Sign-in headers for [server]'s requests (a Tuliprox: its Player API
+  /// `Authorization`), set by the app; [fresh] = sign in again (the server
+  /// answered 401). Empty = the sign-in failed.
+  static Future<Map<String, String>> Function(SyncServer server, {bool fresh})?
+      authFor;
+
+  Map<String, Object?> toJson() => {
+        'root': root,
+        if (tuliprox) ...{
+          'tuliprox': true,
+          'base': base,
+          'user': user,
+          'pass': pass,
+        },
+      };
+
+  static SyncServer? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final root = json['root'];
+    if (root is! String || !_isWebRoot(root)) return null;
+    final tuliprox = json['tuliprox'] == true;
+    String text(String k) => json[k] is String ? json[k] as String : '';
+    if (tuliprox && (!_isWebRoot(text('base')) || text('user').isEmpty)) {
+      return null;
+    }
+    return SyncServer(root.replaceFirst(RegExp(r'/+$'), ''),
+        tuliprox: tuliprox,
+        base: text('base').replaceFirst(RegExp(r'/+$'), ''),
+        user: text('user'),
+        pass: text('pass'));
+  }
+
+  static bool _isWebRoot(String s) {
+    final u = Uri.tryParse(s);
+    return u != null &&
+        (u.scheme == 'https' || u.scheme == 'http') &&
+        u.host.isNotEmpty;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SyncServer &&
+      other.root == root &&
+      other.tuliprox == tuliprox &&
+      other.base == base &&
+      other.user == user &&
+      other.pass == pass;
+
+  @override
+  int get hashCode => Object.hash(root, tuliprox, base, user, pass);
+
+  /// For logs: never the login.
+  @override
+  String toString() => tuliprox ? 'Tuliprox on $host' : 'sync server $host';
+}
+
+/// Why the sync's own Tuliprox refused it ([SyncServerRefused]).
+enum SyncServerProblem {
+  /// Vesper sync is off for this playlist user (403 `feature_disabled`).
+  off,
+
+  /// The playlist user's sign-in was refused (401 after signing in again).
+  signIn,
+
+  /// The server is out of room for sync data (507).
+  full,
+}
+
+/// The sync's Tuliprox refused it; the data on this device is untouched.
+/// Settings offers to move the sync back to VesperTV's server.
+class SyncServerRefused implements Exception {
+  const SyncServerRefused(this.problem);
+  final SyncServerProblem problem;
+
+  @override
+  String toString() => 'SyncServerRefused(${problem.name})';
+}
+
+/// Talks to `/api/sync/<id>` (or a Tuliprox's sync routes) for one secret.
 class SyncClient {
-  SyncClient(this.keys, {this.deviceId, this.label, http.Client? client})
-      : _http = client ?? http.Client();
+  SyncClient(this.keys,
+      {this.deviceId,
+      this.label,
+      http.Client? client,
+      String? root,
+      this.auth = const {},
+      this.reauth})
+      : _http = client ?? http.Client(),
+        root = root ?? SyncServer.relayRoot;
 
   final VaultKeys keys;
 
@@ -246,9 +373,24 @@ class SyncClient {
   final String? label;
   final http.Client _http;
 
+  /// The address the sync's routes sit under ([SyncServer.root]).
+  final String root;
+
+  /// [SyncServer.authFor]'s headers, on every request (renewed by
+  /// [reauth]).
+  Map<String, String> auth;
+
+  /// A Tuliprox's fresh sign-in after a 401 (null = our relay: no sign-in,
+  /// and no [SyncServerRefused]).
+  final Future<Map<String, String>> Function()? reauth;
+
   /// [label]: the plain [SyncDeviceLabel.encode] text; sealed here.
+  /// [server]: where the sync lives (null = our relay).
   static Future<SyncClient> forSecret(List<int> secret,
-      {String? deviceId, String? label, http.Client? client}) async {
+      {String? deviceId,
+      String? label,
+      http.Client? client,
+      SyncServer? server}) async {
     final keys = await VaultKeys.fromMaster(secret);
     String? sealed;
     if (label != null && deviceId != null) {
@@ -257,22 +399,36 @@ class SyncClient {
           .encode(await sealVaultBlob(keys, utf8.encode(label)))
           .replaceAll('=', '');
     }
-    return SyncClient(keys, deviceId: deviceId, label: sealed, client: client);
+    final authFor = SyncServer.authFor;
+    final auth = server == null || authFor == null
+        ? const <String, String>{}
+        : await authFor(server);
+    return SyncClient(keys,
+        deviceId: deviceId,
+        label: sealed,
+        client: client,
+        root: server?.root,
+        auth: auth,
+        reauth: server != null && server.tuliprox
+            ? () async => authFor == null
+                ? const <String, String>{}
+                : await authFor(server, fresh: true)
+            : null);
   }
 
-  Uri get _uri => Uri.parse('$cloudTransferBase/api/sync/${keys.id}');
+  Uri get _uri => Uri.parse('$root/${keys.id}');
 
   Map<String, String> get _headers => {
         ...kRelayAppHeaders,
+        ...auth,
         if (deviceId != null) 'X-Sync-Device': deviceId!,
         if (deviceId != null && label != null) 'X-Sync-Label': label!,
       };
 
-  Uri get _devicesUri =>
-      Uri.parse('$cloudTransferBase/api/sync/${keys.id}/devices');
+  Uri get _devicesUri => Uri.parse('$root/${keys.id}/devices');
 
-  /// The places in use and the names the devices sealed. Throws
-  /// [TransferException] or [SyncRevoked].
+  /// The places in use and the names the devices sealed; `max` 0 = no
+  /// limit (a Tuliprox). Throws [TransferException] or [SyncRevoked].
   Future<SyncDeviceSlots> devices() async {
     final res = await _call(() => _http
         .get(_devicesUri, headers: {..._headers, 'X-Vault-Token': keys.token}));
@@ -318,7 +474,7 @@ class SyncClient {
   /// at its next sync. Missing counts as freed.
   Future<void> removeDevice(String slot) async {
     final res = await _call(() => _http.delete(Uri.parse('$_devicesUri/$slot'),
-        headers: {...kRelayAppHeaders, 'X-Vault-Token': keys.token}));
+        headers: {...kRelayAppHeaders, ...auth, 'X-Vault-Token': keys.token}));
     if (res.statusCode == 410) throw const SyncRevoked();
     if (res.statusCode != 204 && res.statusCode != 404) {
       throw const TransferException(TransferError.unreachable);
@@ -415,7 +571,7 @@ class SyncClient {
   /// counts as removed.
   Future<void> delete() async {
     final res = await _call(() => _http.delete(_uri,
-        headers: {...kRelayAppHeaders, 'X-Vault-Token': keys.token}));
+        headers: {...kRelayAppHeaders, ...auth, 'X-Vault-Token': keys.token}));
     if (res.statusCode != 204 && res.statusCode != 404) {
       throw const TransferException(TransferError.unreachable);
     }
@@ -425,7 +581,7 @@ class SyncClient {
   Future<void> leave() async {
     if (deviceId == null) return;
     final res = await _call(() => _http.delete(
-        Uri.parse('$cloudTransferBase/api/sync/${keys.id}/device'),
+        Uri.parse('$root/${keys.id}/device'),
         headers: {..._headers, 'X-Vault-Token': keys.token}));
     if (res.statusCode != 204 && res.statusCode != 404) {
       throw const TransferException(TransferError.unreachable);
@@ -439,10 +595,29 @@ class SyncClient {
     return m == null ? null : int.parse(m.group(1)!);
   }
 
-  static Future<http.Response> _call(
-      Future<http.Response> Function() send) async {
+  Future<http.Response> _call(Future<http.Response> Function() send) async {
     try {
-      final res = await send().timeout(_timeout);
+      var res = await send().timeout(_timeout);
+      final again = reauth;
+      if (again != null) {
+        // A Tuliprox token that ran out (a server restart, a long sleep):
+        // sign in again once.
+        if (res.statusCode == 401) {
+          auth = await again();
+          res = await send().timeout(_timeout);
+          if (res.statusCode == 401) {
+            throw const SyncServerRefused(SyncServerProblem.signIn);
+          }
+        }
+        if (res.statusCode == 403 &&
+            res.headers['x-sync-error'] == null &&
+            res.body.trim() == 'feature_disabled') {
+          throw const SyncServerRefused(SyncServerProblem.off);
+        }
+        if (res.statusCode == 507) {
+          throw const SyncServerRefused(SyncServerProblem.full);
+        }
+      }
       if (res.statusCode == 429) {
         throw const TransferException(TransferError.unreachable);
       }
@@ -463,7 +638,19 @@ class SyncClient {
       rethrow;
     } on SyncRemoved {
       rethrow;
-    } catch (_) {
+    } on SyncServerRefused {
+      rethrow;
+    } catch (e) {
+      // Most are the device's own network (a DNS failure, a dropped
+      // connection, a phone between Wi-Fi and mobile data): say which.
+      final why = switch (e) {
+        SocketException(:final osError?) => 'network: ${osError.message}',
+        SocketException(:final message) => 'network: $message',
+        http.ClientException(:final message) => 'connection: $message',
+        TimeoutException() => 'no answer in ${_timeout.inSeconds} s',
+        _ => '${e.runtimeType}',
+      };
+      debugPrint('Sync: ${Uri.tryParse(root)?.host ?? '?'} not reached ($why)');
       throw const TransferException(TransferError.unreachable);
     }
   }
@@ -511,9 +698,14 @@ class SyncState {
     this.pending = const {},
     this.deferred = const {},
     this.lastSync,
+    this.server,
+    this.relayChecked,
   });
 
   final List<int> secret;
+
+  /// Where this sync lives; null = our relay ([SyncServer]).
+  final SyncServer? server;
 
   /// This device's slot on the relay (see [SyncClient.deviceId]).
   final String? deviceId;
@@ -531,12 +723,21 @@ class SyncState {
   final Map<String, Object?> deferred;
   final DateTime? lastSync;
 
+  /// On a Tuliprox: when this device last kept our relay's old copy alive
+  /// ([SyncEngine.keepRelayCopy]); it holds the note that sends a device
+  /// joining with the recovery code to the Tuliprox.
+  final DateTime? relayChecked;
+
+  /// [server]: [SyncState.relay] moves the sync back to our relay; left
+  /// out = unchanged.
   SyncState copyWith({
     int? version,
     SyncSnapshot? base,
     Map<String, int>? pending,
     Map<String, Object?>? deferred,
     DateTime? lastSync,
+    Object? server = _keep,
+    DateTime? relayChecked,
   }) =>
       SyncState(
         secret: secret,
@@ -546,7 +747,35 @@ class SyncState {
         pending: pending ?? this.pending,
         deferred: deferred ?? this.deferred,
         lastSync: lastSync ?? this.lastSync,
+        server: identical(server, _keep)
+            ? this.server
+            : (identical(server, relay) ? null : server as SyncServer?),
+        relayChecked: relayChecked ?? this.relayChecked,
       );
+
+  /// The same sync kept on [server] (null = our relay) from now on, merged
+  /// against [base] at [version]: a device that follows a move keeps its
+  /// own base (the old copy the new one grew from), so what changed on the
+  /// new server since wins; the device that moves passes the new server's
+  /// copy (an older stay there), so this device's data replaces it. Unsent
+  /// changes and held keys stay.
+  SyncState movedTo(SyncServer? server,
+          {required int version, required SyncSnapshot? base}) =>
+      SyncState(
+        secret: secret,
+        deviceId: deviceId,
+        version: version,
+        base: base,
+        pending: pending,
+        deferred: deferred,
+        lastSync: lastSync,
+        server: server,
+      );
+
+  static const _keep = Object();
+
+  /// [copyWith]'s `server` for "back to our relay".
+  static const relay = _Relay();
 
   Map<String, Object?> toJson() => {
         'secret': base64Url.encode(secret),
@@ -556,6 +785,9 @@ class SyncState {
         'pending': pending,
         if (deferred.isNotEmpty) 'deferred': deferred,
         if (lastSync != null) 'lastSync': lastSync!.millisecondsSinceEpoch,
+        if (server != null) 'server': server!.toJson(),
+        if (relayChecked != null)
+          'relayChecked': relayChecked!.millisecondsSinceEpoch,
       };
 
   static SyncState? fromJson(Object? json) {
@@ -567,6 +799,7 @@ class SyncState {
       final deferred = json['deferred'];
       final last = json['lastSync'];
       final device = json['device'];
+      final checked = json['relayChecked'];
       return SyncState(
         secret: secret,
         deviceId: device is String ? device : null,
@@ -582,11 +815,19 @@ class SyncState {
             deferred is Map ? Map<String, Object?>.from(deferred) : const {},
         lastSync:
             last is int ? DateTime.fromMillisecondsSinceEpoch(last) : null,
+        server: SyncServer.fromJson(json['server']),
+        relayChecked: checked is int
+            ? DateTime.fromMillisecondsSinceEpoch(checked)
+            : null,
       );
     } catch (_) {
       return null;
     }
   }
+}
+
+class _Relay {
+  const _Relay();
 }
 
 /// Where [SyncState] lives. The app's one is a file in the support folder
@@ -765,9 +1006,123 @@ class SyncEngine {
 
   /// Starts syncing with a new secret (first device) or a linked/recovered
   /// one (joining device). The next [sync] does the work. [deviceId] keeps
-  /// this device's id (Reset sync code); null = a new one.
-  Future<void> start(List<int> secret, {String? deviceId}) => store
-      .save(SyncState(secret: secret, deviceId: deviceId ?? newSyncDeviceId()));
+  /// this device's id (Reset sync code); null = a new one. [server]: where
+  /// the sync lives (null = our relay).
+  Future<void> start(List<int> secret,
+          {String? deviceId, SyncServer? server}) =>
+      store.save(SyncState(
+          secret: secret,
+          deviceId: deviceId ?? newSyncDeviceId(),
+          server: server));
+
+  // ----------------------------------------------------- moving the sync
+
+  /// The note ([AppConstants.keySyncHome], a synced setting) that sends the
+  /// devices of this sync to [server] (null = our relay). The device that
+  /// moves writes it, so the old copy tells the others where to go.
+  Future<String> homeNote(SyncServer? server) async {
+    final state = await store.load();
+    final id =
+        state == null ? '' : (await VaultKeys.fromMaster(state.secret)).id;
+    return jsonEncode({'id': id, 'server': server?.toJson()});
+  }
+
+  /// Where the last merged snapshot's note says this sync lives, when that
+  /// isn't where this device syncs: `(server: null)` = our relay. Null = stay.
+  Future<({SyncServer? server})?> movedElsewhere() async {
+    final state = await store.load();
+    if (state == null) return null;
+    final note = await _noteIn(state.base?.values, state.secret);
+    if (note == null || note.server == state.server) return null;
+    return note;
+  }
+
+  static Future<({SyncServer? server})?> _noteIn(
+      Map<String, Object?>? values, List<int> secret) async {
+    final v = values?[AppConstants.keySyncHome];
+    final text = v is Map ? v['v'] : v;
+    if (text is! String) return null;
+    try {
+      final m = jsonDecode(text);
+      if (m is! Map) return null;
+      if (m['id'] != (await VaultKeys.fromMaster(secret)).id) return null;
+      final server = SyncServer.fromJson(m['server']);
+      if (m['server'] != null && server == null) return null;
+      return (server: server);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Keeps this sync on [target] (null = our relay) from now on; the next
+  /// [sync] merges there. [follow]: another device moved it (the note in
+  /// the merged snapshot): this device keeps its base, the old copy the new
+  /// one grew from. Else this device moves it: an older copy already on
+  /// [target] (a sync moved back and forth) is replaced by this device's
+  /// data, unless that copy's own note says the others are there already
+  /// (then this device follows). This device's place on the old server is
+  /// freed (our relay counts [kSyncMaxDevices]). Throws [TransferException]
+  /// / [SyncServerRefused] when [target] can't be read.
+  Future<void> switchTo(SyncServer? target,
+      {required bool follow, http.Client? httpClient}) async {
+    final state = await store.load();
+    if (state == null || state.server == target) return;
+    var version = 0;
+    SyncSnapshot? base = state.base;
+    if (!follow) {
+      final client = await SyncClient.forSecret(state.secret,
+          client: httpClient, server: target);
+      try {
+        final there = await client.fetch();
+        final note = await _noteIn(there.snapshot?.values, state.secret);
+        final arrived = note != null && note.server == target;
+        if (there.version > 0 && !arrived) {
+          version = there.version;
+          base = there.snapshot;
+        }
+      } finally {
+        if (httpClient == null) client.close();
+      }
+    }
+    await store.save(state.movedTo(target, version: version, base: base));
+    debugPrint('Sync: ${follow ? 'following the sync' : 'moving the sync'} to '
+        '${target ?? "VesperTV's server"}');
+    final old = await SyncClient.forSecret(state.secret,
+        deviceId: state.deviceId, client: httpClient, server: state.server);
+    try {
+      await old.leave();
+    } catch (_) {
+      // Best effort: an unused place frees itself after 30 days.
+    } finally {
+      if (httpClient == null) old.close();
+    }
+  }
+
+  /// On a Tuliprox: reads our relay's old copy now and then (every 20 days),
+  /// so the relay keeps it (deleted after 3 months unused) and a device
+  /// joining with the recovery code still finds the note to the Tuliprox.
+  /// Takes no place there (no device id). Best effort.
+  Future<void> keepRelayCopy({http.Client? httpClient}) async {
+    final state = await store.load();
+    if (state == null || state.server == null) return;
+    final checked = state.relayChecked;
+    if (checked != null &&
+        _now().difference(checked) < const Duration(days: 20)) {
+      return;
+    }
+    final client = await SyncClient.forSecret(state.secret, client: httpClient);
+    try {
+      await client.fetch();
+    } catch (_) {
+      // Next time.
+    } finally {
+      if (httpClient == null) client.close();
+    }
+    final now = await store.load();
+    if (now != null && now.server == state.server) {
+      await store.save(now.copyWith(relayChecked: _now()));
+    }
+  }
 
   /// Stops syncing on this device (its data stays). [leave]: free its slot
   /// on the relay first, best effort (an unused slot frees itself after
@@ -776,7 +1131,7 @@ class SyncEngine {
     final state = leave ? await store.load() : null;
     if (state != null && state.deviceId != null) {
       final c = await SyncClient.forSecret(state.secret,
-          deviceId: state.deviceId, client: client);
+          deviceId: state.deviceId, client: client, server: state.server);
       try {
         await c.leave();
       } catch (_) {
@@ -929,7 +1284,10 @@ class SyncEngine {
     final client = offline
         ? null
         : await SyncClient.forSecret(state.secret,
-            deviceId: state.deviceId, label: deviceLabel, client: httpClient);
+            deviceId: state.deviceId,
+            label: deviceLabel,
+            client: httpClient,
+            server: state.server);
     try {
       for (var attempt = 0;; attempt++) {
         final remote = client == null

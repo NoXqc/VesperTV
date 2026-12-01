@@ -384,7 +384,9 @@ class TuliproxCapabilities {
       this.freeSharedJoinsInUse = 0,
       this.sharedJoins = 0,
       this.shareLiveStreams = false,
-      this.targetName});
+      this.targetName,
+      this.vesperSync = false,
+      this.vesperSyncPath});
   final bool sourceSwitch;
   final bool joinable;
   final int maxConnections;
@@ -416,6 +418,12 @@ class TuliproxCapabilities {
   /// doesn't: 3.3.207's one-off recording needs it, newer servers fill it
   /// in; see [Tuliprox.recordOnServer]).
   final String? targetName;
+
+  /// The server keeps VesperTV's cloud sync for this playlist user (Tuliprox
+  /// 3.3.215+, `player_features.vesper_sync`), under [vesperSyncPath]
+  /// (`{web_ui_path}/api/v1/me/vesper-sync`).
+  final bool vesperSync;
+  final String? vesperSyncPath;
 
   /// Server recordings can be listed / played here.
   bool get canReadRecordings =>
@@ -451,6 +459,10 @@ class TuliproxCapabilities {
       sharedJoins: _int(j['shared_joins']) ?? 0,
       shareLiveStreams: j['share_live_streams'] == true,
       targetName: target is String && target.isNotEmpty ? target : null,
+      vesperSync: j['vesper_sync'] == true,
+      vesperSyncPath: j['vesper_sync_path'] is String
+          ? j['vesper_sync_path'] as String
+          : null,
     );
   }
 }
@@ -907,6 +919,18 @@ class TuliproxUsers {
 }
 
 /// The signed-in Tuliprox (one server) and the player's lookups on it.
+/// A Tuliprox that keeps VesperTV's cloud sync for a playlist user
+/// ([Tuliprox.syncHomes]): the sync routes' [root], the Player API [base] and
+/// the playlist login the sync signs in with.
+class TuliproxSyncHome {
+  const TuliproxSyncHome(
+      {required this.root,
+      required this.base,
+      required this.user,
+      required this.pass});
+  final String root, base, user, pass;
+}
+
 class Tuliprox {
   Tuliprox._();
   static final instance = Tuliprox._();
@@ -957,8 +981,25 @@ class Tuliprox {
   /// stream is Tuliprox's busy video (a refusal shows the error screen).
   final fallbackNotice = ValueNotifier<({String url, String reason})?>(null);
 
+  /// Refreshes the Settings > Tuliprox sign-in every 6 hours while the app
+  /// runs ([onResumed]).
+  Timer? _keepAlive;
+
+  /// The app came back to the screen (and every 6 hours): the saved
+  /// sign-in is refreshed when it is over an hour old. Tuliprox refreshes
+  /// only a token that is still valid (`web_ui.auth.token_ttl_mins`, 12 h
+  /// on some servers), and the token was only refreshed when Sources used
+  /// it, so a box left off overnight lost it: Sources fell back to
+  /// "Source 2" (no provider names).
+  void onResumed() {
+    final l = login.value;
+    if (l != null) unawaited(_fresh(l));
+  }
+
   void attach(StorageService storage) {
     _storage = storage;
+    _keepAlive?.cancel();
+    _keepAlive = Timer.periodic(const Duration(hours: 6), (_) => onResumed());
     _found.clear();
     try {
       final found = jsonDecode(storage.getTuliproxFound());
@@ -1149,6 +1190,13 @@ class Tuliprox {
     }
   }
 
+  /// Drops the remembered player sign-in (and what it was allowed) of
+  /// [user] on [base]: the next request signs in again.
+  void _forgetPlayer(String base, String user) {
+    _players.remove('$base|$user');
+    _caps.remove('$base|$user');
+  }
+
   /// [l]'s capabilities, kept 5 minutes; null = no player routes.
   Future<TuliproxCapabilities?> _capsOf(TuliproxLogin l) async {
     final key = '${l.base}|${l.username}';
@@ -1161,6 +1209,13 @@ class Tuliprox {
     TuliproxCapabilities? caps;
     try {
       caps = await api.capabilities(l);
+    } on TuliproxLoginException {
+      // A playlist sign-in the server no longer takes (a restart with a
+      // new signing secret, or past its lifetime): sign in again next time
+      // instead of keeping it 20 minutes.
+      _forgetPlayer(l.base, l.username);
+      debugPrint('Tuliprox: player sign-in refused, signing in again later');
+      return null;
     } catch (e) {
       debugPrint('Tuliprox: capabilities not read ($e)');
     }
@@ -1176,6 +1231,64 @@ class Tuliprox {
             'canList=${caps.canReadRecordings} canRecord=${caps.canRecord} '
             '-> serverDvr=${serverDvr.value}');
     return caps;
+  }
+
+  // --- VesperTV's cloud sync on the viewer's own Tuliprox (3.3.215+) ---
+
+  /// The Tuliprox servers among [logins] (each playlist's server, user and
+  /// password) that keep VesperTV's sync for that playlist user
+  /// (capabilities `vesper_sync`): one per server, its first such user.
+  /// Each user signs in to the Player API like the player routes do
+  /// ([playerLogin]); servers not known as Tuliprox are skipped.
+  Future<List<TuliproxSyncHome>> syncHomes(
+      Iterable<({String server, String user, String pass})> logins) async {
+    final homes = <String, TuliproxSyncHome>{};
+    for (final login in logins) {
+      final host = Uri.tryParse(login.server)?.host.toLowerCase() ?? '';
+      final base = _found[host];
+      if (host.isEmpty || base == null || homes.containsKey(host)) continue;
+      if (login.user.isEmpty || login.pass.isEmpty) continue;
+      final l = await playerLogin(TuliproxChannelRef(
+          username: login.user, id: 0, password: login.pass, base: base));
+      if (l == null) continue;
+      final caps = await _capsOf(l);
+      if (caps == null || !caps.vesperSync) continue;
+      homes[host] = TuliproxSyncHome(
+          root: syncRootOf(base, caps.vesperSyncPath),
+          base: base,
+          user: login.user,
+          pass: login.pass);
+      debugPrint('Tuliprox: keeps VesperTV sync on ${hostOf(base)}');
+    }
+    return homes.values.toList();
+  }
+
+  /// The sync routes' address: [path] (`{web_ui_path}/api/v1/me/vesper-sync`)
+  /// put on [base] (which already holds the Web UI path, as the
+  /// capabilities request used it), else on [base]'s host.
+  static String syncRootOf(String base, String? path) {
+    const routes = '/api/v1/me/vesper-sync';
+    if (path == null || path.isEmpty || path.endsWith(routes)) {
+      return '$base$routes';
+    }
+    final u = Uri.parse(base);
+    final p = path.startsWith('/') ? path : '/$path';
+    return '${u.scheme}://${u.authority}$p'.replaceFirst(RegExp(r'/+$'), '');
+  }
+
+  /// The Player API header for the sync kept on [base] as [user]
+  /// (`SyncServer.authFor`); [fresh]: the server said 401, sign in again.
+  /// Empty when the sign-in fails (the server then refuses the sync).
+  Future<Map<String, String>> syncAuth(String base, String user, String pass,
+      {bool fresh = false}) async {
+    final key = '$base|$user';
+    if (fresh) {
+      _players.remove(key);
+      _playerRefused.remove(key);
+    }
+    final l = await playerLogin(
+        TuliproxChannelRef(username: user, id: 0, password: pass, base: base));
+    return l == null ? const {} : {'Authorization': 'Bearer ${l.token}'};
   }
 
   /// [ref]'s own open stream: the one found after the start ([noteStarted]),
@@ -1477,6 +1590,7 @@ class Tuliprox {
     } on TuliproxForbiddenException {
       debugPrint('Tuliprox: this login may not read streams (not an admin)');
     } on TuliproxLoginException {
+      _forgetPlayer(ref.base, ref.username);
       debugPrint('Tuliprox: the saved sign-in was refused');
     } catch (e) {
       debugPrint('Tuliprox: sources of $ref failed ($e)');

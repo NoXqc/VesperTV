@@ -4522,4 +4522,37 @@ const Map<String, String> kPt = {
       "Apresentação de Novidades",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
       "A apresentação de novos filmes e séries no topo de Filmes e Séries no Media Hub. Desligada: abrem nas respetivas filas.",
+  // Sync on your own Tuliprox (Tuliprox 3.3.215+).
+  "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
+      "Não foi possível contactar o seu servidor Tuliprox ({host}). Verifique a ligação à Internet deste dispositivo e tente novamente.",
+  "Your Tuliprox server ({host}) turned Vesper sync off for this playlist user. Move the sync back to VesperTV's server, or ask the server's owner to turn it on again.":
+      "O seu servidor Tuliprox ({host}) desligou a sincronização Vesper para este utilizador da lista. Devolva a sincronização ao servidor do VesperTV ou peça ao dono do servidor que a volte a ligar.",
+  "Your Tuliprox server ({host}) refused the playlist's sign-in. Check the playlist's user name and password, or move the sync back to VesperTV's server.":
+      "O seu servidor Tuliprox ({host}) recusou o início de sessão da lista. Verifique o nome de utilizador e a palavra-passe da lista ou devolva a sincronização ao servidor do VesperTV.",
+  "Your Tuliprox server ({host}) is out of room for the sync. Free some space on it, or move the sync back to VesperTV's server.":
+      "O seu servidor Tuliprox ({host}) ficou sem espaço para a sincronização. Liberte espaço nele ou devolva a sincronização ao servidor do VesperTV.",
+  "Kept on VesperTV's server (up to {max} devices).":
+      "Guardada no servidor do VesperTV (até {max} dispositivos).",
+  "Kept on your Tuliprox server ({host}), no device limit.":
+      "Guardada no seu servidor Tuliprox ({host}), sem limite de dispositivos.",
+  "Move the sync back to VesperTV's server":
+      "Devolver a sincronização ao servidor do VesperTV",
+  "Move the sync to your Tuliprox server":
+      "Mover a sincronização para o seu servidor Tuliprox",
+  "VesperTV's server takes up to {max} devices. Your devices follow at their next sync; past {max}, a device stops syncing until another one is removed.":
+      "O servidor do VesperTV aceita até {max} dispositivos. Os seus dispositivos seguem na próxima sincronização; acima de {max}, um dispositivo deixa de sincronizar até outro ser removido.",
+  "Your devices follow at their next sync, with no device limit. Everything keeps syncing: every playlist, Tuliprox or not. Your Tuliprox ({host}) only stores the data sealed: it can't read it. Devices on VesperTV 1.0.74 or older stay on the old copy until they're updated.":
+      "Os seus dispositivos seguem na próxima sincronização, sem limite de dispositivos. Tudo continua a sincronizar: todas as listas, Tuliprox ou não. O seu Tuliprox ({host}) só guarda os dados selados: não os consegue ler. Os dispositivos com o VesperTV 1.0.74 ou anterior ficam na cópia antiga até serem atualizados.",
+  "Where should the sync live?":
+      "Onde guardar a sincronização?",
+  "Your Tuliprox server":
+      "O seu servidor Tuliprox",
+  "{host} · no device limit. It stores your data sealed: it can't read it.":
+      "{host} · sem limite de dispositivos. Guarda os seus dados selados: não os consegue ler.",
+  "VesperTV's server":
+      "O servidor do VesperTV",
+  "Up to {max} devices.":
+      "Até {max} dispositivos.",
+  "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
+      "{used} dispositivos nesta sincronização. O seu servidor Tuliprox não tem limite de dispositivos. Um dispositivo sem uso durante 30 dias sai sozinho.",
 };

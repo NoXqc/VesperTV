@@ -695,6 +695,11 @@ class AppConstants {
   /// delete it. Device-only: never part of a transfer.
   static const String keyCloudTransfer = 'vesper_cloud_transfer';
 
+  /// Where this cloud sync lives (`SyncEngine.homeNote`): the device that
+  /// moved it to a Tuliprox (or back) writes it, the others follow. Synced,
+  /// never transferred or backed up.
+  static const String keySyncHome = 'vesper_sync_home';
+
   /// UI language for the whole device (not per viewer): 'auto' follows the
   /// system language, or a language code ('en', 'fr', 'es', 'it'). See lib/l10n/l10n.dart.
   static const String keyLanguage = 'vesper_language';

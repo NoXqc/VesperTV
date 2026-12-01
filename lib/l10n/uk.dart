@@ -4342,4 +4342,37 @@ const Map<String, String> kUk = {
       "Слайд-шоу «Що нового»",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
       "Слайд-шоу нових фільмів і серіалів угорі «Фільмів» і «Серіалів» у Media Hub. Вимкнено: вони відкриваються на своїх рядах.",
+  // Sync on your own Tuliprox (Tuliprox 3.3.215+).
+  "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
+      "Не вдалося зв'язатися з вашим сервером Tuliprox ({host}). Перевірте підключення цього пристрою до інтернету й спробуйте ще раз.",
+  "Your Tuliprox server ({host}) turned Vesper sync off for this playlist user. Move the sync back to VesperTV's server, or ask the server's owner to turn it on again.":
+      "Ваш сервер Tuliprox ({host}) вимкнув синхронізацію Vesper для цього користувача плейлиста. Поверніть синхронізацію на сервер VesperTV або попросіть власника сервера знову її ввімкнути.",
+  "Your Tuliprox server ({host}) refused the playlist's sign-in. Check the playlist's user name and password, or move the sync back to VesperTV's server.":
+      "Ваш сервер Tuliprox ({host}) відхилив вхід плейлиста. Перевірте ім'я користувача й пароль плейлиста або поверніть синхронізацію на сервер VesperTV.",
+  "Your Tuliprox server ({host}) is out of room for the sync. Free some space on it, or move the sync back to VesperTV's server.":
+      "На вашому сервері Tuliprox ({host}) не залишилося місця для синхронізації. Звільніть на ньому місце або поверніть синхронізацію на сервер VesperTV.",
+  "Kept on VesperTV's server (up to {max} devices).":
+      "Зберігається на сервері VesperTV (до {max} пристроїв).",
+  "Kept on your Tuliprox server ({host}), no device limit.":
+      "Зберігається на вашому сервері Tuliprox ({host}), без обмеження пристроїв.",
+  "Move the sync back to VesperTV's server":
+      "Повернути синхронізацію на сервер VesperTV",
+  "Move the sync to your Tuliprox server":
+      "Перенести синхронізацію на ваш сервер Tuliprox",
+  "VesperTV's server takes up to {max} devices. Your devices follow at their next sync; past {max}, a device stops syncing until another one is removed.":
+      "Сервер VesperTV приймає до {max} пристроїв. Ваші пристрої перейдуть під час наступної синхронізації; понад {max} пристрій перестає синхронізуватися, доки не буде видалено інший.",
+  "Your devices follow at their next sync, with no device limit. Everything keeps syncing: every playlist, Tuliprox or not. Your Tuliprox ({host}) only stores the data sealed: it can't read it. Devices on VesperTV 1.0.74 or older stay on the old copy until they're updated.":
+      "Ваші пристрої перейдуть під час наступної синхронізації, без обмеження пристроїв. Усе й далі синхронізується: кожен плейлист, з Tuliprox чи ні. Ваш Tuliprox ({host}) зберігає лише запечатані дані: він не може їх прочитати. Пристрої з VesperTV 1.0.74 або старішою залишаються на старій копії, доки їх не оновлять.",
+  "Where should the sync live?":
+      "Де зберігати синхронізацію?",
+  "Your Tuliprox server":
+      "Ваш сервер Tuliprox",
+  "{host} · no device limit. It stores your data sealed: it can't read it.":
+      "{host} · без обмеження пристроїв. Зберігає ваші дані запечатаними: не може їх прочитати.",
+  "VesperTV's server":
+      "Сервер VesperTV",
+  "Up to {max} devices.":
+      "До {max} пристроїв.",
+  "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
+      "Пристроїв у цій синхронізації: {used}. Ваш сервер Tuliprox не має обмеження пристроїв. Пристрій, що не використовувався 30 днів, сам вибуває.",
 };

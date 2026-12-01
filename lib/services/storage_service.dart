@@ -475,6 +475,10 @@ class StorageService {
   /// `{host: base URL}`. Holds no login. Device-only.
   String getTuliproxFound() =>
       _prefs.getString(AppConstants.keyTuliproxFound) ?? '';
+
+  /// Cloud sync's note of where the sync lives (`SyncEngine.homeNote`).
+  Future<void> setSyncHome(String note) =>
+      _prefs.setString(AppConstants.keySyncHome, note);
   Future<void> setTuliproxFound(String json) => json.isEmpty
       ? _prefs.remove(AppConstants.keyTuliproxFound)
       : _prefs.setString(AppConstants.keyTuliproxFound, json);
@@ -2313,6 +2317,8 @@ class StorageService {
     AppConstants.keyCatchupPlaces,
     // Every viewer's copy: the wallpaper file itself never transfers.
     AppConstants.keyWallpaperOnProfiles,
+    // Synced only ([_syncable]): which server THIS sync lives on.
+    AppConstants.keySyncHome,
   ];
 
   static const _goalPhoneCheckpoint = 'vesper_goal_phone_checkpoint';
@@ -2592,7 +2598,8 @@ class StorageService {
   };
 
   static bool _syncable(String key) =>
-      _transferable(key) && !_syncSkipExact.contains(key);
+      key == AppConstants.keySyncHome ||
+      (_transferable(key) && !_syncSkipExact.contains(key));
 
   /// Keys cloud sync may write while the app runs: the ones
   /// `PlaylistManager.applyActiveViewer` / `PlaybackService.reloadForViewer`
@@ -2624,6 +2631,8 @@ class StorageService {
     AppConstants.keyArchiveHistory,
     // Read when Multiview's Presets menu opens.
     AppConstants.keyMultiviewPresets,
+    // Read by the sync engine itself (SyncEngine.movedElsewhere).
+    AppConstants.keySyncHome,
   ];
 
   /// Cloud sync's view of the setup (`SyncData`, cloud_sync.dart): the
