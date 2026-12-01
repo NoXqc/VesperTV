@@ -162,6 +162,15 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Media Hub's What's New slideshow at the top of Movies / TV Shows, on
+  /// every device (phones since 2026-12-01). Per viewer, on by default.
+  bool get hubWhatsNew => _storage.getHubWhatsNew();
+
+  void setHubWhatsNew(bool value) {
+    _storage.setHubWhatsNew(value);
+    notifyListeners();
+  }
+
   /// How the full-screen player sizes the picture (the options row's
   /// cycling button; device-only).
   late VideoFit videoFit;

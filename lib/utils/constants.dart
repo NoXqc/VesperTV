@@ -636,6 +636,10 @@ class AppConstants {
   // Settings > Appearance > Home > What's New on Home (per viewer, off).
   static const String keyHomeWhatsNew = 'vesper_home_whats_new';
 
+  /// Media Hub's What's New slideshow at the top of Movies / TV Shows
+  /// (per viewer, on; owner 2026-12-01: "a toggle to turn it on or off").
+  static const String keyHubWhatsNew = 'vesper_hub_whats_new';
+
   /// Per viewer, null = off: Who's watching shows this viewer's Home
   /// wallpaper while their card is highlighted. Not transferred (the
   /// wallpaper file never is).

@@ -614,6 +614,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   GlobalKey _rowKey(String key) => _rowKeys.putIfAbsent(key, GlobalKey.new);
 
+  /// The phone slideshow's list item (the rows' list finds it by key).
+  static const _phoneSpotKey = ValueKey('hub-phone-spotlight');
+
   ScrollController _rowScroll(String key) =>
       _rowScrolls.putIfAbsent(key, ScrollController.new);
 
@@ -1084,23 +1087,48 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   }
 
   /// What's New's spotlight shows at the top of [_type]: Movies / TV Shows on
-  /// a TV / computer / tablet (phones have no hero), no search, genre or
-  /// Newest filter on, and the titles loaded.
+  /// a TV / computer / tablet in the hero's place ([_phoneSpotlightOn]: a
+  /// phone's own place), no search, genre or Newest filter on, and the titles
+  /// loaded.
   bool _spotlightOn(ArchiveService service) =>
       !_phoneLayout &&
       // Under 520 px high the page builds no hero and no slideshow (a phone
       // on its side, a short computer window): the keys aimed at a slideshow
       // that wasn't there and Down / Up / Right did nothing.
       MediaQuery.sizeOf(context).height >= 520 &&
+      _spotlightAllowed(service);
+
+  /// A phone (owner, 2026-12-01: no slideshow on his phone, so no trailer
+  /// button): the slideshow is the first thing in the rows' list and
+  /// scrolls away with them.
+  bool _phoneSpotlightOn(ArchiveService service) =>
+      _phoneLayout && _spotlightAllowed(service);
+
+  bool _spotlightAllowed(ArchiveService service) =>
+      _slideshowOn &&
       service.whatsNewSource != null &&
       service.searchQuery(_type) == null &&
       service.genre(_type) == null &&
       !service.newest(_type) &&
       (_spotItems[_type]?.isNotEmpty ?? false);
 
+  /// Settings > Appearance > Movies & TV Shows > What's New slideshow.
+  bool get _slideshowOn => context.read<AppPreferences?>()?.hubWhatsNew ?? true;
+
+  /// A phone's slideshow: about four fifths of the width high.
+  double get _phoneSpotHeight =>
+      ((MediaQuery.sizeOf(context).width - 24) * 0.8).clamp(240.0, 340.0);
+
+  /// Its list item: the slide + [_buildSpotlight]'s padding.
+  double get _phoneSpotExtent => _phoneSpotHeight + 20;
+
   void _loadSpotlight(ArchiveService service) {
     final type = _type;
-    if (_spotAsked.contains(type) || service.whatsNewSource == null) return;
+    if (_spotAsked.contains(type) ||
+        service.whatsNewSource == null ||
+        !_slideshowOn) {
+      return;
+    }
     _spotAsked.add(type);
     service.whatsNew(type).then((items) {
       if (mounted && items.isNotEmpty) {
@@ -1138,7 +1166,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     } else if (_scroll.hasClients) {
       // Lazy rows have no context yet. Materialize the destination first,
       // including long jumps from the catalog buttons in the floating bar.
-      var offset = 0.0;
+      var offset = _phoneSpotlightOn(context.read<ArchiveService>())
+          ? _phoneSpotExtent
+          : 0.0;
       for (var k = 0; k < r; k++) {
         offset += _extentOf(rows[k]);
       }
@@ -1263,6 +1293,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   Widget build(BuildContext context) {
     PerfDiagnostics.hubBuilds++;
     final service = context.watch<ArchiveService>();
+    // The What's New slideshow switch: the page follows it at once.
+    context.select<AppPreferences?, bool>((p) => p?.hubWhatsNew ?? true);
     final rows = _rowsOf(service);
     final keptRow = rows.indexWhere((row) => row.key == _focusedRowKey);
     if (keptRow >= 0 && _contentScope.hasFocus) _focusedRow = keptRow;
@@ -2338,20 +2370,33 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             else if (!phone)
               _buildHero(narrow, short),
             Expanded(
-              child: ListView.builder(
-                controller: _scroll,
-                padding: const EdgeInsets.only(bottom: 40),
-                itemExtentBuilder: (i, _) =>
-                    i < rows.length ? _extentOf(rows[i]) : null,
-                scrollCacheExtent: ScrollCacheExtent.pixels(_rowExtent),
-                itemCount: rows.length,
-                findChildIndexCallback: (key) {
-                  final index =
-                      rows.indexWhere((row) => _rowKeys[row.key] == key);
-                  return index < 0 ? null : index;
-                },
-                itemBuilder: (_, r) => _buildRow(service, rows, r, scheme),
-              ),
+              child: Builder(builder: (context) {
+                // A phone: the slideshow is item 0, above the rows.
+                final lead = phone && _phoneSpotlightOn(service) ? 1 : 0;
+                return ListView.builder(
+                  controller: _scroll,
+                  padding: const EdgeInsets.only(bottom: 40),
+                  itemExtentBuilder: (i, _) => i < lead
+                      ? _phoneSpotExtent
+                      : (i - lead < rows.length
+                          ? _extentOf(rows[i - lead])
+                          : null),
+                  scrollCacheExtent: ScrollCacheExtent.pixels(_rowExtent),
+                  itemCount: rows.length + lead,
+                  findChildIndexCallback: (key) {
+                    if (key == _phoneSpotKey) return lead > 0 ? 0 : null;
+                    final index =
+                        rows.indexWhere((row) => _rowKeys[row.key] == key);
+                    return index < 0 ? null : index + lead;
+                  },
+                  itemBuilder: (_, i) => i < lead
+                      ? KeyedSubtree(
+                          key: _phoneSpotKey,
+                          child: _buildSpotlight(service,
+                              narrow: true, height: _phoneSpotHeight))
+                      : _buildRow(service, rows, i - lead, scheme),
+                );
+              }),
             ),
           ],
         ),
@@ -2438,10 +2483,12 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// slideshow (owner's photo, 2026-11-29). Play: a movie plays its best
   /// stream (the picker as on its page), a show opens its page (no episode
   /// to play yet); More info opens the page.
-  Widget _buildSpotlight(ArchiveService service, {required bool narrow}) {
+  /// [height]: a phone's ([_phoneSpotHeight]); else from the screen.
+  Widget _buildSpotlight(ArchiveService service,
+      {required bool narrow, double? height}) {
     final source = service.whatsNewSource!;
-    final height =
-        (MediaQuery.sizeOf(context).height * 0.46).clamp(210.0, 460.0);
+    final phone = height != null;
+    height ??= (MediaQuery.sizeOf(context).height * 0.46).clamp(210.0, 460.0);
     return Padding(
       padding: EdgeInsets.fromLTRB(narrow ? 12 : 24, 8, narrow ? 12 : 24, 12),
       child: FocusScope(
@@ -2450,6 +2497,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           key: ValueKey('spotlight-${_type.wire}'),
           items: _spotItems[_type] ?? const [],
           height: height,
+          compact: phone,
           playFocusNode: _spotPlay,
           onUp: _focusBar,
           onDown: () {

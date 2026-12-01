@@ -4410,4 +4410,9 @@ const Map<String, String> kDe = {
   "No trailer found for this title.":
       "Kein Trailer für diesen Titel gefunden.",
   "On digital {date}": "Digital seit {date}",
+  // What's New slideshow switch (Media Hub, phones too).
+  "What's New slideshow":
+      "Neuheiten-Diashow",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
+      "Die Diashow mit neuen Filmen und Serien oben in Filme und Serien im Media Hub. Aus: Sie öffnen sich bei ihren Reihen.",
 };

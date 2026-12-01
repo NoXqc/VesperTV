@@ -1446,6 +1446,25 @@ class _HomeScreenState extends State<HomeScreen> {
       _hub?.whatsNewSource != null &&
       _miniChannelId() == null;
 
+  /// What's New on Home on a phone: phone-sized, at the top of the page.
+  Widget _phoneSpotlight(double width, double pad) => Padding(
+        padding: EdgeInsets.fromLTRB(pad, 4, pad, 12),
+        child: FocusScope(
+          node: _spotScope,
+          child: HubSpotlight(
+            items: _spotItems,
+            height: ((width - 2 * pad) * 0.8).clamp(240.0, 340.0),
+            compact: true,
+            playFocusNode: _spotPlay,
+            onOpen: _openSpotlight,
+            onPlay: _playSpotlight,
+            findTrailer:
+                CardTrailer.canFindForSlides ? _spotlightTrailer : null,
+            trailerFor: CardTrailer.slideCanHave,
+          ),
+        ),
+      );
+
   /// Films and shows taking turns, most watched first.
   void _loadSpotlight() {
     final hub = _hub;
@@ -2247,6 +2266,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                                     color: Colors.white70,
                                                     fontSize: 16)),
                                       ),
+                                    // A phone: What's New on Home is the
+                                    // first thing in the page and scrolls
+                                    // away with it (owner, 2026-12-01).
+                                    if (phone && _spotlightOn)
+                                      _phoneSpotlight(size.width, pad),
                                     for (var r = 0; r < _rows.length; r++)
                                       _buildRow(r, scheme, pad),
                                   ],

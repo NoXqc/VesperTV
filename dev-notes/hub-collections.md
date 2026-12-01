@@ -238,3 +238,15 @@ hub uses catalogs such as cinemata can't this be used instead of having a user a
   rows hold old films a provider added recently (1990s titles on the owner's box). Reverted in 1088: Home keeps Trakt's list.
 - Tests: test/hub_digital_releases_test.dart (7), hub_spotlight_test.dart (5: slides, keys, auto-advance, the Media
   Hub flow), home_whats_new_test.dart (2).
+
+### What's New on phones + the slideshow switch (Claude, 2026-12-01)
+Owner on his phone (1118): "No slide show" (Media Hub left it out on phones: "phones have no hero", and the What's New
+on Home switch was hidden there), so the phone Trailer button never showed. Owner: "Yes and a toggle to turn it on or
+off". Media Hub phone layout: the slideshow is item 0 of the rows' `ListView` (`_phoneSpotlightOn`, `_phoneSpotKey`,
+`_phoneSpotExtent` in `itemExtentBuilder`, `_focusRow` adds it), `compact`, height = 80 % of the width (240-340), so it
+scrolls away with the rows. Home on a phone: first child of the page's `SingleChildScrollView` (`_phoneSpotlight`);
+the What's New on Home switch shows on phones. **Settings > Appearance > Movies & TV Shows > What's New slideshow**
+(`vesper_hub_whats_new`, per viewer, on; `AppPreferences.hubWhatsNew`, in `ProfileCopy.home`): off = Media Hub opens on
+its rows on every device (TV too) and the titles aren't asked for; Media Hub `select`s it, so it acts at once. 2 strings
+x 8 languages. Tests: hub_phone_slideshow_test (3), home_whats_new_test (+1).
+

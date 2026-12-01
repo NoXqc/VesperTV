@@ -4517,4 +4517,9 @@ const Map<String, String> kPt = {
   "No trailer found for this title.":
       "Não foi encontrado nenhum trailer para este título.",
   "On digital {date}": "Em digital desde {date}",
+  // What's New slideshow switch (Media Hub, phones too).
+  "What's New slideshow":
+      "Apresentação de Novidades",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
+      "A apresentação de novos filmes e séries no topo de Filmes e Séries no Media Hub. Desligada: abrem nas respetivas filas.",
 };

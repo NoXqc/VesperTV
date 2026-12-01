@@ -514,20 +514,20 @@ class SettingsCatalog {
                 value: prefs.homeMiniPlayer,
                 onChanged: prefs.setHomeMiniPlayer),
           // Media Hub's spotlight (HubSpotlight): needs a stream add-on, or on
-          // Apple TV the viewer's own media server (owner, 2026-12-01).
-          if (!_isPhone(prefs))
-            SettingsToggle(
-                id: 'home_whats_new',
-                icon: Icons.new_releases_outlined,
-                title: tr("What's New on Home"),
-                subtitle: tr('A slideshow of new movies and shows'),
-                help: appStoreBuild
-                    ? tr(
-                        "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.")
-                    : tr(
-                        "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons."),
-                value: prefs.homeWhatsNew,
-                onChanged: prefs.setHomeWhatsNew),
+          // Apple TV the viewer's own media server (owner, 2026-12-01). On
+          // phones too since 2026-12-01 (the slideshow has a phone size).
+          SettingsToggle(
+              id: 'home_whats_new',
+              icon: Icons.new_releases_outlined,
+              title: tr("What's New on Home"),
+              subtitle: tr('A slideshow of new movies and shows'),
+              help: appStoreBuild
+                  ? tr(
+                      "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.")
+                  : tr(
+                      "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons."),
+              value: prefs.homeWhatsNew,
+              onChanged: prefs.setHomeWhatsNew),
           SettingsToggle(
               id: 'home_profiles',
               icon: Icons.groups_outlined,
@@ -804,6 +804,14 @@ class SettingsCatalog {
               onChanged: prefs.setMixFavoritePlaylists),
         ]),
         SettingsSection(title: tr('Movies & TV Shows'), [
+          SettingsToggle(
+              id: 'hub_whats_new',
+              icon: Icons.new_releases_outlined,
+              title: tr("What's New slideshow"),
+              help: tr(
+                  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows."),
+              value: prefs.hubWhatsNew,
+              onChanged: prefs.setHubWhatsNew),
           SettingsToggle(
               id: 'wide_cards',
               icon: Icons.crop_16_9,

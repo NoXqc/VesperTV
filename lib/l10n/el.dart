@@ -4479,4 +4479,9 @@ const Map<String, String> kEl = {
   "No trailer found for this title.":
       "Δεν βρέθηκε τρέιλερ για αυτόν τον τίτλο.",
   "On digital {date}": "Ψηφιακά από {date}",
+  // What's New slideshow switch (Media Hub, phones too).
+  "What's New slideshow":
+      "Παρουσίαση «Τι νέο υπάρχει»",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
+      "Η παρουσίαση με νέες ταινίες και σειρές στην κορυφή των Ταινιών και Σειρών στο Media Hub. Ανενεργή: ανοίγουν στις γραμμές τους.",
 };

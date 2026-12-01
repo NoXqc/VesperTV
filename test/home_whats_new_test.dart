@@ -164,6 +164,25 @@ void main() {
     }
   });
 
+  // Owner, 2026-12-01: the slideshow on phones too ("Yes and a toggle").
+  testWidgets('a phone: the slideshow is the first thing in the page',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(tester, on: true);
+    expect(find.byType(HubSpotlight), findsOneWidget);
+    final spot = tester.widget<HubSpotlight>(find.byType(HubSpotlight));
+    expect(spot.compact, isTrue);
+    expect(spot.height, inInclusiveRange(240, 340));
+    expect(
+        find.ancestor(
+            of: find.byType(HubSpotlight),
+            matching: find.byType(SingleChildScrollView)),
+        findsOneWidget,
+        reason: 'it scrolls with the page');
+  });
+
   testWidgets('off (the default): no slideshow, Home as before',
       (tester) async {
     await open(tester, on: false);

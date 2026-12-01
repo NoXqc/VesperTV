@@ -4504,4 +4504,9 @@ const Map<String, String> kEs = {
   "No trailer found for this title.":
       "No se encontró ningún tráiler para este título.",
   "On digital {date}": "En digital desde el {date}",
+  // What's New slideshow switch (Media Hub, phones too).
+  "What's New slideshow":
+      "Presentación de Novedades",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
+      "La presentación de películas y series nuevas arriba en Películas y Series del Media Hub. Desactivada: se abren en sus filas.",
 };

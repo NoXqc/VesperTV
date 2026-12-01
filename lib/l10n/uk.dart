@@ -4337,4 +4337,9 @@ const Map<String, String> kUk = {
   "No trailer found for this title.":
       "Для цієї назви не знайдено трейлера.",
   "On digital {date}": "У цифрі з {date}",
+  // What's New slideshow switch (Media Hub, phones too).
+  "What's New slideshow":
+      "Слайд-шоу «Що нового»",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
+      "Слайд-шоу нових фільмів і серіалів угорі «Фільмів» і «Серіалів» у Media Hub. Вимкнено: вони відкриваються на своїх рядах.",
 };

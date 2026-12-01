@@ -4350,4 +4350,9 @@ const Map<String, String> kPl = {
   "No trailer found for this title.":
       "Nie znaleziono zwiastuna dla tego tytułu.",
   "On digital {date}": "Cyfrowo od {date}",
+  // What's New slideshow switch (Media Hub, phones too).
+  "What's New slideshow":
+      "Pokaz Nowości",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
+      "Pokaz slajdów z nowymi filmami i serialami na górze Filmów i Seriali w Media Hub. Wyłączony: otwierają się na swoich rzędach.",
 };

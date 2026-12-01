@@ -4528,4 +4528,9 @@ const Map<String, String> kFr = {
   "No trailer found for this title.":
       "Aucune bande-annonce trouvée pour ce titre.",
   "On digital {date}": "En numérique depuis le {date}",
+  // What's New slideshow switch (Media Hub, phones too).
+  "What's New slideshow":
+      "Diaporama Nouveautés",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
+      "Le diaporama des nouveaux films et séries en haut de Films et Séries dans le Media Hub. Désactivé : ils s'ouvrent sur leurs rangées.",
 };
