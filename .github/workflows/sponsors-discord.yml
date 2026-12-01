@@ -12,8 +12,12 @@
 name: Thank sponsors on Discord
 
 on:
+  # The first cron ('7,37') never fired in its first 9 hours (2026-12-01): a
+  # second sponsor waited until a run by hand. Changing the line registers
+  # the schedule again; check `gh run list --workflow sponsors-discord.yml
+  # --event schedule`.
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '11,41 * * * *'
   workflow_dispatch:
 
 permissions:
