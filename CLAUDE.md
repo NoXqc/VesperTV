@@ -638,6 +638,17 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   repeated page stop) + `extended=progress`; the film backfill reads every film with a provider TMDB id from the
   catalog database (`CatalogDatabase.vodTmdbIds`). Row in dev-notes/bugs-and-fixes.md. Tests: trakt_watched_pages_test,
   catalog_vod_tmdb_ids_test. Not tested against a real Trakt account.
+- **Claude, 2026-11-30 - why an mpv stream won't open (`claude/desktop-open-reason`, worktree
+  `VesperTV-claude-openreason`, rebased on main 5c422e03):** LOG-NSNXPY (iPhone, 1.0.74+969): every channel "Failed to open"
+  in 2.5 s, endless spinner, nothing said why (owner: likely the provider, max connection 1; "Yes add the lines to
+  the log"). `StreamOpenCheck`: after mpv's "Failed to open" (iPhone, Apple TV, computers) the app asks the provider
+  once itself and logs `DesktopPlayer[tag]: provider answer: HTTP 403 ... (refused: connection limit)` / `HTTP 200 ...
+  (the provider sends this stream: the player failed for another reason)` / `no answer (...)`; a refusal replaces
+  "Reconnecting..." on screen (404 / 410 = "Your provider doesn't have this channel any more", owner: "Yes do the
+  404"). Row in dev-notes/bugs-and-fixes.md. test/stream_open_check_test.dart (11). Checked on
+  Windows with the real libmpv against a local server (403 "Max connections reached" -> connection-limit line +
+  message; 404 -> HTTP 404 line; the check sends mpv's user agent, one extra request per failure). Not tested on an
+  iPhone / Apple TV.
 - **Claude, 2026-11-30 - shared fixes from the Apple TV 1092 review (`claude/shared-fixes-1092`, worktree
   `VesperTV-claude-sharedfixes`, from main 6d3db439; owner: "Yes add them to main"):** found while merging main into
   `claude/appletv-catchup` (dev-notes/apple-tv.md "Up to par with main (build 1092)"). Home asks the mounted TV home for

@@ -4423,4 +4423,10 @@ const Map<String, String> kEs = {
       "Una app de IA quiere añadir {count} guías gratuitas.",
   "An AI app wants to remove {count} free guides.":
       "Una app de IA quiere quitar {count} guías gratuitas.",
+  "Your provider refused this channel: too many connections on this account. Still trying to reconnect...":
+      "Tu proveedor ha rechazado este canal: demasiadas conexiones en esta cuenta. Seguimos intentando reconectar...",
+  "Your provider refused this channel (HTTP {code}). The account may be in use on another device, expired or blocked. Still trying to reconnect...":
+      "Tu proveedor ha rechazado este canal (HTTP {code}). Puede que la cuenta esté en uso en otro dispositivo, caducada o bloqueada. Seguimos intentando reconectar...",
+  "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
+      "Tu proveedor ya no tiene este canal (HTTP {code}). Seguimos intentando reconectar...",
 };

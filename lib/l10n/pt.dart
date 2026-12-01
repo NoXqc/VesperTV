@@ -4436,4 +4436,10 @@ const Map<String, String> kPt = {
       "Uma aplicação de IA quer adicionar {count} guias gratuitos.",
   "An AI app wants to remove {count} free guides.":
       "Uma aplicação de IA quer remover {count} guias gratuitos.",
+  "Your provider refused this channel: too many connections on this account. Still trying to reconnect...":
+      "O seu fornecedor recusou este canal: demasiadas ligações nesta conta. A tentar ligar novamente...",
+  "Your provider refused this channel (HTTP {code}). The account may be in use on another device, expired or blocked. Still trying to reconnect...":
+      "O seu fornecedor recusou este canal (HTTP {code}). A conta pode estar a ser usada noutro dispositivo, ter expirado ou estar bloqueada. A tentar ligar novamente...",
+  "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
+      "O seu fornecedor já não tem este canal (HTTP {code}). A tentar ligar novamente...",
 };

@@ -4329,4 +4329,10 @@ const Map<String, String> kDe = {
       "Eine KI-App möchte {count} kostenlose Guides hinzufügen.",
   "An AI app wants to remove {count} free guides.":
       "Eine KI-App möchte {count} kostenlose Guides entfernen.",
+  "Your provider refused this channel: too many connections on this account. Still trying to reconnect...":
+      "Ihr Anbieter hat diesen Sender abgelehnt: zu viele Verbindungen auf diesem Konto. Verbindung wird weiter versucht…",
+  "Your provider refused this channel (HTTP {code}). The account may be in use on another device, expired or blocked. Still trying to reconnect...":
+      "Ihr Anbieter hat diesen Sender abgelehnt (HTTP {code}). Das Konto wird vielleicht auf einem anderen Gerät genutzt, ist abgelaufen oder gesperrt. Verbindung wird weiter versucht…",
+  "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
+      "Ihr Anbieter hat diesen Sender nicht mehr (HTTP {code}). Verbindung wird weiter versucht…",
 };

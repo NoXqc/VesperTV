@@ -4436,4 +4436,10 @@ const Map<String, String> kIt = {
       "Un'app di IA vuole aggiungere {count} guide gratuite.",
   "An AI app wants to remove {count} free guides.":
       "Un'app di IA vuole rimuovere {count} guide gratuite.",
+  "Your provider refused this channel: too many connections on this account. Still trying to reconnect...":
+      "Il tuo provider ha rifiutato questo canale: troppe connessioni su questo account. Sto ancora provando a riconnettermi...",
+  "Your provider refused this channel (HTTP {code}). The account may be in use on another device, expired or blocked. Still trying to reconnect...":
+      "Il tuo provider ha rifiutato questo canale (HTTP {code}). L'account potrebbe essere in uso su un altro dispositivo, scaduto o bloccato. Sto ancora provando a riconnettermi...",
+  "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
+      "Il tuo provider non ha più questo canale (HTTP {code}). Sto ancora provando a riconnettermi...",
 };

@@ -4256,4 +4256,10 @@ const Map<String, String> kUk = {
       "ШІ-застосунок хоче додати безкоштовні телегіди ({count}).",
   "An AI app wants to remove {count} free guides.":
       "ШІ-застосунок хоче видалити безкоштовні телегіди ({count}).",
+  "Your provider refused this channel: too many connections on this account. Still trying to reconnect...":
+      "Ваш провайдер відхилив цей канал: забагато підключень на цьому обліковому записі. Спроби перепідключення тривають...",
+  "Your provider refused this channel (HTTP {code}). The account may be in use on another device, expired or blocked. Still trying to reconnect...":
+      "Ваш провайдер відхилив цей канал (HTTP {code}). Обліковий запис може використовуватися на іншому пристрої, бути простроченим або заблокованим. Спроби перепідключення тривають...",
+  "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
+      "Ваш провайдер більше не має цього каналу (HTTP {code}). Спроби перепідключення тривають...",
 };

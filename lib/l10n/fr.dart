@@ -4447,4 +4447,10 @@ const Map<String, String> kFr = {
       "Une app d'IA veut ajouter {count} guides gratuits.",
   "An AI app wants to remove {count} free guides.":
       "Une app d'IA veut retirer {count} guides gratuits.",
+  "Your provider refused this channel: too many connections on this account. Still trying to reconnect...":
+      "Votre fournisseur a refusé cette chaîne : trop de connexions sur ce compte. Nouvelle tentative de connexion…",
+  "Your provider refused this channel (HTTP {code}). The account may be in use on another device, expired or blocked. Still trying to reconnect...":
+      "Votre fournisseur a refusé cette chaîne (HTTP {code}). Le compte est peut-être utilisé sur un autre appareil, expiré ou bloqué. Nouvelle tentative de connexion…",
+  "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
+      "Votre fournisseur n'a plus cette chaîne (HTTP {code}). Nouvelle tentative de connexion…",
 };

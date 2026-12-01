@@ -4269,4 +4269,10 @@ const Map<String, String> kPl = {
       "Aplikacja AI chce dodać darmowe przewodniki ({count}).",
   "An AI app wants to remove {count} free guides.":
       "Aplikacja AI chce usunąć darmowe przewodniki ({count}).",
+  "Your provider refused this channel: too many connections on this account. Still trying to reconnect...":
+      "Twój dostawca odrzucił ten kanał: zbyt wiele połączeń na tym koncie. Nadal próbujemy połączyć ponownie...",
+  "Your provider refused this channel (HTTP {code}). The account may be in use on another device, expired or blocked. Still trying to reconnect...":
+      "Twój dostawca odrzucił ten kanał (HTTP {code}). Konto może być używane na innym urządzeniu, wygasło lub zostało zablokowane. Nadal próbujemy połączyć ponownie...",
+  "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
+      "Twój dostawca nie ma już tego kanału (HTTP {code}). Nadal próbujemy połączyć ponownie...",
 };

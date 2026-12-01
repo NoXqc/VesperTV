@@ -4398,4 +4398,10 @@ const Map<String, String> kEl = {
       "Μια εφαρμογή AI θέλει να προσθέσει {count} δωρεάν οδηγούς.",
   "An AI app wants to remove {count} free guides.":
       "Μια εφαρμογή AI θέλει να αφαιρέσει {count} δωρεάν οδηγούς.",
+  "Your provider refused this channel: too many connections on this account. Still trying to reconnect...":
+      "Ο πάροχός σας απέρριψε αυτό το κανάλι: πάρα πολλές συνδέσεις σε αυτόν τον λογαριασμό. Συνεχίζεται η προσπάθεια επανασύνδεσης...",
+  "Your provider refused this channel (HTTP {code}). The account may be in use on another device, expired or blocked. Still trying to reconnect...":
+      "Ο πάροχός σας απέρριψε αυτό το κανάλι (HTTP {code}). Ο λογαριασμός μπορεί να χρησιμοποιείται σε άλλη συσκευή, να έχει λήξει ή να έχει αποκλειστεί. Συνεχίζεται η προσπάθεια επανασύνδεσης...",
+  "Your provider doesn't have this channel any more (HTTP {code}). Still trying to reconnect...":
+      "Ο πάροχός σας δεν έχει πλέον αυτό το κανάλι (HTTP {code}). Συνεχίζεται η προσπάθεια επανασύνδεσης...",
 };
