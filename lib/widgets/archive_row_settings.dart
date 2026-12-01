@@ -85,7 +85,7 @@ class _ArchiveRowSettingsState extends State<_ArchiveRowSettings> {
   final Map<String, List<FocusNode>> _nodes = {};
 
   List<FocusNode> _rowNodes(String key) => _nodes.putIfAbsent(
-      key, () => List.generate(5, (_) => FocusNode(debugLabel: 'row-tool')));
+      key, () => List.generate(6, (_) => FocusNode(debugLabel: 'row-tool')));
 
   @override
   void dispose() {
@@ -170,54 +170,71 @@ class _ArchiveRowSettingsState extends State<_ArchiveRowSettings> {
                 return GlassFocusFrame(
                     key: ValueKey(row.key),
                     child: Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    onKeyEvent: (_, e) => _onRowKey(row.key, e),
-                    child: ListTile(
-                    title: Text(row.title),
-                    subtitle: Text(row.sourceLabel ?? row.source.name),
-                    leading: IconButton(
-                        focusNode: nodes[0],
-                        autofocus: i == 0,
-                        tooltip: service.rowHidden(row.key)
-                            ? tr('Show row')
-                            : tr('Hide row'),
-                        icon: Icon(service.rowHidden(row.key)
-                            ? Icons.visibility_off
-                            : Icons.visibility),
-                        onPressed: () => service.setRowFlag(
-                            row.key, 'hidden', !service.rowHidden(row.key))),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(
-                          focusNode: nodes[1],
-                          tooltip: tr('Pin row'),
-                          icon: Icon(service.rowPinned(row.key)
-                              ? Icons.push_pin
-                              : Icons.push_pin_outlined),
-                          onPressed: row.continuations != null
-                              ? null
-                              : () => service.setRowFlag(row.key, 'pinned',
-                                  !service.rowPinned(row.key))),
-                      IconButton(
-                          focusNode: nodes[2],
-                          tooltip: tr('Move up'),
-                          icon: const Icon(Icons.arrow_upward),
-                          onPressed: row.continuations != null
-                              ? null
-                              : () => _move(row.key, -1, nodes[2])),
-                      IconButton(
-                          focusNode: nodes[3],
-                          tooltip: tr('Move down'),
-                          icon: const Icon(Icons.arrow_downward),
-                          onPressed: row.continuations != null
-                              ? null
-                              : () => _move(row.key, 1, nodes[3])),
-                      IconButton(
-                          focusNode: nodes[4],
-                          tooltip: tr('Rename row'),
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => renameArchiveRow(context, row)),
-                    ]))));
+                        canRequestFocus: false,
+                        skipTraversal: true,
+                        onKeyEvent: (_, e) => _onRowKey(row.key, e),
+                        child: ListTile(
+                            title: Text(row.title),
+                            subtitle: Text(row.sourceLabel ?? row.source.name),
+                            leading: IconButton(
+                                focusNode: nodes[0],
+                                autofocus: i == 0,
+                                tooltip: service.rowHidden(row.key)
+                                    ? tr('Show row')
+                                    : tr('Hide row'),
+                                icon: Icon(service.rowHidden(row.key)
+                                    ? Icons.visibility_off
+                                    : Icons.visibility),
+                                onPressed: () => service.setRowFlag(row.key,
+                                    'hidden', !service.rowHidden(row.key))),
+                            trailing:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              IconButton(
+                                  focusNode: nodes[1],
+                                  tooltip: tr('Pin row'),
+                                  icon: Icon(service.rowPinned(row.key)
+                                      ? Icons.push_pin
+                                      : Icons.push_pin_outlined),
+                                  onPressed: row.continuations != null
+                                      ? null
+                                      : () => service.setRowFlag(
+                                          row.key,
+                                          'pinned',
+                                          !service.rowPinned(row.key))),
+                              IconButton(
+                                  focusNode: nodes[2],
+                                  tooltip: tr('Move up'),
+                                  icon: const Icon(Icons.arrow_upward),
+                                  onPressed: row.continuations != null
+                                      ? null
+                                      : () => _move(row.key, -1, nodes[2])),
+                              IconButton(
+                                  focusNode: nodes[3],
+                                  tooltip: tr('Move down'),
+                                  icon: const Icon(Icons.arrow_downward),
+                                  onPressed: row.continuations != null
+                                      ? null
+                                      : () => _move(row.key, 1, nodes[3])),
+                              IconButton(
+                                  focusNode: nodes[4],
+                                  tooltip: tr('Rename row'),
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: () =>
+                                      renameArchiveRow(context, row)),
+                              // On Home too (owner, 2026-11-30).
+                              IconButton(
+                                  focusNode: nodes[5],
+                                  tooltip: service.rowOnHome(row.key)
+                                      ? tr('Remove from Home')
+                                      : tr('Show on Home'),
+                                  icon: Icon(service.rowOnHome(row.key)
+                                      ? Icons.home
+                                      : Icons.add_to_home_screen_outlined),
+                                  onPressed: ArchiveService.canShowOnHome(row)
+                                      ? () => service.setRowOnHome(
+                                          row.key, !service.rowOnHome(row.key))
+                                      : null),
+                            ]))));
               })),
     ]));
   }

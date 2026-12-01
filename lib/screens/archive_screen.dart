@@ -45,6 +45,7 @@ import 'settings/media_server_screen.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/tv_dialog_option.dart';
+import '../widgets/hub_row_label.dart';
 import '../utils/hub_title_order.dart';
 import '../utils/refined_finish.dart';
 
@@ -1806,11 +1807,24 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         ],
         RollDownMenuItem(
             value: 'hide', icon: Icons.visibility_off, label: tr('Hide row')),
+        // Any row on Home (owner, 2026-11-30): Trakt's watchlist, What's
+        // New, an add-on's catalog...
+        if (ArchiveService.canShowOnHome(row))
+          context.read<ArchiveService>().rowOnHome(row.key)
+              ? RollDownMenuItem(
+                  value: 'home',
+                  icon: Icons.home,
+                  label: tr('Remove from Home'))
+              : RollDownMenuItem(
+                  value: 'home',
+                  icon: Icons.add_to_home_screen_outlined,
+                  label: tr('Show on Home')),
       ],
     );
     if (!mounted) return;
     final service = context.read<ArchiveService>();
-    if (['customize', 'rename', 'up', 'down', 'pin', 'hide'].contains(choice)) {
+    if (['customize', 'rename', 'up', 'down', 'pin', 'hide', 'home']
+        .contains(choice)) {
       switch (choice) {
         case 'customize':
           await showArchiveRowSettings(context, _type);
@@ -1825,6 +1839,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
               row.key, 'pinned', !service.rowPinned(row.key));
         case 'hide':
           await service.setRowFlag(row.key, 'hidden', true);
+        case 'home':
+          await service.setRowOnHome(row.key, !service.rowOnHome(row.key));
       }
       if (mounted) _focusBarNode(_barManageNode);
       return;
@@ -1849,15 +1865,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   /// A row's jump label: its own title, without the " · Genre" suffix
   /// (the Genre button shows that).
-  String _barRowLabel(ArchiveRow row) {
-    if (row.customTitle != null) return row.customTitle!;
-    if (row.continuations != null) return tr(row.title);
-    if (row.isHistory) return tr('Recently watched');
-    if (row.isFavorites) return tr('Favourites');
-    return row.source.streamOnly || row.source.tracker != null
-        ? tr(row.title)
-        : row.title;
-  }
+  String _barRowLabel(ArchiveRow row) => hubRowLabel(row);
 
   /// The floating bar's buttons, in order (for explicit Left/Right).
   List<FocusNode> _barNodes(ArchiveService service, List<ArchiveRow> rows) => [

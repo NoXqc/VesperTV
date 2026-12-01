@@ -4344,4 +4344,5 @@ const Map<String, String> kPl = {
       "Twój internet jest za wolny dla tego kanału.",
   "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
       "Test prędkości Cloudflare wstrzymał to połączenie po zbyt wielu testach. Spróbuj ponownie za {n} min.",
+  "Media Hub rows": "Rzędy Media Hub",
 };

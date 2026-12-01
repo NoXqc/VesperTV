@@ -4498,4 +4498,5 @@ const Map<String, String> kEs = {
       "Tu internet es demasiado lento para este canal.",
   "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
       "La prueba de velocidad de Cloudflare está pausando esta conexión tras demasiadas pruebas. Inténtalo de nuevo en {n} min.",
+  "Media Hub rows": "Filas del Media Hub",
 };

@@ -47,6 +47,7 @@ import '../widgets/video_tap_layer.dart';
 import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
 import '../widgets/hub_spotlight.dart';
+import '../widgets/hub_row_label.dart';
 import 'archive_catalog_screen.dart';
 import 'hub_folder_screen.dart';
 import 'desktop_player_screen.dart';
@@ -497,8 +498,65 @@ class _HomeScreenState extends State<HomeScreen> {
     if (hub == null) return '';
     return [
       for (final (c, folders) in hub.homeCollections())
-        '${c.id}:${folders.map((f) => f.id).join(',')}'
+        '${c.id}:${folders.map((f) => f.id).join(',')}',
+      // Media Hub rows on Home: chosen, or their titles arrived / changed.
+      for (final row in hub.homeRows())
+        'h:${row.key}:${row.items.length}:${row.items.first.id}:'
+            '${row.customTitle ?? ''}',
     ].join('|');
+  }
+
+  /// The Media Hub's cached rows are read when it first opens: Home asks for
+  /// them once when it shows Media Hub rows (then they refresh behind).
+  bool _hubOpened = false;
+
+  /// The Media Hub rows chosen for Home (Media Hub: hold OK on a row's
+  /// button > Show on Home, or Customize rows), one row each.
+  List<_HomeRow> _hubHomeRows() {
+    final hub = context.read<ArchiveService?>();
+    if (hub == null) return const [];
+    if (!_hubOpened && hub.homeRowKeys.isNotEmpty) {
+      _hubOpened = true;
+      unawaited(hub.open());
+    }
+    return [
+      for (final row in hub.homeRows())
+        _HomeRow(
+          HomeRowKind.hubRows,
+          _CardShape.poster,
+          [
+            for (var i = 0; i < row.items.length && i < _hubRowMax; i++)
+              _hubItem(row, i),
+          ],
+          id: 'hub|${row.key}',
+          title: hubRowLabel(row),
+        ),
+    ];
+  }
+
+  static const _hubRowMax = 30;
+
+  _HomeItem _hubItem(ArchiveRow row, int i) {
+    final meta = row.items[i];
+    final source = row.sourceAt(i);
+    return _HomeItem(
+      key: 'hub:${row.key}:${meta.id}',
+      title: meta.name,
+      subtitle: meta.year,
+      imageUrl: meta.posterUrl,
+      backdropUrl: meta.backgroundUrl,
+      titleLogoUrl: meta.logoUrl,
+      description: meta.description,
+      open: (ctx) async {
+        if (meta.type == ArchiveType.series) {
+          await openArchiveSeries(ctx, source, meta);
+        } else {
+          await Navigator.of(ctx).push(MaterialPageRoute(
+              builder: (_) =>
+                  ArchiveDetailScreen(source: source, preview: meta)));
+        }
+      },
+    );
   }
 
   ArchiveService? _hub;
@@ -584,6 +642,8 @@ class _HomeScreenState extends State<HomeScreen> {
         for (final k in _rowsConfig.visible)
           if (k == HomeRowKind.collections)
             ..._collectionRows()
+          else if (k == HomeRowKind.hubRows)
+            ..._hubHomeRows()
           else if (byKind[k] case final r? when r.items.isNotEmpty)
             r,
       ];
@@ -595,7 +655,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ? keep
           : _row.clamp(0, _rows.isEmpty ? 0 : _rows.length - 1);
       // A collection tile taken off Home leaves the hero.
-      if (_focused?.key.startsWith('col:') ?? false) {
+      if (_focused?.key case final key?
+          when key.startsWith('col:') || key.startsWith('hub:')) {
         final key = _focused!.key;
         if (!_rows.any((r) => r.items.any((it) => it.key == key))) {
           _focused = null;
@@ -1703,10 +1764,12 @@ class _HomeScreenState extends State<HomeScreen> {
     // so a hold then OK turns it off.
     final stopMini =
         HomeScreen.showsMiniPlayer(context) && _miniChannelId() != null;
+    final onHomeRow = homeRow != null &&
+        (kind == HomeRowKind.collections || kind == HomeRowKind.hubRows);
     final firstFree = !stopMini &&
         item?.removeFromHistory == null &&
         item?.expand == null &&
-        !(kind == HomeRowKind.collections && homeRow != null);
+        !onHomeRow;
     final choice = await showGlassMenu<String>(
       context: context,
       builder: (context) => GlassMenuDialog(
@@ -1718,7 +1781,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: () => Navigator.of(context).pop('expand'),
               child: Text(tr('Expand collection')),
             ),
-          if (kind == HomeRowKind.collections && homeRow != null)
+          if (onHomeRow)
             TvDialogOption(
               autofocus: !stopMini && item?.expand == null,
               onPressed: () => Navigator.of(context).pop('unhome'),
@@ -1783,9 +1846,13 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (choice == 'unhome') {
-      final id = homeRow?.id.substring('collection|'.length);
-      if (id != null) {
-        await context.read<ArchiveService>().setCollectionOnHome(id, false);
+      final id = homeRow?.id ?? '';
+      final hub = context.read<ArchiveService>();
+      if (id.startsWith('collection|')) {
+        await hub.setCollectionOnHome(
+            id.substring('collection|'.length), false);
+      } else if (id.startsWith('hub|')) {
+        await hub.setRowOnHome(id.substring('hub|'.length), false);
       }
       if (!mounted) return;
       _focused = null;

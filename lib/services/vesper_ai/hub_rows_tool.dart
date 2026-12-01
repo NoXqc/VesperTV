@@ -26,17 +26,30 @@ final _hubRowsTool = VesperTool(
   description:
       'The Media Hub tab\'s rows (each add-on catalog, Continue watching, '
       'Recently watched, Favourites), like Customize Media Hub on the TV. '
-      'list: the rows of movies and/or shows, with hidden / pinned. hide / '
-      'show: rows by name (every row of that name unless source narrows it '
-      'to one add-on). pin / unpin: keep rows at the top. move: one row to '
-      'top, bottom, up or down. rename: one row (name, empty = its own name '
-      'again). Rows of collection tiles are the collections tool\'s.',
+      'list: the rows of movies and/or shows, with hidden / pinned / '
+      'on_home. hide / show: rows by name (every row of that name unless '
+      'source narrows it to one add-on). pin / unpin: keep rows at the top. '
+      'home / unhome: show rows on Home too, or take them off (Trakt '
+      'watchlist, What\'s New, an add-on catalog...; not Continue watching). '
+      'move: one row to top, bottom, up or down. rename: one row (name, empty '
+      '= its own name again). Rows of collection tiles are the collections '
+      'tool\'s.',
   schema: {
     'type': 'object',
     'properties': {
       'action': {
         'type': 'string',
-        'enum': ['list', 'hide', 'show', 'pin', 'unpin', 'move', 'rename'],
+        'enum': [
+          'list',
+          'hide',
+          'show',
+          'pin',
+          'unpin',
+          'home',
+          'unhome',
+          'move',
+          'rename',
+        ],
       },
       'type': {
         'type': 'string',
@@ -86,6 +99,7 @@ final _hubRowsTool = VesperTool(
                 'source': r.source.name,
               if (hub.rowHidden(r.key)) 'hidden': true,
               if (hub.rowPinned(r.key)) 'pinned': true,
+              if (hub.rowOnHome(r.key)) 'on_home': true,
             }
         ],
         if (rows.isEmpty)
@@ -135,6 +149,25 @@ final _hubRowsTool = VesperTool(
         }
         return {
           'done': [for (final hit in found) label(hit)],
+          if (missing.isNotEmpty) 'not_found': missing,
+        };
+      case 'home' || 'unhome':
+        final keys = {
+          for (final hit in found)
+            if (ArchiveService.canShowOnHome(hit.$2)) hit.$2.key
+        };
+        if (keys.isEmpty) {
+          throw VesperToolError('Continue watching is already Home\'s own '
+              'row.');
+        }
+        for (final k in keys) {
+          await hub.setRowOnHome(k, action == 'home');
+        }
+        return {
+          'done': [
+            for (final hit in found)
+              if (keys.contains(hit.$2.key)) label(hit)
+          ],
           if (missing.isNotEmpty) 'not_found': missing,
         };
       case 'move' || 'rename':
