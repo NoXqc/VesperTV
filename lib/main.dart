@@ -1184,6 +1184,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _playbackService.addListener(_cloudSync.noteLocalChange);
       _syncLifecycle = AppLifecycleListener(onResume: () {
         _cloudSync.onResumed();
+        Tuliprox.instance.onResumed();
         AppExit.resumed();
       });
       // Back > Exit is a warm exit (AppExit): nothing keeps playing in the

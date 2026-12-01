@@ -3,9 +3,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../models/playlist_profile.dart';
 import 'cloud_sync.dart';
 import 'cloud_transfer.dart' show CloudTransfer;
 import 'device_memory_service.dart' show DeviceTypeService;
@@ -14,6 +17,26 @@ import 'perf_diagnostics.dart';
 import '../utils/constants.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 import 'storage_service.dart';
+import 'tuliprox.dart' show Tuliprox;
+
+/// A playlist's server login: Xtream's, or an M3U link's `username` /
+/// `password` (Tuliprox's `get.php`). Null = none.
+({String server, String user, String pass})? playlistServerLogin(
+    PlaylistProfile p) {
+  if (p.mode == 'xtream') {
+    final server = p.xtreamServer ?? '';
+    final user = p.xtreamUsername ?? '';
+    final pass = p.xtreamPassword ?? '';
+    if (server.isEmpty || user.isEmpty || pass.isEmpty) return null;
+    return (server: server, user: user, pass: pass);
+  }
+  final u = Uri.tryParse(p.m3uUrl ?? '');
+  if (u == null || u.host.isEmpty) return null;
+  final user = u.queryParameters['username'] ?? '';
+  final pass = u.queryParameters['password'] ?? '';
+  if (user.isEmpty || pass.isEmpty) return null;
+  return (server: '${u.scheme}://${u.authority}', user: user, pass: pass);
+}
 
 /// What Settings > Sync shows (dev-notes/cloud-sync.md).
 enum SyncStatus {
@@ -108,7 +131,17 @@ String syncDeviceName(String maker, String model, {required String fallback}) {
 /// applying other devices' changes to the running app are wired by the
 /// app, not the screen.
 class CloudSyncService extends ChangeNotifier {
-  CloudSyncService(this._storage, {SyncStore? store}) : _store = store;
+  CloudSyncService(this._storage, {SyncStore? store}) : _store = store {
+    SyncServer.authFor ??= _tuliproxAuth;
+  }
+
+  /// A sync kept on a Tuliprox signs in as its playlist user.
+  static Future<Map<String, String>> _tuliproxAuth(SyncServer server,
+          {bool fresh = false}) =>
+      server.tuliprox
+          ? Tuliprox.instance
+              .syncAuth(server.base, server.user, server.pass, fresh: fresh)
+          : Future.value(const <String, String>{});
 
   final StorageService _storage;
   SyncStore? _store;
@@ -132,10 +165,21 @@ class CloudSyncService extends ChangeNotifier {
   TransferException? _lastError;
   TransferException? get lastError => _lastError;
 
+  /// Where this device's sync lives: null = VesperTV's server, else the
+  /// viewer's Tuliprox ([moveTo]).
+  SyncServer? _server;
+  SyncServer? get server => _server;
+
+  /// Why the sync's Tuliprox refused the last sync (Vesper sync turned off,
+  /// sign-in refused, out of room); cleared by the next success. Settings
+  /// offers to move the sync back to VesperTV's server.
+  SyncServerProblem? _serverProblem;
+  SyncServerProblem? get serverProblem => _serverProblem;
+
   /// The sync that refused this device for the limit (memory only, until
   /// the app closes): Devices on this sync can still list it and make
   /// room, then [joinAgain].
-  ({List<int> secret, String? deviceId})? _refused;
+  ({List<int> secret, String? deviceId, SyncServer? server})? _refused;
 
   /// Whether Settings can show Devices on this sync.
   bool get canListDevices =>
@@ -168,7 +212,56 @@ class CloudSyncService extends ChangeNotifier {
     final state = await engine.store.load();
     _status = state == null ? SyncStatus.off : SyncStatus.on;
     _lastSync = state?.lastSync;
+    _server = state?.server;
     notifyListeners();
+  }
+
+  /// The Tuliprox servers this device's playlists can keep the sync on
+  /// (Tuliprox 3.3.215+ with Vesper sync on for that playlist user), one
+  /// per server. Signs those playlist users in to the Player API.
+  Future<List<SyncServer>> tuliproxHomes() async {
+    final logins = [
+      for (final p in _storage.getPlaylists())
+        if (playlistServerLogin(p) case final login?) login,
+    ];
+    final homes = await Tuliprox.instance.syncHomes(logins);
+    return [
+      for (final h in homes)
+        SyncServer(h.root,
+            tuliprox: true, base: h.base, user: h.user, pass: h.pass),
+    ];
+  }
+
+  /// Keeps the sync on [target] from now on: a Tuliprox from
+  /// [tuliproxHomes] (no device limit), or null = back to VesperTV's
+  /// server. [target] is checked first (throws [TransferException] /
+  /// [SyncServerRefused], nothing changed). Then this device writes the
+  /// note that sends the others there ([AppConstants.keySyncHome]) into the
+  /// old copy, moves, and uploads everything there; the other devices
+  /// follow at their next sync ([syncNow]). Everything keeps syncing, every
+  /// playlist (Tuliprox or not): the server only holds the sealed data.
+  Future<void> moveTo(SyncServer? target) async {
+    if (_status != SyncStatus.on) return;
+    final engine = await _ensureEngine();
+    final state = await engine.store.load();
+    if (state == null || state.server == target) return;
+    final probe = await SyncClient.forSecret(state.secret, server: target);
+    try {
+      await probe.fetch();
+    } finally {
+      probe.close();
+    }
+    await _storage.setSyncHome(await engine.homeNote(target));
+    // The old copy tells the other devices. One that can't take it (a
+    // Tuliprox that turned sync off) is left: its devices are refused too
+    // and move back the same way.
+    await _syncOnce();
+    if (_status != SyncStatus.on) return;
+    await engine.switchTo(target, follow: false);
+    _server = target;
+    _serverProblem = null;
+    notifyListeners();
+    await _syncOnce();
   }
 
   /// First device: a new sync from this device's data.
@@ -182,8 +275,8 @@ class CloudSyncService extends ChangeNotifier {
   /// Joins the sync a 16-digit link code points to (shown on a linked
   /// device). Throws [TransferException] (`notFound` = wrong or expired).
   Future<void> joinWithLinkCode(String code) async {
-    final secret = await downloadSyncLink(code);
-    await _join(secret);
+    final link = await downloadSyncLink(code);
+    await _join(link.secret, server: link.server);
   }
 
   /// Joins with a recovery code. False when the code isn't valid (typo);
@@ -197,10 +290,16 @@ class CloudSyncService extends ChangeNotifier {
   }
 
   /// Throws [SyncDeviceLimit] when the sync already has its devices
-  /// (nothing is kept on this device then).
-  Future<void> _join(List<int> secret) async {
+  /// (nothing is kept on this device then). [server]: where a link code
+  /// says the sync lives; else a Tuliprox of this device's playlists that
+  /// holds it, else VesperTV's server (whose old copy may send this device
+  /// on: [syncNow]).
+  Future<void> _join(List<int> secret, {SyncServer? server}) async {
     final engine = await _ensureEngine();
-    await engine.start(secret);
+    server ??= await _tuliproxHolding(secret);
+    await engine.start(secret, server: server);
+    _server = server;
+    _serverProblem = null;
     _status = SyncStatus.on;
     await syncNow();
     if (_status == SyncStatus.full) {
@@ -215,7 +314,9 @@ class CloudSyncService extends ChangeNotifier {
     if (who == null) return const SyncDeviceSlots(kSyncMaxDevices, []);
     final label = await _deviceLabel();
     final client = await SyncClient.forSecret(who.secret,
-        deviceId: who.deviceId, label: _status == SyncStatus.on ? label : null);
+        deviceId: who.deviceId,
+        label: _status == SyncStatus.on ? label : null,
+        server: who.server);
     try {
       return await client.devices();
     } on SyncRevoked {
@@ -231,7 +332,7 @@ class CloudSyncService extends ChangeNotifier {
   Future<void> removeDevice(String slot) async {
     final who = await _devicesAccess();
     if (who == null) return;
-    final client = await SyncClient.forSecret(who.secret);
+    final client = await SyncClient.forSecret(who.secret, server: who.server);
     try {
       await client.removeDevice(slot);
       debugPrint('Sync: removed a device from this sync');
@@ -247,16 +348,41 @@ class CloudSyncService extends ChangeNotifier {
   Future<void> joinAgain() async {
     final refused = _refused;
     if (refused == null) return;
-    await _join(refused.secret);
+    await _join(refused.secret, server: refused.server);
   }
 
-  Future<({List<int> secret, String? deviceId})?> _devicesAccess() async {
+  /// A Tuliprox of this device's playlists that already holds the sync of
+  /// [secret] (a recovery code typed on a device that has the playlist).
+  Future<SyncServer?> _tuliproxHolding(List<int> secret) async {
+    try {
+      for (final home in await tuliproxHomes()) {
+        final client = await SyncClient.forSecret(secret, server: home);
+        try {
+          if ((await client.fetch()).version > 0) return home;
+        } catch (_) {
+          // Not there, or not now: the next one.
+        } finally {
+          client.close();
+        }
+      }
+    } catch (e) {
+      debugPrint('Sync: no Tuliprox looked at ($e)');
+    }
+    return null;
+  }
+
+  Future<({List<int> secret, String? deviceId, SyncServer? server})?>
+      _devicesAccess() async {
     if (_status == SyncStatus.full) return _refused;
     if (_status != SyncStatus.on) return null;
     final state = await (await _ensureEngine()).store.load();
     return state == null
         ? null
-        : (secret: state.secret, deviceId: state.deviceId);
+        : (
+            secret: state.secret,
+            deviceId: state.deviceId,
+            server: state.server
+          );
   }
 
   Future<void> _onRevokedOutsideSync() async {
@@ -271,7 +397,7 @@ class CloudSyncService extends ChangeNotifier {
   Future<CloudTransfer?> createLinkCode() async {
     final state = await (await _ensureEngine()).store.load();
     if (state == null) return null;
-    return uploadSyncLink(state.secret);
+    return uploadSyncLink(state.secret, server: state.server);
   }
 
   /// The recovery code ("ABCD-EFGH-…"); null when not syncing. The screen
@@ -289,8 +415,8 @@ class CloudSyncService extends ChangeNotifier {
     final engine = await _ensureEngine();
     final old = await engine.store.load();
     if (old != null) {
-      final client =
-          await SyncClient.forSecret(old.secret, deviceId: old.deviceId);
+      final client = await SyncClient.forSecret(old.secret,
+          deviceId: old.deviceId, server: old.server);
       try {
         await client.revoke();
       } finally {
@@ -299,8 +425,18 @@ class CloudSyncService extends ChangeNotifier {
     }
     final secret = newSyncSecret();
     await engine.start(secret, deviceId: old?.deviceId);
+    _server = null;
+    _serverProblem = null;
     _status = SyncStatus.on;
     await syncNow();
+    final home = old?.server;
+    if (home != null && _status == SyncStatus.on) {
+      try {
+        await moveTo(home);
+      } catch (e) {
+        debugPrint('Sync: the new code stays on VesperTV\'s server ($e)');
+      }
+    }
     return syncRecoveryCode(secret);
   }
 
@@ -309,6 +445,8 @@ class CloudSyncService extends ChangeNotifier {
   Future<void> stop() async {
     await (await _ensureEngine()).stop(leave: true);
     _status = SyncStatus.off;
+    _server = null;
+    _serverProblem = null;
     _lastSync = null;
     _restartNeeded = false;
     _lastError = null;
@@ -320,7 +458,29 @@ class CloudSyncService extends ChangeNotifier {
   /// [pushLocal]: see [SyncEngine.sync] (false only before the services
   /// load, [syncBeforeLoad]).
   Future<int> syncNow({bool pushLocal = true}) async {
-    if (_status != SyncStatus.on) return 0;
+    final pulled = await _syncOnce(pushLocal: pushLocal);
+    if (pulled == null) return 0;
+    final engine = await _ensureEngine();
+    try {
+      // Another device moved the sync (to a Tuliprox, or back): follow it.
+      final moved = await engine.movedElsewhere();
+      if (moved != null) {
+        await engine.switchTo(moved.server, follow: true);
+        _server = moved.server;
+        notifyListeners();
+        return pulled + (await _syncOnce(pushLocal: pushLocal) ?? 0);
+      }
+      if (_server != null) unawaited(engine.keepRelayCopy());
+    } catch (e) {
+      debugPrint('Sync: couldn\'t follow the sync ($e)');
+    }
+    return pulled;
+  }
+
+  /// One sync where the sync lives now; null when not syncing or on error
+  /// ([lastError], [serverProblem], [status]).
+  Future<int?> _syncOnce({bool pushLocal = true}) async {
+    if (_status != SyncStatus.on) return null;
     final engine = await _ensureEngine();
     _syncing = true;
     _lastAttempt = DateTime.now();
@@ -339,9 +499,10 @@ class CloudSyncService extends ChangeNotifier {
                   _isFileKey(key) ||
                   StorageService.isLiveSyncKey(key)));
       _lastError = null;
+      _serverProblem = null;
       _lastSync = DateTime.now();
       _refused = null;
-      if (result == null) return 0;
+      if (result == null) return null;
       _restartNeeded = _appLoaded && result.deferred > 0;
       debugPrint('Sync: ${result.pulled} in, ${result.deferred} held, '
           '${result.pushed ? 'pushed ${(result.bytes / 1024).round()} KB' : result.pushLater ? 'nothing new, own changes go up after launch' : 'nothing pushed'}'
@@ -355,31 +516,39 @@ class CloudSyncService extends ChangeNotifier {
       debugPrint('Sync: code was reset on another device');
       await engine.stop();
       _status = SyncStatus.revoked;
-      return 0;
+      return null;
     } on SyncDeviceLimit catch (e) {
       debugPrint('Sync: refused, the sync already has ${e.max} devices');
       final state = await engine.store.load();
       _refused = state == null
           ? null
-          : (secret: state.secret, deviceId: state.deviceId);
+          : (
+              secret: state.secret,
+              deviceId: state.deviceId,
+              server: state.server
+            );
       await engine.stop();
       _status = SyncStatus.full;
-      return 0;
+      return null;
     } on SyncRemoved {
       debugPrint('Sync: removed on another device');
       await engine.stop();
       _status = SyncStatus.removed;
       _refused = null;
-      return 0;
+      return null;
     } on TransferException catch (e) {
       debugPrint('Sync: failed (${e.kind.name}) after '
           '${watch.elapsedMilliseconds} ms');
       _lastError = e;
-      return 0;
+      return null;
+    } on SyncServerRefused catch (e) {
+      debugPrint('Sync: the Tuliprox refused it (${e.problem.name})');
+      _serverProblem = e.problem;
+      return null;
     } on SyncConflict {
       // Three uploads lost the race in a row: next sync tries again.
       debugPrint('Sync: lost the race 3 times, later');
-      return 0;
+      return null;
     } finally {
       _syncing = false;
       notifyListeners();
@@ -462,7 +631,28 @@ class CloudSyncService extends ChangeNotifier {
   void startAutomatic() {
     _appLoaded = true;
     _periodic?.cancel();
-    _periodic = Timer.periodic(_every, (_) => unawaited(syncNow()));
+    _periodic = Timer.periodic(_every, (_) {
+      if (onScreen()) unawaited(syncNow());
+    });
+  }
+
+  /// Whether VesperTV is on screen. In the background Android cuts an
+  /// app's network (`blocked=APP_BACKGROUND`, owner's Xiaomi 2026-12-01):
+  /// every timed sync there failed in ~150 ms and left "Couldn't reach..."
+  /// on the Sync page (most of the 1,200 quick failures in saved logs).
+  /// Coming back syncs anyway ([onResumed]). Tests replace it.
+  @visibleForTesting
+  static bool Function() onScreen = _onScreen;
+
+  static bool _onScreen() {
+    try {
+      final state = SchedulerBinding.instance.lifecycleState;
+      return state == null ||
+          state == AppLifecycleState.resumed ||
+          state == AppLifecycleState.inactive;
+    } catch (_) {
+      return true; // No binding (tests).
+    }
   }
 
   /// The app came back to the screen.
@@ -485,6 +675,8 @@ class CloudSyncService extends ChangeNotifier {
     _changeTimer =
         Timer(wait.isNegative ? const Duration(seconds: 10) : wait, () async {
       _changeTimer = null;
+      // Left the app meanwhile: coming back syncs it ([onResumed]).
+      if (!onScreen()) return;
       final engine = await _ensureEngine();
       if (await engine.hasLocalChanges()) await syncNow();
     });

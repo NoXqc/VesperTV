@@ -4479,4 +4479,37 @@ const Map<String, String> kEl = {
   "No trailer found for this title.":
       "Δεν βρέθηκε τρέιλερ για αυτόν τον τίτλο.",
   "On digital {date}": "Ψηφιακά από {date}",
+  // Sync on your own Tuliprox (Tuliprox 3.3.215+).
+  "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
+      "Δεν ήταν δυνατή η σύνδεση με τον διακομιστή Tuliprox σας ({host}). Ελέγξτε τη σύνδεση στο διαδίκτυο αυτής της συσκευής και δοκιμάστε ξανά.",
+  "Your Tuliprox server ({host}) turned Vesper sync off for this playlist user. Move the sync back to VesperTV's server, or ask the server's owner to turn it on again.":
+      "Ο διακομιστής Tuliprox σας ({host}) απενεργοποίησε τον συγχρονισμό Vesper για αυτόν τον χρήστη λίστας. Επιστρέψτε τον συγχρονισμό στον διακομιστή του VesperTV ή ζητήστε από τον ιδιοκτήτη του διακομιστή να τον ενεργοποιήσει ξανά.",
+  "Your Tuliprox server ({host}) refused the playlist's sign-in. Check the playlist's user name and password, or move the sync back to VesperTV's server.":
+      "Ο διακομιστής Tuliprox σας ({host}) απέρριψε τη σύνδεση της λίστας. Ελέγξτε το όνομα χρήστη και τον κωδικό της λίστας ή επιστρέψτε τον συγχρονισμό στον διακομιστή του VesperTV.",
+  "Your Tuliprox server ({host}) is out of room for the sync. Free some space on it, or move the sync back to VesperTV's server.":
+      "Ο διακομιστής Tuliprox σας ({host}) δεν έχει πια χώρο για τον συγχρονισμό. Ελευθερώστε χώρο σε αυτόν ή επιστρέψτε τον συγχρονισμό στον διακομιστή του VesperTV.",
+  "Kept on VesperTV's server (up to {max} devices).":
+      "Φυλάσσεται στον διακομιστή του VesperTV (έως {max} συσκευές).",
+  "Kept on your Tuliprox server ({host}), no device limit.":
+      "Φυλάσσεται στον διακομιστή Tuliprox σας ({host}), χωρίς όριο συσκευών.",
+  "Move the sync back to VesperTV's server":
+      "Επιστροφή του συγχρονισμού στον διακομιστή του VesperTV",
+  "Move the sync to your Tuliprox server":
+      "Μεταφορά του συγχρονισμού στον διακομιστή Tuliprox σας",
+  "VesperTV's server takes up to {max} devices. Your devices follow at their next sync; past {max}, a device stops syncing until another one is removed.":
+      "Ο διακομιστής του VesperTV δέχεται έως {max} συσκευές. Οι συσκευές σας ακολουθούν στον επόμενο συγχρονισμό τους· πέρα από {max}, μια συσκευή σταματά να συγχρονίζεται μέχρι να αφαιρεθεί κάποια άλλη.",
+  "Your devices follow at their next sync, with no device limit. Everything keeps syncing: every playlist, Tuliprox or not. Your Tuliprox ({host}) only stores the data sealed: it can't read it. Devices on VesperTV 1.0.74 or older stay on the old copy until they're updated.":
+      "Οι συσκευές σας ακολουθούν στον επόμενο συγχρονισμό τους, χωρίς όριο συσκευών. Όλα συνεχίζουν να συγχρονίζονται: κάθε λίστα, Tuliprox ή όχι. Το Tuliprox σας ({host}) αποθηκεύει μόνο σφραγισμένα δεδομένα: δεν μπορεί να τα διαβάσει. Οι συσκευές με VesperTV 1.0.74 ή παλαιότερο μένουν στο παλιό αντίγραφο μέχρι να ενημερωθούν.",
+  "Where should the sync live?":
+      "Πού να φυλάσσεται ο συγχρονισμός;",
+  "Your Tuliprox server":
+      "Ο διακομιστής Tuliprox σας",
+  "{host} · no device limit. It stores your data sealed: it can't read it.":
+      "{host} · χωρίς όριο συσκευών. Αποθηκεύει τα δεδομένα σας σφραγισμένα: δεν μπορεί να τα διαβάσει.",
+  "VesperTV's server":
+      "Ο διακομιστής του VesperTV",
+  "Up to {max} devices.":
+      "Έως {max} συσκευές.",
+  "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
+      "{used} συσκευές σε αυτόν τον συγχρονισμό. Ο διακομιστής Tuliprox σας δεν έχει όριο συσκευών. Μια συσκευή που δεν χρησιμοποιείται για 30 ημέρες αποχωρεί μόνη της.",
 };

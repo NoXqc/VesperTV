@@ -551,7 +551,9 @@ void main() {
     if (relay == null) return markTestSkipped('python not found');
     final secret = newSyncSecret();
     final link = await uploadSyncLink(secret);
-    expect(await downloadSyncLink(link.code), secret);
+    final got = await downloadSyncLink(link.code);
+    expect(got.secret, secret);
+    expect(got.server, isNull, reason: 'a sync on our relay');
     await expectLater(
         downloadSyncLink(link.code),
         throwsA(isA<TransferException>()

@@ -1624,6 +1624,14 @@
     "url": "https://vespertv.app/remote.html#Sync"
   },
   {
+    "id": "18dc697391130d01",
+    "category": "Sync",
+    "title": "Sync on your own Tuliprox: no device limit",
+    "answer": "If one of your playlists comes from a Tuliprox server (3.3.215 or newer) and its owner turned on Vesper sync for your user, the sync can live there instead of on VesperTV's server, with no limit on devices. Set up sync asks where to keep it; a sync that already runs shows Move the sync to your Tuliprox server. Everything keeps syncing, every playlist, Tuliprox or not: the server only stores your data sealed and can't read it. Your other devices follow at their next sync, and a new device you link gets the Tuliprox sign-in with the link code, so it doesn't need that playlist first. Devices on VesperTV 1.0.74 or older stay on the old copy until they're updated. Devices on this sync then shows how many devices sync, with no limit. If the server turns Vesper sync off, refuses the sign-in or runs out of room, Sync says so: choose Move the sync back to VesperTV's server (up to 4 devices).",
+    "controls": "Settings > Backup & devices > Sync > Move the sync to your Tuliprox server",
+    "url": "https://vespertv.app/remote.html#Sync"
+  },
+  {
     "id": "1fecb49a520781cd",
     "category": "Sync",
     "title": "Show or use a sync recovery code",

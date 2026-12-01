@@ -9,7 +9,14 @@ import '../../l10n/l10n.dart';
 import '../../services/app_restart.dart';
 import '../../services/cloud_sync_service.dart';
 import '../../services/cloud_sync.dart'
-    show SyncDeviceLimit, SyncDeviceSlot, SyncDeviceSlots, kSyncMaxDevices;
+    show
+        SyncDeviceLimit,
+        SyncDeviceSlot,
+        SyncDeviceSlots,
+        SyncServer,
+        SyncServerProblem,
+        SyncServerRefused,
+        kSyncMaxDevices;
 import '../../services/cloud_transfer.dart';
 import '../../services/device_transfer.dart';
 import '../../services/parental_pin.dart';
@@ -26,7 +33,10 @@ String _syncDeviceLimitText() => tr(
     'This sync already has {max} devices. Stop syncing on one of them, then try again. A device unused for 30 days frees its place on its own.',
     {'max': kSyncMaxDevices});
 
-String _syncError(TransferException error) => switch (error.kind) {
+/// [server]: where the sync lives (a Tuliprox is named when it can't be
+/// reached).
+String _syncError(TransferException error, {SyncServer? server}) =>
+    switch (error.kind) {
       TransferError.tooBig => tr(
           'This setup is too big to upload. Use the same-Wi-Fi transfer instead.'),
       TransferError.notFound || TransferError.closed => tr(
@@ -34,9 +44,28 @@ String _syncError(TransferException error) => switch (error.kind) {
       TransferError.wrongCode ||
       TransferError.invalid =>
         tr('That code isn\'t right. Check it on the other device.'),
+      _ when server != null => tr(
+          'Couldn\'t reach your Tuliprox server ({host}). Check this device\'s internet connection and try again.',
+          {'host': server.host}),
       _ => tr(
           'Couldn\'t reach the VesperTV transfer server. Check this device\'s internet connection and try again.'),
     };
+
+/// The sync's Tuliprox refused it ([SyncServerRefused]).
+String _serverProblemText(SyncServerProblem problem, SyncServer? server) {
+  final host = {'host': server?.host ?? 'Tuliprox'};
+  return switch (problem) {
+    SyncServerProblem.off => tr(
+        'Your Tuliprox server ({host}) turned Vesper sync off for this playlist user. Move the sync back to VesperTV\'s server, or ask the server\'s owner to turn it on again.',
+        host),
+    SyncServerProblem.signIn => tr(
+        'Your Tuliprox server ({host}) refused the playlist\'s sign-in. Check the playlist\'s user name and password, or move the sync back to VesperTV\'s server.',
+        host),
+    SyncServerProblem.full => tr(
+        'Your Tuliprox server ({host}) is out of room for the sync. Free some space on it, or move the sync back to VesperTV\'s server.',
+        host),
+  };
+}
 
 /// Settings > Device & data > Sync. The app owns lifecycle and live apply;
 /// this route only observes the service and performs explicit user actions.
@@ -57,6 +86,25 @@ class _SyncScreenState extends State<SyncScreen> {
   String? _error;
   SyncStatus? _shown;
   bool _restartShown = false;
+
+  /// Tuliprox servers of this device's playlists that keep the sync
+  /// (Tuliprox 3.3.215+, uzumaki): Set up sync asks where, Move offers it.
+  List<SyncServer> _homes = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadHomes());
+  }
+
+  Future<void> _loadHomes() async {
+    try {
+      final homes = await context.read<CloudSyncService>().tuliproxHomes();
+      if (mounted) setState(() => _homes = homes);
+    } catch (e) {
+      debugPrint('Sync: no Tuliprox to keep the sync on ($e)');
+    }
+  }
 
   FocusNode _node(String id) => _nodes.putIfAbsent(id, FocusNode.new);
 
@@ -79,7 +127,15 @@ class _SyncScreenState extends State<SyncScreen> {
     } on SyncDeviceLimit {
       if (mounted) setState(() => _error = _syncDeviceLimitText());
     } on TransferException catch (e) {
-      if (mounted) setState(() => _error = _syncError(e));
+      if (mounted) {
+        setState(() => _error =
+            _syncError(e, server: context.read<CloudSyncService>().server));
+      }
+    } on SyncServerRefused catch (e) {
+      if (mounted) {
+        setState(() => _error = _serverProblemText(
+            e.problem, context.read<CloudSyncService>().server));
+      }
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -87,6 +143,35 @@ class _SyncScreenState extends State<SyncScreen> {
         _focus(status == SyncStatus.on ? returnTo : 'setup');
       }
     }
+  }
+
+  /// uzumaki / owner, 2026-12-01: the sync on the viewer's own Tuliprox (no
+  /// device limit), or back to VesperTV's server.
+  Widget _moveTile(CloudSyncService sync) {
+    final back = sync.server != null;
+    final title = back
+        ? tr('Move the sync back to VesperTV\'s server')
+        : tr('Move the sync to your Tuliprox server');
+    return _tile(
+        'move',
+        back ? Icons.cloud_outlined : Icons.dns_outlined,
+        title,
+        () => _run('move', () async {
+              final target = back ? null : _homes.first;
+              final ok = await _confirm(
+                  title,
+                  back
+                      ? tr(
+                          'VesperTV\'s server takes up to {max} devices. Your devices follow at their next sync; past {max}, a device stops syncing until another one is removed.',
+                          {
+                              'max': kSyncMaxDevices
+                            })
+                      : tr(
+                          'Your devices follow at their next sync, with no device limit. Everything keeps syncing: every playlist, Tuliprox or not. Your Tuliprox ({host}) only stores the data sealed: it can\'t read it. Devices on VesperTV 1.0.74 or older stay on the old copy until they\'re updated.',
+                          {'host': target!.host}));
+              if (!ok || !mounted) return;
+              await sync.moveTo(target);
+            }));
   }
 
   /// Reddit user, 2026-11-29: which devices hold the places, and free one.
@@ -140,11 +225,14 @@ class _SyncScreenState extends State<SyncScreen> {
     final sync = context.watch<CloudSyncService>();
     final on = sync.status == SyncStatus.on;
     final restart = on && sync.restartNeeded;
+    final home = sync.server;
+    final canMove = home != null || _homes.isNotEmpty;
     final ids = on
         ? [
             if (restart) 'restart',
             'now',
             'devices',
+            if (canMove) 'move',
             'link',
             'recovery',
             'reset',
@@ -214,6 +302,23 @@ class _SyncScreenState extends State<SyncScreen> {
                             'time':
                                 TimeFormat.dateTime(sync.lastSync!.toLocal())
                           })),
+                    Text(
+                        home == null
+                            ? tr(
+                                'Kept on VesperTV\'s server (up to {max} devices).',
+                                {
+                                    'max': kSyncMaxDevices
+                                  })
+                            : tr(
+                                'Kept on your Tuliprox server ({host}), no device limit.',
+                                {'host': home.host}),
+                        style: const TextStyle(color: Colors.white54)),
+                    if (sync.serverProblem != null) ...[
+                      const SizedBox(height: 8),
+                      Text(_serverProblemText(sync.serverProblem!, home),
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error)),
+                    ],
                     _tile(
                         'now',
                         Icons.sync,
@@ -222,6 +327,7 @@ class _SyncScreenState extends State<SyncScreen> {
                               if (!sync.syncing) await sync.syncNow();
                             })),
                     _devicesTile(),
+                    if (canMove) _moveTile(sync),
                     _tile(
                         'link',
                         Icons.add_to_queue,
@@ -279,11 +385,30 @@ class _SyncScreenState extends State<SyncScreen> {
                         Icons.sync,
                         tr('Set up sync'),
                         () => _run('now', () async {
+                              SyncServer? where;
+                              if (_homes.isNotEmpty) {
+                                final tuliprox = await Navigator.of(context)
+                                    .push<bool>(MaterialPageRoute(
+                                        builder: (_) => _SyncWhereScreen(
+                                            home: _homes.first)));
+                                if (tuliprox == null || !mounted) return;
+                                if (tuliprox) where = _homes.first;
+                              }
                               await sync.setUp();
+                              Object? notMoved;
+                              if (where != null) {
+                                try {
+                                  await sync.moveTo(where);
+                                } catch (e) {
+                                  notMoved = e;
+                                }
+                              }
                               final code = await sync.recoveryCode();
                               if (code != null) {
                                 await _showCode(code, first: true);
                               }
+                              // Synced on VesperTV's server: say why.
+                              if (notMoved != null) throw notMoved;
                             })),
                     _tile(
                         'join',
@@ -299,7 +424,8 @@ class _SyncScreenState extends State<SyncScreen> {
                   if (_error != null || sync.lastError != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: Text(_error ?? _syncError(sync.lastError!),
+                      child: Text(
+                          _error ?? _syncError(sync.lastError!, server: home),
                           style: TextStyle(
                               color: Theme.of(context).colorScheme.error)),
                     ),
@@ -431,7 +557,13 @@ class _SyncDevicesScreenState extends State<_SyncDevicesScreen> {
       _focusLater(first == null ? _back : _row(first.id));
     } on TransferException catch (e) {
       if (!mounted) return;
-      setState(() => _error = _syncError(e));
+      setState(() => _error =
+          _syncError(e, server: context.read<CloudSyncService>().server));
+      _focusLater(_retry);
+    } on SyncServerRefused catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _serverProblemText(
+          e.problem, context.read<CloudSyncService>().server));
       _focusLater(_retry);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -479,7 +611,13 @@ class _SyncDevicesScreenState extends State<_SyncDevicesScreen> {
       }
       if (mounted) await _load();
     } on TransferException catch (e) {
-      if (mounted) setState(() => _error = _syncError(e));
+      if (mounted) {
+        setState(() => _error = _syncError(e, server: sync.server));
+      }
+    } on SyncServerRefused catch (e) {
+      if (mounted) {
+        setState(() => _error = _serverProblemText(e.problem, sync.server));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -508,8 +646,15 @@ class _SyncDevicesScreenState extends State<_SyncDevicesScreen> {
                 children: [
                   if (slots != null)
                     Text(
-                        tr('{used} of {max} places used. A device unused for 30 days frees its place on its own.',
-                            {'used': devices.length, 'max': slots.max}),
+                        slots.max == 0
+                            ? tr(
+                                '{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.',
+                                {
+                                    'used': devices.length
+                                  })
+                            : tr(
+                                '{used} of {max} places used. A device unused for 30 days frees its place on its own.',
+                                {'used': devices.length, 'max': slots.max}),
                         style: const TextStyle(color: Colors.white70)),
                   if (sync.status == SyncStatus.full) ...[
                     const SizedBox(height: 8),
@@ -556,6 +701,66 @@ class _SyncDevicesScreenState extends State<_SyncDevicesScreen> {
       ),
     );
   }
+}
+
+/// Set up sync with a Tuliprox that keeps it: where the sync lives. Pops
+/// true = [home], false = VesperTV's server, null = Back.
+class _SyncWhereScreen extends StatefulWidget {
+  const _SyncWhereScreen({required this.home});
+  final SyncServer home;
+  @override
+  State<_SyncWhereScreen> createState() => _SyncWhereScreenState();
+}
+
+class _SyncWhereScreenState extends State<_SyncWhereScreen> {
+  final _tuliprox = FocusNode();
+  final _relay = FocusNode();
+  final _back = FocusNode();
+
+  @override
+  void dispose() {
+    _tuliprox.dispose();
+    _relay.dispose();
+    _back.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => withTvThemeIfNeeded(
+        context,
+        (context) => _SyncNavigation(
+          nodes: [_back, _tuliprox, _relay],
+          child: SettingsScaffold(
+            title: tr('Where should the sync live?'),
+            backFocusNode: _back,
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TvMenuTile(
+                        key: const ValueKey('sync-where-tuliprox'),
+                        focusNode: _tuliprox,
+                        autofocus: true,
+                        icon: Icons.dns_outlined,
+                        title: tr('Your Tuliprox server'),
+                        subtitle: tr(
+                            '{host} · no device limit. It stores your data sealed: it can\'t read it.',
+                            {'host': widget.home.host}),
+                        onTap: () => Navigator.of(context).pop(true)),
+                    TvMenuTile(
+                        key: const ValueKey('sync-where-relay'),
+                        focusNode: _relay,
+                        icon: Icons.cloud_outlined,
+                        title: tr('VesperTV\'s server'),
+                        subtitle: tr(
+                            'Up to {max} devices.', {'max': kSyncMaxDevices}),
+                        onTap: () => Navigator.of(context).pop(false)),
+                  ]),
+            ),
+          ),
+        ),
+      );
 }
 
 class _SyncConfirmScreen extends StatefulWidget {

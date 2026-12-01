@@ -249,3 +249,44 @@ FR/ES/IT/EL/DE entries. The relay-only redeploy instructions preserve compatibil
 +609/+610 (`PAIR_SYNC_REQUIRE_DEVICE` unset/0); changing that flag requires separate approval.
 No deployment, push, merge to main, release, version bump or device installation was performed.
 Exact commit and results: main-checkout `HANDOFF.md`.
+
+## Sync on the viewer's own Tuliprox (Claude, 2026-12-01, `claude/tuliprox-sync`)
+uzumaki (Tuliprox's dev), via the owner: Tuliprox users' sync could live on their own server, "that way they could
+sync as many devices as they wish". Owner, on the limit: "There must be a way to sync everything": the sync still holds
+everything (every playlist, Tuliprox or not); the Tuliprox only stores the sealed blob. **Tuliprox 3.3.215 (PR #1018)**
+keeps it under the Player API: `{web_ui_path}/api/v1/me/vesper-sync/{id}` + `/device` + `/devices[/slot]`, same
+contract as `/api/sync` here (ETag / If-Match / If-None-Match, X-Vault-Token, X-Sync-Device / -Label / -Revoke, 410,
+`device-removed`), Bearer sign-in of the playlist user, `max: 0` (no limit), 29 B..4 MiB, 1200 requests / hour / user
+(429), 90 days unused, `403 feature_disabled` when `player_features.vesper_sync` is off for the user, 507 when full.
+Found through `GET /api/v1/me/capabilities` (`vesper_sync`, `vesper_sync_path`), not `player_api.php`.
+- **Where it lives:** `SyncState.server` (`SyncServer`: `root`, `tuliprox`, Player API `base`, `user`, `pass`; null = our
+  relay). The login travels only sealed (sync data, link code, the device's sync state file), so a device without that
+  playlist can join. `SyncServer.authFor` = `Tuliprox.syncAuth` (`playerLogin`, 20 min cache); a 401 signs in again
+  once (`SyncClient.reauth`), still 401 = `SyncServerRefused(signIn)`; `feature_disabled` = `(off)`; 507 = `(full)`
+  (Tuliprox only: the relay keeps its old meanings).
+- **Which Tuliprox:** `CloudSyncService.tuliproxHomes()` = `Tuliprox.syncHomes` over the playlists' logins
+  (`playlistServerLogin`: Xtream, or an M3U `get.php` link), hosts known as Tuliprox (`_found`), capabilities
+  `vesper_sync`; root = `syncRootOf(base, path)` (base + `/api/v1/me/vesper-sync`: keeps a reverse-proxy prefix).
+- **Moving (`moveTo`):** probe the target (fetch), write the note `vesper_sync_home` (`SyncEngine.homeNote`: sync id +
+  server JSON; synced, never transferred / backed up, a live key), sync the old copy (carries the note), then
+  `SyncEngine.switchTo(target, follow: false)`: an older copy already on the target is REPLACED (base = that copy, so
+  this device's values win; joining it would take the server's values for every plain key = settings revert + a stale
+  note bouncing devices back), unless that copy's note already says "here" (another device moved there first: follow).
+  Then sync there. This device's place on the old server is freed (`leave`).
+- **Following:** after every successful sync `syncNow` asks `SyncEngine.movedElsewhere()` (the note in the merged base,
+  this sync's id, another server) -> `switchTo(follow: true)`: keeps its base (the old copy the new one grew from), so a
+  three-way merge keeps what changed there since; then syncs again. Window: a change made on the old copy by a device
+  that hadn't moved yet, after the move, can be lost (seconds to minutes).
+- **Joining:** a link code carries the server (`uploadSyncLink(server:)`); a recovery code first asks this device's
+  Tuliprox homes (`_tuliproxHolding`), else our relay, whose old copy's note sends it on. Tuliprox devices read our
+  relay's copy every 20 days (`keepRelayCopy`, no device id = no place) so it isn't deleted after 3 months.
+- **Reset sync code** on a Tuliprox: the new sync starts on our relay and moves to the same Tuliprox (so the relay
+  holds the note for the new id too).
+- **Settings > Sync:** "Kept on ..." line; Set up sync asks where (`_SyncWhereScreen`) when a Tuliprox keeps it;
+  **Move the sync to your Tuliprox server** / **back to VesperTV's server** (confirmations); the Tuliprox's refusal in
+  words; Devices: "{used} devices on this sync ... no device limit" when `max` is 0. 16 strings x 8 languages.
+- **A reverse proxy in front of Tuliprox** must let the upload through: nginx's default `client_max_body_size` is 1 MB, Tuliprox takes up to 4 MiB (uploads seen in user logs: 400-471 KB).
+- Tests: tuliprox_sync_server_test (14: state / client / 401 / refusals / capabilities / homes / sign-in / playlist
+  logins), tuliprox_sync_move_test (3: two local relay.py, one standing in for the Tuliprox: move there and back with
+  no revert or bounce, a recovery-code join sent on, a second device moving back follows), sync_tuliprox_screen_test
+  (6). Not yet run against the real Tuliprox (box test).
