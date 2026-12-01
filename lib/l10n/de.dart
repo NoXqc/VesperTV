@@ -4405,4 +4405,6 @@ const Map<String, String> kDe = {
   "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
       "Der Geschwindigkeitstest von Cloudflare pausiert diese Verbindung nach zu vielen Tests. Versuche es in {n} Min. erneut.",
   "Media Hub rows": "Media-Hub-Reihen",
+  "No trailer found for this title.":
+      "Kein Trailer für diesen Titel gefunden.",
 };

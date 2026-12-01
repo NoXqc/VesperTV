@@ -4523,4 +4523,6 @@ const Map<String, String> kFr = {
   "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
       "Le test de vitesse de Cloudflare met cette connexion en pause après trop de tests. Réessayez dans {n} min.",
   "Media Hub rows": "Rangées du Media Hub",
+  "No trailer found for this title.":
+      "Aucune bande-annonce trouvée pour ce titre.",
 };

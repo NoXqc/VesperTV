@@ -4474,4 +4474,6 @@ const Map<String, String> kEl = {
   "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
       "Το τεστ ταχύτητας της Cloudflare έχει βάλει σε παύση αυτή τη σύνδεση μετά από πάρα πολλά τεστ. Δοκιμάστε ξανά σε {n} λεπτά.",
   "Media Hub rows": "Σειρές του Media Hub",
+  "No trailer found for this title.":
+      "Δεν βρέθηκε τρέιλερ για αυτόν τον τίτλο.",
 };
