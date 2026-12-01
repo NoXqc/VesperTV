@@ -48,17 +48,27 @@ class HubIptvSources {
     final copies = <Channel>[];
     if (meta.type == ArchiveType.movie) {
       final rows = await _playlists.searchVisibleVod(query, ids, limit: 60);
+      final turnedDown = <String, int>{};
       for (final c in rows) {
-        if (matches(
+        final why = mismatch(
             key: key,
             tmdb: tmdb,
             year: year,
             name: c.name,
             otherTmdb: c.tmdbId,
-            otherYear: c.releaseDate?.year ?? _yearInName(c.name))) {
+            otherYear: c.releaseDate?.year ?? _yearInName(c.name));
+        if (why == null) {
           copies.add(c);
+        } else {
+          turnedDown[why] = (turnedDown[why] ?? 0) + 1;
         }
       }
+      // Counts only (no titles): why a title the Movies tab plays found no
+      // copy here (cillfog, LOG-ZDAGD9).
+      debugPrint('HubIptvSources: movie ${rows.length} found, '
+          '${copies.length} kept'
+          '${turnedDown.isEmpty ? '' : ', turned down: ${turnedDown.entries.map((e) => '${e.value} ${e.key}').join(', ')}'}'
+          '${tmdb == null ? ', no TMDB id' : ''}${year == null ? ', no year' : ''}');
     } else {
       if (episode == null) return const [];
       final rows = await _playlists.searchVisibleSeries(query, ids, limit: 60);
@@ -143,14 +153,41 @@ class HubIptvSources {
     required String name,
     required String? otherTmdb,
     required int? otherYear,
+  }) =>
+      mismatch(
+          key: key,
+          tmdb: tmdb,
+          year: year,
+          name: name,
+          otherTmdb: otherTmdb,
+          otherYear: otherYear) ==
+      null;
+
+  /// Why [name] isn't the same title: `other TMDB id`, `other title`,
+  /// `other year`; null = it is. Titles compare without their spaces too:
+  /// a provider's "Spiderman: Brand New Day" is "Spider-Man: Brand New Day"
+  /// (folded "spiderman ..." vs "spider man ..."); the year still decides.
+  @visibleForTesting
+  static String? mismatch({
+    required String key,
+    required String? tmdb,
+    required int? year,
+    required String name,
+    required String? otherTmdb,
+    required int? otherYear,
   }) {
     final other = otherTmdb?.trim();
     if (tmdb != null && other != null && other.isNotEmpty) {
-      return other == tmdb;
+      return other == tmdb ? null : 'other TMDB id';
     }
-    if (key.isEmpty || ArchiveDiscoveryService.titleKey(name) != key) {
-      return false;
+    final theirs = ArchiveDiscoveryService.titleKey(name);
+    if (key.isEmpty ||
+        (theirs != key &&
+            theirs.replaceAll(' ', '') != key.replaceAll(' ', ''))) {
+      return 'other title';
     }
-    return year == null || otherYear == null || (year - otherYear).abs() <= 1;
+    return year == null || otherYear == null || (year - otherYear).abs() <= 1
+        ? null
+        : 'other year';
   }
 }

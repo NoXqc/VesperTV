@@ -103,11 +103,26 @@ ArchiveStreamOption preferredArchiveStream(
 /// AIOStreams' Jellyfin API serves is an add-on link, off the server.
 /// A Silo version starts a play on the server, which hands out the link
 /// ([SiloApi.startPlayback]); each Play gets a new one.
-Future<ResolvedLink> _resolve(
+Future<ResolvedLink> _resolve(ArchiveService service, ArchiveStreamOption o) =>
+    resolveArchiveOption(service, o);
+
+/// The address the player gets for [o]. An add-on's link has its redirects
+/// followed once here (a debrid chain walked once instead of per request).
+/// An IPTV copy ([ArchiveService.isIptvSource]) plays its playlist address
+/// as is, like the Movies tab: an IPTV server's redirect is often good for
+/// one request (a token, a Dispatcharr VOD session that ends with the
+/// request that opened it), so the link opened here first answered 404 to
+/// the player (cillfog, LOG-ZDAGD9, 1112: "works from the movie section but
+/// not from media hub").
+@visibleForTesting
+Future<ResolvedLink> resolveArchiveOption(
     ArchiveService service, ArchiveStreamOption o) async {
   if (_isSilo(o)) {
     final play = await service.startSiloPlayback(o.source, o.stream.url);
     return ResolvedLink(play.url, headers: play.headers);
+  }
+  if (ArchiveService.isIptvSource(o.source)) {
+    return ResolvedLink(o.stream.url, headers: o.stream.requestHeaders);
   }
   if (o.source.server != null && o.stream.url.startsWith(o.source.baseUrl)) {
     return ResolvedLink(o.stream.url);
@@ -120,6 +135,12 @@ Future<ResolvedLink> _resolve(
 bool _isSilo(ArchiveStreamOption o) =>
     o.source.server?.kind == MediaServerKind.silo &&
     SiloApi.isPlayLink(o.stream.url);
+
+/// A link Resume / the next episode must never take from an earlier play:
+/// a Silo play link (one play) and an IPTV copy (its saved address may be a
+/// spent one-time redirect from a build that resolved it).
+bool _freshEachPlay(ArchiveStreamOption o) =>
+    _isSilo(o) || ArchiveService.isIptvSource(o.source);
 
 /// Play failed on the server's side (a Silo server refused the file or the
 /// sign-in ran out): said plainly, nothing plays.
@@ -227,9 +248,10 @@ Future<void> playArchiveTitle(
   var options = session.options;
   final restored = savedChoice ??
       ArchiveResumeChoice(options, reason: ArchiveResumeReason.notResuming);
-  String? resolvedUrl = identical(restored.picked, picked) && !_isSilo(picked)
-      ? restored.url
-      : null;
+  String? resolvedUrl =
+      identical(restored.picked, picked) && !_freshEachPlay(picked)
+          ? restored.url
+          : null;
   Map<String, String>? resolvedHeaders;
   // A link that failed at the provider: say so and offer the others.
   while (resolvedUrl == null && picked!.stream.ytId == null) {
@@ -336,7 +358,7 @@ Future<void> playArchiveTitle(
         .channelFor(source, meta, o.stream, episode: video)
         .copyWith(mediaFileInfo: archiveMediaFileInfo(o));
     _track(ch, meta, video);
-    final reuse = _isSilo(o) ? null : restoredNext.url;
+    final reuse = _freshEachPlay(o) ? null : restoredNext.url;
     ResolvedLink? nextLink;
     if (reuse == null) {
       try {
