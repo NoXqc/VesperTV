@@ -5,7 +5,8 @@ Sponsors' emails go to an inbox the Liberapay thank-you bot can't read, so
 this asks GitHub instead). Reads the NEW_SPONSORSHIP activity of the last
 week with $SPONSORS_TOKEN (a classic token of the sponsored account with the
 `read:user` scope: without it GitHub hides the sponsors), posts one embed
-per sponsorship it hasn't seen to $DISCORD_WEBHOOK, and keeps the ids it has
+per sponsorship it hasn't seen to $DISCORD_WEBHOOK (an organization's name
+would need the read:org scope too: organizations are thanked without one), and keeps the ids it has
 seen in the state file given as argv[1] (the workflow keeps it in the
 Actions cache). A public sponsor is thanked by name; a private one never is.
 
@@ -40,7 +41,6 @@ query {
         sponsor {
           __typename
           ... on User { login }
-          ... on Organization { login }
         }
       }
     }
