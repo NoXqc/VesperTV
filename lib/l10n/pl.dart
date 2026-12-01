@@ -4347,4 +4347,5 @@ const Map<String, String> kPl = {
   "Media Hub rows": "Rzędy Media Hub",
   "No trailer found for this title.":
       "Nie znaleziono zwiastuna dla tego tytułu.",
+  "On digital {date}": "Cyfrowo od {date}",
 };

@@ -4334,4 +4334,5 @@ const Map<String, String> kUk = {
   "Media Hub rows": "Рядки Media Hub",
   "No trailer found for this title.":
       "Для цієї назви не знайдено трейлера.",
+  "On digital {date}": "У цифрі з {date}",
 };

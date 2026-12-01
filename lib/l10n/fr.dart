@@ -4525,4 +4525,5 @@ const Map<String, String> kFr = {
   "Media Hub rows": "Rangées du Media Hub",
   "No trailer found for this title.":
       "Aucune bande-annonce trouvée pour ce titre.",
+  "On digital {date}": "En numérique depuis le {date}",
 };

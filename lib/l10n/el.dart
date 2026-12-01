@@ -4476,4 +4476,5 @@ const Map<String, String> kEl = {
   "Media Hub rows": "Σειρές του Media Hub",
   "No trailer found for this title.":
       "Δεν βρέθηκε τρέιλερ για αυτόν τον τίτλο.",
+  "On digital {date}": "Ψηφιακά από {date}",
 };

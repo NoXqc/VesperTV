@@ -4514,4 +4514,5 @@ const Map<String, String> kIt = {
   "Media Hub rows": "Righe del Media Hub",
   "No trailer found for this title.":
       "Nessun trailer trovato per questo titolo.",
+  "On digital {date}": "In digitale dal {date}",
 };

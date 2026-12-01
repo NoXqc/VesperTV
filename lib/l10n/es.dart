@@ -4501,4 +4501,5 @@ const Map<String, String> kEs = {
   "Media Hub rows": "Filas del Media Hub",
   "No trailer found for this title.":
       "No se encontró ningún tráiler para este título.",
+  "On digital {date}": "En digital desde el {date}",
 };

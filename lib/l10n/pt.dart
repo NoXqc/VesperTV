@@ -4514,4 +4514,5 @@ const Map<String, String> kPt = {
   "Media Hub rows": "Filas do Media Hub",
   "No trailer found for this title.":
       "Não foi encontrado nenhum trailer para este título.",
+  "On digital {date}": "Em digital desde {date}",
 };

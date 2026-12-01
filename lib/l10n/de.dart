@@ -4407,4 +4407,5 @@ const Map<String, String> kDe = {
   "Media Hub rows": "Media-Hub-Reihen",
   "No trailer found for this title.":
       "Kein Trailer für diesen Titel gefunden.",
+  "On digital {date}": "Digital seit {date}",
 };
