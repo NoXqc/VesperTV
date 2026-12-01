@@ -582,6 +582,18 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-12-01 - learned Play / Pause + HD slideshow trailers, merged into main + pushed (owner: "Great commit"
+  after box APK 1118):** `claude/apple-trailers` (Apple's 1113 / 1116 / 1117 commits, entries below) came in under
+  `claude/slide-trailer-hd`. (1) **A learned Play / Pause goes to what the remote is on first** (`claude/learned-playpause`):
+  owner (Homatics 1110) "nothing played from either media hub or home slideshow"; live log `HomeMini: Play/Pause turns the
+  mini player off`, no `Spotlight:` line: his Play / Pause is a learned button (Settings > Remote buttons, add-on on),
+  `RemoteButtons` takes it in a HardwareKeyboard handler before the focus tree and `RemoteButtonActions.run('play_pause')`
+  went to Home's hook / `togglePlayPause`. With no player open it is now handed to the focused node and its parents first
+  (`RemoteButtonActions.sendMediaKey`, as Rewind / Fast forward did); also Sports Trak (learned Play / Pause = preview /
+  watch, like the real key). Owner-confirmed 1115. (2) **HD slideshow trailers** (`claude/slide-trailer-hd`): owner "quality
+  is bad" (the 360p card file); `findForSlide` -> `findIn(large: true)` -> `CardTrailer.fileFor(large)` =
+  `YouTubeTrailerStream.large` (HLS, like title pages); cards keep `resolveSmall`. Owner-confirmed 1118. Tests:
+  spotlight_trailer_test (+2), slide_trailer_hd_test (2). Rows in dev-notes/bugs-and-fixes.md + remote-buttons.md.
 - **Claude (apple session), 2026-12-01 - slideshow trailers on Apple + a Trailer button on phones (`claude/apple-trailers`,
   worktree `VesperTV-claude-appletrailers`, from `claude/apple-1113`, uncommitted):** owner chose "iTunes on Apple TV +
   YouTube embed on iPhone" and "Trailer button on phones" (phones had no way to start the slideshow trailer: Play / Pause
