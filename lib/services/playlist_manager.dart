@@ -1930,6 +1930,18 @@ class PlaylistManager extends ChangeNotifier {
         .toList();
   }
 
+  /// The movie categories [playlistId]'s provider lists now (what the Movies
+  /// tab shows), or null when that isn't known: an M3U playlist (its import
+  /// drops removed titles itself) or a list not loaded yet. An Xtream
+  /// category the provider stops listing keeps its rows in the catalog
+  /// database (`HubIptvSources.copyMismatch`).
+  Set<String>? listedVodCategories(String playlistId) {
+    final session = _sessionFor(playlistId);
+    if (session == null || !session.isXtream) return null;
+    final names = {for (final c in session.vodCategories) c.name};
+    return names.isEmpty ? null : names;
+  }
+
   Future<List<XtreamSeries>> searchVisibleSeries(
       String query, List<String> playlistIds,
       {int limit = 200}) async {
