@@ -2,6 +2,7 @@ import '../models/archive_library.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -1132,6 +1133,32 @@ class _SearchScreenState extends State<SearchScreen> {
     return _scale == 1 ? base : TextScaler.linear(base.scale(1) * _scale);
   }
 
+  /// Left / Right stay in their row: at a row's end Flutter's own arrow
+  /// handling picked a card of another row built just off screen, and the
+  /// remote then felt stuck there (owner, Apple TV 1116: "Going to the end of
+  /// one row brings the focus to the next row but it get stuck"). Up / Down
+  /// change rows ([_moveRowFocus]).
+  KeyEventResult _keepInRow(FocusNode row, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final right = key == LogicalKeyboardKey.arrowRight;
+    if (!right && key != LogicalKeyboardKey.arrowLeft) {
+      return KeyEventResult.ignored;
+    }
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused == null || focused.context == null) {
+      return KeyEventResult.ignored;
+    }
+    final here = focused.rect;
+    final more = row.traversalDescendants.any((n) =>
+        n != focused &&
+        n.context != null &&
+        (right
+            ? n.rect.left >= here.right - 1
+            : n.rect.right <= here.left + 1));
+    return more ? KeyEventResult.ignored : KeyEventResult.handled;
+  }
+
   Widget _buildResultRows(List<_ResultRow> rows) {
     if (rows.isEmpty && _hubSearching) {
       return const Center(child: CircularProgressIndicator());
@@ -1205,10 +1232,17 @@ class _SearchScreenState extends State<SearchScreen> {
                     (_sourceNames == null && !row.hasSource
                         ? 0
                         : PosterCard.sourceHeight * _scale),
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  children: row.children,
+                child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: _keepInRow,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    // The next card is always built, so [_keepInRow] sees it.
+                    scrollCacheExtent: ScrollCacheExtent.pixels(_cardWidth * 2),
+                    children: row.children,
+                  ),
                 ),
               ),
             ],

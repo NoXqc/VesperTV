@@ -240,7 +240,8 @@ class _HubSpotlightState extends State<HubSpotlight> {
     Uri? uri;
     try {
       uri = await find(meta);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Spotlight: trailer lookup for ${meta.name} failed: $e');
       uri = null;
     }
     if (!mounted || _trailerFor != meta.id) return;

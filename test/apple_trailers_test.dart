@@ -43,6 +43,20 @@ void main() {
           isNotNull);
     });
 
+    // Owner on 1116: every film said "No trailer found".
+    test("Apple's name with the year: The Odyssey (2026)", () {
+      final odyssey = [
+        film('The Odyssey: The Real Story', '2026-06-29'),
+        film('The Odyssey (2026)', '2026-07-14',
+            preview: 'https://a/odyssey.m4v'),
+      ];
+      expect(AppleTrailers.pick(odyssey, title: 'The Odyssey', year: 2026),
+          Uri.parse('https://a/odyssey.m4v'));
+      expect(
+          AppleTrailers.pick(odyssey, title: 'The Odyssey', year: 1997), isNull,
+          reason: 'the year still has to match');
+    });
+
     test('only https previews', () {
       expect(
           AppleTrailers.pick(
@@ -80,14 +94,22 @@ void main() {
       expect(asked.last.queryParameters['country'], 'US');
       expect(asked.first.queryParameters, isNot(contains('media')),
           reason: 'media=movie answered nothing (checked 2026-12-01)');
+      expect(asked.first.queryParameters['limit'], '50',
+          reason: 'songs of the same name come first');
       await AppleTrailers.instance.previewFor(title: 'Some Film', year: 2025);
       expect(asked.length, count, reason: 'remembered');
     });
 
-    test('no answer: null, never an error', () async {
-      AppleTrailers.clientFactory =
-          () => MockClient((_) async => http.Response('nope', 503));
+    test('no answer: null, never an error, asked again next time', () async {
+      AppleTrailers.clientFactory = () => MockClient((r) async {
+            asked.add(r.url);
+            return http.Response('nope', 503);
+          });
       expect(await AppleTrailers.instance.previewFor(title: 'X'), isNull);
+      final first = asked.length;
+      expect(await AppleTrailers.instance.previewFor(title: 'X'), isNull);
+      expect(asked.length, greaterThan(first),
+          reason: 'a miss is not remembered');
     });
   });
 }

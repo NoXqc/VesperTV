@@ -16,7 +16,10 @@ import 'package:http/http.dart' as http;
 /// Keyless; films only (shows have episode clips, not trailers there); the
 /// previews are 640x356 (checked 2026-12-01: Gladiator II, 2.5 min, 1.5
 /// Mbit/s). `media=movie` / `entity=movie` answered nothing, so the search is
-/// unfiltered and the films picked by `kind`.
+/// unfiltered and the films picked by `kind`; songs and albums of the same
+/// name come first, so it asks for [_limit] results (owner on 1116: every
+/// film said "No trailer found"; "Wicked" wasn't in the first 15, and Apple
+/// names some films with their year: "The Odyssey (2026)").
 class AppleTrailers {
   AppleTrailers._();
   static final instance = AppleTrailers._();
@@ -26,10 +29,12 @@ class AppleTrailers {
   static http.Client Function() clientFactory = http.Client.new;
 
   static const _timeout = Duration(seconds: 6);
+  static const _limit = 50;
   final _found = <String, Uri?>{};
 
   /// The preview of the film [title] ([year] = its release year, null =
-  /// any), or null. Asked in the viewer's country, then in the US.
+  /// any), or null. Asked in the viewer's country, then in the US; a found
+  /// preview is kept for the app's run.
   Future<Uri?> previewFor({required String title, int? year}) async {
     final key = '${_fold(title)}|${year ?? ''}';
     if (_found.containsKey(key)) return _found[key];
@@ -42,7 +47,8 @@ class AppleTrailers {
     }
     debugPrint('AppleTrailers: ${found == null ? 'no preview' : 'preview'} '
         'for "$title"${year == null ? '' : ' ($year)'}');
-    _found[key] = found;
+    // Only a preview is kept: a miss (or Apple not answering) asks again.
+    if (found != null) _found[key] = found;
     return found;
   }
 
@@ -50,14 +56,29 @@ class AppleTrailers {
     final client = clientFactory();
     try {
       final uri = Uri.https('itunes.apple.com', '/search',
-          {'term': title, 'country': country, 'limit': '15'});
+          {'term': title, 'country': country, 'limit': '$_limit'});
       final res = await client.get(uri).timeout(_timeout);
-      if (res.statusCode != 200) return null;
+      if (res.statusCode != 200) {
+        debugPrint('AppleTrailers: $country answered HTTP ${res.statusCode}');
+        return null;
+      }
       final body = jsonDecode(utf8.decode(res.bodyBytes));
       final results = body is Map ? body['results'] : null;
       if (results is! List) return null;
-      return pick(results, title: title, year: year);
-    } catch (_) {
+      final found = pick(results, title: title, year: year);
+      if (found == null) {
+        final films = [
+          for (final r in results)
+            if (r is Map && r['kind'] == 'feature-movie')
+              '${r['trackName']} ${'${r['releaseDate'] ?? ''}'.padRight(4).substring(0, 4)}'
+        ];
+        debugPrint('AppleTrailers: $country ${results.length} results, '
+            '${films.length} films${films.isEmpty ? '' : ': ${films.take(4).join(' / ')}'}');
+      }
+      return found;
+    } catch (e) {
+      final why = '$e'.split(RegExp(r'[\r\n]')).first;
+      debugPrint('AppleTrailers: $country failed (${e.runtimeType}: $why)');
       return null;
     } finally {
       client.close();
@@ -73,9 +94,10 @@ class AppleTrailers {
       if (r is! Map || r['kind'] != 'feature-movie') continue;
       final name = r['trackName'];
       final preview = r['previewUrl'];
-      if (name is! String || preview is! String || _fold(name) != want) {
-        continue;
-      }
+      if (name is! String || preview is! String) continue;
+      // "The Odyssey (2026)": Apple's name with the year.
+      final bare = name.replaceFirst(RegExp(r'\s*\(\d{4}\)\s*$'), '');
+      if (_fold(name) != want && _fold(bare) != want) continue;
       if (year != null) {
         final released = int.tryParse(
             '${r['releaseDate'] ?? ''}'.padRight(4).substring(0, 4));
