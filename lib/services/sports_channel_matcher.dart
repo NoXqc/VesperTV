@@ -1102,6 +1102,9 @@ class SportsChannelMatcher {
     'boxing',
     'title',
     'ufc',
+    'bkfc',
+    'bare',
+    'knuckle',
     'ppv',
     'live',
     'undisputed',
@@ -1113,7 +1116,7 @@ class SportsChannelMatcher {
   /// A channel name that carries fights ("DAZN PPV 1", "Boxing: ...",
   /// "... vs ..."): one fighter's name is enough there.
   static final _fightChannelCue = RegExp(
-      r' (?:ppv|boxing|box|fight|fights|fight night|dazn|vs|v|ufc|mma|pbc|main event|undercard|ring) ');
+      r' (?:ppv|boxing|box|fight|fights|fight night|dazn|vs|v|ufc|bkfc|bare knuckle|mma|pbc|main event|undercard|ring) ');
 
   /// When a guide programme for [g] may start: around a game's start; a
   /// fight card's main event comes hours after the prelims; a golf round

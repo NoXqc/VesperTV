@@ -135,6 +135,10 @@ class SportsLeague {
   /// PDC darts: tournament days, not matches (see the bank entry).
   bool get isDarts => sport == 'darts';
 
+  /// TheSportsDB gives this league's events no session time (00:00 UTC):
+  /// shown as a date-only card on that day, never the evening before.
+  bool get dateOnlyAtMidnight => isDarts || id == 'boxing.bkfc';
+
   /// Reads "Home vs Away" like soccer (rugby and cricket list the home
   /// side first); North American leagues read "Away at Home".
   bool get homeFirst =>
@@ -332,6 +336,22 @@ const List<SportsLeague> kSportsLeagueBank = [
       hasStandings: false,
       kind: SportsKind.fight,
       seriesPhrases: ['boxing']),
+  // Bare Knuckle Fighting Championship (owner, 2026-12-01: "Add bkfc in the
+  // leagues"). ESPN has none; TheSportsDB's "BKFC" (4567, "Bare Knuckle
+  // Boxing") lists every card with no start time (midnight UTC): a
+  // date-only card like the PDC's ([SportsLeague.dateOnlyAtMidnight]).
+  SportsLeague(
+      id: 'boxing.bkfc',
+      espnPath: 'boxing/bkfc',
+      sportsDbId: '4567',
+      name: 'BKFC',
+      shortName: 'BKFC',
+      logoUrl:
+          'https://r2.thesportsdb.com/images/media/league/badge/7pngwh1564344078.png',
+      region: 'Fighting',
+      hasStandings: false,
+      kind: SportsKind.fight,
+      seriesPhrases: ['bkfc', 'bare knuckle']),
   SportsLeague(
       id: 'wrestling.wwe',
       espnPath: 'wrestling/wwe',
@@ -1730,6 +1750,35 @@ const List<SportsLeague> kSportsLeagueBank = [
       shortName: 'NRL',
       logoUrl: 'https://a.espncdn.com/i/teamlogos/leagues/500/nrl.png',
       region: 'Rugby'),
+  // English rugby league (a user via the owner, 2026-12-01: "English RFL
+  // ... Super League and Championship leagues, games and teams"). ESPN's
+  // rugby league is the NRL only; TheSportsDB 4415 / 4589 have fixtures and
+  // results with kick-off times, no table on the free key (empty reply, like
+  // basketball). A season's fixtures show once the RFL publishes them.
+  // "Super League" alone also names football leagues (Greek, Swiss,
+  // Chinese): the guide fallback says "rugby league".
+  SportsLeague(
+      id: 'rugby-league.superleague',
+      espnPath: 'rugby-league/superleague',
+      sportsDbId: '4415',
+      name: 'Super League',
+      shortName: 'SL',
+      logoUrl:
+          'https://r2.thesportsdb.com/images/media/league/badge/gp2sfv1641835011.png',
+      region: 'Rugby',
+      hasStandings: false,
+      seriesPhrases: ['rugby league']),
+  SportsLeague(
+      id: 'rugby-league.championship',
+      espnPath: 'rugby-league/championship',
+      sportsDbId: '4589',
+      name: 'RFL Championship',
+      shortName: 'RFL',
+      logoUrl:
+          'https://r2.thesportsdb.com/images/media/league/badge/t5nqmu1765970321.png',
+      region: 'Rugby',
+      hasStandings: false,
+      seriesPhrases: ['rugby league']),
   // Matches between countries come from ESPN's cricket scorepanel (all
   // series of a date; see [SportsLeague.cricketInternational]). The path is
   // only read for its sport.
