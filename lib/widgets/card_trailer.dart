@@ -40,10 +40,11 @@ class CardTrailer extends StatefulWidget {
   static bool get canFind => YouTubeStreams.supported;
 
   static Future<Uri?> findIn(
-      BuildContext context, ArchiveMeta meta, ArchiveSource source) {
+      BuildContext context, ArchiveMeta meta, ArchiveSource source,
+      {bool large = false}) {
     final addons = context.read<ArchiveService>().enabledSources;
     final tmdbKey = context.read<StorageService?>()?.getTmdbApiKey() ?? '';
-    return find(meta, source, addons: addons, tmdbKey: tmdbKey);
+    return find(meta, source, addons: addons, tmdbKey: tmdbKey, large: large);
   }
 
   /// The trailer file for [meta], or null: the title page's lookup in its
@@ -51,7 +52,9 @@ class CardTrailer extends StatefulWidget {
   /// (a YouTube trailer's own file, or an add-on's direct link). YouTube's
   /// web player in a card is too heavy for a TV box.
   static Future<Uri?> find(ArchiveMeta meta, ArchiveSource source,
-      {required List<ArchiveSource> addons, required String tmdbKey}) async {
+      {required List<ArchiveSource> addons,
+      required String tmdbKey,
+      bool large = false}) async {
     if (debugFind case final fake?) return fake(meta);
     final found =
         await _resolve(meta, source, addons: addons, tmdbKey: tmdbKey);
@@ -59,10 +62,28 @@ class CardTrailer extends StatefulWidget {
     final youtube = TrailerLinks.videoId(found.toString());
     if (youtube == null) return found;
     if (!YouTubeStreams.supported) return null;
-    final file = await YouTubeStreams.instance.resolveSmall(youtube);
+    final file = await fileFor(youtube, large: large);
     if (file == null) tellIfYouTubeBlocked();
     return file;
   }
+
+  /// A YouTube trailer's own file: [large] = the HD playlist, for a player as
+  /// wide as the screen (the What's New slideshow; owner, 2026-12-01 on the
+  /// Homatics: "quality is bad" with the 360p file), else the small file that
+  /// starts at once (cards).
+  @visibleForTesting
+  static Future<Uri?> fileFor(String youtubeId, {bool large = false}) async {
+    if (debugStream case final fake?) {
+      final stream = await fake(youtubeId);
+      return large ? stream?.large : stream?.small;
+    }
+    if (large) return (await YouTubeStreams.instance.resolve(youtubeId))?.large;
+    return YouTubeStreams.instance.resolveSmall(youtubeId);
+  }
+
+  /// Tests: YouTube's answer for a trailer id.
+  @visibleForTesting
+  static Future<YouTubeTrailerStream?> Function(String id)? debugStream;
 
   /// The What's New slideshow's trailers ([HubSpotlight.findTrailer]),
   /// everywhere now (owner, 2026-12-01): Android and computers as [findIn];
@@ -80,7 +101,7 @@ class CardTrailer extends StatefulWidget {
   static Future<Uri?> findForSlide(
       BuildContext context, ArchiveMeta meta, ArchiveSource source) async {
     if (debugFind case final fake?) return fake(meta);
-    if (canFind) return findIn(context, meta, source);
+    if (canFind) return findIn(context, meta, source, large: true);
     final addons = context.read<ArchiveService>().enabledSources;
     final tmdbKey = context.read<StorageService?>()?.getTmdbApiKey() ?? '';
     if (isAppleTv) {
