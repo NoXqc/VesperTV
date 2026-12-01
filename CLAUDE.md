@@ -583,7 +583,7 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
 
 ## 13. Status & open items (as of 2026-10-24)
 - **Claude, 2026-12-01 - merged into main + pushed (owner: "commit all branches push them and create a test build"),
-  for test build 1.0.75-dev.1112:** Apple's `claude/mpv-source-switch` (entry below) + `claude/ios-build-fix` (verbose
+  released as test build 1.0.75-dev.1112:** Apple's `claude/mpv-source-switch` (entry below) + `claude/ios-build-fix` (verbose
   iOS build log) + the branches below. **Held back (uncommitted in `VesperTV-claude-sharedfixes`):** the mpv LiveCopy
   (`lib/services/live_copy/`, the app's own copy + loopback server for mpv; never run on a device, would replace main's
   DesktopTimeshift), its older DesktopSourceSwitch (Apple's version is in main) and the Siri Remote `_rightHold`.
