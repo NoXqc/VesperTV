@@ -197,7 +197,7 @@ class ArchiveService extends ChangeNotifier {
       if (HubDigitalReleases.isSource(s)) {
         // One list, no search, no next page.
         if (search != null || skip > 0) return const [];
-        items = await _digital.fetch(c.type);
+        items = await _digital.fetch(c.type, tmdbKey: _storage.getTmdbApiKey());
       } else if (s.tracker != null) {
         if (search != null) return const [];
         final login = await _freshTracker(s);
@@ -593,7 +593,7 @@ class ArchiveService extends ChangeNotifier {
       return const [];
     }
     try {
-      return await _digital.fetch(type);
+      return await _digital.fetch(type, tmdbKey: _storage.getTmdbApiKey());
     } catch (e) {
       debugPrint('HubDigital: ${type.wire} unavailable ($e)');
       final source = enabled.first;

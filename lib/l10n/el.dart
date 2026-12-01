@@ -4398,4 +4398,5 @@ const Map<String, String> kEl = {
       "Μια εφαρμογή AI θέλει να προσθέσει {count} δωρεάν οδηγούς.",
   "An AI app wants to remove {count} free guides.":
       "Μια εφαρμογή AI θέλει να αφαιρέσει {count} δωρεάν οδηγούς.",
+  "On digital {date}": "Ψηφιακά από {date}",
 };

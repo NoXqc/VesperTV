@@ -4447,4 +4447,5 @@ const Map<String, String> kFr = {
       "Une app d'IA veut ajouter {count} guides gratuits.",
   "An AI app wants to remove {count} free guides.":
       "Une app d'IA veut retirer {count} guides gratuits.",
+  "On digital {date}": "En numérique depuis le {date}",
 };

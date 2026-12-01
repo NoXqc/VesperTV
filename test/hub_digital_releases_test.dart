@@ -55,9 +55,32 @@ void main() {
       };
 
   HubDigitalReleases service(List<Map<String, dynamic>> calendar,
-      {required List<http.Request> asked}) {
+      {required List<http.Request> asked,
+      Map<String, List<Map<String, String>>> releases = const {},
+      List<Map<String, dynamic>> dvd = const []}) {
     final client = MockClient((req) async {
       asked.add(req);
+      final path = req.url.path;
+      if (path.contains('/releases')) {
+        final id = req.url.pathSegments[1];
+        final film = calendar
+            .followedBy(dvd)
+            .firstWhere((e) => '${(e['movie'] as Map)['ids']['trakt']}' == id);
+        final title = (film['movie'] as Map)['title'] as String;
+        return http.Response(
+            jsonEncode(releases[title] ??
+                [
+                  {
+                    'country': 'us',
+                    'release_type': 'digital',
+                    'release_date': film['released'],
+                  }
+                ]),
+            200);
+      }
+      if (path.contains('/calendars/all/dvd/')) {
+        return http.Response(jsonEncode(dvd), 200);
+      }
       return http.Response(jsonEncode(calendar), 200);
     });
     return HubDigitalReleases(client: client);
@@ -68,10 +91,16 @@ void main() {
     final asked = <http.Request>[];
     final digital =
         service([entry('Toy Story 5', 2026, '2026-10-30')], asked: asked);
-    final items = await digital.fetch(ArchiveType.movie, now: today);
-    final req = asked.single;
+    final items =
+        await digital.fetch(ArchiveType.movie, now: today, country: 'CA');
+    final req = asked.first;
     expect(req.url.toString(),
         'https://api.trakt.tv/calendars/all/streaming/2026-10-30/31?extended=full');
+    expect(asked.map((r) => r.url.path), [
+      '/calendars/all/streaming/2026-10-30/31',
+      '/calendars/all/dvd/2026-10-30/31',
+      '/movies/100/releases',
+    ]);
     expect(req.headers['trakt-api-key'], kTraktClientId);
     expect(req.headers['trakt-api-version'], '2');
     expect(req.headers.containsKey('Authorization'), isFalse,
@@ -150,13 +179,194 @@ void main() {
     final asked = <http.Request>[];
     final digital =
         service([entry('Runner', 2026, '2026-11-27')], asked: asked);
-    await digital.fetch(ArchiveType.movie, now: today);
+    await digital.fetch(ArchiveType.movie, now: today, country: 'CA');
+    final first = asked.length;
     await digital.fetch(ArchiveType.movie,
-        now: today.add(const Duration(hours: 5)));
-    expect(asked, hasLength(1));
+        now: today.add(const Duration(hours: 5)), country: 'CA');
+    expect(asked, hasLength(first));
     await digital.fetch(ArchiveType.movie,
-        now: today.add(const Duration(days: 1)));
-    expect(asked, hasLength(2));
+        now: today.add(const Duration(days: 1)), country: 'CA');
+    expect(asked.length, greaterThan(first));
+  });
+
+  // Owner, 2026-11-30: "spiderman brand new day is many months old. The
+  // Odyssey too". Trakt's own release dates, read that day.
+  test('only films whose FIRST digital release is new; best known first',
+      () async {
+    final asked = <http.Request>[];
+    final digital = service([
+      entry('Spider-Man: Brand New Day', 2026, '2026-11-13', votes: 44526),
+      entry('The Odyssey', 2026, '2026-11-17', votes: 38869),
+      entry('The Housemaid', 2025, '2026-11-05', votes: 27926),
+      entry('Runner', 2026, '2026-11-17', votes: 4677),
+    ], dvd: [
+      entry('Coyote vs. Acme', 2026, '2026-11-09', votes: 8359),
+    ], releases: {
+      'Spider-Man: Brand New Day': [
+        {
+          'country': 'us',
+          'release_type': 'theatrical',
+          'release_date': '2026-07-31'
+        },
+        {
+          'country': 'us',
+          'release_type': 'digital',
+          'release_date': '2026-10-06'
+        },
+      ],
+      'The Odyssey': [
+        {
+          'country': 'us',
+          'release_type': 'digital',
+          'release_date': '2026-11-17'
+        },
+      ],
+      'The Housemaid': [
+        {
+          'country': 'us',
+          'release_type': 'digital',
+          'release_date': '2026-02-03'
+        },
+        // A later digital entry (another service) changes nothing.
+        {
+          'country': 'us',
+          'release_type': 'digital',
+          'release_date': '2026-04-09'
+        },
+      ],
+      'Runner': [
+        // Canada's own date wins over the US one.
+        {
+          'country': 'us',
+          'release_type': 'digital',
+          'release_date': '2026-11-17'
+        },
+        {
+          'country': 'ca',
+          'release_type': 'digital',
+          'release_date': '2026-11-24'
+        },
+      ],
+    }, asked: asked);
+    final items =
+        await digital.fetch(ArchiveType.movie, now: today, country: 'CA');
+    expect(
+        items.map((m) => m.name), ['The Odyssey', 'Coyote vs. Acme', 'Runner'],
+        reason: 'most watched first (owner: newest first showed "titles '
+            'nobody knows"); Spider-Man and The Housemaid came out on '
+            'digital long before');
+    expect(items.last.released, '2026-11-24', reason: "Canada's own date");
+    expect(HubDigitalReleases.noteOf(items.first.id)!.date, '2026-11-17');
+    // In theatres in 2025: not even asked about.
+    expect(asked.where((r) => r.url.path == '/movies/27926/releases'), isEmpty);
+  });
+
+  test('release dates unavailable: the calendar as it was', () async {
+    final client = MockClient((req) async {
+      if (req.url.path.contains('/releases')) return http.Response('', 503);
+      if (req.url.path.contains('/dvd/')) return http.Response('[]', 200);
+      return http.Response(
+          jsonEncode([entry('Toy Story 5', 2026, '2026-10-30')]), 200);
+    });
+    final items = await HubDigitalReleases(client: client)
+        .fetch(ArchiveType.movie, now: today, country: 'CA');
+    expect(items.single.name, 'Toy Story 5');
+  });
+
+  test('a TMDB key: films from TMDB, first digital in the region', () async {
+    final asked = <Uri>[];
+    final client = MockClient((req) async {
+      asked.add(req.url);
+      if (req.url.path == '/3/discover/movie') {
+        return http.Response(
+            jsonEncode({
+              'total_pages': 1,
+              'results': [
+                {'id': 1},
+                {'id': 2},
+                {'id': 3},
+              ]
+            }),
+            200);
+      }
+      final id = req.url.pathSegments.last;
+      Map<String, dynamic> film(
+              String title, String imdb, List<Map<String, dynamic>> dates) =>
+          {
+            'id': int.parse(id),
+            'title': title,
+            'release_date': '2026-07-17',
+            'overview': 'About $title',
+            'runtime': 172,
+            'genres': [
+              {'id': 18, 'name': 'Drama'}
+            ],
+            'vote_count': 900,
+            'external_ids': {'imdb_id': imdb},
+            'release_dates': {'results': dates},
+          };
+      final body = switch (id) {
+        '1' => film('The Odyssey', 'tt33764258', [
+            {
+              'iso_3166_1': 'CA',
+              'release_dates': [
+                {'type': 3, 'release_date': '2026-07-17T00:00:00.000Z'},
+                {'type': 4, 'release_date': '2026-11-17T00:00:00.000Z'},
+              ]
+            }
+          ]),
+        // Digital in Canada since October: not new.
+        '2' => film('Old one', 'tt100', [
+            {
+              'iso_3166_1': 'CA',
+              'release_dates': [
+                {'type': 4, 'release_date': '2026-10-06T00:00:00.000Z'},
+                {'type': 4, 'release_date': '2026-11-13T00:00:00.000Z'},
+              ]
+            }
+          ]),
+        _ => film('No IMDb', '', []),
+      };
+      return http.Response(jsonEncode(body), 200);
+    });
+    final items = await HubDigitalReleases(client: client)
+        .fetch(ArchiveType.movie, now: today, country: 'CA', tmdbKey: 'key');
+    expect(items.map((m) => m.name), ['The Odyssey']);
+    expect(items.single.id, 'tt33764258');
+    expect(items.single.released, '2026-11-17');
+    expect(items.single.genres, ['Drama']);
+    final discover = asked.first;
+    expect(discover.queryParameters['region'], 'CA');
+    expect(discover.queryParameters['with_release_type'], '4');
+    expect(discover.queryParameters['vote_count.gte'], '20');
+    expect(discover.queryParameters['sort_by'], 'popularity.desc');
+    expect(discover.queryParameters['release_date.gte'], '2026-10-30');
+    expect(asked.any((u) => u.host == 'api.trakt.tv'), isFalse);
+  });
+
+  test('TMDB refusing the key: Trakt instead', () async {
+    final client = MockClient((req) async {
+      if (req.url.host == 'api.themoviedb.org') {
+        return http.Response('{"status_code":7}', 401);
+      }
+      if (req.url.path.contains('/releases')) {
+        return http.Response(
+            jsonEncode([
+              {
+                'country': 'us',
+                'release_type': 'digital',
+                'release_date': '2026-11-20'
+              }
+            ]),
+            200);
+      }
+      if (req.url.path.contains('/dvd/')) return http.Response('[]', 200);
+      return http.Response(
+          jsonEncode([entry('Runner', 2026, '2026-11-20')]), 200);
+    });
+    final items = await HubDigitalReleases(client: client)
+        .fetch(ArchiveType.movie, now: today, country: 'CA', tmdbKey: 'bad');
+    expect(items.single.name, 'Runner');
   });
 
   group('the Media Hub row', () {
@@ -201,7 +411,8 @@ void main() {
       final rows = archive.rows(ArchiveType.movie);
       expect(rows.first.title, "What's New");
       expect(rows.first.items, hasLength(10));
-      expect(rows.first.items.first.name, 'Film 10', reason: 'most watched');
+      expect(rows.first.items.first.name, 'Film 10',
+          reason: 'same day: the most watched first');
       expect(rows.first.source.listOnly, isTrue,
           reason: 'Cinemeta pages, every stream add-on asked');
       expect(archive.rows(ArchiveType.series), isEmpty);

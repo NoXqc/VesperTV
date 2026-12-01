@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
@@ -74,10 +75,17 @@ class HubSpotlight extends StatefulWidget {
         if (note?.network case final network?) network,
       ].join(' · ');
     }
+    // The day it came out on digital (owner, 2026-11-30: "new" must be
+    // obvious when it was in theatres months ago), else the year.
+    final digital = DateTime.tryParse(note?.date ?? '');
     return [
       tr('Movie'),
       if (genre != null) genre,
-      if (meta.year case final year?) year,
+      if (digital != null)
+        tr('On digital {date}',
+            {'date': DateFormat.MMMd(L10n.code).format(digital)})
+      else if (meta.year case final year?)
+        year,
     ].join(' · ');
   }
 

@@ -4329,4 +4329,5 @@ const Map<String, String> kDe = {
       "Eine KI-App möchte {count} kostenlose Guides hinzufügen.",
   "An AI app wants to remove {count} free guides.":
       "Eine KI-App möchte {count} kostenlose Guides entfernen.",
+  "On digital {date}": "Digital seit {date}",
 };

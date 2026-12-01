@@ -4256,4 +4256,5 @@ const Map<String, String> kUk = {
       "ШІ-застосунок хоче додати безкоштовні телегіди ({count}).",
   "An AI app wants to remove {count} free guides.":
       "ШІ-застосунок хоче видалити безкоштовні телегіди ({count}).",
+  "On digital {date}": "У цифрі з {date}",
 };
