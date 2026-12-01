@@ -22,6 +22,25 @@ On the VPS the container `vespertv-discord-auto` runs it alone (guide answers st
 `DISCORD_BUGS_CHANNEL_ID=1552746353183035553`. The issues themselves are answered by
 `.github/workflows/issue-helper.yml` (dev-notes/github-issue-helper.md).
 
+## #suggestions: /suggest (2026-11-30)
+
+`suggest.mjs`, run by `gateway.mjs` when `DISCORD_SUGGEST_FORUM_ID` (or `settings.json`
+`{"suggestForumId": "..."}` beside the code) names the forum. `/suggest` opens a form (Short title,
+What should it do?, Which devices?). If up to 3 existing posts have a similar title (two shared
+words, or one long word when a title is only that word), they're shown first with **Post anyway** /
+**Cancel**. The post goes up with the **Under review** tag (left off if the bot can't set it),
+👍 and 👎, "Suggested by @name" (no ping), and its author is added to the post. One suggestion per
+person every 10 minutes (moderators: none). On start the bot sets the server's command list to
+`/suggest` (the dead HTTP `/howto` goes) and logs what would stop it: an Interactions Endpoint URL
+on the app (commands would go there, not to the bot), missing forum permissions, a moderators-only
+tag without Manage Threads.
+
+Forum set-up (owner's choice: posts only through `/suggest`): @everyone **Create Posts off**,
+Send Messages in Posts / Add Reactions on; the bot's role View Channel, Create Posts, Send Messages
+in Posts, Add Reactions, Read Message History (+ Manage Threads if Under review is moderators-only).
+Forum on the VPS: `1577103993895653426`. Tests: `node --test suggest.test.mjs` (no node_modules
+needed).
+
 ## Maintain the answers
 
 `docs/remote.html` is the source of truth. Edit that page first, then run from the
