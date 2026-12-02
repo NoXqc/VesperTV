@@ -13,6 +13,10 @@ on:
         description: Attach the .flatpak to this release (its tag must be the commit built); empty = artifact only
         type: string
         default: ''
+      gnome50:
+        description: Also build a test Flatpak on the GNOME 50 runtime (Mesa 26.2.7 GL), never attached to a release
+        type: boolean
+        default: false
   push:
     branches: [claude/linux-flatpak]
 
@@ -72,12 +76,19 @@ jobs:
           path: build-linux.log
 
   flatpak:
-    name: Flatpak
+    name: Flatpak (GNOME ${{ matrix.gnome }})
     needs: bundle
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    # GNOME 50 = a test variant (GitHub #30): its GL extension (freedesktop 25.08)
+    # still has Mesa 26.2.7. Mesa 26.2.8 in 26.08's left GTK 3 without an EGL config
+    # on Wayland (black window); GTK's fix (gtk-3-24 386e7cb0ad) isn't released.
+    strategy:
+      fail-fast: false
+      matrix:
+        gnome: ${{ fromJSON(inputs.gnome50 && inputs.release_tag == '' && '["51","50"]' || '["51"]') }}
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-${{ matrix.gnome }}
       options: --privileged
     steps:
       - uses: actions/checkout@v4
@@ -103,12 +114,17 @@ jobs:
           v="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
           sed -i "s/@VERSION@/$v/; s/@DATE@/$(date -u +%F)/" linux/flatpak/app.vespertv.VesperTV.metainfo.xml
           grep -n '<release ' linux/flatpak/app.vespertv.VesperTV.metainfo.xml
+      - name: Runtime version
+        if: ${{ matrix.gnome != '51' }}
+        run: |
+          sed -i "s/^runtime-version: '51'$/runtime-version: '${{ matrix.gnome }}'/" linux/flatpak/app.vespertv.VesperTV.yml
+          grep -n '^runtime-version' linux/flatpak/app.vespertv.VesperTV.yml
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
           # The artifact gets "-x86_64" added.
-          bundle: VesperTV-${{ needs.bundle.outputs.version }}.flatpak
+          bundle: VesperTV-${{ needs.bundle.outputs.version }}${{ matrix.gnome != '51' && format('-gnome{0}', matrix.gnome) || '' }}.flatpak
           manifest-path: linux/flatpak/app.vespertv.VesperTV.yml
-          cache-key: flatpak-builder-${{ hashFiles('linux/flatpak/app.vespertv.VesperTV.yml') }}
+          cache-key: flatpak-builder-gnome${{ matrix.gnome }}-${{ hashFiles('linux/flatpak/app.vespertv.VesperTV.yml') }}
       - name: Smoke test (install the bundle, libraries, 20 s run under Xvfb)
         run: |
           b="$(find . -maxdepth 2 -name 'VesperTV-*.flatpak' | head -1)"
@@ -156,7 +172,7 @@ jobs:
           if [ "$tag_sha" != "$GITHUB_SHA" ]; then
             echo "Tag $TAG is $tag_sha but this run built $GITHUB_SHA"; exit 1
           fi
-          f="$(find dl -name '*.flatpak' -type f | head -1)"
+          f="$(find dl -name '*.flatpak' -type f ! -name '*-gnome*' | head -1)"
           if [ -z "$f" ]; then echo "No .flatpak in the artifact"; find dl; exit 1; fi
           # One name for every release, so releases/latest/download/... links keep working.
           cp "$f" VesperTV-linux-x86_64.flatpak
