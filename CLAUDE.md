@@ -582,6 +582,21 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-12-02 - Data pool Rebuffers + catch-up skips past what's loaded, merged into main (owner: "Yes fix the
+  catch-up skip commit both so they can test in the next build"):** (1) **Rebuffers** (`claude/rebuffer-count`, GitHub
+  #32, ajama-1984; reply posted promising the next test build): times the picture stopped to buffer on this channel /
+  file + total time ("2 · 3.4 s"), counted all session, on the Data pool overlay (`rebuffers`, ticked by default, under
+  Buffered) + both Stream info cards. Not the first load, not a seek's wait, not while paused; another channel = 0.
+  Android: vendored `VideoPlayer.sessionStalls` / `sessionStallMs()` -> StatsBridge `rebuffers` / `rebufferMs` (Send-log
+  `stalls` unchanged). mpv: `services/rebuffer_count.dart` (`RebufferCount` + `MpvRebuffers`: core-idle / seeking /
+  paused-for-cache; `RebufferCount.of` / `attach` for any player, the Apple session will attach AetherEngine's).
+  dev-notes/features.md (Data pool overlay). (2) **Catch-up skip** (`claude/catchup-skip`, GitHub #31, jnelsonus, Shield,
+  LOG-5C67GR, the issue says 6C67GR): a 4 min fast forward in a `.ts` catch-up took 18.3 s (media3 searched the 6.93 GB
+  file one request per guess on a 1.2-1.5 s panel; other players 4.4-5.5 s). `PlaybackService.seekPlayer` (bar skips,
+  scrub bars, the remote's skip, Vesper seek): outside what the player holds (`CatchupFormat.seekInMemory`) = a new
+  request from that time; inside it / HLS catch-up = seek. mpv unchanged (not measured). bugs-and-fixes row +
+  dev-notes/catchup-plan.md. Tests: rebuffer_count_test (9), VideoPlayerTest (+1), catchup_skip_test (8). Not
+  box-tested. APK 1132 = #32 alone (before the merge).
 - **Claude, 2026-12-01 - AI apps can move provider groups (`claude/mcp-group-move`, worktree `VesperTV-claude-groupmove`,
   from main ec50f0e3):** owner: "our MCP can not move providers groups ... two people tried today without success" ("Move
   all US prefixe groups to the top"); only `my_groups` (own groups) could order. Vesper / AI apps `groups` action **move**
