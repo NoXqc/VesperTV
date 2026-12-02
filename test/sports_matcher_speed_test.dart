@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
@@ -167,7 +168,10 @@ void main() {
     expect(result.length, games.length);
     expect(result.values.where((m) => m.isNotEmpty).length, games.length,
         reason: 'every game found on its guide channels');
-    // A SHIELD is ~5-10x slower than this PC: 5 s there = an ANR.
-    expect(hold, lessThan(const Duration(milliseconds: 60)));
+    // A SHIELD is ~5-10x slower than this PC: 5 s there = an ANR. GitHub's
+    // shared runners are slower and busier than the PC (61.9 ms twice on
+    // 2026-12-01): more room there, still far under the 482 ms before the fix.
+    final onCi = Platform.environment['CI'] == 'true';
+    expect(hold, lessThan(Duration(milliseconds: onCi ? 150 : 60)));
   });
 }
