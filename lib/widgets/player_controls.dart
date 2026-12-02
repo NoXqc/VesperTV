@@ -501,6 +501,18 @@ int playerOptionsTransparency(BuildContext context) {
   }
 }
 
+/// A seek from these controls: through [playback] when it owns [controller]
+/// (a catch-up seek past what's loaded starts a new request, GitHub #31),
+/// else on the controller itself.
+void _seekOn(PlaybackService? playback, VideoPlayerHdrController controller,
+    Duration to) {
+  if (playback != null && playback.controller == controller) {
+    unawaited(playback.seekPlayer(controller, to));
+  } else {
+    unawaited(controller.seekTo(to));
+  }
+}
+
 /// Bottom-anchored playback controls: play/pause, seek bar, elapsed/total
 /// duration. Rebuilds on every controller tick via [ValueListenableBuilder]
 /// rather than manual `setState` calls. Fullscreen/immersive mode is a
@@ -1075,7 +1087,7 @@ class PlayerControls extends StatelessWidget {
                 ),
               if (showSeek)
                 ScrubBar(
-                  onSeek: controller.seekTo,
+                  onSeek: (to) => _seekOn(playback, controller, to),
                   position: position,
                   duration: duration,
                   onActivity: onActivity,
@@ -1163,9 +1175,12 @@ class PlayerControls extends StatelessWidget {
                               onSeek: (amount) {
                                 onActivity?.call();
                                 final target = position - amount;
-                                controller.seekTo(target < Duration.zero
-                                    ? Duration.zero
-                                    : target);
+                                _seekOn(
+                                    playback,
+                                    controller,
+                                    target < Duration.zero
+                                        ? Duration.zero
+                                        : target);
                               },
                             ),
                           RingIconButton(
@@ -1188,7 +1203,7 @@ class PlayerControls extends StatelessWidget {
                               onSeek: (amount) {
                                 onActivity?.call();
                                 final target = position + amount;
-                                controller.seekTo(
+                                _seekOn(playback, controller,
                                     target > duration ? duration : target);
                               },
                             ),
@@ -1348,7 +1363,7 @@ class PlayerControls extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: ScrubBar(
-                      onSeek: controller.seekTo,
+                      onSeek: (to) => _seekOn(playback, controller, to),
                       position: position,
                       duration: duration,
                       onActivity: onActivity,
@@ -1620,8 +1635,8 @@ class PlayerTouchTransport extends StatelessWidget {
                 onSeek: (amount) {
                   onActivity?.call();
                   final target = position - amount;
-                  controller
-                      .seekTo(target < Duration.zero ? Duration.zero : target);
+                  _seekOn(playback, controller,
+                      target < Duration.zero ? Duration.zero : target);
                 },
               )),
               const SizedBox(width: 40),
@@ -1653,7 +1668,8 @@ class PlayerTouchTransport extends StatelessWidget {
                 onSeek: (amount) {
                   onActivity?.call();
                   final target = position + amount;
-                  controller.seekTo(target > duration ? duration : target);
+                  _seekOn(playback, controller,
+                      target > duration ? duration : target);
                 },
               )),
             ],

@@ -1581,7 +1581,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       _playback.backToLive();
       return;
     }
-    controller.seekTo(target);
+    // Catch-up past what's loaded = a new request from there (GitHub #31).
+    unawaited(_playback.seekPlayer(controller, target));
   }
 
   /// A remote's CH+/CH- (or Page Up/Down) keys: CH- = next channel (the

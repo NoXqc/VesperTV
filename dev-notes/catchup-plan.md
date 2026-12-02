@@ -471,3 +471,19 @@ progress line colour maybe ?" (gold is the focus and the replay mark).
   `ValueListenableBuilder` on `CatchupResume.changes` per replayable block (repaints the line only).
 - Tests: `test/catchup_resume_test.dart` (rules), `test/catchup_resume_playback_test.dart` (Android player),
   `test/catchup_guide_test.dart` (line + OK carries on). The desktop path has no test (a real libmpv `Player`).
+
+## Skips past what is loaded start a new request (GitHub #31, 2026-12-02)
+jnelsonus (Shield, LOG-5C67GR): a 4 min fast forward in a `.ts` catch-up took 18.3 s; other players 4.4-5.5 s. media3
+finds a time in a long TS file by reading it at one place after another (TsBinarySearchSeeker, 112,800 B a guess), each a
+new request: ~1.6 s on a panel answering in 1.2-1.5 s. Owner: "Yes fix the catch-up skip".
+- `PlaybackService.seekPlayer(controller, target)`: every Android seek from the player (bar skips and scrub bars via
+  `player_controls.dart` `_seekOn`, the remote's `PlayerScreen._commitSkip`, Vesper AI `seek`). In a `.ts` catch-up
+  (not `CatchupFormat.isHls`, no `m3u8`, not an HLS host) it reads StatsBridge `bufferedMs` and
+  `CatchupFormat.seekInMemory` decides: a target up to `bufferedMs` - 1 s ahead or within `backBuffer` - 2 s behind
+  seeks (instant, from memory); else `playCatchup(live, session.playhead(target), toProgrammeEnd: session.until != null)`
+  = one request from that minute + the seek to the seconds (`startOffset`), like other players. `bufferedMs` unknown =
+  seek. HLS catch-up keeps seeking (one segment). `statsOf` is a test hook.
+- Not changed: computers / iPhone / Apple TV (`DesktopCatchup.seekTo` seeks in the request through mpv / ffmpeg, which
+  searches TS differently; not measured on a slow panel).
+- test/catchup_skip_test.dart (8): the reported jump, ahead / back limits, unknown, `.ts` new request (16:04 +11.904 s),
+  inside = seek, `.m3u8` = seek.

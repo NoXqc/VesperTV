@@ -1054,7 +1054,8 @@ final List<VesperTool> vesperTools = [
               : (c.value.duration > Duration.zero && target > c.value.duration
                   ? c.value.duration
                   : target);
-          await c.seekTo(clamped);
+          // Catch-up past what's loaded = a new request (GitHub #31).
+          await playback.seekPlayer(c, clamped);
           return {'done': 'at ${clamped.inMinutes} min'};
         case 'audio_tracks':
           return _audioTracks(box, c!);
