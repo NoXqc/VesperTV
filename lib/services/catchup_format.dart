@@ -73,6 +73,24 @@ class CatchupFormat {
   /// ~15-30 MB at TV bitrates, inside the low-RAM 64 MB buffer budget.
   static const backBuffer = Duration(seconds: 30);
 
+  /// Whether an Android seek in a `.ts` catch-up from [position] to [target]
+  /// lands in what the player holds: [aheadMs] downloaded ahead (less a
+  /// second, the end of it isn't playable yet) or within [backBuffer] behind.
+  /// Elsewhere media3 finds the time in the long file by reading ~110 KB at
+  /// one place after another (TsBinarySearchSeeker), each a new request to
+  /// the provider: a 4 min jump took 18.3 s on a panel answering in 1.2-1.5 s
+  /// (GitHub #31, LOG-5C67GR, Shield), where a new request from that time
+  /// starts in ~5 s (other players 4.4-5.5 s). Not known = in memory (seek
+  /// as before).
+  static bool seekInMemory(Duration position, Duration target, int? aheadMs) {
+    if (aheadMs == null) return true;
+    if (target >= position) {
+      return target - position <=
+          Duration(milliseconds: aheadMs) - const Duration(seconds: 1);
+    }
+    return position - target <= backBuffer - const Duration(seconds: 2);
+  }
+
   /// [url] is a catch-up (archive) request: Xtream `/timeshift/…` and
   /// `timeshift.php`, Flussonic `timeshift_abs-…`.
   static bool isArchiveLink(String url) =>

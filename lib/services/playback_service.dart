@@ -245,6 +245,12 @@ class PlaybackService extends ChangeNotifier {
   void debugLearnCatchupTsOnly(String playlistId) =>
       catchupFormat.learnTs(playlistId, 'test');
 
+  /// The native player's stats ([seekPlayer] reads `bufferedMs`); tests
+  /// stand in for StatsBridge.
+  @visibleForTesting
+  Future<Map<Object?, Object?>?> Function(VideoPlayerHdrController c) statsOf =
+      DisplayMatch.statsOf;
+
   /// The live channel behind what's playing — the catch-up's live channel
   /// while catch-up plays.
   Channel? get liveChannel => catchup?.live ?? currentChannel;
@@ -1085,6 +1091,44 @@ class PlaybackService extends ChangeNotifier {
     if (s == null) return;
     await _playLive(s.live);
   }
+
+  /// A seek on [c] from the player's skips, bar or remote (GitHub #31). In
+  /// a `.ts` catch-up a target outside what the player holds starts a new
+  /// request from that time ([CatchupFormat.seekInMemory]: one request,
+  /// ~5 s on a slow panel) instead of media3 searching the long file (one
+  /// request per guess: 18.3 s for 4 min there). Anything else seeks.
+  Future<void> seekPlayer(VideoPlayerHdrController c, Duration target) async {
+    final s = catchup;
+    if (s == null ||
+        c != controller ||
+        currentChannel?.id != s.channel.id ||
+        _catchupIsHls(s)) {
+      return c.seekTo(target);
+    }
+    final position = c.value.position;
+    final ahead = ((await statsOf(c))?['bufferedMs'] as num?)?.toInt();
+    if (controller != c || catchup != s) return;
+    if (CatchupFormat.seekInMemory(position, target, ahead)) {
+      return c.seekTo(target);
+    }
+    final at = s.playhead(target);
+    debugPrint('Catchup: skip ${_clockText(position)} -> '
+        '${_clockText(target)} is outside what is loaded '
+        '(${((ahead ?? 0) / 1000).toStringAsFixed(1)} s ahead): a new request '
+        'from ${at.toUtc().toIso8601String()}');
+    await playCatchup(s.live, at, toProgrammeEnd: s.until != null);
+  }
+
+  /// An HLS catch-up seeks by asking for the one segment at that time.
+  static bool _catchupIsHls(CatchupSession s) {
+    final url = s.channel.url;
+    return CatchupFormat.isHls(s) ||
+        url.toLowerCase().contains('m3u8') ||
+        _streamUsesHls(url);
+  }
+
+  static String _clockText(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
   Future<void> _playLive(Channel live) async {
     _pendingCatchup = null;
