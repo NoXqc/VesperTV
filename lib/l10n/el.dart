@@ -4517,4 +4517,10 @@ const Map<String, String> kEl = {
       "Έως {max} συσκευές.",
   "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
       "{used} συσκευές σε αυτόν τον συγχρονισμό. Ο διακομιστής Tuliprox σας δεν έχει όριο συσκευών. Μια συσκευή που δεν χρησιμοποιείται για 30 ημέρες αποχωρεί μόνη της.",
+
+  // Media Hub usenet streams (UsenetStreams).
+  "Usenet only": "Μόνο usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Βρέθηκαν μόνο ροές usenet και το {app} παίζει usenet μόνο σε Android προς το παρόν. Εδώ, ρυθμίστε το πρόσθετο σε μια υπηρεσία usenet που στέλνει συνδέσμους (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "Άνοιγμα του αρχείου usenet…",
 };

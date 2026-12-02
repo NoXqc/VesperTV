@@ -39,6 +39,8 @@ import 'player_screen.dart';
 import 'series_detail_screen.dart';
 import 'youtube_playback.dart';
 import '../utils/desktop_platform.dart';
+import '../services/usenet_streams.dart';
+import '../widgets/top_notice_overlay.dart';
 
 /// Starting playback of Archive titles, shared by the movie page
 /// (`ArchiveDetailScreen`) and Archive shows, which open the regular
@@ -103,8 +105,9 @@ ArchiveStreamOption preferredArchiveStream(
 /// AIOStreams' Jellyfin API serves is an add-on link, off the server.
 /// A Silo version starts a play on the server, which hands out the link
 /// ([SiloApi.startPlayback]); each Play gets a new one.
-Future<ResolvedLink> _resolve(ArchiveService service, ArchiveStreamOption o) =>
-    resolveArchiveOption(service, o);
+Future<ResolvedLink> _resolve(ArchiveService service, ArchiveStreamOption o,
+        {ArchiveVideo? episode}) =>
+    resolveArchiveOption(service, o, episode: episode);
 
 /// The address the player gets for [o]. An add-on's link has its redirects
 /// followed once here (a debrid chain walked once instead of per request).
@@ -114,9 +117,28 @@ Future<ResolvedLink> _resolve(ArchiveService service, ArchiveStreamOption o) =>
 /// request that opened it), so the link opened here first answered 404 to
 /// the player (cillfog, LOG-ZDAGD9, 1112: "works from the movie section but
 /// not from media hub").
+///
+/// A usenet stream (`nzbUrl`) opens on the engine ([UsenetStreams]), which
+/// gives a local link; [episode] helps it pick the file in a season pack. A
+/// failure throws [UsenetOpenFailed] (the release can't be read).
 @visibleForTesting
 Future<ResolvedLink> resolveArchiveOption(
-    ArchiveService service, ArchiveStreamOption o) async {
+    ArchiveService service, ArchiveStreamOption o,
+    {ArchiveVideo? episode}) async {
+  if (o.stream.isUsenet) {
+    final waiting = tr('Opening the usenet file…');
+    TopNotice.show(waiting, duration: const Duration(seconds: 90));
+    try {
+      final session =
+          await UsenetStreams.instance.open(o.stream, episode: episode);
+      return ResolvedLink(session.url,
+          totalBytes: session.size > 0 ? session.size : null);
+    } finally {
+      if (TopNotice.current.value?.text == waiting) {
+        TopNotice.current.value = null;
+      }
+    }
+  }
   if (_isSilo(o)) {
     final play = await service.startSiloPlayback(o.source, o.stream.url);
     return ResolvedLink(play.url, headers: play.headers);
@@ -140,7 +162,7 @@ bool _isSilo(ArchiveStreamOption o) =>
 /// a Silo play link (one play) and an IPTV copy (its saved address may be a
 /// spent one-time redirect from a build that resolved it).
 bool _freshEachPlay(ArchiveStreamOption o) =>
-    _isSilo(o) || ArchiveService.isIptvSource(o.source);
+    _isSilo(o) || ArchiveService.isIptvSource(o.source) || o.stream.isUsenet;
 
 /// Play failed on the server's side (a Silo server refused the file or the
 /// sign-in ran out): said plainly, nothing plays.
@@ -257,7 +279,20 @@ Future<void> playArchiveTitle(
   while (resolvedUrl == null && picked!.stream.ytId == null) {
     final ResolvedLink link;
     try {
-      link = await _resolve(service, picked);
+      link = await _resolve(service, picked, episode: episode);
+    } on UsenetOpenFailed {
+      // The release can't be read (articles gone, a compressed archive, the
+      // server refused): said like a dead link, the others offered.
+      if (!context.mounted || !resumeSource.isCurrent) return;
+      _providerFailed(context);
+      session.exclude(picked);
+      options = session.options;
+      if (options.isEmpty && !session.loading) return;
+      picked = await pickArchiveStream(context, options, session: session);
+      if (picked == null || !context.mounted || !resumeSource.isCurrent) {
+        return;
+      }
+      continue;
     } catch (error) {
       if (!_isSilo(picked)) rethrow;
       if (context.mounted) _serverPlayFailed(context, error);
@@ -362,7 +397,10 @@ Future<void> playArchiveTitle(
     ResolvedLink? nextLink;
     if (reuse == null) {
       try {
-        nextLink = await _resolve(service, o);
+        nextLink = await _resolve(service, o, episode: video);
+      } on UsenetOpenFailed {
+        debugPrint('Usenet: next episode could not be opened');
+        return null;
       } catch (error) {
         if (!_isSilo(o)) rethrow;
         debugPrint('Silo: next episode refused (${error.runtimeType})');
@@ -404,7 +442,11 @@ Future<void> playArchiveTitle(
       if (!belongs(id) || !resumeSource.isCurrent) return null;
       final ResolvedLink link;
       try {
-        link = await _resolve(service, option);
+        link = await _resolve(service, option, episode: videoFor(id));
+      } on UsenetOpenFailed {
+        TopNotice.show(
+            tr('This link failed at the provider. Choose another stream.'));
+        return null;
       } catch (error) {
         if (!_isSilo(option)) rethrow;
         if (context.mounted) _serverPlayFailed(context, error);

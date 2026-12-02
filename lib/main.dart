@@ -120,6 +120,7 @@ import 'services/vesper_ai/vesper_tools.dart';
 import 'services/vesper_ai/voice_input.dart';
 import 'services/vesper_ai/watch_list.dart';
 import 'services/vesper_ai/voice_key.dart';
+import 'services/usenet_streams.dart';
 import 'screens/vesper_ai/vesper_bubble.dart';
 import 'screens/vesper_ai/vesper_host.dart';
 import 'screens/vesper_ai/vesper_hub.dart';
@@ -161,6 +162,8 @@ Future<void> _main() async {
     }
     // Android 7.0 lacks Let's Encrypt's roots: blank logos / posters there.
     await ExtraRootCerts.installIfNeeded();
+    // Whether this APK carries the usenet engine (Media Hub usenet streams).
+    unawaited(UsenetStreams.instance.init());
   }
   // Plain `sqflite` has no Windows/Linux implementation at all — confirmed
   // via .flutter-plugins-dependencies: sqflite_android/sqflite_darwin exist

@@ -4566,4 +4566,10 @@ const Map<String, String> kFr = {
       "Jusqu'à {max} appareils.",
   "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
       "{used} appareils sur cette synchro. Votre serveur Tuliprox n'a pas de limite d'appareils. Un appareil inutilisé pendant 30 jours disparaît tout seul.",
+
+  // Media Hub usenet streams (UsenetStreams).
+  "Usenet only": "Usenet seulement",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Seuls des flux usenet ont été trouvés, et {app} ne lit l’usenet que sur Android pour l’instant. Ici, réglez le module sur un service usenet qui donne des liens (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "Ouverture du fichier usenet…",
 };

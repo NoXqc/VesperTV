@@ -4542,4 +4542,10 @@ const Map<String, String> kEs = {
       "Hasta {max} dispositivos.",
   "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
       "{used} dispositivos en esta sincronización. Tu servidor Tuliprox no tiene límite de dispositivos. Un dispositivo sin usar durante 30 días sale solo.",
+
+  // Media Hub usenet streams (UsenetStreams).
+  "Usenet only": "Solo usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Solo se encontraron streams de usenet, y {app} reproduce usenet solo en Android por ahora. Aquí, configura el complemento con un servicio de usenet que envíe enlaces (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "Abriendo el archivo de usenet…",
 };

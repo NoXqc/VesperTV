@@ -768,6 +768,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "e3dd30f8a0505bce",
+    "category": "Media Hub",
+    "title": "Watch from usenet",
+    "answer": "Media Hub plays usenet streams on Android TV boxes and phones: an add-on such as AIOStreams set to send usenet streams (its \"Stremio NNTP\" option, with your usenet provider's server and login) lists them like any other stream. VesperTV fetches the file from your usenet server itself, so no debrid service is needed; opening one takes a few seconds (\"Opening the usenet file…\"). A release whose parts are gone from your server, or a packed archive, can't play: pick another stream. On iPhone, Apple TV and computers a source that says Usenet only sent usenet streams only: set the add-on to a usenet service that sends links instead (TorBox, Easynews, NzbDAV, AltMount). Usenet playback uses the open-source Nuvio usenet engine.",
+    "controls": "Media Hub › a title › Play",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "023592f47e1d1ea5",
     "category": "Media Hub",
     "title": "Collections: tiles that open a page of catalogs",

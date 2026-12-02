@@ -22,6 +22,22 @@ String torrentsOnlyMessage() => tr(
     'sends direct links.',
     {'app': AppConstants.appName});
 
+/// Shown when a title's sources found usenet streams only on a device that
+/// can't play them (`UsenetStreams.supported`: Android only for now).
+String usenetOnlyMessage() => tr(
+    "Only usenet streams were found, and {app} plays usenet on Android only "
+    "for now. Here, set the add-on to a usenet service that sends links "
+    "(TorBox, Easynews, NzbDAV…).",
+    {'app': AppConstants.appName});
+
+/// [torrentsOnlyMessage] or [usenetOnlyMessage] when one applies.
+String? onlySkippedMessage(ArchiveStreamSession? session) =>
+    session?.onlyUsenetFound == true
+        ? usenetOnlyMessage()
+        : session?.onlyTorrentsFound == true
+            ? torrentsOnlyMessage()
+            : null;
+
 class ArchiveStreamPicker extends StatefulWidget {
   const ArchiveStreamPicker(
       {super.key,
@@ -222,7 +238,10 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                                                     session.torrentsOnly
                                                             .contains(e.key)
                                                         ? tr('Torrents only')
-                                                        : tr('No streams'),
+                                                        : session.usenetOnly
+                                                                .contains(e.key)
+                                                            ? tr('Usenet only')
+                                                            : tr('No streams'),
                                                   ArchiveSourceStatus.failed =>
                                                     tr('Retry'),
                                                 }}'),
@@ -258,11 +277,8 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                                               32, 24, 32, 16),
                                           child: Text(session?.loading == true
                                               ? tr('Looking for streams…')
-                                              : session?.onlyTorrentsFound ==
-                                                      true
-                                                  ? torrentsOnlyMessage()
-                                                  : tr(
-                                                      'No playable stream for this title.'))),
+                                              : onlySkippedMessage(session) ??
+                                                  tr('No playable stream for this title.'))),
                                       // Search again: focused, so OK is all
                                       // it takes with a remote.
                                       if (_searching ||
