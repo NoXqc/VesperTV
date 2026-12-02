@@ -4557,4 +4557,10 @@ const Map<String, String> kEs = {
       "El nombre de usuario y la contraseña se quedan en este dispositivo. Los vídeos aparecen en Grabaciones > En la carpeta de red.",
   "Folder inside it":
       "Carpeta dentro",
+
+  // Media Hub usenet streams (UsenetStreams).
+  "Usenet only": "Solo usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Solo se encontraron streams de usenet, y {app} reproduce usenet solo en Android por ahora. Aquí, configura el complemento con un servicio de usenet que envíe enlaces (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "Abriendo el archivo de usenet…",
 };

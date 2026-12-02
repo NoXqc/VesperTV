@@ -302,6 +302,9 @@ class MainActivity : FlutterActivity() {
         // Settings > Startup > Open by itself (AutoStart.kt).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/auto_start")
             .setMethodCallHandler { call, result -> AutoStart.handle(this, call, result) }
+        // Media Hub usenet streams (UsenetEngine.kt, Dart UsenetStreams).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/usenet")
+            .setMethodCallHandler { call, result -> UsenetEngine.handle(applicationContext, call, result) }
 
         // Settings > Backup & restore — see BackupStore.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BACKUP_CHANNEL)

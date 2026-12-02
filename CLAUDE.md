@@ -604,6 +604,16 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   Details + how the live Samba tests run: dev-notes/downloads.md "Apple TV and iPhone". Tests: smb2_client_test
   (MD4 / MS-NLMP vectors + live Samba, plain + signing required), network_share_test. The Homatics' real recording
   played through it with ffmpeg on the PC; not run on an Apple TV yet.
+- **Claude, 2026-12-01 - Media Hub usenet streams through the Nuvio usenet engine (`claude/usenet`, worktree
+  `VesperTV-claude-usenet`, from main 19ddb9d3):** di5cord20 (LOG-ZY594F): AIOStreams usenet ("Stremio NNTP": `nzbUrl` +
+  `servers`, no `url`) worked in Nuvio, VesperTV listed nothing; owner: "Yes build it" after "Nuvio is open source". The APK
+  ships the engine (Go, GPL-3.0, github.com/NuvioMedia/nuvio-usenet-engine; ARM executables ~11 MB each, downloaded + SHA-256
+  checked by the `fetchUsenetEngine` Gradle task, `lib/<abi>/libnuvio_usenet.so`, `useLegacyPackaging` + `extractNativeLibs`,
+  licenses in assets/usenet-licenses); `UsenetEngine.kt` starts it (protocol 1 like NuvioTV's UsenetSidecar) and
+  `UsenetStreams` opens a stream on it and plays the 127.0.0.1 link (`resolveArchiveOption`, fresh each play, closed when the
+  player leaves). iPhone / Apple TV / computers: "Usenet only" chip + message. 3 strings x 8 languages; remote.html
+  "Watch from usenet" + guide.json. Details: dev-notes/usenet.md, android/usenet/README.md. Tests: usenet_streams_test (5),
+  UsenetEngineTest (4). di5cord20 confirmed 1127 plays his AIOStreams usenet streams (2026-12-01).
 - **Claude, 2026-12-01 - Media Hub IPTV copies from leftover catalog rows (`claude/hub-iptv-rows`, worktree
   `VesperTV-claude-hubrows`, from main 2a055be4, APK 1124):** cillfog (LOG-66V8L3, 1122, fresh start): the copies still
   answered 404 (the 1122 direct-link fix wasn't the whole story) while Movies played the film. Copies now come only from

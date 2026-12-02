@@ -22,6 +22,16 @@ class ArchiveStreamSession extends ChangeNotifier {
       !loading &&
       torrentsOnly.isNotEmpty &&
       statuses.values.every((s) => s != ArchiveSourceStatus.ready);
+
+  /// Sources that answered with usenet streams only on a device that can't
+  /// play them (`UsenetStreams.supported`: Apple, computers).
+  final Set<String> usenetOnly = {};
+
+  /// Nothing to play and at least one source had usenet only.
+  bool get onlyUsenetFound =>
+      !loading &&
+      usenetOnly.isNotEmpty &&
+      statuses.values.every((s) => s != ArchiveSourceStatus.ready);
   final Map<String, List<ArchiveStreamOption>> _results = {};
   final Set<String> _excluded = {};
   String _id(ArchiveStreamOption o) => '${o.source.key}|${o.stream.identity}';
@@ -94,13 +104,14 @@ class ArchiveStreamSession extends ChangeNotifier {
     if (_done.isCompleted) _done = Completer<void>();
     statuses[key] = ArchiveSourceStatus.loading;
     torrentsOnly.remove(key);
+    usenetOnly.remove(key);
     _results.remove(key);
     _excluded.removeWhere((id) => id.startsWith('$key|'));
     notifyListeners();
   }
 
   void finish(String key, List<ArchiveStreamOption> result,
-      {bool failed = false, int skippedTorrents = 0}) {
+      {bool failed = false, int skippedTorrents = 0, int skippedUsenet = 0}) {
     if (!active) {
       if (!_done.isCompleted) _done.complete();
       if (!_disposed) {
@@ -119,6 +130,11 @@ class ArchiveStreamSession extends ChangeNotifier {
       torrentsOnly.add(key);
     } else {
       torrentsOnly.remove(key);
+    }
+    if (!failed && result.isEmpty && skippedUsenet > 0) {
+      usenetOnly.add(key);
+    } else {
+      usenetOnly.remove(key);
     }
     statuses[key] = failed
         ? ArchiveSourceStatus.failed

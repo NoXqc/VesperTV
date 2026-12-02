@@ -52,6 +52,7 @@ import 'vod_stall_log.dart';
 import 'channel_copy_fallback.dart';
 import '../l10n/l10n.dart';
 import 'silo_api.dart';
+import 'usenet_streams.dart';
 
 /// Keeps [channel] open on its server while the player reconnects
 /// (`Dispatcharr.holdChannel`); returns the release, or null when it
@@ -733,6 +734,13 @@ class PlaybackService extends ChangeNotifier {
           .release(leaving)
           .timeout(const Duration(milliseconds: 1500), onTimeout: () {});
       if (gen != _playGen) return;
+      // Leaving a usenet stream: its engine session closes once the old
+      // player is gone ([UsenetStreams.leave]).
+      if (UsenetStreams.instance.isSessionUrl(leaving.url)) {
+        final old = leaving.url;
+        unawaited(Future.delayed(const Duration(seconds: 5),
+            () => UsenetStreams.instance.leave(old)));
+      }
     }
 
     if (await _reuseNativeLive(channel, openUrl, recordHistory)) return;
@@ -2327,6 +2335,7 @@ class PlaybackService extends ChangeNotifier {
     final leaving = currentChannel;
     if (leaving != null) unawaited(Tuliprox.instance.release(leaving));
     await _teardown();
+    UsenetStreams.instance.leave(leaving?.url);
     // Nothing plays any more: the TV goes back to its own mode. A channel
     // change doesn't come here, so zapping keeps a matched mode.
     unawaited(DisplayMatch.reset());

@@ -80,7 +80,7 @@ class ArchiveResumeSource {
         channelId,
         jsonEncode({
           'source': _hash(option.source.manifestUrl),
-          'url': _hash(option.stream.url),
+          'url': _hash(option.stream.linkKey),
           if (_fileIdentity(option) case final file?) 'file': file,
           if (_fileIdentity(option) != null) 'fileKind': _fileKind(option),
           if (archiveStreamBytes(option) > 0)
@@ -140,8 +140,9 @@ class ArchiveResumeSource {
     }
 
     final candidates = sameSource.where(compatible).toList();
-    final exact =
-        candidates.where((o) => _hash(o.stream.url) == saved['url']).toList();
+    final exact = candidates
+        .where((o) => _hash(o.stream.linkKey) == saved['url'])
+        .toList();
     final files = candidates.where((o) {
       if (saved['file'] == null || _fileIdentity(o) != saved['file']) {
         return false;
@@ -188,8 +189,9 @@ class ArchiveResumeSource {
           reason: ArchiveResumeReason.unmatched, detail: detail);
     }
     // A Silo file is found again by its id; its link only exists once Play
-    // starts a session on the server, so there is nothing to probe.
-    final url = SiloApi.isPlayLink(picked.stream.url)
+    // starts a session on the server, so there is nothing to probe. Same for
+    // a usenet stream: the engine opens it at Play (`UsenetStreams`).
+    final url = SiloApi.isPlayLink(picked.stream.url) || picked.stream.isUsenet
         ? picked.stream.url
         : await (_probe?.call(picked.stream.url) ??
             probeArchiveResumeUrl(picked.stream.url,
@@ -220,7 +222,7 @@ class ArchiveResumeSource {
       {required String resolvedUrl, required String via}) {
     debugPrint('ArchiveResume: title=${_hash(channelId).substring(0, 12)} '
         'state=${result.reason.name} via=$via choices=${result.options.length} '
-        'file=${(_fileIdentity(selected) ?? _hash(selected.stream.url)).substring(0, 12)} '
+        'file=${(_fileIdentity(selected) ?? _hash(selected.stream.linkKey)).substring(0, 12)} '
         'play=${_hash(resolvedUrl).substring(0, 12)} '
         'sizeBytes=${archiveStreamBytes(selected)} '
         'hintBytes=${selected.stream.sizeBytes ?? 0} '

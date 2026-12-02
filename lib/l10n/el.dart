@@ -4532,4 +4532,10 @@ const Map<String, String> kEl = {
       "Το όνομα χρήστη και ο κωδικός μένουν σε αυτή τη συσκευή. Τα βίντεο εμφανίζονται στις Εγγραφές > Στον φάκελο δικτύου.",
   "Folder inside it":
       "Φάκελος μέσα σε αυτόν",
+
+  // Media Hub usenet streams (UsenetStreams).
+  "Usenet only": "Μόνο usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Βρέθηκαν μόνο ροές usenet και το {app} παίζει usenet μόνο σε Android προς το παρόν. Εδώ, ρυθμίστε το πρόσθετο σε μια υπηρεσία usenet που στέλνει συνδέσμους (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "Άνοιγμα του αρχείου usenet…",
 };

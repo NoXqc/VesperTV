@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:crypto/crypto.dart';
 
 import '../models/archive_models.dart';
+import 'usenet_streams.dart';
 
 /// Thrown when a source answers with something that isn't the schema
 /// (wrong status code, not JSON, missing fields).
@@ -338,31 +339,43 @@ class ArchiveApiService {
   /// carries). Torrent and external browser entries are skipped — see
   /// [ArchiveStream]. [skippedTorrents] gets how many torrent entries were
   /// left out: a Torrentio without a debrid service answers with nothing else,
-  /// and the picker says so instead of "No streams".
+  /// and the picker says so instead of "No streams". Usenet streams (`nzbUrl`)
+  /// are kept where `UsenetStreams` plays them (Android), else counted in
+  /// [skippedUsenet] the same way (di5cord20, LOG-ZY594F: AIOStreams' usenet
+  /// sent 9, none listed).
   Future<List<ArchiveStream>> fetchStreams(
       String baseUrl, ArchiveType type, String videoId,
-      {String? wire, void Function(int count)? skippedTorrents}) async {
+      {String? wire,
+      void Function(int count)? skippedTorrents,
+      void Function(int count)? skippedUsenet}) async {
     final j = await _getJson(Uri.parse(
         '$baseUrl/stream/${_seg(wire ?? type.wire)}/${_seg(videoId)}.json'));
     final out = <ArchiveStream>[];
     var torrents = 0;
+    var usenet = 0;
     for (final s in (j['streams'] as List? ?? const [])) {
       if (s is! Map) continue;
       final stream = ArchiveStream.fromJson(s);
-      if (stream != null) {
+      if (stream != null &&
+          stream.isUsenet &&
+          !UsenetStreams.instance.supported) {
+        usenet++;
+      } else if (stream != null) {
         out.add(stream);
       } else if (s['infoHash'] != null) {
         torrents++;
       }
     }
     skippedTorrents?.call(torrents);
+    skippedUsenet?.call(usenet);
     final rows = (j['streams'] as List? ?? const []).whereType<Map>();
     diagnostics?.call('ArchiveStreamResponse: source=${_sourceKey(baseUrl)} '
         'ref=${diagnosticReference(videoId)} type=${wire ?? type.wire} '
         'raw=${(j['streams'] as List? ?? const []).length} '
         'urls=${rows.where((r) => r['url'] is String).length} '
         'torrents=${rows.where((r) => r['infoHash'] != null).length} '
-        'accepted=${out.length}');
+        'accepted=${out.length}'
+        '${rows.any((r) => r['nzbUrl'] != null) ? ' nzb=${rows.where((r) => r['nzbUrl'] != null).length}' : ''}');
     return out;
   }
 

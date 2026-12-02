@@ -4570,4 +4570,10 @@ const Map<String, String> kPt = {
       "O nome de utilizador e a palavra-passe ficam neste dispositivo. Os vídeos aparecem em Gravações > Na pasta de rede.",
   "Folder inside it":
       "Pasta dentro dela",
+
+  // Media Hub usenet streams (UsenetStreams).
+  "Usenet only": "Só usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Só foram encontradas transmissões usenet, e por agora a {app} só reproduz usenet no Android. Aqui, configure o suplemento com um serviço usenet que envie ligações (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "A abrir o ficheiro usenet…",
 };

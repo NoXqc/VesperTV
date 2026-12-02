@@ -9,7 +9,7 @@ import '../l10n/l10n.dart';
 import '../services/archive_playback_sources.dart';
 import '../services/archive_service.dart';
 import '../services/archive_stream_size.dart';
-import 'archive_stream_picker.dart' show torrentsOnlyMessage;
+import 'archive_stream_picker.dart' show onlySkippedMessage;
 import 'gold_tag.dart';
 import 'stream_badge_row.dart';
 
@@ -311,10 +311,8 @@ class _ArchiveSourceDrawerState extends State<_ArchiveSourceDrawer> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                        _session?.onlyTorrentsFound == true
-                                            ? torrentsOnlyMessage()
-                                            : tr(
-                                                'No playable stream for this title.'),
+                                        onlySkippedMessage(_session) ??
+                                            tr('No playable stream for this title.'),
                                         textAlign: TextAlign.center),
                                     if (_canSearchAgain) ...[
                                       const SizedBox(height: 16),

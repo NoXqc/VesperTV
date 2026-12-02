@@ -4390,4 +4390,10 @@ const Map<String, String> kUk = {
       "Ім'я користувача й пароль залишаються на цьому пристрої. Відео показано в Записах > У мережевій папці.",
   "Folder inside it":
       "Папка всередині",
+
+  // Media Hub usenet streams (UsenetStreams).
+  "Usenet only": "Лише usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Знайдено лише потоки usenet, а {app} поки що відтворює usenet лише на Android. Тут налаштуйте в додатку сервіс usenet, який надсилає посилання (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "Відкриття файлу usenet…",
 };

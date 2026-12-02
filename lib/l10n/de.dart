@@ -4463,4 +4463,10 @@ const Map<String, String> kDe = {
       "Benutzername und Passwort bleiben auf diesem Gerät. Die Videos erscheinen unter Aufnahmen > Im Netzwerkordner.",
   "Folder inside it":
       "Ordner darin",
+
+  // Media Hub usenet streams (UsenetStreams).
+  "Usenet only": "Nur Usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Es wurden nur Usenet-Streams gefunden, und {app} spielt Usenet vorerst nur auf Android ab. Stell das Add-on hier auf einen Usenet-Dienst um, der Links liefert (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "Usenet-Datei wird geöffnet…",
 };

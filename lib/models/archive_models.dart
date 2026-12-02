@@ -940,10 +940,16 @@ class ArchiveVideo {
 /// One playable stream from `/stream/`. Only direct http(s) URLs are kept —
 /// YouTube (`ytId`) uses the official embed; direct URLs use the normal
 /// player. Torrent (`infoHash`) and external browser entries are not playable.
+/// A usenet stream (`nzbUrl` + `servers`, Stremio's own usenet streaming) has
+/// no [url]: `UsenetStreams` opens it on the engine and plays its local link.
 class ArchiveStream {
   const ArchiveStream(
       {this.url = '',
       this.ytId,
+      this.nzbUrl,
+      this.servers = const [],
+      this.fileIdx,
+      this.fileMustInclude,
       this.name,
       this.title,
       this.fileName,
@@ -955,6 +961,21 @@ class ArchiveStream {
       this.sizeBytes});
 
   final String? ytId;
+
+  /// Usenet: the NZB file's link, the usenet servers to read it from
+  /// (`nntps://user:pass@host:563/connections`, from the add-on) and which
+  /// file of the release to play (index, or a name part).
+  final String? nzbUrl;
+  final List<String> servers;
+  final int? fileIdx;
+  final String? fileMustInclude;
+  bool get isUsenet => nzbUrl != null;
+
+  /// What tells this stream apart from the others: its link, or for usenet
+  /// the NZB link and the file in it.
+  String get linkKey => url.isNotEmpty || nzbUrl == null
+      ? url
+      : 'nzb:$nzbUrl#${fileIdx ?? ''}#${fileMustInclude ?? ''}';
   static final Expando<String> _identities = Expando();
   String get identity => _identities[this] ??= _streamIdentity();
   String _streamIdentity() {
@@ -968,7 +989,7 @@ class ArchiveStream {
     // widget diagnostics. Different authorization still identifies a new link.
     return sha256
         .convert(utf8.encode(jsonEncode([
-          url,
+          linkKey,
           {for (final key in keys) key: headers[key]}
         ])))
         .toString();
@@ -984,15 +1005,24 @@ class ArchiveStream {
     final video =
         TrailerLinks.videoId(row['ytId']) ?? TrailerLinks.videoId(row['url']);
     final uri = row['url'] is String ? Uri.tryParse(row['url']) : null;
-    if (video == null &&
-        (uri == null ||
-            !['http', 'https'].contains(uri.scheme) ||
-            uri.host.isEmpty)) {
-      return null;
-    }
+    final nzb =
+        video == null && !_isWebLink(uri) ? _webLink(row['nzbUrl']) : null;
+    if (video == null && nzb == null && !_isWebLink(uri)) return null;
     return ArchiveStream(
-        url: video == null ? uri.toString() : '',
+        url: video == null && nzb == null ? uri.toString() : '',
         ytId: video,
+        nzbUrl: nzb,
+        servers: nzb == null
+            ? const []
+            : [
+                for (final s
+                    in row['servers'] is List ? row['servers'] : const [])
+                  if (s is String && s.trim().isNotEmpty) s.trim()
+              ],
+        fileIdx:
+            nzb == null ? null : num.tryParse('${row['fileIdx']}')?.toInt(),
+        fileMustInclude:
+            nzb == null ? null : ArchiveMeta._str(row['fileMustInclude']),
         fileName: row['behaviorHints'] is Map
             ? ArchiveMeta._str(row['behaviorHints']['filename'])
             : null,
@@ -1024,6 +1054,16 @@ class ArchiveStream {
             : null);
   }
 
+  static bool _isWebLink(Uri? uri) =>
+      uri != null &&
+      ['http', 'https'].contains(uri.scheme) &&
+      uri.host.isNotEmpty;
+
+  static String? _webLink(Object? raw) {
+    final uri = raw is String ? Uri.tryParse(raw.trim()) : null;
+    return _isWebLink(uri) ? uri.toString() : null;
+  }
+
   Map<String, dynamic> toJson() => {
         if (sizeBytes != null ||
             fileName != null ||
@@ -1042,6 +1082,10 @@ class ArchiveStream {
           'subtitles': [for (final s in subtitles) s.toJson()],
         if (ytId != null) 'ytId': ytId,
         if (url.isNotEmpty) 'url': url,
+        if (nzbUrl != null) 'nzbUrl': nzbUrl,
+        if (servers.isNotEmpty) 'servers': servers,
+        if (fileIdx != null) 'fileIdx': fileIdx,
+        if (fileMustInclude != null) 'fileMustInclude': fileMustInclude,
         if (name != null) 'name': name,
         if (title != null) 'title': title
       };

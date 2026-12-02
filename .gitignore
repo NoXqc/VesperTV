@@ -87,3 +87,6 @@ AGENTS.md
 
 # Apple TV libmpv, built on CI (tools/tvos/build_mpv_framework.sh)
 third_party/media_kit_video_tvos/tvos/Frameworks/
+
+# Usenet engine executables (fetchUsenetEngine downloads and checks them)
+/android/usenet/prebuilt/

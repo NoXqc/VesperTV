@@ -4403,4 +4403,10 @@ const Map<String, String> kPl = {
       "Nazwa użytkownika i hasło zostają na tym urządzeniu. Filmy są w Nagraniach > W folderze sieciowym.",
   "Folder inside it":
       "Folder w nim",
+
+  // Media Hub usenet streams (UsenetStreams).
+  "Usenet only": "Tylko usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Znaleziono tylko strumienie usenet, a {app} na razie odtwarza usenet tylko na Androidzie. Tutaj ustaw w dodatku usługę usenet, która wysyła linki (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "Otwieranie pliku usenet…",
 };

@@ -4570,4 +4570,10 @@ const Map<String, String> kIt = {
       "Il nome utente e la password restano su questo dispositivo. I video compaiono in Registrazioni > Nella cartella di rete.",
   "Folder inside it":
       "Cartella al suo interno",
+
+  // Media Hub usenet streams (UsenetStreams).
+  "Usenet only": "Solo usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Sono stati trovati solo flussi usenet e per ora {app} riproduce usenet solo su Android. Qui, imposta il componente aggiuntivo su un servizio usenet che fornisca link (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "Apertura del file usenet…",
 };

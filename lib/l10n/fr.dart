@@ -4581,4 +4581,10 @@ const Map<String, String> kFr = {
       "Le nom d'utilisateur et le mot de passe restent sur cet appareil. Les vidéos apparaissent dans Enregistrements > Dans le dossier réseau.",
   "Folder inside it":
       "Dossier à l'intérieur",
+
+  // Media Hub usenet streams (UsenetStreams).
+  "Usenet only": "Usenet seulement",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Seuls des flux usenet ont été trouvés, et {app} ne lit l’usenet que sur Android pour l’instant. Ici, réglez le module sur un service usenet qui donne des liens (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "Ouverture du fichier usenet…",
 };
