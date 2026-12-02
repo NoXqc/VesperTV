@@ -129,6 +129,8 @@ class StreamReading {
     this.audio,
     this.dropped,
     this.reconnects,
+    this.rebuffers,
+    this.rebufferMs,
   });
 
   /// Last 5 s.
@@ -158,6 +160,11 @@ class StreamReading {
 
   /// Android only: dropped connections the player reopened.
   final int? reconnects;
+
+  /// Times the picture stopped to buffer on this channel / file, seek waits
+  /// apart, and their total time (GitHub #32). Null = not counted.
+  final int? rebuffers;
+  final int? rebufferMs;
 
   /// The provider sends slower than the stream plays: amber Download.
   /// Waits for 20 s of samples; a full buffer (the player resting) never

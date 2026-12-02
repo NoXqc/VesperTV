@@ -2484,6 +2484,13 @@ class SettingsCatalog {
                   tr('Buffered'),
                   tr('Seconds of video ready ahead'),
                 ),
+                // GitHub #32: both players count them.
+                (
+                  DataOverlayOptions.rebuffers,
+                  Icons.hourglass_empty,
+                  tr('Rebuffers'),
+                  tr('Times the picture stopped to buffer on this channel, and for how long'),
+                ),
                 (
                   DataOverlayOptions.video,
                   Icons.high_quality_outlined,

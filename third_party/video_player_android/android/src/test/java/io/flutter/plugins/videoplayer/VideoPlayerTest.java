@@ -310,6 +310,65 @@ public final class VideoPlayerTest {
     videoPlayer.dispose();
   }
 
+  /** GitHub #32: the Data pool's Rebuffers count for this channel / file. */
+  @Test
+  public void rebuffersCountStallsAfterTheFirstReadyWithoutSeekWaits() {
+    VideoPlayer videoPlayer = createVideoPlayer();
+    verify(mockExoPlayer, atLeastOnce()).addListener(listenerCaptor.capture());
+    List<Player.Listener> listeners = listenerCaptor.getAllValues();
+    Player.Listener stallCounter = listeners.get(listeners.size() - 1);
+    when(mockExoPlayer.getPlayWhenReady()).thenReturn(true);
+    ShadowLooper looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+
+    // The channel's first load isn't one.
+    stallCounter.onPlaybackStateChanged(Player.STATE_BUFFERING);
+    stallCounter.onPlaybackStateChanged(Player.STATE_READY);
+    assertEquals(0, videoPlayer.sessionStalls);
+
+    // Mid-stream: counted when it starts, timed while it lasts.
+    looper.idleFor(java.time.Duration.ofMillis(3000));
+    stallCounter.onPlaybackStateChanged(Player.STATE_BUFFERING);
+    assertEquals(1, videoPlayer.sessionStalls);
+    looper.idleFor(java.time.Duration.ofMillis(1500));
+    assertEquals(1500L, videoPlayer.sessionStallMs());
+    stallCounter.onPlaybackStateChanged(Player.STATE_READY);
+    looper.idleFor(java.time.Duration.ofMillis(5000));
+    assertEquals(1500L, videoPlayer.sessionStallMs());
+
+    // A seek's own wait isn't one.
+    Player.PositionInfo at =
+        new Player.PositionInfo(null, 0, null, null, 0, 600_000L, 600_000L, -1, -1);
+    stallCounter.onPositionDiscontinuity(at, at, Player.DISCONTINUITY_REASON_SEEK);
+    stallCounter.onPlaybackStateChanged(Player.STATE_BUFFERING);
+    stallCounter.onPlaybackStateChanged(Player.STATE_READY);
+    assertEquals(1, videoPlayer.sessionStalls);
+
+    // Paused during a stall: its time stops there.
+    looper.idleFor(java.time.Duration.ofMillis(3000));
+    stallCounter.onPlaybackStateChanged(Player.STATE_BUFFERING);
+    assertEquals(2, videoPlayer.sessionStalls);
+    looper.idleFor(java.time.Duration.ofMillis(500));
+    stallCounter.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST);
+    looper.idleFor(java.time.Duration.ofMillis(4000));
+    assertEquals(2000L, videoPlayer.sessionStallMs());
+
+    // Buffering while paused isn't one.
+    when(mockExoPlayer.getPlayWhenReady()).thenReturn(false);
+    stallCounter.onPlaybackStateChanged(Player.STATE_READY);
+    stallCounter.onPlaybackStateChanged(Player.STATE_BUFFERING);
+    assertEquals(2, videoPlayer.sessionStalls);
+
+    // Another channel (a native zap): back to 0, its first load not counted.
+    videoPlayer.resetSessionStalls();
+    assertEquals(0, videoPlayer.sessionStalls);
+    assertEquals(0L, videoPlayer.sessionStallMs());
+    when(mockExoPlayer.getPlayWhenReady()).thenReturn(true);
+    stallCounter.onPlaybackStateChanged(Player.STATE_BUFFERING);
+    assertEquals(0, videoPlayer.sessionStalls);
+
+    videoPlayer.dispose();
+  }
+
   @Test
   public void disposeReleasesExoPlayer() {
     VideoPlayer videoPlayer = createVideoPlayer();

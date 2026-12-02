@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 
 import '../l10n/l10n.dart';
+import '../services/rebuffer_count.dart';
 import '../services/stream_meter.dart';
 import '../services/subtitle_tracks.dart';
 import '../utils/data_overlay_options.dart';
@@ -136,6 +137,14 @@ class DataPoolOverlayPanel extends StatelessWidget {
             lines.add((
               tr('Buffered'),
               tr('{seconds} s', {'seconds': (ms / 1000).toStringAsFixed(1)}),
+              false,
+            ));
+          }
+        case DataOverlayOptions.rebuffers:
+          if (r.rebuffers case final n?) {
+            lines.add((
+              tr('Rebuffers'),
+              DataPoolCard.rebuffersName(n, r.rebufferMs),
               false,
             ));
           }
@@ -295,6 +304,9 @@ class AndroidDataPoolOverlay extends StatefulWidget {
       audio: audioParts.isEmpty ? null : audioParts.join(' · '),
       dropped: n('dropped'),
       reconnects: (n('reconnects') ?? 0) + (n('loadErrors') ?? 0),
+      // Null from a player without the counter (an older plugin).
+      rebuffers: n('rebuffers'),
+      rebufferMs: n('rebufferMs'),
     );
   }
 
@@ -380,7 +392,10 @@ class DesktopDataPoolOverlay extends StatefulWidget {
 
   /// One round of mpv properties into [meter], read out for the panel.
   static StreamReading read(StreamMeter meter, Map<String, String> v, int nowMs,
-      {bool playing = false, double rate = 1, bool onDemand = false}) {
+      {bool playing = false,
+      double rate = 1,
+      bool onDemand = false,
+      RebufferCount? rebuffers}) {
     double? d(String name) => double.tryParse(v[name] ?? '');
     int? i(String name) => d(name)?.round();
     final cache = d('demuxer-cache-duration');
@@ -436,6 +451,8 @@ class DesktopDataPoolOverlay extends StatefulWidget {
       video: videoParts.isEmpty ? null : videoParts.join(' · '),
       audio: audioParts.isEmpty ? null : audioParts.join(' · '),
       dropped: drops,
+      rebuffers: rebuffers?.count,
+      rebufferMs: rebuffers?.stallMs,
     );
   }
 
@@ -523,7 +540,8 @@ class _DesktopDataPoolOverlayState extends State<DesktopDataPoolOverlay> {
         _meter, values, _clock.elapsedMilliseconds,
         playing: state.playing && !state.buffering,
         rate: state.rate,
-        onDemand: widget.onDemand));
+        onDemand: widget.onDemand,
+        rebuffers: RebufferCount.of(widget.player)));
   }
 
   @override

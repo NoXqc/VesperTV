@@ -4409,4 +4409,8 @@ const Map<String, String> kPl = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Znaleziono tylko strumienie usenet, a {app} na razie odtwarza usenet tylko na Androidzie. Tutaj ustaw w dodatku usługę usenet, która wysyła linki (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Otwieranie pliku usenet…",
+  // Data pool: Rebuffers (GitHub #32).
+  "Rebuffers": "Przerwy na buforowanie",
+  "Times the picture stopped to buffer on this channel, and for how long":
+      "Ile razy obraz zatrzymał się na buforowanie na tym kanale i na jak długo",
 };

@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/media_file_info.dart';
 import '../services/desktop_audio.dart';
+import '../services/rebuffer_count.dart';
 import 'data_pool_card.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 
@@ -226,6 +227,9 @@ class _DesktopDataPoolCardState extends State<DesktopDataPoolCard> {
             cache == null
                 ? notReported
                 : tr('{seconds} s', {'seconds': cache.toStringAsFixed(1)})),
+        // The whole channel / file, not just while this card is open.
+        if (RebufferCount.of(player) case final r?)
+          row(tr('Rebuffers'), DataPoolCard.rebuffersName(r.count, r.stallMs)),
         row(
             tr('State'),
             player.state.buffering

@@ -265,6 +265,8 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
           .clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true));
     }
     releaseTimeshift();
+    // Another channel: its own Rebuffers count.
+    resetSessionStalls();
     streamStats = asset.streamStats();
     if (streamStats != null) streamStats.allowReconnect = reconnectLiveStreams();
     frameRateProbe = new FrameRateProbe();
@@ -470,6 +472,35 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
   private long stallStartedAt;
   private boolean stallAfterSeek;
   private long seekAt = Long.MIN_VALUE / 2; // no seek yet
+
+  // Data pool's Rebuffers (GitHub #32): times the picture stopped to buffer since this channel /
+  // file first played (READY), seek waits apart, and for how long. Counted when the stall starts;
+  // the time includes a stall still going on. A native zap starts again (replaceNativeStream);
+  // the Send-log counters above run on.
+  int sessionStalls;
+  private long sessionStallMs;
+  private long sessionStallAt;
+  private boolean sessionReady;
+
+  /** Stall time this session, a stall still going on included. */
+  long sessionStallMs() {
+    return sessionStallMs
+        + (sessionStallAt == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - sessionStallAt);
+  }
+
+  void resetSessionStalls() {
+    sessionStalls = 0;
+    sessionStallMs = 0;
+    sessionStallAt = 0;
+    sessionReady = false;
+  }
+
+  private void endSessionStall(long now) {
+    if (sessionStallAt == 0) return;
+    sessionStallMs += now - sessionStallAt;
+    sessionStallAt = 0;
+  }
+
   private final Player.Listener stallCounter = new Player.Listener() {
     @Override
     public void onPositionDiscontinuity(
@@ -482,8 +513,26 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
     }
 
     @Override
+    public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+      // Paused during a stall: the wait is the viewer's from here on.
+      if (!playWhenReady) endSessionStall(android.os.SystemClock.elapsedRealtime());
+    }
+
+    @Override
     public void onPlaybackStateChanged(int state) {
       long now = android.os.SystemClock.elapsedRealtime();
+      if (state == Player.STATE_READY) {
+        sessionReady = true;
+        endSessionStall(now);
+      } else if (state == Player.STATE_BUFFERING) {
+        if (sessionReady && sessionStallAt == 0 && exoPlayer.getPlayWhenReady()
+            && now - seekAt >= 2000) {
+          sessionStallAt = now;
+          sessionStalls++;
+        }
+      } else {
+        endSessionStall(now);
+      }
       if (state == Player.STATE_BUFFERING && exoPlayer.getPlayWhenReady()
           && stallStartedAt == 0 && exoPlayer.getCurrentPosition() > 0) {
         stallStartedAt = now;

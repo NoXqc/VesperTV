@@ -4396,4 +4396,8 @@ const Map<String, String> kUk = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Знайдено лише потоки usenet, а {app} поки що відтворює usenet лише на Android. Тут налаштуйте в додатку сервіс usenet, який надсилає посилання (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Відкриття файлу usenet…",
+  // Data pool: Rebuffers (GitHub #32).
+  "Rebuffers": "Зупинки на буферизацію",
+  "Times the picture stopped to buffer on this channel, and for how long":
+      "Скільки разів зображення зупинялося для буферизації на цьому каналі та як довго",
 };

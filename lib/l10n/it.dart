@@ -4576,4 +4576,8 @@ const Map<String, String> kIt = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Sono stati trovati solo flussi usenet e per ora {app} riproduce usenet solo su Android. Qui, imposta il componente aggiuntivo su un servizio usenet che fornisca link (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Apertura del file usenet…",
+  // Data pool: Rebuffers (GitHub #32).
+  "Rebuffers": "Interruzioni buffer",
+  "Times the picture stopped to buffer on this channel, and for how long":
+      "Volte in cui l'immagine si è fermata per il buffering su questo canale, e per quanto tempo",
 };

@@ -467,3 +467,23 @@ tile `data_overlay` (so `opt:data_overlay` for Remote buttons), the phone pill's
 computers' bar button + **O** key, Apple TV options tile, iPhone pill More. The button never changes the Settings switch, so
 it doesn't disappear when used.
 Tests: test/stream_meter_test.dart (24), player_touch_layout_test (+1). Not box-tested.
+**Rebuffers** (GitHub #32, ajama-1984, 2026-12-02; owner: "You can implement issue #32"): the times the picture
+stopped to buffer on this channel / file and their total time ("2 · 3.4 s"; 01:15 past a minute), counted for the
+whole session (not only while the overlay or card is open), on the overlay (id `rebuffers`, ticked by default, under
+Buffered) and both Stream info cards. Rules on both players: from the stream's first real playback (never its first
+load / the Live buffer fill), never a seek's wait or 2 s after it, never while paused (a pause during a stall stops
+its time); counted when the stall starts, its time includes a stall still going on.
+- Android: vendored `VideoPlayer.sessionStalls` / `sessionStallMs()` (the `stallCounter` listener: STATE_READY arms
+  the session; BUFFERING with playWhenReady and no seek within 2 s = one; `onPlayWhenReadyChanged(false)` ends the
+  time), reset by a native zap (`replaceNativeStream` keeps the player); StatsBridge `rebuffers` / `rebufferMs`. A new
+  player (most channel changes, each catch-up request) starts at 0 by itself. The Send-log `stalls` / `lastStallMs`
+  are unchanged (they run on across zaps).
+- Computers / iPhone / Apple TV: `services/rebuffer_count.dart`: `RebufferCount` (pure rules, tested) fed by
+  `MpvRebuffers` (kept per player with `RebufferCount.attach`; the overlay and cards read `RebufferCount.of(player)`,
+  any player object, so another engine attaches its own count): mpv `core-idle` (no = playing: arms the session), `seeking`,
+  `paused-for-cache` (the underrun itself) through `NativePlayer.observeProperty`, media_kit `stream.playing` for
+  pauses. media_kit's `buffering` is not used: it also goes on at every file start and with `core-idle` while seeking.
+  `openDesktopStream` calls `MpvRebuffers.begin(player, channel.id)`: another channel = 0; the same one (recovery
+  reopen, a catch-up jump) carries on.
+Tests: VideoPlayerTest `rebuffersCountStallsAfterTheFirstReadyWithoutSeekWaits`, test/rebuffer_count_test.dart (8).
+Not box-tested.
