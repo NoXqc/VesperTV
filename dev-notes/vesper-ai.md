@@ -367,3 +367,15 @@ Owner tried to rename a group by voice: nothing understood it. Without Your AI t
 - Public privacy docs distinguish built-in parsing, direct Your AI requests and
   relay/MCP traffic, including tool metadata, temporary in-memory relay queues,
   provider/app policies and the device speech-service caveat.
+
+## Groups tool: move (Claude, 2026-12-01, branch `claude/mcp-group-move`)
+
+Owner: two people asked an AI app to "move all US prefixed groups to the top" and it couldn't: the `groups` tool only
+listed, hid, showed and coloured provider groups, and `my_groups` orders only the viewer's own groups. `groups` action
+`move`: which groups = `prefix` (a tag or word at the start of the name, leading brackets / bars / spaces ignored, a word
+boundary after it: "US" = "US| ESPN", "|US| News", "[US] HBO", "US - Sports", not "USA" or "MUSIC"; `groupHasPrefix`),
+`contains` (TitleSearch words, like hide / show) or `group` (one name, any case); `to` = top (default) / bottom / before /
+after `target`. `PlaylistManager.moveGroupsWhere` takes each enabled playlist's `groupTitlesInOrder` (the saved order,
+hidden groups included), puts the picked ones (in their own order) at the place and saves it with `setGroupLayout(order:)`:
+a playlist's groups move among its own, as Move Up / Down does. No TV question: Move Up / Down undoes it. Answer: count,
+the moved names (100 max), the playlists. Tests: test/vesper_group_move_tool_test.dart (4).
