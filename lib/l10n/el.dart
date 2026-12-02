@@ -4538,4 +4538,8 @@ const Map<String, String> kEl = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Βρέθηκαν μόνο ροές usenet και το {app} παίζει usenet μόνο σε Android προς το παρόν. Εδώ, ρυθμίστε το πρόσθετο σε μια υπηρεσία usenet που στέλνει συνδέσμους (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Άνοιγμα του αρχείου usenet…",
+  // Data pool: Rebuffers (GitHub #32).
+  "Rebuffers": "Διακοπές buffer",
+  "Times the picture stopped to buffer on this channel, and for how long":
+      "Πόσες φορές σταμάτησε η εικόνα για φόρτωση buffer σε αυτό το κανάλι και για πόση ώρα",
 };

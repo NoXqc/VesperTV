@@ -14,6 +14,7 @@ class DataOverlayOptions {
   static const audio = 'audio';
   static const dropped = 'dropped';
   static const reconnects = 'reconnects';
+  static const rebuffers = 'rebuffers';
 
   /// In the overlay's order.
   static const items = [
@@ -21,6 +22,7 @@ class DataOverlayOptions {
     need,
     data,
     buffer,
+    rebuffers,
     video,
     audio,
     dropped,
@@ -28,7 +30,7 @@ class DataOverlayOptions {
   ];
 
   /// Ticked until the viewer changes them: what a slow provider shows.
-  static const defaultItems = {download, need, data, buffer};
+  static const defaultItems = {download, need, data, buffer, rebuffers};
 
   /// Saved as a comma list; unknown ids (a newer version's) are dropped,
   /// null = never chosen = [defaultItems]. An empty string = nothing ticked.

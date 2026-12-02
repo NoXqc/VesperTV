@@ -4587,4 +4587,8 @@ const Map<String, String> kFr = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Seuls des flux usenet ont été trouvés, et {app} ne lit l’usenet que sur Android pour l’instant. Ici, réglez le module sur un service usenet qui donne des liens (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Ouverture du fichier usenet…",
+  // Data pool: Rebuffers (GitHub #32).
+  "Rebuffers": "Arrêts de tampon",
+  "Times the picture stopped to buffer on this channel, and for how long":
+      "Nombre de fois où l’image s’est arrêtée pour se mettre en mémoire tampon sur cette chaîne, et pendant combien de temps",
 };

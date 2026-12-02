@@ -4563,4 +4563,8 @@ const Map<String, String> kEs = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Solo se encontraron streams de usenet, y {app} reproduce usenet solo en Android por ahora. Aquí, configura el complemento con un servicio de usenet que envíe enlaces (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Abriendo el archivo de usenet…",
+  // Data pool: Rebuffers (GitHub #32).
+  "Rebuffers": "Paradas de búfer",
+  "Times the picture stopped to buffer on this channel, and for how long":
+      "Veces que la imagen se detuvo para cargar el búfer en este canal, y durante cuánto tiempo",
 };

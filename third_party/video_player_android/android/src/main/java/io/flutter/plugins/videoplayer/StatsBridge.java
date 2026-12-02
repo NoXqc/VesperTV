@@ -158,6 +158,9 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
     m.put("cushionSlow", player.isCushionSlow());
     m.put("stalls", player.stalls);
     m.put("lastStallMs", player.lastStallMs);
+    // Data pool's Rebuffers (GitHub #32): this channel / file only, seek waits apart.
+    m.put("rebuffers", player.sessionStalls);
+    m.put("rebufferMs", player.sessionStallMs());
     // Movie / episode buffering (Dart VodStallLog): where the last freeze began and how much
     // was buffered then, seek waits apart, audio underruns and failed loads (retried).
     m.put("lastStallPosMs", player.lastStallPosMs);

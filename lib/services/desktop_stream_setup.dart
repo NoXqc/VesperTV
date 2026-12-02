@@ -17,6 +17,7 @@ import 'recording_service.dart';
 import 'stream_open_check.dart';
 import 'live_stream_format.dart';
 import 'mpv_live_cushion.dart';
+import 'rebuffer_count.dart';
 import 'vod_buffering.dart';
 
 /// mpv's forward cache (`demuxer-max-bytes`) for the full-screen and mini
@@ -497,6 +498,9 @@ Future<void> openDesktopStream(Player player, Channel channel,
         'cache-pause-wait', (ms / 1000).toStringAsFixed(1));
   }
   final openUrl = live ? LiveStreamFormat.urlFor(url) : url;
+  // Data pool's Rebuffers: another channel / file counts from 0; a reopen of
+  // the same one (recovery, a catch-up jump) carries on.
+  MpvRebuffers.begin(player, channel.id);
   StreamOpenCheck.noteOpened(
       player, openUrl, channel.httpHeaders, kDesktopStreamUserAgent);
   await player.open(

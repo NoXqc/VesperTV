@@ -72,6 +72,16 @@ class DataPoolCard extends StatefulWidget {
   /// "1:02:03" / "02:03".
   static String clockName(Duration d) => _DataPoolCardState._clock(d);
 
+  /// Rebuffers (GitHub #32): times the picture stopped to buffer on this
+  /// channel / file and their total time: "0", "2 · 3.4 s", "7 · 01:15".
+  static String rebuffersName(int count, int? ms) {
+    if (count <= 0 || ms == null) return '$count';
+    final time = ms < 60000
+        ? tr('{seconds} s', {'seconds': (ms / 1000).toStringAsFixed(1)})
+        : clockName(Duration(milliseconds: ms));
+    return '$count · $time';
+  }
+
   @override
   State<DataPoolCard> createState() => _DataPoolCardState();
 }
@@ -397,6 +407,12 @@ class _DataPoolCardState extends State<DataPoolCard> {
                     if (_last?['cushionSlow'] == true)
                       tr('building at 96 % speed'),
                   ].join(' · ')),
+        // The whole channel / file, not just while this card is open.
+        if (_last?['rebuffers'] case final num n)
+          _row(
+              tr('Rebuffers'),
+              DataPoolCard.rebuffersName(
+                  n.toInt(), (_last!['rebufferMs'] as num?)?.toInt())),
         _row(
             tr('State'),
             value.isBuffering
