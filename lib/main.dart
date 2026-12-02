@@ -1570,8 +1570,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           .then((_) => BackupService(_storage).maybeAutoBackup()));
       // Recordings: states of anything that ran while the app was closed,
       // then the auto-recorded team's next games (needs the guide).
-      // Windows: downloads only (DesktopRecorder), resumed here.
-      if (RecordingService.downloadsSupported) {
+      // Windows: downloads only (DesktopRecorder), resumed here. Apple TV /
+      // iPhone: the network folder's login (its Recordings tab).
+      if (RecordingService.downloadsSupported ||
+          RecordingService.networkBrowseOnly) {
         unawaited(StartupQuiet.after(const Duration(seconds: 4))
             .then((_) => RecordingService.instance.init()));
       }

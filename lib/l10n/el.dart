@@ -4517,4 +4517,19 @@ const Map<String, String> kEl = {
       "Έως {max} συσκευές.",
   "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
       "{used} συσκευές σε αυτόν τον συγχρονισμό. Ο διακομιστής Tuliprox σας δεν έχει όριο συσκευών. Μια συσκευή που δεν χρησιμοποιείται για 30 ημέρες αποχωρεί μόνη της.",
+  // Network folder on Apple TV / iPhone (2026-12-01).
+  "Watch what another device records or downloads to a shared folder":
+      "Δείτε ό,τι εγγράφει ή κατεβάζει άλλη συσκευή σε κοινόχρηστο φάκελο",
+  "No folder with that name in the shared folder":
+      "Δεν υπάρχει φάκελος με αυτό το όνομα στον κοινόχρηστο φάκελο",
+  "This computer only accepts SMB 3, which VesperTV can't use on this device yet":
+      "Αυτός ο υπολογιστής δέχεται μόνο SMB 3, που το VesperTV δεν μπορεί ακόμη να χρησιμοποιήσει σε αυτή τη συσκευή",
+  "Saved. Its videos show in Recordings.":
+      "Αποθηκεύτηκε. Τα βίντεό του εμφανίζονται στις Εγγραφές.",
+  "Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
+      "Δείτε ό,τι εγγράφει ή κατεβάζει άλλη συσκευή VesperTV (ένα κουτί Android) σε κοινόχρηστο φάκελο σε υπολογιστή ή NAS. Χρησιμοποιήστε τον ίδιο φάκελο, όνομα χρήστη και κωδικό με εκείνη τη συσκευή.",
+  "The user name and password stay on this device. The videos show in Recordings > On the network folder.":
+      "Το όνομα χρήστη και ο κωδικός μένουν σε αυτή τη συσκευή. Τα βίντεο εμφανίζονται στις Εγγραφές > Στον φάκελο δικτύου.",
+  "Folder inside it":
+      "Φάκελος μέσα σε αυτόν",
 };

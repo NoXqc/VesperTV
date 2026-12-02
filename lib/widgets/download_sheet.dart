@@ -483,8 +483,10 @@ Future<void> playDownloadChannel(BuildContext context, Channel channel) async {
 /// A video in the network folder that another device saved: copy it to
 /// this device (offline: a trip, the car), play it from the share or
 /// delete it there (asked twice: every device loses it). True when it was
-/// deleted, so the list reads the folder again.
+/// deleted, so the list reads the folder again. Apple TV / iPhone (no
+/// downloads): Play and Delete only.
 Future<bool> networkFileMenu(BuildContext context, NetworkFile f) async {
+  final canCopy = RecordingService.downloadsSupported;
   final name = f.group.isEmpty ? f.title : '${f.group} · ${f.title}';
   final action = await showGlassMenu<String>(
     context: context,
@@ -494,15 +496,17 @@ Future<bool> networkFileMenu(BuildContext context, NetworkFile f) async {
         content: SizedBox(
           width: 460,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (canCopy)
+              TvMenuTile(
+                autofocus: true,
+                icon: Icons.download_for_offline_outlined,
+                title: tr('Copy to this device'),
+                subtitle: tr('{size}, to watch without the network',
+                    {'size': _size(f.size)}),
+                onTap: () => Navigator.of(context).pop('copy'),
+              ),
             TvMenuTile(
-              autofocus: true,
-              icon: Icons.download_for_offline_outlined,
-              title: tr('Copy to this device'),
-              subtitle: tr('{size}, to watch without the network',
-                  {'size': _size(f.size)}),
-              onTap: () => Navigator.of(context).pop('copy'),
-            ),
-            TvMenuTile(
+              autofocus: !canCopy,
               icon: Icons.play_arrow,
               title: tr('Play from the network folder'),
               onTap: () => Navigator.of(context).pop('play'),

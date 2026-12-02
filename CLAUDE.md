@@ -582,6 +582,19 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (apple session), 2026-12-01 - network folder on Apple TV / iPhone: watch what the Android box records
+  (`claude/apple-network-folder`, worktree `VesperTV-claude-applesmb`, from main 19ddb9d3, Apple TV build 1126):** owner:
+  "Why is there no recording on tvOS ? Also no SMB" -> recording can't be (tvOS suspends apps, purgeable storage),
+  SMB can -> "Yes build it. I'd like to record from my Homatic and watch on Apple box". A Dart SMB2 client
+  (`lib/services/smb/`: SMB 2.0.2 / 2.1, NTLMv2 + SPNEGO, own MD4, signing when required, no SMB 3) and
+  `NetworkShare` (browse / play / delete; mpv plays through a loopback range server) behind RecordingService's
+  recorder calls (`networkBrowseOnly` = `Platform.isIOS`, `_browse`, `networkFolderSet`). Settings > Network folder
+  (Save only), Recordings tab (portrait iPhone: ☰ More) for a Tuliprox DVR or a saved folder, OK plays, hold =
+  Play / Delete. Android
+  unchanged. 7 strings x 8 languages; remote.html + guide.json; Info.plist local network text (tvOS added).
+  Details + how the live Samba tests run: dev-notes/downloads.md "Apple TV and iPhone". Tests: smb2_client_test
+  (MD4 / MS-NLMP vectors + live Samba, plain + signing required), network_share_test. The Homatics' real recording
+  played through it with ffmpeg on the PC; not run on an Apple TV yet.
 - **Claude, 2026-12-01 - Media Hub IPTV copies from leftover catalog rows (`claude/hub-iptv-rows`, worktree
   `VesperTV-claude-hubrows`, from main 2a055be4, APK 1124):** cillfog (LOG-66V8L3, 1122, fresh start): the copies still
   answered 404 (the 1122 direct-link fix wasn't the whole story) while Movies played the film. Copies now come only from

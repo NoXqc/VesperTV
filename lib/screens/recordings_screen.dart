@@ -29,7 +29,9 @@ import '../utils/refined_finish.dart';
 /// The Recordings tab (Android): what's recording or downloading, what's
 /// scheduled, and what's been recorded or downloaded. Apple TV and other
 /// devices that neither record nor download
-/// ([RecordingService.serverRecordingsOnly]): the Tuliprox server's part only.
+/// ([RecordingService.serverRecordingsOnly]): the Tuliprox server's part,
+/// and on Apple TV / iPhone the network folder's videos (what an Android
+/// box recorded there: OK plays, hold = Play / Delete).
 /// A game shows as a Sports Trak style card with
 /// both teams (never the score); a channel recording as a card with the
 /// channel's logo and the guide programme that was on. OK = play (a
@@ -438,11 +440,14 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                       style: const TextStyle(color: Colors.white70)),
                 ]),
               ),
+            // With a network folder on a server-only device (Apple TV) its
+            // own section says what's there.
             if (all.isEmpty &&
                 series.isEmpty &&
                 offered.isEmpty &&
                 !_server.any(_serverHasItems) &&
-                !_netLoading)
+                !_netLoading &&
+                !(serverOnly && _service.settings.network != null))
               Padding(
                 padding: const EdgeInsets.only(top: 40),
                 child: Text(
@@ -775,7 +780,10 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                   autofocus: autofocus && i == 0,
                   status: _size(files[i].size),
                   icon: Icons.folder_shared_outlined,
-                  onTap: () => _openNetworkFile(files[i]),
+                  // Apple TV / iPhone can't copy: OK plays at once.
+                  onTap: () => RecordingService.downloadsSupported
+                      ? _openNetworkFile(files[i])
+                      : playDownloadChannel(context, files[i].toChannel()),
                   onHold: () => _openNetworkFile(files[i]),
                 ),
             ]),

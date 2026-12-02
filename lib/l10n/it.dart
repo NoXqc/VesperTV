@@ -4555,4 +4555,19 @@ const Map<String, String> kIt = {
       "Fino a {max} dispositivi.",
   "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
       "{used} dispositivi in questa sincronizzazione. Il tuo server Tuliprox non ha limite di dispositivi. Un dispositivo inutilizzato per 30 giorni esce da solo.",
+  // Network folder on Apple TV / iPhone (2026-12-01).
+  "Watch what another device records or downloads to a shared folder":
+      "Guarda ciò che un altro dispositivo registra o scarica in una cartella condivisa",
+  "No folder with that name in the shared folder":
+      "Nessuna cartella con quel nome nella cartella condivisa",
+  "This computer only accepts SMB 3, which VesperTV can't use on this device yet":
+      "Questo computer accetta solo SMB 3, che VesperTV non può ancora usare su questo dispositivo",
+  "Saved. Its videos show in Recordings.":
+      "Salvato. I suoi video compaiono in Registrazioni.",
+  "Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
+      "Guarda ciò che un altro dispositivo VesperTV (un box Android) registra o scarica in una cartella condivisa su un computer o un NAS. Usa la stessa cartella, lo stesso nome utente e la stessa password di quel dispositivo.",
+  "The user name and password stay on this device. The videos show in Recordings > On the network folder.":
+      "Il nome utente e la password restano su questo dispositivo. I video compaiono in Registrazioni > Nella cartella di rete.",
+  "Folder inside it":
+      "Cartella al suo interno",
 };

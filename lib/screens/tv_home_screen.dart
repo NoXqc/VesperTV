@@ -3355,6 +3355,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // so the screen asks (once a run) and the pill follows the answer.
     if (RecordingService.serverRecordingsOnly) {
       Tuliprox.instance.serverDvr.addListener(_serverDvrChanged);
+      RecordingService.instance.networkFolderSet
+          .addListener(_serverDvrChanged);
       final manager = context.read<PlaylistManager>();
       unawaited(() async {
         await manager.ensureLiveChannelsLoaded();
@@ -3493,6 +3495,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       HomeScreen.rootPill.value = null;
     }
     Tuliprox.instance.serverDvr.removeListener(_serverDvrChanged);
+    RecordingService.instance.networkFolderSet
+        .removeListener(_serverDvrChanged);
     _returnBackGuard?.cancel();
     _remountHandOver = null;
     appRouteObserver.unsubscribe(this);
@@ -4432,13 +4436,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   void _leavePillDown() => _moveColumnFocus(_pillReturnDepth.clamp(1, 2), 2);
 
-  /// A Tuliprox server's DVR turned on / off: the pill's Recordings slot
-  /// (Apple TV) comes or goes. The tabs column's row listens by itself.
+  /// A Tuliprox server's DVR turned on / off, or a network folder set up /
+  /// removed: the pill's Recordings slot (Apple TV) comes or goes. The tabs
+  /// column's row listens by itself.
   void _serverDvrChanged() {
     debugPrint('TuliproxRec: pill Recordings '
-        '${Tuliprox.instance.serverDvr.value ? 'shown' : 'hidden'}');
+        '${_serverRecordingsShown ? 'shown' : 'hidden'}');
     if (mounted && _topPill) setState(() {});
   }
+
+  /// Apple TV / iPhone: a Tuliprox DVR or a network folder to show.
+  static bool get _serverRecordingsShown =>
+      Tuliprox.instance.serverDvr.value ||
+      RecordingService.instance.networkFolderSet.value;
 
   /// Up in a column or the channel list: the row above when there is one,
   /// else the pill.
@@ -4534,11 +4544,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               MaterialPageRoute(builder: (_) => const RecordingsScreen()))),
         )
       // Apple TV (no recording, no downloads): the Tuliprox server's
-      // recordings, once a server says its DVR is on (_ServerRecordingsRow
-      // in the tabs column).
+      // recordings, once a server says its DVR is on, and the network
+      // folder's videos once one is set up (_ServerRecordingsRow in the
+      // tabs column).
       else if (RecordingService.serverRecordingsOnly &&
           !prefs.hideRecordings &&
-          Tuliprox.instance.serverDvr.value)
+          _serverRecordingsShown)
         TvPillItem(
           id: 'recordings',
           icon: Icons.fiber_smart_record_outlined,
@@ -5855,6 +5866,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               value: 'multiview',
               icon: Icons.grid_view,
               label: tr('Multiview')),
+        // iPhone: the Tuliprox server's recordings / the network folder's
+        // videos (a portrait phone has no tabs column).
+        if (RecordingService.serverRecordingsOnly &&
+            !prefs.hideRecordings &&
+            _serverRecordingsShown)
+          RollDownMenuItem(
+              value: 'recordings',
+              icon: Icons.fiber_smart_record_outlined,
+              label: tr('Recordings')),
         RollDownMenuItem(
             value: 'update',
             icon: Icons.playlist_add_check,
@@ -5873,6 +5893,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         unawaited(_openSettings());
       case 'multiview':
         _openMultiview();
+      case 'recordings':
+        unawaited(Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const RecordingsScreen())));
       case 'update':
         unawaited(_refreshPlaylist(context));
       case 'exit':
@@ -9235,9 +9258,11 @@ class _SelectableRowState extends State<_SelectableRow> {
 /// Apple TV (and other devices that neither record nor download,
 /// [RecordingService.serverRecordingsOnly]): Recordings for what a Tuliprox
 /// server records ("Record on the server"), shown once a playlist's server
-/// says its DVR is on for this account ([Tuliprox.serverDvr]). The servers
-/// are asked once a run when the live lists are in, so the row doesn't wait
-/// for a channel to play.
+/// says its DVR is on for this account ([Tuliprox.serverDvr]), or once a
+/// network folder is set up (Apple TV / iPhone: what an Android box saved
+/// there, [RecordingService.networkFolderSet]). The servers are asked once
+/// a run when the live lists are in, so the row doesn't wait for a channel
+/// to play.
 class _ServerRecordingsRow extends StatefulWidget {
   const _ServerRecordingsRow({required this.collapsed});
 
@@ -9274,10 +9299,12 @@ class _ServerRecordingsRowState extends State<_ServerRecordingsRow> {
     super.dispose();
   }
 
+  final _folder = RecordingService.instance.networkFolderSet;
+
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-        valueListenable: _dvr,
-        builder: (context, dvr, _) => !dvr
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([_dvr, _folder]),
+        builder: (context, _) => !_dvr.value && !_folder.value
             ? const SizedBox.shrink()
             : _SelectableRow(
                 icon: Icons.fiber_smart_record_outlined,
