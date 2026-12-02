@@ -52,6 +52,10 @@
     <key>NSAllowsArbitraryLoads</key>
     <true/>
   </dict>
+  <!-- Same text as the iPhone app: the network folder (SMB share on a
+       computer / NAS), home media servers, a phone on the same Wi-Fi. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>VesperTV uses your local network to reach your own media server or shared folder, and to copy your setup from a phone or another device on the same Wi-Fi.</string>
   <key>UIApplicationSceneManifest</key>
   <dict>
     <key>UIApplicationSupportsMultipleScenes</key>

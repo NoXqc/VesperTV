@@ -333,8 +333,9 @@ the row.
 
 ## Not in this plan (said to the owner on 2026-11-23)
 
-- Not possible on tvOS: recording / downloads / network folder (apps are suspended off screen and
-  may only keep purgeable files), alerts with the app closed (no notification banners on tvOS),
+- Not possible on tvOS: recording / downloads (apps are suspended off screen and may only keep
+  purgeable files; the network folder an Android box records to is browsed and played since
+  2026-12-01, dev-notes/downloads.md "Apple TV and iPhone"), alerts with the app closed (no notification banners on tvOS),
   YouTube trailers (no web view), the Siri button for Vesper.
 - Android box workarounds with no Apple TV counterpart: learned remote buttons, Ask before exiting,
   native video surface, Multiview frame saver / 720p copies.

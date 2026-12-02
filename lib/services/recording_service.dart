@@ -12,6 +12,7 @@ import '../models/epg_program.dart';
 import '../models/playlist_profile.dart';
 import '../models/sports.dart';
 import 'network_files.dart';
+import 'network_share.dart';
 import 'playback_service.dart';
 import 'sports_channel_matcher.dart';
 import 'sports_service.dart';
@@ -56,6 +57,14 @@ class RecordingService extends ChangeNotifier {
   /// The service runs: downloads too (Windows has those, not recording).
   bool get _running => _platformSupported ?? downloadsSupported;
 
+  /// Apple TV / iPhone: only the network folder, through [NetworkShare].
+  bool get _browse =>
+      _platformSupported == null && !_desktop && networkBrowseOnly;
+
+  /// A network folder is saved here: on Apple TV / iPhone the Recordings
+  /// tab shows for it (with or without a Tuliprox DVR).
+  final networkFolderSet = ValueNotifier<bool>(false);
+
   static const _channel = MethodChannel('vespertv/recorder');
 
   /// Recording (sports games, channels, programmes): Android only.
@@ -65,6 +74,20 @@ class RecordingService extends ChangeNotifier {
   /// [DesktopRecorder] (owner, 2026-11-10: Windows up to par).
   static bool get downloadsSupported =>
       debugDownloadsSupported ?? (Platform.isAndroid || Platform.isWindows);
+
+  /// Apple TV, iPhone and iPad (`Platform.isIOS` is true on all three):
+  /// the network folder is read from here ([NetworkShare]) to browse and
+  /// play what another device saved there; nothing is saved to it.
+  static bool get networkBrowseOnly =>
+      debugNetworkBrowseOnly ?? Platform.isIOS;
+
+  /// Settings > Network folder exists here.
+  static bool get networkFolderSupported =>
+      downloadsSupported || networkBrowseOnly;
+
+  /// Tests: [networkBrowseOnly] on any host.
+  @visibleForTesting
+  static bool? debugNetworkBrowseOnly;
 
   /// Neither recording nor downloads here (Apple TV, iPhone, Mac, Linux):
   /// the Recordings page lists only what a Tuliprox server records for the
@@ -83,6 +106,9 @@ class RecordingService extends ChangeNotifier {
     if (_desktop) {
       return await DesktopRecorder.instance.invoke(method, _args(args)) as T?;
     }
+    if (_browse) {
+      return await NetworkShare.instance.invoke(method, _args(args)) as T?;
+    }
     return _channel.invokeMethod<T>(method, args);
   }
 
@@ -91,12 +117,20 @@ class RecordingService extends ChangeNotifier {
       final r = await DesktopRecorder.instance.invoke(method, _args(args));
       return r is List ? r.cast<T>() : null;
     }
+    if (_browse) {
+      final r = await NetworkShare.instance.invoke(method, _args(args));
+      return r is List ? r.cast<T>() : null;
+    }
     return _channel.invokeListMethod<T>(method, args);
   }
 
   Future<Map<K, V>?> _invokeMap<K, V>(String method, [Object? args]) async {
     if (_desktop) {
       final r = await DesktopRecorder.instance.invoke(method, _args(args));
+      return r is Map ? r.cast<K, V>() : null;
+    }
+    if (_browse) {
+      final r = await NetworkShare.instance.invoke(method, _args(args));
       return r is Map ? r.cast<K, V>() : null;
     }
     return _channel.invokeMapMethod<K, V>(method, args);
@@ -137,7 +171,7 @@ class RecordingService extends ChangeNotifier {
   List<SeriesRule> get series => List.unmodifiable(_series);
 
   Future<void> init() async {
-    if (_ready || !_running) return;
+    if (_ready || !(_running || _browse)) return;
     _ready = true;
     try {
       final dir = await _supportDirectory();
@@ -163,6 +197,16 @@ class RecordingService extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('RecordingService: load failed: $e');
+    }
+    networkFolderSet.value = settings.network != null;
+    // Apple TV / iPhone: the saved folder's login for NetworkShare; no
+    // recorder, schedule or downloads behind it.
+    if (!_running) {
+      debugPrint('RecordingService: network folder '
+          '${settings.network == null ? 'not set' : 'set'} (browse only)');
+      await _sendNetworkFolder();
+      notifyListeners();
+      return;
     }
     // The native side keeps its own copy for alarms with the app closed.
     await _sendNetworkFolder();
@@ -321,8 +365,12 @@ class RecordingService extends ChangeNotifier {
   int get usedBytes => _items.fold(0, (s, r) => r.onNetwork ? s : s + r.bytes);
 
   Future<void> updateSettings(RecordingSettings s) async {
+    // Apple TV / iPhone: Settings can save before the startup load ran;
+    // load first so the file is known and isn't read over the new value.
+    if (_browse && !_ready) await init();
     final before = settings;
     settings = s;
+    networkFolderSet.value = s.network != null;
     await _save();
     if (before.network?.toJson().toString() != s.network?.toJson().toString()) {
       await _sendNetworkFolder();
@@ -335,7 +383,7 @@ class RecordingService extends ChangeNotifier {
   // ------------------------------------------------------ network folder
 
   Future<void> _sendNetworkFolder() async {
-    if (!_running) return;
+    if (!_running && !_browse) return;
     try {
       await _invoke('networkFolder', {
         'config': settings.network == null
@@ -955,7 +1003,7 @@ class RecordingService extends ChangeNotifier {
 
   /// The network folder's videos ([NetworkFile]), or why it can't be read.
   Future<({List<NetworkFile> files, String? error})> networkFiles() async {
-    if (!_running || settings.network == null) {
+    if (!(_running || _browse) || settings.network == null) {
       return (files: const <NetworkFile>[], error: null);
     }
     try {

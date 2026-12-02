@@ -274,7 +274,10 @@ class SettingsCatalog {
       _playback(prefs),
       _sports(prefs),
       _profiles(prefs),
-      if (RecordingService.downloadsSupported) _recordings(),
+      if (RecordingService.downloadsSupported)
+        _recordings()
+      else if (RecordingService.networkBrowseOnly)
+        _networkFolderOnly(),
       _vesper(),
       _devices(),
       _help(),
@@ -587,10 +590,12 @@ class SettingsCatalog {
               tr('Removes the Media Hub tab.'),
               !prefs.hideArchive,
               (v) => prefs.setHideArchive(!v)),
-          // Apple TV: the Tuliprox server's recordings, once its DVR is on.
+          // Apple TV: the Tuliprox server's recordings, once its DVR is
+          // on, and the network folder's videos once one is set up.
           if (RecordingService.downloadsSupported ||
               (RecordingService.serverRecordingsOnly &&
-                  Tuliprox.instance.serverDvr.value))
+                  (Tuliprox.instance.serverDvr.value ||
+                      RecordingService.instance.networkFolderSet.value)))
             _tab(
                 'tab_recordings',
                 _recordingsTab
@@ -1774,6 +1779,33 @@ class SettingsCatalog {
   }
 
   // ------------------------------------------------------------- recordings
+
+  /// Apple TV / iPhone: no recording or downloads, only the network folder
+  /// to watch what another device (an Android box) saved there.
+  SettingsCategory _networkFolderOnly() {
+    final s = RecordingService.instance.settings;
+    return SettingsCategory(
+      id: 'recordings',
+      icon: Icons.lan_outlined,
+      title: tr('Network folder'),
+      description: tr(
+          'Watch what another device records or downloads to a shared folder'),
+      sections: [
+        SettingsSection([
+          SettingsLink(
+              id: 'network_folder',
+              floating: true,
+              icon: Icons.lan_outlined,
+              title: s.network == null
+                  ? tr('Set up a network folder')
+                  : tr('Network folder settings'),
+              subtitle: tr('A shared folder on a computer or NAS (SMB)'),
+              value: s.network?.display,
+              page: (_) => const NetworkFolderScreen()),
+        ]),
+      ],
+    );
+  }
 
   SettingsCategory _recordings() {
     final recording = RecordingService.supported;

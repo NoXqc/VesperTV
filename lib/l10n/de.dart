@@ -4448,4 +4448,19 @@ const Map<String, String> kDe = {
       "Bis zu {max} Geräte.",
   "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
       "{used} Geräte in dieser Synchronisierung. Dein Tuliprox-Server hat kein Gerätelimit. Ein Gerät, das 30 Tage nicht genutzt wird, fällt von selbst heraus.",
+  // Network folder on Apple TV / iPhone (2026-12-01).
+  "Watch what another device records or downloads to a shared folder":
+      "Sehen, was ein anderes Gerät in einem freigegebenen Ordner aufnimmt oder herunterlädt",
+  "No folder with that name in the shared folder":
+      "Kein Ordner mit diesem Namen im freigegebenen Ordner",
+  "This computer only accepts SMB 3, which VesperTV can't use on this device yet":
+      "Dieser Computer nimmt nur SMB 3 an, das VesperTV auf diesem Gerät noch nicht nutzen kann",
+  "Saved. Its videos show in Recordings.":
+      "Gespeichert. Seine Videos erscheinen unter Aufnahmen.",
+  "Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
+      "Sehen, was ein anderes VesperTV-Gerät (eine Android-Box) in einem freigegebenen Ordner auf einem Computer oder NAS aufnimmt oder herunterlädt. Denselben Ordner, Benutzernamen und dasselbe Passwort wie auf diesem Gerät verwenden.",
+  "The user name and password stay on this device. The videos show in Recordings > On the network folder.":
+      "Benutzername und Passwort bleiben auf diesem Gerät. Die Videos erscheinen unter Aufnahmen > Im Netzwerkordner.",
+  "Folder inside it":
+      "Ordner darin",
 };

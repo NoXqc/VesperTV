@@ -401,6 +401,8 @@ with Send-log lines for the box test:
 Also logged for #20: `DisplayMatch: tvOS Match Content on/off ...` once per run.
 Not done on Apple TV (can't be): recording / downloads, DRM, multi-connection
 read-ahead, Tuliprox's busy-video header.
+(The network folder an Android box records to is browsed and played since
+2026-12-01: dev-notes/downloads.md "Apple TV and iPhone".)
 
 ### Box test of 1050 on the A1842 (2026-11-28) -> build 1052
 

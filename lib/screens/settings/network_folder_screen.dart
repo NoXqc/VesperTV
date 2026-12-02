@@ -14,7 +14,9 @@ import '../../widgets/tv_text_field_gate.dart';
 /// limit. Test connects and writes a small file; Save keeps the login on
 /// this device only and sends recordings and downloads there. From phone
 /// (focused first: typing with a remote is the hard part) fills the fields
-/// from the phone, same Wi-Fi only.
+/// from the phone, same Wi-Fi only. Apple TV / iPhone (no recording or
+/// downloads, [RecordingService.networkBrowseOnly]): Save only, to watch
+/// what another device saved there (Recordings > On the network folder).
 class NetworkFolderScreen extends StatefulWidget {
   const NetworkFolderScreen({super.key});
 
@@ -40,6 +42,9 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
   bool _busy = false;
   String? _result;
   bool _ok = false;
+
+  /// This device only reads the folder (Apple TV / iPhone).
+  static bool get _browseOnly => !RecordingService.downloadsSupported;
 
   @override
   void initState() {
@@ -153,10 +158,13 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
         : s.copyWith(network: config, clearFolder: wasUsed));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(use
-            ? tr('Saved. Recordings and downloads go to the network folder.')
-            : tr(
-                'Saved. Its files show in Recordings; this device keeps saving to itself.'))));
+        content: Text(_browseOnly
+            ? tr('Saved. Its videos show in Recordings.')
+            : use
+                ? tr(
+                    'Saved. Recordings and downloads go to the network folder.')
+                : tr(
+                    'Saved. Its files show in Recordings; this device keeps saving to itself.'))));
     Navigator.of(context).maybePop();
   }
 
@@ -222,18 +230,28 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
           shrinkWrap: true,
           padding: const EdgeInsets.all(16),
           children: [
-            Text(tr(
-                'Record and download to a shared folder on a computer or NAS on your network, instead of this device. On Windows: right-click a folder > Properties > Sharing.')),
-            const SizedBox(height: 6),
-            Text(
-              tr('The user name and password stay on this device. Wi-Fi carries the video twice (in, then to the folder), so a wired connection or overnight downloads work best.'),
-              style: const TextStyle(fontSize: 12, color: Colors.white60),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              tr('Taking a tablet on a trip? Set up the same folder on it with Save only, then copy what the TV saved there: Recordings > On the network folder.'),
-              style: const TextStyle(fontSize: 12, color: Colors.white60),
-            ),
+            if (_browseOnly) ...[
+              Text(tr(
+                  'Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.')),
+              const SizedBox(height: 6),
+              Text(
+                tr('The user name and password stay on this device. The videos show in Recordings > On the network folder.'),
+                style: const TextStyle(fontSize: 12, color: Colors.white60),
+              ),
+            ] else ...[
+              Text(tr(
+                  'Record and download to a shared folder on a computer or NAS on your network, instead of this device. On Windows: right-click a folder > Properties > Sharing.')),
+              const SizedBox(height: 6),
+              Text(
+                tr('The user name and password stay on this device. Wi-Fi carries the video twice (in, then to the folder), so a wired connection or overnight downloads work best.'),
+                style: const TextStyle(fontSize: 12, color: Colors.white60),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                tr('Taking a tablet on a trip? Set up the same folder on it with Save only, then copy what the TV saved there: Recordings > On the network folder.'),
+                style: const TextStyle(fontSize: 12, color: Colors.white60),
+              ),
+            ],
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
@@ -252,8 +270,13 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
               final address = _field(
                   _address, _addressFocus, _folderFocus, tr('Shared folder'),
                   hint: '\\\\192.168.1.20\\Media');
-              final folder = _field(_folder, _folderFocus, _userFocus,
-                  tr('Folder inside it (made if missing)'),
+              final folder = _field(
+                  _folder,
+                  _folderFocus,
+                  _userFocus,
+                  _browseOnly
+                      ? tr('Folder inside it')
+                      : tr('Folder inside it (made if missing)'),
                   hint: 'VesperTV');
               final user = _field(_user, _userFocus, _passwordFocus,
                   tr('User name (empty for a guest share)'));
@@ -302,15 +325,23 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
                       },
                 child: Text(tr('Test')),
               ),
-              FilledButton(
-                focusNode: _saveFocus,
-                onPressed: _busy ? null : _save,
-                child: Text(tr('Save and use it')),
-              ),
-              OutlinedButton(
-                onPressed: _busy ? null : () => _save(use: false),
-                child: Text(tr('Save only')),
-              ),
+              if (_browseOnly)
+                FilledButton(
+                  focusNode: _saveFocus,
+                  onPressed: _busy ? null : () => _save(use: false),
+                  child: Text(tr('Save')),
+                )
+              else ...[
+                FilledButton(
+                  focusNode: _saveFocus,
+                  onPressed: _busy ? null : _save,
+                  child: Text(tr('Save and use it')),
+                ),
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _save(use: false),
+                  child: Text(tr('Save only')),
+                ),
+              ],
               if (saved)
                 TextButton(
                   onPressed: _busy ? null : _remove,

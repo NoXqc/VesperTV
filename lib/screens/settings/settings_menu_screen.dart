@@ -515,9 +515,11 @@ SettingsCategory _searchCategory() => SettingsCategory(
 /// Where recordings / downloads can go, for the Recordings rows (empty
 /// where there are none, and in tests).
 Future<List<RecordingVolume>> loadRecordingVolumes() async {
-  if (!RecordingService.downloadsSupported) return const [];
+  if (!RecordingService.networkFolderSupported) return const [];
   try {
     await RecordingService.instance.init();
+    // Apple TV / iPhone: the network folder only (its login is loaded).
+    if (!RecordingService.downloadsSupported) return const [];
     return await RecordingService.instance.volumes();
   } catch (_) {
     return const [];
@@ -536,7 +538,7 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
   /// The network folder the list was loaded with (null = none).
   String? _volumesNetwork;
 
-  static String? get _networkNow => RecordingService.downloadsSupported
+  static String? get _networkNow => RecordingService.networkFolderSupported
       ? RecordingService.instance.settings.network?.base
       : null;
 
@@ -544,14 +546,14 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
   void initState() {
     super.initState();
     _loadVolumes();
-    if (RecordingService.downloadsSupported) {
+    if (RecordingService.networkFolderSupported) {
       RecordingService.instance.addListener(_onRecordingSettings);
     }
   }
 
   @override
   void dispose() {
-    if (RecordingService.downloadsSupported) {
+    if (RecordingService.networkFolderSupported) {
       RecordingService.instance.removeListener(_onRecordingSettings);
     }
     super.dispose();

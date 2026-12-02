@@ -109,3 +109,48 @@ watch offline (plane, car). Each device only knows its own `recordings.json`, so
 - **Settings > Network folder > Save only**: the tablet browses the folder while its own recordings/downloads
   stay on it (Save and use it = save there too).
 Not device-tested. `test/network_files_test.dart`.
+
+## Apple TV and iPhone: watch the network folder (2026-12-01)
+
+Owner: "I'd like to record from my Homatic and watch on Apple box". Apple TV / iPhone / iPad still neither record
+nor download (tvOS suspends an app off screen, no timed wake-ups, apps may only keep purgeable files), but they
+**browse and play** the network folder the Android box saves to. Gate: `RecordingService.networkBrowseOnly`
+(`Platform.isIOS`, true on all three; `debugNetworkBrowseOnly` for tests), `networkFolderSupported`.
+
+- **SMB in Dart** (`lib/services/smb/`): `Smb2Client` = SMB 2.0.2 / 2.1 over TCP 445, NTLMv2 in SPNEGO
+  (`ntlm.dart`, own MD4: `package:crypto` has none; no key exchange, no MIC), guest then anonymous with an empty
+  user (like NetworkFolder.kt), HMAC-SHA256 signing when the server requires it, requests side by side by message
+  id within the server's credits, 1 MB reads with large MTU. **No SMB 3** (encryption / AES-CMAC): a server that
+  only takes SMB 3 = "This computer only accepts SMB 3, which VesperTV can't use on this device yet". `DOMAIN\user`
+  and `user@domain` are split. Windows answers an unknown user with LOGON_TYPE_NOT_GRANTED (it falls to Guest) =
+  a wrong login.
+- **`NetworkShare`** (`lib/services/network_share.dart`) answers RecordingService's recorder calls on Apple, like
+  `DesktopRecorder` on Windows: `networkFolder` (the saved login), `testNetworkFolder` (sign in, folder exists,
+  free space: nothing is written), `networkList` (same walk as NetworkFolder.kt: 3 folders deep, `.vespertv/*.json`
+  details up to 64 KB, the same video extensions), `playUrl`, `deleteFile`; others answer null. One pooled
+  connection per share, closed after 90 s unused, made again once when it went away (the Apple TV slept).
+  **Playback:** `http://127.0.0.1:<port>/smb/<token>.<ext>` (loopback `HttpServer`, GET / HEAD, Range 206 / 416,
+  one read ahead); mpv seeks with byte ranges; a server iOS took back in the background is started again.
+  Send log: `NetworkShare:` lines (dialect, read size, counts, NT status codes; no names, paths or logins).
+- **RecordingService on Apple:** `_browse` routes `_invoke*` to NetworkShare; `init()` only loads
+  `recordings.json`'s settings (the login) and sends it, no recorder / schedule / polls; `updateSettings` loads
+  first if Settings saves before the startup load (main.dart starts it 4 s in, as on Windows).
+  `networkFolderSet` (ValueNotifier) = a folder is saved.
+- **UI on Apple:** Settings > **Network folder** (a category of its own, id `recordings`): Save only (one
+  **Save** button), "Folder inside it" (never made), browse-only text; From phone as on Android. The
+  **Recordings** tab / pill / Settings > Tabs row show for a Tuliprox DVR **or** a saved folder
+  (`_serverRecordingsShown`; `_ServerRecordingsRow` listens to both); a portrait iPhone gets Recordings in the ☰
+  More menu. Recordings > On the network folder: **OK
+  plays**, hold = Play from the network folder / Delete from the network folder (`networkFileMenu` without Copy).
+  The Tuliprox-only empty text is left out when a folder is saved. `NSLocalNetworkUsageDescription` added to
+  tvOS (both texts now name the shared folder).
+- **Tests:** `test/smb2_client_test.dart` (MD4 RFC 1320 suite, NTLMv2 = MS-NLMP 4.2.4 vectors, SPNEGO challenge,
+  directory entries) and `test/network_share_test.dart` (places, ranges, reasons); their live groups run against
+  a Samba with `VESPER_SMB_TEST=host:port` (+ `VESPER_SMB_SIGNED` for `server signing = mandatory`): user
+  `vesper` / `test1234`, share Media with VesperTV/ (a 3 MB patterned .ts + its details file,
+  Shows/Season1/Episode 1.mkv, notes.txt, Été à Montréal.mp4), guest share Open with guest.mkv + delete-me.mkv. Made by
+  `tools/smb_test/samba_setup.sh` (`ubuntu:24.04` + Ubuntu's samba package; the docker line is at its top).
+- **Checked 2026-12-01:** both Sambas pass; the Homatics' real 2.6 GB recording (`E:\Media\VesperTV` mounted
+  read-only into a Samba) listed in 43 ms with its title / group, read at ~1 Gbit/s over loopback, ffmpeg (mpv's
+  demuxers) opened it in 0.75 s and seeked 30 min in within 0.5 s; Windows' own SMB server took the negotiate +
+  SPNEGO / NTLM (a made-up user got LOGON_TYPE_NOT_GRANTED). Not run on an Apple TV / iPhone yet (build 1126).

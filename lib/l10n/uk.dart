@@ -4375,4 +4375,19 @@ const Map<String, String> kUk = {
       "До {max} пристроїв.",
   "{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.":
       "Пристроїв у цій синхронізації: {used}. Ваш сервер Tuliprox не має обмеження пристроїв. Пристрій, що не використовувався 30 днів, сам вибуває.",
+  // Network folder on Apple TV / iPhone (2026-12-01).
+  "Watch what another device records or downloads to a shared folder":
+      "Дивіться те, що інший пристрій записує або завантажує до спільної папки",
+  "No folder with that name in the shared folder":
+      "У спільній папці немає папки з такою назвою",
+  "This computer only accepts SMB 3, which VesperTV can't use on this device yet":
+      "Цей комп'ютер приймає лише SMB 3, який VesperTV поки не може використовувати на цьому пристрої",
+  "Saved. Its videos show in Recordings.":
+      "Збережено. Його відео показано в Записах.",
+  "Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
+      "Дивіться те, що інший пристрій VesperTV (приставка Android) записує або завантажує до спільної папки на комп'ютері чи NAS. Використовуйте ту саму папку, ім'я користувача й пароль, що й на тому пристрої.",
+  "The user name and password stay on this device. The videos show in Recordings > On the network folder.":
+      "Ім'я користувача й пароль залишаються на цьому пристрої. Відео показано в Записах > У мережевій папці.",
+  "Folder inside it":
+      "Папка всередині",
 };
