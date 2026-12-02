@@ -582,6 +582,15 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-12-01 - AI apps can move provider groups (`claude/mcp-group-move`, worktree `VesperTV-claude-groupmove`,
+  from main ec50f0e3):** owner: "our MCP can not move providers groups ... two people tried today without success" ("Move
+  all US prefixe groups to the top"); only `my_groups` (own groups) could order. Vesper / AI apps `groups` action **move**
+  (tab tv / movies / series): `prefix` (a tag or word at the start, brackets / bars ignored: "US" = "US| ESPN", "|US| News",
+  not "USA"; `groupHasPrefix`), `contains` (TitleSearch words) or `group` (one name); `to` top / bottom / before / after +
+  `target`. `PlaylistManager.moveGroupsWhere` + `PlaylistSession.groupTitlesInOrder` -> `setGroupLayout(order:)` per
+  playlist (a playlist's groups move among its own, like Move Up / Down); no TV question (Move Up / Down undoes it). vesper_help
+  example; remote.html "Reorder groups with an AI" + guide.json. test/vesper_group_move_tool_test.dart (4). AI apps must
+  reconnect the connector to see the new action.
 - **Claude (apple session), 2026-12-01 - network folder on Apple TV / iPhone: watch what the Android box records
   (`claude/apple-network-folder`, worktree `VesperTV-claude-applesmb`, from main 19ddb9d3, Apple TV build 1126):** owner:
   "Why is there no recording on tvOS ? Also no SMB" -> recording can't be (tvOS suspends apps, purgeable storage),

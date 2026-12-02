@@ -2296,6 +2296,18 @@ class PlaylistSession {
   /// is the exact list of titles on screen (the Movies/TV Shows rail also
   /// leaves out categories that haven't loaded anything yet) and is used
   /// as the "visible" list instead.
+  /// Every [type] ('tv' / 'vod' / 'series') group title in the order the
+  /// tab lists them, hidden ones included: the list [moveGroup] and
+  /// [setGroupLayout] save.
+  List<String> groupTitlesInOrder(String type) => switch (type) {
+        'tv' => tvGroups,
+        'vod' => vodGroups,
+        _ => seriesGroups,
+      }
+          .map((g) => g.title)
+          .toSet()
+          .toList();
+
   Future<int?> moveGroup(String type, String title, int delta,
       {List<String>? shown}) async {
     final all = switch (type) {

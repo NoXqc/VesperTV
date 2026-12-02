@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:video_player_hdr/video_player_hdr.dart';
@@ -1615,7 +1616,12 @@ final List<VesperTool> vesperTools = [
         'name contains some words; the viewer\'s own groups and the '
         'Favourites, History, Catch-up and Recently added rows too; colour '
         'none removes it; style instead of colour = a live style that '
-        'moves while the remote is on the group). '
+        'moves while the remote is on the group), or move groups (action '
+        'move: every group starting with a prefix, e.g. prefix "US" for '
+        '"US| ESPN" and "|US| News" but not "USA", or whose name contains '
+        'some words, or one group by name; to top, bottom, or before / '
+        'after a target group; they keep their own order, and each '
+        "playlist's groups move among its own). "
         'Hidden groups come back in Settings > Playlists & sources > Playlist Manager. For single '
         'channels, rules or renames use playlist_editor; for the viewer\'s '
         'own groups (new groups of picked channels) use my_groups.',
@@ -1624,7 +1630,22 @@ final List<VesperTool> vesperTools = [
       'properties': {
         'action': {
           'type': 'string',
-          'enum': ['list', 'channels', 'hide', 'show', 'colour'],
+          'enum': ['list', 'channels', 'hide', 'show', 'colour', 'move'],
+        },
+        'prefix': {
+          'type': 'string',
+          'description': 'For move: the groups whose name starts with this '
+              'tag or word ("US", "UK", "FR|", "4K"); brackets and bars '
+              'around it are ignored.',
+        },
+        'to': {
+          'type': 'string',
+          'enum': ['top', 'bottom', 'before', 'after'],
+          'description': 'For move (default top).',
+        },
+        'target': {
+          'type': 'string',
+          'description': "For move before / after: that group's name.",
         },
         'colour': {
           'type': 'string',
@@ -1647,7 +1668,7 @@ final List<VesperTool> vesperTools = [
         'contains': {
           'type': 'string',
           'description':
-              'For hide / show / colour: words the group names contain.',
+              'For hide / show / colour / move: words the group names contain.',
         },
         'group': {
           'type': 'string',
@@ -1699,6 +1720,7 @@ final List<VesperTool> vesperTools = [
       if (box.restrictedViewer) {
         throw VesperToolError('This profile cannot change groups.');
       }
+      if (action == 'move') return _moveGroups(box, args, tab);
       final words = _str(args, 'contains');
       if (words.isEmpty) throw VesperToolError('Say which groups.');
       final search = TitleSearch(words);
@@ -2082,4 +2104,74 @@ String? vesperChannelLanguage(Channel c) {
     'NL' => 'nl',
     _ => has('en|eng|english') ? 'en' : null,
   };
+}
+
+/// The groups tool's `move`: the groups a prefix, words or a name pick go to
+/// the top / bottom or around a target group (PlaylistManager
+/// .moveGroupsWhere). No TV question: Move Up / Down undoes it.
+Future<Map<String, Object?>> _moveGroups(
+    VesperToolbox box, Map<String, Object?> args, String tab) async {
+  final type = switch (tab) {
+    'movies' => 'vod',
+    'series' => 'series',
+    _ => 'tv',
+  };
+  final to = _str(args, 'to').isEmpty ? 'top' : _str(args, 'to');
+  if (!const {'top', 'bottom', 'before', 'after'}.contains(to)) {
+    throw VesperToolError('to: top, bottom, before or after.');
+  }
+  final target = _str(args, 'target');
+  if ((to == 'before' || to == 'after') && target.isEmpty) {
+    throw VesperToolError('Say which group to put them $to (target).');
+  }
+  final exact = _str(args, 'group');
+  final prefix = _str(args, 'prefix');
+  final words = _str(args, 'contains');
+  final bool Function(String) matches;
+  final String said;
+  if (exact.isNotEmpty) {
+    matches = (t) => t.toLowerCase() == exact.toLowerCase();
+    said = exact;
+  } else if (prefix.isNotEmpty) {
+    matches = (t) => groupHasPrefix(t, prefix);
+    said = '$prefix…';
+  } else if (words.isNotEmpty) {
+    matches = TitleSearch(words).matches;
+    said = words;
+  } else {
+    throw VesperToolError('Say which groups: prefix, contains or group.');
+  }
+  final moved = await box.playlist.moveGroupsWhere(type, matches,
+      to: to, anchor: target.isEmpty ? null : target);
+  if (moved.isEmpty) {
+    throw VesperToolError(target.isNotEmpty
+        ? 'No group matches "$said" in a playlist that has "$target".'
+        : 'No group matches "$said".');
+  }
+  final names = [for (final l in moved.values) ...l];
+  return {
+    'done': 'move',
+    'to': to,
+    if (target.isNotEmpty) 'target': target,
+    'count': names.length,
+    'groups': names.take(100).toList(),
+    if (names.length > 100) 'note': '${names.length} groups moved in all.',
+    if (box._manyPlaylists)
+      'playlists': [for (final id in moved.keys) box._playlistName(id)],
+  };
+}
+
+/// Whether the group [title] starts with [prefix] as a tag or word: "US"
+/// matches "US| ESPN", "|US| News", "[US] HBO", "US - Sports" and "us:
+/// local", not "USA Network" or "MUSIC". Brackets, bars and spaces before
+/// either are ignored; a prefix ending in a separator ("FR|") must match it.
+@visibleForTesting
+bool groupHasPrefix(String title, String prefix) {
+  final lead = RegExp(r'^[\s|\[\](){}#*•·:\-_.]+');
+  final t = title.replaceFirst(lead, '').toLowerCase();
+  final p = prefix.trim().replaceFirst(lead, '').toLowerCase();
+  if (p.isEmpty || !t.startsWith(p)) return false;
+  if (t.length == p.length) return true;
+  bool wordChar(String c) => RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(c);
+  return !wordChar(p[p.length - 1]) || !wordChar(t[p.length]);
 }

@@ -1384,6 +1384,14 @@
     "url": "https://vespertv.app/remote.html#Vesper%20AI"
   },
   {
+    "id": "9a5213c41b97da02",
+    "category": "Vesper AI",
+    "title": "Reorder groups with an AI",
+    "answer": "Your AI and linked AI apps can move a playlist's groups: every group that starts with a tag (\"US\" moves \"US| ESPN\" and \"|US| News\", not \"USA\"), every group whose name has some words, or one group by name, to the top, the bottom, or just before or after another group. They keep their own order. With several playlists, each playlist's groups move among its own. Move Up / Down on the TV (Sort groups) puts any group back. An AI app connected before this version needs its connector reconnected to see it.",
+    "controls": "Ask your AI: move all the US groups to the top",
+    "url": "https://vespertv.app/remote.html#Vesper%20AI"
+  },
+  {
     "id": "5eafa483c6868403",
     "category": "Vesper AI",
     "title": "Rename a group by voice",

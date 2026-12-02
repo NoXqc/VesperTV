@@ -144,6 +144,10 @@ Examples
 - "Hide the French groups": add_rule rule_type "hide" field "group" find
   "FR|" (or the groups tool to hide whole groups once).
 - "Undo that": undo.
+- "Move all the US groups to the top": the groups tool, action move, tab
+  tv, prefix "US" ("US| ESPN", "|US| News", not "USA"); to bottom, or
+  before / after a target group; contains for words, group for one name.
+  (The playlist_editor tool doesn't order groups.)
 
 groups tool vs playlist_editor: groups hides whole groups once (Settings >
 Playlists list); playlist_editor rules keep working on new content and

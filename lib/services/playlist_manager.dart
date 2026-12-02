@@ -2777,6 +2777,47 @@ class PlaylistManager extends ChangeNotifier {
   /// The viewer's own groups' colours (title -> colour id).
   Map<String, String> _myGroupColors = {};
 
+  /// Vesper / AI apps' groups `move` ("move every US group to the top", two
+  /// people on 2026-12-01 couldn't): in each enabled playlist, the [type]
+  /// groups [matches] picks go to the top / bottom ([to]), or just before /
+  /// after the group named [anchor] (any case) when that playlist has it,
+  /// keeping their own order. A playlist's groups only move among its own
+  /// (the tabs list playlist after playlist), like Move Up / Down. Returns
+  /// the moved titles by playlist id.
+  Future<Map<String, List<String>>> moveGroupsWhere(
+      String type, bool Function(String title) matches,
+      {required String to, String? anchor}) async {
+    final moved = <String, List<String>>{};
+    for (final s in _enabledSessionsSortedFor(type)) {
+      final all = s.groupTitlesInOrder(type);
+      bool isAnchor(String t) =>
+          anchor != null && t.toLowerCase() == anchor.toLowerCase();
+      final picked = [
+        for (final t in all)
+          if (matches(t) && !isAnchor(t)) t
+      ];
+      if (picked.isEmpty) continue;
+      final rest = [
+        for (final t in all)
+          if (!picked.contains(t)) t
+      ];
+      final List<String> order;
+      if (to == 'before' || to == 'after') {
+        final at = rest.indexWhere(isAnchor);
+        if (at < 0) continue;
+        final cut = to == 'after' ? at + 1 : at;
+        order = [...rest.take(cut), ...picked, ...rest.skip(cut)];
+      } else if (to == 'bottom') {
+        order = [...rest, ...picked];
+      } else {
+        order = [...picked, ...rest];
+      }
+      await s.setGroupLayout(type, order: order);
+      moved[s.profile.id] = picked;
+    }
+    return moved;
+  }
+
   /// See [PlaylistSession.moveGroup].
   Future<int?> moveGroup(
           String playlistId, String type, String title, int delta,
