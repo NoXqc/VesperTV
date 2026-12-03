@@ -4452,4 +4452,22 @@ const Map<String, String> kPl = {
       "Urządzenia w tej synchronizacji: {used}. Twój serwer Dispatcharr nie ma limitu urządzeń. Każde urządzenie pokazuje, kiedy ostatnio wysłało zmianę.",
   "Your Dispatcharr server ({host}) doesn't let this device's network in (Dispatcharr's Network Access settings). Allow it there, or keep the sync on VesperTV's server.":
       "Twój serwer Dispatcharr ({host}) nie wpuszcza sieci tego urządzenia (ustawienia Network Access w Dispatcharr). Zezwól na nią tam albo zostaw synchronizację na serwerze VesperTV.",
+  // Settings > Playback > Live TV > Connection check (2026-12-02).
+  "Connection check":
+      "Sprawdzanie połączeń",
+  "Before a live channel opens, VesperTV asks your provider how many of the account's connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.":
+      "Zanim kanał na żywo się otworzy, VesperTV pyta dostawcę, ile połączeń konta jest w użyciu. Gdy konto jest pełne (inny telewizor, ekran Multiview), ten sam kanał gra z innej z Twoich playlist zamiast przerywać drugi strumień. Tylko playlisty Xtream, dla kanałów, które ma też inna playlista. Te kanały mogą uruchamiać się chwilę dłużej.",
+  "{full} is full ({active} of {max} in use): playing from {other}":
+      "{full} jest pełne ({active} z {max} w użyciu): odtwarzanie z {other}",
+  "In use now":
+      "W użyciu teraz",
+  "{active} of {max}":
+      "{active} z {max}",
+  "{active} (no limit)":
+      "{active} (bez limitu)",
+  // Playlist selector: connections in use (2026-12-02).
+  "{active} of {max} connections in use":
+      "{active} z {max} połączeń w użyciu",
+  "{active} connections in use (no limit)":
+      "{active} połączeń w użyciu (bez limitu)",
 };

@@ -26,6 +26,7 @@ import 'local_playlist_files.dart';
 import 'tmdb_enrichment_service.dart';
 import 'user_groups.dart';
 import 'channel_copy_fallback.dart';
+import 'connection_check.dart';
 import 'playlist_edits.dart';
 import 'perf_diagnostics.dart';
 
@@ -1740,6 +1741,27 @@ class PlaylistManager extends ChangeNotifier {
 
   /// Every playlist session, for the playlist editor.
   PlaylistSession? editorSession(String playlistId) => _sessionFor(playlistId);
+
+  /// The provider account behind [playlistId] for [ConnectionCheck]: Xtream
+  /// = its server + user name (two playlists on one login share it) and
+  /// its Player API's connection counts; anything else = no counts.
+  ConnectionAccount? connectionAccountOf(String playlistId) {
+    final session = _sessionFor(playlistId);
+    if (session == null) return null;
+    final p = session.profile;
+    if (!p.isXtream) {
+      return ConnectionAccount(key: 'playlist:${p.id}', name: p.name);
+    }
+    final host = Uri.tryParse(p.xtreamServer ?? '')?.host.toLowerCase() ?? '';
+    final api = session.xtreamApi;
+    return ConnectionAccount(
+      key: '$host|${p.xtreamUsername ?? ''}',
+      name: p.name,
+      max: p.maxConnections,
+      unlimited: p.unlimitedConnections,
+      status: api?.connectionStatus,
+    );
+  }
 
   Channel? resolveChannelLink(ChannelLink link) {
     final session = _sessionFor(link.playlistId);

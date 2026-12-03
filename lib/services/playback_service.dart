@@ -53,6 +53,7 @@ import 'channel_copy_fallback.dart';
 import '../l10n/l10n.dart';
 import 'silo_api.dart';
 import 'usenet_streams.dart';
+import 'connection_check.dart';
 
 /// Keeps [channel] open on its server while the player reconnects
 /// (`Dispatcharr.holdChannel`); returns the release, or null when it
@@ -729,6 +730,14 @@ class PlaybackService extends ChangeNotifier {
     final confirm = confirmOpen;
     if (confirm != null && !await confirm(channel)) return;
     if (gen != _playGen) return;
+    // Connection check (Settings > Playback, off by default): the account
+    // full = the same channel from another playlist. Asked while the old
+    // stream still plays, so its connection counts as this one's.
+    final picked = await ConnectionCheck.instance.pick(channel,
+        replacingPlaylist:
+            controller != null ? currentChannel?.playlistId : null);
+    if (gen != _playGen) return;
+    if (picked != null) channel = picked;
     // The channel being recorded plays from the recorder's local tap, so
     // both share one provider connection.
     final openUrl = await openUrlFor?.call(channel) ?? channel.url;

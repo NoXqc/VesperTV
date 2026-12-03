@@ -1240,6 +1240,10 @@ class RecordingService extends ChangeNotifier {
     unawaited(_sendPolicy());
   }
 
+  /// Streams this device plays now, by playlist id (the player + each
+  /// Multiview screen): `ConnectionCheck.myStreams`.
+  Map<String, int> get streamsInUse => _streams;
+
   Map<String, int> get _streams {
     final m = <String, int>{};
     if (_mainPlaying) {

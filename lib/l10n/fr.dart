@@ -4630,4 +4630,22 @@ const Map<String, String> kFr = {
       "{used} appareils sur cette synchro. Votre serveur Dispatcharr n'a pas de limite d'appareils. Chaque appareil indique quand il a envoyé un changement pour la dernière fois.",
   "Your Dispatcharr server ({host}) doesn't let this device's network in (Dispatcharr's Network Access settings). Allow it there, or keep the sync on VesperTV's server.":
       "Votre serveur Dispatcharr ({host}) ne laisse pas entrer le réseau de cet appareil (réglages Network Access de Dispatcharr). Autorisez-le là, ou gardez la synchro sur le serveur de VesperTV.",
+  // Settings > Playback > Live TV > Connection check (2026-12-02).
+  "Connection check":
+      "Vérification des connexions",
+  "Before a live channel opens, VesperTV asks your provider how many of the account's connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.":
+      "Avant qu'une chaîne en direct s'ouvre, VesperTV demande à votre fournisseur combien de connexions du compte sont utilisées. Quand le compte est plein (une autre télé, un écran Multivue), la même chaîne joue depuis une autre de vos listes au lieu de couper l'autre flux. Listes Xtream seulement, pour les chaînes qu'une autre liste a aussi. Ces chaînes peuvent prendre un instant de plus à démarrer.",
+  "{full} is full ({active} of {max} in use): playing from {other}":
+      "{full} est plein ({active} sur {max} utilisées) : lecture depuis {other}",
+  "In use now":
+      "Utilisées",
+  "{active} of {max}":
+      "{active} sur {max}",
+  "{active} (no limit)":
+      "{active} (sans limite)",
+  // Playlist selector: connections in use (2026-12-02).
+  "{active} of {max} connections in use":
+      "{active} connexions utilisées sur {max}",
+  "{active} connections in use (no limit)":
+      "{active} connexions utilisées (sans limite)",
 };

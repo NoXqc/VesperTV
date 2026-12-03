@@ -128,6 +128,7 @@ import 'screens/vesper_ai/vesper_host.dart';
 import 'screens/vesper_ai/vesper_hub.dart';
 import 'screens/vesper_ai/vesper_panel.dart';
 import 'utils/desktop_platform.dart';
+import 'services/connection_check.dart';
 
 @pragma('vm:entry-point')
 void sportsPhoneGoalMain() => sportsGoalBackgroundMain();
@@ -1068,6 +1069,19 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // Not awaited — the splash never waits on it; the post-splash chain
       // below awaits the same future.
       unawaited(_epgService.init());
+      // Connection check (Settings > Playback > Live TV, off): a full
+      // provider account = the channel from another playlist.
+      ConnectionCheck.instance
+        ..enabled = _storage.getConnectionCheck
+        ..accountOf = _playlistManager.connectionAccountOf
+        ..copiesOf = ((c) =>
+            _playlistManager.failoverCandidatesFor(c, crossPlaylist: true))
+        ..myStreams = (usesMediaKit
+            ? desktopStreamsByPlaylist
+            : () => RecordingService.instance.streamsInUse)
+        ..serverInMiddle = ((c) =>
+            Tuliprox.instance.refOf(c) != null ||
+            Dispatcharr.instance.refOf(c) != null);
       // Send-log probes for very large playlists (stalls, database queue).
       // Windows live recovery: a channel's other copies (Settings'
       // automatic failover, same as Android's PlaybackService).

@@ -24,6 +24,7 @@ import 'group_management_screen.dart';
 import 'hidden_channels_screen.dart';
 import 'playlist_priority_screen.dart';
 import '../../l10n/l10n.dart';
+import '../../services/connection_check.dart';
 
 /// Playlist selection and management share one route. Highlighting a playlist
 /// only selects its detail pane; it does not enable it or start playback.
@@ -503,6 +504,9 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                               label: tr('Max connections'),
                               value: tr('Unlimited'),
                             ),
+                          if (profile.maxConnections != null ||
+                              profile.unlimitedConnections)
+                            _ConnectionsInUseRow(profileId: profile.id),
                         ] else
                           _DetailRow(
                               label: tr('M3U URL'),
@@ -826,6 +830,45 @@ class _BackupServerRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "In use now: 2 of 5" (owner, 2026-12-02: "show active connections for
+/// a server with 5 and if 2 people are active on it at the moment"): the
+/// provider's own count (every device on the account), asked once when the
+/// page opens ([ConnectionCheck.inUse]); nothing when it doesn't answer.
+class _ConnectionsInUseRow extends StatefulWidget {
+  const _ConnectionsInUseRow({required this.profileId});
+  final String profileId;
+
+  @override
+  State<_ConnectionsInUseRow> createState() => _ConnectionsInUseRowState();
+}
+
+class _ConnectionsInUseRowState extends State<_ConnectionsInUseRow> {
+  late final Future<({int active, int? max})?> _inUse =
+      ConnectionCheck.instance.inUse(widget.profileId);
+
+  @override
+  Widget build(BuildContext context) =>
+      FutureBuilder<({int active, int? max})?>(
+        future: _inUse,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return _DetailRow(label: tr('In use now'), value: '…');
+          }
+          final n = snap.data;
+          if (n == null) return const SizedBox.shrink();
+          final max = n.max;
+          final limited = max != null && max > 0;
+          return _DetailRow(
+            label: tr('In use now'),
+            value: limited
+                ? tr('{active} of {max}', {'active': n.active, 'max': max})
+                : tr('{active} (no limit)', {'active': n.active}),
+            valueColor: limited && n.active >= max ? Colors.orangeAccent : null,
+          );
+        },
+      );
 }
 
 class _DetailRow extends StatelessWidget {

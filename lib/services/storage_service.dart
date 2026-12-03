@@ -1634,6 +1634,12 @@ class StorageService {
   Future<void> setPlaylistEditsJson(String playlistId, String json) =>
       _prefs.setString(_vkp(AppConstants.keyPlaylistEdits, playlistId), json);
 
+  /// See [AppConstants.keyConnectionCheck]. Off unless turned on.
+  bool getConnectionCheck() =>
+      _prefs.getBool(AppConstants.keyConnectionCheck) ?? false;
+  Future<void> setConnectionCheck(bool value) =>
+      _prefs.setBool(AppConstants.keyConnectionCheck, value);
+
   /// See [AppConstants.keyCopyFallback]. On unless turned off.
   bool getCopyFallback() =>
       _prefs.getBool(AppConstants.keyCopyFallback) ?? true;
@@ -2629,6 +2635,8 @@ class StorageService {
     AppConstants.keyDataOverlayTransparency,
     AppConstants.keyDataOverlaySize,
     AppConstants.keyDataOverlayShown,
+    // Each box decides whether it asks its provider before a channel opens.
+    AppConstants.keyConnectionCheck,
   };
 
   static bool _syncable(String key) =>

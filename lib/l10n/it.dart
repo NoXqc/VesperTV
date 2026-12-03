@@ -4619,4 +4619,22 @@ const Map<String, String> kIt = {
       "{used} dispositivi in questa sincronizzazione. Il tuo server Dispatcharr non ha limite di dispositivi. Ogni dispositivo mostra quando ha inviato l'ultima modifica.",
   "Your Dispatcharr server ({host}) doesn't let this device's network in (Dispatcharr's Network Access settings). Allow it there, or keep the sync on VesperTV's server.":
       "Il tuo server Dispatcharr ({host}) non lascia entrare la rete di questo dispositivo (impostazioni Network Access di Dispatcharr). Consentila lì, oppure tieni la sincronizzazione sul server di VesperTV.",
+  // Settings > Playback > Live TV > Connection check (2026-12-02).
+  "Connection check":
+      "Controllo connessioni",
+  "Before a live channel opens, VesperTV asks your provider how many of the account's connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.":
+      "Prima che un canale in diretta si apra, VesperTV chiede al tuo fornitore quante connessioni dell'account sono in uso. Quando l'account è pieno (un'altra TV, uno schermo del Multiview), lo stesso canale viene riprodotto da un'altra delle tue playlist invece di interrompere l'altro flusso. Solo playlist Xtream, per i canali che anche un'altra playlist ha. Questi canali possono metterci un attimo in più a partire.",
+  "{full} is full ({active} of {max} in use): playing from {other}":
+      "{full} è pieno ({active} di {max} in uso): riproduzione da {other}",
+  "In use now":
+      "In uso ora",
+  "{active} of {max}":
+      "{active} di {max}",
+  "{active} (no limit)":
+      "{active} (senza limite)",
+  // Playlist selector: connections in use (2026-12-02).
+  "{active} of {max} connections in use":
+      "{active} di {max} connessioni in uso",
+  "{active} connections in use (no limit)":
+      "{active} connessioni in uso (senza limite)",
 };

@@ -528,3 +528,37 @@ last picture up.
   ExcludeFocus. Previews / under 640 px wide: logo, name, "Radio".
 - Send log: `Radio: "<name>" plays without a picture: radio screen` / `... shows a picture again`.
 - 1 string ("Radio") x 8 languages; remote.html "A radio channel" + guide.json. test/radio_screen_test.dart (10).
+## Connection check (2026-12-02, Claude, `claude/connection-check`)
+Critical (#suggestions "Track connections": "when there are multiple playlists, if the total connections are already in use
+for the provider and you attempt to open a new one, drop down to a different provider"). Owner: "I don't want to slow 90% of
+the users experience for one request" -> "Build ... behind a toggle in playback - call it: connection check / and add a
+description. Also ... show active connections for a server with 5 and if 2 people are active on it".
+
+- **Settings > Playback > Live TV > Connection check** (`vesper_connection_check`, device-only, in `_syncSkipExact`, off).
+  Off = `ConnectionCheck.pick` returns at once: nothing asked, nothing looked up.
+- **Why ask first:** a refusal was already covered (the open fails -> backup servers -> "Switch to another copy", cross-playlist
+  on by default). Many panels instead cut the OLDEST stream, so the other TV dies while the new channel plays: only asking
+  before opening helps there.
+- **`services/connection_check.dart`:** only for a live channel (not catch-up / trailers: `transientPlayback`), on an Xtream
+  account with a known limit (`ConnectionAccount.limited`: `PlaylistManager.connectionAccountOf`, key = server host + user
+  name, so two playlists on one login share it), not behind Tuliprox / Dispatcharr (`serverInMiddle`: their counts aren't
+  the provider's), and only when another account has a copy (`PlaylistManager.failoverCandidatesFor(crossPlaylist: true)`).
+  Asks `XtreamApiService.connectionStatus` (`user_info.active_cons` / `max_connections`, every device on the account), 0.8 s
+  cap (no answer = opens as usual), answer kept 15 s. Room = max - others - this device's other streams, where others =
+  active - this device's streams at the answer (`myStreams`: Android `RecordingService.streamsInUse`, mpv
+  `desktopStreamsByPlaylist`) and the stream this open replaces is free (`replacingPlaylist`: the check runs while it still
+  plays). Full = the first copy on an account with room; else an unlimited one (not asked); else an M3U / in-the-middle copy
+  as a last resort; else opens as usual. The channel keeps id / name / guide (`copyWith(url, httpHeaders)`); TopNotice
+  "{full} is full ({active} of {max} in use): playing from {other}".
+- **Hooks:** Android `PlaybackService._playChannel` (after the recording question, before teardown) and
+  `MultiviewScreen._assign`; computers / iPhone / Apple TV `openDesktopStream` (main, mini player, Multiview, recovery).
+- **Playlist Manager:** "In use now: 2 of 5" / "3 (no limit)" under Max connections (`ConnectionCheck.inUse`, asked when
+  the page opens, shares the 15 s answer; orange when full; nothing when the provider doesn't answer).
+- Send log: `ConnectionCheck: <playlist> N of M in use: room for "<channel>" (X ms)` / `...: "<channel>" plays from
+  <playlist> (<copy>, X ms)` / `<playlist> didn't answer in X ms: "<channel>" opens as usual`.
+- **Playlist selector badge** (owner: "a green number when there is free connections and a red number when it's maxed
+  out"): the groups column's Jump to playlist menu shows `ConnectionBadge` at each row's end (`RollDownMenuItem.trailing`):
+  "2/5" green, "5/5" red, "3/∞" green with no limit; asked when the menu opens (`inUse`, 15 s answers), filled in when the
+  provider answers (the menu never waits), nothing for M3U / no answer. Works whether Connection check is on or off.
+- 8 strings x 8 languages; remote.html row + guide.json. Tests: connection_check_test (12), connection_badge_test (5).
+  Not box-tested.
