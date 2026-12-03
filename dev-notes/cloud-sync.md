@@ -303,3 +303,44 @@ Found through `GET /api/v1/me/capabilities` (`vesper_sync`, `vesper_sync_path`),
   logins), tuliprox_sync_move_test (3: two local relay.py, one standing in for the Tuliprox: move there and back with
   no revert or bounce, a recovery-code join sent on, a second device moving back follows), sync_tuliprox_screen_test
   (6). Not yet run against the real Tuliprox (box test).
+
+## Sync on the viewer's Dispatcharr (Claude, 2026-12-02, `claude/dispatcharr-sync`)
+Owner (screenshot of Dispatcharr's User > App Data tab): "Can we somehow transfer sync to Dispatcharr server too ?". AMD asked
+the Dispatcharr devs on their Discord: seth and SergeantPanda (lead) don't want an endpoint for one app, but are open to a
+bigger default per-app limit that the admin can adjust. The version check (ETag / If-Match) wasn't answered. Owner: "Yes build it".
+
+- **Dispatcharr App Data** (0.33+, `apps/accounts/app_data.py`): `GET/PUT/DELETE /api/accounts/users/me/app-data/<key>/`,
+  any user level, the account's API key (`X-API-Key`, the one Settings > Dispatcharr already keeps) + the "UI" network rule.
+  The value must be a JSON object (depth 8); 128 KiB per app, 1 MiB and 25 apps per user; `GET .../app-data/` = `limits`,
+  `total_bytes`, `apps`. 404 `key_not_found`, 413 `value_too_large` / `total_too_large` / `body_too_large`, 409 `max_apps`.
+  A PUT replaces the value: **no version check**.
+- **Where:** `SyncServer.dispatcharrAt(server, apiKey:, user:)` (`dispatcharr: true`, root `<server>/api/accounts/users/me/app-data`);
+  saved with `root: dispatcharr:<base>` so a build from before this one ignores the move note (`fromJson` null) and stays on the
+  old copy instead of following to an address it can't talk to. The key travels sealed like a Tuliprox's password.
+  `CloudSyncService.dispatcharrHome()` = the Settings > Dispatcharr login (no network); `_tuliproxHolding` asks it too (recovery code).
+- **The value** under `vespertv.sync.<sync id>`: `v` version (unique: clock in µs-ish + random, `_appNextVersion`), `w` writer
+  nonce, `b` the sealed snapshot (base64url, the same blob the relay keeps), `d` devices `{slot: {s: last upload, l: sealed label}}`,
+  `g` removed slots. `SyncClient(appData: true)` routes every call there (`_appFetch`, `_appPut`, `_appWrite`, `_appDevices`,
+  `_appRemoveDevice`, `_appLeave`, revoke = a sealed revoked blob, delete).
+- **No If-Match, so:** a write GETs the version just before it (`SyncConflict` when it moved), PUTs a fresh nonce, waits
+  `appDataSettle` (1.5 s) and reads it back: another nonce = someone wrote at the same moment = `SyncConflict` (the engine
+  merges theirs and writes again; test: dispatcharr_sync_test "a write replaced at the same moment"). Still a hole: B's whole
+  write landing between A's check-GET and A's PUT (one round trip) loses B's change on the server. B's own readback runs 1.5 s
+  later, so this only happens when A's PUT takes longer than that.
+- **Size:** before every write `_appCheckRoom` compares the value with the server's limits (`SyncServerProblem.tooBig` past one
+  app, `.full` past what's left of the user's total, with `size` / `limit`). `moveTo` checks first (`checkRoomFor(base)` + 1 KB
+  room): a sync too big never moves (Settings: "Your sync is {size}, and ... keeps up to {limit} for each app"). Logged syncs
+  (Logs/, largest push per log, 2026-12-02): 17 of 27 fit 128 KiB, 21 fit 512 KiB, all 1 MiB.
+- **Outgrew it later:** a live sync refused with tooBig / full on a Dispatcharr -> `CloudSyncService._moveBackFrom`: the relay
+  note (`homeNote(null)`), `SyncClient.markMoved(null)` (a sealed `moved` marker replaces the Dispatcharr copy), `switchTo(null)`,
+  upload. Other devices reading the marker get `SyncMoved` -> follow (`_afterRefusal`). `switchTo(target, follow: false)` onto a
+  marker replaces it (empty base). Settings: "The sync grew past what your Dispatcharr server ... keeps for one app".
+- **Refusals in Dispatcharr words:** 401 = `signIn` (the key the sync keeps; move back, then move again), 403 = `network`
+  (Dispatcharr's Network Access keeps this device's network out, as its sign-in answers: a phone away from home when only the
+  home network may use the API; that device can't sync while away, nothing moves on its own), a 404 without App Data's code =
+  `off` (older than 0.33), tooBig, full.
+- **Devices on this sync:** no limit (`max` 0); rows update when a device uploads ("Each device shows when it last sent a change");
+  Remove = row out + slot in `g` (that device stops: `SyncRemoved`); Stop syncing takes the row out.
+- 11 strings x 8 languages; remote.html "Sync on your own Dispatcharr" + guide.json. Tests: dispatcharr_sync_test (8, a fake App
+  Data server as Dispatcharr 0.34 answers), sync_dispatcharr_screen_test (5), sync_tuliprox_screen_test (fake updated). Not run
+  against a real Dispatcharr yet.

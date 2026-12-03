@@ -4580,4 +4580,27 @@ const Map<String, String> kPt = {
   "Rebuffers": "Paragens para buffer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Vezes que a imagem parou para fazer buffer neste canal, e durante quanto tempo",
+  // Sync on a Dispatcharr (2026-12-02).
+  "Couldn't reach your Dispatcharr server ({host}). Check this device's internet connection and try again.":
+      "Não foi possível contactar o seu servidor Dispatcharr ({host}). Verifique a ligação à Internet deste dispositivo e tente novamente.",
+  "Your Dispatcharr server ({host}) has no app data storage: it needs Dispatcharr 0.33 or newer. Update Dispatcharr, or keep the sync on VesperTV's server.":
+      "O seu servidor Dispatcharr ({host}) não tem armazenamento de dados de aplicações: precisa do Dispatcharr 0.33 ou mais recente. Atualize o Dispatcharr ou mantenha a sincronização no servidor do VesperTV.",
+  "Your Dispatcharr server ({host}) refused the sign-in VesperTV keeps for the sync. Move the sync back to VesperTV's server, then move it to Dispatcharr again.":
+      "O seu servidor Dispatcharr ({host}) recusou o início de sessão que o VesperTV guarda para a sincronização. Devolva a sincronização ao servidor do VesperTV e depois mova-a de novo para o Dispatcharr.",
+  "Your Dispatcharr user on {host} has no room left for app data ({size} needed, {limit} free). Clear another app's data in Dispatcharr (Users, App Data), or keep the sync on VesperTV's server.":
+      "O seu utilizador do Dispatcharr em {host} já não tem espaço para dados de aplicações ({size} necessários, {limit} livres). Apague os dados de outra aplicação no Dispatcharr (Users, App Data) ou mantenha a sincronização no servidor do VesperTV.",
+  "Your sync is {size}, and your Dispatcharr server ({host}) keeps up to {limit} for each app. It stays on VesperTV's server. Dispatcharr's admin may be able to raise the limit.":
+      "A sua sincronização ocupa {size} e o seu servidor Dispatcharr ({host}) guarda até {limit} por aplicação. Fica no servidor do VesperTV. O administrador do Dispatcharr talvez consiga aumentar o limite.",
+  "Move the sync to your Dispatcharr server":
+      "Mover a sincronização para o seu servidor Dispatcharr",
+  "Your devices follow at their next sync, with no device limit. Everything keeps syncing: every playlist. Your Dispatcharr ({host}) only stores the data sealed in its app data: it can't read it. Dispatcharr keeps a limited amount for each app (128 KB unless its admin raised it): if the sync grows past it, the sync moves back to VesperTV's server on its own. Devices on an older VesperTV stay on the old copy until they're updated.":
+      "Os seus dispositivos seguem-na na próxima sincronização, sem limite de dispositivos. Tudo continua a sincronizar: todas as listas. O seu Dispatcharr ({host}) só guarda os dados selados nos seus dados de aplicações: não os consegue ler. O Dispatcharr guarda uma quantidade limitada por aplicação (128 KB, a menos que o administrador a tenha aumentado): se a sincronização a ultrapassar, volta sozinha ao servidor do VesperTV. Os dispositivos com um VesperTV mais antigo ficam na cópia anterior até serem atualizados.",
+  "Kept on your Dispatcharr server ({host}), no device limit.":
+      "Guardada no seu servidor Dispatcharr ({host}), sem limite de dispositivos.",
+  "The sync grew past what your Dispatcharr server ({host}) keeps for one app ({limit}), so it moved back to VesperTV's server. Your devices follow at their next sync.":
+      "A sincronização ultrapassou o que o seu servidor Dispatcharr ({host}) guarda para uma aplicação ({limit}), por isso voltou ao servidor do VesperTV. Os seus dispositivos seguem-na na próxima sincronização.",
+  "{used} devices on this sync. Your Dispatcharr server has no device limit. Each device shows when it last sent a change.":
+      "{used} dispositivos nesta sincronização. O seu servidor Dispatcharr não tem limite de dispositivos. Cada dispositivo mostra quando enviou uma alteração pela última vez.",
+  "Your Dispatcharr server ({host}) doesn't let this device's network in (Dispatcharr's Network Access settings). Allow it there, or keep the sync on VesperTV's server.":
+      "O seu servidor Dispatcharr ({host}) não deixa entrar a rede deste dispositivo (definições Network Access do Dispatcharr). Permita-a lá ou mantenha a sincronização no servidor do VesperTV.",
 };

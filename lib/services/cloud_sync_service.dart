@@ -13,11 +13,13 @@ import 'cloud_sync.dart';
 import 'cloud_transfer.dart' show CloudTransfer;
 import 'device_memory_service.dart' show DeviceTypeService;
 import 'device_transfer.dart' show TransferException;
+import 'dispatcharr.dart' show Dispatcharr;
 import 'perf_diagnostics.dart';
 import '../utils/constants.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 import 'storage_service.dart';
-import 'sync_merge.dart' show keepSyncListWhenMissing, syncViewerIds;
+import 'sync_merge.dart'
+    show SyncSnapshot, keepSyncListWhenMissing, syncViewerIds;
 import 'tuliprox.dart' show Tuliprox;
 
 /// A playlist's server login: Xtream's, or an M3U link's `username` /
@@ -171,11 +173,23 @@ class CloudSyncService extends ChangeNotifier {
   SyncServer? _server;
   SyncServer? get server => _server;
 
-  /// Why the sync's Tuliprox refused the last sync (Vesper sync turned off,
-  /// sign-in refused, out of room); cleared by the next success. Settings
-  /// offers to move the sync back to VesperTV's server.
-  SyncServerProblem? _serverProblem;
-  SyncServerProblem? get serverProblem => _serverProblem;
+  /// Why the sync's Tuliprox or Dispatcharr refused the last sync (sync
+  /// turned off / not there, sign-in refused, out of room, too big);
+  /// cleared by the next success. Settings offers to move the sync back to
+  /// VesperTV's server.
+  SyncServerRefused? _refusal;
+  SyncServerRefused? get serverRefusal => _refusal;
+  SyncServerProblem? get serverProblem => _refusal?.problem;
+
+  /// The sync outgrew the Dispatcharr it was kept on and moved back to
+  /// VesperTV's server on its own (until the app closes or the sync moves
+  /// again): Settings says so.
+  ({SyncServer from, SyncServerRefused why})? _movedBack;
+  ({SyncServer from, SyncServerRefused why})? get movedBack => _movedBack;
+
+  /// The copy this device synced with said the sync moved ([SyncMoved]):
+  /// [syncNow] follows it.
+  ({SyncServer? server})? _follow;
 
   /// The sync that refused this device for the limit (memory only, until
   /// the app closes): Devices on this sync can still list it and make
@@ -241,9 +255,21 @@ class CloudSyncService extends ChangeNotifier {
     ];
   }
 
+  /// The Dispatcharr signed in at Settings > Dispatcharr, as a place for
+  /// the sync (its App Data, Dispatcharr 0.33+); null = none signed in.
+  /// Nothing is asked of the server here: [moveTo] checks it.
+  SyncServer? dispatcharrHome() {
+    final login = Dispatcharr.instance.login.value;
+    if (login == null) return null;
+    return SyncServer.dispatcharrAt(login.server,
+        apiKey: login.apiKey, user: login.username);
+  }
+
   /// Keeps the sync on [target] from now on: a Tuliprox from
-  /// [tuliproxHomes] (no device limit), or null = back to VesperTV's
-  /// server. [target] is checked first (throws [TransferException] /
+  /// [tuliproxHomes] or the [dispatcharrHome] (no device limit), or null =
+  /// back to VesperTV's server. A Dispatcharr is refused
+  /// ([SyncServerProblem.tooBig] / [SyncServerProblem.full]) when the sync
+  /// doesn't fit in what it keeps for one app. [target] is checked first (throws [TransferException] /
   /// [SyncServerRefused], nothing changed). Then this device writes the
   /// note that sends the others there ([AppConstants.keySyncHome]) into the
   /// old copy, moves, and uploads everything there; the other devices
@@ -256,7 +282,12 @@ class CloudSyncService extends ChangeNotifier {
     if (state == null || state.server == target) return;
     final probe = await SyncClient.forSecret(state.secret, server: target);
     try {
-      await probe.fetch();
+      try {
+        await probe.fetch();
+      } on SyncMoved {
+        // An old copy there that moved away: this device replaces it.
+      }
+      await probe.checkRoomFor(state.base ?? SyncSnapshot.empty);
     } finally {
       probe.close();
     }
@@ -268,9 +299,39 @@ class CloudSyncService extends ChangeNotifier {
     if (_status != SyncStatus.on) return;
     await engine.switchTo(target, follow: false);
     _server = target;
-    _serverProblem = null;
+    _refusal = null;
+    _movedBack = null;
     notifyListeners();
     await _syncOnce();
+  }
+
+  /// The sync grew past what the Dispatcharr [from] keeps for one app (or
+  /// what's left of its user's total): back to VesperTV's server, on its
+  /// own. The note to the others goes into the relay copy (like [moveTo])
+  /// and into the Dispatcharr copy ([SyncClient.markMoved]), so devices that
+  /// only read follow too.
+  Future<int> _moveBackFrom(SyncServer from, SyncServerRefused why) async {
+    final engine = await _ensureEngine();
+    final state = await engine.store.load();
+    if (state == null || state.server != from) return 0;
+    debugPrint('Sync: the sync outgrew $from ($why): back to VesperTV\'s '
+        'server');
+    await _storage.setSyncHome(await engine.homeNote(null));
+    final client = await SyncClient.forSecret(state.secret, server: from);
+    try {
+      await client.markMoved(null);
+    } catch (e) {
+      // Devices still there hit the same limit at their next upload.
+      debugPrint('Sync: couldn\'t leave the note on $from ($e)');
+    } finally {
+      client.close();
+    }
+    await engine.switchTo(null, follow: false);
+    _server = null;
+    _refusal = null;
+    _movedBack = (from: from, why: why);
+    notifyListeners();
+    return await _syncOnce() ?? 0;
   }
 
   /// First device: a new sync from this device's data.
@@ -308,7 +369,7 @@ class CloudSyncService extends ChangeNotifier {
     server ??= await _tuliproxHolding(secret);
     await engine.start(secret, server: server);
     _server = server;
-    _serverProblem = null;
+    _refusal = null;
     _status = SyncStatus.on;
     await syncNow();
     if (_status == SyncStatus.full) {
@@ -360,11 +421,15 @@ class CloudSyncService extends ChangeNotifier {
     await _join(refused.secret, server: refused.server);
   }
 
-  /// A Tuliprox of this device's playlists that already holds the sync of
-  /// [secret] (a recovery code typed on a device that has the playlist).
+  /// A Tuliprox of this device's playlists, or its Dispatcharr, that already
+  /// holds the sync of [secret] (a recovery code typed on a device that has
+  /// the playlist / the Dispatcharr sign-in).
   Future<SyncServer?> _tuliproxHolding(List<int> secret) async {
     try {
-      for (final home in await tuliproxHomes()) {
+      for (final home in [
+        ...await tuliproxHomes(),
+        if (dispatcharrHome() case final d?) d,
+      ]) {
         final client = await SyncClient.forSecret(secret, server: home);
         try {
           if ((await client.fetch()).version > 0) return home;
@@ -435,7 +500,7 @@ class CloudSyncService extends ChangeNotifier {
     final secret = newSyncSecret();
     await engine.start(secret, deviceId: old?.deviceId);
     _server = null;
-    _serverProblem = null;
+    _refusal = null;
     _status = SyncStatus.on;
     await syncNow();
     final home = old?.server;
@@ -455,7 +520,8 @@ class CloudSyncService extends ChangeNotifier {
     await (await _ensureEngine()).stop(leave: true);
     _status = SyncStatus.off;
     _server = null;
-    _serverProblem = null;
+    _refusal = null;
+    _movedBack = null;
     _lastSync = null;
     _restartNeeded = false;
     _lastError = null;
@@ -468,7 +534,7 @@ class CloudSyncService extends ChangeNotifier {
   /// load, [syncBeforeLoad]).
   Future<int> syncNow({bool pushLocal = true}) async {
     final pulled = await _syncOnce(pushLocal: pushLocal);
-    if (pulled == null) return 0;
+    if (pulled == null) return _afterRefusal(pushLocal);
     final engine = await _ensureEngine();
     try {
       // Another device moved the sync (to a Tuliprox, or back): follow it.
@@ -484,6 +550,36 @@ class CloudSyncService extends ChangeNotifier {
       debugPrint('Sync: couldn\'t follow the sync ($e)');
     }
     return pulled;
+  }
+
+  /// After a sync that didn't go through: follows a copy that says the sync
+  /// moved, or takes the sync off a Dispatcharr it outgrew (live syncs
+  /// only: the launch's pull leaves it to the next one).
+  Future<int> _afterRefusal(bool pushLocal) async {
+    final follow = _follow;
+    _follow = null;
+    try {
+      if (follow != null) {
+        await (await _ensureEngine()).switchTo(follow.server, follow: true);
+        _server = follow.server;
+        _refusal = null;
+        notifyListeners();
+        return await _syncOnce(pushLocal: pushLocal) ?? 0;
+      }
+      final from = _server;
+      final why = _refusal;
+      if (pushLocal &&
+          from != null &&
+          from.dispatcharr &&
+          why != null &&
+          (why.problem == SyncServerProblem.tooBig ||
+              why.problem == SyncServerProblem.full)) {
+        return await _moveBackFrom(from, why);
+      }
+    } catch (e) {
+      debugPrint('Sync: couldn\'t move the sync ($e)');
+    }
+    return 0;
   }
 
   /// One sync where the sync lives now; null when not syncing or on error
@@ -508,7 +604,7 @@ class CloudSyncService extends ChangeNotifier {
                   _isFileKey(key) ||
                   StorageService.isLiveSyncKey(key)));
       _lastError = null;
-      _serverProblem = null;
+      _refusal = null;
       _lastSync = DateTime.now();
       _refused = null;
       if (result == null) return null;
@@ -551,8 +647,13 @@ class CloudSyncService extends ChangeNotifier {
       _lastError = e;
       return null;
     } on SyncServerRefused catch (e) {
-      debugPrint('Sync: the Tuliprox refused it (${e.problem.name})');
-      _serverProblem = e.problem;
+      debugPrint('Sync: ${_server ?? 'the server'} refused it ($e)');
+      _refusal = e;
+      return null;
+    } on SyncMoved catch (e) {
+      debugPrint('Sync: the copy on ${_server ?? 'the server'} says the sync '
+          'moved to ${e.server ?? 'VesperTV\'s server'}');
+      _follow = (server: e.server);
       return null;
     } on SyncConflict {
       // Three uploads lost the race in a row: next sync tries again.

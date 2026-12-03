@@ -34,6 +34,9 @@ class _Sync extends CloudSyncService {
   @override
   SyncServerProblem? get serverProblem => problem;
   @override
+  SyncServerRefused? get serverRefusal =>
+      problem == null ? null : SyncServerRefused(problem!);
+  @override
   Future<List<SyncServer>> tuliproxHomes() async => homes;
   @override
   Future<void> setUp() async {

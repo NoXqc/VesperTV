@@ -244,12 +244,27 @@ class SyncConflict implements Exception {
 /// viewer's own Tuliprox, whose Player API keeps VesperTV's sync since
 /// 3.3.215 (uzumaki's PR #1018; owner 2026-12-01: "they could sync as many
 /// devices as they wish"): the same routes under [root], no device limit.
-/// The sync still holds everything (every playlist, Tuliprox or not): the
-/// server only stores one blob sealed on the device (AES-256-GCM, keys from
-/// the sync secret) that it can't read.
+/// Or the viewer's Dispatcharr ([dispatcharr]): its App Data store (0.33+,
+/// one JSON object per app per user) holds the sealed blob; see
+/// [SyncClient]'s App Data part. The sync still holds everything (every
+/// playlist, Tuliprox or not): the server only stores one blob sealed on the
+/// device (AES-256-GCM, keys from the sync secret) that it can't read.
 class SyncServer {
   const SyncServer(this.root,
-      {this.tuliprox = false, this.base = '', this.user = '', this.pass = ''});
+      {this.tuliprox = false,
+      this.dispatcharr = false,
+      this.base = '',
+      this.user = '',
+      this.pass = ''});
+
+  /// The Dispatcharr at [server] (Settings > Dispatcharr's address), signed
+  /// in with that account's API key.
+  factory SyncServer.dispatcharrAt(String server,
+      {required String apiKey, String user = ''}) {
+    final base = server.replaceFirst(RegExp(r'/+$'), '');
+    return SyncServer('$base/api/accounts/users/me/app-data',
+        dispatcharr: true, base: base, user: user, pass: apiKey);
+  }
 
   /// Absolute address the sync's routes sit under, no trailing slash:
   /// `<root>/<id>`, `<root>/<id>/device`, `<root>/<id>/devices[/<slot>]`.
@@ -258,6 +273,11 @@ class SyncServer {
   /// A Tuliprox: its requests carry a playlist user's Player API sign-in
   /// ([authFor]) as [user] on [base].
   final bool tuliprox;
+
+  /// A Dispatcharr: [base] is its address, [pass] the account's API key
+  /// (`X-API-Key`), [user] its user name (for Settings only). The key
+  /// travels sealed like a Tuliprox's password.
+  final bool dispatcharr;
 
   /// The Tuliprox's Player API address (`https://host[:port]/<web ui
   /// path>`) and the playlist user it signs in as. The password travels
@@ -279,22 +299,39 @@ class SyncServer {
   static Future<Map<String, String>> Function(SyncServer server, {bool fresh})?
       authFor;
 
-  Map<String, Object?> toJson() => {
-        'root': root,
-        if (tuliprox) ...{
-          'tuliprox': true,
+  /// A Dispatcharr's `root` is saved as `dispatcharr:<base>` (not a web
+  /// address): a build from before Dispatcharr sync then drops the note
+  /// that sends the devices there ([fromJson] gives null) and stays on the
+  /// old copy, instead of following to an address it can't talk to.
+  Map<String, Object?> toJson() => dispatcharr
+      ? {
+          'root': 'dispatcharr:$base',
+          'dispatcharr': true,
           'base': base,
           'user': user,
           'pass': pass,
-        },
-      };
+        }
+      : {
+          'root': root,
+          if (tuliprox) ...{
+            'tuliprox': true,
+            'base': base,
+            'user': user,
+            'pass': pass,
+          },
+        };
 
   static SyncServer? fromJson(Object? json) {
     if (json is! Map) return null;
+    String text(String k) => json[k] is String ? json[k] as String : '';
+    if (json['dispatcharr'] == true && json['tuliprox'] != true) {
+      if (!_isWebRoot(text('base')) || text('pass').isEmpty) return null;
+      return SyncServer.dispatcharrAt(text('base'),
+          apiKey: text('pass'), user: text('user'));
+    }
     final root = json['root'];
     if (root is! String || !_isWebRoot(root)) return null;
     final tuliprox = json['tuliprox'] == true;
-    String text(String k) => json[k] is String ? json[k] as String : '';
     if (tuliprox && (!_isWebRoot(text('base')) || text('user').isEmpty)) {
       return null;
     }
@@ -317,16 +354,22 @@ class SyncServer {
       other is SyncServer &&
       other.root == root &&
       other.tuliprox == tuliprox &&
+      other.dispatcharr == dispatcharr &&
       other.base == base &&
       other.user == user &&
       other.pass == pass;
 
   @override
-  int get hashCode => Object.hash(root, tuliprox, base, user, pass);
+  int get hashCode =>
+      Object.hash(root, tuliprox, dispatcharr, base, user, pass);
 
   /// For logs: never the login.
   @override
-  String toString() => tuliprox ? 'Tuliprox on $host' : 'sync server $host';
+  String toString() => tuliprox
+      ? 'Tuliprox on $host'
+      : dispatcharr
+          ? 'Dispatcharr on $host'
+          : 'sync server $host';
 }
 
 /// Why the sync's own Tuliprox refused it ([SyncServerRefused]).
@@ -337,18 +380,43 @@ enum SyncServerProblem {
   /// The playlist user's sign-in was refused (401 after signing in again).
   signIn,
 
-  /// The server is out of room for sync data (507).
+  /// The server is out of room for sync data (507; Dispatcharr: the
+  /// user's App Data total, or its number of apps).
   full,
+
+  /// Dispatcharr: the sync is bigger than one app may keep there
+  /// ([SyncServerRefused.size] / [SyncServerRefused.limit]).
+  tooBig,
+
+  /// Dispatcharr: its Network Access settings keep this device's network
+  /// out (403; a phone away from home when only the home network may use
+  /// the UI / API).
+  network,
 }
 
-/// The sync's Tuliprox refused it; the data on this device is untouched.
-/// Settings offers to move the sync back to VesperTV's server.
+/// The sync's Tuliprox or Dispatcharr refused it; the data on this device is
+/// untouched. Settings offers to move the sync back to VesperTV's server.
 class SyncServerRefused implements Exception {
-  const SyncServerRefused(this.problem);
+  const SyncServerRefused(this.problem, {this.size, this.limit});
   final SyncServerProblem problem;
 
+  /// [SyncServerProblem.tooBig] / [SyncServerProblem.full]: bytes the sync
+  /// needs and bytes the server allows (null = unknown).
+  final int? size, limit;
+
   @override
-  String toString() => 'SyncServerRefused(${problem.name})';
+  String toString() => 'SyncServerRefused(${problem.name}'
+      '${size != null ? ', $size of ${limit ?? '?'} bytes' : ''})';
+}
+
+/// The sync's Dispatcharr copy says it moved (it outgrew the App Data
+/// limit, [SyncClient.markMoved]): follow it to [server] (null = our relay).
+class SyncMoved implements Exception {
+  const SyncMoved(this.server, this.version);
+  final SyncServer? server;
+
+  /// The marker's version (a device moving the sync there again replaces it).
+  final int version;
 }
 
 /// Talks to `/api/sync/<id>` (or a Tuliprox's sync routes) for one secret.
@@ -359,9 +427,12 @@ class SyncClient {
       http.Client? client,
       String? root,
       this.auth = const {},
-      this.reauth})
+      this.reauth,
+      this.appData = false,
+      Duration? settle})
       : _http = client ?? http.Client(),
-        root = root ?? SyncServer.relayRoot;
+        root = root ?? SyncServer.relayRoot,
+        _settle = settle ?? appDataSettle;
 
   final VaultKeys keys;
 
@@ -384,6 +455,16 @@ class SyncClient {
   /// and no [SyncServerRefused]).
   final Future<Map<String, String>> Function()? reauth;
 
+  /// A Dispatcharr's App Data ([SyncServer.dispatcharr]): see "App Data"
+  /// below.
+  final bool appData;
+
+  /// How long an App Data write waits before reading itself back.
+  final Duration _settle;
+
+  /// Tests shorten it.
+  static Duration appDataSettle = const Duration(milliseconds: 1500);
+
   /// [label]: the plain [SyncDeviceLabel.encode] text; sealed here.
   /// [server]: where the sync lives (null = our relay).
   static Future<SyncClient> forSecret(List<int> secret,
@@ -400,15 +481,19 @@ class SyncClient {
           .replaceAll('=', '');
     }
     final authFor = SyncServer.authFor;
-    final auth = server == null || authFor == null
-        ? const <String, String>{}
-        : await authFor(server);
+    final appData = server != null && server.dispatcharr;
+    final auth = appData
+        ? {'X-API-Key': server.pass}
+        : server == null || authFor == null
+            ? const <String, String>{}
+            : await authFor(server);
     return SyncClient(keys,
         deviceId: deviceId,
         label: sealed,
         client: client,
         root: server?.root,
         auth: auth,
+        appData: appData,
         reauth: server != null && server.tuliprox
             ? () async => authFor == null
                 ? const <String, String>{}
@@ -430,6 +515,7 @@ class SyncClient {
   /// The places in use and the names the devices sealed; `max` 0 = no
   /// limit (a Tuliprox). Throws [TransferException] or [SyncRevoked].
   Future<SyncDeviceSlots> devices() async {
+    if (appData) return _appDevices();
     final res = await _call(() => _http
         .get(_devicesUri, headers: {..._headers, 'X-Vault-Token': keys.token}));
     // 404: a relay without the list yet (the sync itself exists while a
@@ -473,6 +559,7 @@ class SyncClient {
   /// Frees another device's place ([SyncDeviceSlot.id]); that device stops
   /// at its next sync. Missing counts as freed.
   Future<void> removeDevice(String slot) async {
+    if (appData) return _appRemoveDevice(slot);
     final res = await _call(() => _http.delete(Uri.parse('$_devicesUri/$slot'),
         headers: {...kRelayAppHeaders, ...auth, 'X-Vault-Token': keys.token}));
     if (res.statusCode == 410) throw const SyncRevoked();
@@ -485,6 +572,7 @@ class SyncClient {
   /// deleted after 3 months unused). [knownVersion]: answer "unchanged"
   /// (null snapshot) when it still matches.
   Future<SyncRemote> fetch({int? knownVersion}) async {
+    if (appData) return _appFetch(knownVersion);
     final res = await _call(() => _http.get(_uri, headers: {
           ..._headers,
           if (knownVersion != null && knownVersion > 0)
@@ -498,10 +586,16 @@ class SyncClient {
     if (res.statusCode != 200 || version == null) {
       throw const TransferException(TransferError.unreachable);
     }
-    final snapshot = await _openSyncBlob(keys, res.bodyBytes);
+    return SyncRemote(version, await _open(res.bodyBytes, version));
+  }
+
+  /// A sealed snapshot as [fetch] returns it; throws for the markers.
+  Future<SyncSnapshot> _open(Uint8List blob, int version) async {
+    final snapshot = await _openSyncBlob(keys, blob);
     if (snapshot == null) throw const TransferException(TransferError.invalid);
     if (snapshot is _Revoked) throw const SyncRevoked();
-    return SyncRemote(version, snapshot);
+    if (snapshot is _Moved) throw SyncMoved(snapshot.server, version);
+    return snapshot;
   }
 
   /// Size of the last [put]'s upload (Send log diagnostics).
@@ -513,6 +607,7 @@ class SyncClient {
     final blob = await _sealSyncBlob(keys,
         {'kind': 'sync', 'schema': _snapshotSchema, ...snapshot.toJson()});
     lastPutBytes = blob.length;
+    if (appData) return _appPut(blob, expected);
     final res = await _call(() => _http.put(_uri,
         headers: {
           ..._headers,
@@ -542,6 +637,10 @@ class SyncClient {
   Future<void> revoke() async {
     final blob = await _sealSyncBlob(
         keys, {'kind': 'sync', 'schema': _snapshotSchema, 'revoked': true});
+    if (appData) {
+      await _appWrite((_) => {'b': _b64(blob)}, bump: true, confirm: false);
+      return;
+    }
     for (var attempt = 0; attempt < 3; attempt++) {
       final current = await _currentVersion();
       final res = await _call(() => _http.put(_uri,
@@ -570,6 +669,15 @@ class SyncClient {
   /// Removes the server's copy (Stop syncing on the last device). Missing
   /// counts as removed.
   Future<void> delete() async {
+    if (appData) {
+      final res =
+          await _call(() => _http.delete(_appUri, headers: _appHeaders));
+      _appRefusal(res);
+      if (res.statusCode != 204 && res.statusCode != 404) {
+        throw const TransferException(TransferError.unreachable);
+      }
+      return;
+    }
     final res = await _call(() => _http.delete(_uri,
         headers: {...kRelayAppHeaders, ...auth, 'X-Vault-Token': keys.token}));
     if (res.statusCode != 204 && res.statusCode != 404) {
@@ -580,12 +688,332 @@ class SyncClient {
   /// Frees this device's slot (Stop syncing). Missing counts as freed.
   Future<void> leave() async {
     if (deviceId == null) return;
+    if (appData) return _appLeave();
     final res = await _call(() => _http.delete(
         Uri.parse('$root/${keys.id}/device'),
         headers: {..._headers, 'X-Vault-Token': keys.token}));
     if (res.statusCode != 204 && res.statusCode != 404) {
       throw const TransferException(TransferError.unreachable);
     }
+  }
+
+  // ------------------------------------------------------------ App Data
+  //
+  // A sync kept on a Dispatcharr (owner, 2026-12-02; its devs SergeantPanda
+  // and seth agreed apps may keep their sync there and the limit may grow /
+  // become adjustable). Dispatcharr 0.33+ keeps one JSON object per app and
+  // user: `GET/PUT/DELETE /api/accounts/users/me/app-data/<key>/`, signed in
+  // with the account's API key, 128 KiB per app and 1 MiB per user by
+  // default (`GET .../app-data/` gives the limits). Our value, under
+  // `vespertv.sync.<id>`:
+  //   v  version (unique: [_appNextVersion])
+  //   w  the writer's nonce
+  //   b  the sealed snapshot (base64url), or a sealed "revoked" / "moved"
+  //      marker
+  //   d  devices: {slot: {s: last upload (seconds), l: sealed label}}
+  //   g  slots removed in Devices on this sync
+  // App Data has no version check (a PUT replaces whatever is there), so a
+  // write reads the version just before it, writes a fresh nonce and reads
+  // it back after [_settle]: another nonce = another device wrote at the
+  // same moment = [SyncConflict] (the engine merges theirs and writes
+  // again). That narrows the race, it can't close it: two writes whose
+  // read-before and read-back both pass can still lose one.
+
+  Uri get _appUri => Uri.parse('$root/vespertv.sync.${keys.id}/');
+
+  Map<String, String> get _appHeaders => {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'User-Agent': 'VesperTV',
+        ...auth,
+      };
+
+  /// 401: the API key was refused; 403: Dispatcharr's Network Access keeps
+  /// this device's network out (as its sign-in answers, see
+  /// `DispatcharrNetworkException`); a 404 without App Data's own code: a
+  /// Dispatcharr older than 0.33 (or not a Dispatcharr).
+  void _appRefusal(http.Response res) {
+    if (res.statusCode == 401) {
+      throw const SyncServerRefused(SyncServerProblem.signIn);
+    }
+    if (res.statusCode == 403) {
+      throw const SyncServerRefused(SyncServerProblem.network);
+    }
+    if (res.statusCode == 404 && _appCode(res) == null) {
+      throw const SyncServerRefused(SyncServerProblem.off);
+    }
+  }
+
+  static String? _appCode(http.Response res) {
+    try {
+      final m = jsonDecode(utf8.decode(res.bodyBytes));
+      return m is Map && m['code'] is String ? m['code'] as String : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The stored value; null = none yet.
+  Future<Map<String, Object?>?> _appRead() async {
+    final res = await _call(() => _http.get(_appUri, headers: _appHeaders));
+    if (res.statusCode == 404 && _appCode(res) == 'key_not_found') return null;
+    _appRefusal(res);
+    if (res.statusCode != 200) {
+      throw const TransferException(TransferError.unreachable);
+    }
+    try {
+      final m = jsonDecode(utf8.decode(res.bodyBytes));
+      if (m is Map) return m.cast<String, Object?>();
+    } catch (_) {}
+    throw const TransferException(TransferError.invalid);
+  }
+
+  static int _appVersion(Map<String, Object?>? value) =>
+      (value?['v'] as num?)?.toInt() ?? 0;
+
+  String? get _slot => deviceId == null ? null : syncDeviceSlot(deviceId!);
+
+  /// A version no other write picks: newer than [now], from the clock with a
+  /// random tail (two devices writing at once never share one, so neither
+  /// reads the other's copy as its own).
+  static int _appNextVersion(int now) => max(
+      now + 1,
+      DateTime.now().millisecondsSinceEpoch * 1000 +
+          Random.secure().nextInt(1000));
+
+  static String _b64(List<int> bytes) =>
+      base64Url.encode(bytes).replaceAll('=', '');
+
+  void _appCheckGone(Map<String, Object?> value) {
+    final gone = value['g'];
+    if (gone is List && _slot != null && gone.contains(_slot)) {
+      throw const SyncRemoved();
+    }
+  }
+
+  Future<SyncRemote> _appFetch(int? knownVersion) async {
+    final value = await _appRead();
+    if (value == null) return const SyncRemote(0, SyncSnapshot.empty);
+    _appCheckGone(value);
+    final version = _appVersion(value);
+    if (knownVersion != null && knownVersion > 0 && version == knownVersion) {
+      return SyncRemote(version, null);
+    }
+    final b = value['b'];
+    if (b is! String) throw const TransferException(TransferError.invalid);
+    final Uint8List blob;
+    try {
+      blob = base64Url.decode(base64Url.normalize(b));
+    } catch (_) {
+      throw const TransferException(TransferError.invalid);
+    }
+    return SyncRemote(version, await _open(blob, version));
+  }
+
+  Future<int> _appPut(Uint8List blob, int expected) => _appWrite((current) {
+        final devices = <String, Object?>{
+          if (current?['d'] case final Map d) ...d.cast<String, Object?>(),
+        };
+        final slot = _slot;
+        if (slot != null) {
+          devices[slot] = {
+            's': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+            if (label != null) 'l': label,
+          };
+        }
+        return {
+          'b': _b64(blob),
+          if (devices.isNotEmpty) 'd': devices,
+          if (current?['g'] case final List g) 'g': g,
+        };
+      }, expected: expected, bump: true, confirm: true);
+
+  /// One write of the value [build] makes from the stored one. [expected]:
+  /// the version the caller merged against ([SyncConflict] when another one
+  /// is there). [bump]: a new version (a new snapshot); else the version
+  /// stays (devices list only: other devices skip the download). [confirm]:
+  /// read it back after [_settle] ([SyncConflict] when another write
+  /// replaced it).
+  Future<int> _appWrite(
+      Map<String, Object?> Function(Map<String, Object?>? current) build,
+      {int? expected,
+      required bool bump,
+      required bool confirm}) async {
+    final current = await _appRead();
+    final now = _appVersion(current);
+    if (expected != null && now != expected) throw SyncConflict(now);
+    if (expected != null && current != null) _appCheckGone(current);
+    final version = bump ? _appNextVersion(now) : now;
+    final nonce = _b64(List.generate(9, (_) => Random.secure().nextInt(256)));
+    final body = jsonEncode({...build(current), 'v': version, 'w': nonce});
+    final bytes = utf8.encode(body).length;
+    await _appCheckRoom(bytes);
+    final res =
+        await _call(() => _http.put(_appUri, headers: _appHeaders, body: body));
+    if (res.statusCode == 413 || res.statusCode == 409) {
+      final code = _appCode(res);
+      final limits = await _appLimits();
+      throw SyncServerRefused(
+          code == 'value_too_large' || code == 'body_too_large'
+              ? SyncServerProblem.tooBig
+              : SyncServerProblem.full,
+          size: bytes,
+          limit: limits?.perApp);
+    }
+    _appRefusal(res);
+    if (res.statusCode != 200 && res.statusCode != 201) {
+      throw const TransferException(TransferError.unreachable);
+    }
+    if (confirm) {
+      await Future<void>.delayed(_settle);
+      final back = await _appRead();
+      if (back == null || back['w'] != nonce) {
+        debugPrint('Sync: another device wrote to Dispatcharr at the same '
+            'moment: merging again');
+        throw SyncConflict(_appVersion(back));
+      }
+    }
+    return version;
+  }
+
+  ({int perApp, int? room})? _limits;
+
+  /// The server's limits (`GET .../app-data/`): bytes one app may keep, and
+  /// what's left for ours of the user's total. Null = not known.
+  Future<({int perApp, int? room})?> _appLimits() async {
+    if (_limits != null) return _limits;
+    try {
+      final res = await _call(
+          () => _http.get(Uri.parse('$root/'), headers: _appHeaders));
+      if (res.statusCode != 200) return null;
+      final m = jsonDecode(utf8.decode(res.bodyBytes));
+      if (m is! Map || m['limits'] is! Map) return null;
+      final limits = m['limits'] as Map;
+      final perApp = (limits['max_value_bytes'] as num?)?.toInt();
+      if (perApp == null) return null;
+      final maxTotal = (limits['max_total_bytes'] as num?)?.toInt();
+      final total = (m['total_bytes'] as num?)?.toInt();
+      var ours = 0;
+      for (final a in m['apps'] as List? ?? const []) {
+        if (a is Map && a['key'] == 'vespertv.sync.${keys.id}') {
+          ours = (a['bytes'] as num?)?.toInt() ?? 0;
+        }
+      }
+      return _limits = (
+        perApp: perApp,
+        room:
+            maxTotal == null || total == null ? null : maxTotal - total + ours,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// [SyncServerRefused] before sending a value the server would refuse:
+  /// [SyncServerProblem.tooBig] past one app's limit,
+  /// [SyncServerProblem.full] past what's left of the user's total.
+  Future<void> _appCheckRoom(int bytes) async {
+    final limits = await _appLimits();
+    if (limits == null) return;
+    if (bytes > limits.perApp) {
+      throw SyncServerRefused(SyncServerProblem.tooBig,
+          size: bytes, limit: limits.perApp);
+    }
+    final room = limits.room;
+    if (room != null && bytes > room) {
+      throw SyncServerRefused(SyncServerProblem.full, size: bytes, limit: room);
+    }
+  }
+
+  /// Whether [snapshot] (this device's last merged copy) fits on this
+  /// Dispatcharr: [SyncServerRefused] when it doesn't. Before a move, so a
+  /// sync too big for it never goes.
+  Future<void> checkRoomFor(SyncSnapshot snapshot) async {
+    if (!appData) return;
+    final blob = await _sealSyncBlob(keys,
+        {'kind': 'sync', 'schema': _snapshotSchema, ...snapshot.toJson()});
+    // The value around it: version, nonce, this device's row.
+    final bytes = jsonEncode({
+      'b': _b64(blob),
+      'v': _appNextVersion(0),
+      'w': 'x' * 12,
+      'd': {
+        'x' * 32: {'s': 0, 'l': label ?? ''}
+      },
+    }).length;
+    // A little room to grow: every other device adds its row.
+    await _appCheckRoom(bytes + 1024);
+  }
+
+  /// Replaces the copy with a sealed note that the sync now lives on
+  /// [server] (null = our relay): it outgrew this Dispatcharr. The other
+  /// devices follow at their next sync ([SyncMoved]).
+  Future<void> markMoved(SyncServer? server) async {
+    if (!appData) return;
+    final blob = await _sealSyncBlob(keys, {
+      'kind': 'sync',
+      'schema': _snapshotSchema,
+      'moved': {'server': server?.toJson()},
+    });
+    await _appWrite((_) => {'b': _b64(blob)}, bump: true, confirm: false);
+  }
+
+  Future<SyncDeviceSlots> _appDevices() async {
+    final value = await _appRead();
+    final slots = <SyncDeviceSlot>[];
+    if (value?['d'] case final Map d) {
+      for (final e in d.entries) {
+        final row = e.value;
+        if (e.key is! String || row is! Map || row['s'] is! num) continue;
+        slots.add(SyncDeviceSlot(
+            id: e.key as String,
+            seen: DateTime.fromMillisecondsSinceEpoch(
+                (row['s'] as num).toInt() * 1000),
+            you: e.key == _slot,
+            label: row['l'] is String
+                ? await _openLabel(row['l'] as String)
+                : null));
+      }
+    }
+    slots.sort((a, b) => b.seen.compareTo(a.seen));
+    return SyncDeviceSlots(0, slots);
+  }
+
+  /// Takes [slot] off the list and notes it removed: that device stops at
+  /// its next sync ([SyncRemoved]).
+  Future<void> _appRemoveDevice(String slot) async {
+    if (await _appRead() == null) return;
+    await _appWrite((current) {
+      final devices = <String, Object?>{
+        if (current?['d'] case final Map d) ...d.cast<String, Object?>(),
+      }..remove(slot);
+      final gone = [
+        if (current?['g'] case final List g) ...g.whereType<String>(),
+      ];
+      if (!gone.contains(slot)) gone.add(slot);
+      return {
+        ...?current,
+        'd': devices,
+        // The newest 50 are plenty: a removed device checks at its next sync.
+        'g': gone.length > 50 ? gone.sublist(gone.length - 50) : gone,
+      };
+    }, bump: false, confirm: false);
+  }
+
+  /// Stop syncing: this device's row goes. Missing counts as gone.
+  Future<void> _appLeave() async {
+    final current = await _appRead();
+    final d = current?['d'];
+    if (d is! Map || !d.containsKey(_slot)) return;
+    await _appWrite(
+        (now) => {
+              ...?now,
+              'd': <String, Object?>{
+                if (now?['d'] case final Map d) ...d.cast<String, Object?>(),
+              }..remove(_slot),
+            },
+        bump: false,
+        confirm: false);
   }
 
   void close() => _http.close();
@@ -661,6 +1089,13 @@ class _Revoked extends SyncSnapshot {
   const _Revoked() : super(const {}, const {});
 }
 
+/// [SyncClient.fetch]'s marker for a sync that moved away from a
+/// Dispatcharr ([SyncClient.markMoved]), never returned.
+class _Moved extends SyncSnapshot {
+  const _Moved(this.server) : super(const {}, const {});
+  final SyncServer? server;
+}
+
 // Top level on purpose: a closure written inside a SyncClient method shares
 // that method's context, which holds `this` once any closure there uses it,
 // and Isolate.run then tries to copy the live HTTP client (unsendable). Only
@@ -678,6 +1113,9 @@ Future<SyncSnapshot?> _openSyncBlob(VaultKeys keys, Uint8List blob) =>
         final env = jsonDecode(utf8.decode(gzip.decode(clear)));
         if (env is! Map || env['kind'] != 'sync') return null;
         if (env['revoked'] == true) return const _Revoked();
+        if (env['moved'] case final Map moved) {
+          return _Moved(SyncServer.fromJson(moved['server']));
+        }
         return SyncSnapshot.fromJson(env);
       } catch (_) {
         return null;
@@ -1091,6 +1529,12 @@ class SyncEngine {
           version = there.version;
           base = there.snapshot;
         }
+      } on SyncMoved catch (e) {
+        // A copy that moved away before (it outgrew a Dispatcharr's limit):
+        // this device's data replaces the marker (an empty base = all of
+        // this device's data is new there).
+        version = e.version;
+        base = SyncSnapshot.empty;
       } finally {
         if (httpClient == null) client.close();
       }
