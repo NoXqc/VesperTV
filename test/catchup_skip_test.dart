@@ -139,6 +139,42 @@ void main() {
     expect(players.last.seekedTo, const Duration(milliseconds: 11904));
   });
 
+  // LOG-QXWZUW (Shield, 1140): the new request starts on the minute and the
+  // seek the rest of the way went to media3's search of the long file again:
+  // 17-26 s of still picture. It now waits until that far is downloaded.
+  cuTest('.ts: the new request seeks to its start point once it is downloaded',
+      (tester) async {
+    await startTs(tester);
+    bufferedMs = 2000;
+    await playback.seekPlayer(
+        players.last, const Duration(milliseconds: 251904));
+    await settle(tester);
+    expect(players, hasLength(2), reason: 'a new request');
+    final second = players.last;
+    expect(second.seekedTo, isNull, reason: '11.9 s is not downloaded yet');
+    expect(second.value.isPlaying, isFalse);
+    bufferedMs = 13500;
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(second.seekedTo, const Duration(milliseconds: 11904));
+    expect(second.value.isPlaying, isTrue);
+  });
+
+  cuTest('.ts: a download that stops short of the start point seeks anyway',
+      (tester) async {
+    await startTs(tester);
+    bufferedMs = 2000;
+    await playback.seekPlayer(
+        players.last, const Duration(milliseconds: 251904));
+    await settle(tester);
+    final second = players.last;
+    expect(second.seekedTo, isNull);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(second.seekedTo, const Duration(milliseconds: 11904));
+  });
+
   cuTest('.ts: a skip inside what is loaded seeks as before', (tester) async {
     await startTs(tester);
     bufferedMs = 115936;
