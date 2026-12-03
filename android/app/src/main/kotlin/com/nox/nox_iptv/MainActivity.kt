@@ -304,6 +304,10 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/remote_keys")
             .setMethodCallHandler { call, result -> RemoteKeysLink.handle(this, call, result) }
 
+        // Sports Trak through the "VesperTV Sports helper" add-on (SportsHelperLink.kt).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/sports_helper")
+            .setMethodCallHandler { call, result -> SportsHelperLink.handle(this, call, result) }
+
         // Settings > Startup > Open by itself (AutoStart.kt).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/auto_start")
             .setMethodCallHandler { call, result -> AutoStart.handle(this, call, result) }

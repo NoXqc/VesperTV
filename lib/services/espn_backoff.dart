@@ -7,11 +7,20 @@ import 'package:http/http.dart' as http;
 /// down (HTTP 429, or 403 as a block) and the wait hasn't ended. Callers'
 /// ordinary failure handling applies: they keep their cached data.
 class EspnBackoffException implements Exception {
-  EspnBackoffException(this.until);
+  EspnBackoffException(this.until, {this.status});
   final DateTime until;
 
+  /// The reply that started the pause: 403 = ESPN refused this connection
+  /// (it blocks most VPN servers: Reddit + Discord, NordVPN / vpnify,
+  /// 2026-12-03), 429 = too many requests.
+  final int? status;
+
+  bool get refused => status == 403;
+
   @override
-  String toString() => 'ESPN asked us to slow down, paused until $until';
+  String toString() => refused
+      ? 'ESPN refused this connection (HTTP 403), paused until $until'
+      : 'ESPN asked us to slow down, paused until $until';
 }
 
 /// Politeness toward ESPN's unofficial public endpoints (owner, 2026-11-11):
@@ -40,6 +49,17 @@ class EspnBackoff {
   final DateTime Function() _now;
   DateTime? _until;
   int _strikes = 0;
+  int? _status;
+  bool _probe = false;
+
+  /// A pause that came from a 403 (ESPN refusing this connection, as with a
+  /// VPN) lets one request through: Sports Trak calls this when it opens,
+  /// so turning the VPN off (or another server) shows scores at once instead
+  /// of after up to [maxWait]. One request per opening, never a stream of
+  /// them; a 429 pause is never shortened.
+  void probeIfRefused() {
+    if (blocked && _status == 403) _probe = true;
+  }
 
   /// True while ESPN requests are paused.
   bool get blocked {
@@ -59,19 +79,28 @@ class EspnBackoff {
       {Duration timeout = const Duration(seconds: 15)}) async {
     final until = _until;
     if (until != null && _now().isBefore(until)) {
-      throw EspnBackoffException(until);
+      if (!_probe) throw EspnBackoffException(until, status: _status);
+      _probe = false;
+      debugPrint('SportsService: ESPN refused this connection earlier; '
+          'trying once again');
     }
     final response = await client.get(url).timeout(timeout);
     if (isSlowDown(response.statusCode)) {
-      throw EspnBackoffException(_note(response));
+      throw EspnBackoffException(_note(response), status: _status);
     }
-    if (response.statusCode == 200) _strikes = 0;
+    if (response.statusCode == 200) {
+      _strikes = 0;
+      // A probe that got through ends the pause.
+      _until = null;
+      _status = null;
+    }
     return response;
   }
 
   DateTime _note(http.Response response) {
     final already = blocked;
     if (!already) _strikes++;
+    _status = response.statusCode;
     final header = int.tryParse(response.headers['retry-after'] ?? '');
     final Duration wait;
     if (header != null) {

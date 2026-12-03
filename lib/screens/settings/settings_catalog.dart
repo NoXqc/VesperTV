@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/playlist_profile.dart';
+import '../../services/sports_helper.dart';
 import '../../services/app_preferences.dart';
 import '../../services/archive_service.dart';
 import '../../services/audio_delay.dart';
@@ -1533,6 +1534,33 @@ class SettingsCatalog {
                 onChanged: (v) =>
                     _saveViewer(() => _storage.setSportsHideRedZone(!v))),
           ]),
+          // ESPN refuses most VPN servers (Reddit vpnify, Discord NordVPN,
+          // 2026-12-03): the Sports helper add-on fetches the scores outside
+          // the VPN for Sports Trak alone (SportsHelper).
+          if (SportsHelper.supported)
+            SettingsSection(title: tr('Scores with a VPN'), [
+              SettingsAction(
+                  id: 'sports_helper',
+                  icon: Icons.vpn_lock_outlined,
+                  title: SportsHelper.installed
+                      ? tr('Sports helper installed')
+                      : tr('Add the Sports helper'),
+                  help: tr(
+                      "ESPN, where Sports Trak gets its scores, refuses most VPN servers. The free Sports helper is a small separate app: leave it out of your VPN (split tunneling) and Sports Trak's score requests skip the VPN, while VesperTV and your channels stay in it. It only fetches scores, only for VesperTV."),
+                  value: SportsHelper.installed
+                      ? tr('Leave it out of your VPN')
+                      : null,
+                  run: (context) async {
+                    if (await SportsHelper.refresh()) {
+                      _tell(tr(
+                          'The Sports helper is installed. In your VPN app, leave VesperTV Sports helper out of the VPN (split tunneling).'));
+                      return;
+                    }
+                    final message =
+                        addonInstallMessage(await SportsHelper.install());
+                    if (message != null && context.mounted) _tell(message);
+                  }),
+            ]),
           SettingsSection(title: tr('Goals alert'), [
             if (defaultTargetPlatform == TargetPlatform.android &&
                 prefs.isTelevision)

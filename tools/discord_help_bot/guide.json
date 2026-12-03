@@ -984,6 +984,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "e4983d3c7375ece1",
+    "category": "Sports Trak",
+    "title": "No scores with a VPN",
+    "answer": "Sports Trak gets its scores from ESPN, which refuses most VPN servers (NordVPN, vpnify and others). When that happens Sports Trak says \"ESPN refused this connection\" instead of loading. Try another VPN server, or turn the VPN off, then open Sports Trak again: it tries once more each time it opens. On Android you can keep the VPN instead: Settings > Sports Trak > Scores with a VPN adds the free VesperTV Sports helper , a small separate app. In your VPN app, leave the Sports helper out of the VPN (split tunneling, also called apps to bypass or exclude apps): Sports Trak's scores then skip the VPN while VesperTV and your channels stay in it. The helper only fetches scores, only for VesperTV.",
+    "controls": "Sports Trak with a VPN on",
+    "url": "https://vespertv.app/remote.html#Sports%20Trak"
+  },
+  {
     "id": "c3c55479d877f7c1",
     "category": "Sports Trak",
     "title": "Sports Mode (beta)",
