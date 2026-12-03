@@ -33,6 +33,26 @@ class PlaylistEditorServer extends ChangeNotifier {
   final PlaybackService _playback;
   final StorageService _storage;
 
+  /// The Groups tab's Undo (owner, 2026-12-03: "add a Undo to the group
+  /// page"): before each Save groups, what it replaced, newest last, per
+  /// `playlist|kind`, up to [_maxGroupUndo]. Kept for the app's run (the
+  /// server comes and goes with the editor screen; a Discord user merged two
+  /// groups, couldn't get them back and deleted the playlist).
+  static final Map<String, List<_GroupsSnapshot>> _groupUndo = {};
+  static const _maxGroupUndo = 10;
+
+  static void _pushGroupUndo(PlaylistSession s, String kind) {
+    final list = _groupUndo.putIfAbsent('${s.profile.id}|$kind', () => []);
+    list.add(_GroupsSnapshot.of(s, kind));
+    if (list.length > _maxGroupUndo) list.removeAt(0);
+  }
+
+  static int _groupUndoCount(PlaylistSession s, String kind) =>
+      _groupUndo['${s.profile.id}|$kind']?.length ?? 0;
+
+  @visibleForTesting
+  static void clearGroupUndo() => _groupUndo.clear();
+
   HttpServer? _server;
   String? _address;
   String code = '';
@@ -265,7 +285,18 @@ class PlaylistEditorServer extends ChangeNotifier {
             if (c.nameOverride != null) c.rawId: c.nameOverride,
         };
         s.applyEdits(); // back to the saved layer
-        return {'hidden': hidden.toList(), 'names': names};
+        final groups = _groupTitlesJson(s, draft);
+        final saved = _groupTitlesJson(s, s.edits);
+        return {
+          'hidden': hidden.toList(),
+          'names': names,
+          'gt': groups,
+          // Groups whose title the draft changes.
+          'groupsRenamed': {
+            for (final t in s.sourceTvGroupTitles.toSet())
+              if ((groups[t] ?? t) != (saved[t] ?? t)) t,
+          }.length,
+        };
       case ('POST', '/api/edits'):
         final s = _session(q['pl']);
         if (s == null || body is! Map) return null;
@@ -283,7 +314,9 @@ class PlaylistEditorServer extends ChangeNotifier {
         next.probes
           ..clear()
           ..addAll(s.edits.probes);
+        final before = s.edits;
         await s.saveEdits(next);
+        await _playlists.carryRuleGroupRenames(s.profile.id, before);
         lastChange = s.profile.name;
         notifyListeners();
         return {'hidden': s.editHidden.length};
@@ -307,11 +340,15 @@ class PlaylistEditorServer extends ChangeNotifier {
           when q['kind'] == 'vod' || q['kind'] == 'series':
         final s = _session(q['pl']);
         if (s == null) return null;
-        return _categoriesJson(s, q['kind']!);
+        return {
+          ..._categoriesJson(s, q['kind']!),
+          'undo': _groupUndoCount(s, q['kind']!),
+        };
       case ('POST', '/api/groups')
           when q['kind'] == 'vod' || q['kind'] == 'series':
         final s = _session(q['pl']);
         if (s == null || body is! Map) return null;
+        _pushGroupUndo(s, q['kind']!);
         await s.setGroupLayout(q['kind']!,
             order: body['order'] is List
                 ? [
@@ -346,7 +383,15 @@ class PlaylistEditorServer extends ChangeNotifier {
           // Provider groups, each with the title it shows under.
           'groups': [
             for (final title in counts.keys)
-              {'t': title, 'd': s.edits.groupTitle(title), 'n': counts[title]},
+              {
+                't': title,
+                'd': s.edits.groupTitle(title),
+                // Its name without a rename: what the group rules make of
+                // the provider's (the page sends only names that differ).
+                if (s.edits.ruleGroupTitle(title) != title)
+                  'r': s.edits.ruleGroupTitle(title),
+                'n': counts[title],
+              },
           ],
           // Shown groups in their order, with hidden flags.
           'order': [
@@ -354,6 +399,8 @@ class PlaylistEditorServer extends ChangeNotifier {
               {'d': g.title, if (s.hiddenGroups.contains(g.title)) 'h': 1},
           ],
           'shown': shown,
+          // Saves Undo can take back (Groups tab).
+          'undo': _groupUndoCount(s, 'tv'),
           // Countries / shared prefixes of the shown groups (same detection
           // as the TV's Group management), for the page's country chips and
           // "Keep only these countries".
@@ -459,9 +506,25 @@ class PlaylistEditorServer extends ChangeNotifier {
           notifyListeners();
         }
         return {'changed': n, 'placements': _placementsJson(s)};
+      case ('POST', '/api/groups/undo'):
+        // Puts the groups back as they were before the last Save groups.
+        final s = _session(q['pl']);
+        final kind = q['kind'] ?? 'tv';
+        if (s == null || !const {'tv', 'vod', 'series'}.contains(kind)) {
+          return null;
+        }
+        final list = _groupUndo['${s.profile.id}|$kind'];
+        if (list == null || list.isEmpty) {
+          return {'ok': false, 'undo': 0};
+        }
+        await list.removeLast().restore(s);
+        lastChange = s.profile.name;
+        notifyListeners();
+        return {'ok': true, 'undo': list.length};
       case ('POST', '/api/groups'):
         final s = _session(q['pl']);
         if (s == null || body is! Map) return null;
+        _pushGroupUndo(s, 'tv');
         final names = <String, String>{};
         if (body['names'] is Map) {
           for (final e in (body['names'] as Map).entries) {
@@ -469,7 +532,7 @@ class PlaylistEditorServer extends ChangeNotifier {
             if (e.key is String &&
                 v is String &&
                 v.trim().isNotEmpty &&
-                v.trim() != e.key) {
+                v.trim() != s.edits.ruleGroupTitle(e.key as String)) {
               names[e.key as String] =
                   v.trim().length > 120 ? v.trim().substring(0, 120) : v.trim();
             }
@@ -692,10 +755,20 @@ class PlaylistEditorServer extends ChangeNotifier {
             },
       };
 
+  /// Provider live group -> the title it shows under with [e], for the
+  /// groups [e] renames (explicit names, merges and group rename rules):
+  /// the page's Channels tab shows them without knowing the rules.
+  Map<String, String> _groupTitlesJson(PlaylistSession s, PlaylistEdits e) => {
+        if (e.renamesGroups)
+          for (final t in s.sourceTvGroupTitles.toSet())
+            if (e.groupTitle(t) != t) t: e.groupTitle(t),
+      };
+
   Map<String, Object?> _channelsJson(PlaylistSession s) {
     final e = s.edits;
     return {
       'edits': e.toJson(),
+      'gt': _groupTitlesJson(s, e),
       'channels': [
         for (final c in s.allLiveChannels)
           {
@@ -820,5 +893,43 @@ class PlaylistEditorServer extends ChangeNotifier {
       probeStopReason ??= 'Done.';
       notifyListeners();
     }
+  }
+}
+
+/// One Save groups' worth of state: Live TV = the editor's group names, the
+/// order and hidden groups; Movies / TV Shows = order and hidden.
+class _GroupsSnapshot {
+  _GroupsSnapshot(this.kind, this.names, this.order, this.hidden);
+
+  factory _GroupsSnapshot.of(PlaylistSession s, String kind) {
+    final titles = kind == 'tv'
+        ? {for (final g in s.tvGroups) g.title}
+        : {
+            for (final g in kind == 'vod' ? s.vodGroups : s.seriesGroups)
+              g.title
+          };
+    return _GroupsSnapshot(
+      kind,
+      kind == 'tv' ? Map.of(s.edits.groupNames) : const {},
+      List.of(s.groupOrder[kind] ?? const <String>[]),
+      {...s.hiddenGroups.where(titles.contains)},
+    );
+  }
+
+  final String kind;
+  final Map<String, String> names;
+  final List<String> order;
+  final Set<String> hidden;
+
+  Future<void> restore(PlaylistSession s) async {
+    if (kind == 'tv') {
+      // A new object: the TV tab's signature reads the edits' identity.
+      final next = PlaylistEdits.fromJson(s.edits.toJson());
+      next.groupNames
+        ..clear()
+        ..addAll(names);
+      await s.saveEdits(next);
+    }
+    await s.setGroupLayout(kind, order: order, hidden: hidden);
   }
 }

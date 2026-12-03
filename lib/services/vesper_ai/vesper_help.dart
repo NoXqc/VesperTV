@@ -102,9 +102,12 @@ Actions
   on every content update, so new channels follow it too.
     * hide: hides every channel whose name (field "name", default) or group
       (field "group") contains find.
-    * replace: in channel NAMES only, every match of find becomes replace
-      ("" deletes it). Spaces are tidied after; a name that would become
-      empty keeps the provider's name. Hand renames win over rules.
+    * replace: in channel names (field "name", default) or live group
+      names (field "group"), every match of find becomes replace ("" deletes
+      it). Spaces are tidied after; a name that would become empty keeps the
+      provider's name. Hand renames (rename / rename_group) win over rules.
+      Groups a rule gives the same name merge into one; a retitled group
+      keeps its place, star, colour and hidden state.
   find is case-insensitive, at most 300 characters. regex: true = a
   Dart/JavaScript-style regular expression (unicode, case-insensitive);
   otherwise plain text. A hide rule that would hide every channel of a
@@ -117,6 +120,7 @@ Actions
   groups, named as the TV shows them (a merged group renames as one) or by
   a provider group's own name. Groups given the same name merge into one.
   Empty = original (a merged group splits back into its provider groups).
+  A merged group stays shown when any of its groups was shown.
   A channel already in a group (renamed into it, or moved) can't be moved
   there again with my_groups: check its group in find_channels first.
 - add_fallback channel_id fallback_id: when channel_id fails to play, the
@@ -141,6 +145,15 @@ Examples
 - "Use channel A as fallback for channel B": find_channels for both, ask
   which copy if several match (4K / FHD / HD, other playlists), then
   add_fallback channel_id <B id> fallback_id <A id>.
+- "Merge DOCUMENTARY into ENTERTAINMENT": rename_group group "DOCUMENTARY"
+  new_name "ENTERTAINMENT" (the names as the TV shows them): one group with
+  both groups' channels.
+- "Copy the Documentary channels into Entertainment" (both groups stay):
+  my_groups action add from_group "DOCUMENTARY" group "ENTERTAINMENT"
+  playlist <that playlist> copy true.
+- "Remove USA from my group names": groups list to see how they look, then
+  add_rule rule_type "replace" field "group" find "USA | " replace ""
+  preview:true first (two groups that end up with the same name merge).
 - "Hide the French groups": add_rule rule_type "hide" field "group" find
   "FR|" (or the groups tool to hide whole groups once).
 - "Undo that": undo.

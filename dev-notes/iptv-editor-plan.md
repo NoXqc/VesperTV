@@ -167,3 +167,37 @@ channel row** and let the app pick which copy plays.
 - Edit layer per viewer (like own groups) or per device?
 - Probing on Windows too (media_kit path) or Android only first?
 - Should Collapse copies be on by default for new playlists (preview shown once)?
+
+## Group rename rules + merging into a hidden group's name (2026-12-03, `claude/editor-group-rules`)
+Discord (Thefibertek, #testbuild-feedback, PC): merging DOCUMENTARY into ENTERTAINMENT made "the 40 channels in that
+group" disappear; also "a way to get rid of USA prefix from my groups without me doing each one by one". Owner: "Do it".
+- **Merge fix (editor page, `saveGroups`):** `hidden` was every hidden row's NEW title, so merging into a name a hidden
+  group already had (a non-US "ENTERTAINMENT" hidden by Keep only these countries) hid the whole merged group: reproduced
+  with the real editor server (all channels gone). Now a title is sent hidden only when every row that ends up under it
+  is hidden (a shown group never vanishes into a hidden one); the TV's Rename… already worked that way
+  (`carryLiveGroupState`). test/editor_group_merge.test.mjs (fails on the old page).
+- **Rename rules on Live TV group names:** the Rules tab's In column = Name / Group for Rename rules too (was Name only).
+  `PlaylistEdits.ruleGroupTitle` (enabled replace rules with field `group`, in order, spaces tidied, empty = keep;
+  remembered per title) under `groupTitle` (= `groupNames[t] ?? ruleGroupTitle(t)`); `renamesGroups` replaces the
+  `groupNames.isEmpty` fast paths (`_providerTvGroups`, `_m3uGroupEntries`, kid allowlist names). Hand renames win; a
+  provider name kept despite a rule is stored as `groupNames[t] = t`. Live groups only (Movies / TV Shows categories
+  unchanged); hide rules still match the provider's group title.
+- **State follows the new titles:** `PlaylistSession.carryRuleRenames(before)` (via
+  `PlaylistManager.carryRuleGroupRenames`, also my-groups refs) after the editor's Save (`POST /api/edits`) and every AI
+  `_editorCommit` (add_rule / remove_rule / undo): order place (the first old title's), hidden only when all merged
+  parts were, star, colour, channel order. Only titles whose `groupNames` entry did not change (renames carry
+  themselves). Removing the rule moves them back.
+- **Page:** `GET /api/groups` adds `r` (the title after the rules) and Save groups sends only names that differ from it
+  (`POST /api/groups` compares with `ruleGroupTitle`), `GET /api/channels` / preview add `gt` (provider -> shown title)
+  for the Channels tab, preview says how many groups a draft renames (`groupsRenamed`).
+- Vesper / AI apps: `add_rule rule_type "replace" field "group"` (was refused), help example "Remove USA from my group
+  names". test/editor_group_rules_test.dart (7). Not run on a TV / in a browser.
+- **Owner, same day: "Give Mcp ai the tools to also do these and add a Undo to the group page".** (1) Groups tab **Undo**
+  (`gUndo`): unsaved steps one at a time (`noteGroupStep` snapshots `groupState()` on each render / name box left, 100
+  max), then `POST /api/groups/undo?pl=&kind=` = the state before the last Save groups (`_GroupsSnapshot`: Live TV
+  names + order + hidden; Movies / TV Shows order + hidden), 10 saves per playlist and kind, static for the app's run;
+  `GET /api/groups` says `undo` (count). (2) AI: `my_groups add from_group` (+ `from_playlist`) copies / moves a whole
+  group's channels (`_channelsOfGroup`); `rename_group` merges keep the result shown when any part (or the group it
+  joins) was (`carryLiveGroupRename(staysShown:)`), and so does the TV's Rename… (`carryLiveGroupState(staysShown:)`:
+  a hidden group renamed into a shown one hid it); help examples Merge / Copy a group. Tests: editor_group_merge
+  (+2 Undo), editor_group_rules_test (+1 Undo), group_rename_test (+5).

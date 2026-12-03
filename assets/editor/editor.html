@@ -107,13 +107,13 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
     <div class="card warn"><h3 style="margin-top:0">Stream test (careful)</h3>
       <p>Opens each chosen stream for a few seconds to read its real quality (picture, and audio: 5.1 or stereo) and find dead links. In Duplicates, copies sort by picture (1080p above 720p), then frame rate (50 fps above 25), then audio (5.1 above stereo). Providers can block an account or your internet address after many connections in a row: test small batches (at most 60), stop any video on the TV first. Progress shows at the top of every tab.</p></div>
     <div class="card"><h3 style="margin-top:0">Undo</h3>
-      <p>Untick a switch, delete a rule, select channels then <b>Show</b> / <b>Reset name</b>, clear a group's new name, then save. On the TV: hold OK on a channel, Use the provider's name.</p></div>
+      <p>Untick a switch, delete a rule, select channels then <b>Show</b> / <b>Reset name</b>, clear a group's new name, then save. In <b>Groups</b>, <b>Undo</b> takes back your changes one at a time; once they are all undone, it puts the groups back as they were before your last <b>Save groups</b> (the last 10 saves, while the app stays open). On the TV: hold OK on a channel, Use the provider's name.</p></div>
   </section>
 
   <section id="t-groups" style="display:none">
-    <div class="card dim">Type in a group's name box to <b>rename</b> it (in either list); give several groups the <b>same name to merge</b> them. Drag the &#8942;&#8942; handle (or use the arrows) to move a group; tick several and drag one of them to move them together. <b>Shift</b>-click a second box to tick a whole range. The hide box hides it: hidden groups move to <b>Hidden groups</b> at the bottom (tap it to open). To hide many at once, tick them (or filter, then <b>Tick listed</b>) and press <b>Hide ticked</b>. <b>Countries</b>: tap UK, US… to list only those groups; <b>Keep only these countries</b> hides every other group. Then <b>Save groups</b>.</div>
+    <div class="card dim">Type in a group's name box to <b>rename</b> it (in either list); give several groups the <b>same name to merge</b> them (a merged group stays shown if any part was). To remove a prefix such as <code>USA | </code> from every group at once, use a Rename rule with In: Group (Rules &amp; cleanup). Drag the &#8942;&#8942; handle (or use the arrows) to move a group; tick several and drag one of them to move them together. <b>Shift</b>-click a second box to tick a whole range. The hide box hides it: hidden groups move to <b>Hidden groups</b> at the bottom (tap it to open). To hide many at once, tick them (or filter, then <b>Tick listed</b>) and press <b>Hide ticked</b>. <b>Countries</b>: tap UK, US… to list only those groups; <b>Keep only these countries</b> hides every other group. Then <b>Save groups</b>.</div>
     <div class="row" id="gKinds" role="tablist" aria-label="Which groups"><button class="tag on" data-gk="tv">Live TV</button><button class="tag" data-gk="vod">Movies</button><button class="tag" data-gk="series">TV Shows</button><span class="dim" id="gKindMsg"></span></div>
-    <div class="row"><input id="gq" placeholder="Search groups" class="grow"><button id="mergeGroups">Merge selected…</button><button id="coOpen" title="Put a group's channels in your own order">Channel order…</button><button class="gold" id="saveGroups">Save groups</button></div>
+    <div class="row"><input id="gq" placeholder="Search groups" class="grow"><button id="mergeGroups">Merge selected…</button><button id="coOpen" title="Put a group's channels in your own order">Channel order…</button><button id="gUndo" title="Takes back the last change; after Save groups, puts the groups back as they were before it">Undo</button><button class="gold" id="saveGroups">Save groups</button></div>
     <div class="row"><select id="gView" aria-label="Which groups"><option value="">All groups</option><option value="shown">Shown only</option><option value="hidden">Hidden only</option></select>
       <button id="gTickAll" title="Tick every group listed now">Tick listed</button><button id="gUntick">Untick all</button>
       <button id="gHide" title="Hide the ticked groups (they go to Hidden groups at the bottom)">Hide ticked</button><button id="gShow">Show ticked</button></div>
@@ -178,7 +178,7 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
     </div>
     <div class="card">
       <h3 style="margin-top:0">Rules</h3>
-      <p class="dim">Run again on every content update. <b>Rename</b>: replace text in names (e.g. find <code>US| </code>, replace with nothing).
+      <p class="dim">Run again on every content update. <b>Rename</b>: replace text in channel names, or in Live TV group names with <b>In: Group</b> (e.g. find <code>USA | </code>, replace with nothing). Groups that end up with the same name are merged; a renamed group keeps its place, star and hidden state.
         <b>Hide</b>: hide channels whose name or group contains the text. Tick regex for patterns like <code>^\[.*?\]\s*</code>.</p>
       <table><thead><tr><th>Type</th><th>Find</th><th>Replace</th><th>In</th><th>Regex</th><th>On</th><th></th></tr></thead>
       <tbody id="ruleRows"></tbody></table>
@@ -343,7 +343,9 @@ function isHidden(c) { return c.th || c.gh || c.eh; }
 // The group the TV lists the channel in: where it was moved, else its group's
 // name after a rename / merge (Groups tab), else the provider's (Discord,
 // 2026-11-19: Duplicates showed the provider's group for moved channels).
-function groupNow(c) { return c.mv || (edits.groupNames && edits.groupNames[c.g]) || c.g; }
+// The group a channel shows under: moved, renamed by hand, renamed by a
+// group rule (data.gt from the app, or the last preview), else the provider's.
+function groupNow(c) { return c.mv || (edits.groupNames && edits.groupNames[c.g]) || (data.gt && data.gt[c.g]) || c.g; }
 // The group filter lists and matches the groups the TV shows (renamed,
 // merged, moved to, copied into), not the provider's names (Discord,
 // 2026-11-19: a renamed group's channels looked like they were elsewhere).
@@ -422,7 +424,7 @@ function renderRules() {
     <td>${r.type === 'hide' ? 'Hide' : 'Rename'}</td>
     <td><input data-rf="${i}" value="${esc(r.find)}"></td>
     <td>${r.type === 'hide' ? '' : `<input data-rr="${i}" value="${esc(r.replace || '')}">`}</td>
-    <td>${r.type === 'hide' ? `<select data-rfield="${i}"><option value="name">Name</option><option value="group" ${r.field === 'group' ? 'selected' : ''}>Group</option></select>` : 'Name'}</td>
+    <td><select data-rfield="${i}" title="${r.type === 'hide' ? 'Hide channels whose name or group contains the text' : 'Rename channel names, or Live TV group names'}"><option value="name">Name</option><option value="group" ${r.field === 'group' ? 'selected' : ''}>Group</option></select></td>
     <td><input type="checkbox" data-rx="${i}" ${r.regex ? 'checked' : ''}></td>
     <td><input type="checkbox" data-ron="${i}" ${r.enabled === false ? '' : 'checked'}></td>
     <td><button data-rdel="${i}">Delete</button></td></tr>`).join('') || '<tr><td colspan="7" class="dim">No rules yet.</td></tr>';
@@ -707,10 +709,12 @@ $('ruleRows').addEventListener('click', e => { const i = e.target.dataset.rdel; 
 $('preview').onclick = async () => {
   try {
     const r = await api('/api/preview?pl=' + encodeURIComponent(pl), {edits: payload()});
-    $('previewMsg').textContent = `${r.hidden.length} channels would be hidden, ${Object.keys(r.names).length} renamed.`;
+    $('previewMsg').textContent = `${r.hidden.length} channels would be hidden, ${Object.keys(r.names).length} renamed` +
+      (r.groupsRenamed ? `, ${r.groupsRenamed} group(s) renamed.` : '.');
     const hid = new Set(r.hidden);
     for (const c of data.channels) { c.eh = hid.has(c.r) ? 1 : 0; c.d = r.names[c.r]; }
-    renderChannels(); renderDupes();
+    if (r.gt) data.gt = r.gt;
+    groupOptions(); renderChannels(); renderDupes();
   } catch (e) { $('previewMsg').textContent = 'Preview failed: ' + e.message; }
 };
 $('save').onclick = save;
@@ -879,6 +883,7 @@ async function loadGroups() {
   groupRegions = groupData.regions || [];
   groupOrder = hiddenLast(groupOrder, groupHidden);
   groupSnap = groupState();
+  groupSteps = []; groupStepState = groupSnap;
   $('gKindMsg').textContent = gKind === 'tv' ? '' : groupOrder.length + (groupOrder.length === 1 ? ' category' : ' categories');
   renderRegions();
   renderGroups();
@@ -936,8 +941,41 @@ function setTickedHidden(hide) {
 }
 $('gHide').onclick = () => setTickedHidden(true);
 $('gShow').onclick = () => setTickedHidden(false);
+// Groups tab Undo (owner, 2026-12-03: "add a Undo to the group page"):
+// every change not saved yet is a step (merge, rename, hide, move, Keep only
+// these countries); with none left, Undo asks the TV to put the groups back as
+// they were before the last Save groups (it keeps the last 10 saves).
+let groupSteps = [], groupStepState = '';
+function noteGroupStep() {
+  if (!groupData) return;
+  const now = groupState();
+  if (now === groupStepState) return;
+  groupSteps.push(groupStepState); if (groupSteps.length > 100) groupSteps.shift();
+  groupStepState = now;
+}
+$('gUndo').onclick = async () => {
+  noteGroupStep();  // a name typed and not yet left counts as a step
+  if (groupSteps.length) {
+    const [order, hidden, names] = JSON.parse(groupSteps.pop());
+    groupOrder = order; groupHidden = new Set(hidden);
+    groupData.groups.forEach((g, i) => { g.d = names[i]; });
+    groupStepState = groupState(); groupSel.clear();
+    renderRegions(); renderGroups();
+    $('status').textContent = groupSteps.length ? 'Undone. Press Save groups to apply on the TV.' : (groupState() === groupSnap ? 'Back to the saved groups.' : 'Undone.');
+    return;
+  }
+  if (!groupData.undo) { $('status').textContent = 'Nothing to undo.'; return; }
+  if (!confirm('Put the groups back as they were before your last Save groups?')) return;
+  try {
+    const r = await api('/api/groups/undo?pl=' + encodeURIComponent(pl) + (gKind === 'tv' ? '' : '&kind=' + gKind), {});
+    if (!r.ok) { $('status').textContent = 'Nothing to undo.'; return; }
+    await loadGroups(); if (gKind === 'tv') await load(pl);
+    $('status').textContent = 'The groups are back as they were before that save' + (r.undo ? ` (${r.undo} more save${r.undo === 1 ? '' : 's'} can be undone).` : '.');
+  } catch (e) { if (e.message !== 'auth') alert('Could not undo: ' + e.message); }
+};
 function renderGroups() {
   if (!groupData) return;
+  noteGroupStep();
   const q = $('gq').value.trim().toLowerCase();
   const listed = new Set(listedGroups()), row = (d, i) => `<div class="row card${groupSel.has(d) ? ' gsel' : ''}" data-grow="${i}" style="margin:4px 0;padding:6px 10px">
     <span class="grip" data-grip="${i}" title="Drag to move (ticked groups move together)" aria-hidden="true">&#8942;&#8942;</span>
@@ -1026,12 +1064,13 @@ function shownOf(d) { const g = groupData.groups.find(x => x.d0 === d); return g
 $('groupOrder').addEventListener('input', e => {
   const i = e.target.dataset.orename; if (i === undefined) return;
   const d0 = groupOrder[+i], name = e.target.value.trim();
-  for (const g of groupData.groups) if (g.d0 === d0) g.d = name || g.t;
+  for (const g of groupData.groups) if (g.d0 === d0) g.d = name || g.r || g.t;
   for (const inp of $('groupRows').querySelectorAll('input[data-gname]')) {
     const g = groupData.groups.find(x => x.t === inp.dataset.gname); if (g) inp.value = g.d;
   }
 });
-$('groupRows').addEventListener('change', e => { const t = e.target.dataset.gname; if (t === undefined) return; const g = groupData.groups.find(x => x.t === t); if (g) g.d = e.target.value.trim() || t; });
+$('groupOrder').addEventListener('change', e => { if (e.target.dataset.orename !== undefined) noteGroupStep(); });
+$('groupRows').addEventListener('change', e => { const t = e.target.dataset.gname; if (t === undefined) return; const g = groupData.groups.find(x => x.t === t); if (g) g.d = e.target.value.trim() || g.r || t; noteGroupStep(); });
 // Merge: the ticked groups become one group under the name given; it
 // takes the place of the first ticked one in the order.
 $('mergeGroups').onclick = () => {
@@ -1054,10 +1093,13 @@ $('saveGroups').onclick = async () => {
     } catch (e) { alert('Could not save: ' + e.message); }
     return;
   }
-  const names = {}; for (const g of groupData.groups) if (g.d && g.d !== g.t) names[g.t] = g.d;
+  const names = {}; for (const g of groupData.groups) if (g.d && g.d !== (g.r || g.t)) names[g.t] = g.d;
   const order = []; for (const d of groupOrder) { const n = shownOf(d); if (!order.includes(n)) order.push(n); }
   for (const g of groupData.groups) if (!order.includes(g.d)) order.push(g.d);
-  const hidden = [...groupHidden].map(shownOf);
+  // A name shared by a shown group and a hidden one (a merge, or a name
+  // typed twice) stays shown: a shown group never vanishes into a hidden one.
+  const shownNames = new Set(); for (const d of groupOrder) if (!groupHidden.has(d)) shownNames.add(shownOf(d));
+  const hidden = [...new Set([...groupHidden].map(shownOf))].filter(n => !shownNames.has(n));
   try { await api('/api/groups?pl=' + encodeURIComponent(pl), {names, order, hidden}); $('status').textContent = 'Groups saved: the TV shows them now.'; await loadGroups(); await load(pl); }
   catch (e) { alert('Could not save: ' + e.message); }
 };

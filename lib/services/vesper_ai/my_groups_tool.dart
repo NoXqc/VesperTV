@@ -53,7 +53,11 @@ final _myGroupsTool = VesperTool(
       'their provider group and show only in it (still favourites if they '
       'were). With playlist: into that playlist\'s own (provider) group '
       'instead, e.g. "put these channels in Sports of playlist B". With copy '
-      'true: they stay where they are and also show in that group. remove: '
+      'true: they stay where they are and also show in that group. '
+      'from_group instead of refs: every channel of that live group as the TV '
+      'shows it, e.g. "copy the Documentary channels into Entertainment" = '
+      'add from_group "DOCUMENTARY" group "ENTERTAINMENT" playlist <its '
+      'playlist> copy true (from_playlist narrows the source). remove: '
       'channels back to their own group, copies removed (with group: only '
       'their copy in that group). delete: a group (its channels go back). '
       'order: a group\'s channels, refs first in that order, the rest after. '
@@ -103,6 +107,16 @@ final _myGroupsTool = VesperTool(
         'type': 'array',
         'items': {'type': 'string'},
         'description': 'For add / remove / order: live channel refs.',
+      },
+      'from_group': {
+        'type': 'string',
+        'description': 'For add, instead of refs: every channel of this live '
+            'group (as the TV shows it, an own group too).',
+      },
+      'from_playlist': {
+        'type': 'string',
+        'description': 'For add with from_group: only that playlist\'s group '
+            '(name or id).',
       },
       'ref': {
         'type': 'string',
@@ -165,7 +179,13 @@ final _myGroupsTool = VesperTool(
         }
         return {'created': await playlist.createUserGroup(name)};
       case 'add':
-        final (channels, unknown) = _liveChannelsOf(box, args['refs']);
+        final fromGroup = _str(args, 'from_group');
+        final (channels, unknown) = fromGroup.isEmpty
+            ? _liveChannelsOf(box, args['refs'])
+            : (
+                _channelsOfGroup(box, fromGroup, _str(args, 'from_playlist')),
+                const <String>[],
+              );
         if (name.isEmpty) throw VesperToolError('Which group? Give group.');
         if (channels.isEmpty) {
           throw VesperToolError('None of these refs is a live channel.');
@@ -314,6 +334,42 @@ final _myGroupsTool = VesperTool(
     throw VesperToolError('Unknown my_groups action $action.');
   },
 );
+
+/// Every channel the TV lists in live group [group] (own or provider, by
+/// the title it shows; [playlistName] narrows it to one playlist).
+List<Channel> _channelsOfGroup(
+    VesperToolbox box, String group, String playlistName) {
+  final playlist = box.playlist;
+  bool same(String a, String b) =>
+      a == b || TitleSearch.fold(a) == TitleSearch.fold(b);
+  if (playlistName.isEmpty) {
+    for (final g in playlist.userGroups) {
+      if (same(g, group)) {
+        return playlist.visibleChannels(groupTitle: g, category: 'tv');
+      }
+    }
+  }
+  final sessions = playlistName.isEmpty
+      ? [
+          for (final p in playlist.profiles)
+            if (playlist.isPlaylistEnabled(p.id))
+              if (playlist.editorSession(p.id) case final s?) s
+        ]
+      : _editorSessions(box, playlistName, allowAll: false);
+  final out = <Channel>[];
+  for (final s in sessions) {
+    for (final g in s.tvGroups) {
+      if (!same(g.title, group)) continue;
+      out.addAll(playlist.visibleChannels(
+          playlistId: s.profile.id, groupTitle: g.title, category: 'tv'));
+    }
+  }
+  if (out.isEmpty) {
+    throw VesperToolError('No live group "$group" with channels (the groups '
+        'tool lists them).');
+  }
+  return out;
+}
 
 /// `my_groups` rename, and Vesper's built-in "rename the group X to Y"
 /// (owner, 2026-11-23): what hold OK on a group > Rename… does on the TV.
