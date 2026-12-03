@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,23 +13,32 @@ import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:nox_iptv/widgets/search_list_tiles.dart';
+import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// [live] TSN channels; one movie and one show (M3U, no catalog database).
+/// [live] TSN channels; [vod] movies and one show (M3U, no catalog
+/// database).
 class _Playlists extends PlaylistManager {
-  _Playlists(super.storage, super.catalogDb, {this.live = 3});
+  _Playlists(super.storage, super.catalogDb, {this.live = 3, this.vod = 1});
   final int live;
+  final int vod;
   @override
   List<Channel> visibleChannels(
           {String? playlistId, String? groupTitle, required String category}) =>
       [
-        for (var i = 1; i <= (category == 'tv' ? live : 1); i++)
+        for (var i = 1;
+            i <= (category == 'tv' ? live : (category == 'vod' ? vod : 1));
+            i++)
           Channel(
               id: '$category$i',
               rawId: '$category$i',
               playlistId: 'p',
-              name: category == 'tv' ? 'TSN $i' : 'TSN Story $category',
+              name: category == 'tv'
+                  ? 'TSN $i'
+                  : (category == 'vod' && vod > 1
+                      ? 'TSN Film ${i <= 26 ? String.fromCharCode(64 + i) : 'Z${String.fromCharCode(38 + i)}'}'
+                      : 'TSN Story $category'),
               group: category,
               url: 'https://example.test/$category$i')
       ];
@@ -60,18 +70,22 @@ void main() {
 
   Future<void> pump(WidgetTester tester,
       {int live = 3,
+      int vod = 1,
       Map<String, String> views = const {},
-      bool tv = false}) async {
+      bool tv = false,
+      bool wide = false,
+      Size size = const Size(1280, 1600)}) async {
     SharedPreferences.setMockInitialValues({});
     storage = StorageService();
     await storage.init();
     prefs = AppPreferences(storage);
     await prefs.init();
     prefs.isTelevision = tv;
+    if (wide) prefs.setWideCards(true);
     await storage.setSearchViews(views);
-    playlists = _Playlists(storage, CatalogDatabase(), live: live);
+    playlists = _Playlists(storage, CatalogDatabase(), live: live, vod: vod);
     hub = ArchiveService(storage);
-    tester.view.physicalSize = const Size(1280, 1600);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MultiProvider(
@@ -154,11 +168,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SearchChannelTile), findsNothing);
     expect(storage.getSearchViews()['live'], 'row');
-    // Movies' switch (the second): to List.
+    // Movies' switch (the second): to Grid.
     await tester.tap(find.byType(SearchViewSwitch).at(1));
     await tester.pumpAndSettle();
-    expect(
-        find.widgetWithText(SearchTitleTile, 'TSN Story vod'), findsOneWidget);
+    expect(find.byKey(const ValueKey('moviesg_vod1')), findsOneWidget);
+    expect(find.byType(SearchTitleTile), findsNothing);
     expect(storage.getSearchViews(), {'live': 'row', 'movies': 'list'});
     await done(tester);
   });
@@ -217,8 +231,8 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(focused(), 'switch', reason: "Movies' own switch");
     await press(tester, LogicalKeyboardKey.select);
-    expect(
-        find.widgetWithText(SearchTitleTile, 'TSN Story vod'), findsOneWidget);
+    expect(find.byKey(const ValueKey('moviesg_vod1')), findsOneWidget,
+        reason: 'Movies as a grid');
     expect(storage.getSearchViews()['movies'], 'list');
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(focused(), 'TSN 1', reason: 'the row above');
@@ -226,6 +240,156 @@ void main() {
     expect(focused(), 'switch', reason: "Live TV's switch");
     await done(tester);
   });
+
+  // Owner on Apple TV 1144: "for VOD and tv shows (media hub included)
+  // users would prefer a grid type instead of list. And use either the
+  // normal poster or 16:9 if it's on for them."
+  String film(int i) {
+    final n = i + 1;
+    return 'TSN Film ${n <= 26 ? String.fromCharCode(64 + n) : 'Z${String.fromCharCode(38 + n)}'}';
+  }
+
+  PosterCard gridCard(WidgetTester tester, int i) =>
+      tester.widget<PosterCard>(find.byKey(ValueKey('moviesg_vod${i + 1}')));
+
+  // Cards a line on the 1280-wide test screen: a card is its width + 12,
+  // the lines have 10 on each side.
+  int columns(WidgetTester tester) =>
+      ((1280 - 20) / (gridCard(tester, 0).cardWidth + 12)).floor();
+
+  testWidgets('Movies as a grid: the switch says Grid, lines of posters',
+      (tester) async {
+    await pump(tester, vod: 30, views: {'movies': 'list'});
+    expect(find.text('Grid'), findsWidgets);
+    expect(find.byType(SearchTitleTile), findsNothing);
+    final card = gridCard(tester, 0);
+    expect(card.wideStyle, isFalse);
+    expect(card.cardWidth / card.cardPosterHeight,
+        closeTo(PosterCard.width / PosterCard.posterHeight, 0.01),
+        reason: 'a poster');
+    final cols = columns(tester);
+    final first = tester.getTopLeft(find.byKey(const ValueKey('moviesg_vod1')));
+    final below =
+        tester.getTopLeft(find.byKey(ValueKey('moviesg_vod${cols + 1}')));
+    expect(below.dx, first.dx, reason: 'the next line starts under it');
+    expect(below.dy, greaterThan(first.dy));
+    final beside = tester.getTopLeft(find.byKey(ValueKey('moviesg_vod$cols')));
+    expect(beside.dy, first.dy, reason: 'the line holds $cols');
+    await done(tester);
+  });
+
+  testWidgets(
+      'the remote in a grid: Down / Up a line, Right / Left wrap, Left at '
+      'the first card = the switch, Down onto a short line = its last card',
+      (tester) async {
+    await pump(tester, vod: 30, views: {'movies': 'list'});
+    final cols = columns(tester);
+    // 30 cards leave a short third line for 11 to 14 a line.
+    expect(cols, inInclusiveRange(11, 14));
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(), 'TSN 1');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(), film(0), reason: "the grid's first card");
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(), film(cols), reason: 'one line down');
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(focused(), film(cols - 1), reason: 'Left at a line start wraps');
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focused(), film(cols), reason: 'Right at a line end wraps');
+    for (var k = 1; k < cols; k++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
+    expect(focused(), film(2 * cols - 1), reason: 'end of line 2');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(), film(29), reason: 'the short last line: its last card');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(focused(), film(29 - cols));
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(focused(), film(29 - 2 * cols));
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(focused(), 'switch', reason: 'Up past the first line');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(), film(0));
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(focused(), 'switch', reason: 'Left at the first card');
+    await done(tester);
+  });
+
+  testWidgets('Wide cards on: the grid shows 16:9 cards, fewer a line',
+      (tester) async {
+    await pump(tester, vod: 12, views: {'movies': 'list'}, wide: true);
+    final card = gridCard(tester, 0);
+    expect(card.wideStyle, isTrue);
+    expect(card.cardWidth / card.cardPosterHeight, closeTo(16 / 9, 0.01));
+    final cols = columns(tester);
+    expect(cols, lessThan(6));
+    final first = tester.getTopLeft(find.byKey(const ValueKey('moviesg_vod1')));
+    final below =
+        tester.getTopLeft(find.byKey(ValueKey('moviesg_vod${cols + 1}')));
+    expect(below.dx, first.dx);
+    // The row view stays posters.
+    await tester.tap(find.byType(SearchViewSwitch).at(1));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<PosterCard>(find.widgetWithText(PosterCard, film(0)))
+            .wideStyle,
+        isFalse);
+    await done(tester);
+  });
+
+  // Apple session's review: the sizes the owner sees. The Apple TV draws on
+  // a 960x540 canvas (TvCanvas); an Android TV box at 1080p. Cards at a TV's
+  // size (not a computer's x1.26), Wide cards off and on.
+  for (final size in const [Size(960, 540), Size(1920, 1080)]) {
+    for (final wide in const [false, true]) {
+      testWidgets(
+          'TV ${size.width.toInt()}x${size.height.toInt()}, wide cards '
+          '$wide: the grid fits and the remote moves line by line',
+          (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await pump(tester,
+            vod: 25,
+            views: {'movies': 'list'},
+            tv: true,
+            wide: wide,
+            size: size);
+        // On TV the field takes typing after OK (TvTextFieldGate).
+        await press(tester, LogicalKeyboardKey.select);
+        await tester.enterText(find.byType(TextField), 'tsn');
+        await tester.pumpAndSettle();
+        // The keyboard closes (Back on the remote): the field is read-only
+        // again and Down goes to the results.
+        TvTextFieldGate.stopEditing(FocusManager.instance.primaryFocus!);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'nothing overflows');
+        final card = gridCard(tester, 0);
+        expect(card.wideStyle, wide);
+        expect(
+            card.cardWidth, wide ? PosterCard.wideStyleWidth : PosterCard.width,
+            reason: "a TV's card size");
+        final cols = ((size.width - 20) / (card.cardWidth + 12)).floor();
+        // The whole line is on screen.
+        final last =
+            tester.getTopRight(find.byKey(ValueKey('moviesg_vod$cols')));
+        expect(last.dx, lessThanOrEqualTo(size.width));
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focused(), 'TSN 1');
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focused(), film(0));
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focused(), film(cols), reason: 'one line down ($cols a line)');
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(focused(), film(cols + 1));
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focused(), film(1));
+        expect(tester.takeException(), isNull);
+        debugDefaultTargetPlatformOverride = null;
+        await done(tester);
+      });
+    }
+  }
 
   testWidgets('TV: the search field shows a ring while the remote is on it',
       (tester) async {
