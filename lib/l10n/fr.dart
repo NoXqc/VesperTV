@@ -4652,4 +4652,9 @@ const Map<String, String> kFr = {
   "Row": "Rangée",
   "List": "Liste",
   "Showing {shown} of {total}: type more to narrow it down": "{shown} affichés sur {total} : tapez-en plus pour affiner",
+  // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
+  "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
+      "Les nouvelles sorties numériques de films et séries dans le Media Hub. Ils jouent depuis votre propre serveur multimédia.",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
+      "Les numéros que votre fournisseur ou serveur (comme Tuliprox ou Dispatcharr) donne à ses chaînes, dans le guide. Une liste sans numéros compte ses lignes.",
 };

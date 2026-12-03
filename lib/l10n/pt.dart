@@ -4641,4 +4641,9 @@ const Map<String, String> kPt = {
   "Row": "Fila",
   "List": "Lista",
   "Showing {shown} of {total}: type more to narrow it down": "A mostrar {shown} de {total}: escreva mais para restringir",
+  // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
+  "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
+      "Os novos lançamentos digitais de filmes e séries no Media Hub. São reproduzidos a partir do seu próprio servidor multimédia.",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
+      "Os números que o teu fornecedor ou servidor (como o Tuliprox ou o Dispatcharr) dá aos seus canais, no guia. Uma lista sem números conta as suas linhas.",
 };

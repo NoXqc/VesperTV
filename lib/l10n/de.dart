@@ -4534,4 +4534,9 @@ const Map<String, String> kDe = {
   "Row": "Reihe",
   "List": "Liste",
   "Showing {shown} of {total}: type more to narrow it down": "{shown} von {total} angezeigt: tippe mehr, um einzugrenzen",
+  // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
+  "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
+      "Neue digitale Veröffentlichungen von Filmen und Serien im Media Hub. Sie spielen von Ihrem eigenen Medienserver.",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
+      "Die Nummern, die Ihr Anbieter oder Server (etwa Tuliprox oder Dispatcharr) seinen Sendern gibt, im Guide. Eine Liste ohne Nummern zählt ihre Zeilen.",
 };

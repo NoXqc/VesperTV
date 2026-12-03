@@ -739,8 +739,12 @@ class SettingsCatalog {
               id: 'provider_channel_numbers',
               icon: Icons.dialpad,
               title: tr("Your provider's channel numbers"),
-              help: tr(
-                  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows."),
+              // The Siri Remote has no number keys: nothing to type there.
+              help: isAppleTv
+                  ? tr(
+                      "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.")
+                  : tr(
+                      "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows."),
               value: prefs.providerChannelNumbers,
               onChanged: (on) {
                 prefs.setProviderChannelNumbers(on);
@@ -831,8 +835,13 @@ class SettingsCatalog {
                 id: 'hub_whats_new_row',
                 icon: Icons.fiber_new_outlined,
                 title: tr("What's New"),
-                help: tr(
-                    "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog."),
+                // App Store builds have no add-ons or Cinemeta: the titles
+                // play from the viewer's own media server (_digitalOn).
+                help: appStoreBuild
+                    ? tr(
+                        "New digital releases of movies and shows in the Media Hub. They play from your own media server.")
+                    : tr(
+                        "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog."),
                 value: archive.whatsNewOn,
                 onChanged: archive.setWhatsNewOn),
           SettingsToggle(

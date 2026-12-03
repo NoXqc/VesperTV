@@ -4628,4 +4628,9 @@ const Map<String, String> kEs = {
   "Row": "Fila",
   "List": "Lista",
   "Showing {shown} of {total}: type more to narrow it down": "Se muestran {shown} de {total}: escribe más para afinar",
+  // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
+  "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
+      "Los nuevos estrenos digitales de películas y series en el Media Hub. Se reproducen desde tu propio servidor multimedia.",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
+      "Los números que tu proveedor o servidor (como Tuliprox o Dispatcharr) da a sus canales, en la guía. Una lista sin números cuenta sus filas.",
 };

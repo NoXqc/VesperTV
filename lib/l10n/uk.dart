@@ -4461,4 +4461,9 @@ const Map<String, String> kUk = {
   "Row": "Ряд",
   "List": "Список",
   "Showing {shown} of {total}: type more to narrow it down": "Показано {shown} з {total}: введіть більше, щоб звузити",
+  // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
+  "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
+      "Нові цифрові релізи фільмів і серіалів у Media Hub. Вони грають із вашого власного медіасервера.",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
+      "Номери, які ваш провайдер або сервер (наприклад, Tuliprox чи Dispatcharr) дає своїм каналам, у телегіді. Список без номерів рахує свої рядки.",
 };

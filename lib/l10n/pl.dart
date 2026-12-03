@@ -4474,4 +4474,9 @@ const Map<String, String> kPl = {
   "Row": "Rząd",
   "List": "Lista",
   "Showing {shown} of {total}: type more to narrow it down": "Pokazano {shown} z {total}: wpisz więcej, aby zawęzić",
+  // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
+  "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
+      "Nowe premiery cyfrowe filmów i seriali w Media Hub. Grają z Twojego własnego serwera multimediów.",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
+      "Numery, które twój dostawca lub serwer (np. Tuliprox albo Dispatcharr) nadaje swoim kanałom, w przewodniku. Lista bez numerów liczy swoje wiersze.",
 };

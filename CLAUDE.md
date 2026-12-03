@@ -582,6 +582,20 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (apple session), 2026-12-02 - Apple review of the 9 branches below (`claude/apple-main-check`, worktree
+  `VesperTV-claude-applecheck`, from main 7de220ca; owner via Android: "Check with the apple session if anything needs
+  done to get these branches to work on Apple"):** (1) **Apple TV plane vs radio channels** (there before the merges; the
+  radio screen makes it common): `AppleTvVideoPlane._confirm` took a stream with sound and no picture for a plane that
+  doesn't work and kept that player on the texture for the run (a radio channel resumed in the guide's preview = every
+  channel after it 8-bit SDR). It now waits while `RadioDetect.mpvAudioOnly` (not during `vid=no`), starting flag + step
+  off; bugs-and-fixes row. (2) Settings help on Apple: What's New on App Store builds = "They play from your own media
+  server" (no add-ons / Cinemeta there); provider channel numbers on Apple TV without the number-keys sentence (Siri
+  Remote). 2 strings x 8 languages. Checked, no change: radio layer over the plane's hole (Apple TV) / texture (iPhone),
+  number keys (digits only), connection check (DesktopMultiviewScreen goes through `openDesktopStream`), search focus
+  (same as the 1116 fix), catch-up days, Dispatcharr sync, What's New switch (`_digitalOn` App Store branch kept). To
+  look at on a device: the day button in the narrow iPhone guide column, search List mode with the Siri Remote.
+  AetherEngine (`claude/apple-aether`) needs its own radio layer at its next rebase (dev-notes/aether-engine.md).
+  Apple TV sideload build 1141 when the owner says (testflight=false: "Nothing goes to Testflight", 2026-12-02).
 - **Claude, 2026-12-02 - merged into main + pushed (owner: "Commit all branches and build"), APK 1139:** `claude/sports-eihl` (EIHL in Sports Trak), `claude/whats-new-switch` (What's New's own switch), `claude/playlist-profiles` (entry below), `claude/channel-numbers` (provider numbers + number keys, off by default), `claude/catchup-days` (Catch-up group: Go to a day + a time), `claude/radio-screen` (logo / name / guide for sound-only channels), `claude/dispatcharr-sync` (sync on the viewer's Dispatcharr App Data, dev-notes/cloud-sync.md), `claude/connection-check` (Settings > Playback > Live TV > Connection check, off; Playlist Manager In use now; green / red badge in the Playlists menu), `claude/search-lists` (Search: Row / List per category, Live TV as a guide list). Details per branch: dev-notes/features.md + HANDOFF. catchup_days_guide_test tapped 12:00 without scrolling to it: the time menu opens on this time of day, so in the evening the tap missed (test only, fixed). Analyze 16, 3342 tests. Not on main: `claude/test-1135` (build vehicle), `claude/linux-gpu` (waits for #30). Not box-tested; Apple TV / iPhone: only CI.
 - **Claude, 2026-12-02 - Data pool Rebuffers + catch-up skips past what's loaded, merged into main (owner: "Yes fix the
   catch-up skip commit both so they can test in the next build"):** (1) **Rebuffers** (`claude/rebuffer-count`, GitHub

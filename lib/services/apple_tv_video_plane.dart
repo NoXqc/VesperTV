@@ -16,6 +16,7 @@ import '../utils/video_fit.dart';
 import 'app_log.dart';
 import 'apple_tv_display.dart';
 import 'apple_tv_render_size.dart';
+import 'radio_detect.dart';
 
 /// mpv's drawing on the plane ([AppleTvVideoPlane]). One sharp scale
 /// (catmull_rom) from the stream to the screen's real pixels: the texture
@@ -319,12 +320,50 @@ class AppleTvVideoPlane {
   /// whole episode played on the texture (10-bit to 8-bit, SDR, stretched).
   /// No frame [startTimeout] after one was decoded, or [movingTimeout] of
   /// playback moving without any = back to the texture for this player.
+  ///
+  /// A radio channel (sound, no video track: [RadioDetect.mpvAudioOnly])
+  /// has nothing to draw: it never counts against the plane. Before, 12 s
+  /// of one in the guide's preview (the last channel resumed at start)
+  /// marked the preview's player failed, and every channel after it played
+  /// on the texture for the rest of the run. Now the check waits, once a
+  /// second, with the starting flag and step off (no Vulkan frame to
+  /// crash on), and starts again with the next stream that has a picture
+  /// (a zap on this player).
   static Future<void> _confirm(Player player, NativePlayer native, String why,
-      int step, String info) async {
-    final began = DateTime.now();
+      int firstStep, String info) async {
+    var step = firstStep;
+    var began = DateTime.now();
     DateTime? decodedSince;
     DateTime? movingSince;
+    var radio = false;
     while (identical(_attached, player) && !native.disposed) {
+      // `vid=no` (a TV mode switch) also has no video track: not radio.
+      final noPicture = await _get(native, 'vid') != 'no' &&
+          RadioDetect.mpvAudioOnly(
+              await _get(native, 'current-tracks/video/id'),
+              await _get(native, 'audio-params/channel-count'));
+      if (noPicture != radio) {
+        radio = noPicture;
+        if (radio) {
+          AppLog.stepDone(step);
+          await _flagStarting(false);
+          debugPrint('VideoPlane: $why plays sound with no picture (radio): '
+              'the plane waits for a picture');
+        } else {
+          await _flagStarting(true);
+          step = AppLog.step('VideoPlane: mpv starting on the plane ($why, '
+              'after a stream with no picture)');
+          debugPrint('VideoPlane: $why has a picture again: checking the '
+              'plane');
+        }
+      }
+      if (radio) {
+        began = DateTime.now();
+        decodedSince = null;
+        movingSince = null;
+        await Future<void>.delayed(const Duration(seconds: 1));
+        continue;
+      }
       if (await _get(native, 'vo-configured') == 'yes' &&
           await _get(native, 'current-vo') == 'gpu-next') {
         AppLog.stepDone(step);
