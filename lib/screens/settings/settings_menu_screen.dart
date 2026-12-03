@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/external_player.dart';
 import '../../services/recording_service.dart';
 import '../../utils/title_search.dart';
 import '../../utils/tv_theme.dart';
@@ -548,6 +549,13 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
     _loadVolumes();
     if (RecordingService.networkFolderSupported) {
       RecordingService.instance.addListener(_onRecordingSettings);
+    }
+    // Playback > Player app lists the player apps installed now (one
+    // installed since the last visit shows up).
+    if (Platform.isAndroid) {
+      ExternalPlayer.instance.loadApps().then((_) {
+        if (mounted) setState(() {});
+      });
     }
   }
 

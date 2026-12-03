@@ -164,6 +164,60 @@ void main() {
       expect(requests, 2);
     });
 
+    // Reddit (vpnify) + Discord (NordVPN), 2026-12-03: ESPN answers 403 to
+    // most VPN servers; Sports Trak said "asked us to slow down" or nothing.
+    test('a 403 says ESPN refused the connection (a VPN), not slow down',
+        () async {
+      reply = () => http.Response('Access Denied', 403);
+      final service = SportsService.forTesting(client, backoff: backoff);
+      final games = await service.gamesForDay([nhl], DateTime(2026, 11, 11));
+      expect(games, isEmpty);
+      expect(service.lastError, contains('ESPN refused this connection'));
+      expect(service.lastError, contains('VPN'));
+      expect(backoff.blocked, isTrue);
+    });
+
+    test(
+        'reopening Sports Trak after a 403 tries once: the VPN off = scores '
+        'at once; still refused = paused again', () async {
+      reply = () => http.Response('Access Denied', 403);
+      final service = SportsService.forTesting(client, backoff: backoff);
+      await service.gamesForDay([nhl], DateTime(2026, 11, 11));
+      final asked = requests;
+      // Still paused: the 30 s poll stays off the network.
+      await service.gamesForDay([nhl], DateTime(2026, 11, 12));
+      expect(requests, asked);
+
+      // Opened again, still refused: one request, then paused again.
+      service.retryIfRefused();
+      await service.gamesForDay([nhl], DateTime(2026, 11, 13));
+      expect(requests, asked + 1);
+      expect(backoff.blocked, isTrue);
+      await service.gamesForDay([nhl], DateTime(2026, 11, 14));
+      expect(requests, asked + 1, reason: 'one try per opening');
+
+      // The viewer turned the VPN off and opens Sports Trak again.
+      reply = () => http.Response('{"events":[]}', 200);
+      service.retryIfRefused();
+      await service.gamesForDay([nhl], DateTime(2026, 11, 15));
+      expect(backoff.blocked, isFalse, reason: 'a probe that worked ends it');
+      expect(service.lastError, isNull);
+      final now = requests;
+      await service.gamesForDay([nhl], DateTime(2026, 11, 16));
+      expect(requests, greaterThan(now), reason: 'back to normal');
+    });
+
+    test('a 429 pause is never shortened by reopening', () async {
+      reply = () => http.Response('', 429, headers: {'retry-after': '300'});
+      final service = SportsService.forTesting(client, backoff: backoff);
+      await service.gamesForDay([nhl], DateTime(2026, 11, 11));
+      final asked = requests;
+      service.retryIfRefused();
+      await service.gamesForDay([nhl], DateTime(2026, 11, 12));
+      expect(requests, asked);
+      expect(service.lastError, contains('slow down'));
+    });
+
     test('a day with nothing cached says why, and stops asking', () async {
       reply = () => http.Response('', 429, headers: {'retry-after': '300'});
       final service = SportsService.forTesting(client, backoff: backoff);

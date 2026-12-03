@@ -3781,14 +3781,33 @@ class PlaylistManager extends ChangeNotifier {
   /// After a rename saved some other way (Vesper AI's playlist editor
   /// `rename_group`): live group [from] of [playlistId], now [to], keeps
   /// its order, star, channel order and what was placed in it.
-  Future<void> carryLiveGroupRename(
-      String playlistId, String from, String to) async {
+  Future<void> carryLiveGroupRename(String playlistId, String from, String to,
+      {bool staysShown = false}) async {
     final s = _sessionFor(playlistId);
     if (s == null || from == to) return;
-    await s.carryLiveGroupState(from, to);
+    await s.carryLiveGroupState(from, to, staysShown: staysShown);
     _myGroups.renameRef(
         GroupRef.provider(playlistId, from), GroupRef.provider(playlistId, to));
     await _saveMyGroups();
+  }
+
+  /// After group rename rules changed (the playlist editor's Rules, Vesper
+  /// AI's add_rule / remove_rule / undo): the live groups they retitled
+  /// keep their order, hidden state, star, colour, channel order and what
+  /// was placed in them ([PlaylistSession.carryRuleRenames]).
+  Future<void> carryRuleGroupRenames(
+      String playlistId, PlaylistEdits before) async {
+    final s = _sessionFor(playlistId);
+    if (s == null) return;
+    final moves = await s.carryRuleRenames(before);
+    if (moves.isEmpty) return;
+    for (final e in moves.entries) {
+      _myGroups.renameRef(GroupRef.provider(playlistId, e.key),
+          GroupRef.provider(playlistId, e.value));
+    }
+    await _saveMyGroups();
+    debugPrint('PlaylistEdits: group rules retitled ${moves.length} '
+        'group(s) of $playlistId');
   }
 
   /// Whether live group [title] of [playlistId] is renamed (or merged) by

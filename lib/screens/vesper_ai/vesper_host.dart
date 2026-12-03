@@ -9,6 +9,7 @@ import '../../models/xtream_series.dart';
 import '../../services/app_preferences.dart';
 import '../../services/desktop_mini_player.dart';
 import '../../services/guide_key.dart';
+import '../../services/external_player.dart';
 import '../../services/parental_pin.dart';
 import '../../services/playback_service.dart';
 import '../../services/vesper_ai/vesper_ai.dart';
@@ -56,6 +57,20 @@ class AppVesperHost implements VesperHost {
           builder: (_) => DesktopPlayerScreen(channel: channel))));
       return;
     }
+    // Settings > Playback > external player: not awaited (it completes
+    // when that app closes; the tool answers now), VesperTV's player when
+    // the other app can't take it.
+    if (ExternalPlayer.instance.wants(channel)) {
+      unawaited(() async {
+        if (await ExternalPlayer.instance.handOff(channel)) return;
+        await _playHere(nav, channel);
+      }());
+      return;
+    }
+    await _playHere(nav, channel);
+  }
+
+  Future<void> _playHere(NavigatorState nav, Channel channel) async {
     // Awaited before the push, as Search does (PlayerScreen's own play is
     // then a no-op on the same channel).
     await playback.play(channel);

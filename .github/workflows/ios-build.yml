@@ -7,6 +7,11 @@
 #   APP_STORE_CONNECT_API_KEY (the .p8 file's text) and APPLE_TEAM_ID.
 #   No Mac needed: Xcode creates the certificate and profile itself through
 #   the API key (-allowProvisioningUpdates).
+# Both are App Store builds: `--dart-define=VESPER_APPSTORE=true` leaves the
+# debrid / torrent / usenet / add-on code out (kAppStoreBinary,
+# lib/utils/app_store.dart; App Review 2.5.19, 2026-11-24), and
+# tools/appstore/check_binary.py fails the run when the built app still
+# names one of those services, before anything is uploaded.
 name: iOS build
 
 on:
@@ -46,7 +51,7 @@ jobs:
         # log is the build-ios-log artifact; a failure shows the errors here.
         run: |
           set +e
-          flutter build ios --release --no-codesign -v > build-ios.log 2>&1
+          flutter build ios --release --no-codesign --dart-define=VESPER_APPSTORE=true -v > build-ios.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
             echo "::group::Errors (flutter -v / xcodebuild)"
@@ -63,6 +68,9 @@ jobs:
         shell: bash
         env:
           LANG: en_US.UTF-8
+      - name: App Store binary check (no torrent / debrid / add-on code)
+        if: ${{ !inputs.testflight }}
+        run: python3 tools/appstore/check_binary.py build/ios/iphoneos/Runner.app
       - name: Package the .ipa
         if: ${{ !inputs.testflight }}
         # An .ipa is a zip of Payload/<App>.app; the sideloading tool signs it.
@@ -102,7 +110,9 @@ jobs:
                 -authenticationKeyID "$ASC_KEY_ID"
                 -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           # Flutter's generated settings + pod install, without building.
-          flutter build ios --release --config-only --no-codesign 2>&1 | tee build-ios.log
+          # The define reaches the archive's Flutter build through
+          # Generated.xcconfig (DART_DEFINES).
+          flutter build ios --release --config-only --no-codesign --dart-define=VESPER_APPSTORE=true 2>&1 | tee build-ios.log
           # Archived UNSIGNED, like the Apple TV build (tvos-build.yml): an
           # automatically signed archive made an Apple Development
           # certificate on this throwaway runner every run, and the account
@@ -120,6 +130,9 @@ jobs:
           # has none: sign it ad hoc with ios/Runner/Runner.entitlements
           # (iCloud), inside out; the export re-signs and keeps them.
           app="$RUNNER_TEMP/VesperTV.xcarchive/Products/Applications/Runner.app"
+          # What App Review reads: nothing naming torrent / debrid / add-on
+          # services (Guideline 2.5.19), or no upload.
+          python3 tools/appstore/check_binary.py "$app" || exit 1
           find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) \
             -exec codesign --force --sign - --timestamp=none {} \;
           for appex in "$app"/PlugIns/*.appex; do

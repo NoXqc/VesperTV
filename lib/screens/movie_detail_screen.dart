@@ -23,9 +23,9 @@ import '../services/watch_tracker.dart';
 import '../utils/display_title.dart';
 import '../utils/image_urls.dart';
 import '../utils/tv_theme.dart';
-import '../widgets/cast_bubbles.dart';
 import '../widgets/iptv_cast_panel.dart';
 import '../services/archive_discovery_service.dart';
+import '../services/external_player.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/download_sheet.dart';
@@ -33,6 +33,7 @@ import '../widgets/watch_list_button.dart';
 import '../services/recording_service.dart';
 import '../services/vesper_ai/watch_list.dart';
 import 'desktop_player_screen.dart';
+import 'external_player_open.dart';
 import 'player_screen.dart';
 import '../utils/desktop_platform.dart';
 import '../models/stream_drm.dart';
@@ -86,11 +87,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   final _favNode = FocusNode(debugLabel: 'movie-fav');
   final _watchListNode = FocusNode(debugLabel: 'movie-watch-list');
   final _downloadNode = FocusNode(debugLabel: 'movie-download');
-  final _castNode = FocusNode(debugLabel: 'movie-cast');
+  final _externalNode = FocusNode(debugLabel: 'movie-external');
   final _castPortraitNode = FocusNode(debugLabel: 'movie-cast-portraits');
   bool get _canCast =>
       (context.read<StorageService>().getTmdbApiKey() ?? '').trim().isNotEmpty;
-  bool _showCast = false;
   final _pageScroll = ScrollController();
   final List<Timer> _refreshTimers = [];
 
@@ -155,7 +155,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _favNode,
       _watchListNode,
       _downloadNode,
-      _castNode,
+      _externalNode,
       _castPortraitNode
     ]) {
       n.dispose();
@@ -198,6 +198,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _refreshProgress();
       return;
     }
+    // Settings > Playback > external player: back here when it closes.
+    if (await ExternalPlayer.instance.handOff(channel)) {
+      _refreshProgress();
+      return;
+    }
+    if (!mounted) return;
     // Awaited so PlayerScreen's own initState (which also calls play(),
     // guarded to no-op once this channel is already current) doesn't race
     // this call — see TvHomeScreen._selectChannel for the full explanation.
@@ -205,6 +211,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     if (!mounted) return;
     await Navigator.of(context)
         .push(PlayerPageRoute(builder: (_) => PlayerScreen(channel: channel)));
+    _refreshProgress();
+  }
+
+  /// Play in external player (owner, 2026-12-03: in the Cast button's
+  /// place): the Player app from where it was left, whatever Settings'
+  /// automatic choice says.
+  Future<void> _playExternal() async {
+    await _backgroundTrailer.currentState?.stop();
+    if (!mounted) return;
+    await openInExternalPlayer(context, widget.channel);
     _refreshProgress();
   }
 
@@ -335,8 +351,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     return parts.isEmpty ? null : parts.join('   ·   ');
   }
 
-  List<String> get _castNames => CastBubbles.parseNames(_details?.cast);
-
   static String _formatMinutes(int minutes) {
     if (minutes >= 60) {
       return tr('{h} h {m} min', {
@@ -358,7 +372,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           tmdbId: widget.channel.tmdbId,
           year: _details?.year ?? widget.channel.releaseDate?.year,
           entryNode: _castPortraitNode,
-          onReturn: _castNode.requestFocus,
+          onReturn: _playNode.requestFocus,
           discovery: widget.castDiscovery));
 
   @override
@@ -393,19 +407,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         .clamp(1.0, 2.2);
                 return DefaultTextStyle.merge(
                   style: const TextStyle(color: Colors.white),
-                  child: Stack(fit: StackFit.expand, children: [
-                    narrow
-                        ? _buildNarrow(c, current)
-                        : _buildWide(c, s, current),
-                    CastBubbles(
-                      names: _castNames,
-                      visible: _showCast,
-                      area: narrow
-                          ? CastBubbles.narrowArea
-                          : CastBubbles.wideArea,
-                      scale: s,
-                    ),
-                  ]),
+                  child: narrow
+                      ? _buildNarrow(c, current)
+                      : _buildWide(c, s, current),
                 );
               }),
             ),
@@ -598,6 +602,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       }
     }
 
+    // Android with a Player app set up (the player's tile rule); the names
+    // are in the header line and the photos below (Down), so no Cast button.
+    final external = ExternalPlayer.showsPlayerButton(current, storage);
     final nodes = <FocusNode>[
       _playNode,
       _trailerNode,
@@ -605,7 +612,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _favNode,
       _watchListNode,
       if (downloadsAvailable) _downloadNode,
-      if (_castNames.isNotEmpty || _canCast) _castNode,
+      if (external) _externalNode,
     ];
     void move(int delta) {
       final active = nodes.where((node) => node.context != null).toList();
@@ -673,16 +680,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             onFocused: _revealTop,
             build: (_) async => [_downloadItem(current)],
           ),
-        if (_castNames.isNotEmpty || _canCast)
+        if (external)
           DetailPillButton(
-            focusNode: _castNode,
-            icon: Icons.groups_rounded,
-            label: tr('Cast'),
-            selected: !_canCast && _showCast,
+            focusNode: _externalNode,
+            icon: Icons.open_in_new_rounded,
+            label: tr('Play in external player'),
             scale: s,
-            onPressed: () => _canCast
-                ? _castPortraitNode.requestFocus()
-                : setState(() => _showCast = !_showCast),
+            onPressed: _playExternal,
             onFocused: _revealTop,
           ),
       ],
@@ -714,7 +718,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     if (narrow) return content;
     return CallbackShortcuts(
       bindings: _arrows(
-        // The buttons can wrap onto a second row (Favorites, Cast).
+        // The buttons can wrap onto a second row (Favorites, Play in
+        // external player).
         up: () =>
             (detailNodeInRow(nodes, down: false) ?? _backNode).requestFocus(),
         down: () {

@@ -238,7 +238,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
   List<(_Pane, IconData, String)> _railItems(List<HubEntry> entries) {
     int count(_Pane p) => entries.where((e) => _inFilter(p, e)).length;
     // App Store build: media servers and Trakt / Simkl only (no add-ons).
-    final addons = !appStoreBuild;
+    final addons = !kAppStoreBinary && !appStoreBuild;
     return [
       (_Pane.add, Icons.add_circle_outline, tr('Add a source')),
       (_Pane.all, Icons.apps, tr('All')),
@@ -742,8 +742,10 @@ String _tagLabel(String tag) => switch (tag) {
 
 /// What its catalogs are, for the help line and the options panel.
 String _catalogSummary(HubEntry e) {
-  if (e.key == HubEntry.cinemetaKey) return tr('Popular · New · Featured');
-  if (e.cinemetaCatalogs) return tr('Catalogs from Cinemeta');
+  if (!kAppStoreBinary) {
+    if (e.key == HubEntry.cinemetaKey) return tr('Popular · New · Featured');
+    if (e.cinemetaCatalogs) return tr('Catalogs from Cinemeta');
+  }
   return [
     if (e.movieCatalogs > 0) tr('{n} movie catalogs', {'n': e.movieCatalogs}),
     if (e.showCatalogs > 0) tr('{n} TV show catalogs', {'n': e.showCatalogs}),
@@ -754,7 +756,7 @@ String _catalogSummary(HubEntry e) {
 /// The focused row's explanation (the help line under the list).
 String _entryHelp(HubEntry e) {
   final summary = _catalogSummary(e);
-  final state = e.key == HubEntry.cinemetaKey
+  final state = !kAppStoreBinary && e.key == HubEntry.cinemetaKey
       ? tr(
           'Posters and episode details may still use Cinemeta when this is off.')
       : e.kind == HubKind.subtitles
@@ -793,7 +795,7 @@ class _SourceLogo extends StatelessWidget {
       ),
       child: Icon(
           switch (entry.kind) {
-            _ when entry.key == HubEntry.cinemetaKey =>
+            _ when !kAppStoreBinary && entry.key == HubEntry.cinemetaKey =>
               Icons.auto_awesome_outlined,
             HubKind.server => Icons.dns_outlined,
             HubKind.lists => Icons.playlist_add_check,
@@ -1252,7 +1254,7 @@ class _SourceOptionsState extends State<_SourceOptions> {
           SettingRow(
             autofocus: true,
             icon: Icons.power_settings_new,
-            title: e.key == HubEntry.cinemetaKey
+            title: !kAppStoreBinary && e.key == HubEntry.cinemetaKey
                 ? tr('Show Cinemeta catalog')
                 : tr('Enabled'),
             subtitle: e.kind == HubKind.subtitles
@@ -1506,7 +1508,7 @@ class _AddSourceState extends State<_AddSource> {
 
   @override
   Widget build(BuildContext context) {
-    final addons = !appStoreBuild;
+    final addons = !kAppStoreBinary && !appStoreBuild;
     final tools = <(String, IconData, String, String, VoidCallback)>[
       if (addons)
         (

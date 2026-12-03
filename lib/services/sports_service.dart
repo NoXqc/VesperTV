@@ -10,6 +10,7 @@ import '../l10n/l10n.dart';
 import '../utils/constants.dart';
 import 'cfl_source.dart';
 import 'espn_backoff.dart';
+import 'sports_helper.dart';
 import 'sports_db_source.dart';
 import 'storage_service.dart';
 
@@ -47,9 +48,13 @@ SportsLeague? favoriteSportsLeague(StorageService storage) {
 /// the whole app session with a freshness window that depends on what the
 /// day holds (live games refresh every minute, finished days rarely).
 class SportsService {
+  // The score sites go through the Sports helper add-on when it is
+  // installed (a VPN that ESPN refuses: SportsHelper).
   SportsService._()
-      : _client = http.Client(),
-        _espn = EspnBackoff();
+      : _client = SportsHelperClient(http.Client()),
+        _espn = EspnBackoff() {
+    unawaited(SportsHelper.refresh());
+  }
   @visibleForTesting
   SportsService.forTesting(this._client, {EspnBackoff? backoff})
       : _espn = backoff ?? EspnBackoff();
@@ -63,12 +68,43 @@ class SportsService {
   /// a while (see [EspnBackoff]) and the screens keep their cached scores.
   final EspnBackoff _espn;
 
-  /// What the Sports screen says when a day has no games to show: the
-  /// provider's pause, or a plain failed load.
+  /// What the Sports screen says when a day has no games to show: ESPN
+  /// refusing this connection (a VPN, most of the time), the provider's
+  /// pause, or a plain failed load.
   String _failureText(Object e) => e is EspnBackoffException
-      ? tr(
-          'The scores provider asked us to slow down. Scores will be back in a few minutes.')
+      ? (e.refused
+          ? _refusedText()
+          : tr(
+              'The scores provider asked us to slow down. Scores will be back in a few minutes.'))
       : tr('Some scores could not be loaded. Check the connection.');
+
+  /// ESPN refused the connection: through the Sports helper = the helper is
+  /// still in the VPN; on Android without it = offer it; else try another
+  /// server or no VPN.
+  static String _refusedText() {
+    if (SportsHelper.lastViaHelper) {
+      return tr(
+          'ESPN refused the Sports helper too: in your VPN app, leave VesperTV Sports helper out of the VPN (split tunneling).');
+    }
+    if (SportsHelper.supported && !SportsHelper.installed) {
+      return tr(
+          'ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the Sports helper (Settings > Sports Trak) and leave it out of the VPN.');
+    }
+    return tr(
+        'ESPN refused this connection. VPNs are often blocked: try another VPN server or turn the VPN off.');
+  }
+
+  /// Sports Trak opened: after ESPN refused this connection, one request may
+  /// try again ([EspnBackoff.probeIfRefused]); and whether the Sports helper
+  /// was installed since.
+  void retryIfRefused() {
+    unawaited(SportsHelper.refresh().then((installed) {
+      // Just installed: its first request may go out at once.
+      if (installed) _espn.probeIfRefused();
+    }));
+    _espn.probeIfRefused();
+  }
+
   late final CflSource _cfl = CflSource(_client);
   final Map<String, _CacheEntry> _cache = {};
   final Map<String, Future<List<SportsGame>>> _inFlight = {};

@@ -78,6 +78,7 @@ class MainActivity : FlutterActivity() {
     private val voiceBridge by lazy { VoiceBridge(this) }
     private val launcherChannels by lazy { LauncherChannels(this) }
     private val syncLinks = SyncLinkBridge()
+    private val externalPlayer by lazy { ExternalPlayerBridge(this) }
 
     /**
      * Native video surface (beta, Settings > Interface > Background video): Flutter starts
@@ -134,7 +135,8 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Activity result API; FlutterActivity still routes through this")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (!localImportStore.onActivityResult(requestCode, resultCode, data) &&
-            !backupStore.onActivityResult(requestCode, resultCode, data)) {
+            !backupStore.onActivityResult(requestCode, resultCode, data) &&
+            !externalPlayer.onActivityResult(requestCode, resultCode, data)) {
             super.onActivityResult(requestCode, resultCode, data)
         }
     }
@@ -162,6 +164,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        // After any onActivityResult: a hand-off still open came back without one.
+        externalPlayer.onResume()
         RemoteKeysLink.onResume(this)
         semanticsGate.schedule()
     }
@@ -192,6 +196,7 @@ class MainActivity : FlutterActivity() {
         // a one-connection account was playing).
         DownloadPolicy.clearStreams()
         localImportStore.close()
+        externalPlayer.close()
         voiceBridge.dispose()
         semanticsGate.stop()
         super.onDestroy()
@@ -299,9 +304,16 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/remote_keys")
             .setMethodCallHandler { call, result -> RemoteKeysLink.handle(this, call, result) }
 
+        // Sports Trak through the "VesperTV Sports helper" add-on (SportsHelperLink.kt).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/sports_helper")
+            .setMethodCallHandler { call, result -> SportsHelperLink.handle(this, call, result) }
+
         // Settings > Startup > Open by itself (AutoStart.kt).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/auto_start")
             .setMethodCallHandler { call, result -> AutoStart.handle(this, call, result) }
+        // Settings > Playback > Play in another app (ExternalPlayerBridge.kt, Dart ExternalPlayer).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/external_player")
+            .setMethodCallHandler(externalPlayer::handle)
         // Media Hub usenet streams (UsenetEngine.kt, Dart UsenetStreams).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/usenet")
             .setMethodCallHandler { call, result -> UsenetEngine.handle(applicationContext, call, result) }

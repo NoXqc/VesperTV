@@ -21,6 +21,7 @@ import 'package:nox_iptv/screens/series_detail_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_discovery_service.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/external_player.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -346,6 +347,29 @@ void main() {
     await tester.pump();
   }
 
+  /// To the portraits' entry: a show's Cast button; a movie page has none
+  /// (Play in external player took its place, 2026-12-03): Down from Play.
+  Future<FocusNode> enterCast(WidgetTester tester,
+      {required bool series}) async {
+    final entry = tester
+        .widget<ArchiveDiscoveryPanel>(find.byType(ArchiveDiscoveryPanel))
+        .entryNode;
+    if (series) {
+      final castButton = find.widgetWithText(DetailPillButton, 'Cast');
+      await tester.ensureVisible(castButton);
+      await tester.pumpAndSettle();
+      await tester.tap(castButton);
+      await tester.pumpAndSettle();
+      return entry;
+    }
+    expect(find.widgetWithText(DetailPillButton, 'Cast'), findsNothing);
+    for (var i = 0; i < 4 && !entry.hasFocus; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    return entry;
+  }
+
   test('numeric movie titles are not mistaken for a release year', () async {
     final requests = <Uri>[];
     final api = ArchiveDiscoveryService(client: MockClient((r) async {
@@ -409,14 +433,7 @@ void main() {
             requested, [series ? '/3/tv/30/credits' : '/3/movie/10/credits']);
         expect(find.byType(IptvCastPanel), findsOneWidget);
         expect(find.text('Customize title page'), findsNothing);
-        final castButton = find.widgetWithText(DetailPillButton, 'Cast');
-        await tester.ensureVisible(castButton);
-        await tester.pumpAndSettle();
-        await tester.tap(castButton);
-        await tester.pumpAndSettle();
-        final entry = tester
-            .widget<ArchiveDiscoveryPanel>(find.byType(ArchiveDiscoveryPanel))
-            .entryNode;
+        final entry = await enterCast(tester, series: series);
         expect(entry.hasFocus, true);
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pumpAndSettle();
@@ -443,7 +460,12 @@ void main() {
           expect(FocusManager.instance.primaryFocus?.debugLabel,
               size.width >= 640 ? 'episode-0' : 'series-play');
         } else {
-          expect(tester.widget<DetailPillButton>(castButton).focusNode.hasFocus,
+          expect(
+              tester
+                  .widget<DetailPillButton>(
+                      find.widgetWithText(DetailPillButton, 'Play'))
+                  .focusNode
+                  .hasFocus,
               true);
         }
         expect(tester.takeException(), null);
@@ -462,22 +484,45 @@ void main() {
       await open(tester, series: series, key: false, requests: requested);
       expect(requested, isEmpty);
       expect(find.byType(IptvCastPanel), findsNothing);
-      expect(find.widgetWithText(DetailPillButton, 'Cast'), findsOneWidget);
+      // A movie's names stay in its header line; only shows keep Cast.
+      expect(find.widgetWithText(DetailPillButton, 'Cast'),
+          series ? findsOneWidget : findsNothing);
       expect(tester.takeException(), null);
       await close(tester);
     });
   }
 
   testWidgets(
+      'a movie page: Play in external player in Cast\'s place, Android with a Player app only',
+      (tester) async {
+    addTearDown(() => ExternalPlayer.onAndroid = () => Platform.isAndroid);
+    final external =
+        find.widgetWithText(DetailPillButton, tr('Play in external player'));
+    ExternalPlayer.onAndroid = () => true;
+    await open(tester, series: false);
+    // Never set up: no button (the hold menus still offer it).
+    expect(external, findsNothing);
+    await close(tester);
+
+    await storage.setExternalPlayerApp('org.videolan.vlc', label: 'VLC');
+    await open(tester, series: false);
+    expect(external, findsOneWidget);
+    expect(find.widgetWithText(DetailPillButton, 'Cast'), findsNothing);
+    await close(tester);
+
+    ExternalPlayer.onAndroid = () => false;
+    await open(tester, series: false);
+    expect(external, findsNothing);
+    expect(tester.takeException(), null);
+    await close(tester);
+  });
+
+  testWidgets(
       'actor credits open the matching IPTV movie through a bounded visible search',
       (tester) async {
     final routes = _TitleRoutes();
     final playlist = await open(tester, series: false, observer: routes);
-    final castButton = find.widgetWithText(DetailPillButton, 'Cast');
-    await tester.ensureVisible(castButton);
-    await tester.pumpAndSettle();
-    await tester.tap(castButton);
-    await tester.pumpAndSettle();
+    expect((await enterCast(tester, series: false)).hasFocus, true);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
@@ -495,11 +540,7 @@ void main() {
       (tester) async {
     final routes = _TitleRoutes();
     final playlist = await open(tester, series: false, observer: routes);
-    final castButton = find.widgetWithText(DetailPillButton, 'Cast');
-    await tester.ensureVisible(castButton);
-    await tester.pumpAndSettle();
-    await tester.tap(castButton);
-    await tester.pumpAndSettle();
+    expect((await enterCast(tester, series: false)).hasFocus, true);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
@@ -521,11 +562,7 @@ void main() {
     final routes = _TitleRoutes();
     final playlist = await open(tester, series: false, observer: routes);
     playlist.vod.removeLast();
-    final castButton = find.widgetWithText(DetailPillButton, 'Cast');
-    await tester.ensureVisible(castButton);
-    await tester.pumpAndSettle();
-    await tester.tap(castButton);
-    await tester.pumpAndSettle();
+    expect((await enterCast(tester, series: false)).hasFocus, true);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/playlist_profile.dart';
+import '../../services/sports_helper.dart';
 import '../../services/app_preferences.dart';
 import '../../services/archive_service.dart';
 import '../../services/audio_delay.dart';
@@ -16,6 +17,7 @@ import '../../services/desktop_mini_player.dart';
 import '../../services/desktop_stream_setup.dart';
 import '../../services/desktop_timeshift.dart' show copyLimitGb;
 import '../../services/device_defaults.dart';
+import '../../services/external_player.dart';
 import '../../services/launcher_channels.dart';
 import '../../services/playback_service.dart';
 import '../../services/playlist_manager.dart';
@@ -996,6 +998,8 @@ class SettingsCatalog {
                     await _storage.setSkipSeconds(sec);
                     SkipStep.seconds = sec;
                   })),
+          // Android only: other systems keep their own player.
+          if (ExternalPlayer.onAndroid()) ..._externalPlayer(),
         ]),
         // Windows: the same settings through mpv (DesktopAudio).
         if (player)
@@ -1304,6 +1308,64 @@ class SettingsCatalog {
     );
   }
 
+  /// Player app + Open in the external player automatically
+  /// (ExternalPlayer, device-only). Open in external player in the hold
+  /// menus and the player's tile work whatever the automatic choice is.
+  List<SettingsItem> _externalPlayer() {
+    final mode = ExternalPlayerMode.fromName(_storage.getExternalPlayerMode());
+    final chosen = _storage.externalPlayerAppChosen();
+    final saved = _storage.getExternalPlayerApp();
+    final listed = ExternalPlayer.instance.apps;
+    final apps = listed ?? const <ExternalPlayerApp>[];
+    final savedLabel = _storage.getExternalPlayerAppLabel() ?? saved ?? '';
+    return [
+      SettingsChoice(
+          id: 'external_player_app',
+          icon: Icons.apps,
+          title: tr('Player app'),
+          help: [
+            tr('The app that opens streams with Open in external player (hold OK on a channel, movie or episode): one on this device that opens video links (install VLC, MX Player... to see it here), or Ask each time for Android\'s list. Once one is chosen, the player\'s options row has an External player button.'),
+            // VLC hands back nothing: VesperTV reads its place from VLC's
+            // playback service, which needs VLC's storage access.
+            if (chosen && saved == ExternalPlayer.vlcPackage)
+              tr('VLC: to keep your place, VLC needs storage access (Android Settings > Apps > VLC > Permissions). No sound? Turn on Digital audio output (passthrough) in VLC\'s Settings > Audio.'),
+          ].join(' '),
+          // Never set: nothing ticked, "Not set" beside the row; it works
+          // as Ask each time.
+          valueText: chosen ? null : tr('Not set'),
+          options: [
+            SettingsOption('', tr('Ask each time')),
+            for (final app in apps) SettingsOption(app.package, app.label),
+            // Picked before: not installed any more (dimmed), or the list
+            // is still loading.
+            if (saved != null && !apps.any((a) => a.package == saved))
+              SettingsOption(saved, savedLabel, dimmed: listed != null),
+          ],
+          selected: chosen ? saved ?? '' : _notChosen,
+          onPick: (v) => _save(() => _storage.setExternalPlayerApp(v,
+              label: apps.where((a) => a.package == v).firstOrNull?.label ??
+                  (v == saved ? savedLabel : null)))),
+      SettingsChoice(
+          id: 'external_player',
+          icon: Icons.open_in_new,
+          title: tr('Open in the external player automatically'),
+          help: tr(
+              'Off: only the streams you choose open in the Player app (Open in external player when you hold OK, or the player\'s External player button). Live TV, Movies & episodes or Everything: those open there by themselves instead of VesperTV\'s player. The guide preview, the Home mini player, Multiview, trailers, recordings and protected (DRM) channels still play here. VesperTV\'s own features (Live pause, catch-up controls, Multiview, recording, Sources, the Data pool overlay) don\'t work inside the other app. Movies and episodes carry on where you left them when the app tells VesperTV.'),
+          options: [
+            SettingsOption(ExternalPlayerMode.off.name, tr('Off')),
+            SettingsOption(ExternalPlayerMode.live.name, tr('Live TV')),
+            SettingsOption(
+                ExternalPlayerMode.vod.name, tr('Movies & episodes')),
+            SettingsOption(ExternalPlayerMode.all.name, tr('Everything')),
+          ],
+          selected: mode.name,
+          onPick: (v) => _save(() => _storage.setExternalPlayerMode(v))),
+    ];
+  }
+
+  /// Player app's value while never set (no option has it).
+  static const _notChosen = '-';
+
   // ----------------------------------------------------------------- sports
 
   SettingsCategory _sports(AppPreferences prefs) {
@@ -1472,6 +1534,33 @@ class SettingsCatalog {
                 onChanged: (v) =>
                     _saveViewer(() => _storage.setSportsHideRedZone(!v))),
           ]),
+          // ESPN refuses most VPN servers (Reddit vpnify, Discord NordVPN,
+          // 2026-12-03): the Sports helper add-on fetches the scores outside
+          // the VPN for Sports Trak alone (SportsHelper).
+          if (SportsHelper.supported)
+            SettingsSection(title: tr('Scores with a VPN'), [
+              SettingsAction(
+                  id: 'sports_helper',
+                  icon: Icons.vpn_lock_outlined,
+                  title: SportsHelper.installed
+                      ? tr('Sports helper installed')
+                      : tr('Add the Sports helper'),
+                  help: tr(
+                      "ESPN, where Sports Trak gets its scores, refuses most VPN servers. The free Sports helper is a small separate app: leave it out of your VPN (split tunneling) and Sports Trak's score requests skip the VPN, while VesperTV and your channels stay in it. It only fetches scores, only for VesperTV."),
+                  value: SportsHelper.installed
+                      ? tr('Leave it out of your VPN')
+                      : null,
+                  run: (context) async {
+                    if (await SportsHelper.refresh()) {
+                      _tell(tr(
+                          'The Sports helper is installed. In your VPN app, leave VesperTV Sports helper out of the VPN (split tunneling).'));
+                      return;
+                    }
+                    final message =
+                        addonInstallMessage(await SportsHelper.install());
+                    if (message != null && context.mounted) _tell(message);
+                  }),
+            ]),
           SettingsSection(title: tr('Goals alert'), [
             if (defaultTargetPlatform == TargetPlatform.android &&
                 prefs.isTelevision)
@@ -2192,8 +2281,10 @@ class SettingsCatalog {
                 'In the full-screen player on a live channel, with nothing on screen.'),
             options: [
               for (final (id, _) in PlayerArrow.actions)
-                SettingsOption(id, playerArrowLabel(id),
-                    subtitle: id == arrow.defaultAction ? tr('Default') : null),
+                if (PlayerArrow.offered(id))
+                  SettingsOption(id, playerArrowLabel(id),
+                      subtitle:
+                          id == arrow.defaultAction ? tr('Default') : null),
             ],
             selected: buttons.arrowAction(arrow),
             onPick: (v) => _saveViewer(() => buttons.setArrow(arrow, v))),
@@ -2214,7 +2305,7 @@ class SettingsCatalog {
                   playerArrowLabel(arrow.defaultHoldAction),
                   subtitle: tr('Default')),
               for (final (id, _) in PlayerArrow.actions)
-                if (id != arrow.defaultHoldAction)
+                if (id != arrow.defaultHoldAction && PlayerArrow.offered(id))
                   SettingsOption(id, playerArrowLabel(id)),
             ],
             selected: buttons.arrowHold(arrow),
