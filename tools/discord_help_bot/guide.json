@@ -1267,7 +1267,7 @@
     "id": "b952e7e2f84bd28c",
     "category": "Multiview",
     "title": "Add a screen",
-    "answer": "Pick a channel from Live now, Sports or Search and add, or Add a recording. From the full-screen player, the options row's Multiview tile takes the playing channel along. A weak box: Settings > Advanced > Info and tips > Multiview frame saver.",
+    "answer": "Pick a channel from Live now, Sports or Search and add, or Add a recording. With 2 or more playlists, the channel guide's Playlists row jumps to another playlist's groups, and shows how many of each account's connections are in use. From the full-screen player, the options row's Multiview tile takes the playing channel along. A weak box: Settings > Advanced > Info and tips > Multiview frame saver.",
     "controls": "Multiview > Add screen",
     "url": "https://vespertv.app/remote.html#Multiview"
   },

@@ -176,4 +176,27 @@ void main() {
     accounts['c'] = _Account('playlist:c', 'Free M3U')..m3u = true;
     expect(await check.inUse('c'), isNull);
   });
+
+  test(
+      'in use: streams this device closed since the answer no longer count '
+      '(Apple TV 1144: 3/3 after leaving Multiview)', () async {
+    accounts['a']!.max = 3;
+    // Multiview: two screens on A, and another TV in the house.
+    mine = {'a': 2};
+    accounts['a']!.active = 3;
+    expect(await check.inUse('a'), (active: 3, max: 3));
+    // Back to the guide: Multiview's screens closed, the preview plays.
+    mine = {'a': 1};
+    clock = clock.add(const Duration(seconds: 5));
+    expect(await check.inUse('a'), (active: 2, max: 3));
+    expect(accounts['a']!.asks, 1, reason: 'still the kept answer');
+    // Nothing of this device plays: the other TV alone.
+    mine = {};
+    expect(await check.inUse('a'), (active: 1, max: 3));
+    // A new answer: the provider's own count again.
+    clock = clock.add(const Duration(seconds: 16));
+    accounts['a']!.active = 1;
+    expect(await check.inUse('a'), (active: 1, max: 3));
+    expect(accounts['a']!.asks, 2);
+  });
 }
