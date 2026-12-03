@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../models/archive_models.dart';
+import 'stream_resolver.dart' show LinkOpenFailed;
 
 /// Usenet streams: a Stremio add-on's `nzbUrl` + `servers` (AIOStreams'
 /// "Stremio NNTP", the Stremio NZB add-on...) played through the Nuvio usenet
@@ -162,7 +163,7 @@ class UsenetSession {
 /// The engine couldn't open a stream: [scope] is `source` (this release:
 /// articles gone, damaged, compressed archive...), `provider` (the usenet
 /// server refused: login, quota) or `engine`.
-class UsenetOpenFailed implements Exception {
+class UsenetOpenFailed implements LinkOpenFailed {
   const UsenetOpenFailed(this.message, {this.scope = 'source'});
   final String message;
   final String scope;

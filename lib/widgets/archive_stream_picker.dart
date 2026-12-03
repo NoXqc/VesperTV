@@ -8,35 +8,14 @@ import '../services/archive_stream_session.dart';
 import '../services/archive_playback_sources.dart';
 import '../services/archive_stream_size.dart';
 import '../services/storage_service.dart';
-import '../utils/constants.dart';
 import 'archive_playback_settings.dart';
 import 'stream_badge_row.dart';
 import 'tv_menu_tile.dart';
 
-/// Shown when a title's sources found torrent links only (Torrentio and the
-/// like without a debrid service in their settings): VesperTV plays direct
-/// links, never torrents.
-String torrentsOnlyMessage() => tr(
-    "Only torrent links were found, and {app} can't play torrents. Turn on a "
-    "debrid service (Real-Debrid, TorBox…) in the add-on's settings so it "
-    'sends direct links.',
-    {'app': AppConstants.appName});
-
-/// Shown when a title's sources found usenet streams only on a device that
-/// can't play them (`UsenetStreams.supported`: Android only for now).
-String usenetOnlyMessage() => tr(
-    "Only usenet streams were found, and {app} plays usenet on Android only "
-    "for now. Here, set the add-on to a usenet service that sends links "
-    "(TorBox, Easynews, NzbDAV…).",
-    {'app': AppConstants.appName});
-
-/// [torrentsOnlyMessage] or [usenetOnlyMessage] when one applies.
+/// Why nothing is listed when every source sent only links this device
+/// leaves out ([ArchiveStreamSession.onlyLeftOut]); null otherwise.
 String? onlySkippedMessage(ArchiveStreamSession? session) =>
-    session?.onlyUsenetFound == true
-        ? usenetOnlyMessage()
-        : session?.onlyTorrentsFound == true
-            ? torrentsOnlyMessage()
-            : null;
+    session?.onlyLeftOut?.message();
 
 class ArchiveStreamPicker extends StatefulWidget {
   const ArchiveStreamPicker(
@@ -235,13 +214,9 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                                                   ArchiveSourceStatus.ready =>
                                                     tr('Ready'),
                                                   ArchiveSourceStatus.empty =>
-                                                    session.torrentsOnly
-                                                            .contains(e.key)
-                                                        ? tr('Torrents only')
-                                                        : session.usenetOnly
-                                                                .contains(e.key)
-                                                            ? tr('Usenet only')
-                                                            : tr('No streams'),
+                                                    session.leftOut[e.key]
+                                                            ?.chip() ??
+                                                        tr('No streams'),
                                                   ArchiveSourceStatus.failed =>
                                                     tr('Retry'),
                                                 }}'),

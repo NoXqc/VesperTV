@@ -10,6 +10,7 @@ import 'archive_service.dart';
 import 'archive_stream_size.dart';
 import 'storage_service.dart';
 import 'silo_api.dart';
+import '../utils/app_store.dart';
 
 enum ArchiveResumeReason {
   notResuming,
@@ -191,7 +192,8 @@ class ArchiveResumeSource {
     // A Silo file is found again by its id; its link only exists once Play
     // starts a session on the server, so there is nothing to probe. Same for
     // a usenet stream: the engine opens it at Play (`UsenetStreams`).
-    final url = SiloApi.isPlayLink(picked.stream.url) || picked.stream.isUsenet
+    final url = SiloApi.isPlayLink(picked.stream.url) ||
+            (!kAppStoreBinary && picked.stream.isUsenet)
         ? picked.stream.url
         : await (_probe?.call(picked.stream.url) ??
             probeArchiveResumeUrl(picked.stream.url,

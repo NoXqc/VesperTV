@@ -20,6 +20,7 @@ import '../models/channel.dart';
 import '../models/epg_program.dart';
 import '../models/playlist_profile.dart';
 import '../models/stream_drm.dart';
+import '../utils/app_store.dart';
 import '../utils/constants.dart';
 import '../widgets/native_video_hole.dart';
 import 'perf_diagnostics.dart';
@@ -756,7 +757,8 @@ class PlaybackService extends ChangeNotifier {
       if (gen != _playGen) return;
       // Leaving a usenet stream: its engine session closes once the old
       // player is gone ([UsenetStreams.leave]).
-      if (UsenetStreams.instance.isSessionUrl(leaving.url)) {
+      if (!kAppStoreBinary &&
+          UsenetStreams.instance.isSessionUrl(leaving.url)) {
         final old = leaving.url;
         unawaited(Future.delayed(const Duration(seconds: 5),
             () => UsenetStreams.instance.leave(old)));
@@ -2393,7 +2395,7 @@ class PlaybackService extends ChangeNotifier {
     final leaving = currentChannel;
     if (leaving != null) unawaited(Tuliprox.instance.release(leaving));
     await _teardown();
-    UsenetStreams.instance.leave(leaving?.url);
+    if (!kAppStoreBinary) UsenetStreams.instance.leave(leaving?.url);
     // Nothing plays any more: the TV goes back to its own mode. A channel
     // change doesn't come here, so zapping keeps a matched mode.
     unawaited(DisplayMatch.reset());

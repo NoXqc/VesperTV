@@ -582,6 +582,20 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (apple session), 2026-12-03 - App Store builds leave the torrent / debrid / add-on code out (`claude/appstore-strip`,
+  worktree `VesperTV-claude-appstore`, from main 6d4b6902, uncommitted):** App Review rejected Apple TV 921 / 929 (Guideline
+  2.5.19, 2026-11-24, "based on code in the submitted binary": torrent / debrid streaming, content aggregation; found by the
+  Android session in App Store Connect, no reply sent, 1117 still Waiting for Review); owner via Android: "Tell apple to
+  proceed with the fix". `appStoreBuild` only hid them. Now `kAppStoreBinary` (const `VESPER_APPSTORE`, set on every Apple
+  release build in ios-build.yml + tvos-build.yml) and `appStoreBuild` starts with it, so the compiler drops the code;
+  texts naming those services moved to per-language Streams maps (`kFrStreams` ..., 27 keys x 8) that only other builds
+  read; torrent / usenet "only" chips through a neutral `ArchiveLeftOut` (`leftOutLinks` in archive_left_out.dart),
+  `LinkOpenFailed` for usenet; AIOStreams' Jellyfin handling, Stremio import / links, subtitle add-ons, the collections
+  pack, Cinemeta's catalog rows gated. Kept: Cinemeta as metadata (Trakt / Simkl title pages on Apple). Proof:
+  `tools/appstore/check_binary.py` on the built app (CI fails before any upload), locally through `flutter assemble`
+  android_aot (40 s): 0 words with the define, APK 1148's code had 342; without the define all still there (Android
+  unchanged). Details: dev-notes/apple-platforms.md "App Store binary". test/appstore_binary_test.dart. Replies to App
+  Review and any upload / Remove from Review are the owner's.
 - **Claude, 2026-12-02 - Fire Stick fixes on 1140, merged into main (owner: "Merge to main so it can build a TvOS build"), APK 1143:** (1) **Multiview picture in picture: the third screen played sound, no picture** (owner's work Fire Stick 4K Max, LOG-TH6TWN): screen 3 decoded 59.9 fps on its native tile, under the big screen. Small screens are now born in the media overlay layer (`NativeMultiviewTiles.nextIsTile(overlay:)` -> `MultiviewTiles.newTile(.., overlay)`), `restack` shows a moved tile again two Choreographer frames later (was 32 ms: a busy stick ran no layout pass in between), `MultiviewTiles:` layer notes in Send log. (2) **Search**: every category opens as a Row (owner), Up from a card row = its Row / List switch (Movies / TV Shows were unreachable), the search field shows a gold ring on TV while read-only (Up "landed nowhere"). (3) **Connection cue in Multiview's channel picker** (owner: "beside the playlist name ... 1/4 cue in small"): `ConnectionSourceTag` on Android's and computers' / Apple's pickers; `ConnectionCheck.inUse` shares one request per account. Rows in dev-notes/bugs-and-fixes.md, features.md. Analyze 16, 3350 tests, native MultiviewTilesTest 12. Not tested on a Fire Stick / Apple TV. Apple TV sideload build from this main (apple session).
 - **Claude (apple session), 2026-12-02 - Apple review of the 9 branches below (`claude/apple-main-check`, worktree
   `VesperTV-claude-applecheck`, from main 7de220ca; owner via Android: "Check with the apple session if anything needs

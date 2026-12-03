@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/screens/archive_playback.dart';
 import 'package:nox_iptv/services/archive_api_service.dart';
+import 'package:nox_iptv/services/archive_left_out.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/archive_stream_session.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -62,7 +63,7 @@ void main() {
     expect(web.url, 'https://cdn.example/a.mkv');
   });
 
-  Future<(List<ArchiveStream>, int)> fetch() async {
+  Future<(List<ArchiveStream>, ArchiveLeftOut?)> fetch() async {
     final api = ArchiveApiService(
         client: MockClient((r) async => http.Response(
             jsonEncode({
@@ -73,30 +74,32 @@ void main() {
               ]
             }),
             200)));
-    var skipped = -1;
+    ArchiveLeftOut? left;
     final streams = await api.fetchStreams(
         'https://aio.example', ArchiveType.movie, 'tt36413910',
-        skippedUsenet: (n) => skipped = n);
-    return (streams, skipped);
+        onLeftOut: (l) => left = l);
+    return (streams, left);
   }
 
   test('listed where the engine plays them (Android)', () async {
     usenet.debugSupported = true;
-    final (streams, skipped) = await fetch();
+    final (streams, left) = await fetch();
     expect(streams.where((s) => s.isUsenet), hasLength(2));
-    expect(skipped, 0);
+    // Only the torrent entry was left out.
+    expect(left?.chip(), 'Torrents only');
   });
 
   test('left out and counted elsewhere: "Usenet only"', () async {
     usenet.debugSupported = false;
-    final (streams, skipped) = await fetch();
+    final (streams, left) = await fetch();
     expect(streams, isEmpty);
-    expect(skipped, 2);
+    // Usenet's word wins over the torrent entry beside it.
+    expect(left?.chip(), 'Usenet only');
     final session = ArchiveStreamSession(isCurrent: () => true);
     session.statuses['aio'] = ArchiveSourceStatus.loading;
-    session.finish('aio', const [], skippedUsenet: skipped);
-    expect(session.usenetOnly, {'aio'});
-    expect(session.onlyUsenetFound, isTrue);
+    session.finish('aio', const [], leftOut: left);
+    expect(session.leftOut.keys, ['aio']);
+    expect(session.onlyLeftOut, isNotNull);
     expect(onlySkippedMessage(session), usenetOnlyMessage());
     session.dispose();
   });
