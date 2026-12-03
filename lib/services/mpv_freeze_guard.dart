@@ -33,6 +33,11 @@ typedef MpvFreezeTarget = ({
 /// first picture, for audio-only channels or a picture slower than 1 fps.
 /// Also: no new picture for [starvedFor] polls with under a second cached
 /// while [starvedBytes] arrived = a reload (same limit), as on Android.
+/// And [noData]: no new picture for [noDataFor] polls with under a second
+/// cached while under [noDataBytes] arrived = the provider stopped sending:
+/// DesktopLiveRecovery's reconnect at once, not its 25 s buffering timer
+/// (owner's ESPN 4K, LOG-2WYQKG, Apple TV 1160: 24 s of "Reconnecting"
+/// before the first try).
 ///
 /// **Which mpv property says "a new frame was shown"** (checked with the
 /// app's own libmpv, v0.36.0-403 / FFmpeg 6.0 from the Windows build, with
@@ -67,12 +72,15 @@ class MpvFreezeGuard {
     required this.read,
     required this.nudge,
     required this.reload,
+    this.noData,
     DateTime Function()? clock,
     void Function(String line)? log,
     this.interval = const Duration(seconds: 1),
     this.stuckFor = 3,
     this.starvedFor = 10,
     this.starvedBytes = 2 * 1024 * 1024,
+    this.noDataFor = 8,
+    this.noDataBytes = 256 * 1024,
     this.maxReloads = 2,
     this.reloadWindow = const Duration(minutes: 5),
     this.reportEvery = 10,
@@ -92,6 +100,10 @@ class MpvFreezeGuard {
   /// Reopen the channel (DesktopLiveRecovery's reconnect).
   final Future<void> Function() reload;
 
+  /// The stream stopped coming ([noDataFor], [noDataBytes]): reconnect.
+  /// Not counted against [maxReloads] (the reconnect has its own waits).
+  final void Function(String why)? noData;
+
   final DateTime Function() _clock;
   final void Function(String line) _log;
   final Duration interval;
@@ -104,6 +116,13 @@ class MpvFreezeGuard {
 
   /// Bytes that must reach mpv's cache meanwhile (it isn't the network).
   final int starvedBytes;
+
+  /// Polls without a new picture, nearly nothing arriving, before [noData].
+  final int noDataFor;
+
+  /// Under this much in [noDataFor] polls = the stream stopped (a 1.5
+  /// Mbit/s SD channel brings ~1.5 MB in 8 s).
+  final int noDataBytes;
   final int maxReloads;
   final Duration reloadWindow;
 
@@ -363,6 +382,15 @@ class MpvFreezeGuard {
                   'fw=${fw ~/ 1024}KB underrun=${_yn(cache.underrun)})');
         }
         final arrived = math.max(0, fw - (_starvedFrom ?? fw));
+        final stopped = noData;
+        if (stopped != null && _starved >= noDataFor && arrived < noDataBytes) {
+          _starved = 0;
+          final why = 'no picture for ${noDataFor}s, ${arrived ~/ 1024} KB '
+              'arrived (the stream stopped coming)';
+          _say('LiveFreeze: $why on "$_label": reconnecting (${state()})');
+          stopped(why);
+          return;
+        }
         if (_starved >= starvedFor) {
           _starved = 0;
           if (arrived >= starvedBytes && _step < 2) {
