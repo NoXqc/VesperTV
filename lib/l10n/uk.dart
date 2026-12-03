@@ -4516,4 +4516,44 @@ const Map<String, String> kUkStreams = {
   "Opening the usenet file…": "Відкриття файлу usenet…",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Нові цифрові релізи фільмів і серіалів у Media Hub, з будь-яким доповненням, що відтворює назви з IMDb. Працює з каталогом Cinemeta або без нього.",
+  // Dispatcharr DVR (2026-12-03)
+  "Dispatcharr records it, even with this box off.":
+      "Dispatcharr запише це, навіть коли цей пристрій вимкнено.",
+  "Record every episode on the server":
+      "Записувати кожен епізод на сервері",
+  "New episodes only":
+      "Лише нові епізоди",
+  "Only the ones the guide marks as new":
+      "Лише ті, що телегід позначає як нові",
+  "The server records every episode of {title}.":
+      "Сервер записуватиме кожен епізод {title}.",
+  "The server records the new episodes of {title}.":
+      "Сервер записуватиме нові епізоди {title}.",
+  "Dispatcharr has no guide for this channel, so it can't find the episodes.":
+      "Dispatcharr не має телегіда для цього каналу, тож не може знайти епізоди.",
+  "On the Dispatcharr server":
+      "На сервері Dispatcharr",
+  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.":
+      "На сервері Dispatcharr ще нічого немає. Утримуйте OK на каналі в ефірі й виберіть «Записати на сервері».",
+  "A recording on the Dispatcharr server is ready.":
+      "Запис на сервері Dispatcharr готовий.",
+  "A recording on the Dispatcharr server stopped early. What it recorded is in Recordings.":
+      "Запис на сервері Dispatcharr зупинився раніше. Те, що він записав, є в «Записах».",
+  "A recording on the Dispatcharr server failed.":
+      "Запис на сервері Dispatcharr не вдався.",
+  // Dispatcharr weekly recording + DVR Access (2026-12-03)
+  "For 1 month":
+      "На 1 місяць",
+  "For 3 months":
+      "На 3 місяці",
+  "For 6 months":
+      "На 6 місяців",
+  "Until {date}":
+      "До {date}",
+  "The server records {title} every {day} at {time} until {date}.":
+      "Сервер записуватиме {title} щоразу {day} о {time} до {date}.",
+  "The server's clock doesn't match this device's, so a weekly recording would start at the wrong time.":
+      "Годинник сервера не збігається з годинником цього пристрою, тож щотижневий запис почався б не в той час.",
+  "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.":
+      "Для запису на сервері Dispatcharr потрібен «DVR Access: Manage». Попросіть адміністратора вашого Dispatcharr.",
 };

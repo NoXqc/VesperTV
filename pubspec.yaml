@@ -46,6 +46,10 @@ dependencies:
   # Already pulled in transitively (sqflite_common_ffi, path_provider) —
   # added explicitly for DesktopRecorder's disk-space call on Windows.
   ffi: ^2.2.0
+  # IANA time-zone rules (pure Dart, every platform): a Dispatcharr weekly
+  # recording is set in the server's own time zone (DispatcharrDvr
+  # .weeklyPlan). Only the 10-year data set is loaded (~67 KB).
+  timezone: ^0.11.2
   # Windows-only playback — video_player_hdr (used on every other platform,
   # untouched) has no Windows implementation at all. Deliberately only the
   # Windows native-library package below, not macos/linux/android/ios ones

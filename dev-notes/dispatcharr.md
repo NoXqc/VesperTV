@@ -210,3 +210,123 @@ Fix: `DispatcharrApi.streamProfiles` (Redirect ids + default, cached 10 min, unr
 shown it (admins: what Dispatcharr's redirect hands out, without the M3U-profile URL rewriting; no `X-API-Key` to the
 provider), else `streamUrl(..., skipRedirect: true)` with the key. Streamer-level users: skip_redirect is ignored for
 them (no fix possible; they likely can't list streams either). `test/dispatcharr_redirect_test.dart`.
+
+## 2026-12-03: DVR, "Record on the server" (`claude/dispatcharr-dvr`)
+Discord suggestion (tagged Planned), owner: "Dispatcharr DVR integration, similar to the existing Record on the server for
+Tuliprox". Shared Dart, so every platform: Android, Apple TV, iPhone, computers.
+- **What the viewer gets:** on a live channel of the signed-in Dispatcharr (`refOf`: same host / port, Xtream id or M3U
+  uuid), the hold menu (Timeline guide / channel list, `TvHomeScreen._showChannelOptions`) and the player's Channel
+  schedule (`programme_actions.dart`, both players) offer **Record on the server** (the show held or on now) and, when the
+  server has a guide for the channel, **Record every episode on the server** (asks Every airing / New episodes only,
+  `widgets/dispatcharr_record.dart`) and **Record weekly on the server** (asks For 1 month / For 3 months (focused) /
+  For 6 months, each with its last day; owner 2026-12-03: "Yes add an end point"). An account whose DVR Access is View or
+  None gets one line instead of the rows: "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your
+  Dispatcharr admin." (`DispatcharrNeedsManage`, not focusable; owner: "Yes add a line"), and the same line once at the
+  top of Recordings > On the Dispatcharr server. Recordings gets **On the Dispatcharr server** (`RecordingsScreen
+  ._dispatcharrSection`): series rules as cards (Every airing / New episodes only, N scheduled, Next), weekly rules as
+  cards (name, Every {day} at {time} on this device's clock from its next recording, Until {date}, N scheduled; their
+  recordings are on the card, not one by one; OK = Stop weekly recording), what records now
+  (REC), one-off recordings to come, finished / stopped / interrupted / failed ones. OK on a finished one plays it; hold
+  OK = Play (also while it records), Stop recording, Cancel recording (to come), Delete from the server; OK on a rule card
+  = Stop series recording (the server also cancels its airings to come). The page re-reads every 30 s while something
+  records, starts within 10 min or just ended. Every recording on the server (one-offs, series and weekly rules, from any
+  device) gets one TopNotice when it's over (ready / stopped early / failed), see "Ready notices" below.
+- **Apple TV / iPhone / Mac / Linux** (`RecordingService.serverRecordingsOnly`): the Recordings row / top-pill slot /
+  Settings tab switch show once `DispatcharrDvr.serverDvr` is on (signed in, the account may view, a playlist of this
+  profile plays from that server; `checkOnce` once a run, again after a sign-in change), like `Tuliprox.serverDvr`.
+- **Code:** `services/dispatcharr_dvr.dart` (`part of` dispatcharr.dart): `DispatcharrDvrAccess`, `DispatcharrRecording`,
+  `DispatcharrSeriesRule`, `DispatcharrDvrApi` (extension on `DispatcharrApi`), `DispatcharrDvr` (singleton: access once
+  per sign-in, channel details + guide cached, `canRecordNow` / `canRecordSeriesNow` for menus that open at once,
+  `needsWarm` / `warm` with a 900 ms cap before a menu, `recordOnce`, `recordSeries`, `serverRecordings`,
+  `recordingChannel`, `delete` / `stop` / `deleteRule`, `weeklyPlanNow` / `recordWeekly` / `deleteWeekly`,
+  `recordNeedsAccess`). `DispatcharrAccount.dvr` from users/me.
+- **Endpoints (0.34.1, `apps/channels/api_views.py`), all `X-API-Key`:**
+  - `POST /api/channels/recordings/` `{channel, start_time, end_time, custom_properties: {program: {title, description,
+    tvg_id, epg_source_id, start_time, end_time}}}`, what Dispatcharr's own guide sends: a `program` dict = the server's DVR
+    pre / post padding applies, and with the server's `tvg_id` + exact times the file is named from its guide (season /
+    episode). Times in UTC. A past show = 400 "End time must be in the future." (-> "This show has already ended...").
+  - `GET /api/channels/recordings/` (a plain list, no paging; scoped to the channels the user may watch). Status in
+    `custom_properties.status`: none until it starts, `recording`, then `completed` / `stopped` (stop endpoint) /
+    `interrupted` (`bytes_written`, `remux_success` at the end). Past its end with no status = it never ran (Failed).
+  - `DELETE /api/channels/recordings/{id}/` (cancel one to come; one recording now is ended and deleted with its file),
+    `POST .../{id}/stop/` (ends early, keeps what it recorded; status `stopped` comes before the MKV is made).
+  - Series rules: `GET/POST /api/channels/series-rules/` `{tvg_id, title, title_mode: exact, mode: all|new, channel_id,
+    epg_source_id}` (upsert by tvg_id + title + source; kept server-wide in CoreSettings, not per user), then `POST
+    .../series-rules/evaluate/` `{tvg_id}` (synchronous, `scheduled` = how many it added now; the server also evaluates
+    after guide updates). `DELETE .../series-rules/?tvg_id=&title=&epg_source_id=` removes the rule AND its airings to
+    come. The guide channel: `GET /api/channels/channels/{id}/` `effective_epg_data_id` -> `GET /api/epg/epgdata/{id}/`
+    `tvg_id` + `epg_source` (any standard user may read both). No guide on the server = no series row.
+  - **Playback:** `GET /api/channels/recordings/{id}/file/` (the MKV, HTTP Range 206) and while it records (or just
+    stopped, `remux_success` not there yet) `.../hls/index.m3u8` (EVENT playlist, 4 s segments as absolute URLs through
+    the same route). `file/` on a recording in progress = 302 to the HLS, which ExoPlayer would open as a progressive
+    file: the app picks the `.m3u8` itself (`DispatcharrDvrApi.recordingUrl`). Both need the key on EVERY request
+    (`RECORDING_PLAYBACK_AUTHENTICATORS` = JWT header, `X-API-Key`, `?token=` JWT only): the recording `Channel` carries
+    `httpHeaders: {'X-API-Key': key}`; ExoPlayer sends default request properties on segments, mpv / FFmpeg's HLS reader
+    passes `headers` on to segments (checked with ffmpeg). No key = 403. Channel id `<playlist>::dsprec_<id>`, `onDemand`,
+    the playlist of a channel on that server (PlaybackService refuses channels of a playlist that is off).
+- **Who may do what** (`custom_properties.dvr_access`, `apps/channels/dvr_access.py`; Dispatcharr's user form "DVR
+  Access": None / View / Manage): admins = manage; standard users = **view by default** (list + play), `manage` to record
+  / delete / rules, `none`; streamers (level 0) never. Create / delete / stop / rules = `IsAdminOrDVRManager` (403
+  otherwise). VesperTV shows the record rows and Stop / Cancel / Delete only for manage. Recordings belong to the server:
+  every viewer sees every recording on channels they may watch (not "mine").
+- **Weekly = Dispatcharr's Recurring rules** (`/api/channels/recurring-rules/`, list / create / delete = manage only; a
+  View user gets 403 even on the list): `{channel, days_of_week: [0 = Monday], start_time, end_time ("HH:MM:SS"),
+  start_date, end_date (both days included), name, enabled}`. The times are wall-clock on the **server's** clock
+  (`_system_timezone()`: `/api/core/settings/` key `system_settings` `value.time_zone`, any user may read it; unset =
+  UTC). Creating one makes every recording up to the end date at once (`sync_recurring_rule_impl`, status
+  `scheduled`, `custom_properties.rule` `{id, type: recurring}`; the hourly `maintain_recurring_recordings` keeps it
+  topped up); deleting it removes its recordings with `start_time >= now` (`purge_recurring_rule_impl`): **the ones still
+  to come are cancelled, one recording now and the finished ones stay**. An end date is required by the API.
+  - **The clock:** `package:timezone` (IANA rules, pure Dart, every platform; `latest_10y` data = 67 KB in the app,
+    chosen over the offset-only fallback) turns the show's start / end into the server's day + times
+    (`dispatcharrWeeklyPlan`). Each week up to the end date is compared with this device's clock (Dart's local
+    DateTime: the OS's own rules on Android, Apple and computers): where the two zones change to or from summer time on
+    different dates (a server on UTC, a viewer in Toronto), the server would record an hour off from then on, so the rule
+    ends the week before (`clipped`; the choice shows that earlier day, Send log says why). Not even the first week
+    matching, a server zone the IANA rules don't know, or settings that can't be read = no weekly row (logged once per
+    show). "UTC" (Dispatcharr's default) maps to `tz.UTC` (the 10-year data has no plain "UTC" zone).
+  - **Checked after creating:** the recordings the rule made must start on the show's weekday / hour / minute on this
+    device's clock; any that don't = the rule is deleted again and the viewer reads "The server's clock doesn't match
+    this device's, so a weekly recording would start at the wrong time." (a server whose workers use another zone than its
+    setting, for one).
+- **Not done:** Rules made in Dispatcharr's page with title contains / regex show as cards but their airings stay listed one by one (VesperTV
+  matches exact titles). No live DVR events (Dispatcharr's WebSocket takes a sign-in token, not the API key): the
+  Recordings page re-reads every 30 s while busy and the ready notices poll (below). No comskip / extend.
+- **Ready notices** (owner on the live-events question: "do what you would recommend"; `DispatcharrDvr.checkRecordings`
+  / `_observe`): one `GET /api/channels/recordings/` when the TV home starts (`checkOnce`), then one every 150 s
+  (`pollEvery`) only while the app is on screen (lifecycle resumed / inactive; off screen = no request, looked at again
+  later) AND something records or starts within 10 min; otherwise no request until 10 min before the next start (one
+  timer), none at all when nothing is to come. A recording is followed once this device sees it recording or starting
+  within 10 min, or asked it here; it's told about once (`_told`) when it leaves recording: completed / stopped = "is
+  ready", interrupted = "stopped early", never ran = "failed". Never-seen ones (old finished ones at launch) are never
+  told. View users are told too (they can play them); None = no looks. A recording still "recording" 30 min past its end
+  stops the 150 s looks. The Recordings page's own reads and Record weekly's check feed it (no extra request). Send log:
+  `DispatcharrDvr: recordings ended: <id> <status>, ...` only when a look finds one; nothing per idle look. Checked on
+  the PC's server: a recording another user made, watched as the View user: one "is ready" when it completed, the old
+  finished one silent.
+- **Verified against a real Dispatcharr 0.34.1** (Docker on the PC, `vespertv-dispatcharr-dvr`, port 9192, test stream
+  + XMLTV served inside the container; the old `vespertv-dispatcharr-test` container was left alone): with curl and with
+  the app's own Dart code (a temporary test with real sockets, not committed): view user 403 on create / delete, plays
+  the MKV (206) with its key, 403 without; manage user: one-off on an Xtream channel and on an M3U channel (by-uuids),
+  past show = 400 -> "ended", cancel one to come, series rule (new) + evaluate (25 airings) + delete (its airings gone),
+  `recording` status, HLS playlist + segment (TS sync byte) with the key while it records, stop -> `stopped`, the ready
+  notice, the finished MKV with Range, delete. ffprobe / ffmpeg (mpv's readers) with the header: MKV and the live HLS
+  play. Weekly (same way, the PC's own clock = Eastern): a View user is refused (403) on recurring rules and gets the
+  line; server on America/Toronto: a Thursday 18:20 show for 1 month = rule `18:20:00`, 5 recordings all Thursday 18:20
+  here, removed with the rule (all 5 gone); server switched to UTC (then back): 3 months = `23:20:00` until 3 March, 6
+  months shortened to 11 March 2027 (Toronto moves its clocks on the 14th), 15 recordings all 18:20 here, removed. Not
+  run in the app UI on a device (Android box, Apple TV, iPhone, computer).
+- Send log: `DispatcharrDvr: this account may record|watch recordings|not use the DVR`, `record once channel N: M min,
+  starts in K min`, `recording N scheduled`, `series rule on channel N (new|all): K scheduled`, `delete N`, `stop N`,
+  `... refused (HTTP n)`, `Recordings page: ...`, `recording N ended (status)`. Ids and counts only, never the key or a
+  path with a login.
+- Tests: `test/dispatcharr_dvr_test.dart` (37: access levels, menu rows learn once, request bodies, M3U uuid, refusals,
+  series rule + no guide, recordings / rules / names, playback URLs + header, delete / stop / rule delete, serverDvr,
+  ready / stopped early / failed notices, the Recordings page section + hold menus per access + the View line + a weekly
+  card, the programme menu rows + weekly choice + the View line, weekly plans (same zone 1 / 3 / 6 months, server on UTC
+  shortened at the clock change, past midnight, short month, day-long show), the weekly row, the rule body and the
+  after-check that removes a rule an hour off), ready notices (a weekly rule's recording recording -> completed = one
+  notice, old finished ones at launch = none, None = no looks, asked here, stopped early / never ran) and how often it
+  looks (nothing to come = one request in 2 h, one recording = every 150 s on screen and none off screen, the next one in
+  an hour = nothing until 10 min before). `DispatcharrDvr.debugDeviceZone` / `debugForeground` pin the device clock and
+  screen in tests.

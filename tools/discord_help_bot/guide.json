@@ -1368,6 +1368,14 @@
     "url": "https://vespertv.app/remote.html#Recordings"
   },
   {
+    "id": "2f28f81918ae76e7",
+    "category": "Recordings",
+    "title": "Record on your Dispatcharr server",
+    "answer": "Signed in at Settings › Dispatcharr with an account that may record (an admin, or a user the admin gave DVR Access: Manage), a channel of that server's playlist offers Record on the server in its hold menu (Timeline guide or channel list) for the show held or on now, and in the player's Channel schedule. Record every episode on the server asks Every airing or New episodes only (the ones Dispatcharr's guide marks new) and needs Dispatcharr to have a guide for that channel. Record weekly on the server records that time every week for 1, 3 (picked first) or 6 months; each choice shows its last day, which comes earlier when your Dispatcharr's clock changes for summer time on another date than this device's (a server set to UTC, for one), so it never records an hour off. Dispatcharr records even with this box off, with its own start and end padding. Recordings shows them under On the Dispatcharr server on every device (Android, Apple TV, iPhone, computers): OK on a finished one plays it, hold OK to play one that is recording now, stop it early (what it recorded stays), cancel one to come or delete one from the server; OK on an Every episode or weekly card stops it and cancels its recordings to come (recordings made stay). While VesperTV is open, it says when a recording on the server ends (ready, stopped early or failed), whoever asked for it. An account that may only watch recordings (DVR Access View, the default for users) sees and plays them but can't record or delete: where Record on the server would be, a line says recording needs DVR Access: Manage from your Dispatcharr admin. Recordings belong to the server: everyone on it who may watch them sees them.",
+    "controls": "Hold OK on a channel · Record on the server DISPATCHARR",
+    "url": "https://vespertv.app/remote.html#Recordings"
+  },
+  {
     "id": "a5ce640c0069d8af",
     "category": "Recordings",
     "title": "Watch what your Android box recorded",

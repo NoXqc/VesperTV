@@ -4683,4 +4683,44 @@ const Map<String, String> kEsStreams = {
   "Opening the usenet file…": "Abriendo el archivo de usenet…",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Los nuevos estrenos digitales de películas y series en el Media Hub, con cualquier complemento que reproduzca títulos de IMDb. Funciona con o sin el catálogo de Cinemeta.",
+  // Dispatcharr DVR (2026-12-03)
+  "Dispatcharr records it, even with this box off.":
+      "Dispatcharr lo graba, incluso con este aparato apagado.",
+  "Record every episode on the server":
+      "Grabar cada episodio en el servidor",
+  "New episodes only":
+      "Solo episodios nuevos",
+  "Only the ones the guide marks as new":
+      "Solo los que la guía marca como nuevos",
+  "The server records every episode of {title}.":
+      "El servidor grabará cada episodio de {title}.",
+  "The server records the new episodes of {title}.":
+      "El servidor grabará los episodios nuevos de {title}.",
+  "Dispatcharr has no guide for this channel, so it can't find the episodes.":
+      "Dispatcharr no tiene guía para este canal, así que no puede encontrar los episodios.",
+  "On the Dispatcharr server":
+      "En el servidor Dispatcharr",
+  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.":
+      "Todavía no hay nada en el servidor Dispatcharr. Mantén OK en un canal en directo y elige Grabar en el servidor.",
+  "A recording on the Dispatcharr server is ready.":
+      "Una grabación en el servidor Dispatcharr está lista.",
+  "A recording on the Dispatcharr server stopped early. What it recorded is in Recordings.":
+      "Una grabación en el servidor Dispatcharr se detuvo antes de tiempo. Lo que grabó está en Grabaciones.",
+  "A recording on the Dispatcharr server failed.":
+      "Falló una grabación en el servidor Dispatcharr.",
+  // Dispatcharr weekly recording + DVR Access (2026-12-03)
+  "For 1 month":
+      "Durante 1 mes",
+  "For 3 months":
+      "Durante 3 meses",
+  "For 6 months":
+      "Durante 6 meses",
+  "Until {date}":
+      "Hasta el {date}",
+  "The server records {title} every {day} at {time} until {date}.":
+      "El servidor grabará {title} cada {day} a las {time} hasta el {date}.",
+  "The server's clock doesn't match this device's, so a weekly recording would start at the wrong time.":
+      "El reloj del servidor no coincide con el de este aparato, así que una grabación semanal empezaría a la hora equivocada.",
+  "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.":
+      "Grabar en el servidor Dispatcharr requiere «DVR Access: Manage». Pídeselo al administrador de tu Dispatcharr.",
 };
