@@ -4478,6 +4478,10 @@ const Map<String, String> kPl = {
   "No other app can play this. Playing in VesperTV.":
       "Żadna inna aplikacja nie może tego odtworzyć. Odtwarzanie w VesperTV.",
   "Play with": "Odtwórz za pomocą",
+  // Settings > Playback > Video player (AetherEngine, iOS / tvOS 18+).
+  "Video player": "Odtwarzacz wideo",
+  "Automatic: full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode and Dolby Atmos reaches your receiver. A stream it can't open plays with mpv instead. AetherEngine: never switches to mpv (to try it out). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie.":
+      "Automatycznie: pełny ekran gra przez AetherEngine, czyli własny odtwarzacz Apple: Dolby Vision i HDR przełączają tryb telewizora, a Dolby Atmos trafia do amplitunera. Strumień, którego nie da się w nim otworzyć, gra przez mpv. AetherEngine: nigdy nie przechodzi na mpv (do wypróbowania). mpv: odtwarzacz, który VesperTV miał zawsze. Podgląd, miniodtwarzacz i Multiview zawsze używają mpv. Działa od następnego kanału lub filmu.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
