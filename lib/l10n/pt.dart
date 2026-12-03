@@ -4576,4 +4576,6 @@ const Map<String, String> kPt = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Só foram encontradas transmissões usenet, e por agora a {app} só reproduz usenet no Android. Aqui, configure o suplemento com um serviço usenet que envie ligações (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "A abrir o ficheiro usenet…",
+  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
+      "Os novos lançamentos digitais de filmes e séries no Media Hub, com qualquer extra que reproduza títulos do IMDb. Funciona com ou sem o catálogo Cinemeta.",
 };

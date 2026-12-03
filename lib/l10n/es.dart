@@ -4563,4 +4563,6 @@ const Map<String, String> kEs = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Solo se encontraron streams de usenet, y {app} reproduce usenet solo en Android por ahora. Aquí, configura el complemento con un servicio de usenet que envíe enlaces (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Abriendo el archivo de usenet…",
+  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
+      "Los nuevos estrenos digitales de películas y series en el Media Hub, con cualquier complemento que reproduzca títulos de IMDb. Funciona con o sin el catálogo de Cinemeta.",
 };

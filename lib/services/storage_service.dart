@@ -1337,6 +1337,15 @@ class StorageService {
   Future<void> setHubIptvSources(bool value) =>
       _prefs.setBool(_vk('vesper_hub_iptv_sources'), value);
 
+  /// Settings > Appearance > Movies & TV Shows > What's New: the Media Hub's
+  /// What's New row + slideshow (per viewer, on). Its own switch since
+  /// 2026-12-02: it was tied to Show Cinemeta catalog, so viewers who hid
+  /// Cinemeta's rows (AIOMetadata / AIOStreams catalogs) lost it too.
+  bool getHubWhatsNewRow() =>
+      _prefs.getBool(_vk('vesper_archive_whats_new')) ?? true;
+  Future<void> setHubWhatsNewRow(bool value) =>
+      _prefs.setBool(_vk('vesper_archive_whats_new'), value);
+
   /// Sports Trak's league rail shows the names (device-only).
   bool getSportsRailExpanded() =>
       _prefs.getBool('vesper_sports_rail_expanded') ?? false;

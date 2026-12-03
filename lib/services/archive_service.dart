@@ -619,12 +619,13 @@ class ArchiveService extends ChangeNotifier {
   /// add-on with IMDb streams, or the IPTV copies in Sources. Apple TV /
   /// iPhone (App Store build, no add-ons there; owner, 2026-12-01): the
   /// viewer's own media server instead of an add-on (a title is looked up on
-  /// it by name, [_serverTitleStreams]). A built-in row like Cinemeta's
-  /// Popular: off with "Show Cinemeta catalog". Hide / move it with
-  /// Customize Media Hub.
+  /// it by name, [_serverTitleStreams]). Its own switch ([whatsNewOn]), not
+  /// "Show Cinemeta catalog": viewers whose catalogs come from AIOMetadata /
+  /// AIOStreams hide Cinemeta's rows and lost What's New with them
+  /// (di5cord20, 2026-12-02). Hide / move the row with Customize Media Hub.
   bool _digitalOn(List<ArchiveSource> enabled) =>
       HubDigitalReleases.available &&
-      showCinemetaCatalog &&
+      whatsNewOn &&
       !isKidsProfile &&
       ((iptvStreams != null && iptvSources) ||
           enabled.any((s) => appStoreBuild
@@ -636,6 +637,15 @@ class ArchiveService extends ChangeNotifier {
               : s.streamOnly || s.supportsImdb('stream', 'movie')));
 
   bool get showCinemetaCatalog => _storage.getArchiveCinemetaCatalog();
+
+  /// Settings > Appearance > Movies & TV Shows > What's New ([_digitalOn]).
+  bool get whatsNewOn => _storage.getHubWhatsNewRow();
+
+  Future<void> setWhatsNewOn(bool on) async {
+    await _storage.setHubWhatsNewRow(on);
+    _notify();
+    if (on) await refresh();
+  }
 
   Future<void> setShowCinemetaCatalog(bool on) async {
     await _storage.setArchiveCinemetaCatalog(on);

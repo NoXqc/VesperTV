@@ -378,6 +378,7 @@ class SettingsCatalog {
 
   SettingsCategory _appearance(AppPreferences prefs) {
     final timeline = prefs.guideViewMode == 'timeline';
+    final archive = context.watch<ArchiveService?>();
     return SettingsCategory(
       id: 'appearance',
       icon: Icons.palette_outlined,
@@ -809,6 +810,15 @@ class SettingsCatalog {
               onChanged: prefs.setMixFavoritePlaylists),
         ]),
         SettingsSection(title: tr('Movies & TV Shows'), [
+          if (archive != null)
+            SettingsToggle(
+                id: 'hub_whats_new_row',
+                icon: Icons.fiber_new_outlined,
+                title: tr("What's New"),
+                help: tr(
+                    "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog."),
+                value: archive.whatsNewOn,
+                onChanged: archive.setWhatsNewOn),
           SettingsToggle(
               id: 'hub_whats_new',
               icon: Icons.new_releases_outlined,
