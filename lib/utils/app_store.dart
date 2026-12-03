@@ -27,8 +27,22 @@ import 'package:flutter/foundation.dart';
 /// own collections for their server (its libraries fill the tiles), with no
 /// community pack and no From phone (they are on their phone).
 bool get appStoreBuild =>
-    debugAppStoreBuild ??
-    (const bool.fromEnvironment('VESPER_APPSTORE') || Platform.isIOS);
+    kAppStoreBinary || (debugAppStoreBuild ?? Platform.isIOS);
+
+/// The iPhone / Apple TV builds made for the App Store (ios-build.yml,
+/// tvos-build.yml: `--dart-define=VESPER_APPSTORE=true`). App Review
+/// rejected Apple TV 921 and 929 (Guideline 2.5.19, 2026-11-24) for code in
+/// the binary: torrent / debrid streaming that [appStoreBuild] only hid.
+/// Code behind this constant is left out of the build by the compiler, not
+/// hidden: debrid accounts, torrent / usenet stream handling, Stremio
+/// add-ons and their import, Cinemeta, YouTube's own trailer files, and the
+/// texts that name them (`kFrStreams` etc. in lib/l10n). Gate such code with
+/// `if (!kAppStoreBinary)` or `kAppStoreBinary ? .. : ..` on this constant
+/// itself (a getter that reads it is not enough for the compiler), and keep
+/// those words out of code an Apple build keeps:
+/// tools/appstore/check_binary.py fails the CI build when App.framework
+/// names one (dev-notes/apple-platforms.md "App Store binary").
+const bool kAppStoreBinary = bool.fromEnvironment('VESPER_APPSTORE');
 
 /// Tests: act as an Apple (App Store) build, or not; null = the real build.
 @visibleForTesting

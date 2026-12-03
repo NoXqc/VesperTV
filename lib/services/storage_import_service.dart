@@ -10,6 +10,7 @@ import 'backup_service.dart';
 import 'm3u_parser.dart';
 import 'addon_import.dart';
 import 'local_playlist_files.dart';
+import '../utils/app_store.dart';
 
 class StorageItem {
   const StorageItem(
@@ -192,7 +193,9 @@ class StorageImportService {
     void visit(Object? value, int depth) {
       if (depth > 8) return;
       if (value is String) {
-        links.addAll(AddonImporter.linksIn(value.replaceAll(r'\/', '/')));
+        if (!kAppStoreBinary) {
+          links.addAll(AddonImporter.linksIn(value.replaceAll(r'\/', '/')));
+        }
         final trimmed = value.trim();
         if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
           try {

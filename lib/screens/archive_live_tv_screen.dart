@@ -10,6 +10,7 @@ import '../models/channel.dart';
 import '../services/archive_playback_sources.dart';
 import '../services/archive_service.dart';
 import '../services/desktop_mini_player.dart';
+import '../services/external_player.dart';
 import '../services/playback_service.dart';
 import 'desktop_player_screen.dart';
 import 'player_screen.dart';
@@ -221,7 +222,8 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
         await Navigator.of(context).push(MaterialPageRoute(
             builder: (_) =>
                 DesktopPlayerScreen(channel: channel, sources: sources)));
-      } else {
+      } else if (!await ExternalPlayer.instance.handOff(channel)) {
+        // (Settings > Playback > Play in another app took it otherwise.)
         await playback.play(channel);
         if (!mounted) return;
         await Navigator.of(context).push(PlayerPageRoute(

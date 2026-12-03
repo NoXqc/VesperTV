@@ -54,6 +54,7 @@ import 'services/content_updates.dart';
 import 'services/device_defaults.dart';
 import 'services/device_memory_service.dart';
 import 'services/extra_root_certs.dart';
+import 'services/external_player.dart';
 import 'services/epg_service.dart';
 import 'services/parental_pin.dart';
 import 'services/persistent_image_cache.dart';
@@ -94,6 +95,7 @@ import 'widgets/channel_number_overlay.dart';
 import 'widgets/native_video_hole.dart';
 import 'services/viewer_profile_service.dart';
 import 'models/cyberpunk_palette.dart';
+import 'utils/app_store.dart';
 import 'utils/constants.dart';
 import 'utils/startup_routes.dart';
 import 'utils/route_observer.dart';
@@ -165,8 +167,9 @@ Future<void> _main() async {
     }
     // Android 7.0 lacks Let's Encrypt's roots: blank logos / posters there.
     await ExtraRootCerts.installIfNeeded();
-    // Whether this APK carries the usenet engine (Media Hub usenet streams).
-    unawaited(UsenetStreams.instance.init());
+    // Whether this APK carries the usenet engine (Media Hub usenet streams;
+    // never in an App Store build).
+    if (!kAppStoreBinary) unawaited(UsenetStreams.instance.init());
   }
   // Plain `sqflite` has no Windows/Linux implementation at all — confirmed
   // via .flutter-plugins-dependencies: sqflite_android/sqflite_darwin exist
@@ -333,7 +336,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       !_preferences.hideLiveTv &&
       _preferences.effectiveStartSection == 'tv' &&
       _storage.getResumeLastChannelAtStartup() &&
-      _storage.getLastChannelId() != null;
+      _storage.getLastChannelId() != null &&
+      // Live TV plays in another app: no early play, no cover (the resume
+      // below shows its pill instead).
+      !ExternalPlayer.takesLiveTv(_storage);
 
   /// Read at launch for the early resume (then not again after the UI).
   bool _historyReadEarly = false;
@@ -1117,6 +1123,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }).catchError((Object _) {}));
       _playbackService = PlaybackService(_storage, _playlistManager)
         ..catchupGuide = ((live) => _epgService.getPrograms(live.epgId));
+      // Settings > Playback > Play in another app (Android).
+      ExternalPlayer.instance.attach(_storage, _playbackService);
       if (RecordingService.supported) {
         PlaybackService.confirmOpen = _confirmOpen;
         _playbackService.addListener(_reportPlayback);
@@ -1864,7 +1872,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     // Another start section (Startup > Open on) wins over full screen: the
     // channel then resumes in the background, like "with the guide open".
     final elsewhere = _preferences.effectiveStartSection != 'tv';
-    final fullscreen = _storage.getResumeLastChannelAtStartup() && !elsewhere;
+    // Settings > Playback > Play in another app takes live TV: never open
+    // another app by itself at launch; the Hold > to resume pill does it.
+    final external = ExternalPlayer.takesLiveTv(_storage);
+    final fullscreen =
+        _storage.getResumeLastChannelAtStartup() && !elsewhere && !external;
     final inGuide = !fullscreen &&
         (_storage.getResumeLastChannelInGuide() ||
             (elsewhere && _storage.getResumeLastChannelAtStartup()));

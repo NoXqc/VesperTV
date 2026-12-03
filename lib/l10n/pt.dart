@@ -174,7 +174,6 @@ const Map<String, String> kPt = {
       "Não foi possível alterar o Modo Desporto. Tenta novamente.",
   // Media Hub source cards.
   "Enabled": "Ativado",
-  "Catalogs from Cinemeta": "Catálogos do Cinemeta",
   "Media server": "Servidor multimédia",
   "Tracker lists": "Listas de trackers",
   "Catalogs only": "Só catálogos",
@@ -192,8 +191,6 @@ const Map<String, String> kPt = {
       "Descobre títulos aqui; a reprodução vem das tuas fontes acima.",
   "Popular · New · Featured": "Populares · Novos · Em destaque",
   "Catalogs for stream-only sources": "Catálogos para fontes só de streams",
-  "Posters and episode details may still use Cinemeta when this is off.":
-      "Os pósteres e os detalhes dos episódios podem continuar a usar o Cinemeta quando isto está desativado.",
   "Hold OK on Enabled to remove a source.":
       "Mantém OK premido em Ativado para remover uma fonte.",
   "Show under Other keeps a source behind the Other genre filter in Movies and TV Shows.":
@@ -1650,6 +1647,24 @@ const Map<String, String> kPt = {
       "Dados desportivos da ESPN e do TheSportsDB, tempos de saltar introdução do IntroDB. O VesperTV não é afiliado nem apoiado por eles, nem por qualquer liga ou equipa mostrada.",
   'The scores provider asked us to slow down. Scores will be back in a few minutes.':
       "O fornecedor de resultados pediu-nos que abrandássemos. Os resultados voltam dentro de alguns minutos.",
+  'ESPN refused this connection. VPNs are often blocked: try another VPN server or turn the VPN off.':
+      "A ESPN recusou esta ligação. As VPN são muitas vezes bloqueadas: experimente outro servidor VPN ou desligue a VPN.",
+  "ESPN refused the Sports helper too: in your VPN app, leave VesperTV Sports helper out of the VPN (split tunneling).":
+      "A ESPN também recusou o assistente de desporto: na sua app de VPN, deixe o VesperTV Sports helper fora da VPN (split tunneling).",
+  "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the Sports helper (Settings > Sports Trak) and leave it out of the VPN.":
+      "A ESPN recusou esta ligação. As VPN são muitas vezes bloqueadas: experimente outro servidor VPN, desligue a VPN ou adicione o assistente de desporto (Definições > Sports Trak) e deixe-o fora da VPN.",
+  "Scores with a VPN":
+      "Resultados com uma VPN",
+  "Sports helper installed":
+      "Assistente de desporto instalado",
+  "Add the Sports helper":
+      "Adicionar o assistente de desporto",
+  "ESPN, where Sports Trak gets its scores, refuses most VPN servers. The free Sports helper is a small separate app: leave it out of your VPN (split tunneling) and Sports Trak's score requests skip the VPN, while VesperTV and your channels stay in it. It only fetches scores, only for VesperTV.":
+      "A ESPN, de onde o Sports Trak obtém os resultados, recusa a maioria dos servidores VPN. O assistente de desporto gratuito é uma pequena app à parte: deixe-a fora da VPN (split tunneling) e os pedidos de resultados do Sports Trak passam ao lado da VPN, enquanto o VesperTV e os seus canais ficam nela. Só obtém resultados, só para o VesperTV.",
+  "Leave it out of your VPN":
+      "Deixe-o fora da VPN",
+  "The Sports helper is installed. In your VPN app, leave VesperTV Sports helper out of the VPN (split tunneling).":
+      "O assistente de desporto está instalado. Na sua app de VPN, deixe o VesperTV Sports helper fora da VPN (split tunneling).",
   'Trakt & Simkl': 'Trakt e Simkl',
   'Track what you watch, lists in the Media Hub':
       'Acompanha o que vês, listas no Media Hub',
@@ -1721,8 +1736,6 @@ const Map<String, String> kPt = {
       'Essa ligação não é uma fonte do Media Hub (precisa de streams de filmes ou séries).',
   'Removes every Media Hub source and its saved catalog from this device.':
       'Remove todas as fontes do Media Hub e o respetivo catálogo guardado deste dispositivo.',
-  'The Media Hub tab shows films and series from sources you add here. Any source that follows the catalog/stream add-on format works; a source that only offers streams by IMDb id gets its posters and episodes from Cinemeta. Only direct video links are played; torrent links are ignored.':
-      'O separador Media Hub mostra filmes e séries das fontes que adicionas aqui. Funciona qualquer fonte que siga o formato de extensões de catálogo/stream; uma fonte que só oferece streams por ID IMDb recebe os seus pósteres e episódios do Cinemeta. Só são reproduzidas ligações de vídeo diretas; as ligações torrent são ignoradas.',
   'Hide Media Hub': 'Ocultar Media Hub',
   'Removes the Media Hub tab.': 'Remove o separador Media Hub.',
   'Hide Multiview': 'Ocultar Multiview',
@@ -1988,21 +2001,12 @@ const Map<String, String> kPt = {
   "Saved — key verified ✓": "Guardado — chave verificada ✓",
   "Saved, but {service} rejected the key — double-check it":
       "Guardado, mas o {service} rejeitou a chave — verifica-a bem",
-  "Debrid accounts": "Contas Debrid",
   "This page doesn't add movies or shows":
       "Esta página não adiciona filmes nem séries",
-  "To watch with your Real-Debrid or TorBox account, add a Media Hub source that uses it, such as Torrentio or AIOStreams set up with your debrid key. Its movies and shows then appear in the Media Hub.":
-      "Para ver com a tua conta Real-Debrid ou TorBox, adiciona uma fonte do Media Hub que a use, como o Torrentio ou o AIOStreams configurado com a tua chave debrid. Os seus filmes e séries aparecem depois no Media Hub.",
   "Open Media Hub sources": "Abrir fontes do Media Hub",
   "What these keys do": "Para que servem estas chaves",
-  "Optional. Some debrid sources answer Play with a short \"being downloaded\" video while your account fetches the title. With your key here, VesperTV asks your account directly and puts a \"Ready\" tag on the poster as soon as the title is there. Without a key it still works: VesperTV asks the source again every minute.":
-      "Opcional. Algumas fontes debrid respondem a Reproduzir com um curto vídeo «a ser transferido» enquanto a tua conta obtém o título. Com a tua chave aqui, o VesperTV pergunta diretamente à tua conta e coloca uma etiqueta «Pronto» no póster assim que o título lá está. Sem chave também funciona: o VesperTV volta a perguntar à fonte a cada minuto.",
   "Only for the \"Ready\" tag. Add content in Media Hub sources":
       "Só para a etiqueta «Pronto». Adiciona conteúdo nas fontes do Media Hub",
-  "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (API key). Kept in VesperTV and only used to read your downloads list.":
-      "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (chave da API). Guardada no VesperTV e usada apenas para ler a tua lista de transferências.",
-  "Real-Debrid API token": "Token da API do Real-Debrid",
-  "TorBox API key": "Chave da API do TorBox",
   // Sports Trak: League bank heading for college conferences
   "College": "Universitário",
   // Settings > General > Support VesperTV
@@ -2035,8 +2039,6 @@ const Map<String, String> kPt = {
       "O formato deste ficheiro não pode ser reproduzido aqui. Tenta outra stream (uma MKV ou MP4).",
   "Your source sent a message instead of the video:":
       "A tua fonte enviou uma mensagem em vez do vídeo:",
-  "Check your source or debrid account (plan limits, active downloads), or pick another stream.":
-      "Verifica a tua fonte ou conta debrid (limites do plano, transferências ativas), ou escolhe outra stream.",
   "Check your source (plan limits, active downloads), or pick another stream.":
       "Verifica a tua fonte (limites do plano, transferências ativas), ou escolhe outra stream.",
   // Media Hub: import add-ons (pasted links, Stremio)
@@ -2046,21 +2048,8 @@ const Map<String, String> kPt = {
   "Already added: {names}": "Já adicionado: {names}",
   "Not usable in VesperTV: {names}": "Não utilizável no VesperTV: {names}",
   "Couldn't reach: {names}": "Não foi possível contactar: {names}",
-  "Import from Stremio": "Importar do Stremio",
-  "Couldn't reach Stremio. Check your internet connection.":
-      "Não foi possível contactar o Stremio. Verifica a tua ligação à Internet.",
-  "Couldn't read your Stremio add-ons. Try again.":
-      "Não foi possível ler as tuas extensões do Stremio. Tenta novamente.",
-  "Copy the add-ons from your Stremio account. Nothing is changed on your Stremio account.":
-      "Copia as extensões da tua conta Stremio. Nada é alterado na tua conta Stremio.",
   "On your phone, scan the code or open": "No telemóvel, lê o código ou abre",
   "Code": "Código",
-  "Then sign in to Stremio there. This page continues on its own.":
-      "Depois inicia sessão no Stremio aí. Esta página continua sozinha.",
-  "Your Stremio account has no add-ons VesperTV can copy.":
-      "A tua conta Stremio não tem extensões que o VesperTV possa copiar.",
-  "Your Stremio add-ons. Untick any you don't want.":
-      "As tuas extensões do Stremio. Desmarca as que não quiseres.",
   "Add {n} add-ons": "Adicionar {n} extensões",
   "Already added": "Já adicionado",
   "Can't play in VesperTV": "Não pode ser reproduzido no VesperTV",
@@ -2194,9 +2183,6 @@ const Map<String, String> kPt = {
   "Hold OK on a profile to edit it. Hold OK on a season to mark it watched or unwatched.":
       "Mantém OK premido num perfil para o editar. Mantém OK premido numa temporada para a marcar como vista ou não vista.",
   'Coming soon': 'Em breve',
-  "Show Cinemeta catalog": "Mostrar o catálogo Cinemeta",
-  "Show the default Popular, New and Featured rows and Cinemeta search results. Turn off to browse only your own catalogs. Posters and episode details may still use Cinemeta.":
-      "Mostra as linhas predefinidas Populares, Novos e Em destaque e os resultados de pesquisa do Cinemeta. Desativa para navegar apenas nos teus próprios catálogos. Os pósteres e os detalhes dos episódios podem continuar a usar o Cinemeta.",
   "Expand": "Expandir",
   "Fill the screen with the Timeline guide":
       "Preencher o ecrã com o guia em linha cronológica",
@@ -3382,8 +3368,6 @@ const Map<String, String> kPt = {
   "Reads every add-on again: new catalogs, logos, versions":
       "Volta a ler todas as extensões: novos catálogos, logótipos, versões",
   "Media Hub refreshed.": "Media Hub atualizado.",
-  "A link, Stremio, a media server or Trakt / Simkl":
-      "Uma ligação, o Stremio, um servidor multimédia ou o Trakt / Simkl",
   "Catalogs": "Catálogos",
   'Discover': 'Descobrir',
   "More catalogs": "Mais catálogos",
@@ -3439,8 +3423,6 @@ const Map<String, String> kPt = {
       "Pacote da comunidade: Nuvio Perfect Collections",
   "Streaming, genres, studios, decades… made for the AIOMetadata catalogs of the same setup":
       "Streaming, géneros, estúdios, décadas… feito para os catálogos AIOMetadata da mesma configuração",
-  "By luckynumb3rs (stremio-perfect-setup). Its tiles show once your AIOMetadata has the same catalogs.":
-      "Por luckynumb3rs (stremio-perfect-setup). Os seus mosaicos aparecem quando o teu AIOMetadata tiver os mesmos catálogos.",
   "Hide their catalogs from the rows": "Ocultar os seus catálogos das linhas",
   "A catalog in a collection shows only on its tile's page":
       "Um catálogo numa coleção só aparece na página do seu mosaico",
@@ -4072,9 +4054,6 @@ const Map<String, String> kPt = {
   "Skip": "Saltar",
 
   // Media Hub: a source that found torrent links only (no debrid service).
-  "Torrents only": "Só torrents",
-  "Only torrent links were found, and {app} can't play torrents. Turn on a debrid service (Real-Debrid, TorBox…) in the add-on's settings so it sends direct links.":
-      "Só foram encontradas ligações torrent, e o {app} não reproduz torrents. Ativa um serviço debrid (Real-Debrid, TorBox…) nas definições da extensão para que envie ligações diretas.",
 
   // Trailers: YouTube's bot check refused this connection (a VPN).
   "YouTube won't play trailers on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
@@ -4572,16 +4551,10 @@ const Map<String, String> kPt = {
       "Pasta dentro dela",
 
   // Media Hub usenet streams (UsenetStreams).
-  "Usenet only": "Só usenet",
-  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
-      "Só foram encontradas transmissões usenet, e por agora a {app} só reproduz usenet no Android. Aqui, configure o suplemento com um serviço usenet que envie ligações (TorBox, Easynews, NzbDAV…).",
-  "Opening the usenet file…": "A abrir o ficheiro usenet…",
   // Data pool: Rebuffers (GitHub #32).
   "Rebuffers": "Paragens para buffer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Vezes que a imagem parou para fazer buffer neste canal, e durante quanto tempo",
-  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
-      "Os novos lançamentos digitais de filmes e séries no Media Hub, com qualquer extra que reproduza títulos do IMDb. Funciona com ou sem o catálogo Cinemeta.",
   "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
       "Só neste perfil ({name}). Cada perfil tem o seu próprio interruptor; desligada em todos os perfis, liberta a ligação da conta.",
   "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
@@ -4640,10 +4613,78 @@ const Map<String, String> kPt = {
   // Search: Row / List per category (2026-12-02).
   "Row": "Fila",
   "List": "Lista",
+  "Grid": "Grelha",
   "Showing {shown} of {total}: type more to narrow it down": "A mostrar {shown} de {total}: escreva mais para restringir",
   // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
   "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
       "Os novos lançamentos digitais de filmes e séries no Media Hub. São reproduzidos a partir do seu próprio servidor multimédia.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Os números que o teu fornecedor ou servidor (como o Tuliprox ou o Dispatcharr) dá aos seus canais, no guia. Uma lista sem números conta as suas linhas.",
+  // Settings > Playback > Play in another app (2026-12-03).
+  "Play in another app": "Reproduzir noutra app",
+  "Full screen opens in another player app on this device (VLC, MX Player, Just Player...) instead of VesperTV's player. The guide preview, the Home mini player, Multiview, trailers, recordings and protected (DRM) channels still play here. VesperTV's own features (Live pause, catch-up controls, Multiview, recording, Sources, the Data pool overlay) don't work inside the other app. Movies and episodes carry on where you left them when the app tells VesperTV.":
+      "O ecrã inteiro abre noutra app de reprodução deste dispositivo (VLC, MX Player, Just Player...) em vez do leitor do VesperTV. A pré-visualização do guia, o mini leitor do Início, o Multiview, os trailers, as gravações e os canais protegidos (DRM) continuam a ser reproduzidos aqui. As funções do VesperTV (pausa em direto, controlos de catch-up, Multiview, gravação, Fontes, a sobreposição do Data pool) não funcionam dentro da outra app. Os filmes e episódios continuam onde os deixou quando a app o indica ao VesperTV.",
+  "Movies & episodes": "Filmes e episódios",
+  "Player app": "App de reprodução",
+  "The app that plays. Ask each time shows Android's list of apps that can open the video. Apps that open video links on this device are listed; install one (VLC, MX Player...) to see it here.":
+      "A app que reproduz. Perguntar sempre mostra a lista do Android com as apps que podem abrir o vídeo. Aparecem as apps que abrem links de vídeo neste dispositivo; instale uma (VLC, MX Player...) para a ver aqui.",
+  "Ask each time": "Perguntar sempre",
+  "{app} is not installed any more. Playing in VesperTV.":
+      "{app} já não está instalada. A reproduzir no VesperTV.",
+  "{app} can't open this link. Playing in VesperTV.":
+      "{app} não consegue abrir este link. A reproduzir no VesperTV.",
+  "No other app can play this. Playing in VesperTV.":
+      "Nenhuma outra app consegue reproduzir isto. A reproduzir no VesperTV.",
+  "Play with": "Reproduzir com",
+};
+
+/// The texts that name debrid, torrent, usenet or Stremio-style add-on
+/// services: never in an App Store build (`kAppStoreBinary`, lib/l10n/l10n.dart;
+/// App Review 2.5.19, 2026-12-03).
+const Map<String, String> kPtStreams = {
+  "Catalogs from Cinemeta": "Catálogos do Cinemeta",
+  "Posters and episode details may still use Cinemeta when this is off.":
+      "Os pósteres e os detalhes dos episódios podem continuar a usar o Cinemeta quando isto está desativado.",
+  'The Media Hub tab shows films and series from sources you add here. Any source that follows the catalog/stream add-on format works; a source that only offers streams by IMDb id gets its posters and episodes from Cinemeta. Only direct video links are played; torrent links are ignored.':
+      'O separador Media Hub mostra filmes e séries das fontes que adicionas aqui. Funciona qualquer fonte que siga o formato de extensões de catálogo/stream; uma fonte que só oferece streams por ID IMDb recebe os seus pósteres e episódios do Cinemeta. Só são reproduzidas ligações de vídeo diretas; as ligações torrent são ignoradas.',
+  "Debrid accounts": "Contas Debrid",
+  "To watch with your Real-Debrid or TorBox account, add a Media Hub source that uses it, such as Torrentio or AIOStreams set up with your debrid key. Its movies and shows then appear in the Media Hub.":
+      "Para ver com a tua conta Real-Debrid ou TorBox, adiciona uma fonte do Media Hub que a use, como o Torrentio ou o AIOStreams configurado com a tua chave debrid. Os seus filmes e séries aparecem depois no Media Hub.",
+  "Optional. Some debrid sources answer Play with a short \"being downloaded\" video while your account fetches the title. With your key here, VesperTV asks your account directly and puts a \"Ready\" tag on the poster as soon as the title is there. Without a key it still works: VesperTV asks the source again every minute.":
+      "Opcional. Algumas fontes debrid respondem a Reproduzir com um curto vídeo «a ser transferido» enquanto a tua conta obtém o título. Com a tua chave aqui, o VesperTV pergunta diretamente à tua conta e coloca uma etiqueta «Pronto» no póster assim que o título lá está. Sem chave também funciona: o VesperTV volta a perguntar à fonte a cada minuto.",
+  "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (API key). Kept in VesperTV and only used to read your downloads list.":
+      "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (chave da API). Guardada no VesperTV e usada apenas para ler a tua lista de transferências.",
+  "Real-Debrid API token": "Token da API do Real-Debrid",
+  "TorBox API key": "Chave da API do TorBox",
+  "Check your source or debrid account (plan limits, active downloads), or pick another stream.":
+      "Verifica a tua fonte ou conta debrid (limites do plano, transferências ativas), ou escolhe outra stream.",
+  "Import from Stremio": "Importar do Stremio",
+  "Couldn't reach Stremio. Check your internet connection.":
+      "Não foi possível contactar o Stremio. Verifica a tua ligação à Internet.",
+  "Couldn't read your Stremio add-ons. Try again.":
+      "Não foi possível ler as tuas extensões do Stremio. Tenta novamente.",
+  "Copy the add-ons from your Stremio account. Nothing is changed on your Stremio account.":
+      "Copia as extensões da tua conta Stremio. Nada é alterado na tua conta Stremio.",
+  "Then sign in to Stremio there. This page continues on its own.":
+      "Depois inicia sessão no Stremio aí. Esta página continua sozinha.",
+  "Your Stremio account has no add-ons VesperTV can copy.":
+      "A tua conta Stremio não tem extensões que o VesperTV possa copiar.",
+  "Your Stremio add-ons. Untick any you don't want.":
+      "As tuas extensões do Stremio. Desmarca as que não quiseres.",
+  "Show Cinemeta catalog": "Mostrar o catálogo Cinemeta",
+  "Show the default Popular, New and Featured rows and Cinemeta search results. Turn off to browse only your own catalogs. Posters and episode details may still use Cinemeta.":
+      "Mostra as linhas predefinidas Populares, Novos e Em destaque e os resultados de pesquisa do Cinemeta. Desativa para navegar apenas nos teus próprios catálogos. Os pósteres e os detalhes dos episódios podem continuar a usar o Cinemeta.",
+  "A link, Stremio, a media server or Trakt / Simkl":
+      "Uma ligação, o Stremio, um servidor multimédia ou o Trakt / Simkl",
+  "By luckynumb3rs (stremio-perfect-setup). Its tiles show once your AIOMetadata has the same catalogs.":
+      "Por luckynumb3rs (stremio-perfect-setup). Os seus mosaicos aparecem quando o teu AIOMetadata tiver os mesmos catálogos.",
+  "Torrents only": "Só torrents",
+  "Only torrent links were found, and {app} can't play torrents. Turn on a debrid service (Real-Debrid, TorBox…) in the add-on's settings so it sends direct links.":
+      "Só foram encontradas ligações torrent, e o {app} não reproduz torrents. Ativa um serviço debrid (Real-Debrid, TorBox…) nas definições da extensão para que envie ligações diretas.",
+  "Usenet only": "Só usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Só foram encontradas transmissões usenet, e por agora a {app} só reproduz usenet no Android. Aqui, configure o suplemento com um serviço usenet que envie ligações (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "A abrir o ficheiro usenet…",
+  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
+      "Os novos lançamentos digitais de filmes e séries no Media Hub, com qualquer extra que reproduza títulos do IMDb. Funciona com ou sem o catálogo Cinemeta.",
 };

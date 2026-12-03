@@ -40,6 +40,7 @@ import '../services/catchup_days.dart';
 import '../services/catchup_resume.dart';
 import '../widgets/top_notice_overlay.dart';
 import '../services/epg_service.dart';
+import '../services/external_player.dart';
 import '../services/recording_service.dart';
 import '../widgets/programme_actions.dart';
 import 'recordings_screen.dart';
@@ -4178,6 +4179,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       return;
     }
     final playback = context.read<PlaybackService>();
+    // Settings > Playback > Play in another app.
+    if (await ExternalPlayer.instance.handOff(channel)) return;
+    if (!mounted) return;
     // Awaited deliberately — PlayerScreen's own initState also calls
     // play() (guarded to no-op if this channel's already current), but
     // that guard only works if THIS call has actually finished setting
@@ -4265,6 +4269,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         playback.catchup?.live.id == channel.id) {
       final playing = playback.currentChannel;
       if (playing == null) return;
+      // Settings > Playback > Play in another app (catch-up = Live TV).
+      if (await ExternalPlayer.instance.handOff(playing)) return;
+      if (!mounted) return;
       Navigator.of(context).push(PlayerGlideRoute.open(
           playback, (_) => PlayerScreen(channel: playing)));
       return;
@@ -4320,6 +4327,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       // create/dispose race _selectChannel's own comment describes.
       if (pending != null) await pending;
       if (!mounted || playback.currentChannel?.id != channel.id) return;
+      // Settings > Playback > Play in another app: the preview stops and
+      // the other app opens instead of the full-screen player.
+      if (await ExternalPlayer.instance.handOff(channel)) return;
+      if (!mounted) return;
       Navigator.of(context).push(PlayerGlideRoute.open(
           playback, (_) => PlayerScreen(channel: channel)));
       return;
@@ -4514,12 +4525,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _timelineGuideKey.currentState?.moveHorizontal(1);
   }
 
-  void _goFullscreenIfPlaying() {
-    final playback = context.read<PlaybackService>();
-    final channel = playback.currentChannel;
+  Future<void> _goFullscreenIfPlaying() async {
+    final channel = context.read<PlaybackService>().currentChannel;
     if (channel == null) return;
-    Navigator.of(context).push(
-        PlayerGlideRoute.open(playback, (_) => PlayerScreen(channel: channel)));
+    await _openPreviewFullScreen(channel);
+  }
+
+  /// The preview box's tap and full-screen button: the player on the
+  /// playing [channel], or the viewer's other player app (Settings >
+  /// Playback > Play in another app).
+  Future<void> _openPreviewFullScreen(Channel channel) async {
+    if (await ExternalPlayer.instance.handOff(channel)) return;
+    if (!mounted) return;
+    unawaited(Navigator.of(context).push(PlayerGlideRoute.open(
+        context.read<PlaybackService>(),
+        (_) => PlayerScreen(channel: channel))));
   }
 
   /// The catalog row a movie/series was just opened from — see
@@ -7439,9 +7459,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         // Off while the pane shows an error: its buttons need the taps.
         onTap: context.watch<PlaybackService>().error != null
             ? null
-            : () => Navigator.of(context).push(PlayerGlideRoute.open(
-                context.read<PlaybackService>(),
-                (_) => PlayerScreen(channel: channel))),
+            : () => unawaited(_openPreviewFullScreen(channel)),
         // Same channel-id key as the full-size pane in the non-timeline
         // branch below — see the long comment there for why (stale-frame
         // vs. texture-teardown race). showControls: false — the full
@@ -8032,9 +8050,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     child: IconButton.filledTonal(
                       tooltip: tr('Full screen'),
                       icon: const Icon(Icons.fullscreen),
-                      onPressed: () => Navigator.of(context).push(
-                          PlayerGlideRoute.open(context.read<PlaybackService>(),
-                              (_) => PlayerScreen(channel: channel))),
+                      onPressed: () =>
+                          unawaited(_openPreviewFullScreen(channel)),
                     ),
                   ),
                 Positioned(

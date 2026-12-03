@@ -26,6 +26,7 @@ import '../services/archive_service.dart';
 import '../services/desktop_mini_player.dart';
 import '../services/epg_service.dart';
 import '../services/episode_alerts.dart';
+import '../services/external_player.dart';
 import '../services/home_rows.dart';
 import '../services/home_wallpaper.dart';
 import '../services/logo_colors.dart';
@@ -1105,6 +1106,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     final playback = context.read<PlaybackService>();
+    // Settings > Playback > Play in another app.
+    if (await ExternalPlayer.instance.handOff(c)) return;
     // OK is a real pick: a highlight play hasn't joined History yet.
     if (playback.currentChannel?.id == c.id) {
       unawaited(playback.recordWatched(c));

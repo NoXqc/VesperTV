@@ -34,6 +34,7 @@ import '../utils/tv_theme.dart';
 import '../widgets/cast_bubbles.dart';
 import '../widgets/iptv_cast_panel.dart';
 import '../services/archive_discovery_service.dart';
+import '../services/external_player.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/hd_network_image.dart';
 import '../widgets/hold_to_activate.dart';
@@ -456,7 +457,10 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
               channel: episode,
               queue: _allEpisodes,
               queueSeasons: Map.of(_seasonOfEpisode))));
-    } else {
+    } else if (!await ExternalPlayer.instance.handOff(episode)) {
+      // (Settings > Playback > Play in another app took it otherwise: one
+      // episode, no Up Next.)
+      if (!mounted) return;
       // The queue lets playback auto-advance into the next episode near the
       // end (see `PlaybackService._nextInQueue`), across seasons too.
       context

@@ -246,7 +246,10 @@ Future<Map<String, Object?>> _editorCommit(
     if (next == null) continue;
     final diff = EditsDiff.between(s.edits, next);
     if (diff.isEmpty) continue;
+    final before = s.edits;
     await s.saveEdits(next);
+    // Group rename rules: retitled groups keep their place, star, colour...
+    await box.playlist.carryRuleGroupRenames(s.profile.id, before);
     diffs[s.profile.id] = diff;
   }
   if (diffs.isEmpty) return {'changed': false, 'note': 'Nothing to change.'};
@@ -503,10 +506,6 @@ Future<Map<String, Object?>> _runPlaylistEditor(
       if (find.isEmpty || find.length > 300) {
         throw VesperToolError('find is 1 to 300 characters.');
       }
-      if (type == 'replace' && field == 'group') {
-        throw VesperToolError('Replace rules work on channel names only; '
-            'rename groups with rename_group.');
-      }
       if (regex) {
         try {
           RegExp(find, unicode: true);
@@ -520,7 +519,8 @@ Future<Map<String, Object?>> _runPlaylistEditor(
           summary: type == 'hide'
               ? 'add rule: hide ${field == 'group' ? 'groups' : 'names'} '
                   'matching "$find"'
-              : 'add rule: replace "$find" with "$replace" in names',
+              : 'add rule: replace "$find" with "$replace" in '
+                  '${field == 'group' ? 'live group names' : 'names'}',
           preview: preview,
           refuse: type == 'hide'
               ? (s, effect) {
@@ -592,6 +592,19 @@ Future<Map<String, Object?>> _runPlaylistEditor(
       // Shown title before -> after, per playlist: the group's order, star
       // and channel order follow it once saved.
       final carried = <(PlaylistSession, String, String)>[];
+      // Before the save: a merged group stays shown when any of its parts
+      // (or the group it joins) was shown (Discord 2026-12-03: a merge into
+      // a hidden group's name hid every channel).
+      final hiddenBefore = {
+        for (final s in sessions) s: {...s.hiddenGroups}
+      };
+      final shownBefore = {
+        for (final s in sessions)
+          s: {
+            for (final g in s.tvGroups)
+              if (!s.hiddenGroups.contains(g.title)) g.title
+          },
+      };
       for (final (group, name) in renames) {
         var found = false;
         for (final s in sessions) {
@@ -618,7 +631,7 @@ Future<Map<String, Object?>> _runPlaylistEditor(
           carried.add((
             s,
             s.edits.groupTitle(providers.first),
-            name.isEmpty ? providers.first : name,
+            name.isEmpty ? s.edits.ruleGroupTitle(providers.first) : name,
           ));
         }
         if (!found) unknown.add(group);
@@ -636,7 +649,8 @@ Future<Map<String, Object?>> _runPlaylistEditor(
           ], plan: (s, cur) {
         final next = _copyEdits(cur);
         for (final e in bySession[s]!.entries) {
-          if (e.value.isEmpty || e.value == e.key) {
+          // '' or the name the group rename rules give = no rename.
+          if (e.value.isEmpty || e.value == next.ruleGroupTitle(e.key)) {
             next.groupNames.remove(e.key);
           } else {
             next.groupNames[e.key] = e.value;
@@ -646,7 +660,14 @@ Future<Map<String, Object?>> _runPlaylistEditor(
       });
       if (committed['changed'] == true) {
         for (final (s, from, to) in carried) {
-          await box.playlist.carryLiveGroupRename(s.profile.id, from, to);
+          final parts = [
+            for (final (s2, f, t) in carried)
+              if (s2 == s && t == to) f
+          ];
+          final staysShown = parts.any((f) => !hiddenBefore[s]!.contains(f)) ||
+              (!parts.contains(to) && shownBefore[s]!.contains(to));
+          await box.playlist.carryLiveGroupRename(s.profile.id, from, to,
+              staysShown: staysShown);
         }
       }
       return committed;
@@ -871,8 +892,9 @@ const _playlistEditorTool = VesperTool(
       'field': {
         'type': 'string',
         'enum': ['name', 'group'],
-        'description': 'add_rule hide: match the channel name (default) or '
-            'its group.',
+        'description': 'add_rule: the channel name (default) or its live '
+            'group (hide: groups whose name contains find; replace: renames '
+            'the groups).',
       },
       'rule_index': {
         'type': 'integer',

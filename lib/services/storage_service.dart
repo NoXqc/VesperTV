@@ -1640,6 +1640,34 @@ class StorageService {
   Future<void> setConnectionCheck(bool value) =>
       _prefs.setBool(AppConstants.keyConnectionCheck, value);
 
+  /// See [AppConstants.keyExternalPlayerMode]: `off`, `live`, `vod` or
+  /// `all`. Off unless picked.
+  String getExternalPlayerMode() =>
+      _prefs.getString(AppConstants.keyExternalPlayerMode) ?? 'off';
+  Future<void> setExternalPlayerMode(String mode) =>
+      _prefs.setString(AppConstants.keyExternalPlayerMode, mode);
+
+  /// See [AppConstants.keyExternalPlayerApp]: null = Ask each time.
+  String? getExternalPlayerApp() {
+    final app = _prefs.getString(AppConstants.keyExternalPlayerApp);
+    return app == null || app.isEmpty ? null : app;
+  }
+
+  String? getExternalPlayerAppLabel() =>
+      _prefs.getString(AppConstants.keyExternalPlayerAppLabel);
+
+  /// [package] null or empty = Ask each time.
+  Future<void> setExternalPlayerApp(String? package, {String? label}) async {
+    if (package == null || package.isEmpty) {
+      await _prefs.remove(AppConstants.keyExternalPlayerApp);
+      await _prefs.remove(AppConstants.keyExternalPlayerAppLabel);
+      return;
+    }
+    await _prefs.setString(AppConstants.keyExternalPlayerApp, package);
+    await _prefs.setString(
+        AppConstants.keyExternalPlayerAppLabel, label ?? package);
+  }
+
   /// See [AppConstants.keyCopyFallback]. On unless turned off.
   bool getCopyFallback() =>
       _prefs.getBool(AppConstants.keyCopyFallback) ?? true;
@@ -2391,6 +2419,8 @@ class StorageService {
     AppConstants.keyLiveRewindMinutes,
     // What this box's graphics can draw.
     AppConstants.keyAppleTvRender1080,
+    // Play in another app: which player apps a device has is its own.
+    AppConstants.keyExternalPlayer,
   ];
 
   static bool _transferable(String key) =>
@@ -2577,7 +2607,6 @@ class StorageService {
   /// `ArchiveService.channelId`). Its catalog cache is a separate database
   /// and never transfers.
   static bool _isArchiveKey(String key) =>
-      key == AppConstants.keyArchiveCinemetaCatalog ||
       key == AppConstants.keyArchiveSources ||
       key.startsWith('vesper_archive_') ||
       key.startsWith(AppConstants.keyArchiveHistory) ||

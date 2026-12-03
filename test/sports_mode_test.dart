@@ -51,6 +51,8 @@ import 'package:nox_iptv/widgets/sports_mode_toggle.dart';
 import 'package:nox_iptv/widgets/sports_mode_shell.dart';
 import 'package:nox_iptv/widgets/sports_league_rail.dart';
 import 'package:nox_iptv/widgets/sports_mode_live_panel.dart';
+import 'package:nox_iptv/services/connection_check.dart';
+import 'package:nox_iptv/widgets/connection_badge.dart';
 import 'warm_exit_helper.dart';
 import 'package:nox_iptv/utils/desktop_platform.dart';
 
@@ -2691,6 +2693,66 @@ void main() {
     expect(played, ['p1::1']);
     expect(tester.takeException(), isNull);
   });
+
+  for (final multiview in [true, false]) {
+    testWidgets(
+        multiview
+            ? "Multiview's picker: each channel shows its connections in use "
+                '(Apple TV 1144: none in the guide-style picker)'
+            : 'Sports Trak: no connection tag', (tester) async {
+      final check = ConnectionCheck.instance;
+      check.reset();
+      check.accountOf = (id) => id == 'p1'
+          ? ConnectionAccount(
+              key: 'p1.example|u',
+              name: 'Blcktv',
+              max: 3,
+              status: () async => (max: 3, active: 2))
+          : null;
+      addTearDown(() => check
+        ..reset()
+        ..accountOf = (_) => null);
+      Channel ch(String id) => Channel(
+          id: 'p1::$id',
+          rawId: id,
+          playlistId: 'p1',
+          name: 'Channel $id',
+          group: 'Sports',
+          url: 'https://test/$id');
+      tester.view.physicalSize = const Size(960, 540);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<AppPreferences>.value(value: prefs),
+            ChangeNotifierProvider<PlaylistManager>.value(value: playlist),
+            ChangeNotifierProvider<EpgService>(create: (_) => _Epg(storage)),
+            ChangeNotifierProvider<PlaybackService>.value(value: playback),
+          ],
+          child: MaterialApp(
+              home: Scaffold(
+                  body: Align(
+            alignment: Alignment.centerLeft,
+            child: SportsModeLivePanel(
+              onPlay: (c, _) async {},
+              showConnections: multiview,
+              liveGames: () async => [
+                (id: 'g1', title: 'A vs B', note: null, channels: [ch('1')]),
+                (id: 'g2', title: 'C vs D', note: null, channels: [ch('2')]),
+              ],
+            ),
+          )))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Live now'));
+      await tester.pumpAndSettle();
+      expect(find.text('Channel 1'), findsOneWidget);
+      expect(find.byType(ConnectionSourceTag),
+          multiview ? findsNWidgets(2) : findsNothing);
+      expect(find.text('2/3'), multiview ? findsNWidgets(2) : findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
 
 /// Records Multiview pushes (Android's or the media_kit one) and removes

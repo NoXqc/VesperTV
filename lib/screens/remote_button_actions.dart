@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../services/app_preferences.dart';
 import '../services/epg_service.dart';
+import '../services/external_player.dart';
 import '../services/guide_key.dart';
 import '../services/playback_service.dart';
 import '../services/recording_service.dart';
@@ -175,6 +176,8 @@ class RemoteButtonActions {
       toast(tr('Nothing is playing.'));
       return;
     }
+    // Settings > Playback > Play in another app.
+    if (await ExternalPlayer.instance.handOff(channel)) return;
     unawaited(nav
         .push(PlayerPageRoute(builder: (_) => PlayerScreen(channel: channel))));
   }

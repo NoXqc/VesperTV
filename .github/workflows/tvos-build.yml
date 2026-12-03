@@ -158,7 +158,12 @@ jobs:
           LANG: en_US.UTF-8
         run: |
           set -o pipefail
-          flutter-tvos build tvos --release --no-codesign 2>&1 | tee out/build-release.log | tail -5
+          # An App Store build, like the upload below (kAppStoreBinary):
+          # the sideloaded .ipa is what App Review would get.
+          flutter-tvos build tvos --release --no-codesign --dart-define=VESPER_APPSTORE=true 2>&1 | tee out/build-release.log | tail -5
+          app="$(find build/tvos -type d -name 'Runner.app' -path '*Release-appletvos*' -prune | head -1)"
+          # No torrent / debrid / add-on code in it (App Review 2.5.19).
+          python3 tools/appstore/check_binary.py "$app" | tee out/appstore-check.log
 
       # ---- Signed upload (TestFlight) ----------------------------------------
       # Each upload needs a build number App Store Connect hasn't seen for
@@ -214,7 +219,7 @@ jobs:
           else
             echo "No APPLE_DIST_CERT_P12 secret: the engine stays unsigned (internal TestFlight only)."
           fi
-          flutter-tvos build tvos --release --no-codesign 2>&1 | tee out/build-release.log
+          flutter-tvos build tvos --release --no-codesign --dart-define=VESPER_APPSTORE=true 2>&1 | tee out/build-release.log
           grep -q 'no "Apple Distribution" certificate found' out/build-release.log \
             && echo "::warning::Flutter engine embedded unsigned (ITMS-91065: internal TestFlight only)" || true
           # Archived unsigned: automatic signing first makes a development
@@ -236,6 +241,9 @@ jobs:
           # extension, the app); the export re-signs for App Store Connect and
           # keeps what it finds there.
           app="$RUNNER_TEMP/VesperTV-tvOS.xcarchive/Products/Applications/Runner.app"
+          # What App Review reads: nothing naming torrent / debrid / add-on
+          # services (Guideline 2.5.19, 921 / 929), or no upload.
+          python3 tools/appstore/check_binary.py "$app" | tee out/appstore-check.log || exit 1
           find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) \
             -exec codesign --force --sign - --timestamp=none {} \;
           for appex in "$app"/PlugIns/*.appex; do

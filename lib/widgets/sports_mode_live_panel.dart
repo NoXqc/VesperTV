@@ -14,6 +14,7 @@ import '../services/playlist_manager.dart';
 import '../services/storage_service.dart';
 import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
+import 'connection_badge.dart';
 import 'sports_widgets.dart';
 
 /// A game playing now and its matched channels, as a groups-column row
@@ -44,7 +45,14 @@ class SportsModeLivePanel extends StatefulWidget {
     this.current,
     this.liveGames,
     this.onHighlight,
+    this.showConnections = false,
   });
+
+  /// Multiview's picker: each channel row shows its playlist (2+ shown) and
+  /// that account's connections in use ([ConnectionSourceTag]), like the
+  /// Search and add list (owner, 2026-12-03, Apple TV 1144: "I don't see
+  /// the connection check in multiview").
+  final bool showConnections;
 
   /// The remote stayed on a channel (Settings > Preview on highlight, as in
   /// the full Live TV): play it in the preview. Null = OK only (Multiview).
@@ -675,6 +683,12 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
         : _groups.where((g) => g.key == _openKey).firstOrNull?.title ?? '';
     final playing =
         (widget.current ?? context.watch<PlaybackService>().liveChannel)?.id;
+    // Playlist names beside the tag only with 2+ playlists shown.
+    Map<String, String>? names;
+    if (widget.showConnections) {
+      final shown = context.read<PlaylistManager>().shownProfiles;
+      if (shown.length > 1) names = {for (final p in shown) p.id: p.name};
+    }
     return _frame(
       key: const ValueKey('sports-live-guide'),
       title: title,
@@ -734,6 +748,11 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
                           playing: channel.id == playing,
                           game: _openKey == _liveKey
                               ? _liveLabels[channel.id]
+                              : null,
+                          source: widget.showConnections
+                              ? ConnectionSourceTag(
+                                  playlistId: channel.playlistId,
+                                  name: names?[channel.playlistId])
                               : null),
                     ),
                   );
@@ -778,9 +797,13 @@ class _Row extends StatelessWidget {
 }
 
 class _ChannelRow extends StatelessWidget {
-  const _ChannelRow({required this.channel, required this.playing, this.game});
+  const _ChannelRow(
+      {required this.channel, required this.playing, this.game, this.source});
   final Channel channel;
   final bool playing;
+
+  /// Multiview: the playlist + connections in use, after the name.
+  final Widget? source;
 
   /// Live now: the game on this channel, shown instead of the programme.
   final String? game;
@@ -832,6 +855,10 @@ class _ChannelRow extends StatelessWidget {
                           fontSize: 14, fontWeight: FontWeight.w700))),
               if (channel.isFavorite)
                 const Icon(Icons.star, size: 14, color: Colors.amber),
+              if (source != null) ...[
+                const SizedBox(width: 6),
+                source!,
+              ],
             ]),
             const SizedBox(height: 2),
             Text(

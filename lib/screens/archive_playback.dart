@@ -20,6 +20,7 @@ import '../services/archive_resume_source.dart';
 import '../services/archive_stream_size.dart';
 import '../services/storage_service.dart';
 import '../services/desktop_mini_player.dart';
+import '../services/external_player.dart';
 import '../services/playback_service.dart';
 import '../services/recording_service.dart';
 import '../services/tracker_api.dart';
@@ -38,6 +39,7 @@ import 'desktop_player_screen.dart';
 import 'player_screen.dart';
 import 'series_detail_screen.dart';
 import 'youtube_playback.dart';
+import '../utils/app_store.dart';
 import '../utils/desktop_platform.dart';
 import '../services/usenet_streams.dart';
 import '../widgets/top_notice_overlay.dart';
@@ -120,12 +122,13 @@ Future<ResolvedLink> _resolve(ArchiveService service, ArchiveStreamOption o,
 ///
 /// A usenet stream (`nzbUrl`) opens on the engine ([UsenetStreams]), which
 /// gives a local link; [episode] helps it pick the file in a season pack. A
-/// failure throws [UsenetOpenFailed] (the release can't be read).
+/// failure throws [LinkOpenFailed] (the release can't be read). Never on an
+/// App Store build ([kAppStoreBinary]: no usenet code there).
 @visibleForTesting
 Future<ResolvedLink> resolveArchiveOption(
     ArchiveService service, ArchiveStreamOption o,
     {ArchiveVideo? episode}) async {
-  if (o.stream.isUsenet) {
+  if (!kAppStoreBinary && o.stream.isUsenet) {
     final waiting = tr('Opening the usenet file…');
     TopNotice.show(waiting, duration: const Duration(seconds: 90));
     try {
@@ -162,7 +165,9 @@ bool _isSilo(ArchiveStreamOption o) =>
 /// a Silo play link (one play) and an IPTV copy (its saved address may be a
 /// spent one-time redirect from a build that resolved it).
 bool _freshEachPlay(ArchiveStreamOption o) =>
-    _isSilo(o) || ArchiveService.isIptvSource(o.source) || o.stream.isUsenet;
+    _isSilo(o) ||
+    ArchiveService.isIptvSource(o.source) ||
+    (!kAppStoreBinary && o.stream.isUsenet);
 
 /// Play failed on the server's side (a Silo server refused the file or the
 /// sign-in ran out): said plainly, nothing plays.
@@ -280,7 +285,7 @@ Future<void> playArchiveTitle(
     final ResolvedLink link;
     try {
       link = await _resolve(service, picked, episode: episode);
-    } on UsenetOpenFailed {
+    } on LinkOpenFailed {
       // The release can't be read (articles gone, a compressed archive, the
       // server refused): said like a dead link, the others offered.
       if (!context.mounted || !resumeSource.isCurrent) return;
@@ -398,8 +403,8 @@ Future<void> playArchiveTitle(
     if (reuse == null) {
       try {
         nextLink = await _resolve(service, o, episode: video);
-      } on UsenetOpenFailed {
-        debugPrint('Usenet: next episode could not be opened');
+      } on LinkOpenFailed {
+        debugPrint('ArchivePlayback: next episode could not be opened');
         return null;
       } catch (error) {
         if (!_isSilo(o)) rethrow;
@@ -443,7 +448,7 @@ Future<void> playArchiveTitle(
       final ResolvedLink link;
       try {
         link = await _resolve(service, option, episode: videoFor(id));
-      } on UsenetOpenFailed {
+      } on LinkOpenFailed {
         TopNotice.show(
             tr('This link failed at the provider. Choose another stream.'));
         return null;
@@ -489,6 +494,9 @@ Future<void> playArchiveTitle(
                   : null,
             )));
   } else {
+    // Settings > Playback > Play in another app (one title: no Up Next).
+    if (await ExternalPlayer.instance.handOff(channel)) return;
+    if (!context.mounted) return;
     playback.setUpNextQueue(hasQueue ? queue : null,
         resolve: hasQueue ? resolve : null,
         seasons: hasQueue

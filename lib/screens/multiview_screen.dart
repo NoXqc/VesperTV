@@ -2580,6 +2580,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
                 onPlay: (channel, _) async => _closePanel(channel),
                 onRight: () => _panelKey.currentState?.focusGroups(),
                 liveGames: _panelLiveGames,
+                showConnections: true,
               ),
             ),
           ),

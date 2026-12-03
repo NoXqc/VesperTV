@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../models/channel.dart';
 import '../screens/player_screen.dart';
 import '../services/playback_service.dart';
+import '../services/external_player.dart';
 import '../l10n/l10n.dart';
 
 /// Replaces the earlier "Live Island" floating pill (see git history on
@@ -261,6 +262,13 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
     if (!mounted || !_canResume || _textFieldFocused) return;
     final channel = _resumableChannel;
     if (channel == null) return;
+    unawaited(_open(channel));
+  }
+
+  /// Full screen, or the viewer's other player app (Settings > Playback >
+  /// Play in another app).
+  Future<void> _open(Channel channel) async {
+    if (await ExternalPlayer.instance.handOff(channel)) return;
     widget.navigatorKey.currentState?.push(
       PlayerPageRoute(builder: (_) => PlayerScreen(channel: channel)),
     );

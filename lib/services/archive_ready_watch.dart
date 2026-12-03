@@ -59,8 +59,9 @@ class ArchiveReadyWatch {
 
   void init(StorageService storage) {
     _storage = storage;
-    // App Store builds keep no debrid keys: the stream link is asked again.
-    _debrid = appStoreBuild ? null : DebridApi(storage);
+    // App Store builds keep no debrid keys (and no debrid code: the stream
+    // link is asked again).
+    if (!kAppStoreBinary && !appStoreBuild) _debrid = DebridApi(storage);
     try {
       final j = jsonDecode(storage.getArchiveReadyWatch() ?? '{}') as Map;
       ready.value = {...(j['ready'] as List? ?? const []).cast<String>()};
@@ -134,13 +135,8 @@ class ArchiveReadyWatch {
         changed = true;
       }
 
-      // One account listing per round, only when a pending title has a hash.
-      final debrid = _debrid;
-      final torrents = debrid != null &&
-              debrid.configured &&
-              _pending.values.any((p) => DebridApi.infoHashIn(p.url) != null)
-          ? await debrid.torrents()
-          : const <String, bool>{};
+      final torrents =
+          kAppStoreBinary ? const <String, bool>{} : await _accountTorrents();
       for (final p in [..._pending.values]) {
         if (DateTime.now().difference(p.since) > _giveUpAfter) {
           _pending.remove(p.metaId);
@@ -148,7 +144,7 @@ class ArchiveReadyWatch {
           continue;
         }
         // The account knows this torrent: its word is final.
-        final hash = DebridApi.infoHashIn(p.url);
+        final hash = kAppStoreBinary ? null : DebridApi.infoHashIn(p.url);
         final done = hash == null ? null : torrents[hash];
         if (done != null) {
           if (done) markReady(p);
@@ -169,6 +165,17 @@ class ArchiveReadyWatch {
     } finally {
       _checking = false;
     }
+  }
+
+  /// The debrid account's torrents (hash -> downloaded), one listing per
+  /// round, only when a pending title has a hash.
+  Future<Map<String, bool>> _accountTorrents() async {
+    final debrid = _debrid;
+    return debrid != null &&
+            debrid.configured &&
+            _pending.values.any((p) => DebridApi.infoHashIn(p.url) != null)
+        ? await debrid.torrents()
+        : const <String, bool>{};
   }
 
   /// The full size of what [url] serves now (redirects followed), from a
