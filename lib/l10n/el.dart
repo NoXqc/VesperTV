@@ -4602,6 +4602,7 @@ const Map<String, String> kEl = {
   // Search: Row / List per category (2026-12-02).
   "Row": "Σειρά",
   "List": "Λίστα",
+  "Grid": "Πλέγμα",
   "Showing {shown} of {total}: type more to narrow it down": "Εμφανίζονται {shown} από {total}: γράψτε περισσότερα για να περιορίσετε",
   // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
   "New digital releases of movies and shows in the Media Hub. They play from your own media server.":

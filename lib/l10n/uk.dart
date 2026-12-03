@@ -4460,6 +4460,7 @@ const Map<String, String> kUk = {
   // Search: Row / List per category (2026-12-02).
   "Row": "Ряд",
   "List": "Список",
+  "Grid": "Сітка",
   "Showing {shown} of {total}: type more to narrow it down": "Показано {shown} з {total}: введіть більше, щоб звузити",
   // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
   "New digital releases of movies and shows in the Media Hub. They play from your own media server.":

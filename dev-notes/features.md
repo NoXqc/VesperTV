@@ -682,3 +682,13 @@ bar has a: external player button". Android only (everything is hidden elsewhere
   its own User-Agent); computers / iPhone / Apple TV (media_kit) unchanged.
 - 13 strings x 8 languages; remote.html "Watch in VLC, MX Player or another player app" + guide.json.
   test/external_player_test.dart (26). Not box-tested.
+- **Grid for movies / shows / Media Hub** (2026-12-03, `claude/search-grid`; owner on Apple TV 1144 via the apple session: "for
+  VOD and tv shows (media hub included) users would prefer a grid type instead of list. And use either the normal poster or
+  16:9 if it's on for them"): their second view is a poster grid (switch **Row / Grid**, `SearchViewSwitch.grid`; Live TV
+  keeps Row / List; the saved value stays `list`). `_ResultRow.columns` = cards a line (`_gridColumns`: page width - 20 over
+  card width + 12), `_gridLines` = one lazy entry per line; cards = `PosterCard` (`_titleCard(grid: true)`, the hub's own),
+  16:9 `wideStyle` with Settings > Wide cards (not a portrait phone; backdrop from the title / get_vod_info / series info).
+  Remote: Up / Down a line (`_moveRowFocus` steps `columns`; Down onto a shorter last line = its last card; Up past the
+  first line = the switch), Right / Left explicit and wrapping to the next / previous line, Left on the first card = the
+  switch; arriving from below = the last line's first card. Capped at 150 like the lists. 1 string ("Grid") x 8 languages.
+  Tests: search_lists_test (+3). Not box-tested.

@@ -353,7 +353,8 @@ class SearchTitleTile extends StatelessWidget {
   }
 }
 
-/// A category heading's Row / List switch. OK (or a tap) flips it; Down =
+/// A category heading's Row / List switch (Row / Grid for movies and shows,
+/// [grid]). OK (or a tap) flips it; Down =
 /// the category's first result, Up = the category above
 /// ([onUp] / [onDown]); the remote reaches it with Left from a result.
 class SearchViewSwitch extends StatefulWidget {
@@ -364,10 +365,14 @@ class SearchViewSwitch extends StatefulWidget {
     required this.onChanged,
     required this.scale,
     this.onFocusGained,
+    this.grid = false,
   });
 
   final FocusNode focusNode;
+
+  /// The second view: a list (false) or a poster grid (true) when [list].
   final bool list;
+  final bool grid;
   final ValueChanged<bool> onChanged;
   final double scale;
   final VoidCallback? onFocusGained;
@@ -423,7 +428,7 @@ class _SearchViewSwitchState extends State<SearchViewSwitch> {
     return Semantics(
       button: true,
       toggled: widget.list,
-      label: widget.list ? tr('List') : tr('Row'),
+      label: widget.list ? (widget.grid ? tr('Grid') : tr('List')) : tr('Row'),
       child: Focus(
         focusNode: widget.focusNode,
         onKeyEvent: _onKey,
@@ -447,7 +452,9 @@ class _SearchViewSwitchState extends State<SearchViewSwitch> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               _half(context, Icons.view_carousel_outlined, tr('Row'),
                   !widget.list),
-              _half(context, Icons.view_list, tr('List'), widget.list),
+              widget.grid
+                  ? _half(context, Icons.grid_view, tr('Grid'), widget.list)
+                  : _half(context, Icons.view_list, tr('List'), widget.list),
             ]),
           ),
         ),

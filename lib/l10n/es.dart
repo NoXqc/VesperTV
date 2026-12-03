@@ -4627,6 +4627,7 @@ const Map<String, String> kEs = {
   // Search: Row / List per category (2026-12-02).
   "Row": "Fila",
   "List": "Lista",
+  "Grid": "Cuadrícula",
   "Showing {shown} of {total}: type more to narrow it down": "Se muestran {shown} de {total}: escribe más para afinar",
   // Apple TV / App Store builds: What's New + channel numbers help (2026-12-02).
   "New digital releases of movies and shows in the Media Hub. They play from your own media server.":
