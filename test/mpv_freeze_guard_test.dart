@@ -258,6 +258,68 @@ void main() {
     expect(lines.any((l) => l.contains('left to the reconnect')), isTrue);
   });
 
+  group('the stream stopped coming (owner, LOG-2WYQKG)', () {
+    late List<String> stopped;
+    setUp(() {
+      stopped = [];
+      guard = MpvFreezeGuard(
+        target: () => watched
+            ? (
+                key: key,
+                label: 'ESPN 4K',
+                playing: playing,
+                buffering: buffering
+              )
+            : null,
+        read: mpv.read,
+        nudge: () async => actions.add('nudge'),
+        reload: () async => actions.add('reload'),
+        noData: stopped.add,
+        clock: () => now,
+        log: lines.add,
+      );
+    });
+
+    test('no picture and next to nothing arriving: reconnect after 8 s',
+        () async {
+      await playFor(3);
+      mpv.cache = 0;
+      mpv.pausedForCache = true;
+      mpv.coreIdle = true;
+      buffering = true;
+      for (var i = 0; i < 7; i++) {
+        mpv.fwBytes += 3 * 1024; // 24 KB in all, like the owner's log
+        await poll();
+      }
+      expect(stopped, isEmpty);
+      await poll();
+      expect(stopped, hasLength(1));
+      expect(stopped.single, contains('the stream stopped coming'));
+      expect(actions, isEmpty); // not a reload: the reconnect's own tries
+    });
+
+    test('data still coming: not a stopped stream', () async {
+      await playFor(3);
+      mpv.cache = 0.2;
+      mpv.pausedForCache = true;
+      buffering = true;
+      for (var i = 0; i < 9; i++) {
+        mpv.fwBytes += 300 * 1024;
+        await poll();
+      }
+      expect(stopped, isEmpty);
+    });
+
+    test('never before the first picture (a slow start)', () async {
+      mpv.pos = null;
+      mpv.cache = 0;
+      mpv.pausedForCache = true;
+      buffering = true;
+      await stuckFor(20);
+      expect(stopped, isEmpty);
+    });
+  });
+
   test('while it plays, one property a second', () async {
     await playFor(3);
     mpv.reads.clear();

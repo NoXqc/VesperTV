@@ -151,6 +151,35 @@ jobs:
         if: ${{ always() && !inputs.testflight }}
         run: bash tools/tvos/sim_run.sh smoke 12 20 37 45 62 70 80
 
+      # The AetherEngine player (third_party/vesper_aether, dev-notes/aether-engine.md):
+      # Apple TV 18+ plays full screen with it, older ones and the simulator
+      # with mpv. Built after the simulator steps (device slice only) and
+      # before the device builds; a failure leaves the app on mpv, not broken.
+      - name: Cache the AetherEngine player
+        id: aether-cache
+        if: always()
+        uses: actions/cache@v4
+        with:
+          path: third_party/vesper_aether/tvos/Frameworks/*.xcframework
+          key: tvos-aether-${{ hashFiles('third_party/vesper_aether/engine/**', 'tools/apple/build_aether_engine.sh', 'tools/apple/aether_xcode26_fixes.py') }}
+      - name: Build the AetherEngine player (Apple TV 18+)
+        if: ${{ always() && steps.aether-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          bash tools/apple/build_aether_engine.sh tvos third_party/vesper_aether/tvos/Frameworks 2>&1 | tee out/aether-build.log | grep -E "error|aether fix|license:|xcframework:|engine:|resources:|Xcode for|BUILD" | tail -40
+      - name: Embed the AetherEngine player (pod install)
+        if: always()
+        shell: bash
+        run: |
+          ls third_party/vesper_aether/tvos/Frameworks/ 2>/dev/null || true
+          if ls third_party/vesper_aether/tvos/Frameworks/*.xcframework > /dev/null 2>&1; then
+            (cd tvos && pod install 2>&1 | tail -5)
+          else
+            echo "::warning::No AetherEngine framework: this build plays with mpv only"
+          fi
+
       - name: Release device build (unsigned compile check)
         if: ${{ always() && !inputs.testflight }}
         shell: bash

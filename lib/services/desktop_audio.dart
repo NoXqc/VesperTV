@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../widgets/data_pool_card.dart';
+import 'aether/aether_player.dart';
 import 'audio_track_preferences.dart';
 import 'storage_service.dart';
 import 'subtitle_tracks.dart';
@@ -34,9 +35,18 @@ class DesktopAudio {
 
   static const _spdifCodecs = 'ac3,eac3,dts,dts-hd,truehd';
 
+  /// The delay an AetherEngine player has (a change costs it a re-anchor).
+  static final _aetherDelay = Expando<int>();
+
   static void track(Player player, {required bool multiview}) {
     _players.add(player);
     _multiview[player] = multiview;
+    // AetherEngine opens with the delay already (openDesktopStream): only
+    // a later change goes to it.
+    if (player.platform is AetherPlayer) {
+      _aetherDelay[player] = delayMs;
+      return;
+    }
     unawaited(applyTo(player));
   }
 
@@ -44,6 +54,19 @@ class DesktopAudio {
 
   static Future<void> applyTo(Player player) async {
     final native = player.platform;
+    // AetherEngine: the delay (each new open takes it from the open itself,
+    // openDesktopStream); passthrough is the engine's (Atmos is passed
+    // through to a receiver as it is).
+    if (native is AetherPlayer) {
+      if (_aetherDelay[player] == delayMs) return;
+      _aetherDelay[player] = delayMs;
+      try {
+        await native.setAudioDelay(Duration(milliseconds: delayMs));
+      } catch (_) {
+        _players.remove(player);
+      }
+      return;
+    }
     if (native is! NativePlayer) return;
     // Apple TV: never. mpv's tvOS outputs (audiounit, avfoundation) take
     // no bitstream (avfoundation refuses SPDIF, audiounit forces stereo),

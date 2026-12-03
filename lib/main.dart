@@ -16,6 +16,7 @@ import 'package:window_manager/window_manager.dart';
 import 'screens/catalog_sync_prompt_screen.dart';
 import 'screens/catalog_sync_screen.dart';
 import 'screens/desktop_player_screen.dart';
+import 'services/aether/player_engine.dart';
 import 'services/desktop_mini_player.dart';
 import 'services/desktop_window.dart';
 import 'screens/player_screen.dart';
@@ -1092,6 +1093,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // Windows live recovery: a channel's other copies (Settings'
       // automatic failover, same as Android's PlaybackService).
       desktopSoftwareVideo = _storage.getDesktopSoftwareVideo();
+      // iPhone / iPad / Apple TV on 18+: AetherEngine for full screen
+      // (Settings > Playback > Video player, dev-notes/aether-engine.md).
+      if (isAppleTv || isIosTarget) {
+        PlayerEngine.choice =
+            PlayerEngineChoice.parse(_storage.getPlayerEngine());
+        unawaited(PlayerEngine.check());
+      }
       DesktopAudio.passthrough = _storage.getAudioPassthrough();
       DesktopAudio.delayMs = _storage.getAudioDelayMs();
       DesktopLiveRecovery.copiesOf = (channel) => _storage.getCopyFallback()
@@ -1103,6 +1111,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           _playlistManager.profiles.where((p) => p.id == id).firstOrNull;
       DesktopLiveRecovery.rememberServer = (id, server) =>
           unawaited(_playlistManager.rememberWorkingServer(id, server));
+      // What a live channel really played at: Stream sources' quality tags.
+      DesktopLiveRecovery.recordMeasured = (channel, measured) =>
+          unawaited(_playlistManager.recordMeasured(channel, measured));
       PerfDiagnostics.start({
         'catalog': _playlistManager.pingCatalog,
         'epg': _epgService.pingDatabase,

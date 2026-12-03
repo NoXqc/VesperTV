@@ -1,0 +1,30 @@
+# Build vehicles only (claude/atv-*): builds just the AetherEngine player for
+# Apple TV, ~5 min instead of the whole tvOS workflow, to find what the
+# engine needs on GitHub's Xcode (tools/apple/build_aether_engine.sh).
+name: AetherEngine check
+
+on:
+  push:
+    branches: ['claude/atv-*']
+    paths:
+      - 'third_party/vesper_aether/**'
+      - 'tools/apple/**'
+      - '.github/workflows/aether-engine-check.yml'
+
+jobs:
+  engine:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the AetherEngine player (Apple TV, device)
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p out
+          bash tools/apple/build_aether_engine.sh tvos out/frameworks 2>&1 | tee out/aether-build.log | grep -E "error|aether fix|xcframework:|engine:|resources:|Xcode for|BUILD|Linked|  /|  @" | tail -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aether-build-log
+          path: out/aether-build.log

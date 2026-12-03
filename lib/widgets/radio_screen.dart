@@ -15,6 +15,7 @@ import 'package:video_player_hdr/video_player_hdr.dart';
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/epg_program.dart';
+import '../services/aether/player_engine.dart' show aetherOf;
 import '../services/desktop_stream_setup.dart' show desktopChannelOf;
 import '../services/display_match.dart';
 import '../services/epg_service.dart';
@@ -436,7 +437,9 @@ class _RadioLayerState extends State<RadioLayer> {
 /// Computers, iPhone, Apple TV (mpv): over [PlaneVideo] (full screen,
 /// guide preview, Home's and Sports Trak's mini players). Asks mpv once a
 /// second whether the stream has a video track; the channel is the one
-/// `openDesktopStream` last opened on [player].
+/// `openDesktopStream` last opened on [player]. AetherEngine's full screen
+/// (iOS / tvOS 18+) has it over `AetherVideo`, read from the engine's own
+/// facts ([RadioDetect.aetherAudioOnly]).
 class DesktopRadioLayer extends StatefulWidget {
   const DesktopRadioLayer({super.key, required this.player, this.full = false});
 
@@ -489,14 +492,27 @@ class _DesktopRadioLayerState extends State<DesktopRadioLayer> {
   Future<void> _poll() async {
     if (_busy || !_ticking || !mounted) return;
     final player = widget.player;
-    final native = player.platform;
-    if (native is! NativePlayer || !player.state.playing) return;
+    if (!player.state.playing) return;
     final channel = desktopChannelOf(player);
     if (channel == null) return;
     if (channel.id != _channel?.id) {
       _watch.reset();
       _channel = channel;
     }
+    if (aetherOf(player) case final aether?) {
+      _show(
+          channel,
+          RadioDetect.aetherAudioOnly(
+              firstFrame: aether.firstFrame.value,
+              videoCodec: aether.info.value?.codec,
+              videoHeight: aether.info.value?.height,
+              audioTracks: player.state.tracks.audio
+                  .where((t) => t.id != 'auto' && t.id != 'no')
+                  .length));
+      return;
+    }
+    final native = player.platform;
+    if (native is! NativePlayer) return;
     _busy = true;
     try {
       // Apple TV turns the picture off (`vid=no`) while the TV switches
@@ -505,15 +521,18 @@ class _DesktopRadioLayerState extends State<DesktopRadioLayer> {
       final video = await _read(native, 'current-tracks/video/id');
       final audio = await _read(native, 'audio-params/channel-count');
       if (!mounted || !identical(player, widget.player)) return;
-      if (_watch.add(RadioDetect.mpvAudioOnly(video, audio))) {
-        debugPrint(_watch.on
-            ? 'Radio: "${channel.name}" plays without a picture: radio screen'
-            : 'Radio: "${channel.name}" shows a picture again');
-        setState(() {});
-      }
+      _show(channel, RadioDetect.mpvAudioOnly(video, audio));
     } finally {
       _busy = false;
     }
+  }
+
+  void _show(Channel channel, bool audioOnly) {
+    if (!_watch.add(audioOnly)) return;
+    debugPrint(_watch.on
+        ? 'Radio: "${channel.name}" plays without a picture: radio screen'
+        : 'Radio: "${channel.name}" shows a picture again');
+    setState(() {});
   }
 
   @override

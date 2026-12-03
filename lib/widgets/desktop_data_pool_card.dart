@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/media_file_info.dart';
+import '../services/aether/aether_player.dart';
 import '../services/desktop_audio.dart';
 import '../services/rebuffer_count.dart';
 import 'data_pool_card.dart';
@@ -75,8 +76,49 @@ class DesktopStreamStats {
           // Not available for this stream (no video, not yet decoded…).
         }
       }
+    } else if (native is AetherPlayer) {
+      values.addAll(aetherValues(player, native));
     }
     return DesktopStreamStats(values);
+  }
+
+  /// The same readings from an AetherEngine player (dev-notes/aether-engine.md):
+  /// what the engine reports, under mpv's names, so the card reads it the
+  /// same way.
+  static Map<String, String> aetherValues(Player player, AetherPlayer aether) {
+    final info = aether.info.value;
+    final state = player.state;
+    final audio = state.track.audio;
+    final ahead = state.buffer - state.position;
+    String n(num? v) => v == null ? '' : '$v';
+    final decoder = info?.videoDecoder ?? '';
+    return {
+      'video-params/w': n(info?.width),
+      'video-params/h': n(info?.height),
+      'video-params/gamma': switch (info?.format) {
+        null => '',
+        'hlg' => 'hlg',
+        'hdr10' || 'hdr10Plus' || 'dolbyVision' => 'pq',
+        _ => 'bt.1886',
+      },
+      'vesper-dynamic-range': info?.dynamicRangeLabel ?? '',
+      'video-format': info?.codec ?? '',
+      'container-fps': n(info?.fps),
+      'video-bitrate': n(info?.bitrate),
+      'audio-codec-name': audio.codec ?? '',
+      'audio-params/channel-count': n(audio.channelscount),
+      'demuxer-cache-duration': ahead.isNegative
+          ? ''
+          : (ahead.inMilliseconds / 1000).toStringAsFixed(1),
+      'file-format': info?.container ?? '',
+      'hwdec-current': decoder.isEmpty
+          ? ''
+          : decoder.contains('HW') || decoder.contains('VideoToolbox')
+              ? 'videotoolbox'
+              : 'no',
+      'current-ao':
+          'AetherEngine${info == null || info.audioDelivery.isEmpty ? '' : ' (${info.audioDelivery})'}',
+    };
   }
 
   /// mpv's `file-format` ("hls,applehttp", "mpegts", "matroska,webm"…).
@@ -91,12 +133,15 @@ class DesktopStreamStats {
   }
 
   /// mpv's transfer function: PQ = HDR10, HLG, else SDR (null = no video).
-  String? get hdr => switch (this['video-params/gamma'].toLowerCase()) {
-        '' => null,
-        'pq' => 'HDR10',
-        'hlg' => 'HLG',
-        _ => 'SDR',
-      };
+  String? get hdr => this['vesper-dynamic-range'].isNotEmpty
+      // AetherEngine names it (Dolby Vision, HDR10+...).
+      ? this['vesper-dynamic-range']
+      : switch (this['video-params/gamma'].toLowerCase()) {
+          '' => null,
+          'pq' => 'HDR10',
+          'hlg' => 'HLG',
+          _ => 'SDR',
+        };
 
   /// "Hardware (d3d11va)" or "Software" (mpv's `hwdec-current`).
   String? get decoder {

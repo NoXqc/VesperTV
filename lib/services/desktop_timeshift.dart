@@ -11,6 +11,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/channel.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
+import 'aether/aether_timeshift.dart';
+import 'aether/player_engine.dart' show isAetherPlayer;
 import 'desktop_recorder.dart' show DesktopRecorder;
 import 'live_timeshift.dart';
 
@@ -62,7 +64,10 @@ class DesktopTimeshift {
   /// The timeshift of [player] (created on first use; follows the player
   /// from full screen to the guide's preview and back).
   static DesktopTimeshift of(Player player) =>
-      _byPlayer[player] ??= DesktopTimeshift(PlayerTimeshiftMpv(player));
+      _byPlayer[player] ??= DesktopTimeshift(isAetherPlayer(player)
+          // AetherEngine keeps the channel itself (AetherTimeshiftMpv).
+          ? AetherTimeshiftMpv(player)
+          : PlayerTimeshiftMpv(player));
 
   /// The full-screen player closes with [player]: timers stop, nothing is
   /// sent to mpv any more (the file goes with the player).
