@@ -18,6 +18,7 @@ class RollDownMenuItem<T> {
     this.selected = false,
     this.dimmed = false,
     this.action,
+    this.trailing,
   });
 
   final T value;
@@ -34,6 +35,10 @@ class RollDownMenuItem<T> {
   /// A second, smaller button at the row's right end, reached with Right
   /// (a `›` until focused, then its label) — e.g. Hide / Show a playlist.
   final RollDownMenuAction<T>? action;
+
+  /// Shown at the row's end, after the label (not focusable): e.g. a
+  /// playlist's connections in use (`ConnectionBadge`).
+  final Widget? trailing;
 }
 
 /// See [RollDownMenuItem.action]; picking it pops [value].
@@ -298,6 +303,11 @@ class _RollDownMenuButtonState extends State<_RollDownMenuButton> {
                         ],
                       ),
                     ),
+                    if (item.trailing != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: item.trailing!,
+                      ),
                   ],
                 ),
               ),

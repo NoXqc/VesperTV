@@ -4413,4 +4413,22 @@ const Map<String, String> kPl = {
   "Rebuffers": "Przerwy na buforowanie",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Ile razy obraz zatrzymał się na buforowanie na tym kanale i na jak długo",
+  // Settings > Playback > Live TV > Connection check (2026-12-02).
+  "Connection check":
+      "Sprawdzanie połączeń",
+  "Before a live channel opens, VesperTV asks your provider how many of the account's connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.":
+      "Zanim kanał na żywo się otworzy, VesperTV pyta dostawcę, ile połączeń konta jest w użyciu. Gdy konto jest pełne (inny telewizor, ekran Multiview), ten sam kanał gra z innej z Twoich playlist zamiast przerywać drugi strumień. Tylko playlisty Xtream, dla kanałów, które ma też inna playlista. Te kanały mogą uruchamiać się chwilę dłużej.",
+  "{full} is full ({active} of {max} in use): playing from {other}":
+      "{full} jest pełne ({active} z {max} w użyciu): odtwarzanie z {other}",
+  "In use now":
+      "W użyciu teraz",
+  "{active} of {max}":
+      "{active} z {max}",
+  "{active} (no limit)":
+      "{active} (bez limitu)",
+  // Playlist selector: connections in use (2026-12-02).
+  "{active} of {max} connections in use":
+      "{active} z {max} połączeń w użyciu",
+  "{active} connections in use (no limit)":
+      "{active} połączeń w użyciu (bez limitu)",
 };

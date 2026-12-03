@@ -107,6 +107,7 @@ import '../utils/desktop_platform.dart';
 import '../utils/app_store.dart';
 import '../widgets/tv_canvas.dart';
 import '../widgets/plane_video.dart';
+import '../widgets/connection_badge.dart';
 
 /// Directional D-pad focus movement between widgets (arrow keys via the
 /// default `FocusTraversalPolicy`) does *not* automatically scroll a newly
@@ -6385,6 +6386,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 : tr('{n} groups', {'n': counts[id]}),
             selected: id == currentPlaylistId && !hidden.contains(id),
             dimmed: hidden.contains(id),
+            // Connections in use (owner, 2026-12-02): green with room, red
+            // when full; filled in once the provider answers.
+            trailing: ConnectionBadge(playlistId: id),
             action: hidden.contains(id)
                 ? RollDownMenuAction(
                     value: 'show:$id',

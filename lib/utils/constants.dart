@@ -137,6 +137,11 @@ class AppConstants {
   /// Device-only: switch to another copy of a live channel when it fails.
   static const String keyCopyFallback = 'vesper_copy_fallback';
 
+  /// Device-only, off: Settings > Playback > Live TV > Connection check
+  /// (`ConnectionCheck`): a full provider account = the channel from
+  /// another playlist.
+  static const String keyConnectionCheck = 'vesper_connection_check';
+
   /// Device-only: a failing channel may switch to the same channel in
   /// another playlist (after its own copies). On unless turned off.
   static const String keyCrossPlaylistFallback =

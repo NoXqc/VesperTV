@@ -19,6 +19,7 @@ import 'live_stream_format.dart';
 import 'mpv_live_cushion.dart';
 import 'rebuffer_count.dart';
 import 'vod_buffering.dart';
+import 'connection_check.dart';
 
 /// mpv's forward cache (`demuxer-max-bytes`) for the full-screen and mini
 /// players. See [newDesktopPlayer].
@@ -146,6 +147,16 @@ class _IosBackgroundVideo with WidgetsBindingObserver {
 /// slows down while anything plays ([RecordingService.multiviewChanged]
 /// takes the whole list on Windows).
 final Map<Player, String> _streamAccounts = {};
+
+/// Streams the mpv players play now, by playlist id
+/// (`ConnectionCheck.myStreams` on computers / iPhone / Apple TV).
+Map<String, int> desktopStreamsByPlaylist() {
+  final m = <String, int>{};
+  for (final id in _streamAccounts.values) {
+    m.update(id, (n) => n + 1, ifAbsent: () => 1);
+  }
+  return m;
+}
 
 void _reportStreams() {
   if (!RecordingService.downloadsSupported) return;
@@ -480,6 +491,11 @@ Future<void> openDesktopStream(Player player, Channel channel,
   // A download plays from its file (the network folder's through
   // Windows' own share path); anything else from the network first asks
   // a download on the same account to give its connection back.
+  // Connection check (Settings > Playback, off by default): a full account
+  // = the same channel from another playlist, before anything opens.
+  final picked = await ConnectionCheck.instance
+      .pick(channel, replacingPlaylist: _streamAccounts[player]);
+  if (picked != null) channel = picked;
   final downloaded = Channel.isRecordingId(channel.rawId);
   var url = channel.url;
   if (downloaded) {

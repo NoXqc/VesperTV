@@ -4400,4 +4400,22 @@ const Map<String, String> kUk = {
   "Rebuffers": "Зупинки на буферизацію",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Скільки разів зображення зупинялося для буферизації на цьому каналі та як довго",
+  // Settings > Playback > Live TV > Connection check (2026-12-02).
+  "Connection check":
+      "Перевірка з'єднань",
+  "Before a live channel opens, VesperTV asks your provider how many of the account's connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.":
+      "Перш ніж відкрити канал наживо, VesperTV питає вашого провайдера, скільки з'єднань облікового запису зараз використовується. Коли обліковий запис заповнений (інший телевізор, екран Multiview), той самий канал грає з іншого вашого плейлиста, а не обриває інший потік. Лише плейлисти Xtream, для каналів, які є і в іншому плейлисті. Такі канали можуть запускатися трохи довше.",
+  "{full} is full ({active} of {max} in use): playing from {other}":
+      "{full} заповнений ({active} з {max} використовується): грає з {other}",
+  "In use now":
+      "Використовується зараз",
+  "{active} of {max}":
+      "{active} з {max}",
+  "{active} (no limit)":
+      "{active} (без обмеження)",
+  // Playlist selector: connections in use (2026-12-02).
+  "{active} of {max} connections in use":
+      "{active} з {max} з'єднань використовується",
+  "{active} connections in use (no limit)":
+      "{active} з'єднань використовується (без обмеження)",
 };

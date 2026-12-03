@@ -1192,6 +1192,17 @@ class SettingsCatalog {
                 value: _storage.getCatchupKeepPlaying(),
                 onChanged: (v) =>
                     _save(() => _storage.setCatchupKeepPlaying(v))),
+            // Critical (#suggestions "Track connections", 2026-12-02);
+            // owner: "behind a toggle in playback - call it: connection
+            // check". Off: nothing is asked (ConnectionCheck.pick).
+            SettingsToggle(
+                id: 'connection_check',
+                icon: Icons.lan_outlined,
+                title: tr('Connection check'),
+                help: tr(
+                    'Before a live channel opens, VesperTV asks your provider how many of the account\'s connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.'),
+                value: _storage.getConnectionCheck(),
+                onChanged: (v) => _save(() => _storage.setConnectionCheck(v))),
           ]),
         SettingsSection(title: tr('Movies & TV Shows'), [
           if (archive != null)

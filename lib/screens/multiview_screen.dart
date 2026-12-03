@@ -45,6 +45,7 @@ import '../widgets/tv_text_field_gate.dart';
 import '../l10n/l10n.dart';
 import '../widgets/glass_menu.dart';
 import '../utils/refined_finish.dart';
+import '../services/connection_check.dart';
 
 /// TV-remote-first multiview grid — several live channels playing at
 /// once, one with audio focus at a time. Same idea/UX as
@@ -1722,6 +1723,14 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// close to the hardware's real limit.
   Future<void> _assign(int index, Channel channel, {Duration? startAt}) async {
     final cell = _cells[index];
+    // Connection check (Settings > Playback, off by default): each screen
+    // holds a connection; a full account = the channel from another
+    // playlist.
+    final picked = await ConnectionCheck.instance.pick(channel,
+        replacingPlaylist:
+            cell.controller != null ? cell.channel?.playlistId : null);
+    if (!mounted) return;
+    if (picked != null) channel = picked;
     if (cell.controller != null) {
       final old = cell.controller;
       setState(() => cell.controller = null);

@@ -4542,4 +4542,22 @@ const Map<String, String> kEl = {
   "Rebuffers": "Διακοπές buffer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Πόσες φορές σταμάτησε η εικόνα για φόρτωση buffer σε αυτό το κανάλι και για πόση ώρα",
+  // Settings > Playback > Live TV > Connection check (2026-12-02).
+  "Connection check":
+      "Έλεγχος συνδέσεων",
+  "Before a live channel opens, VesperTV asks your provider how many of the account's connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.":
+      "Πριν ανοίξει ένα ζωντανό κανάλι, το VesperTV ρωτά τον πάροχό σας πόσες συνδέσεις του λογαριασμού χρησιμοποιούνται. Όταν ο λογαριασμός είναι γεμάτος (μια άλλη τηλεόραση, μια οθόνη Multiview), το ίδιο κανάλι παίζει από άλλη λίστα σας αντί να κοπεί η άλλη ροή. Μόνο λίστες Xtream, για κανάλια που έχει και άλλη λίστα. Αυτά τα κανάλια μπορεί να αργήσουν λίγο περισσότερο να ξεκινήσουν.",
+  "{full} is full ({active} of {max} in use): playing from {other}":
+      "Ο λογαριασμός {full} είναι γεμάτος ({active} από {max} σε χρήση): παίζει από {other}",
+  "In use now":
+      "Σε χρήση τώρα",
+  "{active} of {max}":
+      "{active} από {max}",
+  "{active} (no limit)":
+      "{active} (χωρίς όριο)",
+  // Playlist selector: connections in use (2026-12-02).
+  "{active} of {max} connections in use":
+      "{active} από {max} συνδέσεις σε χρήση",
+  "{active} connections in use (no limit)":
+      "{active} συνδέσεις σε χρήση (χωρίς όριο)",
 };

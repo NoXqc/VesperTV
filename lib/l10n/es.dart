@@ -4567,4 +4567,22 @@ const Map<String, String> kEs = {
   "Rebuffers": "Paradas de búfer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Veces que la imagen se detuvo para cargar el búfer en este canal, y durante cuánto tiempo",
+  // Settings > Playback > Live TV > Connection check (2026-12-02).
+  "Connection check":
+      "Comprobación de conexiones",
+  "Before a live channel opens, VesperTV asks your provider how many of the account's connections are in use. When the account is full (another TV, a Multiview screen), the same channel plays from another of your playlists instead of cutting the other stream. Xtream playlists only, for channels another playlist also has. It can add a moment to those channel starts.":
+      "Antes de que se abra un canal en directo, VesperTV pregunta a tu proveedor cuántas conexiones de la cuenta están en uso. Cuando la cuenta está llena (otro televisor, una pantalla de Multivista), el mismo canal se reproduce desde otra de tus listas en vez de cortar la otra emisión. Solo listas Xtream, para canales que otra lista también tiene. Esos canales pueden tardar un momento más en empezar.",
+  "{full} is full ({active} of {max} in use): playing from {other}":
+      "{full} está lleno ({active} de {max} en uso): reproduciendo desde {other}",
+  "In use now":
+      "En uso ahora",
+  "{active} of {max}":
+      "{active} de {max}",
+  "{active} (no limit)":
+      "{active} (sin límite)",
+  // Playlist selector: connections in use (2026-12-02).
+  "{active} of {max} connections in use":
+      "{active} de {max} conexiones en uso",
+  "{active} connections in use (no limit)":
+      "{active} conexiones en uso (sin límite)",
 };
