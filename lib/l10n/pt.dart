@@ -4580,4 +4580,8 @@ const Map<String, String> kPt = {
   "Rebuffers": "Paragens para buffer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Vezes que a imagem parou para fazer buffer neste canal, e durante quanto tempo",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Fila",
+  "List": "Lista",
+  "Showing {shown} of {total}: type more to narrow it down": "A mostrar {shown} de {total}: escreva mais para restringir",
 };

@@ -4591,4 +4591,8 @@ const Map<String, String> kFr = {
   "Rebuffers": "Arrêts de tampon",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Nombre de fois où l’image s’est arrêtée pour se mettre en mémoire tampon sur cette chaîne, et pendant combien de temps",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Rangée",
+  "List": "Liste",
+  "Showing {shown} of {total}: type more to narrow it down": "{shown} affichés sur {total} : tapez-en plus pour affiner",
 };

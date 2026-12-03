@@ -59,7 +59,7 @@
     "id": "ba9cc8950d070a30",
     "category": "Live TV",
     "title": "Search channels",
-    "answer": "Open Search from the side menu and enter the channel name. Matching channels appear in the Live TV row. Move to a channel and press OK to play it. Search also shows matching movies, TV shows and Media Hub titles in separate rows.",
+    "answer": "Open Search from the side menu and enter the channel name. Matching channels appear under Live TV as a list, like the Live view: each channel with the programme on now (and how far along it is) and what's next. Move to a channel and press OK to play it; hold OK to add it to your favourites. Search also shows matching movies, TV shows and Media Hub titles. Each heading has a Row / List switch: Row shows big cards side by side, List one result per line. Press Left on a result (or Up from a list's first line) to reach it, then OK to switch; each heading remembers its choice. A list shows the first 150 results: type more to narrow it down.",
     "controls": "Search (magnifying glass) in the side menu",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },

@@ -4473,4 +4473,8 @@ const Map<String, String> kDe = {
   "Rebuffers": "Puffer-Stopps",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Wie oft das Bild auf diesem Sender zum Puffern anhielt, und wie lange",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Reihe",
+  "List": "Liste",
+  "Showing {shown} of {total}: type more to narrow it down": "{shown} von {total} angezeigt: tippe mehr, um einzugrenzen",
 };

@@ -4400,4 +4400,8 @@ const Map<String, String> kUk = {
   "Rebuffers": "Зупинки на буферизацію",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Скільки разів зображення зупинялося для буферизації на цьому каналі та як довго",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Ряд",
+  "List": "Список",
+  "Showing {shown} of {total}: type more to narrow it down": "Показано {shown} з {total}: введіть більше, щоб звузити",
 };

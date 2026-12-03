@@ -4567,4 +4567,8 @@ const Map<String, String> kEs = {
   "Rebuffers": "Paradas de búfer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Veces que la imagen se detuvo para cargar el búfer en este canal, y durante cuánto tiempo",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Fila",
+  "List": "Lista",
+  "Showing {shown} of {total}: type more to narrow it down": "Se muestran {shown} de {total}: escribe más para afinar",
 };

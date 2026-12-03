@@ -4580,4 +4580,8 @@ const Map<String, String> kIt = {
   "Rebuffers": "Interruzioni buffer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Volte in cui l'immagine si è fermata per il buffering su questo canale, e per quanto tempo",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Riga",
+  "List": "Elenco",
+  "Showing {shown} of {total}: type more to narrow it down": "Mostrati {shown} di {total}: scrivi di più per restringere",
 };

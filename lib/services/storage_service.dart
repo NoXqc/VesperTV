@@ -1945,6 +1945,23 @@ class StorageService {
   List<String> getRecentSearches() =>
       _prefs.getStringList(_vk(AppConstants.keyRecentSearches)) ?? [];
 
+  /// Global Search's Row / List view per category
+  /// ([AppConstants.keySearchViews]); empty = the defaults.
+  Map<String, String> getSearchViews() {
+    final raw = _prefs.getString(_vk(AppConstants.keySearchViews));
+    if (raw == null || raw.isEmpty) return {};
+    final out = <String, String>{};
+    for (final part in raw.split(',')) {
+      final i = part.indexOf(':');
+      if (i > 0) out[part.substring(0, i)] = part.substring(i + 1);
+    }
+    return out;
+  }
+
+  Future<void> setSearchViews(Map<String, String> views) => _prefs.setString(
+      _vk(AppConstants.keySearchViews),
+      [for (final e in views.entries) '${e.key}:${e.value}'].join(','));
+
   Future<void> addRecentSearch(String query) {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return Future.value();

@@ -9,6 +9,7 @@ import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
+import 'package:nox_iptv/widgets/search_list_tiles.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,6 +40,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
+    // Written for the card rows; Live TV opens as a list since 2026-12-02.
+    await storage.setSearchViews({'live': 'row'});
     final prefs = AppPreferences(storage);
     await prefs.init();
     final playlists = _Playlists(storage, CatalogDatabase());
@@ -76,6 +79,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
+    // Written for the card rows; Live TV opens as a list since 2026-12-02.
+    await storage.setSearchViews({'live': 'row'});
     final prefs = AppPreferences(storage);
     await prefs.init();
     final playlists = _Playlists(storage, CatalogDatabase(), perRow: 3);
@@ -110,7 +115,13 @@ void main() {
     // Into the first row, then along it.
     await press(LogicalKeyboardKey.arrowDown);
     expect(focusedTitle(), 'Spider-Man tv 1');
+    // Left at the start: the heading's Row / List switch; Down comes back.
     await press(LogicalKeyboardKey.arrowLeft);
+    expect(
+        FocusManager.instance.primaryFocus!.context!
+            .findAncestorWidgetOfExactType<SearchViewSwitch>(),
+        isNotNull);
+    await press(LogicalKeyboardKey.arrowDown);
     expect(focusedTitle(), 'Spider-Man tv 1', reason: 'start of the row');
     await press(LogicalKeyboardKey.arrowRight);
     await press(LogicalKeyboardKey.arrowRight);

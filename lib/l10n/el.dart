@@ -4542,4 +4542,8 @@ const Map<String, String> kEl = {
   "Rebuffers": "Διακοπές buffer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Πόσες φορές σταμάτησε η εικόνα για φόρτωση buffer σε αυτό το κανάλι και για πόση ώρα",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Σειρά",
+  "List": "Λίστα",
+  "Showing {shown} of {total}: type more to narrow it down": "Εμφανίζονται {shown} από {total}: γράψτε περισσότερα για να περιορίσετε",
 };

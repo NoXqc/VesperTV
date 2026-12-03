@@ -4413,4 +4413,8 @@ const Map<String, String> kPl = {
   "Rebuffers": "Przerwy na buforowanie",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Ile razy obraz zatrzymał się na buforowanie na tym kanale i na jak długo",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Rząd",
+  "List": "Lista",
+  "Showing {shown} of {total}: type more to narrow it down": "Pokazano {shown} z {total}: wpisz więcej, aby zawęzić",
 };
