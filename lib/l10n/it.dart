@@ -4671,4 +4671,8 @@ const Map<String, String> kIt = {
   "No other app can play this. Playing in VesperTV.":
       "Nessun'altra app può riprodurlo. Riproduzione in VesperTV.",
   "Play with": "Riproduci con",
+  // Settings > Appearance > Look > Frosted tab bar (phones, 2026-12-03).
+  "Frosted tab bar": "Barra delle schede smerigliata",
+  "The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.":
+      "Le barre delle schede in fondo allo schermo (schede principali, Media Hub) diventano di vetro smerigliato trasparente: la pagina scorre sotto, sfocata. Solo per questo profilo.",
 };

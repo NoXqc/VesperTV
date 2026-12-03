@@ -76,6 +76,11 @@ class AppPreferences extends ChangeNotifier {
   /// The lines between the TV home's columns (per viewer): '' = the
   /// theme's, else `columnLineColorOf`'s ids.
   late String columnLines;
+
+  /// Phones: the bottom tab pills as see-through frosted glass, the page
+  /// scrolling on under them (per viewer, off; `FrostedTabBar`).
+  // Off until loaded: read on phones before init() in a few paths (and tests).
+  bool frostedTabBar = false;
   bool get compactUi => uiSize == 'compact';
   bool get largeUi => uiSize == 'large';
 
@@ -628,6 +633,7 @@ class AppPreferences extends ChangeNotifier {
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
     columnLines = _storage.getColumnLines();
+    frostedTabBar = _storage.getFrostedTabBar();
     guideFocusPreview = _storage.getGuideFocusPreview();
     expandedBrowse = _storage.getExpandedBrowse();
     wideCards = _storage.getWideCards();
@@ -711,6 +717,7 @@ class AppPreferences extends ChangeNotifier {
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
     columnLines = _storage.getColumnLines();
+    frostedTabBar = _storage.getFrostedTabBar();
     guideFocusPreview = _storage.getGuideFocusPreview();
     // The Tabs switches (and Minimalist, read from storage) are per viewer.
     hideMovies = _storage.getHideMovies();
@@ -833,6 +840,12 @@ class AppPreferences extends ChangeNotifier {
   void setColumnLines(String value) {
     columnLines = value;
     _storage.setColumnLines(value);
+    notifyListeners();
+  }
+
+  void setFrostedTabBar(bool value) {
+    frostedTabBar = value;
+    _storage.setFrostedTabBar(value);
     notifyListeners();
   }
 

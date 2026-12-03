@@ -4682,4 +4682,8 @@ const Map<String, String> kFr = {
   "No other app can play this. Playing in VesperTV.":
       "Aucune autre app ne peut lire ceci. Lecture dans VesperTV.",
   "Play with": "Lire avec",
+  // Settings > Appearance > Look > Frosted tab bar (phones, 2026-12-03).
+  "Frosted tab bar": "Barre d'onglets givrée",
+  "The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.":
+      "Les barres d'onglets en bas de l'écran (onglets principaux, Media Hub) deviennent du verre dépoli transparent : la page défile dessous, floutée. Pour ce profil seulement.",
 };

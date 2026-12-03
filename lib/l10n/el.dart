@@ -4633,4 +4633,8 @@ const Map<String, String> kEl = {
   "No other app can play this. Playing in VesperTV.":
       "Καμία άλλη εφαρμογή δεν μπορεί να το παίξει. Αναπαραγωγή στο VesperTV.",
   "Play with": "Αναπαραγωγή με",
+  // Settings > Appearance > Look > Frosted tab bar (phones, 2026-12-03).
+  "Frosted tab bar": "Μπάρα καρτελών από θαμπό γυαλί",
+  "The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.":
+      "Οι μπάρες καρτελών στο κάτω μέρος της οθόνης (κύριες καρτέλες, Media Hub) γίνονται διάφανο θαμπό γυαλί: η σελίδα κυλά από κάτω τους, θολή. Μόνο για αυτό το προφίλ.",
 };

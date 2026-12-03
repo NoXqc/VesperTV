@@ -832,6 +832,11 @@ class AppConstants {
   /// 'white', or a `GroupColor` id.
   static const String keyColumnLines = 'vesper_column_lines';
 
+  /// Settings > Appearance > Look > Frosted tab bar (per viewer, off;
+  /// phones only: `FrostedTabBar`): the bottom tab pills are see-through
+  /// frosted glass and the page scrolls on under them.
+  static const String keyFrostedTabBar = 'vesper_frosted_tab_bar';
+
   /// Media Hub rows folded away with their eye (Continue watching,
   /// Recently watched), per viewer.
   static const String keyHubHiddenRows = 'vesper_hub_hidden_rows';

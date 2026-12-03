@@ -4504,4 +4504,8 @@ const Map<String, String> kPl = {
   "No other app can play this. Playing in VesperTV.":
       "Żadna inna aplikacja nie może tego odtworzyć. Odtwarzanie w VesperTV.",
   "Play with": "Odtwórz za pomocą",
+  // Settings > Appearance > Look > Frosted tab bar (phones, 2026-12-03).
+  "Frosted tab bar": "Matowy pasek kart",
+  "The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.":
+      "Paski kart na dole ekranu (główne karty, Media Hub) stają się przezroczystym matowym szkłem: strona przewija się pod nimi, rozmyta. Tylko dla tego profilu.",
 };

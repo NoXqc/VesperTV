@@ -43,6 +43,7 @@ import '../../widgets/goals_alert_overlay.dart';
 import '../../widgets/live_buffer_picker.dart';
 import '../../widgets/download_sheet.dart';
 import '../../widgets/live_resume_hint.dart';
+import '../../widgets/phone_pill_bar.dart';
 import '../../utils/time_format.dart';
 import '../../services/vesper_ai/vesper_ai.dart';
 import '../../services/youtube_streams.dart';
@@ -435,6 +436,19 @@ class SettingsCatalog {
               ],
               selected: prefs.mainTabs,
               onPick: prefs.setMainTabs),
+          // Owner, 2026-12-03 (a photo of a music app on an iPhone): "frosted
+          // but see through ... an option in appearance". Phones only
+          // (FrostedTabBar): a tablet's or a TV's layout has no tab pill.
+          if (FrostedTabBar.device(television: prefs.isTelevision) &&
+              MediaQuery.sizeOf(context).shortestSide < 600)
+            SettingsToggle(
+                id: 'frosted_tab_bar',
+                icon: Icons.blur_on,
+                title: tr('Frosted tab bar'),
+                help: tr(
+                    'The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.'),
+                value: prefs.frostedTabBar,
+                onChanged: prefs.setFrostedTabBar),
           // Owner, 2026-11-25: users want the lines between the columns in
           // a colour (not background colours).
           SettingsChoice(

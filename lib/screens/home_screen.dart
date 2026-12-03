@@ -1,6 +1,7 @@
 import '../widgets/native_video_hole.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/tv_top_pill.dart';
+import '../widgets/phone_pill_bar.dart';
 import '../utils/hub_title_order.dart';
 import '../utils/refined_finish.dart';
 import 'dart:async';
@@ -2267,7 +2268,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             Expanded(
                               child: SingleChildScrollView(
                                 controller: _pageScroll,
-                                padding: const EdgeInsets.only(bottom: 40),
+                                // + a frosted tab bar's height (phones): the
+                                // last row scrolls up above the pill.
+                                padding: EdgeInsets.only(
+                                    bottom: 40 + PhonePillInset.of(context)),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [

@@ -22,6 +22,7 @@ class _AiSetting {
     this.unit = '',
     this.androidOnly = false,
     this.appleTv = false,
+    this.phoneOnly = false,
     this.nextStart = false,
     this.shown,
   });
@@ -47,6 +48,10 @@ class _AiSetting {
   /// Swift side does it; computers don't).
   final bool appleTv;
 
+  /// Phones only (Android phone, iPhone: [FrostedTabBar.device]): never
+  /// offered on a TV box, an Apple TV or a computer.
+  final bool phoneOnly;
+
   /// Read once at launch: a change applies at the next app start.
   final bool nextStart;
 
@@ -68,12 +73,14 @@ _AiSetting _switch(
         FutureOr<void> Function(VesperToolbox box, bool on) write,
         {bool androidOnly = false,
         bool appleTv = false,
+        bool phoneOnly = false,
         bool nextStart = false}) =>
     _AiSetting(key, section, label, about,
         read: read,
         write: (box, value) async => write(box, value as bool),
         androidOnly: androidOnly,
         appleTv: appleTv,
+        phoneOnly: phoneOnly,
         nextStart: nextStart);
 
 /// Live buffer choices: (key, ms, name in Settings).
@@ -501,6 +508,17 @@ final List<_AiSetting> _aiSettings = [
           b.prefs.columnLines.isEmpty ? 'default' : b.prefs.columnLines,
       write: (b, v) async =>
           b.prefs.setColumnLines(v == 'default' ? '' : '$v')),
+  // Owner, 2026-12-03: phones only (FrostedTabBar).
+  _switch(
+      'frosted_tab_bar',
+      'look',
+      'Frosted tab bar',
+      'Phones: the tab bars at the bottom of the screen (main tabs, Media '
+          'Hub) as see-through frosted glass, the page scrolling on under '
+          'them, blurred (this profile).',
+      (b) => b.prefs.frostedTabBar,
+      (b, on) => b.prefs.setFrostedTabBar(on),
+      phoneOnly: true),
   _switch(
       'refined_finish',
       'look',
@@ -880,6 +898,9 @@ List<_AiSetting> get _visibleSettings => [
         if ((!s.androidOnly ||
                 !usesMediaKitTarget ||
                 (s.appleTv && isAppleTv)) &&
+            (!s.phoneOnly ||
+                FrostedTabBar.device(
+                    television: DeviceTypeService.television)) &&
             !(appStoreBuild && s.key == 'betting_odds'))
           s
     ];

@@ -1632,6 +1632,14 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "a974add64a824146",
+    "category": "Settings",
+    "title": "See-through tab bar on a phone",
+    "answer": "On an Android phone or an iPhone, the tab bar at the bottom of the screen (and the Media Hub's) turns to frosted glass you can see through: the page scrolls on under it, blurred and tinted so the labels stay readable, and the last row still comes up above it. Off by default, just for this profile. Not on TV boxes, Apple TV, tablets or computers; the player's buttons keep their usual look.",
+    "controls": "Settings > Appearance > Look > Frosted tab bar",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "0e2f6bd54dce4806",
     "category": "Settings",
     "title": "Minimalist",

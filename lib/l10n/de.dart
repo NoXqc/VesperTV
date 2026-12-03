@@ -4564,4 +4564,8 @@ const Map<String, String> kDe = {
   "No other app can play this. Playing in VesperTV.":
       "Keine andere App kann das abspielen. Wiedergabe in VesperTV.",
   "Play with": "Abspielen mit",
+  // Settings > Appearance > Look > Frosted tab bar (phones, 2026-12-03).
+  "Frosted tab bar": "Milchglas-Reiterleiste",
+  "The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.":
+      "Die Reiterleisten unten am Bildschirm (Hauptreiter, Media Hub) werden zu durchsichtigem Milchglas: Die Seite scrollt verschwommen darunter weiter. Nur für dieses Profil.",
 };

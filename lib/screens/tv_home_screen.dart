@@ -325,6 +325,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   bool _compact = false;
   int _phonePage = 2;
 
+  /// [_compact] with Settings > Appearance > Look > Frosted tab bar on
+  /// (phones, [FrostedTabBar]): the pages run on down behind the
+  /// see-through tab pill ([PhonePillLayout]). Refreshed every build.
+  bool _frostedPill = false;
+
   /// A phone held sideways: the TV layout, but under 500 points tall. The
   /// fixed TV sizes (16 px margins, the title bar, the 160 px preview row)
   /// left room for one guide row on an iPhone 8 / Android phone in
@@ -5250,6 +5255,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final prefs = context.watch<AppPreferences>();
     final screen = MediaQuery.sizeOf(context);
     _compact = screen.width < 600 && screen.height > screen.width;
+    _frostedPill = _compact && FrostedTabBar.on(prefs);
     _shortScreen = _isShortPhoneScreen(context);
     // Read by the browse size getters (top-level, like their Windows
     // scale): a portrait phone keeps posters, they'd fill the screen.
@@ -5347,17 +5353,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   ),
                 ),
               SafeArea(
-                // Full-video mode: the guide sits right down at the TV's
-                // bottom edge (owner's request) instead of 16px above it,
-                // and the groups and guide reach its left and right edges
-                // (owner's +909 photo, 2026-11-20); the top bar keeps its
-                // 16 px (below).
-                minimum: _shortScreen
-                    ? EdgeInsets.fromLTRB(
-                        _fullVideo ? 0 : 16, 4, _fullVideo ? 0 : 16, 4)
-                    : _fullVideo
-                        ? const EdgeInsets.fromLTRB(0, 16, 0, 4)
-                        : const EdgeInsets.all(16),
+                // Frosted tab bar (phones): the pages run on down to the
+                // screen's bottom edge behind the pill, which keeps its
+                // place (_buildPhoneTabBar).
+                bottom: !_frostedPill,
+                minimum: _frostedPill
+                    ? _safeMinimum.copyWith(bottom: 0)
+                    : _safeMinimum,
                 child: Column(
                   children: [
                     _withGroupSort(
@@ -5883,16 +5885,24 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Interface size Large: text in the tabs, groups, live list and guide
   /// 1.2x the viewer's own system size (on top of the bigger rows below).
   /// Always the same wrapper so changing the size never remounts a column.
+  /// Under a frosted tab bar it keeps the pill's height as the bottom
+  /// padding (PhonePillLayout): this MediaQuery is the screen's own, which
+  /// would drop it, and the lists here pad by it.
   Widget _uiText(Widget child) {
     final mq = MediaQuery.of(context);
-    return MediaQuery(
-      data: _largeUi
+    final large = _largeUi;
+    return Builder(builder: (context) {
+      final pill = PhonePillInset.of(context);
+      var data = large
           ? mq.copyWith(
               textScaler:
                   TextScaler.linear(mq.textScaler.scale(1) * _largeUiTextScale))
-          : mq,
-      child: child,
-    );
+          : mq;
+      if (pill > 0) {
+        data = data.copyWith(padding: data.padding.copyWith(bottom: pill));
+      }
+      return MediaQuery(data: data, child: child);
+    });
   }
 
   /// Portrait phone: the "Hold > to resume" pill hides while the live
@@ -5930,6 +5940,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _releasePreviewHint?.call();
     _releasePreviewHint = null;
   }
+
+  /// The screen's margins inside its SafeArea. Full-video mode: the guide
+  /// sits right down at the TV's bottom edge (owner's request) instead of
+  /// 16px above it, and the groups and guide reach its left and right edges
+  /// (owner's +909 photo, 2026-11-20); the top bar keeps its 16 px.
+  EdgeInsets get _safeMinimum => _shortScreen
+      ? EdgeInsets.fromLTRB(_fullVideo ? 0 : 16, 4, _fullVideo ? 0 : 16, 4)
+      : _fullVideo
+          ? const EdgeInsets.fromLTRB(0, 16, 0, 4)
+          : const EdgeInsets.all(16);
 
   /// Portrait phone: the same three columns, one page at a time (see
   /// [_compact]). An IndexedStack, not just the visible column, so the
@@ -6005,24 +6025,30 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           ),
           const SizedBox(height: 8),
         ],
+        // Frosted tab bar: the pages run on under the see-through pill and
+        // their lists stop above it (PhonePillLayout); off, the pages stop
+        // above the pill.
         Expanded(
-          child: IndexedStack(
-            index: _phonePage,
-            sizing: StackFit.expand,
-            children: [
-              _tabsScope(collapsed: false),
-              if (_tab == 'Home')
-                _homeScope()
-              else
-                _groupsScope(playlist, isBrowseTab, collapsed: false),
-              if (_tab == 'Home')
-                const SizedBox.shrink()
-              else
-                _contentScope(playlist, epg, isBrowseTab),
-            ],
+          child: PhonePillLayout(
+            frosted: _frostedPill,
+            pill: _buildPhoneTabBar(),
+            body: IndexedStack(
+              index: _phonePage,
+              sizing: StackFit.expand,
+              children: [
+                _tabsScope(collapsed: false),
+                if (_tab == 'Home')
+                  _homeScope()
+                else
+                  _groupsScope(playlist, isBrowseTab, collapsed: false),
+                if (_tab == 'Home')
+                  const SizedBox.shrink()
+                else
+                  _contentScope(playlist, epg, isBrowseTab),
+              ],
+            ),
           ),
         ),
-        _buildPhoneTabBar(),
       ],
     );
   }
@@ -6113,43 +6139,48 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Widget _buildPhoneTabBar() {
     final prefs = context.watch<AppPreferences>();
     final onTabs = _phonePage != 0;
-    return PhonePillBar(items: [
-      if (!prefs.homeHidden)
-        PhonePillItem(
-            icon: Icons.home_outlined,
-            label: tr('Home'),
-            selected: _tab == 'Home',
-            onTap: _openHome),
-      for (final tab in _visibleTabs)
-        PhonePillItem(
-            icon: _tabIcons[tab]!,
-            label: tr(tab),
-            selected: onTabs && _tab == tab,
-            onTap: () {
-              if (_tab == tab) {
-                setState(() => _phonePage = 1);
-              } else {
-                _onTabChanged(tab);
-              }
-            }),
-      // Extras always has its slot (owner, 2026-10-18); Settings >
-      // General > Tabs > Hide Extras removes it.
-      if (!prefs.hideArchive)
-        PhonePillItem(
-            icon: Icons.local_movies_outlined,
-            label: tr('Media Hub'),
-            onTap: () {
-              _returnToTv = true;
-              _parkLiveChannel(resumeOnReturn: true);
-              Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ArchiveScreen()));
-            }),
-      if (!prefs.sportsTabHidden)
-        PhonePillItem(
-            icon: Icons.sports_hockey,
-            label: AppConstants.sportsTabName,
-            onTap: _openSports),
-    ]);
+    return PhonePillBar(
+        frosted: _frostedPill,
+        // The screen's SafeArea leaves the bottom to the pill then: the
+        // same margin under it either way.
+        bottomMinimum: _frostedPill ? _safeMinimum.bottom : 0,
+        items: [
+          if (!prefs.homeHidden)
+            PhonePillItem(
+                icon: Icons.home_outlined,
+                label: tr('Home'),
+                selected: _tab == 'Home',
+                onTap: _openHome),
+          for (final tab in _visibleTabs)
+            PhonePillItem(
+                icon: _tabIcons[tab]!,
+                label: tr(tab),
+                selected: onTabs && _tab == tab,
+                onTap: () {
+                  if (_tab == tab) {
+                    setState(() => _phonePage = 1);
+                  } else {
+                    _onTabChanged(tab);
+                  }
+                }),
+          // Extras always has its slot (owner, 2026-10-18); Settings >
+          // General > Tabs > Hide Extras removes it.
+          if (!prefs.hideArchive)
+            PhonePillItem(
+                icon: Icons.local_movies_outlined,
+                label: tr('Media Hub'),
+                onTap: () {
+                  _returnToTv = true;
+                  _parkLiveChannel(resumeOnReturn: true);
+                  Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ArchiveScreen()));
+                }),
+          if (!prefs.sportsTabHidden)
+            PhonePillItem(
+                icon: Icons.sports_hockey,
+                label: AppConstants.sportsTabName,
+                onTap: _openSports),
+        ]);
   }
 
   /// A passed column hides completely instead of leaving the icon strip:
@@ -12912,6 +12943,9 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
         : null;
     final gap = gapRow == null ? 0.0 : _detailsExtent;
     _builtGrow = widget.detailsGrow == null ? 0 : gap;
+    // Frosted tab bar (phones): room under the last row in both lists, so
+    // it scrolls up above the see-through pill.
+    final pillGap = PhonePillInset.of(context);
     return Column(
       children: [
         SizedBox(
@@ -13038,6 +13072,9 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
                                   childCount: widget.channels.length,
                                 ),
                               ),
+                              if (pillGap > 0)
+                                SliverToBoxAdapter(
+                                    child: SizedBox(height: pillGap)),
                             ],
                           ),
                         ),
@@ -13061,7 +13098,9 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
                             physics: const ClampingScrollPhysics(),
                             child: SizedBox(
                               width: _totalWidth,
-                              height: widget.channels.length * _rowHeight + gap,
+                              height: widget.channels.length * _rowHeight +
+                                  gap +
+                                  pillGap,
                               child: Stack(
                                 children: [
                                   CustomScrollView(
@@ -13130,6 +13169,9 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
                                           ),
                                         ),
                                       ),
+                                      if (pillGap > 0)
+                                        SliverToBoxAdapter(
+                                            child: SizedBox(height: pillGap)),
                                     ],
                                   ),
                                   Positioned(
