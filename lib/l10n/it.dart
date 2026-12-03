@@ -4649,6 +4649,10 @@ const Map<String, String> kIt = {
   "Frosted tab bar": "Barra delle schede smerigliata",
   "The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.":
       "Le barre delle schede in fondo allo schermo (schede principali, Media Hub) diventano di vetro smerigliato trasparente: la pagina scorre sotto, sfocata. Solo per questo profilo.",
+  // Settings > Playback > Video player (AetherEngine, iOS / tvOS 18+).
+  "Video player": "Lettore video",
+  "Automatic: full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode and Dolby Atmos reaches your receiver. A stream it can't open plays with mpv instead. AetherEngine: never switches to mpv (to try it out). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie.":
+      "Automatico: lo schermo intero usa AetherEngine, attraverso il lettore video di Apple: Dolby Vision e HDR cambiano la modalità del televisore e il Dolby Atmos arriva al tuo ricevitore. Uno stream che non riesce ad aprire passa a mpv. AetherEngine: non passa mai a mpv (per provarlo). mpv: il lettore che VesperTV ha sempre avuto. L'anteprima, il mini lettore e Multivista usano sempre mpv. Vale dal prossimo canale o film.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
