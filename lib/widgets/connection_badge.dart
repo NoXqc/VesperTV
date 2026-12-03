@@ -36,8 +36,25 @@ class _ConnectionBadgeState extends State<ConnectionBadge> {
   @override
   void initState() {
     super.initState();
-    ConnectionCheck.instance.inUse(widget.playlistId).then((n) {
-      if (mounted && n != null) setState(() => _inUse = n);
+    _ask();
+  }
+
+  /// A list row that now shows another playlist's channel asks again.
+  @override
+  void didUpdateWidget(ConnectionBadge old) {
+    super.didUpdateWidget(old);
+    if (old.playlistId != widget.playlistId) {
+      _inUse = null;
+      _ask();
+    }
+  }
+
+  void _ask() {
+    final id = widget.playlistId;
+    ConnectionCheck.instance.inUse(id).then((n) {
+      if (mounted && n != null && id == widget.playlistId) {
+        setState(() => _inUse = n);
+      }
     });
   }
 

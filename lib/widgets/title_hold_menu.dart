@@ -20,16 +20,20 @@ import 'tv_dialog_option.dart';
 /// Hold OK on a movie / show poster (Movies, TV Shows, Expand catalog,
 /// Search, Media Hub): favourite plus watched / unwatched. Holding used to
 /// toggle the favourite at once, and only episodes (on the show page) could
-/// be marked watched (owner, 2026-11-13).
-enum TitleHoldAction { favorite, watched, unwatched }
+/// be marked watched (owner, 2026-11-13). [external]: Open in external
+/// player (a movie on Android, owner 2026-12-03).
+enum TitleHoldAction { favorite, watched, unwatched, external }
 
 /// [watched] is the movie's state; null for a show, which offers both
 /// (whether every episode is watched isn't known before loading them).
+/// [external]: offer Open in external player (the caller checked
+/// `ExternalPlayer.canOpen`).
 Future<TitleHoldAction?> showTitleHoldMenu(
   BuildContext context, {
   required String title,
   required bool isFavorite,
   bool? watched,
+  bool external = false,
 }) {
   final show = watched == null;
   return showGlassMenu<TitleHoldAction>(
@@ -58,6 +62,11 @@ Future<TitleHoldAction?> showTitleHoldMenu(
               child: Text(show
                   ? tr('Mark every episode unwatched')
                   : tr('Mark as unwatched')),
+            ),
+          if (external)
+            TvDialogOption(
+              onPressed: () => Navigator.pop(ctx, TitleHoldAction.external),
+              child: Text(tr('Open in external player')),
             ),
           TvDialogOption(
             onPressed: () => Navigator.pop(ctx),

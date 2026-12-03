@@ -5,6 +5,7 @@ import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import '../models/xtream_series.dart';
 import '../services/archive_service.dart';
+import '../services/external_player.dart';
 import '../services/launcher_channels.dart';
 import '../services/multiview_sports.dart';
 import '../services/playback_service.dart';
@@ -98,6 +99,9 @@ Future<void> openLauncherCard(NavigatorState nav, LauncherCard card) async {
   final channel = card.channel;
   if (channel == null) return;
   if (channel.isLive) {
+    // Settings > Playback > Player: automatic external player.
+    if (await ExternalPlayer.instance.handOff(channel)) return;
+    if (!context.mounted) return;
     // Awaited: PlayerScreen's own play() must find it current (as Home).
     await context.read<PlaybackService>().play(channel);
     await nav

@@ -8,9 +8,11 @@ import 'channel_copy_fallback.dart';
 /// `dev-notes/iptv-editor-plan.md`).
 ///
 /// * `replace`: find -> replace in the channel name ([field] 'name') or
-///   the group title ([field] 'group', display only for the group isn't
-///   supported yet, so group rules only *match* for `hide`).
-/// * `hide`: hide every live channel whose name/group matches [find].
+///   the live group's title ([field] 'group', Discord 2026-12-03: "get rid
+///   of USA prefix from my groups without doing each one by one"; see
+///   [PlaylistEdits.ruleGroupTitle]).
+/// * `hide`: hide every live channel whose name/group matches [find] (the
+///   provider's group title).
 class EditRule {
   EditRule({
     required this.type,
@@ -206,11 +208,57 @@ class PlaylistEdits {
         groupNames = groupNames ?? {};
 
   /// Live group renames: provider title -> shown title. Several provider
-  /// groups with the same new title are merged into one group.
+  /// groups with the same new title are merged into one group. A name
+  /// given here wins over the group rename rules ([ruleGroupTitle]); a
+  /// title mapped to itself keeps the provider's name despite a rule.
   final Map<String, String> groupNames;
 
   /// The live group title shown for the provider's [title].
-  String groupTitle(String title) => groupNames[title] ?? title;
+  String groupTitle(String title) => groupNames[title] ?? ruleGroupTitle(title);
+
+  /// Whether any live group can show under another title than the
+  /// provider's (a rename, a merge or a group rename rule).
+  bool get renamesGroups => groupNames.isNotEmpty || _groupRules.isNotEmpty;
+
+  /// The provider's live group [title] after the enabled replace rules
+  /// with [EditRule.field] 'group', in order; spaces tidied; a rule that
+  /// would leave nothing keeps the title. Remembered per title: called for
+  /// every live channel on each recount.
+  String ruleGroupTitle(String title) {
+    final rules = _groupRules;
+    if (rules.isEmpty) return title;
+    return _ruleTitles[title] ??= () {
+      var out = title;
+      for (final r in rules) {
+        try {
+          out = out.replaceAll(r.pattern!, r.replace);
+        } catch (_) {}
+      }
+      out = out.replaceAll(_spaces, ' ').trim();
+      return out.isEmpty ? title : out;
+    }();
+  }
+
+  // Rules are only added / removed on a copy before it is saved; the
+  // length check also catches a change made in place.
+  List<EditRule>? _groupRulesCache;
+  int _groupRulesSeen = -1;
+  final Map<String, String> _ruleTitles = {};
+  List<EditRule> get _groupRules {
+    if (_groupRulesCache == null || _groupRulesSeen != rules.length) {
+      _groupRulesSeen = rules.length;
+      _ruleTitles.clear();
+      _groupRulesCache = [
+        for (final r in rules)
+          if (r.enabled &&
+              r.type == 'replace' &&
+              r.field == 'group' &&
+              r.pattern != null)
+            r
+      ];
+    }
+    return _groupRulesCache!;
+  }
 
   /// rawId -> display name.
   final Map<String, String> names;
@@ -316,7 +364,8 @@ class PlaylistEdits {
       for (final r in rules)
         if (r.enabled && r.type == 'hide' && r.pattern != null) r
     ];
-    final hasRename = rules.any((r) => r.enabled && r.type == 'replace');
+    final hasRename =
+        rules.any((r) => r.enabled && r.type == 'replace' && r.field == 'name');
     final byCopy = <String, List<Channel>>{};
     for (final c in live) {
       final manual = names[c.rawId];

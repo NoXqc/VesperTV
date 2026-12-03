@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/archive_models.dart';
+import '../utils/app_store.dart';
 import 'archive_api_service.dart';
 import 'media_server_errors.dart';
 import 'plex_api.dart';
@@ -205,7 +206,8 @@ class MediaServerApi {
                 // A catalog its add-on lists only with a genre picked
                 // (AIOMetadata's "not in home"): never a row, a tile can
                 // still show it.
-                homeHidden: v['aiostreams'] is Map &&
+                homeHidden: !kAppStoreBinary &&
+                    v['aiostreams'] is Map &&
                     (v['aiostreams'] as Map)['genreRequired'] == true,
               ),
     ];
@@ -215,6 +217,7 @@ class MediaServerApi {
   /// `/aiostreams/{type}/{instance}.{catalog id}`; null for any other
   /// library.
   static ({ArchiveType? type, String id})? _aioCatalog(Object? path) {
+    if (kAppStoreBinary) return null;
     final m = RegExp(r'^/aiostreams/([^/]+)/[^/.]+\.([^/]+)$')
         .firstMatch('${path ?? ''}');
     if (m == null) return null;
@@ -353,7 +356,7 @@ class MediaServerApi {
     }
     // AIOStreams adds its own block to each version: the add-on stream's
     // name and description, exactly as the add-on shows them.
-    final aio = sources.any((m) => m['aiostreams'] is Map);
+    final aio = !kAppStoreBinary && sources.any((m) => m['aiostreams'] is Map);
     // A notice ("No streams found", "Load versions") is not a file.
     final files = [
       for (final m in sources)
@@ -398,7 +401,7 @@ class MediaServerApi {
   ArchiveStream? _version(
       ArchiveSource s, Map m, String Function([String?]) link) {
     final id = _str(m['Id']);
-    final aio = m['aiostreams'];
+    final aio = kAppStoreBinary ? null : m['aiostreams'];
     if (aio is Map) {
       final path = _str(m['Path']);
       final uri = path == null ? null : Uri.tryParse(path);

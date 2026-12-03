@@ -12,6 +12,7 @@ import 'it.dart';
 import 'pl.dart';
 import 'pt.dart';
 import 'uk.dart';
+import '../utils/app_store.dart' show kAppStoreBinary;
 
 /// App-wide UI language. English strings in the code are the keys
 /// (`tr('Settings')`); [_dictionaries] maps them to each other language
@@ -74,10 +75,26 @@ const Map<String, Map<String, String>> _dictionaries = {
   'pt': kPt,
 };
 
+/// Texts that name debrid / torrent / usenet / Stremio services
+/// (`kFrStreams` etc.): read only when the build isn't an App Store one, so
+/// those maps are left out of the iPhone / Apple TV binary.
+const Map<String, Map<String, String>> _streamDictionaries = {
+  'fr': kFrStreams,
+  'es': kEsStreams,
+  'it': kItStreams,
+  'el': kElStreams,
+  'de': kDeStreams,
+  'pl': kPlStreams,
+  'uk': kUkStreams,
+  'pt': kPtStreams,
+};
+
 /// Translate [en] into the current language. `{name}` placeholders are filled
 /// from [args], e.g. `tr('Version {version}', {'version': v})`.
 String tr(String en, [Map<String, Object?> args = const {}]) {
-  var s = _dictionaries[L10n.code]?[en] ?? en;
+  var s = _dictionaries[L10n.code]?[en] ??
+      (kAppStoreBinary ? null : _streamDictionaries[L10n.code]?[en]) ??
+      en;
   args.forEach((k, v) => s = s.replaceAll('{$k}', '$v'));
   return s;
 }

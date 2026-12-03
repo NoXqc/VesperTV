@@ -26,6 +26,7 @@ import '../utils/tv_theme.dart';
 import '../widgets/cast_bubbles.dart';
 import '../widgets/iptv_cast_panel.dart';
 import '../services/archive_discovery_service.dart';
+import '../services/external_player.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/download_sheet.dart';
@@ -198,6 +199,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _refreshProgress();
       return;
     }
+    // Settings > Playback > external player: back here when it closes.
+    if (await ExternalPlayer.instance.handOff(channel)) {
+      _refreshProgress();
+      return;
+    }
+    if (!mounted) return;
     // Awaited so PlayerScreen's own initState (which also calls play(),
     // guarded to no-op once this channel is already current) doesn't race
     // this call — see TvHomeScreen._selectChannel for the full explanation.

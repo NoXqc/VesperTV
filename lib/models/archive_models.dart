@@ -7,6 +7,7 @@
 library;
 
 import 'media_subtitle.dart';
+import '../utils/app_store.dart';
 import '../services/archive_posters.dart';
 import '../services/stream_headers.dart';
 
@@ -942,6 +943,7 @@ class ArchiveVideo {
 /// player. Torrent (`infoHash`) and external browser entries are not playable.
 /// A usenet stream (`nzbUrl` + `servers`, Stremio's own usenet streaming) has
 /// no [url]: `UsenetStreams` opens it on the engine and plays its local link.
+/// An App Store build never reads one ([kAppStoreBinary]).
 class ArchiveStream {
   const ArchiveStream(
       {this.url = '',
@@ -969,11 +971,11 @@ class ArchiveStream {
   final List<String> servers;
   final int? fileIdx;
   final String? fileMustInclude;
-  bool get isUsenet => nzbUrl != null;
+  bool get isUsenet => !kAppStoreBinary && nzbUrl != null;
 
   /// What tells this stream apart from the others: its link, or for usenet
   /// the NZB link and the file in it.
-  String get linkKey => url.isNotEmpty || nzbUrl == null
+  String get linkKey => kAppStoreBinary || url.isNotEmpty || nzbUrl == null
       ? url
       : 'nzb:$nzbUrl#${fileIdx ?? ''}#${fileMustInclude ?? ''}';
   static final Expando<String> _identities = Expando();
@@ -1005,8 +1007,9 @@ class ArchiveStream {
     final video =
         TrailerLinks.videoId(row['ytId']) ?? TrailerLinks.videoId(row['url']);
     final uri = row['url'] is String ? Uri.tryParse(row['url']) : null;
-    final nzb =
-        video == null && !_isWebLink(uri) ? _webLink(row['nzbUrl']) : null;
+    final nzb = kAppStoreBinary || video != null || _isWebLink(uri)
+        ? null
+        : _webLink(row['nzbUrl']);
     if (video == null && nzb == null && !_isWebLink(uri)) return null;
     return ArchiveStream(
         url: video == null && nzb == null ? uri.toString() : '',
@@ -1082,7 +1085,7 @@ class ArchiveStream {
           'subtitles': [for (final s in subtitles) s.toJson()],
         if (ytId != null) 'ytId': ytId,
         if (url.isNotEmpty) 'url': url,
-        if (nzbUrl != null) 'nzbUrl': nzbUrl,
+        if (!kAppStoreBinary && nzbUrl != null) 'nzbUrl': nzbUrl,
         if (servers.isNotEmpty) 'servers': servers,
         if (fileIdx != null) 'fileIdx': fileIdx,
         if (fileMustInclude != null) 'fileMustInclude': fileMustInclude,

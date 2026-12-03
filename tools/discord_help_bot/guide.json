@@ -59,7 +59,7 @@
     "id": "ba9cc8950d070a30",
     "category": "Live TV",
     "title": "Search channels",
-    "answer": "Open Search from the side menu and enter the channel name. Matching channels appear under Live TV, with matching movies, TV shows and Media Hub titles below. Move to a channel and press OK to play it; hold OK to add it to your favourites. Each heading has a Row / List switch: Row shows cards side by side (so you see every kind of result at once), List one result per line, and for channels the programme on now (and how far along it is) and what's next, like the Live view. Press Up from a result (or Left at the start of a row) to reach the switch, then OK to switch; each heading remembers its choice. A list shows the first 150 results: type more to narrow it down.",
+    "answer": "Open Search from the side menu and enter the channel name. Matching channels appear under Live TV, with matching movies, TV shows and Media Hub titles below. Move to a channel and press OK to play it; hold OK to add it to your favourites. Each heading has a switch: Row shows cards side by side (so you see every kind of result at once). For channels the other choice is List : one channel per line with the programme on now (and how far along it is) and what's next, like the Live view. For movies, TV shows and Media Hub titles it is Grid : lines of posters filling the screen, or 16:9 cards when Settings > Appearance > Wide cards is on. Press Up from a result (or Left at the start of a row) to reach the switch, then OK to switch; each heading remembers its choice. In a grid, Up / Down move a line and Left / Right go on to the next or previous line. A list or grid shows the first 150 results: type more to narrow it down.",
     "controls": "Search (magnifying glass) in the side menu",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
@@ -293,6 +293,14 @@
     "title": "Change how subtitles look",
     "answer": "Subtitle background: Black box (as before), Faded box, Outline only (no box, a black edge round the letters) or Shadow only. Subtitle colour: white, yellow, aqua or green. Subtitle font: Default, Serif or Monospace. Subtitle size is there too. For text subtitles and closed captions on this device; picture subtitles (DVB, PGS) keep their own look. Phones, TV boxes, computers, iPhone and Apple TV.",
     "controls": "Settings → Playback → Audio & subtitles, or the player's Subtitles → Subtitle style",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "6e7a8a55f07ea53f",
+    "category": "Full screen",
+    "title": "Watch in VLC, MX Player or another player app",
+    "answer": "Hold OK on a channel (live list, guide, Home), a movie poster or an episode and pick Open in external player : that one stream plays in another player app on this device instead of VesperTV's player. Player app picks which one (the player apps installed here are listed), or Ask each time shows Android's list. Once a Player app is chosen, the player's options row (Down from the player bar) has an External player button: it hands the stream you are watching to that app (a movie or an episode where it is now) and closes VesperTV's player, and a remote arrow can do the same (Settings → Backup & devices → Remote → Left / Right / Up / Down in the player, TV boxes). Open in the external player automatically : Off (only the streams you choose), Live TV, Movies & episodes or Everything (full screen then always opens there). Handy when VesperTV is left out of a VPN (split tunnelling) but the video should still go through it in the other app. The guide preview, the Home mini player, Multiview, trailers, recordings and protected (DRM) channels always play in VesperTV, and if the app is gone or can't open the link, VesperTV plays it with a short message. VesperTV's own features don't work inside the other app: Live pause & rewind, catch-up controls, Multiview, recording, Sources (switching stream), Up Next and the Data pool overlay. Movies and episodes carry on where you left them when the app tells VesperTV (VLC, MX Player and Just Player do). With Live TV opening automatically, Resume last channel in full screen shows the Hold > to resume pill instead of opening the app by itself. This device only; Android phones, TV boxes and Fire TV.",
+    "controls": "Hold OK → Open in external player · Settings → Playback → Player → Player app ANDROID",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
@@ -976,6 +984,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "e4983d3c7375ece1",
+    "category": "Sports Trak",
+    "title": "No scores with a VPN",
+    "answer": "Sports Trak gets its scores from ESPN, which refuses most VPN servers (NordVPN, vpnify and others). When that happens Sports Trak says \"ESPN refused this connection\" instead of loading. Try another VPN server, or turn the VPN off, then open Sports Trak again: it tries once more each time it opens. On Android you can keep the VPN instead: Settings > Sports Trak > Scores with a VPN adds the free VesperTV Sports helper , a small separate app. In your VPN app, leave the Sports helper out of the VPN (split tunneling, also called apps to bypass or exclude apps): Sports Trak's scores then skip the VPN while VesperTV and your channels stay in it. The helper only fetches scores, only for VesperTV.",
+    "controls": "Sports Trak with a VPN on",
+    "url": "https://vespertv.app/remote.html#Sports%20Trak"
+  },
+  {
     "id": "c3c55479d877f7c1",
     "category": "Sports Trak",
     "title": "Sports Mode (beta)",
@@ -1267,7 +1283,7 @@
     "id": "b952e7e2f84bd28c",
     "category": "Multiview",
     "title": "Add a screen",
-    "answer": "Pick a channel from Live now, Sports or Search and add, or Add a recording. From the full-screen player, the options row's Multiview tile takes the playing channel along. A weak box: Settings > Advanced > Info and tips > Multiview frame saver.",
+    "answer": "Pick a channel from Live now, Sports or Search and add, or Add a recording. With 2 or more playlists, the channel guide's Playlists row jumps to another playlist's groups, and shows how many of each account's connections are in use. From the full-screen player, the options row's Multiview tile takes the playing channel along. A weak box: Settings > Advanced > Info and tips > Multiview frame saver.",
     "controls": "Multiview > Add screen",
     "url": "https://vespertv.app/remote.html#Multiview"
   },
@@ -1629,6 +1645,14 @@
     "title": "Minimalist",
     "answer": "One switch for a TiviMate-like setup: VesperTV opens on TV with a compact guide, without Home, the profiles row, Sports Trak or the Media Hub. Turning it off brings everything back.",
     "controls": "Settings > Appearance > Look > Minimalist",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
+    "id": "7f45c4d75b6d20c4",
+    "category": "Settings",
+    "title": "Remove a prefix from every group or channel name",
+    "answer": "Open the editor on your phone or PC, add a Rename rule, type the text to remove in Find (for example USA | with its spaces) and leave Replace empty. In: Name changes channel names, In: Group changes Live TV group names. Preview shows how many change; Save applies it, and it runs again on every content update. Groups that end up with the same name merge into one; a renamed group keeps its place, star, colour and hidden state. A group you rename by hand in the Groups tab keeps your name. Merging groups in the Groups tab never hides them: if a hidden group already has that name, the merged group stays shown. The Groups tab's Undo takes back changes one at a time, then your last Save groups. Vesper or an AI app can do all of it too: \"remove USA from my group names\", \"merge Documentary into Entertainment\", \"copy the Documentary channels into Entertainment\".",
+    "controls": "Settings → Playlists & sources → Playlist editor → Rules & cleanup",
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {

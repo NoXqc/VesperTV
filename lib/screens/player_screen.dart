@@ -14,6 +14,7 @@ import '../widgets/live_source_drawer.dart';
 import '../widgets/episode_drawer.dart';
 import '../utils/playback_modal_back_guard.dart';
 import '../services/app_preferences.dart';
+import '../services/external_player.dart';
 import '../services/playback_service.dart';
 import '../services/held_key_swallow.dart';
 import '../services/remote_buttons.dart';
@@ -1770,6 +1771,34 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
+  /// Options row "External player" (owner, 2026-12-03): this stream in the
+  /// viewer's other player app (movies / episodes / catch-up where they are
+  /// now). VesperTV's playback stops and this page closes first, so the
+  /// viewer comes back from that app to where the player was opened; when
+  /// the app can't open it (its notice says so), the player opens again.
+  Future<void> _openExternalPlayer() async {
+    final channel = _playback.currentChannel ?? widget.channel;
+    if (!ExternalPlayer.instance.canOpen(channel)) return;
+    final c = _playback.controller;
+    final at = !channel.isLive && c != null && c.value.isInitialized
+        ? c.value.position
+        : null;
+    final nav = Navigator.of(context);
+    final sources = widget.sources;
+    _hideAll();
+    // Stopped here, not by the page's dispose (its own stop of a movie is
+    // deferred a frame and would run beside the hand-off's).
+    await _playback.stop();
+    if (!mounted) return;
+    close();
+    if (await ExternalPlayer.instance.handOff(channel, force: true, from: at)) {
+      return;
+    }
+    if (!nav.mounted) return;
+    unawaited(nav.push(PlayerPageRoute(
+        builder: (_) => PlayerScreen(channel: channel, sources: sources))));
+  }
+
   @override
   void close() {
     final route = ModalRoute.of(context);
@@ -2769,6 +2798,17 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                 );
                                               },
                                             ),
+                                            // Android, once a Player app is
+                                            // chosen (ExternalPlayer.inUse).
+                                            if (ExternalPlayer.instance
+                                                .showsPlayerButtonFor(channel))
+                                              PlayerOption(
+                                                id: 'external_player',
+                                                icon: Icons.open_in_new,
+                                                label: tr('External player'),
+                                                onPressed: () => unawaited(
+                                                    _openExternalPlayer()),
+                                              ),
                                           ],
                                         ),
                                       ),

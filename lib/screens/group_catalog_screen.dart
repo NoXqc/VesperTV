@@ -6,6 +6,7 @@ import '../models/channel.dart';
 import '../models/xtream_series.dart';
 import '../services/app_preferences.dart';
 import '../services/catalog_database.dart';
+import '../services/external_player.dart';
 import '../services/playlist_manager.dart';
 import '../services/storage_service.dart';
 import '../services/tmdb_enrichment_service.dart';
@@ -16,6 +17,7 @@ import '../widgets/title_hold_menu.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/poster_card.dart';
 import 'movie_detail_screen.dart';
+import 'external_player_open.dart';
 import 'series_detail_screen.dart';
 import '../l10n/l10n.dart';
 import '../utils/refined_finish.dart';
@@ -486,8 +488,14 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     final action = await showTitleHoldMenu(context,
         title: movie.name,
         isFavorite: playlist.isChannelFavorited(movie.id),
-        watched: storage.isFullyWatched(movie.id));
+        watched: storage.isFullyWatched(movie.id),
+        external: ExternalPlayer.instance.canOpen(movie));
     if (!context.mounted || action == null) return;
+    if (action == TitleHoldAction.external) {
+      await openInExternalPlayer(context, movie);
+      if (mounted) setState(() {});
+      return;
+    }
     if (action == TitleHoldAction.favorite) {
       _toggleFavoriteWithFeedback(context, playlist, movie);
       return;

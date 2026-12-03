@@ -34,6 +34,7 @@ import '../utils/tv_theme.dart';
 import '../widgets/cast_bubbles.dart';
 import '../widgets/iptv_cast_panel.dart';
 import '../services/archive_discovery_service.dart';
+import '../services/external_player.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/hd_network_image.dart';
 import '../widgets/hold_to_activate.dart';
@@ -44,6 +45,7 @@ import '../widgets/watch_list_button.dart';
 import '../widgets/download_sheet.dart';
 import '../services/recording_service.dart';
 import 'desktop_player_screen.dart';
+import 'external_player_open.dart';
 import 'player_screen.dart';
 import '../utils/desktop_platform.dart';
 import '../models/stream_drm.dart';
@@ -456,7 +458,10 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
               channel: episode,
               queue: _allEpisodes,
               queueSeasons: Map.of(_seasonOfEpisode))));
-    } else {
+    } else if (!await ExternalPlayer.instance.handOff(episode)) {
+      // (Settings > Playback > external player took it otherwise: one
+      // episode, no Up Next.)
+      if (!mounted) return;
       // The queue lets playback auto-advance into the next episode near the
       // end (see `PlaybackService._nextInQueue`), across seasons too.
       context
@@ -529,6 +534,47 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   /// when it already is, back to unwatched. With no duration known yet
   /// (never played, no provider runtime) a 1 ms stand-in still reads as
   /// 100%; the player overwrites it with the real one on the next play.
+  /// Hold OK on an episode: watched / unwatched at once; on Android, for a
+  /// stream another app can open (provider episodes), a menu with that and
+  /// Open in external player (owner, 2026-12-03: "per stream").
+  Future<void> _holdEpisode(Channel episode) async {
+    // Only while the external player is set up (Settings > Playback >
+    // Player): otherwise hold OK stays the one-press watched toggle.
+    if (!ExternalPlayer.instance.canOpen(episode) ||
+        !ExternalPlayer.inUse(context.read<StorageService>())) {
+      return _toggleWatched(episode);
+    }
+    final watched = context.read<StorageService>().isFullyWatched(episode.id);
+    final choice = await showGlassMenu<String>(
+        context: context,
+        builder: (ctx) => SwallowHeldActivate(
+              child: GlassMenuDialog(
+                  title: Text([
+                    _episodeCode(episode),
+                    if (_episodeTitle(episode) case final t?) t,
+                  ].join(' · ')),
+                  children: [
+                    TvDialogOption(
+                        autofocus: true,
+                        onPressed: () => Navigator.pop(ctx, 'watched'),
+                        child: Text(watched
+                            ? tr('Mark as unwatched')
+                            : tr('Mark as watched'))),
+                    if (externalPlayerOption(ctx, episode, 'external')
+                        case final option?)
+                      option,
+                    TvDialogOption(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(tr('Cancel'))),
+                  ]),
+            ));
+    if (!mounted) return;
+    if (choice == 'watched') return _toggleWatched(episode);
+    if (choice != 'external') return;
+    await openInExternalPlayer(context, episode);
+    _refreshProgress();
+  }
+
   Future<void> _toggleWatched(Channel episode) async {
     final storage = context.read<StorageService>();
     final wasWatched = storage.isFullyWatched(episode.id);
@@ -1481,7 +1527,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                               highlighted: i == highlighted(),
                               busy: _startingId == episode.id,
                               onTap: () => _play(episode),
-                              onHold: () => _toggleWatched(episode),
+                              onHold: () => _holdEpisode(episode),
                               onFocused: () {
                                 if (_highlight[season] != i) {
                                   _highlight[season] = i;

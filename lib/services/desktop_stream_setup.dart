@@ -163,6 +163,17 @@ void _reportStreams() {
   RecordingService.instance.multiviewChanged(_streamAccounts.values.toList());
 }
 
+/// [player] was stopped and stays open (the full-screen player while
+/// Multiview runs, Multiview's screens between Back and their dispose, a
+/// stream that is never opened): its connection is free, so it no longer
+/// counts as this device's ([desktopStreamsByPlaylist], downloads). Until
+/// 2026-12-03 only a dispose let go of it, and the connection check counted
+/// stopped players as streams this device used. Its next [openDesktopStream]
+/// counts it again.
+void forgetDesktopStream(Player player) {
+  if (_streamAccounts.remove(player) != null) _reportStreams();
+}
+
 /// Disposes [player] once: a screen closing after quitting already
 /// disposed it does nothing (media_kit throws on a second dispose).
 Future<void> disposeDesktopPlayer(Player player) async {
@@ -499,6 +510,7 @@ Future<void> openDesktopStream(Player player, Channel channel,
     debugPrint('DesktopPlayer: ${channel.name} is DRM-protected '
         '(not opened: Android only)');
     await player.stop();
+    forgetDesktopStream(player);
     return;
   }
   if (!Channel.isArchiveId(channel.rawId) &&
@@ -508,6 +520,7 @@ Future<void> openDesktopStream(Player player, Channel channel,
     debugPrint('DesktopPlayer: ${channel.name} is in a playlist off for '
         'this profile (not opened)');
     await player.stop();
+    forgetDesktopStream(player);
     return;
   }
   // A download plays from its file (the network folder's through

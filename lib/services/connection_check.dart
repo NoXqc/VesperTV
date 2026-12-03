@@ -201,6 +201,7 @@ class ConnectionCheck {
         if (active == null) return null;
         seen = _Seen(active, s.max, mine, now());
         _seen[account.key] = seen;
+        _logAnswer(account, seen);
       } catch (_) {
         return null;
       }
@@ -221,7 +222,8 @@ class ConnectionCheck {
 
   /// For Playlist Manager: how many of [playlistId]'s connections are in
   /// use right now (asks the provider, [cacheFor] like [pick]); null = not
-  /// an Xtream account or no answer.
+  /// an Xtream account or no answer. The others' streams are the provider's
+  /// last answer, this device's own are counted now ([_counted]).
   Future<({int active, int? max})?> inUse(String playlistId,
       {Duration timeout = const Duration(seconds: 4)}) async {
     final account = accountOf(playlistId);
@@ -229,7 +231,7 @@ class ConnectionCheck {
     if (account == null || ask == null) return null;
     final seen = _seen[account.key];
     if (seen != null && now().difference(seen.at) <= cacheFor) {
-      return (active: seen.active, max: seen.max ?? account.max);
+      return _counted(account, seen);
     }
     final key = account.key;
     final asking = _asking[key];
@@ -239,8 +241,10 @@ class ConnectionCheck {
         final s = await ask().timeout(timeout);
         final active = s.active;
         if (active == null) return null;
-        _seen[key] = _Seen(active, s.max, _mine(account), now());
-        return (active: active, max: s.max ?? account.max);
+        final seen = _Seen(active, s.max, _mine(account), now());
+        _seen[key] = seen;
+        _logAnswer(account, seen);
+        return _counted(account, seen);
       } catch (_) {
         return null;
       }
@@ -253,6 +257,36 @@ class ConnectionCheck {
     } finally {
       if (identical(_asking[key], future)) _asking.remove(key);
     }
+  }
+
+  /// [seen] with this device's streams as they are now: a stream it closed
+  /// since that answer no longer counts, one it opened does. Leaving
+  /// Multiview showed "3/3" in the guide's Playlists menu for the 15 s the
+  /// answer is kept, with only the preview playing (owner, Apple TV 1144,
+  /// 2026-12-03).
+  ({int active, int? max}) _counted(ConnectionAccount account, _Seen seen) {
+    final others = (seen.active - seen.mine).clamp(0, 1 << 20);
+    return (active: others + _mine(account), max: seen.max ?? account.max);
+  }
+
+  /// Send log: what the provider said and how many of those streams were
+  /// this device's (a provider still counting streams this device closed
+  /// shows here as more in use than this device + the others).
+  void _logAnswer(ConnectionAccount account, _Seen seen) {
+    final max = seen.max ?? account.max;
+    debugPrint('ConnectionCheck: ${account.name} answered ${seen.active} of '
+        '${max == null || max == 0 ? 'no limit' : max} in use (this device: '
+        '${seen.mine}: ${_mineText()})');
+  }
+
+  /// This device's streams by playlist, for the log ("Blcktv x2").
+  String _mineText() {
+    final m = myStreams();
+    if (m.isEmpty) return 'none';
+    return [
+      for (final e in m.entries)
+        '${accountOf(e.key)?.name ?? e.key} x${e.value}',
+    ].join(', ');
   }
 }
 

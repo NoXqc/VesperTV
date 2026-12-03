@@ -14,6 +14,8 @@ import '../services/archive_ready_watch.dart';
 import '../services/archive_service.dart';
 import '../services/catalog_database.dart';
 import '../services/desktop_mini_player.dart';
+import '../services/external_player.dart';
+import 'external_player_open.dart';
 import '../services/playback_service.dart';
 import '../services/playlist_manager.dart';
 import '../services/search_title_groups.dart';
@@ -76,6 +78,7 @@ class _ResultRow {
       required this.view,
       required this.switchNode,
       this.list = false,
+      this.columns = 0,
       this.itemNodes = const [],
       this.total = 0});
   final String label;
@@ -91,6 +94,13 @@ class _ResultRow {
   /// nodes in order (Up / Down walk them, [_SearchScreenState._moveRowFocus]).
   final bool list;
   final List<FocusNode> itemNodes;
+
+  /// Movies / TV Shows / Media Hub in their second view: a poster grid of
+  /// this many cards a line (owner, Apple TV 1144: "for VOD and tv shows
+  /// (media hub included) users would prefer a grid type instead of list");
+  /// [children] are the cards, [itemNodes] theirs. 0 = not a grid.
+  final int columns;
+  bool get grid => columns > 0;
 
   /// Results before a list's cap ([_SearchScreenState._listMax]).
   final int total;
@@ -122,6 +132,22 @@ class _SearchScreenState extends State<SearchScreen> {
   double _scale = 1;
   double get _cardWidth => PosterCard.width * _scale;
   double get _posterHeight => PosterCard.posterHeight * _scale;
+
+  /// The grids' cards: 16:9 with Settings > Wide cards (not on a portrait
+  /// phone), as on the TV home rows and Expand catalog. Set each build.
+  bool _wideGrid = false;
+  double _pageWidth = 0;
+  double get _gridCardWidth =>
+      _wideGrid ? PosterCard.wideStyleWidth * _scale : _cardWidth;
+  double get _gridPosterHeight =>
+      _wideGrid ? PosterCard.wideStylePosterHeight * _scale : _posterHeight;
+
+  /// Cards a grid line holds (a card is its width + 12 of padding; the
+  /// lines have 10 on each side).
+  int get _gridColumns => ((_pageWidth - 20) / (_gridCardWidth + 12))
+      .floor()
+      .clamp(1, 1000)
+      .toInt();
 
   final _controller = TextEditingController();
   final _searchFieldFocus = FocusNode();
@@ -533,6 +559,9 @@ class _SearchScreenState extends State<SearchScreen> {
           builder: (_) => DesktopPlayerScreen(channel: channel)));
       return;
     }
+    // Settings > Playback > Player: automatic external player.
+    if (await ExternalPlayer.instance.handOff(channel)) return;
+    if (!mounted) return;
     // Awaited so PlayerScreen's own initState (which also calls play(),
     // guarded to no-op once this channel is already current) doesn't
     // race this call — see TvHomeScreen._selectChannel for the full
@@ -570,8 +599,14 @@ class _SearchScreenState extends State<SearchScreen> {
     final action = await showTitleHoldMenu(context,
         title: movie.name,
         isFavorite: playlist.isChannelFavorited(movie.id),
-        watched: context.read<StorageService>().isFullyWatched(movie.id));
+        watched: context.read<StorageService>().isFullyWatched(movie.id),
+        external: ExternalPlayer.instance.canOpen(movie));
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.external) {
+      await openInExternalPlayer(context, movie);
+      if (mounted) setState(() {});
+      return;
+    }
     if (action == TitleHoldAction.favorite) {
       await _toggleChannelFavorite(movie);
       return;
@@ -710,17 +745,24 @@ class _SearchScreenState extends State<SearchScreen> {
         return;
       }
       // A list: Up / Down walk its lines first; Up past the first = its
-      // switch, Down past the last = the next category.
+      // switch, Down past the last = the next category. A grid steps a
+      // whole line; Down onto a shorter last line lands on its last card.
       if (row.list) {
         final i = row.itemNodes.indexWhere((n) => n.hasPrimaryFocus);
         if (i >= 0) {
-          final j = i + delta;
+          final step = row.grid ? row.columns : 1;
+          final j = i + delta * step;
           if (j < 0) {
             row.switchNode.requestFocus();
             return;
           }
           if (j < row.itemNodes.length) {
             row.itemNodes[j].requestFocus();
+            return;
+          }
+          final last = row.itemNodes.length - 1;
+          if (row.grid && delta > 0 && i ~/ step < last ~/ step) {
+            row.itemNodes[last].requestFocus();
             return;
           }
         }
@@ -745,8 +787,12 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
     final row = rows[target];
-    if (fromBelow && row.list && row.itemNodes.last.context != null) {
-      row.itemNodes.last.requestFocus();
+    // From below: a list's last line, a grid's last line's first card.
+    final last = row.grid
+        ? row.itemNodes[(row.itemNodes.length - 1) ~/ row.columns * row.columns]
+        : row.itemNodes.lastOrNull;
+    if (fromBelow && row.list && last?.context != null) {
+      last!.requestFocus();
     } else {
       row.firstFocusNode.requestFocus();
     }
@@ -801,8 +847,12 @@ class _SearchScreenState extends State<SearchScreen> {
     context.select<PlaylistManager, int>(
         (p) => _query.trim().isEmpty ? 0 : p.notifyCount);
     final playlist = context.read<PlaylistManager>();
-    _scale = (isDesktop ? 1.26 : 1.0) *
+    _scale = (isDesktopTarget ? 1.26 : 1.0) *
         (context.select<AppPreferences, bool>((p) => p.largeUi) ? 1.2 : 1.0);
+    final size = MediaQuery.sizeOf(context);
+    _pageWidth = size.width;
+    _wideGrid = context.select<AppPreferences, bool>((p) => p.wideCards) &&
+        !(size.width < 600 && size.height > size.width);
     final scheme = Theme.of(context).colorScheme;
     final q = _query.trim().toLowerCase();
     final rows = q.isEmpty ? const <_ResultRow>[] : _buildRows(playlist, q);
@@ -1088,39 +1138,45 @@ class _SearchScreenState extends State<SearchScreen> {
         final nodes = [
           for (final (s, m) in items) _itemNode('$id|${s.key}|${m.id}')
         ];
+        final columns = _gridColumns;
         rows.add(_ResultRow(
           label,
           rowKey,
           nodes.first,
           [
             for (var i = 0; i < items.length; i++)
-              SearchTitleTile(
-                key: ValueKey('hubl_${items[i].$1.key}_${items[i].$2.id}'),
+              PosterCard(
+                key: ValueKey('hubg_${items[i].$1.key}_${items[i].$2.id}'),
                 focusNode: nodes[i],
-                scale: _scale,
                 title: items[i].$2.name,
+                sourceLabel: items[i].$1.name,
                 imageUrl: items[i].$2.posterUrl,
-                details: [
-                  if (items[i].$2.year != null) items[i].$2.year!,
-                  if (items[i].$2.releaseTag != null)
-                    items[i].$2.releaseTag!.label,
-                ].join(' · '),
-                source: items[i].$1.name,
-                starred: hub.isFavorite(items[i].$1, items[i].$2),
+                cardWidth: _gridCardWidth,
+                cardPosterHeight: _gridPosterHeight,
+                wideStyle: _wideGrid,
+                backdropUrl: items[i].$2.backgroundUrl,
+                artKey: '${items[i].$1.key}|${items[i].$2.id}',
+                rating: items[i].$2.year,
+                tag: items[i].$2.releaseTag?.label,
+                tagStrong: items[i].$2.releaseTag == HubReleaseTag.isNew,
+                ready: watch.isReady(items[i].$2.id),
+                fetching: watch.fetching.value.contains(items[i].$2.id),
+                isFavorite: hub.isFavorite(items[i].$1, items[i].$2),
+                onToggleFavorite: () => _holdHub(items[i].$1, items[i].$2),
                 onTap: () => _openHubTitle(items[i].$1, items[i].$2),
-                onHold: () => _holdHub(items[i].$1, items[i].$2),
                 onFocusGained: () {
                   _focusedZone = rowIndex;
-                  _showListItem(rowKey, nodes[i], i);
+                  _showListItem(rowKey, nodes[i], i < columns ? 0 : i);
                 },
-                onLeft: () => _switchNode(id).requestFocus(),
               ),
           ],
           section: rows.isEmpty ? tr('Media Hub') : null,
-          posterHeight: _posterHeight,
+          hasSource: true,
+          posterHeight: _gridPosterHeight,
           view: id,
           switchNode: _switchNode(id),
           list: true,
+          columns: columns,
           itemNodes: nodes,
           total: items.length,
         ));
@@ -1245,58 +1301,6 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   /// A movie / show result as a list line ([_titleCard]'s list twin).
-  SearchTitleTile _titleTile<T>(
-    SearchTitleGroup<T> group, {
-    required Key key,
-    required FocusNode focusNode,
-    required String view,
-    required int index,
-    required String Function(T) nameOf,
-    required String playlistId,
-    required String? Function(T) imageOf,
-    String? Function(T)? ratingOf,
-    required bool Function(T) isStarred,
-    required void Function(T) onHold,
-    required VoidCallback onTap,
-    required int rowIndex,
-    required GlobalKey rowKey,
-  }) {
-    final many = group.hasCopies;
-    String? firstOf(String? Function(T) of) {
-      for (final copy in group.copies) {
-        final value = of(copy);
-        if (value != null && value.isNotEmpty) return value;
-      }
-      return null;
-    }
-
-    final rating = ratingOf == null
-        ? null
-        : (many ? firstOf(ratingOf) : ratingOf(group.first));
-    final starred = group.copies.where(isStarred).firstOrNull;
-    return SearchTitleTile(
-      key: key,
-      focusNode: focusNode,
-      scale: _scale,
-      title: many ? group.displayTitle : nameOf(group.first),
-      imageUrl: many ? firstOf(imageOf) : imageOf(group.first),
-      details: [
-        if (rating != null && rating.isNotEmpty) rating,
-        if (many && group.best.label != null) group.best.label!,
-        if (many) tr('{n} sources', {'n': group.copies.length}),
-      ].where((s) => s.isNotEmpty).join(' · '),
-      source: many ? null : _sourceNames?[playlistId],
-      starred: starred != null,
-      onTap: onTap,
-      onHold: () => onHold(starred ?? group.first),
-      onFocusGained: () {
-        _focusedZone = rowIndex;
-        _showListItem(rowKey, focusNode, index);
-      },
-      onLeft: () => _switchNode(view).requestFocus(),
-    );
-  }
-
   /// A movie / show result's card. One copy: the card as before (its own
   /// name and playlist). Two or more: the clean title + year, "N sources"
   /// and the best copy's quality tag; poster and rating from the first copy
@@ -1314,6 +1318,10 @@ class _SearchScreenState extends State<SearchScreen> {
     required VoidCallback onTap,
     required int rowIndex,
     required GlobalKey rowKey,
+    bool grid = false,
+    String? Function(T)? backdropOf,
+    Future<String?> Function(T)? loadBackdrop,
+    VoidCallback? onFocused,
   }) {
     final many = group.hasCopies;
     String? firstOf(String? Function(T) of) {
@@ -1324,6 +1332,8 @@ class _SearchScreenState extends State<SearchScreen> {
       return null;
     }
 
+    final wide = grid && _wideGrid;
+    final load = loadBackdrop;
     // Hold OK acts on a starred copy when there is one, so the hold menu's
     // Add / Remove matches the card's star.
     final starred = group.copies.where(isStarred).firstOrNull;
@@ -1339,15 +1349,20 @@ class _SearchScreenState extends State<SearchScreen> {
           ? null
           : (many ? firstOf(ratingOf) : ratingOf(group.first)),
       tag: many ? group.best.label : null,
-      cardWidth: _cardWidth,
-      cardPosterHeight: _posterHeight,
+      cardWidth: grid ? _gridCardWidth : _cardWidth,
+      cardPosterHeight: grid ? _gridPosterHeight : _posterHeight,
+      wideStyle: wide,
+      backdropUrl: wide && backdropOf != null ? firstOf(backdropOf) : null,
+      artKey: wide ? '$key' : null,
+      loadBackdrop: wide && load != null ? () => load(group.first) : null,
       isFavorite: starred != null,
       onToggleFavorite: () => onHold(starred ?? group.first),
       onTap: onTap,
-      onFocusGained: () {
-        _focusedZone = rowIndex;
-        _ensureRowVisible(rowKey);
-      },
+      onFocusGained: onFocused ??
+          () {
+            _focusedZone = rowIndex;
+            _ensureRowVisible(rowKey);
+          },
     );
   }
 
@@ -1362,18 +1377,17 @@ class _SearchScreenState extends State<SearchScreen> {
       final shown =
           groups.length > _listMax ? groups.sublist(0, _listMax) : groups;
       final nodes = [for (final g in shown) _itemNode('$view|${g.first.id}')];
+      final columns = _gridColumns;
       return _ResultRow(
         label,
         rowKey,
         nodes.first,
         [
           for (final (i, group) in shown.indexed)
-            _titleTile<Channel>(
+            _titleCard<Channel>(
               group,
-              key: ValueKey('${view}l_${group.first.id}'),
+              key: ValueKey('${view}g_${group.first.id}'),
               focusNode: nodes[i],
-              view: view,
-              index: i,
               nameOf: (c) => c.name,
               playlistId: group.first.playlistId,
               imageOf: (c) => c.logoUrl,
@@ -1383,12 +1397,26 @@ class _SearchScreenState extends State<SearchScreen> {
               onTap: () => _openTitleGroup(group),
               rowIndex: rowIndex,
               rowKey: rowKey,
+              grid: true,
+              backdropOf: (c) => c.anyBackdropUrl,
+              // A provider movie's get_vod_info brings its backdrop.
+              loadBackdrop: (c) async {
+                if (!c.rawId.startsWith('xt_vod_')) return c.anyBackdropUrl;
+                await playlist.getHeroVodDescription(c);
+                return c.anyBackdropUrl;
+              },
+              onFocused: () {
+                _focusedZone = rowIndex;
+                _showListItem(rowKey, nodes[i], i < columns ? 0 : i);
+              },
             ),
         ],
-        posterHeight: _posterHeight,
+        hasSource: shown.any((g) => g.hasCopies),
+        posterHeight: _gridPosterHeight,
         view: view,
         switchNode: _switchNode(view),
         list: true,
+        columns: columns,
         itemNodes: nodes,
         total: groups.length,
       );
@@ -1427,18 +1455,17 @@ class _SearchScreenState extends State<SearchScreen> {
       final shown =
           groups.length > _listMax ? groups.sublist(0, _listMax) : groups;
       final nodes = [for (final g in shown) _itemNode('shows|${g.first.id}')];
+      final columns = _gridColumns;
       return _ResultRow(
         label,
         rowKey,
         nodes.first,
         [
           for (final (i, group) in shown.indexed)
-            _titleTile<XtreamSeries>(
+            _titleCard<XtreamSeries>(
               group,
-              key: ValueKey('showsl_${group.first.id}'),
+              key: ValueKey('showsg_${group.first.id}'),
               focusNode: nodes[i],
-              view: 'shows',
-              index: i,
               nameOf: (s) => s.name,
               playlistId: group.first.playlistId,
               imageOf: (s) => s.coverUrl,
@@ -1447,12 +1474,24 @@ class _SearchScreenState extends State<SearchScreen> {
               onTap: () => _openSeriesGroup(group),
               rowIndex: rowIndex,
               rowKey: rowKey,
+              grid: true,
+              backdropOf: (s) => s.anyBackdropUrl,
+              loadBackdrop: (s) async {
+                await playlist.getHeroSeriesDescription(s);
+                return s.anyBackdropUrl;
+              },
+              onFocused: () {
+                _focusedZone = rowIndex;
+                _showListItem(rowKey, nodes[i], i < columns ? 0 : i);
+              },
             ),
         ],
-        posterHeight: _posterHeight,
+        hasSource: shown.any((g) => g.hasCopies),
+        posterHeight: _gridPosterHeight,
         view: 'shows',
         switchNode: _switchNode('shows'),
         list: true,
+        columns: columns,
         itemNodes: nodes,
         total: groups.length,
       );
@@ -1564,6 +1603,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 SearchViewSwitch(
                   focusNode: row.switchNode,
                   list: row.list,
+                  grid: row.view != 'live',
                   scale: _scale,
                   onChanged: (list) => _setView(row.view, list),
                   onFocusGained: () {
@@ -1577,6 +1617,63 @@ class _SearchScreenState extends State<SearchScreen> {
           ],
         ),
       );
+
+  /// A grid's cards, one entry per line of [_ResultRow.columns] (the page's
+  /// lazy list builds only the lines on screen). Left / Right are explicit:
+  /// Right at a line's end = the next line's first card, Left at a line's
+  /// start = the previous line's last (the first line's: the heading's
+  /// switch), Right on the last card stays.
+  List<Widget> _gridLines(_ResultRow row) {
+    final cols = row.columns;
+    final count = row.children.length;
+    final height = row.posterHeight +
+        PosterCard.titleHeight *
+            (_wideGrid ? PosterCard.wideStyleScale : 1) *
+            _scale +
+        12 +
+        (_sourceNames == null && !row.hasSource
+            ? 0
+            : PosterCard.sourceHeight * _scale);
+    KeyEventResult step(int i, KeyEvent event) {
+      if (event is KeyUpEvent) return KeyEventResult.ignored;
+      final key = event.logicalKey;
+      if (key == LogicalKeyboardKey.arrowRight) {
+        if (i + 1 < count) row.itemNodes[i + 1].requestFocus();
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowLeft) {
+        if (i == 0) {
+          if (event is KeyDownEvent) row.switchNode.requestFocus();
+        } else {
+          row.itemNodes[i - 1].requestFocus();
+        }
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+
+    return [
+      for (var start = 0; start < count; start += cols)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+          child: SizedBox(
+            height: height,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = start; i < start + cols && i < count; i++)
+                  Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: (_, event) => step(i, event),
+                    child: row.children[i],
+                  ),
+              ],
+            ),
+          ),
+        ),
+    ];
+  }
 
   Widget _buildResultRows(List<_ResultRow> rows) {
     if (rows.isEmpty && _hubSearching) {
@@ -1606,7 +1703,11 @@ class _SearchScreenState extends State<SearchScreen> {
     for (final (rowIndex, row) in rows.indexed) {
       entries.add(_heading(row, rowIndex));
       if (row.list) {
-        entries.addAll(row.children);
+        if (row.grid) {
+          entries.addAll(_gridLines(row));
+        } else {
+          entries.addAll(row.children);
+        }
         if (row.total > row.children.length) {
           entries.add(Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),

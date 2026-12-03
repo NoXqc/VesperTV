@@ -4,6 +4,9 @@ import 'package:http/http.dart' as http;
 import 'package:crypto/crypto.dart';
 
 import '../models/archive_models.dart';
+import '../utils/app_store.dart';
+import 'archive_left_out.dart';
+import 'archive_stream_session.dart' show ArchiveLeftOut;
 import 'usenet_streams.dart';
 
 /// Thrown when a source answers with something that isn't the schema
@@ -87,7 +90,9 @@ class ArchiveApiService {
   /// with or without `/manifest.json`) into the manifest URL.
   static String normalizeManifestUrl(String input) {
     var u = input.trim();
-    if (u.startsWith('stremio://')) u = 'https://${u.substring(10)}';
+    if (!kAppStoreBinary && u.startsWith('stremio://')) {
+      u = 'https://${u.substring(10)}';
+    }
     if (!u.startsWith('http://') && !u.startsWith('https://')) {
       u = 'https://$u';
     }
@@ -337,17 +342,15 @@ class ArchiveApiService {
   /// Direct, playable streams for a movie id or an episode id
   /// (`{id}:{season}:{episode}`, or whatever id the series meta's video
   /// carries). Torrent and external browser entries are skipped — see
-  /// [ArchiveStream]. [skippedTorrents] gets how many torrent entries were
-  /// left out: a Torrentio without a debrid service answers with nothing else,
-  /// and the picker says so instead of "No streams". Usenet streams (`nzbUrl`)
-  /// are kept where `UsenetStreams` plays them (Android), else counted in
-  /// [skippedUsenet] the same way (di5cord20, LOG-ZY594F: AIOStreams' usenet
-  /// sent 9, none listed).
+  /// [ArchiveStream]. [onLeftOut] hears when torrent entries were left out
+  /// (`leftOutLinks`): a Torrentio without a debrid service answers with
+  /// nothing else, and the picker says so instead of "No streams". Usenet
+  /// streams (`nzbUrl`) are kept where `UsenetStreams` plays them (Android),
+  /// else left out the same way (di5cord20, LOG-ZY594F: AIOStreams' usenet
+  /// sent 9, none listed). Never on an App Store build ([kAppStoreBinary]).
   Future<List<ArchiveStream>> fetchStreams(
       String baseUrl, ArchiveType type, String videoId,
-      {String? wire,
-      void Function(int count)? skippedTorrents,
-      void Function(int count)? skippedUsenet}) async {
+      {String? wire, void Function(ArchiveLeftOut leftOut)? onLeftOut}) async {
     final j = await _getJson(Uri.parse(
         '$baseUrl/stream/${_seg(wire ?? type.wire)}/${_seg(videoId)}.json'));
     final out = <ArchiveStream>[];
@@ -356,26 +359,29 @@ class ArchiveApiService {
     for (final s in (j['streams'] as List? ?? const [])) {
       if (s is! Map) continue;
       final stream = ArchiveStream.fromJson(s);
-      if (stream != null &&
+      if (!kAppStoreBinary &&
+          stream != null &&
           stream.isUsenet &&
           !UsenetStreams.instance.supported) {
         usenet++;
       } else if (stream != null) {
         out.add(stream);
-      } else if (s['infoHash'] != null) {
+      } else if (!kAppStoreBinary && s['infoHash'] != null) {
         torrents++;
       }
     }
-    skippedTorrents?.call(torrents);
-    skippedUsenet?.call(usenet);
+    if (!kAppStoreBinary) {
+      final left = leftOutLinks(torrents: torrents, usenet: usenet);
+      if (left != null) onLeftOut?.call(left);
+    }
     final rows = (j['streams'] as List? ?? const []).whereType<Map>();
     diagnostics?.call('ArchiveStreamResponse: source=${_sourceKey(baseUrl)} '
         'ref=${diagnosticReference(videoId)} type=${wire ?? type.wire} '
         'raw=${(j['streams'] as List? ?? const []).length} '
         'urls=${rows.where((r) => r['url'] is String).length} '
-        'torrents=${rows.where((r) => r['infoHash'] != null).length} '
+        '${kAppStoreBinary ? '' : 'torrents=${rows.where((r) => r['infoHash'] != null).length} '}'
         'accepted=${out.length}'
-        '${rows.any((r) => r['nzbUrl'] != null) ? ' nzb=${rows.where((r) => r['nzbUrl'] != null).length}' : ''}');
+        '${kAppStoreBinary || !rows.any((r) => r['nzbUrl'] != null) ? '' : ' nzb=${rows.where((r) => r['nzbUrl'] != null).length}'}');
     return out;
   }
 

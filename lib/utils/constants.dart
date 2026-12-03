@@ -142,6 +142,24 @@ class AppConstants {
   /// another playlist.
   static const String keyConnectionCheck = 'vesper_connection_check';
 
+  /// Device-only (never transferred or synced; a backup keeps it), Android:
+  /// Settings > Playback > Player > Open in the external player
+  /// automatically + Player app (`ExternalPlayer`). The prefix of the three
+  /// keys below.
+  static const String keyExternalPlayer = 'vesper_external_player';
+
+  /// `off` (default: only the streams the viewer picks), `live`, `vod` or
+  /// `all`.
+  static const String keyExternalPlayerMode = 'vesper_external_player_mode';
+
+  /// The player app's package name; empty = Ask each time (chosen),
+  /// missing = never set (works as Ask each time, no player tile).
+  static const String keyExternalPlayerApp = 'vesper_external_player_app';
+
+  /// Its name as Android showed it when picked (shown even once it's gone).
+  static const String keyExternalPlayerAppLabel =
+      'vesper_external_player_app_label';
+
   /// Device-only: a failing channel may switch to the same channel in
   /// another playlist (after its own copies). On unless turned off.
   static const String keyCrossPlaylistFallback =

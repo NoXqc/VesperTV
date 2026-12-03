@@ -188,7 +188,8 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
   Widget build(BuildContext context) {
     final service = context.watch<ArchiveService>();
     final list = service.collections;
-    final perfect = list.any((c) => c.link == kPerfectCollectionsLink);
+    final perfect =
+        !kAppStoreBinary && list.any((c) => c.link == kPerfectCollectionsLink);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
       child: Column(
@@ -241,7 +242,7 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
               onTap: _fromPhone,
             ),
           // App Store build: bring your own (the pack is a Stremio setup's).
-          if (!perfect && !appStoreBuild)
+          if (!kAppStoreBinary && !perfect && !appStoreBuild)
             SettingRow(
               focusNode: _node('perfect'),
               icon: Icons.auto_awesome_outlined,
