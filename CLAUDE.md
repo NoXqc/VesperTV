@@ -582,6 +582,29 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (apple session), 2026-12-02/03 - AetherEngine: a second player on Apple 18+ (`claude/apple-aether`, worktree
+  `VesperTV-claude-aether`, moved onto main 2d3b5c59 on 2026-12-03, uncommitted; backup of the old state = local branch
+  `claude/apple-aether-backup-1203`; Apple TV builds 1160 / 1164 on Game Room):** owner (after Lume's engine list): "a more
+  proficient player for newer OS and keep ... our mpv player ... switch automatically and even let the users try to force
+  one or the other". AetherEngine 7.78.0 (LGPL-3 + App Store exception; FFmpeg -> VideoToolbox -> AVPlayer: real Dolby
+  Vision / HDR mode switch) plays FULL SCREEN on iOS / tvOS 18+, every full screen since 1164 (owner: "aether should be
+  used in every fullscreen when selected": a live channel from the preview reopens on it); previews, mini player,
+  Multiview, trailers and older systems stay mpv. Settings > Playback > **Video player** (Automatic: mpv when a stream
+  fails to open there / AetherEngine / mpv; `vesper_player_engine`, device-only). `third_party/vesper_aether`: engine
+  Swift package (`VesperAetherBridge`) built on CI by `tools/apple/build_aether_engine.sh` (+ `aether_xcode26_fixes.py`:
+  GitHub's Xcode 26.6 refused two benchmark spots), embedded but never linked, loaded by `VesperAetherPlugin` on 18+
+  only; picture behind the transparent Flutter view (`AetherPlane`). Dart: `AetherPlayer` is a media_kit
+  `PlatformPlayer`, so `DesktopPlayerScreen` keeps its code (`_useMpv` on a failed open); `AetherVideo` hole + the radio
+  layer (`RadioDetect.aetherAudioOnly`); quality tags (`_noteAetherMeasure`). **Atmos with heights** (owner chose it,
+  2026-12-03, knowing the engine's patent caveat; "we can test a next build if it passes Testflight review"): traits
+  `TrueHDObjectAudio` + `DTSXObjectAudio`, `objectAudioRendering = .render(.l714)`, lossless 7.1 bridge on 8-channel
+  outputs. 1160 (LOG-2WYQKG): Krampus 4K DV switched the TV to Dolby Vision 24 Hz, TrueHD Atmos came out E-AC-3 5.1 (no
+  traits yet); 1164: Atmos heights worked, one refused live HDR master latched SDR for the run -> 1167 asserts
+  `panelIsInHDRMode` with Match Content (no latch) + engine telemetry in the Data pool / overlay (download speed from
+  the provider's bytes, not the loopback). Open: live 4K HDR10 masters refused `-11868` (tone-mapped fallback) on the
+  owner's DV-output Apple TV; DV films fine. Merged into main 2026-12-03 (owner: "Commit"). Details, channel, what's
+  unverified: dev-notes/aether-engine.md. Tests: aether_player_test (16), player_engine_test, aether_video_test,
+  aether_plugin_sources_test, radio_screen_test (+1).
 - **Claude (apple session), 2026-12-03 - mpv live: quick reconnects + measured quality (`claude/mpv-live-fixes`, worktree
   `VesperTV-claude-mpvlive`, from main 2d3b5c59, uncommitted; Apple TV build 1164):** owner on 1160 (LOG-2WYQKG): ESPN 4K
   rebuffered, "Reconnecting" never came back until he reloaded by hand (the provider had stopped sending; ~60 s); and his

@@ -7,12 +7,14 @@ import 'package:media_kit/media_kit.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 
 import '../l10n/l10n.dart';
+import '../services/aether/aether_player.dart';
 import '../services/rebuffer_count.dart';
 import '../services/stream_meter.dart';
 import '../services/subtitle_tracks.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/refined_finish.dart';
 import 'data_pool_card.dart';
+import 'desktop_data_pool_card.dart' show DesktopStreamStats;
 
 /// Settings > Advanced > Data pool overlay: the lines the viewer ticked
 /// ([DataOverlayOptions]) in a corner of the full-screen player while a
@@ -520,6 +522,20 @@ class _DesktopDataPoolOverlayState extends State<DesktopDataPoolOverlay> {
   Future<void> _poll() async {
     if (_busy) return;
     final native = widget.player.platform;
+    // AetherEngine: what it reports, under mpv's names (no network counters:
+    // the download lines stay empty).
+    if (native is AetherPlayer) {
+      final state = widget.player.state;
+      setState(() => _reading = DesktopDataPoolOverlay.read(
+          _meter,
+          DesktopStreamStats.aetherValues(widget.player, native),
+          _clock.elapsedMilliseconds,
+          playing: state.playing && !state.buffering,
+          rate: state.rate,
+          onDemand: widget.onDemand,
+          rebuffers: RebufferCount.of(widget.player)));
+      return;
+    }
     if (native is! NativePlayer) return;
     _busy = true;
     final values = <String, String>{};

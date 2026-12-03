@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
+import '../services/aether/aether_player.dart';
 import '../utils/video_quality.dart';
 import 'data_pool_card.dart';
 import 'gold_tag.dart';
@@ -31,6 +32,9 @@ class _DesktopQualityBadgesState extends State<DesktopQualityBadges> {
   String? _quality;
   int? _fps;
   String? _channels;
+
+  /// AetherEngine only: Dolby Vision / HDR10 / HDR10+ / HLG on the TV.
+  String? _range;
   Timer? _timer;
 
   @override
@@ -56,6 +60,10 @@ class _DesktopQualityBadgesState extends State<DesktopQualityBadges> {
 
   Future<void> _refresh() async {
     final native = widget.player.platform;
+    if (native is AetherPlayer) {
+      _refreshAether(native);
+      return;
+    }
     if (native is! NativePlayer) return;
     final w = int.tryParse(await _get(native, 'video-params/w'));
     final h = int.tryParse(await _get(native, 'video-params/h'));
@@ -80,12 +88,45 @@ class _DesktopQualityBadgesState extends State<DesktopQualityBadges> {
     }
   }
 
+  /// AetherEngine: its own facts, plus what reaches the TV (Dolby Vision,
+  /// HDR10...) and Atmos when the playing track carries it.
+  void _refreshAether(AetherPlayer aether) {
+    final info = aether.info.value;
+    final h = info?.height;
+    final quality =
+        h == null ? null : qualityLabelForTrack(height: h, width: info?.width);
+    final fps = info?.fps;
+    final track = widget.player.state.track.audio;
+    final channels = aether.bridgedChannels ?? track.channelscount;
+    final atmos = aether.atmosReaches(track.id);
+    final channelsLabel = atmos
+        ? 'Atmos'
+        : channels == null || channels <= 2
+            ? null
+            : DataPoolCard.channelsName(channels);
+    final range = info?.dynamicRangeLabel;
+    final fpsLabel = fps == null || fps <= 0 ? null : fps.round();
+    if (!mounted) return;
+    if (quality != _quality ||
+        fpsLabel != _fps ||
+        channelsLabel != _channels ||
+        range != _range) {
+      setState(() {
+        _quality = quality;
+        _fps = quality == null ? null : fpsLabel;
+        _channels = channelsLabel;
+        _range = range;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final glow = Color.lerp(scheme.primary, scheme.secondary, 0.5)!;
     final pills = [
       if (_quality case final q?) q,
+      if (_range case final r?) r,
       if (_fps case final f?) '$f FPS',
       if (_channels case final c?) c,
     ];

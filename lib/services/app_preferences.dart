@@ -14,6 +14,7 @@ import 'audio_delay.dart';
 import 'auto_start.dart';
 import 'content_updates.dart';
 import 'desktop_audio.dart';
+import 'aether/player_engine.dart';
 import 'apple_tv_display.dart';
 import 'display_match.dart';
 import 'device_defaults.dart';
@@ -383,6 +384,19 @@ class AppPreferences extends ChangeNotifier {
   /// video's frame rate / resolution ([DisplayMatch] on Android, off by default;
   /// [AppleTvDisplayMatch] on Apple TV, frame rate only, on by default).
   bool get matchFrameRate => _storage.getMatchFrameRate();
+
+  /// Settings > Playback > Video player (iPhone / iPad / Apple TV on 18+,
+  /// device-only): which engine plays full screen ([PlayerEngine]).
+  PlayerEngineChoice get playerEngine =>
+      PlayerEngineChoice.parse(_storage.getPlayerEngine());
+
+  void setPlayerEngine(PlayerEngineChoice value) {
+    unawaited(_storage.setPlayerEngine(value.id));
+    PlayerEngine.choice = value;
+    debugPrint('PlayerEngine: choice ${value.id} (from the next stream)');
+    notifyListeners();
+  }
+
   bool get match5060Only => _storage.getMatch5060Only();
   bool get matchResolution => _storage.getMatchResolution();
 

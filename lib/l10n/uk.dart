@@ -4469,6 +4469,10 @@ const Map<String, String> kUk = {
   "Frosted tab bar": "Матова панель вкладок",
   "The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.":
       "Панелі вкладок унизу екрана (головні вкладки, Media Hub) стають прозорим матовим склом: сторінка прокручується під ними, розмита. Лише для цього профілю.",
+  // Settings > Playback > Video player (AetherEngine, iOS / tvOS 18+).
+  "Video player": "Відеоплеєр",
+  "Automatic: full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode and Dolby Atmos reaches your receiver. A stream it can't open plays with mpv instead. AetherEngine: never switches to mpv (to try it out). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie.":
+      "Автоматично: повний екран грає через AetherEngine, власний відеоплеєр Apple: Dolby Vision і HDR перемикають режим телевізора, а Dolby Atmos доходить до вашого ресивера. Потік, який він не може відкрити, грає через mpv. AetherEngine: ніколи не переходить на mpv (щоб випробувати). mpv: плеєр, який VesperTV мав завжди. Попередній перегляд, мініплеєр і Мультиперегляд завжди використовують mpv. Діє з наступного каналу або фільму.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

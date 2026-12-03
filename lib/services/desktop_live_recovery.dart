@@ -10,6 +10,7 @@ import 'package:media_kit/media_kit.dart';
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/playlist_profile.dart';
+import 'aether/player_engine.dart' show isAetherPlayer;
 import 'channel_copy_fallback.dart';
 import 'desktop_audio.dart';
 import 'desktop_stream_setup.dart';
@@ -74,12 +75,18 @@ class DesktopLiveRecovery {
       _byPlayer[player] ??= DesktopLiveRecovery._(player);
 
   /// Disposes [player] and its recovery (use instead of `player.dispose()`).
-  static void disposePlayer(Player? player) {
+  static void disposePlayer(Player? player) =>
+      unawaited(disposePlayerAndWait(player));
+
+  /// [disposePlayer], done once the player let go of its stream (the
+  /// provider's connection): the full screen's AetherEngine waits for the
+  /// guide preview's mpv before it opens the same channel.
+  static Future<void> disposePlayerAndWait(Player? player) async {
     if (player == null) return;
     _byPlayer[player]?.dispose();
     _byPlayer[player] = null;
     DesktopAudio.forget(player);
-    unawaited(disposeDesktopPlayer(player));
+    await disposeDesktopPlayer(player);
   }
 
   /// Set by main.dart on Windows: a live channel's other copies, best
@@ -523,6 +530,9 @@ class DesktopLiveRecovery {
   MpvFreezeTarget? _freezeTarget() {
     final channel = _channel;
     if (channel == null || _recovering) return null;
+    // AetherEngine rebuilds a picture that stops by itself
+    // (nativeVideoFrameRecovery); mpv's properties aren't there to read.
+    if (isAetherPlayer(player)) return null;
     final life = SchedulerBinding.instance.lifecycleState;
     if (life == AppLifecycleState.hidden || life == AppLifecycleState.paused) {
       return null;

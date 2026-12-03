@@ -1142,6 +1142,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.4.0"
+  vesper_aether:
+    dependency: "direct main"
+    description:
+      path: "third_party/vesper_aether"
+      relative: true
+    source: path
+    version: "0.0.1"
   video_player_android:
     dependency: "direct main"
     description:

@@ -62,6 +62,9 @@ final class VesperVideoPlane {
       view.isUserInteractionEnabled = false
       view.layer.masksToBounds = true
       view.isHidden = true
+      // Found by the AetherEngine player's plane (vesper_aether), which
+      // keeps the Flutter view see-through while either picture shows.
+      view.accessibilityIdentifier = "VesperVideoPlane"
       // mpv does the letterboxing / cropping (keepaspect, video-scale-x / y);
       // the layer only scales its drawable to its frame.
       layer.contentsGravity = .resize
@@ -104,9 +107,18 @@ final class VesperVideoPlane {
   /// menus slow again, Multiview "more laggy"). FlutterViewController's own
   /// switch when the engine has it, else the view and its layer.
   private func setFlutterOpaque(_ opaque: Bool) {
-    guard let root = VesperVideoPlane.keyWindow()?.rootViewController,
+    guard let window = VesperVideoPlane.keyWindow(),
+      let root = window.rootViewController,
       let flutterView = root.view, flutterView.layer.isOpaque != opaque
     else { return }
+    // The AetherEngine player's picture (vesper_aether) still shows.
+    if opaque,
+      window.subviews.contains(where: {
+        $0.accessibilityIdentifier == "VesperAetherPlane" && !$0.isHidden
+      })
+    {
+      return
+    }
     if root.responds(to: NSSelectorFromString("setViewOpaque:")) {
       root.setValue(opaque, forKey: "viewOpaque")
     }
