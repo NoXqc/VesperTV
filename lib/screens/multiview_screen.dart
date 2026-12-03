@@ -44,6 +44,7 @@ import '../widgets/tv_menu_tile.dart';
 import '../widgets/tv_text_field_gate.dart';
 import '../l10n/l10n.dart';
 import '../widgets/glass_menu.dart';
+import '../widgets/connection_badge.dart';
 import '../utils/refined_finish.dart';
 import '../services/connection_check.dart';
 
@@ -1631,6 +1632,9 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       };
 
   Future<void> _logTiles() async {
+    if (NativeMultiviewTiles.enabled) {
+      unawaited(NativeMultiviewTiles.logNotes());
+    }
     _matchDisplay();
     _applyFrameSaver();
     var playing = 0;
@@ -1760,7 +1764,11 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       // behind Flutter instead of a texture (see NativeMultiviewTiles).
       final tile = NativeMultiviewTiles.enabled;
       if (tile) {
-        await NativeMultiviewTiles.nextIsTile();
+        // A picture in picture small screen starts in the layer over the
+        // big one (owner's work Fire Sticks, LOG-TH6TWN: the third screen
+        // played with sound and no picture, under the big one).
+        await NativeMultiviewTiles.nextIsTile(
+            overlay: _pip && !_portrait && index != 0);
         _tileControllers[newController] = true;
       }
       await newController.initialize(viewType: VideoViewType.textureView);
@@ -3151,6 +3159,11 @@ class _ChannelPickerScreen extends StatefulWidget {
 }
 
 class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
+  /// Playlist names beside each channel, with 2+ playlists shown.
+  late final Map<String, String>? _playlistNames = () {
+    final shown = context.read<PlaylistManager>().shownProfiles;
+    return shown.length > 1 ? {for (final p in shown) p.id: p.name} : null;
+  }();
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
   final _firstResultFocus = FocusNode();
@@ -3507,11 +3520,21 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
                                     : const Icon(Icons.tv,
                                         color: Colors.white54),
                                 title: c.name,
-                                // What it really played at, once measured:
-                                // 720p and lower fit 3-4 screens best.
-                                trailing: _ResolutionTag(context
-                                    .read<PlaylistManager>()
-                                    .measuredOf(c)),
+                                // Its playlist (2+ shown) + connections in
+                                // use (owner, 2026-12-02), then what it
+                                // really played at, once measured: 720p and
+                                // lower fit 3-4 screens best.
+                                trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ConnectionSourceTag(
+                                          playlistId: c.playlistId,
+                                          name: _playlistNames?[c.playlistId]),
+                                      const SizedBox(width: 8),
+                                      _ResolutionTag(context
+                                          .read<PlaylistManager>()
+                                          .measuredOf(c)),
+                                    ]),
                                 onTap: () => Navigator.of(context).pop(c),
                               );
                             },

@@ -360,8 +360,26 @@ class NativeMultiviewTiles {
   static bool get enabled => NativeVideoSurface.active;
 
   /// Call right before `initialize(viewType: textureView)`: that player gets
-  /// its own SurfaceView (bound before its decoder starts).
-  static Future<void> nextIsTile() => _channel.invokeMethod<void>('nextIsTile');
+  /// its own SurfaceView (bound before its decoder starts). [overlay]: a
+  /// picture in picture small screen, whose SurfaceView is born in the layer
+  /// over the full screen's (moved there after it started, it could stay
+  /// under it on a busy Fire Stick 4K Max: sound, no picture, LOG-TH6TWN).
+  static Future<void> nextIsTile({bool overlay = false}) =>
+      _channel.invokeMethod<void>('nextIsTile', {'overlay': overlay});
+
+  /// Send log: what happened to the tiles' layers since the last call
+  /// ("tile 12 surface created over the other tiles", "tile 9 moves over
+  /// the other tiles"). The native log never reaches a user's log.
+  static Future<void> logNotes() async {
+    try {
+      final notes = await _channel.invokeListMethod<String>('notes');
+      for (final note in notes ?? const <String>[]) {
+        debugPrint('MultiviewTiles: $note');
+      }
+    } catch (_) {
+      // An older plugin, or no tiles: nothing to say.
+    }
+  }
 
   /// "Open in Multiview" from the full-screen player: the playing player
   /// [playerId] (on the main native surface) moves onto a tile surface of
@@ -433,9 +451,11 @@ class NativeMultiviewTiles {
     if (key == _sent) return;
     _sent = key;
     unawaited(_channel
-        .invokeMethod<void>('setTiles', {'tiles': list}).catchError((Object e) {
-      debugPrint('Multiview: native tiles failed: $e');
-    }));
+        .invokeMethod<void>('setTiles', {'tiles': list})
+        .then((_) => logNotes())
+        .catchError((Object e) {
+          debugPrint('Multiview: native tiles failed: $e');
+        }));
   }
 }
 

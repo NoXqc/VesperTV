@@ -24,6 +24,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
@@ -119,5 +120,45 @@ public class MultiviewTilesTest {
     // Never placed as an overlay: listed without the flag = no change.
     place(9L, 0, false);
     assertEquals(View.VISIBLE, view.getVisibility());
+  }
+
+  @Test
+  public void aSmallScreenIsBornOverTheOthers_soItNeverMoves() {
+    // LOG-TH6TWN (Fire Stick 4K Max): the third screen, moved over the full one after it started,
+    // stayed under it (sound, no picture). A small screen now starts in that layer.
+    call("nextIsTile", Map.of("overlay", true));
+    assertNotNull(tiles.claimTile(10L));
+    SurfaceView view = (SurfaceView) content.getChildAt(0);
+    assertTrue(tiles.isOverlay(10L));
+    place(10L, 0, true);
+    assertEquals(View.VISIBLE, view.getVisibility());
+  }
+
+  @Test
+  public void pendingTilesKeepTheirOwnLayer() {
+    call("nextIsTile", Map.of("overlay", false));
+    call("nextIsTile", Map.of("overlay", true));
+    assertNotNull(tiles.claimTile(20L));
+    assertNotNull(tiles.claimTile(21L));
+    assertFalse(tiles.isOverlay(20L));
+    assertTrue(tiles.isOverlay(21L));
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  public void notesTellSendLogWhatMoved() {
+    newTile(7L);
+    place(7L, 0, false);
+    place(7L, 0, true);
+    MethodChannel.Result result = mock(MethodChannel.Result.class);
+    tiles.onMethodCall(new MethodCall("notes", null), result);
+    ArgumentCaptor<Object> sent = ArgumentCaptor.forClass(Object.class);
+    verify(result).success(sent.capture());
+    List<String> notes = (List<String>) sent.getValue();
+    assertTrue(notes.toString(), notes.contains("tile 7 moves over the other tiles"));
+    // Drained: asked again, nothing new.
+    MethodChannel.Result again = mock(MethodChannel.Result.class);
+    tiles.onMethodCall(new MethodCall("notes", null), again);
+    verify(again).success(List.of());
   }
 }

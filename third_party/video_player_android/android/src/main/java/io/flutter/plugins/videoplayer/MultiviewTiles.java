@@ -15,9 +15,11 @@ package io.flutter.plugins.videoplayer;
 import android.app.Activity;
 import android.util.Log;
 import android.util.LongSparseArray;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
@@ -25,6 +27,7 @@ import androidx.annotation.Nullable;
 import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -41,6 +44,13 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
   @Nullable private Activity activity;
   /** Texture-view creations still owed a tile (Dart's "nextIsTile" before each initialize). */
   private int pendingTiles = 0;
+  /** Each pending tile's layer, in order (Dart's "nextIsTile" overlay argument). */
+  private final ArrayDeque<Boolean> pendingOverlay = new ArrayDeque<>();
+  /**
+   * What happened to the tiles' layers since Dart last asked ("notes"): Multiview prints them in
+   * Send log. The native log alone never reached a user's log (LOG-TH6TWN).
+   */
+  private final List<String> notes = new ArrayList<>();
   private final Map<Long, SurfaceView> tiles = new HashMap<>();
   /** Last rect per tile, {left, top, width, height}; absent = off screen. */
   private final Map<Long, int[]> rects = new HashMap<>();
@@ -81,15 +91,31 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
   @Nullable SurfaceHolder claimTile(long id) {
     if (pendingTiles <= 0) return null;
     pendingTiles--;
-    return newTile(id, null);
+    Boolean overlay = pendingOverlay.poll();
+    return newTile(id, null, overlay != null && overlay);
+  }
+
+  /** Picture in picture's small screens, for tests. */
+  boolean isOverlay(long id) {
+    return overlays.contains(id);
+  }
+
+  private void note(String text) {
+    Log.i(TAG, text);
+    if (notes.size() >= 30) notes.remove(0);
+    notes.add(text);
   }
 
   /** Runs once a tile's surface exists (see [adopt]). */
   private final Map<Long, Runnable> whenCreated = new HashMap<>();
   private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
 
-  /** {@code at}: where the new tile starts ({left, top, width, height}); null = off screen. */
-  @Nullable private SurfaceHolder newTile(long id, @Nullable int[] at) {
+  /**
+   * {@code at}: where the new tile starts ({left, top, width, height}); null = off screen. {@code
+   * overlay}: a picture in picture small screen, born in the media overlay layer (over the full
+   * screen's tile) so it never has to move there (see [restack]).
+   */
+  @Nullable private SurfaceHolder newTile(long id, @Nullable int[] at, boolean overlay) {
     if (activity == null) {
       Log.w(TAG, "no activity: player " + id + " falls back to a texture");
       return null;
@@ -104,7 +130,11 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
         new SurfaceHolder.Callback() {
           @Override
           public void surfaceCreated(@NonNull SurfaceHolder holder) {
-            Log.i(TAG, "tile " + id + " surface created");
+            note(
+                "tile "
+                    + id
+                    + " surface created"
+                    + (overlays.contains(id) ? " over the other tiles" : ""));
             Runnable then = whenCreated.remove(id);
             if (then != null) then.run();
           }
@@ -119,6 +149,11 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
             Log.i(TAG, "tile " + id + " surface destroyed");
           }
         });
+    if (overlay) {
+      // Before its surface exists: the layer is taken when the surface is made.
+      view.setZOrderMediaOverlay(true);
+      overlays.add(id);
+    }
     // Index 0 = behind the Flutter view, like NativeVideoSurface. Starts off screen (not GONE:
     // GONE destroys the surface) until Dart reports where the tile is.
     content.addView(view, 0, params(at));
@@ -139,7 +174,12 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
       switch (call.method) {
         case "nextIsTile":
           pendingTiles++;
+          pendingOverlay.add(Boolean.TRUE.equals(call.argument("overlay")));
           result.success(null);
+          return;
+        case "notes":
+          result.success(new ArrayList<>(notes));
+          notes.clear();
           return;
         case "adopt":
           adopt(num(call.argument("playerId")), result);
@@ -187,7 +227,8 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
     // (creating it took ~180 ms on the Formuler: black in between, LOG-W8R8UJ).
     int w = activity == null ? 1 : activity.getWindow().getDecorView().getWidth();
     int h = activity == null ? 1 : activity.getWindow().getDecorView().getHeight();
-    SurfaceHolder holder = newTile(id, new int[] {0, 0, Math.max(1, w), Math.max(1, h)});
+    SurfaceHolder holder =
+        newTile(id, new int[] {0, 0, Math.max(1, w), Math.max(1, h)}, false);
     if (holder == null) {
       result.success(false);
       return;
@@ -267,9 +308,17 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
 
   /**
    * Moves a tile into (or out of) the media overlay layer. The layer of a SurfaceView's surface is
-   * set when the surface is made, so it is made again: invisible for a frame, then visible (the
-   * player follows its SurfaceHolder: ExoPlayer re-attaches on surfaceCreated). Picture in
-   * picture's small screens over the full one, owner 2026-11-30.
+   * set when the surface is made, so it is made again: hidden for a frame, then shown (the player
+   * follows its SurfaceHolder: ExoPlayer re-attaches on surfaceCreated). Picture in picture's small
+   * screens over the full one, owner 2026-11-30.
+   *
+   * <p>Shown again two frames later, not after a fixed time: the hide only counts once a frame's
+   * layout pass has seen it, and that frame runs between the two callbacks. With 32 ms, a busy
+   * Fire Stick 4K Max (a 574 ms frame as the third screen opened) passed no frame in between:
+   * hidden and shown again before Android looked, the surface stayed in the old layer and the
+   * small screen played under the full one, sound only (owner's work sticks, LOG-TH6TWN). New
+   * small screens are born in the overlay layer anyway (see [newTile]); this is for layout changes
+   * and swaps.
    */
   private void restack(long id, SurfaceView view, boolean overlay) {
     if (overlay) {
@@ -278,14 +327,27 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
       overlays.remove(id);
     }
     view.setZOrderMediaOverlay(overlay);
-    Log.i(TAG, "tile " + id + (overlay ? " over the other tiles" : " with the other tiles"));
-    if (view.getVisibility() != android.view.View.VISIBLE) return;
-    view.setVisibility(android.view.View.INVISIBLE);
-    main.postDelayed(
+    // Already hidden for a move: the pending show makes the surface in this layer.
+    if (view.getVisibility() != View.VISIBLE) {
+      note("tile " + id + (overlay ? " over the other tiles" : " with the other tiles"));
+      return;
+    }
+    note(
+        "tile "
+            + id
+            + (overlay ? " moves over the other tiles" : " moves back with the other tiles"));
+    view.setVisibility(View.INVISIBLE);
+    final boolean[] shown = {false};
+    Runnable show =
         () -> {
-          if (tiles.get(id) == view) view.setVisibility(android.view.View.VISIBLE);
-        },
-        32);
+          if (shown[0]) return;
+          shown[0] = true;
+          if (tiles.get(id) == view) view.setVisibility(View.VISIBLE);
+        };
+    Choreographer frames = Choreographer.getInstance();
+    frames.postFrameCallback(first -> frames.postFrameCallback(second -> show.run()));
+    // No frames at all (a paused window): don't leave it hidden.
+    main.postDelayed(show, 1000);
   }
 
   private static long num(Object o) {

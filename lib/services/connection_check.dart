@@ -95,8 +95,15 @@ class ConnectionCheck {
 
   final Map<String, _Seen> _seen = {};
 
+  /// [inUse] questions on their way, per account: every badge of one account
+  /// (Multiview's picker lists dozens of its channels) shares one request.
+  final Map<String, Future<({int active, int? max})?>> _asking = {};
+
   @visibleForTesting
-  void reset() => _seen.clear();
+  void reset() {
+    _seen.clear();
+    _asking.clear();
+  }
 
   /// The channel to open instead of [channel] because its account is
   /// full, or null = open [channel] as usual. [replacingPlaylist]: the
@@ -224,14 +231,27 @@ class ConnectionCheck {
     if (seen != null && now().difference(seen.at) <= cacheFor) {
       return (active: seen.active, max: seen.max ?? account.max);
     }
+    final key = account.key;
+    final asking = _asking[key];
+    if (asking != null) return asking;
+    Future<({int active, int? max})?> run() async {
+      try {
+        final s = await ask().timeout(timeout);
+        final active = s.active;
+        if (active == null) return null;
+        _seen[key] = _Seen(active, s.max, _mine(account), now());
+        return (active: active, max: s.max ?? account.max);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final future = run();
+    _asking[key] = future;
     try {
-      final s = await ask().timeout(timeout);
-      final active = s.active;
-      if (active == null) return null;
-      _seen[account.key] = _Seen(active, s.max, _mine(account), now());
-      return (active: active, max: s.max ?? account.max);
-    } catch (_) {
-      return null;
+      return await future;
+    } finally {
+      if (identical(_asking[key], future)) _asking.remove(key);
     }
   }
 }

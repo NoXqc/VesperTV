@@ -37,6 +37,7 @@ import '../widgets/roll_down_menu.dart';
 import '../widgets/top_notice_overlay.dart';
 import '../widgets/live_source_drawer.dart';
 import '../widgets/sports_mode_live_panel.dart';
+import '../widgets/connection_badge.dart';
 import '../utils/refined_finish.dart';
 import 'multiview_screen.dart'
     show
@@ -2463,6 +2464,11 @@ class _ChannelPickerDialog extends StatefulWidget {
 enum _PickerFilter { all, live, sports }
 
 class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
+  /// Playlist names beside each channel, with 2+ playlists shown.
+  late final Map<String, String>? _playlistNames = () {
+    final shown = context.read<PlaylistManager>().shownProfiles;
+    return shown.length > 1 ? {for (final p in shown) p.id: p.name} : null;
+  }();
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'desktop-multiview-search');
 
@@ -2629,6 +2635,11 @@ class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
                               : const Icon(Icons.tv, color: Colors.white54),
                           title: Text(c.name,
                               style: const TextStyle(color: Colors.white)),
+                          // Its playlist (2+ shown) + connections in use
+                          // (owner, 2026-12-02).
+                          trailing: ConnectionSourceTag(
+                              playlistId: c.playlistId,
+                              name: _playlistNames?[c.playlistId]),
                           onTap: () => Navigator.of(context).pop(c),
                         ));
                       },
