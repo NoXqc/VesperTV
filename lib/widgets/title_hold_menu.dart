@@ -8,7 +8,9 @@ import '../models/archive_models.dart';
 import '../models/channel.dart';
 import '../models/series_details.dart';
 import '../models/xtream_series.dart';
+import '../screens/archive_playback.dart';
 import '../services/archive_service.dart';
+import '../services/external_player.dart';
 import '../services/playlist_manager.dart';
 import '../services/storage_service.dart';
 import '../services/tracker_api.dart';
@@ -20,16 +22,20 @@ import 'tv_dialog_option.dart';
 /// Hold OK on a movie / show poster (Movies, TV Shows, Expand catalog,
 /// Search, Media Hub): favourite plus watched / unwatched. Holding used to
 /// toggle the favourite at once, and only episodes (on the show page) could
-/// be marked watched (owner, 2026-11-13).
-enum TitleHoldAction { favorite, watched, unwatched }
+/// be marked watched (owner, 2026-11-13). [external]: Open in external
+/// player (a movie on Android, owner 2026-12-03).
+enum TitleHoldAction { favorite, watched, unwatched, external }
 
 /// [watched] is the movie's state; null for a show, which offers both
 /// (whether every episode is watched isn't known before loading them).
+/// [external]: offer Open in external player (the caller checked
+/// `ExternalPlayer.canOpen`).
 Future<TitleHoldAction?> showTitleHoldMenu(
   BuildContext context, {
   required String title,
   required bool isFavorite,
   bool? watched,
+  bool external = false,
 }) {
   final show = watched == null;
   return showGlassMenu<TitleHoldAction>(
@@ -58,6 +64,11 @@ Future<TitleHoldAction?> showTitleHoldMenu(
               child: Text(show
                   ? tr('Mark every episode unwatched')
                   : tr('Mark as unwatched')),
+            ),
+          if (external)
+            TvDialogOption(
+              onPressed: () => Navigator.pop(ctx, TitleHoldAction.external),
+              child: Text(tr('Open in external player')),
             ),
           TvDialogOption(
             onPressed: () => Navigator.pop(ctx),
@@ -196,8 +207,15 @@ Future<void> holdHubTitleMenu(
       watched: movie
           ? storage.isFullyWatched(
               ArchiveService.channelId(source, meta.id, episode: false))
-          : null);
+          : null,
+      // A film: its stream is picked as Play does, then handed over (a show
+      // has no one stream: hold an episode on its page).
+      external: movie && ExternalPlayer.inUse(storage));
   if (!context.mounted || action == null) return;
+  if (action == TitleHoldAction.external) {
+    await playArchiveTitle(context, source: source, meta: meta, external: true);
+    return;
+  }
   if (action == TitleHoldAction.favorite) {
     final added = await service.toggleFavorite(source, meta);
     if (context.mounted) {

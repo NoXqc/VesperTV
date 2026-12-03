@@ -4646,4 +4646,29 @@ const Map<String, String> kIt = {
       "Le nuove uscite digitali di film e serie nel Media Hub. Si riproducono dal tuo server multimediale.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "I numeri che il tuo fornitore o server (come Tuliprox o Dispatcharr) dà ai suoi canali, nella guida. Una lista senza numeri conta le sue righe.",
+  // Settings > Playback > Player app, Open in external player (2026-12-03).
+  "Player app": "App di riproduzione",
+  "The app that opens streams with Open in external player (hold OK on a channel, movie or episode): one on this device that opens video links (install VLC, MX Player... to see it here), or Ask each time for Android's list. Once one is chosen, the player's options row has an External player button.":
+      "L'app che apre gli stream con Apri nel lettore esterno (tieni premuto OK su un canale, un film o un episodio): una di questo dispositivo che apre i link video (installa VLC, MX Player... per vederla qui), oppure Chiedi ogni volta per l'elenco di Android. Una volta scelta, la riga delle opzioni del lettore ha un pulsante Lettore esterno.",
+  "Ask each time": "Chiedi ogni volta",
+  "Not set": "Non scelta",
+  "Open in the external player automatically":
+      "Apri automaticamente nel lettore esterno",
+  "Off: only the streams you choose open in the Player app (Open in external player when you hold OK, or the player's External player button). Live TV, Movies & episodes or Everything: those open there by themselves instead of VesperTV's player. The guide preview, the Home mini player, Multiview, trailers, recordings and protected (DRM) channels still play here. VesperTV's own features (Live pause, catch-up controls, Multiview, recording, Sources, the Data pool overlay) don't work inside the other app. Movies and episodes carry on where you left them when the app tells VesperTV.":
+      "Disattivato: solo gli stream che scegli si aprono nell'app di riproduzione (Apri nel lettore esterno tenendo premuto OK, o il pulsante Lettore esterno del lettore). TV in diretta, Film ed episodi o Tutto: quelli si aprono lì da soli invece che nel lettore di VesperTV. L'anteprima della guida, il mini lettore della Home, Multiview, i trailer, le registrazioni e i canali protetti (DRM) si riproducono ancora qui. Le funzioni di VesperTV (pausa della diretta, comandi del catch-up, Multiview, registrazione, Fonti, la sovrapposizione del Data pool) non funzionano nell'altra app. Film ed episodi riprendono da dove li hai lasciati quando l'app lo comunica a VesperTV.",
+  "Movies & episodes": "Film ed episodi",
+  "Open in external player": "Apri nel lettore esterno",
+  "Play in external player": "Riproduci nel lettore esterno",
+  "VLC: to keep your place, VLC needs storage access (Android Settings > Apps > VLC > Permissions). No sound? Turn on Digital audio output (passthrough) in VLC's Settings > Audio.":
+      "VLC: per ricordare dove eri, VLC deve poter accedere alla memoria (Impostazioni Android > App > VLC > Autorizzazioni). Niente audio? Attiva l'uscita audio digitale (passthrough) in Impostazioni di VLC > Audio.",
+  "VesperTV couldn't see where VLC stopped. To keep your place, allow VLC's storage access (Android Settings > Apps > VLC > Permissions).":
+      "VesperTV non ha potuto vedere dove si è fermato VLC. Per ricordare dove eri, consenti a VLC l'accesso alla memoria (Impostazioni Android > App > VLC > Autorizzazioni).",
+  "External player": "Lettore esterno",
+  "{app} is not installed any more. Playing in VesperTV.":
+      "{app} non è più installata. Riproduzione in VesperTV.",
+  "{app} can't open this link. Playing in VesperTV.":
+      "{app} non può aprire questo link. Riproduzione in VesperTV.",
+  "No other app can play this. Playing in VesperTV.":
+      "Nessun'altra app può riprodurlo. Riproduzione in VesperTV.",
+  "Play with": "Riproduci con",
 };

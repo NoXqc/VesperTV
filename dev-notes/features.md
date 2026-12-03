@@ -590,3 +590,95 @@ a list by default.
   with `Scrollable.ensureVisible` jumps (keepVisibleAtEnd / AtStart by direction; the first line shows the heading).
 - 3 strings x 8 languages; remote.html "Search channels" row + guide.json. Tests: test/search_lists_test.dart (4);
   global_title_search_test + search_source_menu_test pinned to the row view (written for the cards). Not box-tested.
+## External player: per stream + automatic (2026-12-03, Claude, `claude/external-player`)
+Discord: a NordVPN user (ESPN blocks VPN servers, so Sports Trak failed) wanted VesperTV left out of the VPN (split
+tunnelling) while the video still goes through it in another player app. Owner: "easier job for us to allow external
+player than maintaining our own", then "per stream (channel movie etc) - open in external player ... either *launch all
+streams* (through a setting that says so) in external player or only selected one. When this is on. The player menu option
+bar has a: external player button". Android only (everything is hidden elsewhere: `ExternalPlayer.onAndroid`).
+
+- **Settings > Playback > Player:** **Player app** (always on Android): Ask each time (Android's chooser) or one of the apps
+  Android lists for a video link (`vesper_external_player_app` = package, '' = Ask each time chosen, missing = never set:
+  "Not set", works as Ask each time; `_label` = its name). **Open in the external player automatically**: Off (default,
+  only the streams the viewer picks) / Live TV / Movies & episodes / Everything (`vesper_external_player_mode`). Device-only:
+  the `vesper_external_player` prefix is in `_transferOnlySkipPrefixes` (never transferred or synced, a backup keeps it).
+  The app list is asked each time a Settings screen opens (`_RecordingVolumes.initState` -> `ExternalPlayer.loadApps`).
+- **One decision** (`services/external_player.dart`): `ExternalPlayer.kindOf` (live = `isLive`, Media Hub Live TV, catch-up
+  `cu_`; else movie / episode; null = always here: trailers `transientPlayback`, recordings `rec_`, DRM
+  `StreamDrm.headerKey`, files `/`, `file:`, `content:`, VesperTV's loopback links such as usenet sessions, no link).
+  Automatic: `shouldHandle(channel, mode, android:)` / `wants`; per stream: `canOpen` (Android + `kindOf`). `handOff(channel,
+  {force, from})`: true = the other app took it, false = VesperTV's player as before; `force` = the viewer's pick (mode
+  ignored, every other check kept), `from` = start there (the player tile).
+- **handOff:** Media Hub Live TV link resolved (`resolveLive`); Kotlin `check` (picked app still installed and takes this
+  link, else APP_GONE / CANT_OPEN / NO_APP: TopNotice "... Playing in VesperTV." and the caller plays it here, nothing
+  stopped); the recording question (`PlaybackService.confirmOpen`); the preview / mini player stops (`playback.stop()`: one
+  provider connection, a movie's place saved); start = `from`, else the saved place for movies / episodes (not a Trakt /
+  Simkl fraction) or the preview's position for catch-up; the recorder's tee link when that channel records (`openUrlFor`);
+  `LiveStreamFormat.urlFor`. Completes when the other app closes: History / Continue Watching (`recordWatched`), last channel
+  for live, and for movies / episodes position + duration (a 0 never wipes; MX's `playback_completion` = the end), Tuliprox
+  VOD progress, Trakt / Simkl start + stop (80 % = watched).
+- **Kotlin** `ExternalPlayerBridge.kt` (channel `vespertv/external_player`, request 4714): `apps` (queryIntentActivities
+  VIEW + `video/*` on http / https samples, VesperTV left out), `check`, `open` (ACTION_VIEW, a picked app launched by its
+  activity: MX Player only returns a result for http(s) links then; Ask each time = `Intent.createChooser` +
+  EXTRA_EXCLUDE_COMPONENTS for VesperTV's own on API 24+). Extras: `title`, `headers` String[] k, v... (MX; the playlist's
+  headers + VesperTV's User-Agent when it has none), `position` Int ms (MX / Just Player read an Int, VLC getLong then
+  getInt), `return_result`. Results: MX / Just Player `position` / `duration` (Int) + `end_by`. `onResume` with a hand-off
+  still open = back without a result. Sources in the file's header. Manifest `<queries>`: VIEW + `video/*` (alone, http, https).
+- **VLC (owner's Homatics, VLC 3.7.2, APKs 1156-1161):** through its link handler (StartActivity, for a result) VLC
+  relaunched its player twice and closed it ("the app flashed but VLC doesn't play it"); its VideoPlayerActivity is singleTask
+  + finishOnTaskLaunch, and opened for a result it landed in a new task beside VLC's own (VLC already open): VLC's
+  PLAY_FROM_VIDEOGRID then opened a second player there and both stopped. Now (`ExternalPlayerBridge.vlcPlayer`, `open`)
+  VideoPlayerActivity directly, NEW_TASK + CLEAR_TASK, `startActivity` (no result: Android cancels a new task's result
+  anyway), `position` as a Long; owner-confirmed on 1158 (channel + movie). VLC kept no resume point for the stream either,
+  so **`VlcProgressWatch.kt`** (1161) connects to VLC's PlaybackService as a MediaBrowser (vlc-android `onGetRoot` answers
+  every caller once VLC may read storage: All files access / media permission) 2.5 s after the launch, follows its media
+  session (title = the `title` sent or the first title shown, `METADATA_KEY_DURATION`, PLAYING / PAUSED / BUFFERING time +
+  rate; STOPPED at 0 never counts) and `onResume` answers `{position, duration}` = MX's result shape for `_afterPlay`. Log
+  `VesperExternalPlayer: VLC session followed` / `VLC stopped at N s of M s`; owner-confirmed on 1161 (UglyDolls, "Resume
+  · 71 min left" = 1077 s of 5246 s). VLC refusing the connection = `vlc: refused` in the answer -> Dart TopNotice once
+  (`keyExternalPlayerVlcTold`, device-only by the `vesper_external_player` prefix; never for live) "VesperTV couldn't see
+  where VLC stopped ... allow VLC's storage access"; Settings > Player app's help adds the VLC sentence (storage access +
+  passthrough) while VLC is the chosen app (`ExternalPlayer.vlcPackage`). No sound in VLC on the Homatics (its own decoder,
+  `too low audio sample frequency (0)`): VLC Settings > Audio > Digital audio output (passthrough) on (owner).
+- **Movie page "Play in external player"** (1162, owner's photo: "remove this cast button (since we have it by scrolling
+  down too) and change it for Play in external player"): `MovieDetailScreen` drops Cast (the names stay in the header line,
+  TMDB portraits below: Down from the buttons; Up from them = Play), and on Android with a Player app set up
+  (`ExternalPlayer.showsPlayerButton`, the player tile's rule) shows Play in external player = `openInExternalPlayer` (from
+  the saved place). Shows (SeriesDetailScreen) and Media Hub pages keep their Cast. iptv_cast_portraits_test: movies reach
+  the portraits with Down (+1 test for the button).
+- **Continue Watching holds** (1159, owner: "The contour watching row also don't have a Hold key"): TV home Movies / TV
+  Shows row = `_holdMovie` / `_holdSeries(resume: episode)` (title menu + Open in external player for what OK resumes);
+  Home's row `_HomeItem.resume` -> the hold menu's external row (not on a NEW-episode card). Media Hub's own Continue
+  Watching cards: not (they resume a remembered stream through `openArchiveContinuation`).
+- **Per stream, "Open in external player"** (`screens/external_player_open.dart`: `externalPlayerOption` row +
+  `openInExternalPlayer` = `handOff(force)`, else VesperTV's full-screen player): TV home channel hold menu (live list +
+  Timeline guide, `_showChannelOptions`), Home's card hold menu (`_rowMenu`, channel cards, not games), movie poster holds
+  (`showTitleHoldMenu(external:)` -> `TitleHoldAction.external`: TV home Movies, Expand catalog `GroupCatalogScreen`,
+  Search), provider episodes (`SeriesDetailScreen._holdEpisode`: on Android a menu Mark as watched / Open in external player
+  instead of the direct toggle). Not offered: show
+  posters (no single stream), Search's channel hold (a direct
+  favourite toggle).
+- **Media Hub** (1163, owner: "Media hub doesn't offer the external player anywhere but through the option bar"): no link
+  exists before a stream is picked, so `playArchiveTitle(external: true)` picks it as Play does (resume pick / Largest file /
+  Auto-play / the list) and calls `handOff(force: true)` (the app can't open it = VesperTV's player + notice). Entry points
+  (Android + `ExternalPlayer.inUse`): the title page's **Play in external player** in the Cast button's place
+  (`ArchiveDetailScreen`; the names line + Cast and credits below stay), a film card's hold menu (`holdHubTitleMenu` ->
+  `showTitleHoldMenu(external:)`), a show page episode's hold menu (`SeriesDetailScreen.playEpisodeExternally`, set by
+  `openArchiveSeries`: one episode, no Up Next). test/hub_episode_external_test.dart (2).
+- **Player tile "External player"** (`PlayerScreen` options row, id `external_player`, trailing after Search; reorderable):
+  shown when `ExternalPlayer.showsPlayerButton` = Android + `inUse` (a Player app chosen, Ask each time included, or the
+  automatic mode not Off) + `kindOf(stream) != null`. `_openExternalPlayer`: position (movies / episodes / catch-up), stop,
+  close the page, `handOff(force, from:)`; the app can't open it = the player opens again. Remote arrows: `opt:external_player`
+  "Open in external player" in `PlayerArrow.actions`, offered on Android only (`PlayerArrow.offered`).
+- **Automatic hooks** (Android branch, before `playback.play` / the push): TV home `_selectChannel`, `_previewOrOpenChannel`,
+  `_previewOrOpenCatchup`, `_openPreviewFullScreen`; phone Home `_playChannel`; Search `_openChannel`;
+  MovieDetailScreen `_play`; SeriesDetailScreen `_play`; `playArchiveTitle`; ArchiveLiveTvScreen `_play`; SportsScreen
+  `_play`; `openLauncherCard` (live cards); remote buttons' Full screen; LiveResumeHint; Vesper AI `playChannel` (not
+  awaited). Startup "Resume last channel in full screen" with Live TV automatic: no early play / cover, the pill instead
+  (`ExternalPlayer.takesLiveTv`, main.dart): VesperTV never opens another app by itself.
+- **Not covered / stays here:** the guide preview, Home mini player, Multiview, Sports Trak's preview, trailers,
+  recordings / downloads, DRM, usenet; inside the other app no Live pause, catch-up controls, Sources, Up Next (one title
+  per hand-off), recording, Data pool, Silo heartbeats; VLC and Just Player don't take headers from an intent (VLC sends
+  its own User-Agent); computers / iPhone / Apple TV (media_kit) unchanged.
+- 13 strings x 8 languages; remote.html "Watch in VLC, MX Player or another player app" + guide.json.
+  test/external_player_test.dart (26). Not box-tested.

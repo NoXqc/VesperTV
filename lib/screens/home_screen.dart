@@ -26,6 +26,7 @@ import '../services/archive_service.dart';
 import '../services/desktop_mini_player.dart';
 import '../services/epg_service.dart';
 import '../services/episode_alerts.dart';
+import '../services/external_player.dart';
 import '../services/home_rows.dart';
 import '../services/home_wallpaper.dart';
 import '../services/logo_colors.dart';
@@ -46,6 +47,7 @@ import '../widgets/tv_dialog_option.dart';
 import '../widgets/video_tap_layer.dart';
 import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
+import 'external_player_open.dart';
 import '../widgets/card_trailer.dart';
 import '../widgets/hub_spotlight.dart';
 import '../widgets/hub_row_label.dart';
@@ -138,9 +140,14 @@ class _HomeItem {
     this.focusImageUrl,
     this.titleLogoUrl,
     this.expand,
+    this.resume,
   });
 
   final String key;
+
+  /// A Continue Watching card's movie / episode: hold OK > Open in external
+  /// player plays it from its saved place.
+  final Channel? resume;
 
   /// A collection tile: hold OK > Expand catalog, every title of its
   /// catalogs in one grid.
@@ -766,6 +773,8 @@ class _HomeScreenState extends State<HomeScreen> {
             imageUrl: c.backdropUrl ?? c.seriesCoverUrl ?? c.logoUrl,
             backdropUrl: c.backdropUrl,
             progress: storage.getWatchedFraction(c.id),
+            // A new episode is on the show page; this one is the old one.
+            resume: notice == null ? c : null,
             open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
                 builder: (_) => SeriesDetailScreen(series: series))),
           )
@@ -781,6 +790,7 @@ class _HomeScreenState extends State<HomeScreen> {
             imageUrl: c.backdropUrl ?? c.posterUrl ?? c.logoUrl,
             backdropUrl: c.backdropUrl,
             progress: storage.getWatchedFraction(c.id),
+            resume: c,
             open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
                 builder: (_) => MovieDetailScreen(channel: c))),
           )
@@ -1105,6 +1115,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     final playback = context.read<PlaybackService>();
+    // Settings > Playback > Player: automatic external player.
+    if (await ExternalPlayer.instance.handOff(c)) return;
     // OK is a real pick: a highlight play hasn't joined History yet.
     if (playback.currentChannel?.id == c.id) {
       unawaited(playback.recordWatched(c));
@@ -1797,6 +1809,9 @@ class _HomeScreenState extends State<HomeScreen> {
         item?.removeFromHistory == null &&
         item?.expand == null &&
         !onHomeRow;
+    // A channel card (not a game's) or a Continue Watching movie / episode:
+    // Open in external player (Android).
+    final channel = item?.game == null ? (item?.resume ?? item?.preview) : null;
     final choice = await showGlassMenu<String>(
       context: context,
       builder: (context) => GlassMenuDialog(
@@ -1826,6 +1841,9 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: () => Navigator.of(context).pop('remove'),
               child: Text(tr(item!.removeLabel)),
             ),
+          if (externalPlayerOption(context, channel, 'external')
+              case final option?)
+            option,
           if (i > 0)
             TvDialogOption(
               autofocus: firstFree,
@@ -1860,6 +1878,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (choice == 'stopmini') {
       _miniTimer?.cancel();
       await _stopMini();
+      return;
+    }
+    if (choice == 'external' && channel != null) {
+      _miniTimer?.cancel();
+      await openInExternalPlayer(context, channel);
       return;
     }
     if (choice == 'expand') {

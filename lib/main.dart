@@ -54,6 +54,7 @@ import 'services/content_updates.dart';
 import 'services/device_defaults.dart';
 import 'services/device_memory_service.dart';
 import 'services/extra_root_certs.dart';
+import 'services/external_player.dart';
 import 'services/epg_service.dart';
 import 'services/parental_pin.dart';
 import 'services/persistent_image_cache.dart';
@@ -333,7 +334,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       !_preferences.hideLiveTv &&
       _preferences.effectiveStartSection == 'tv' &&
       _storage.getResumeLastChannelAtStartup() &&
-      _storage.getLastChannelId() != null;
+      _storage.getLastChannelId() != null &&
+      // Live TV plays in another app: no early play, no cover (the resume
+      // below shows its pill instead).
+      !ExternalPlayer.takesLiveTv(_storage);
 
   /// Read at launch for the early resume (then not again after the UI).
   bool _historyReadEarly = false;
@@ -1117,6 +1121,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }).catchError((Object _) {}));
       _playbackService = PlaybackService(_storage, _playlistManager)
         ..catchupGuide = ((live) => _epgService.getPrograms(live.epgId));
+      // Settings > Playback > external player (Android).
+      ExternalPlayer.instance.attach(_storage, _playbackService);
       if (RecordingService.supported) {
         PlaybackService.confirmOpen = _confirmOpen;
         _playbackService.addListener(_reportPlayback);
@@ -1864,7 +1870,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     // Another start section (Startup > Open on) wins over full screen: the
     // channel then resumes in the background, like "with the guide open".
     final elsewhere = _preferences.effectiveStartSection != 'tv';
-    final fullscreen = _storage.getResumeLastChannelAtStartup() && !elsewhere;
+    // Settings > Playback > external player takes live TV: never open
+    // another app by itself at launch; the Hold > to resume pill does it.
+    final external = ExternalPlayer.takesLiveTv(_storage);
+    final fullscreen =
+        _storage.getResumeLastChannelAtStartup() && !elsewhere && !external;
     final inGuide = !fullscreen &&
         (_storage.getResumeLastChannelInGuide() ||
             (elsewhere && _storage.getResumeLastChannelAtStartup()));

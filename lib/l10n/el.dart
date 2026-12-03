@@ -4608,4 +4608,29 @@ const Map<String, String> kEl = {
       "Οι νέες ψηφιακές κυκλοφορίες ταινιών και σειρών στο Media Hub. Παίζουν από τον δικό σας διακομιστή πολυμέσων.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Οι αριθμοί που δίνει ο πάροχος ή ο διακομιστής σας (όπως το Tuliprox ή το Dispatcharr) στα κανάλια του, στον οδηγό. Μια λίστα χωρίς αριθμούς μετρά τις γραμμές της.",
+  // Settings > Playback > Player app, Open in external player (2026-12-03).
+  "Player app": "Εφαρμογή αναπαραγωγής",
+  "The app that opens streams with Open in external player (hold OK on a channel, movie or episode): one on this device that opens video links (install VLC, MX Player... to see it here), or Ask each time for Android's list. Once one is chosen, the player's options row has an External player button.":
+      "Η εφαρμογή που ανοίγει τις ροές με το Άνοιγμα σε εξωτερική συσκευή αναπαραγωγής (κρατήστε πατημένο το OK σε κανάλι, ταινία ή επεισόδιο): μία αυτής της συσκευής που ανοίγει συνδέσμους βίντεο (εγκαταστήστε VLC, MX Player... για να τη δείτε εδώ), ή Ερώτηση κάθε φορά για τη λίστα του Android. Μόλις επιλεγεί, η σειρά επιλογών της συσκευής αναπαραγωγής έχει κουμπί Εξωτερική συσκευή αναπαραγωγής.",
+  "Ask each time": "Ερώτηση κάθε φορά",
+  "Not set": "Δεν έχει οριστεί",
+  "Open in the external player automatically":
+      "Αυτόματο άνοιγμα σε εξωτερική συσκευή αναπαραγωγής",
+  "Off: only the streams you choose open in the Player app (Open in external player when you hold OK, or the player's External player button). Live TV, Movies & episodes or Everything: those open there by themselves instead of VesperTV's player. The guide preview, the Home mini player, Multiview, trailers, recordings and protected (DRM) channels still play here. VesperTV's own features (Live pause, catch-up controls, Multiview, recording, Sources, the Data pool overlay) don't work inside the other app. Movies and episodes carry on where you left them when the app tells VesperTV.":
+      "Ανενεργό: μόνο οι ροές που επιλέγετε ανοίγουν στην εφαρμογή αναπαραγωγής (Άνοιγμα σε εξωτερική συσκευή αναπαραγωγής κρατώντας πατημένο το OK, ή το κουμπί Εξωτερική συσκευή αναπαραγωγής). Ζωντανή TV, Ταινίες και επεισόδια ή Όλα: αυτά ανοίγουν εκεί μόνα τους αντί για τη συσκευή αναπαραγωγής του VesperTV. Η προεπισκόπηση του οδηγού, η μικρή συσκευή αναπαραγωγής της Αρχικής, το Multiview, τα τρέιλερ, οι εγγραφές και τα προστατευμένα (DRM) κανάλια παίζουν ακόμα εδώ. Οι λειτουργίες του VesperTV (παύση ζωντανής μετάδοσης, χειριστήρια catch-up, Multiview, εγγραφή, Πηγές, η επικάλυψη Data pool) δεν λειτουργούν μέσα στην άλλη εφαρμογή. Οι ταινίες και τα επεισόδια συνεχίζουν από εκεί που τα αφήσατε όταν η εφαρμογή το λέει στο VesperTV.",
+  "Movies & episodes": "Ταινίες και επεισόδια",
+  "Open in external player": "Άνοιγμα σε εξωτερική συσκευή αναπαραγωγής",
+  "Play in external player": "Αναπαραγωγή σε εξωτερική συσκευή αναπαραγωγής",
+  "VLC: to keep your place, VLC needs storage access (Android Settings > Apps > VLC > Permissions). No sound? Turn on Digital audio output (passthrough) in VLC's Settings > Audio.":
+      "VLC: για να κρατά το σημείο όπου σταματήσατε, το VLC χρειάζεται πρόσβαση στον χώρο αποθήκευσης (Ρυθμίσεις Android > Εφαρμογές > VLC > Άδειες). Χωρίς ήχο; Ενεργοποιήστε την ψηφιακή έξοδο ήχου (passthrough) στις Ρυθμίσεις του VLC > Ήχος.",
+  "VesperTV couldn't see where VLC stopped. To keep your place, allow VLC's storage access (Android Settings > Apps > VLC > Permissions).":
+      "Το VesperTV δεν μπόρεσε να δει πού σταμάτησε το VLC. Για να κρατά το σημείο όπου σταματήσατε, επιτρέψτε στο VLC πρόσβαση στον χώρο αποθήκευσης (Ρυθμίσεις Android > Εφαρμογές > VLC > Άδειες).",
+  "External player": "Εξωτερική συσκευή αναπαραγωγής",
+  "{app} is not installed any more. Playing in VesperTV.":
+      "Το {app} δεν είναι πια εγκατεστημένο. Αναπαραγωγή στο VesperTV.",
+  "{app} can't open this link. Playing in VesperTV.":
+      "Το {app} δεν μπορεί να ανοίξει αυτόν τον σύνδεσμο. Αναπαραγωγή στο VesperTV.",
+  "No other app can play this. Playing in VesperTV.":
+      "Καμία άλλη εφαρμογή δεν μπορεί να το παίξει. Αναπαραγωγή στο VesperTV.",
+  "Play with": "Αναπαραγωγή με",
 };

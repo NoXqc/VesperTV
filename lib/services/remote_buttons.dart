@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../utils/constants.dart';
 import 'app_update_service.dart';
+import 'external_player.dart';
 import 'storage_service.dart';
 
 /// What a remote button can do (Settings > Backup & devices > Remote
@@ -189,8 +190,16 @@ enum PlayerArrow {
     ('opt:picture', 'Picture'),
     ('opt:multiview', 'Open in Multiview'),
     ('opt:search', 'Search'),
+    // Android: this stream in the viewer's other player app (the tile
+    // shows once a Player app is chosen: ExternalPlayer.inUse).
+    ('opt:external_player', 'Open in external player'),
     ('none', 'Nothing'),
   ];
+
+  /// Whether Settings offers [id] on this device: the External player
+  /// tile is Android's only.
+  static bool offered(String id) =>
+      id != 'opt:external_player' || ExternalPlayer.onAndroid();
 
   /// The options-row tile [action] presses (`opt:<id>`), or null.
   static String? optionTileOf(String action) =>

@@ -296,6 +296,14 @@
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
+    "id": "6e7a8a55f07ea53f",
+    "category": "Full screen",
+    "title": "Watch in VLC, MX Player or another player app",
+    "answer": "Hold OK on a channel (live list, guide, Home), a movie poster or an episode and pick Open in external player : that one stream plays in another player app on this device instead of VesperTV's player. Player app picks which one (the player apps installed here are listed), or Ask each time shows Android's list. Once a Player app is chosen, the player's options row (Down from the player bar) has an External player button: it hands the stream you are watching to that app (a movie or an episode where it is now) and closes VesperTV's player, and a remote arrow can do the same (Settings → Backup & devices → Remote → Left / Right / Up / Down in the player, TV boxes). Open in the external player automatically : Off (only the streams you choose), Live TV, Movies & episodes or Everything (full screen then always opens there). Handy when VesperTV is left out of a VPN (split tunnelling) but the video should still go through it in the other app. The guide preview, the Home mini player, Multiview, trailers, recordings and protected (DRM) channels always play in VesperTV, and if the app is gone or can't open the link, VesperTV plays it with a short message. VesperTV's own features don't work inside the other app: Live pause & rewind, catch-up controls, Multiview, recording, Sources (switching stream), Up Next and the Data pool overlay. Movies and episodes carry on where you left them when the app tells VesperTV (VLC, MX Player and Just Player do). With Live TV opening automatically, Resume last channel in full screen shows the Hold > to resume pill instead of opening the app by itself. This device only; Android phones, TV boxes and Fire TV.",
+    "controls": "Hold OK → Open in external player · Settings → Playback → Player → Player app ANDROID",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
     "id": "577e1f577d7de21e",
     "category": "Full screen",
     "title": "Lock touch controls",

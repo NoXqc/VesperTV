@@ -40,9 +40,11 @@ import '../services/catchup_days.dart';
 import '../services/catchup_resume.dart';
 import '../widgets/top_notice_overlay.dart';
 import '../services/epg_service.dart';
+import '../services/external_player.dart';
 import '../services/recording_service.dart';
 import '../widgets/programme_actions.dart';
 import 'recordings_screen.dart';
+import 'external_player_open.dart';
 import '../services/playback_service.dart';
 import '../services/guide_key.dart';
 import '../services/profile_gate.dart';
@@ -1494,6 +1496,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onPressed: () => Navigator.of(context).pop('startOver'),
               child: twoLines(tr('Watch from the start'), onAir.title),
             ),
+          // Android: this channel in the viewer's other player app.
+          if (externalPlayerOption(context, channel, 'external')
+              case final option?)
+            option,
           TvDialogOption(
             autofocus: upcoming == null,
             onPressed: () => Navigator.of(context).pop('favorite'),
@@ -1594,6 +1600,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
     if (!mounted) return;
     switch (choice) {
+      case 'external':
+        await openInExternalPlayer(context, channel);
       case 'sortFavorites':
         await _sortFavoriteChannels(menuViewer);
       case 'settings':
@@ -3470,8 +3478,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // so the screen asks (once a run) and the pill follows the answer.
     if (RecordingService.serverRecordingsOnly) {
       Tuliprox.instance.serverDvr.addListener(_serverDvrChanged);
-      RecordingService.instance.networkFolderSet
-          .addListener(_serverDvrChanged);
+      RecordingService.instance.networkFolderSet.addListener(_serverDvrChanged);
       final manager = context.read<PlaylistManager>();
       unawaited(() async {
         await manager.ensureLiveChannelsLoaded();
@@ -4178,6 +4185,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       return;
     }
     final playback = context.read<PlaybackService>();
+    // Settings > Playback > Player: automatic external player.
+    if (await ExternalPlayer.instance.handOff(channel)) return;
+    if (!mounted) return;
     // Awaited deliberately — PlayerScreen's own initState also calls
     // play() (guarded to no-op if this channel's already current), but
     // that guard only works if THIS call has actually finished setting
@@ -4265,6 +4275,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         playback.catchup?.live.id == channel.id) {
       final playing = playback.currentChannel;
       if (playing == null) return;
+      // Settings > Playback > external player (catch-up = Live TV).
+      if (await ExternalPlayer.instance.handOff(playing)) return;
+      if (!mounted) return;
       Navigator.of(context).push(PlayerGlideRoute.open(
           playback, (_) => PlayerScreen(channel: playing)));
       return;
@@ -4320,6 +4333,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       // create/dispose race _selectChannel's own comment describes.
       if (pending != null) await pending;
       if (!mounted || playback.currentChannel?.id != channel.id) return;
+      // Settings > Playback > external player: the preview stops and
+      // the other app opens instead of the full-screen player.
+      if (await ExternalPlayer.instance.handOff(channel)) return;
+      if (!mounted) return;
       Navigator.of(context).push(PlayerGlideRoute.open(
           playback, (_) => PlayerScreen(channel: channel)));
       return;
@@ -4514,12 +4531,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _timelineGuideKey.currentState?.moveHorizontal(1);
   }
 
-  void _goFullscreenIfPlaying() {
-    final playback = context.read<PlaybackService>();
-    final channel = playback.currentChannel;
+  Future<void> _goFullscreenIfPlaying() async {
+    final channel = context.read<PlaybackService>().currentChannel;
     if (channel == null) return;
-    Navigator.of(context).push(
-        PlayerGlideRoute.open(playback, (_) => PlayerScreen(channel: channel)));
+    await _openPreviewFullScreen(channel);
+  }
+
+  /// The preview box's tap and full-screen button: the player on the
+  /// playing [channel], or the viewer's other player app (Settings >
+  /// Playback > external player).
+  Future<void> _openPreviewFullScreen(Channel channel) async {
+    if (await ExternalPlayer.instance.handOff(channel)) return;
+    if (!mounted) return;
+    unawaited(Navigator.of(context).push(PlayerGlideRoute.open(
+        context.read<PlaybackService>(),
+        (_) => PlayerScreen(channel: channel))));
   }
 
   /// The catalog row a movie/series was just opened from — see
@@ -6071,8 +6097,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       case 'multiview':
         _openMultiview();
       case 'recordings':
-        unawaited(Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const RecordingsScreen())));
+        unawaited(Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const RecordingsScreen())));
       case 'update':
         unawaited(_refreshPlaylist(context));
       case 'exit':
@@ -7439,9 +7465,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         // Off while the pane shows an error: its buttons need the taps.
         onTap: context.watch<PlaybackService>().error != null
             ? null
-            : () => Navigator.of(context).push(PlayerGlideRoute.open(
-                context.read<PlaybackService>(),
-                (_) => PlayerScreen(channel: channel))),
+            : () => unawaited(_openPreviewFullScreen(channel)),
         // Same channel-id key as the full-size pane in the non-timeline
         // branch below — see the long comment there for why (stale-frame
         // vs. texture-teardown race). showControls: false — the full
@@ -8032,9 +8056,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     child: IconButton.filledTonal(
                       tooltip: tr('Full screen'),
                       icon: const Icon(Icons.fullscreen),
-                      onPressed: () => Navigator.of(context).push(
-                          PlayerGlideRoute.open(context.read<PlaybackService>(),
-                              (_) => PlayerScreen(channel: channel))),
+                      onPressed: () =>
+                          unawaited(_openPreviewFullScreen(channel)),
                     ),
                   ),
                 Positioned(
@@ -8117,8 +8140,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Future<void> _holdMovie(Channel movie) async {
     final watched = context.read<StorageService>().isFullyWatched(movie.id);
     final action = await showTitleHoldMenu(context,
-        title: movie.name, isFavorite: movie.isFavorite, watched: watched);
+        title: movie.name,
+        isFavorite: movie.isFavorite,
+        watched: watched,
+        external: ExternalPlayer.instance.canOpen(movie));
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.external) {
+      await openInExternalPlayer(context, movie);
+      if (mounted) setState(() {});
+      return;
+    }
     if (action == TitleHoldAction.favorite) {
       _toggleFavoriteWithFeedback(context, movie);
       return;
@@ -8129,11 +8160,24 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   /// Hold OK on a show poster: favourite, or every episode watched /
-  /// unwatched.
-  Future<void> _holdSeries(XtreamSeries series) async {
+  /// unwatched. [resume] (a Continue Watching card): the episode it plays,
+  /// offered in the external player too.
+  Future<void> _holdSeries(XtreamSeries series, {Channel? resume}) async {
+    if (resume != null) {
+      // Built from the history entry: its favourite state is the playlist's.
+      series.isFavorite =
+          context.read<PlaylistManager>().isSeriesFavorited(series.id);
+    }
     final action = await showTitleHoldMenu(context,
-        title: series.name, isFavorite: series.isFavorite);
+        title: series.name,
+        isFavorite: series.isFavorite,
+        external: resume != null && ExternalPlayer.instance.canOpen(resume));
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.external && resume != null) {
+      await openInExternalPlayer(context, resume);
+      if (mounted) setState(() {});
+      return;
+    }
     if (action == TitleHoldAction.favorite) {
       _toggleSeriesFavoriteWithFeedback(context, series);
       return;
@@ -8368,6 +8412,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           final title = asSeries ? (c.seriesName ?? c.name) : c.name;
           final imageUrl =
               asSeries ? (c.seriesCoverUrl ?? c.logoUrl) : c.logoUrl;
+          XtreamSeries show() => XtreamSeries(
+                seriesId: c.seriesId!,
+                playlistId: c.playlistId,
+                name: c.seriesName ?? c.name,
+                categoryId: '',
+                coverUrl: c.seriesCoverUrl,
+              );
           return PosterCard(
             title: title,
             imageUrl: imageUrl,
@@ -8382,15 +8433,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             loadBackdrop: asSeries ? null : _movieBackdropLoader(c),
             tapToPreview: _touchPreview,
             focusNode: index == 0 ? _continueWatchingFirstFocusNode : null,
-            onTap: () => asSeries
-                ? _openSeries(XtreamSeries(
-                    seriesId: c.seriesId!,
-                    playlistId: c.playlistId,
-                    name: c.seriesName ?? c.name,
-                    categoryId: '',
-                    coverUrl: c.seriesCoverUrl,
-                  ))
-                : onTap(c),
+            // Hold OK: the title's menu, with Open in external player for
+            // what OK would resume (owner on 1158: the row had no hold).
+            onToggleFavorite: () =>
+                asSeries ? _holdSeries(show(), resume: c) : _holdMovie(c),
+            onTap: () => asSeries ? _openSeries(show()) : onTap(c),
             onFocusGained: () {
               // asSeries alone isn't a safe "definitely a movie" proxy —
               // an episode with no resolvable seriesId still isn't a

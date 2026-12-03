@@ -13,7 +13,7 @@ import '../models/archive_models.dart';
 import '../services/archive_service.dart';
 import '../services/storage_service.dart';
 import '../services/tracker_sync.dart';
-import '../widgets/cast_bubbles.dart';
+import '../services/external_player.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/download_sheet.dart';
 import '../widgets/watch_list_button.dart';
@@ -55,11 +55,10 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
   final _playNode = FocusNode(debugLabel: 'archive-play');
   final _restartNode = FocusNode(debugLabel: 'archive-restart');
   final _discoveryNode = FocusNode(debugLabel: 'archive-discovery');
-  final _castNode = FocusNode(debugLabel: 'archive-cast');
+  final _externalNode = FocusNode(debugLabel: 'archive-external');
   final _watchListNode = FocusNode(debugLabel: 'archive-watch-list');
   final _downloadNode = FocusNode(debugLabel: 'archive-download');
   final _pageScroll = ScrollController();
-  bool _showCast = false;
 
   ArchiveMeta? _full;
   bool _starting = false;
@@ -98,7 +97,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     _trailerNode.dispose();
     _playNode.dispose();
     _restartNode.dispose();
-    _castNode.dispose();
+    _externalNode.dispose();
     _watchListNode.dispose();
     _downloadNode.dispose();
     _discoveryNode.dispose();
@@ -122,7 +121,8 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     }
   }
 
-  Future<void> _play({bool restart = false}) async {
+  /// [external]: Play in external player (the stream picked as Play does).
+  Future<void> _play({bool restart = false, bool external = false}) async {
     if (_starting) return;
     await _backgroundTrailer.currentState?.stop();
     if (!mounted || _starting) return;
@@ -133,7 +133,8 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     }
     if (!mounted) return;
     try {
-      await playArchiveTitle(context, source: widget.source, meta: _meta);
+      await playArchiveTitle(context,
+          source: widget.source, meta: _meta, external: external);
     } finally {
       if (mounted) setState(() => _starting = false); // + refresh progress
     }
@@ -203,8 +204,8 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
                               DetailPoster(url: meta.posterUrl!, width: 150),
                               const SizedBox(width: 24),
                             ],
-                            // Wide: the right part stays clear for the cast
-                            // bubbles (same split as MovieDetailScreen).
+                            // Wide: the text keeps to the left part (same
+                            // split as MovieDetailScreen).
                             Expanded(
                               child: narrow
                                   ? _buildInfo(meta)
@@ -230,13 +231,6 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
                   ],
                 ),
               ),
-              Positioned.fill(
-                child: CastBubbles(
-                  names: CastBubbles.namesFrom(meta.cast),
-                  visible: _showCast,
-                  area: narrow ? CastBubbles.narrowArea : CastBubbles.wideArea,
-                ),
-              ),
             ],
           ),
         ),
@@ -252,6 +246,10 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     final positionMs = storage.getLastPosition(movieId);
     final watched = storage.isFullyWatched(movieId);
     final resume = positionMs > 0 && !watched;
+    // As on the playlist movie page (owner, 2026-12-03): Play in external
+    // player in the Cast button's place (the names are in the line above,
+    // Cast and credits below), on Android with a Player app set up.
+    final external = ExternalPlayer.inUse(storage);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -299,7 +297,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
             if (resume) _restartNode,
             _watchListNode,
             if (downloadsAvailable) _downloadNode,
-            if (meta.cast.isNotEmpty) _castNode,
+            if (external) _externalNode,
           ],
           child: Wrap(spacing: 10, runSpacing: 10, children: [
             DetailPillButton(
@@ -336,14 +334,13 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
                 build: (context) => archiveDownloadItems(context,
                     source: widget.source, meta: _meta),
               ),
-            if (meta.cast.isNotEmpty)
+            if (external)
               DetailPillButton(
-                focusNode: _castNode,
-                icon: Icons.groups_rounded,
-                label: tr('Cast'),
-                selected: _showCast,
+                focusNode: _externalNode,
+                icon: Icons.open_in_new_rounded,
+                label: tr('Play in external player'),
                 scale: 1,
-                onPressed: () => setState(() => _showCast = !_showCast),
+                onPressed: () => _play(restart: watched, external: true),
               ),
           ]),
         ),
