@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:ui' show AppLifecycleState;
 
@@ -14,6 +15,7 @@ import 'desktop_audio.dart';
 import 'desktop_stream_setup.dart';
 import 'live_backup_servers.dart';
 import 'mpv_freeze_guard.dart';
+import 'playlist_edits.dart' show ProbeResult;
 import 'stream_open_check.dart';
 
 /// Windows live TV recovery, one per mpv [Player] ([of]), so it follows the
@@ -40,13 +42,26 @@ import 'stream_open_check.dart';
 /// While a live channel is watched, [MpvFreezeGuard] (Android's
 /// LiveFreezeGuard rules on mpv's properties) catches a picture that stops
 /// without an error or buffering: Pause/Play, then this reopen.
+///
+/// Quick reconnects (owner's ESPN 4K on Apple TV 1160, LOG-2WYQKG: the
+/// provider stopped sending, "Reconnecting" for ~60 s until he reloaded by
+/// hand): the freeze guard reports a stream that stopped coming after 8 s
+/// ([MpvFreezeGuard.noData], was this class's 25 s buffering timer); a
+/// reopen mpv can't open ("Failed to open", the provider's 404 "stream
+/// unavailable") goes to the next try within a second, and one that
+/// opened but brings nearly nothing in 6 s too (was 15 s each); those
+/// tries wait 2, 2, 4, 8... s ([quickWaits]).
+///
+/// It also notes what each live stream really plays at (size, frame rate,
+/// codec, [recordMeasured]) 5 s and 20 s into a picture: the Stream sources
+/// drawer and Multiview's picker show it, as Android's players record it.
 class DesktopLiveRecovery {
   DesktopLiveRecovery._(this.player) {
     _subs = [
       player.stream.completed.listen((done) {
         if (done) _trouble('ended');
       }),
-      player.stream.error.listen((_) => _onError()),
+      player.stream.error.listen(_onError),
       player.stream.buffering.listen(_onBuffering),
       player.stream.position.listen(_onPosition),
     ];
@@ -80,6 +95,11 @@ class DesktopLiveRecovery {
   static void Function(String playlistId, String server) rememberServer =
       (_, __) {};
 
+  /// Set by main.dart: what a live channel really played at
+  /// (`PlaylistManager.recordMeasured`, the Stream sources drawer's tags).
+  static void Function(Channel channel, ProbeResult measured) recordMeasured =
+      (_, __) {};
+
   final Player player;
   late final List<StreamSubscription<Object?>> _subs;
 
@@ -99,6 +119,8 @@ class DesktopLiveRecovery {
   Timer? _retry;
   Timer? _bufferingTimer;
   Timer? _errorCheck;
+  Timer? _dataCheck;
+  final List<Timer> _measures = [];
   DateTime? _reopenedAt;
   DateTime? _troubleAt;
   bool _recovering = false;
@@ -112,9 +134,18 @@ class DesktopLiveRecovery {
     read: _readProperty,
     nudge: _nudge,
     reload: () async => _trouble('frozen'),
+    noData: (_) => _trouble('no data'),
   );
 
   static const _waits = [2, 4, 8, 15, 30];
+
+  /// After a reopen that failed outright or brought nothing ([quickReasons]).
+  static const quickWaits = [2, 2, 4, 8, 15, 30];
+  static const quickReasons = {'no data', 'open failed'};
+
+  /// A reopen that brought under [noDataBytes] in [noDataAfter] = the next.
+  static const noDataAfter = Duration(seconds: 6);
+  static const noDataBytes = 256 * 1024;
   static const _giveUpAfter = 8;
 
   /// Between two backup servers: Android's `_backupServerDelay` (don't
@@ -136,7 +167,8 @@ class DesktopLiveRecovery {
       {required bool quick, bool server = false}) {
     if (server) return serverWaitSeconds;
     if (quick && attempt == 1 && reason == 'ended') return 0;
-    return _waits[(attempt - 1).clamp(0, _waits.length - 1)];
+    final waits = quickReasons.contains(reason) ? quickWaits : _waits;
+    return waits[(attempt - 1).clamp(0, waits.length - 1)];
   }
 
   /// What reconnect [attempt] opens: [playing] (else [channel]) for tries 1
@@ -199,6 +231,8 @@ class DesktopLiveRecovery {
     _retry?.cancel();
     _bufferingTimer?.cancel();
     _errorCheck?.cancel();
+    _dataCheck?.cancel();
+    _cancelMeasures();
     _attempt = 0;
     _recovering = false;
     _channel = channel != null && channel.isLive && !channel.transientPlayback
@@ -213,6 +247,7 @@ class DesktopLiveRecovery {
     status.value = null;
     if (_channel != null) {
       _freeze.start();
+      _scheduleMeasures();
     } else {
       _freeze.stop();
     }
@@ -234,7 +269,15 @@ class DesktopLiveRecovery {
   /// handles, a corrupt frame. Reopening on each one showed
   /// "Reconnecting..." every 30-40 s on a stream that was still playing
   /// (macOS, 2026-11-07). Reopen only when playback hasn't moved 6 s later.
-  void _onError() {
+  /// While reconnecting, mpv's "Failed to open" for the reopen = the next
+  /// try now, not after the reopen's 15 s.
+  void _onError(String error) {
+    if (_recovering &&
+        _reopenedAt != null &&
+        error.startsWith('Failed to open')) {
+      _nextTry('open failed');
+      return;
+    }
     if (_channel == null || _recovering || (_errorCheck?.isActive ?? false)) {
       return;
     }
@@ -272,7 +315,19 @@ class DesktopLiveRecovery {
     _attempt = 0;
     _troubleAt = null;
     _retry?.cancel();
+    _dataCheck?.cancel();
     status.value = null;
+    _scheduleMeasures();
+  }
+
+  /// Ends the reopen's wait for [reason] and starts the next try.
+  void _nextTry(String reason) {
+    final channel = _channel;
+    if (channel == null || !_recovering) return;
+    _retry?.cancel();
+    _retry = null;
+    _dataCheck?.cancel();
+    _trouble(reason);
   }
 
   void _trouble(String reason) {
@@ -375,10 +430,91 @@ class DesktopLiveRecovery {
     }
     // Positions from before this open don't count as playing again.
     _reopenedAt = DateTime.now();
+    final opens = _opens;
     // No movement within 15 s = another try.
     _retry = Timer(const Duration(seconds: 15), () {
       if (_recovering && _channel?.id == channel.id) _trouble('no video');
     });
+    // Nearly nothing arrived in 6 s: the provider isn't sending it (yet).
+    _dataCheck?.cancel();
+    _dataCheck = Timer(noDataAfter, () async {
+      if (!_recovering || _opens != opens || _channel?.id != channel.id) {
+        return;
+      }
+      final bytes = await _cachedBytes();
+      if (!_recovering || _opens != opens || bytes == null) return;
+      if (bytes < noDataBytes) {
+        debugPrint('DesktopLive: try $_attempt brought ${bytes ~/ 1024} KB '
+            'in ${noDataAfter.inSeconds} s, next try');
+        _nextTry('no data');
+      }
+    });
+  }
+
+  /// What mpv holds ahead of the picture (`demuxer-cache-state` fw-bytes),
+  /// null when unknown.
+  Future<int?> _cachedBytes() async {
+    try {
+      final text = await _readProperty('demuxer-cache-state');
+      if (text.isEmpty) return null;
+      final map = jsonDecode(text);
+      return map is Map ? (map['fw-bytes'] as num?)?.toInt() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Notes the live stream's size, frame rate and codec 5 s and 20 s into
+  /// this open ([recordMeasured]; an unchanged size isn't written again).
+  void _scheduleMeasures() {
+    _cancelMeasures();
+    final opens = _opens;
+    for (final s in const [5, 20]) {
+      _measures.add(Timer(Duration(seconds: s), () => _measure(opens)));
+    }
+  }
+
+  void _cancelMeasures() {
+    for (final t in _measures) {
+      t.cancel();
+    }
+    _measures.clear();
+  }
+
+  Future<void> _measure(int opens) async {
+    final channel = _playing ?? _channel;
+    if (channel == null || _recovering || _opens != opens) return;
+    final h = int.tryParse((await _readProperty('video-params/h')).trim());
+    final w = int.tryParse((await _readProperty('video-params/w')).trim());
+    if (h == null || h < 240 || _recovering || _opens != opens) return;
+    final fps =
+        double.tryParse((await _readProperty('container-fps')).trim()) ??
+            double.tryParse((await _readProperty('estimated-vf-fps')).trim());
+    final codec = codecLabel(await _readProperty('video-codec'));
+    if (_recovering || _opens != opens) return;
+    recordMeasured(
+        channel,
+        ProbeResult(
+            ok: true,
+            at: DateTime.now(),
+            width: w,
+            height: h,
+            fps: fps != null && fps > 1 ? fps : null,
+            codec: codec));
+  }
+
+  /// mpv's `video-codec` ("hevc (H.265 / HEVC ...)", "h264 ...") as the
+  /// players' tags name it (Android's Multiview: H.264, HEVC...).
+  @visibleForTesting
+  static String? codecLabel(String mpvCodec) {
+    final c = mpvCodec.trim().toLowerCase();
+    if (c.isEmpty) return null;
+    if (c.startsWith('hevc') || c.startsWith('h265')) return 'HEVC';
+    if (c.startsWith('h264') || c.startsWith('avc')) return 'H.264';
+    if (c.startsWith('av1')) return 'AV1';
+    if (c.startsWith('vp9')) return 'VP9';
+    if (c.startsWith('mpeg2')) return 'MPEG-2';
+    return c.split(RegExp(r'[\s(]')).first.toUpperCase();
   }
 
   /// The freeze guard's view: the live stream while it isn't reconnecting
@@ -429,6 +565,8 @@ class DesktopLiveRecovery {
     _retry?.cancel();
     _bufferingTimer?.cancel();
     _errorCheck?.cancel();
+    _dataCheck?.cancel();
+    _cancelMeasures();
     for (final s in _subs) {
       s.cancel();
     }

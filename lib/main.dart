@@ -1103,6 +1103,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           _playlistManager.profiles.where((p) => p.id == id).firstOrNull;
       DesktopLiveRecovery.rememberServer = (id, server) =>
           unawaited(_playlistManager.rememberWorkingServer(id, server));
+      // What a live channel really played at: Stream sources' quality tags.
+      DesktopLiveRecovery.recordMeasured = (channel, measured) =>
+          unawaited(_playlistManager.recordMeasured(channel, measured));
       PerfDiagnostics.start({
         'catalog': _playlistManager.pingCatalog,
         'epg': _epgService.pingDatabase,
