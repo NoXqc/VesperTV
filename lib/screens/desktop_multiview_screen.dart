@@ -1304,6 +1304,9 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       if (player == null) continue;
       DesktopLiveRecovery.of(player).stop();
       unawaited(player.stop());
+      // Not this device's stream any more (the guide's preview opens next
+      // and the connection check counts what plays).
+      forgetDesktopStream(player);
     }
     Navigator.of(context).pop(active);
   }
@@ -2139,6 +2142,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 onPlay: (channel, _) async => _closePanel(channel),
                 onRight: () => _panelKey.currentState?.focusGroups(),
                 liveGames: _panelLiveGames,
+                showConnections: true,
               ),
             ),
           ),

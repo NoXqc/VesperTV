@@ -51,6 +51,8 @@ import 'package:nox_iptv/widgets/sports_mode_toggle.dart';
 import 'package:nox_iptv/widgets/sports_mode_shell.dart';
 import 'package:nox_iptv/widgets/sports_league_rail.dart';
 import 'package:nox_iptv/widgets/sports_mode_live_panel.dart';
+import 'package:nox_iptv/services/connection_check.dart';
+import 'package:nox_iptv/widgets/connection_badge.dart';
 import 'warm_exit_helper.dart';
 import 'package:nox_iptv/utils/desktop_platform.dart';
 
@@ -64,14 +66,30 @@ class _Playlist extends PlaylistManager {
 
   /// Live TV panel fixture: one provider group with these channels.
   List<Channel> live = const [];
+
+  /// More playlists' groups after it, and the playlists' names.
+  List<M3uGroup> more = const [];
+  Map<String, String> names = const {};
   @override
-  List<M3uGroup> get tvGroups => live.isEmpty
-      ? const []
-      : [M3uGroup(title: 'Sports', playlistId: 'p1', channels: live)];
+  List<M3uGroup> get tvGroups => [
+        if (live.isNotEmpty)
+          M3uGroup(title: 'Sports', playlistId: 'p1', channels: live),
+        ...more,
+      ];
   @override
   List<Channel> visibleChannels(
-          {String? playlistId, String? groupTitle, required String category}) =>
-      groupTitle == null || groupTitle == 'Sports' ? live : [];
+      {String? playlistId, String? groupTitle, required String category}) {
+    for (final g in more) {
+      if (g.playlistId == playlistId && g.title == groupTitle) {
+        return g.channels;
+      }
+    }
+    return groupTitle == null || groupTitle == 'Sports' ? live : [];
+  }
+
+  @override
+  String playlistNameFor(String playlistId) =>
+      names[playlistId] ?? super.playlistNameFor(playlistId);
 }
 
 class _Epg extends EpgService {
@@ -2689,6 +2707,168 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
     await tester.pump();
     expect(played, ['p1::1']);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final multiview in [true, false]) {
+    testWidgets(
+        multiview
+            ? "Multiview's picker: each channel shows its connections in use "
+                '(Apple TV 1144: none in the guide-style picker)'
+            : 'Sports Trak: no connection tag', (tester) async {
+      final check = ConnectionCheck.instance;
+      check.reset();
+      check.accountOf = (id) => id == 'p1'
+          ? ConnectionAccount(
+              key: 'p1.example|u',
+              name: 'Blcktv',
+              max: 3,
+              status: () async => (max: 3, active: 2))
+          : null;
+      addTearDown(() => check
+        ..reset()
+        ..accountOf = (_) => null);
+      Channel ch(String id) => Channel(
+          id: 'p1::$id',
+          rawId: id,
+          playlistId: 'p1',
+          name: 'Channel $id',
+          group: 'Sports',
+          url: 'https://test/$id');
+      tester.view.physicalSize = const Size(960, 540);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<AppPreferences>.value(value: prefs),
+            ChangeNotifierProvider<PlaylistManager>.value(value: playlist),
+            ChangeNotifierProvider<EpgService>(create: (_) => _Epg(storage)),
+            ChangeNotifierProvider<PlaybackService>.value(value: playback),
+          ],
+          child: MaterialApp(
+              home: Scaffold(
+                  body: Align(
+            alignment: Alignment.centerLeft,
+            child: SportsModeLivePanel(
+              onPlay: (c, _) async {},
+              showConnections: multiview,
+              liveGames: () async => [
+                (id: 'g1', title: 'A vs B', note: null, channels: [ch('1')]),
+                (id: 'g2', title: 'C vs D', note: null, channels: [ch('2')]),
+              ],
+            ),
+          )))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Live now'));
+      await tester.pumpAndSettle();
+      expect(find.text('Channel 1'), findsOneWidget);
+      expect(find.byType(ConnectionSourceTag),
+          multiview ? findsNWidgets(2) : findsNothing);
+      expect(find.text('2/3'), multiview ? findsNWidgets(2) : findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+      "Multiview's picker: Playlists jumps to another playlist's groups, "
+      'with its connections (owner, 2026-12-03)', (tester) async {
+    final check = ConnectionCheck.instance;
+    check.reset();
+    check.accountOf = (id) => switch (id) {
+          'p1' => ConnectionAccount(
+              key: 'p1.example|u',
+              name: 'Blcktv',
+              max: 3,
+              status: () async => (max: 3, active: 2)),
+          'p2' => ConnectionAccount(
+              key: 'p2.example|u',
+              name: 'Dom',
+              max: 2,
+              status: () async => (max: 2, active: 1)),
+          _ => null,
+        };
+    addTearDown(() => check
+      ..reset()
+      ..accountOf = (_) => null);
+    Channel ch(String playlistId, String id, String group) => Channel(
+        id: '$playlistId::$id',
+        rawId: id,
+        playlistId: playlistId,
+        name: 'Channel $id',
+        group: group,
+        url: 'https://test/$id');
+    playlist
+      ..live = [ch('p1', '1', 'Sports')]
+      ..more = [
+        M3uGroup(
+            title: 'News', playlistId: 'p2', channels: [ch('p2', '7', 'News')]),
+        M3uGroup(
+            title: 'Kids', playlistId: 'p2', channels: [ch('p2', '8', 'Kids')]),
+      ]
+      ..names = {'p1': 'Blcktv', 'p2': 'Dom'};
+    tester.view.physicalSize = const Size(960, 540);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<StorageService>.value(value: storage),
+          ChangeNotifierProvider<AppPreferences>.value(value: prefs),
+          ChangeNotifierProvider<PlaylistManager>.value(value: playlist),
+          ChangeNotifierProvider<EpgService>(create: (_) => _Epg(storage)),
+          ChangeNotifierProvider<PlaybackService>.value(value: playback),
+        ],
+        child: MaterialApp(
+            home: Scaffold(
+                body: Align(
+          alignment: Alignment.centerLeft,
+          child: SportsModeLivePanel(
+              onPlay: (c, _) async {}, showConnections: true),
+        )))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Playlists'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jump to playlist'), findsOneWidget);
+    expect(find.text('1 groups'), findsOneWidget);
+    expect(find.text('2 groups'), findsOneWidget);
+    expect(find.text('2/3'), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
+    // The menu's row (the column also names the playlist beside its groups).
+    await tester.tap(find.text('Dom').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Jump to playlist'), findsNothing);
+    // OK opens the group the cursor landed on: Dom's first group.
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(find.text('Channel 7'), findsOneWidget);
+    expect(find.text('Channel 1'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('one playlist: no Playlists row', (tester) async {
+    playlist.live = [
+      Channel(
+          id: 'p1::1',
+          rawId: '1',
+          playlistId: 'p1',
+          name: 'Channel 1',
+          group: 'Sports',
+          url: 'https://test/1')
+    ];
+    await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<StorageService>.value(value: storage),
+          ChangeNotifierProvider<AppPreferences>.value(value: prefs),
+          ChangeNotifierProvider<PlaylistManager>.value(value: playlist),
+          ChangeNotifierProvider<EpgService>(create: (_) => _Epg(storage)),
+          ChangeNotifierProvider<PlaybackService>.value(value: playback),
+        ],
+        child: MaterialApp(
+            home: Scaffold(
+                body: SportsModeLivePanel(
+                    onPlay: (c, _) async {}, showConnections: true)))));
+    await tester.pumpAndSettle();
+    expect(find.text('Playlists'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

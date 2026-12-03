@@ -14,6 +14,8 @@ import '../services/playlist_manager.dart';
 import '../services/storage_service.dart';
 import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
+import 'connection_badge.dart';
+import 'roll_down_menu.dart';
 import 'sports_widgets.dart';
 
 /// A game playing now and its matched channels, as a groups-column row
@@ -44,7 +46,14 @@ class SportsModeLivePanel extends StatefulWidget {
     this.current,
     this.liveGames,
     this.onHighlight,
+    this.showConnections = false,
   });
+
+  /// Multiview's picker: each channel row shows its playlist (2+ shown) and
+  /// that account's connections in use ([ConnectionSourceTag]), like the
+  /// Search and add list (owner, 2026-12-03, Apple TV 1144: "I don't see
+  /// the connection check in multiview").
+  final bool showConnections;
 
   /// The remote stayed on a channel (Settings > Preview on highlight, as in
   /// the full Live TV): play it in the preview. Null = OK only (Multiview).
@@ -94,6 +103,7 @@ class _Group {
 const _fullKey = 'full';
 const _favoritesKey = 'favorites';
 const _liveKey = 'livegames';
+const _playlistsKey = 'playlists';
 
 class SportsModeLivePanelState extends State<SportsModeLivePanel> {
   // Remembered for the app session, like the TV home's last group.
@@ -198,7 +208,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       if (!mounted || !_groupsNode.hasFocus || _groupIndex != index) return;
       if (index >= _groups.length) return;
       final key = _groups[index].key;
-      if (key == _fullKey || key == _openKey) return;
+      if (key == _fullKey || key == _playlistsKey || key == _openKey) return;
       _openGroup(index, focus: false);
     });
   }
@@ -297,6 +307,10 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       if (widget.onOpenFull != null)
         _Group(_fullKey, tr('Open full Live TV'), Icons.open_in_new),
       _Group(_favoritesKey, tr('Favourites'), Icons.star),
+      // 2+ playlists: jump to one's groups, as in the full Live TV's groups
+      // column (owner, 2026-12-03, Multiview: "skip to the next playlist to
+      // add a channel there").
+      if (named) _Group(_playlistsKey, tr('Playlists'), Icons.playlist_play),
       // One group for every game playing now (owner, 2026-11-03).
       if (_games.isNotEmpty)
         _Group(_liveKey, tr('Live now'), Icons.sensors,
@@ -374,6 +388,11 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       widget.onOpenFull?.call();
       return;
     }
+    if (group.key == _playlistsKey) {
+      setState(() => _groupIndex = index);
+      _showPlaylistJump();
+      return;
+    }
     final reopen = group.key == _lastGroupKey;
     _liveGameId = null;
     _lastGroupKey = group.key;
@@ -396,6 +415,62 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
     } else {
       _keepVisible(_guideScroll, _channelIndex, _channelExtent);
     }
+  }
+
+  /// The Playlists row, the jump menu's anchor.
+  final _playlistsRowKey = GlobalKey(debugLabel: 'sports-live-playlists');
+
+  /// "Jump to playlist": the playlists in the column's order, each with its
+  /// groups count (and, in Multiview, its connections in use); the pick puts
+  /// the cursor on that playlist's first group (it opens there like any
+  /// group the remote stops on).
+  Future<void> _showPlaylistJump() async {
+    final playlist = context.read<PlaylistManager>();
+    final ids = <String>[];
+    final counts = <String, int>{};
+    for (final g in _groups) {
+      final id = g.playlistId;
+      if (id == null) continue;
+      if (!counts.containsKey(id)) ids.add(id);
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+    if (ids.isEmpty) return;
+    final open = _groups.where((g) => g.key == _openKey).firstOrNull;
+    final current = open?.playlistId ?? _current?.playlistId;
+    String nameOf(String id) {
+      final name = playlist.playlistNameFor(id);
+      return name.isEmpty ? tr('Playlist') : name;
+    }
+
+    final picked = await showRollDownMenu<String>(
+      context,
+      anchor: rollDownAnchorOf(_playlistsRowKey.currentContext ?? context),
+      centered: false,
+      width: 340,
+      title: tr('Jump to playlist'),
+      focusValue: current != null && ids.contains(current) ? current : null,
+      items: [
+        for (final id in ids)
+          RollDownMenuItem(
+            value: id,
+            icon: Icons.playlist_play,
+            label: nameOf(id),
+            subtitle: tr('{n} groups', {'n': counts[id]}),
+            selected: id == current,
+            trailing:
+                widget.showConnections ? ConnectionBadge(playlistId: id) : null,
+          ),
+      ],
+    );
+    if (!mounted) return;
+    _groupsNode.requestFocus();
+    if (picked == null) return;
+    final i = _groups.indexWhere((g) => g.playlistId == picked);
+    if (i < 0) return;
+    _groupIndex = i;
+    _stepTick.value++;
+    _keepVisible(_groupsScroll, i, _groupExtent);
+    _scheduleFollow();
   }
 
   bool _isActivate(LogicalKeyboardKey key) =>
@@ -636,30 +711,35 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
                     child: child!,
                   );
                 },
-                child: Row(children: [
-                  Icon(g.icon,
-                      size: 18,
-                      color: g.key == _favoritesKey
-                          ? Colors.amber
-                          : g.key == _liveKey
-                              ? Colors.redAccent
-                              : Colors.white70),
-                  const SizedBox(width: 10),
-                  Expanded(
-                      child: Text(g.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 14))),
-                  if (g.playlistName != null)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 64),
-                      child: Text(g.playlistName!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 10, color: Colors.white38)),
-                    ),
-                ]),
+                child: Row(
+                    key: g.key == _playlistsKey ? _playlistsRowKey : null,
+                    children: [
+                      Icon(g.icon,
+                          size: 18,
+                          color: g.key == _favoritesKey
+                              ? Colors.amber
+                              : g.key == _liveKey
+                                  ? Colors.redAccent
+                                  : Colors.white70),
+                      const SizedBox(width: 10),
+                      Expanded(
+                          child: Text(g.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 14))),
+                      if (g.key == _playlistsKey)
+                        const Icon(Icons.expand_more,
+                            color: Colors.white54, size: 18),
+                      if (g.playlistName != null)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 64),
+                          child: Text(g.playlistName!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 10, color: Colors.white38)),
+                        ),
+                    ]),
               ),
             );
           },
@@ -675,6 +755,12 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
         : _groups.where((g) => g.key == _openKey).firstOrNull?.title ?? '';
     final playing =
         (widget.current ?? context.watch<PlaybackService>().liveChannel)?.id;
+    // Playlist names beside the tag only with 2+ playlists shown.
+    Map<String, String>? names;
+    if (widget.showConnections) {
+      final shown = context.read<PlaylistManager>().shownProfiles;
+      if (shown.length > 1) names = {for (final p in shown) p.id: p.name};
+    }
     return _frame(
       key: const ValueKey('sports-live-guide'),
       title: title,
@@ -734,6 +820,11 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
                           playing: channel.id == playing,
                           game: _openKey == _liveKey
                               ? _liveLabels[channel.id]
+                              : null,
+                          source: widget.showConnections
+                              ? ConnectionSourceTag(
+                                  playlistId: channel.playlistId,
+                                  name: names?[channel.playlistId])
                               : null),
                     ),
                   );
@@ -778,9 +869,13 @@ class _Row extends StatelessWidget {
 }
 
 class _ChannelRow extends StatelessWidget {
-  const _ChannelRow({required this.channel, required this.playing, this.game});
+  const _ChannelRow(
+      {required this.channel, required this.playing, this.game, this.source});
   final Channel channel;
   final bool playing;
+
+  /// Multiview: the playlist + connections in use, after the name.
+  final Widget? source;
 
   /// Live now: the game on this channel, shown instead of the programme.
   final String? game;
@@ -832,6 +927,10 @@ class _ChannelRow extends StatelessWidget {
                           fontSize: 14, fontWeight: FontWeight.w700))),
               if (channel.isFavorite)
                 const Icon(Icons.star, size: 14, color: Colors.amber),
+              if (source != null) ...[
+                const SizedBox(width: 6),
+                source!,
+              ],
             ]),
             const SizedBox(height: 2),
             Text(

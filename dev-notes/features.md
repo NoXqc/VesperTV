@@ -565,6 +565,21 @@ description. Also ... show active connections for a server with 5 and if 2 peopl
   playlists shown, then `ConnectionBadge(small: true)`), Android `_ChannelPickerScreen` before the resolution tag and
   computers / iPhone / Apple TV `_ChannelPickerDialog`. `ConnectionCheck.inUse` shares one request per account
   (`_asking`): every row of one account = one player_api call, then the 15 s answer.
+  **2026-12-03 (owner, Apple TV 1144: "I don't see the connection check in multiview"):** those two lists are only
+  Search and add. OK on an empty screen / Change channel / Add screen open the guide-style picker
+  (`SportsModeLivePanel`) on both Multiviews: its channel rows now carry the same tag (`showConnections: true`, Sports
+  Trak's panel has none).
+  Same day (owner: "the same playlist option/jump from the main guide so a user can skip to the next playlist to add a
+  channel there"): with 2+ playlists that picker's groups column has a **Playlists** row under Favourites; OK = "Jump to
+  playlist" (`showRollDownMenu`, groups count + `ConnectionBadge` per playlist in Multiview), the pick puts the cursor on
+  that playlist's first group. Sports Trak's panel gets the jump too, without the badges. No Hide / Show there.
+- **This device's own streams are counted now** (2026-12-03, same test: Blcktv "3/3" red in the Playlists menu after
+  leaving Multiview, only the preview playing): `inUse` = the others' streams from the provider's last answer + this
+  device's streams at the moment (`_counted`, as `_room` already did for `pick`), so a stream this device closed within
+  the 15 s stops counting. On mpv a stopped player kept counting until its dispose (`_streamAccounts`):
+  `forgetDesktopStream` drops it when the full-screen player stops for Multiview, when Multiview's screens stop on Back,
+  and when a stream is refused (DRM / playlist off). Send log per answer: `ConnectionCheck: <playlist> answered N of M
+  in use (this device: K: Blcktv x1)`; a provider still counting closed streams shows there as N > K + the others.
 - 8 strings x 8 languages; remote.html row + guide.json. Tests: connection_check_test (12), connection_badge_test (5).
   Not box-tested.
 ## Search: Row / List per category (2026-12-02, Claude, `claude/search-lists`)

@@ -2081,6 +2081,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     DesktopLiveRecovery.of(_player).stop();
     await _timeshift.disarm('Multiview');
     await _player.stop();
+    // Multiview's screens are this device's streams now, not this player.
+    forgetDesktopStream(_player);
     // Multiview's first screen opens this channel again: on a Tuliprox
     // one-connection account the old stream must be gone first.
     final opened = _tuliproxOpened;
