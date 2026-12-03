@@ -4411,4 +4411,7 @@ const Map<String, String> kUk = {
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
       "Номери, які ваш провайдер або сервер (наприклад, Tuliprox чи Dispatcharr) дає своїм каналам, у телегіді. Наберіть номер цифровими кнопками пульта, щоб перемкнути канал. Список без номерів рахує свої рядки.",
   "No channel {n}": "Немає каналу {n}",
+  // Catch-up group: the day button beside the guide's search button.
+  "Go to a day": "Перейти до дня",
+  "{day}: pick a time": "{day}: виберіть час",
 };

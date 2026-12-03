@@ -4484,4 +4484,7 @@ const Map<String, String> kDe = {
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
       "Die Nummern, die Ihr Anbieter oder Server (etwa Tuliprox oder Dispatcharr) seinen Sendern gibt, im Guide. Geben Sie eine mit den Zifferntasten der Fernbedienung ein, um den Sender zu wechseln. Eine Liste ohne Nummern zählt ihre Zeilen.",
   "No channel {n}": "Kein Sender {n}",
+  // Catch-up group: the day button beside the guide's search button.
+  "Go to a day": "Zu einem Tag springen",
+  "{day}: pick a time": "{day}: Uhrzeit wählen",
 };

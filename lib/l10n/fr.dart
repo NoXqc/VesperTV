@@ -4602,4 +4602,7 @@ const Map<String, String> kFr = {
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
       "Les numéros que votre fournisseur ou serveur (comme Tuliprox ou Dispatcharr) donne à ses chaînes, dans le guide. Tapez-en un avec les touches numériques de la télécommande pour changer de chaîne. Une liste sans numéros compte ses lignes.",
   "No channel {n}": "Aucune chaîne {n}",
+  // Catch-up group: the day button beside the guide's search button.
+  "Go to a day": "Aller à un jour",
+  "{day}: pick a time": "{day} : choisissez une heure",
 };

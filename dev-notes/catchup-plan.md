@@ -487,3 +487,35 @@ new request: ~1.6 s on a panel answering in 1.2-1.5 s. Owner: "Yes fix the catch
   searches TS differently; not measured on a slow panel).
 - test/catchup_skip_test.dart (8): the reported jump, ahead / back limits, unknown, `.ts` new request (16:04 +11.904 s),
   inside = seek, `.m3u8` = seek.
+## Go to a day and time (the Catch-up group's day button, 2026-12-02)
+Owner: "Is it possible to add some way for a user to filter the catch-up group by time/days? Something that is
+user-friendly" -> chose the day + time jump. Before it, the only way back was Left, six hours a window.
+- **Button:** in the Catch-up group (Timeline guide only), the cell above the channel names holds the search button
+  (narrowed to `_rulerHeight + 12`) and `_CatchupDayButton` (= `_TimelineFilterButton` with a calendar icon, the label
+  and a ▾ when it is 120 px wide or more). The label is the day on screen (`_catchupDayLabel`: `_guideAnchor` or now:
+  Today / Yesterday / Tomorrow / "Sun 29", like Sports Trak's day chip). Remote: Up from the first row = search
+  (`onReachedTop`), Right = the day button (`_handleTimelineRight`), Left = search again (`_handleTimelineLeft`), Down
+  = the guide (`focusEntry`), Up with the top pill = the pill. `_TimelineGuide.dayFocusNode` / `dayLabel` /
+  `onPickDay` are null in every other group.
+- **Menus** (`_openCatchupDays`, `showRollDownMenu`): "Go to a day" = Now (Back to live, only while in the past),
+  then today back to the oldest day any of the group's channels reaches into, each with "{n} channels" reaching into
+  it; then "{day}: pick a time" = each hour that has begun, from where the oldest catch-up starts (that start first
+  when it is not on the hour), with a time-of-day icon. It opens on the time on screen when that is the day, else
+  the same hour as now (today: an hour back) (`showRollDownMenu(focusValue:)`, new). Back in the times = the days
+  again; Back in the days = nothing changes.
+- **Jump:** `_goToCatchupTime` sets `_catchupJump` (the time + when it was picked) and calls
+  `_TimelineGuideState.jumpTo` = `onShiftWindow(_anchorFor(time), row 0, cursor time, scrollTop 0)`: the usual remount
+  on a window around that time, the remote on the first row at that time. Log `CatchupDays: go to <time> (N of M
+  channels reach it)`.
+- **Filter:** while `_catchupJump` is set, the guide is anchored and the group is Catch-up,
+  `_filteredLiveChannelsForGuide` keeps `CatchupDays.reaching` (the channels whose catch-up floor, counted like
+  `_catchupFloor` at the moment of the pick, is at or before the picked time). Fixed to the pick, not the window:
+  rows disappearing as Left / Right move the window would move the remote to another channel. Any shift back to the
+  usual window (Back, Now, the Now chip, Right back to now) clears it (`onShiftWindow` with a null anchor).
+- Logic in `services/catchup_days.dart` (`CatchupDays`: floorOf, days, times, suggested, reaching, offsetOf,
+  dayLabel). Shared Dart: Android, iPhone and Apple TV (computers have no Catch-up group yet). The live list view
+  (Guide: Live) has no time axis and no day button.
+- 2 strings x 8 languages ("Go to a day", "{day}: pick a time"); remote.html "Go to a day and time in catch-up" +
+  guide.json. Tests: `test/catchup_days_test.dart` (6), `test/catchup_days_guide_test.dart` (4: no button elsewhere,
+  day + time keeps only the channels reaching it and Back brings them all back, Back in the times = the days, remote
+  Up / Right / Left / OK / Down).

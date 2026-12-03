@@ -160,6 +160,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "157a8deba6042e49",
+    "category": "Live TV",
+    "title": "Go to a day and time in catch-up",
+    "answer": "In the Catch-up group (Timeline guide), the button right of the search button shows the day on screen (\"Today\"). OK on it (or Up from the first row, then →) lists the days your catch-up goes back to, each with how many channels reach it. Pick a day, then a time: the guide goes there and keeps only the channels whose catch-up goes back that far. Back in the time list returns to the days; Now in the day list, or Back in the guide, returns to live and every channel. Android, iPhone and Apple TV (computers have no Catch-up group yet).",
+    "controls": "Catch-up group · the day button above the channels",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "c4521d562ce2fca7",
     "category": "Live TV",
     "title": "Catch-up playlists",

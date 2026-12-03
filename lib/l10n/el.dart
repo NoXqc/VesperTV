@@ -4553,4 +4553,7 @@ const Map<String, String> kEl = {
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
       "Οι αριθμοί που δίνει ο πάροχος ή ο διακομιστής σας (όπως το Tuliprox ή το Dispatcharr) στα κανάλια του, στον οδηγό. Πληκτρολογήστε έναν με τα αριθμητικά πλήκτρα του τηλεχειριστηρίου για να αλλάξετε κανάλι. Μια λίστα χωρίς αριθμούς μετρά τις γραμμές της.",
   "No channel {n}": "Κανένα κανάλι {n}",
+  // Catch-up group: the day button beside the guide's search button.
+  "Go to a day": "Μετάβαση σε ημέρα",
+  "{day}: pick a time": "{day}: επιλέξτε ώρα",
 };

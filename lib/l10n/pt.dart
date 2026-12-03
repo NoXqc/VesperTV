@@ -4591,4 +4591,7 @@ const Map<String, String> kPt = {
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
       "Os números que o teu fornecedor ou servidor (como o Tuliprox ou o Dispatcharr) dá aos seus canais, no guia. Escreve um com as teclas numéricas do comando para mudar de canal. Uma lista sem números conta as suas linhas.",
   "No channel {n}": "Nenhum canal {n}",
+  // Catch-up group: the day button beside the guide's search button.
+  "Go to a day": "Ir para um dia",
+  "{day}: pick a time": "{day}: escolha uma hora",
 };

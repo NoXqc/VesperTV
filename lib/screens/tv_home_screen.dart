@@ -36,6 +36,7 @@ import '../widgets/desktop_video_status.dart';
 import '../services/app_update_service.dart';
 import '../services/desktop_window.dart';
 import '../services/desktop_mini_player.dart';
+import '../services/catchup_days.dart';
 import '../services/catchup_resume.dart';
 import '../widgets/top_notice_overlay.dart';
 import '../services/epg_service.dart';
@@ -2190,6 +2191,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   DateTime? _guideInitialCursor;
   double? _guideInitialScrollTop;
 
+  /// The Catch-up group's day button (beside the guide's search button,
+  /// [_openCatchupDays]): the time picked there and when. While the guide
+  /// looks at the past, the group shows only the channels whose catch-up
+  /// reaches that time; back to now forgets it.
+  ({DateTime at, DateTime now})? _catchupJump;
+  final FocusNode _catchupDayFocusNode = FocusNode(debugLabel: 'catchup-day');
+
   /// The Timeline guide's own filter toggle button
   /// (`_TimelineFilterButton`, rendered above its channel column).
   /// Deliberately a *separate* node from `_timelineFilterFieldFocusNode`
@@ -2635,6 +2643,109 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           duration: const Duration(seconds: 2)));
     }
     _catchupRowFocusNode.requestFocus();
+  }
+
+  /// The day the guide shows, on the Catch-up group's day button.
+  String _catchupDayLabel() {
+    final now = DateTime.now();
+    return CatchupDays.dayLabel(
+        CatchupDays.offsetOf(_guideAnchor ?? now, now), now);
+  }
+
+  /// The Catch-up group's day button (owner, 2026-12-02: "filter the
+  /// catch-up group by time/days ... user friendly"): a day, back as far as
+  /// the group's catch-up goes (each with how many channels reach into it),
+  /// then a time on that day; the guide goes there and shows only the
+  /// channels whose catch-up reaches that time ([_catchupJump]). Back in the
+  /// time menu = the days again; Now = back to live.
+  Future<void> _openCatchupDays() async {
+    final channels = _catchupChannels(context.read<PlaylistManager>());
+    if (channels.isEmpty) return;
+    const backToLive = 1; // the day offsets are 0 and below
+    while (mounted) {
+      final now = DateTime.now();
+      final shown = _guideAnchor;
+      final shownOffset = CatchupDays.offsetOf(shown ?? now, now);
+      final offset = await showRollDownMenu<int>(
+        context,
+        anchor: rollDownAnchorOf(_catchupDayFocusNode.context),
+        centered: false,
+        width: 280,
+        title: tr('Go to a day'),
+        items: [
+          if (shown != null)
+            RollDownMenuItem(
+                value: backToLive,
+                icon: Icons.fast_forward,
+                label: tr('Now'),
+                subtitle: tr('Back to live')),
+          for (final d in CatchupDays.days(channels, now))
+            RollDownMenuItem(
+              value: d.offset,
+              icon: d.offset == 0 ? Icons.today : Icons.event,
+              label: CatchupDays.dayLabel(d.offset, now),
+              subtitle: tr('{n} channels', {'n': d.channels}),
+              selected: d.offset == shownOffset,
+            ),
+        ],
+      );
+      if (!mounted) return;
+      if (offset == null) break;
+      if (offset == backToLive) {
+        _timelineGuideKey.currentState?.backToNow();
+        return;
+      }
+      final times = CatchupDays.times(offset, channels, now);
+      if (times.isEmpty) continue;
+      // The time on screen, when it's on that day: the last one offered
+      // before it.
+      final onScreen = shown != null &&
+              CatchupDays.offsetOf(shown, now) == offset
+          ? times.lastWhere((t) => !t.isAfter(shown), orElse: () => times.first)
+          : null;
+      final at = await showRollDownMenu<DateTime>(
+        context,
+        anchor: rollDownAnchorOf(_catchupDayFocusNode.context),
+        centered: false,
+        width: 240,
+        title: tr(
+            '{day}: pick a time', {'day': CatchupDays.dayLabel(offset, now)}),
+        focusValue: CatchupDays.suggested(times, offset, now, shown),
+        items: [
+          for (final t in times)
+            RollDownMenuItem(
+              value: t,
+              icon: _timeOfDayIcon(t),
+              label: TimeFormat.hm.format(t),
+              selected: t == onScreen,
+            ),
+        ],
+      );
+      if (!mounted) return;
+      if (at == null) continue;
+      _goToCatchupTime(at, channels, now);
+      return;
+    }
+    if (_catchupDayFocusNode.context?.mounted ?? false) {
+      _catchupDayFocusNode.requestFocus();
+    }
+  }
+
+  static IconData _timeOfDayIcon(DateTime t) => switch (t.hour) {
+        >= 5 && < 12 => Icons.wb_twilight,
+        >= 12 && < 18 => Icons.wb_sunny_outlined,
+        >= 18 && < 22 => Icons.nights_stay_outlined,
+        _ => Icons.bedtime_outlined,
+      };
+
+  void _goToCatchupTime(DateTime at, List<Channel> channels, DateTime now) {
+    final guide = _timelineGuideKey.currentState;
+    if (guide == null) return;
+    debugPrint('CatchupDays: go to ${at.toIso8601String()} '
+        '(${CatchupDays.reaching(channels, at, now).length} of '
+        '${channels.length} channels reach it)');
+    setState(() => _catchupJump = (at: at, now: now));
+    guide.jumpTo(at);
   }
 
   bool get _showRecentGroup =>
@@ -3533,6 +3644,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _guideFocus.dispose();
     _guideDetailsGrow.dispose();
     _timelineFilterButtonFocusNode.dispose();
+    _catchupDayFocusNode.dispose();
     _guideHoldFocus.dispose();
     _timelineFilterFieldFocusNode.dispose();
     _timelineFilterController.dispose();
@@ -3761,7 +3873,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// also calls that method) is unaffected. Same case-insensitive
   /// substring match `SearchScreen` uses for its own channel results.
   List<Channel> _filteredLiveChannelsForGuide(PlaylistManager playlist) {
-    final channels = _currentLiveChannels(playlist);
+    var channels = _currentLiveChannels(playlist);
+    final jump = _catchupJump;
+    if (jump != null &&
+        _guideAnchor != null &&
+        _effectiveLiveGroup(playlist) == _catchupGroupSentinel) {
+      channels = CatchupDays.reaching(channels, jump.at, jump.now);
+    }
     final q = _timelineFilterQuery.trim().toLowerCase();
     if (q.isEmpty) return channels;
     return channels.where((c) => c.name.toLowerCase().contains(q)).toList();
@@ -4374,8 +4492,25 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// guide's time window has nothing earlier left fall back
   /// to the usual "press again to leave for the groups" edge behaviour.
   void _handleTimelineLeft() {
+    // The Catch-up group's day button sits right of the search button.
+    if (_catchupDayFocusNode.hasFocus) {
+      _timelineFilterButtonFocusNode.requestFocus();
+      return;
+    }
     final moved = _timelineGuideKey.currentState?.moveHorizontal(-1) ?? false;
     if (!moved) _handleBrowseLeft();
+  }
+
+  /// Timeline guide's Right: the next programme; from the search button,
+  /// the Catch-up group's day button when it shows.
+  void _handleTimelineRight() {
+    if (_catchupDayFocusNode.hasFocus) return;
+    if (_timelineFilterButtonFocusNode.hasFocus &&
+        (_catchupDayFocusNode.context?.mounted ?? false)) {
+      _catchupDayFocusNode.requestFocus();
+      return;
+    }
+    _timelineGuideKey.currentState?.moveHorizontal(1);
   }
 
   void _goFullscreenIfPlaying() {
@@ -5401,9 +5536,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                                   .arrowRight): (_focusDepth ==
                                                       2 &&
                                                   showTimelineGuide)
-                                              ? () => _timelineGuideKey
-                                                  .currentState
-                                                  ?.moveHorizontal(1)
+                                              ? _handleTimelineRight
                                               : _focusDepth == 2
                                                   ? _goFullscreenIfPlaying
                                                   : () =>
@@ -5434,6 +5567,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                                     .arrowDown): () =>
                                                 (_timelineFilterButtonFocusNode
                                                             .hasFocus ||
+                                                        _catchupDayFocusNode
+                                                            .hasFocus ||
                                                         _timelineFilterFieldFocusNode
                                                             .hasFocus ||
                                                         _timelineKeyboardScope
@@ -5448,10 +5583,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                                     LogicalKeyboardKey.arrowUp):
                                                 () {
                                               // Top pill: Up from the guide's
-                                              // search button.
+                                              // search / day button.
                                               if (_topPill &&
-                                                  _timelineFilterButtonFocusNode
-                                                      .hasFocus) {
+                                                  (_timelineFilterButtonFocusNode
+                                                          .hasFocus ||
+                                                      _catchupDayFocusNode
+                                                          .hasFocus)) {
                                                 _focusPill();
                                                 return;
                                               }
@@ -7625,6 +7762,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       final threeRowFullVideo = _fullVideo &&
           !(prefs.guideExpanded && !_timelineFilterActive) &&
           !(_timelineFilterActive && prefs.isTelevision);
+      final inCatchup = _effectiveLiveGroup(playlist) == _catchupGroupSentinel;
       final guide = Focus(
         focusNode: _guideHoldFocus,
         child: _TimelineGuide(
@@ -7642,6 +7780,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           // window; the D-pad cursor carries over.
           onShiftWindow: (anchor, row, cursor, {scrollTop}) {
             setState(() {
+              // Back to now: the Catch-up group shows all its channels again.
+              if (anchor == null) _catchupJump = null;
               _guideAnchor = anchor;
               _guideInitialRow = row;
               _guideInitialCursor = cursor;
@@ -7692,6 +7832,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           translucent: _fullVideo,
           filterFocusNode: _timelineFilterButtonFocusNode,
           onFilterToggle: _openTimelineFilter,
+          // The Catch-up group: a day button beside the search button.
+          dayFocusNode: inCatchup ? _catchupDayFocusNode : null,
+          dayLabel: inCatchup ? _catchupDayLabel() : null,
+          onPickDay: inCatchup ? _openCatchupDays : null,
           // While filtering, focus belongs to whichever input is actually
           // showing (the virtual keyboard's first key on TV, the TextField
           // elsewhere); otherwise to the button. Only the button is actually
@@ -11269,6 +11413,9 @@ class _TimelineGuide extends StatefulWidget {
       this.playlistTags = true,
       required this.filterFocusNode,
       required this.onFilterToggle,
+      this.dayFocusNode,
+      this.dayLabel,
+      this.onPickDay,
       this.onReachedTop,
       this.onWindowStale,
       this.anchor,
@@ -11355,6 +11502,13 @@ class _TimelineGuide extends StatefulWidget {
   /// Select on the filter button — see
   /// `_TvHomeScreenState._openTimelineFilter`.
   final VoidCallback onFilterToggle;
+
+  /// The Catch-up group's day button, right of the search button (null
+  /// elsewhere): [dayLabel] = the day on screen, OK = [onPickDay]
+  /// (`_TvHomeScreenState._openCatchupDays`).
+  final FocusNode? dayFocusNode;
+  final String? dayLabel;
+  final VoidCallback? onPickDay;
 
   /// Up pressed while already at the top row ([_TimelineGuideState
   /// .moveVertical]'s `targetRow < 0` case) — hands focus to whichever of
@@ -11739,6 +11893,16 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
       return true;
     }
     return false;
+  }
+
+  /// The Catch-up group's day button: the window that shows [time], the
+  /// remote on the first row at [time] (the rows may have changed).
+  bool jumpTo(DateTime time) {
+    final shift = widget.onShiftWindow;
+    if (shift == null) return false;
+    widget.holdFocus?.requestFocus();
+    shift(_anchorFor(time), 0, time, scrollTop: 0);
+    return true;
   }
 
   /// Back in the guide: back to now when it looks at another time. True
@@ -12703,10 +12867,31 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
           height: _rulerHeight,
           child: Row(
             children: [
-              _TimelineFilterButton(
-                focusNode: widget.filterFocusNode,
-                onPressed: widget.onFilterToggle,
-              ),
+              if (widget.onPickDay case final onPickDay?)
+                SizedBox(
+                  width: _channelColumnWidth,
+                  child: Row(
+                    children: [
+                      _TimelineFilterButton(
+                        focusNode: widget.filterFocusNode,
+                        onPressed: widget.onFilterToggle,
+                        width: _rulerHeight + 12,
+                      ),
+                      Expanded(
+                        child: _CatchupDayButton(
+                          focusNode: widget.dayFocusNode!,
+                          label: widget.dayLabel ?? '',
+                          onPressed: onPickDay,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                _TimelineFilterButton(
+                  focusNode: widget.filterFocusNode,
+                  onPressed: widget.onFilterToggle,
+                ),
               VerticalDivider(width: 1, color: _columnLineColor),
               Expanded(
                 child: Stack(
@@ -13006,10 +13191,22 @@ class _TimeRuler extends StatelessWidget {
 /// with the filter text field rather than owned here).
 class _TimelineFilterButton extends StatefulWidget {
   const _TimelineFilterButton(
-      {required this.focusNode, required this.onPressed});
+      {required this.focusNode,
+      required this.onPressed,
+      this.width,
+      this.icon = Icons.search,
+      this.label,
+      this.semanticLabel});
 
   final FocusNode focusNode;
   final VoidCallback onPressed;
+
+  /// Null = the whole channel column. The Catch-up group's day button
+  /// ([_CatchupDayButton]) is this button with [icon], [label] and a ▾.
+  final double? width;
+  final IconData icon;
+  final String? label;
+  final String? semanticLabel;
 
   @override
   State<_TimelineFilterButton> createState() => _TimelineFilterButtonState();
@@ -13026,8 +13223,10 @@ class _TimelineFilterButtonState extends State<_TimelineFilterButton> {
     // `_SelectableRow`'s doc comment for the full story. This button was
     // the one spot the original fix never reached, confirmed directly on
     // real hardware.
+    final iconColor = _focused ? scheme.tertiary : Colors.white70;
+    final label = widget.label;
     return SizedBox(
-      width: _TimelineGuideState._channelColumnWidth,
+      width: widget.width ?? _TimelineGuideState._channelColumnWidth,
       height: _TimelineGuideState._rulerHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -13052,7 +13251,7 @@ class _TimelineFilterButtonState extends State<_TimelineFilterButton> {
             // Icon only: TalkBack needs the name.
             child: Semantics(
               button: true,
-              label: tr('Search channels'),
+              label: widget.semanticLabel ?? tr('Search channels'),
               child: InkWell(
                 // requestFocus() explicitly, not left to InkWell's own tap
                 // handling — confirmed elsewhere in this file
@@ -13095,9 +13294,34 @@ class _TimelineFilterButtonState extends State<_TimelineFilterButton> {
                   // (`scheme.primary`) — see `buildPaletteColorScheme`'s
                   // own doc comment for why (Habs: white contour, blue
                   // icons).
-                  child: Icon(Icons.search,
-                      size: 16,
-                      color: _focused ? scheme.tertiary : Colors.white70),
+                  child: label == null
+                      ? Icon(widget.icon, size: 16, color: iconColor)
+                      // A phone's narrow column: the day keeps the room.
+                      : LayoutBuilder(
+                          builder: (context, c) => Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Row(
+                              children: [
+                                Icon(widget.icon, size: 16, color: iconColor),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: _focused
+                                              ? Colors.white
+                                              : Colors.white70)),
+                                ),
+                                if (c.maxWidth >= 120)
+                                  Icon(Icons.arrow_drop_down,
+                                      size: 18, color: iconColor),
+                              ],
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -13106,6 +13330,28 @@ class _TimelineFilterButtonState extends State<_TimelineFilterButton> {
       ),
     );
   }
+}
+
+/// The Catch-up group's day button, right of the guide's search button (owner
+/// 2026-12-02: "filter the catch-up group by time/days"): the day on screen
+/// and a ▾; OK opens the day menu (`_TvHomeScreenState._openCatchupDays`).
+class _CatchupDayButton extends StatelessWidget {
+  const _CatchupDayButton(
+      {required this.focusNode, required this.label, required this.onPressed});
+
+  final FocusNode focusNode;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => _TimelineFilterButton(
+        focusNode: focusNode,
+        onPressed: onPressed,
+        width: double.infinity,
+        icon: Icons.calendar_month,
+        label: label,
+        semanticLabel: tr('Go to a day'),
+      );
 }
 
 /// A D-pad-navigable on-screen keyboard for the Timeline guide's channel
