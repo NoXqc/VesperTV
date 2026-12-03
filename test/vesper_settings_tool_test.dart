@@ -16,6 +16,7 @@ import 'package:nox_iptv/models/xtream_series.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_playback_preferences.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/device_memory_service.dart';
 import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
@@ -383,5 +384,23 @@ void main() {
     await box.call('settings',
         {'action': 'set', 'key': 'column_lines', 'value': 'default'});
     expect(prefs.columnLines, '');
+  });
+
+  // Owner, 2026-12-03: phones only (FrostedTabBar.device).
+  test('frosted_tab_bar: off by default, a phone only', () async {
+    final list = await box.call('settings', {'action': 'list'});
+    expect(setting(list, 'frosted_tab_bar')['value'], false);
+    final r = await box.call(
+        'settings', {'action': 'set', 'key': 'frosted_tab_bar', 'value': 'on'});
+    expect(r['error'], isNull, reason: '$r');
+    expect(prefs.frostedTabBar, isTrue);
+    DeviceTypeService.television = true;
+    addTearDown(() => DeviceTypeService.television = false);
+    final tv = await box.call('settings', {'action': 'list'});
+    expect(
+        (tv['settings'] as List)
+            .cast<Map<String, Object?>>()
+            .where((s) => s['key'] == 'frosted_tab_bar'),
+        isEmpty);
   });
 }

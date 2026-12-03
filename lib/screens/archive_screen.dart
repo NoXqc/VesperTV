@@ -1295,6 +1295,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final service = context.watch<ArchiveService>();
     // The What's New slideshow switch: the page follows it at once.
     context.select<AppPreferences?, bool>((p) => p?.hubWhatsNew ?? true);
+    // Frosted tab bar (phones): the rows run on under the see-through pill.
+    final frostedOn =
+        context.select<AppPreferences?, bool>((p) => FrostedTabBar.on(p));
+    final frostedPill = _phoneLayout && frostedOn;
     final rows = _rowsOf(service);
     final keptRow = rows.indexWhere((row) => row.key == _focusedRowKey);
     if (keptRow >= 0 && _contentScope.hasFocus) _focusedRow = keptRow;
@@ -1374,15 +1378,22 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                 ),
               ),
               SafeArea(
+                // Frosted tab bar: the rows reach the screen's bottom edge
+                // behind the pill; the pill keeps its own safe area.
+                bottom: !frostedPill,
                 child: narrow
                     ? Column(
                         children: _phoneLayout
                             ? [
                                 _buildPhoneTop(service),
                                 Expanded(
-                                    child:
-                                        _buildContent(service, rows, scheme)),
-                                _buildPhonePill(service, rows),
+                                  child: PhonePillLayout(
+                                    frosted: frostedPill,
+                                    pill: _buildPhonePill(service, rows,
+                                        frosted: frostedPill),
+                                    body: _buildContent(service, rows, scheme),
+                                  ),
+                                ),
                               ]
                             : [
                                 _buildTopBar(service),
@@ -1714,9 +1725,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// Sort = the old Menu (genres, Newest, row jumps, Watch list,
   /// Customize). Discover = More catalogs (an add-on's catalogs kept off
   /// the home rows), only when there are some for this type.
-  Widget _buildPhonePill(ArchiveService service, List<ArchiveRow> rows) =>
+  Widget _buildPhonePill(ArchiveService service, List<ArchiveRow> rows,
+          {bool frosted = false}) =>
       PhonePillBar(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+        frosted: frosted,
         items: [
           PhonePillItem(
               icon: Icons.movie,
@@ -2375,7 +2388,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                 final lead = phone && _phoneSpotlightOn(service) ? 1 : 0;
                 return ListView.builder(
                   controller: _scroll,
-                  padding: const EdgeInsets.only(bottom: 40),
+                  // + a frosted tab bar's height (phones): the last row
+                  // scrolls up above the pill.
+                  padding:
+                      EdgeInsets.only(bottom: 40 + PhonePillInset.of(context)),
                   itemExtentBuilder: (i, _) => i < lead
                       ? _phoneSpotExtent
                       : (i - lead < rows.length

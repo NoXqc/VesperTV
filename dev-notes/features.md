@@ -758,3 +758,35 @@ it's updating.
   Trak's "No program data".
 - 4 strings x 8 languages; remote.html "How often the guide updates" + guide.json. Tests: epg_hourly_update_test (9),
   guide_updating_cue_test (3), no_guide_data_text_test (3), content_updates_test (+1).
+
+## Frosted tab bar (2026-12-03, Claude, `claude/phone-frosted-pill`)
+Owner (a screenshot of a music app on an iPhone, its bottom tab bar and mini player pill frosted but see-through): "I
+like how this app's home bar is frosted but see through. I think we should add something like that to both our phone
+platforms as an option in appearance." Settings > Appearance > Look > **Frosted tab bar** (`AppPreferences.frostedTabBar`,
+per viewer `vesper_frosted_tab_bar`, off; AI settings key `frosted_tab_bar`, `phoneOnly`).
+- **Phones only:** `FrostedTabBar.device` (widgets/phone_pill_bar.dart) = not `isTelevision`, not `isDesktopTarget`, not
+  `isAppleTv` (Android phone, iPhone); the Settings row also needs `shortestSide < 600` (a tablet's layout has no pill).
+  `FrostedTabBar.on(prefs)` gates the look at run time too (a synced value does nothing on a TV / computer).
+- **Which pills:** the TV home's portrait-phone tab bar (`_buildPhoneTabBar`, `_frostedPill = _compact && on`) and the
+  Media Hub's phone pill (`_buildPhonePill`, `_phoneLayout && on`). Not the player's pill (`PlayerPill`): it always sits
+  over full-screen video (Android's platform view / native surface, which a Flutter blur can't see; mpv's texture on
+  iPhone, where the blur would run again on every video frame for the whole film), and its bar hides anyway. Not the
+  "Hold > to resume" chip (a solid chip, not a pill). No mini player sits above the phone tab bar (Home mini player is
+  off on phones).
+- **The glass:** `PhonePillShell(frosted: true)`: `RepaintBoundary` > `ClipRRect` (radius 34) > `BackdropFilter`
+  (`ImageFilter.blur` sigma 24, `enabled: GlassBlur.backdrop`) > dark tint 45 % -> 60 % (`0x732B3039` -> `0x990D0F13`) +
+  the sheen + a thin light rim all round (`_GlassRimPainter(frosted:)`), no drop shadow. Nothing animates; off = the old
+  shell exactly.
+- **The page runs under it:** `PhonePillLayout` (a `CustomMultiChildLayout`) lays the pill out first, then the page:
+  off = the page above the pill (the old Column), on = the whole height with `_UnderPillConstraints` carrying the pill's
+  height to a `LayoutBuilder` that sets the page's MediaQuery bottom padding to it (Scaffold `extendBody`'s way, same
+  frame) and `PhonePillInset`. Same widgets both ways: switching never remounts the page (scroll places kept). Lists with
+  no padding pick the MediaQuery up (groups, live list, Movies / TV Shows rows); lists with their own add
+  `PhonePillInset.of` (Home's page scroll and Media Hub's rows: 40 + inset; the Timeline guide: a trailing
+  `SliverToBoxAdapter` in both the labels' and the grid's lists + the grid's height). `_uiText` re-provides the
+  screen's own MediaQuery (State context), so it puts the inset back. The TV home's SafeArea turns `bottom` off and its
+  16 px bottom minimum moves to the pill (`PhonePillBar.bottomMinimum`, `_safeMinimum`); the Media Hub's SafeArea too
+  (the pill's own SafeArea keeps the home indicator): the pill doesn't move when it's switched.
+- 2 strings x 8 languages; remote.html "See-through tab bar on a phone" + guide.json. Tests:
+  test/phone_frosted_tab_bar_test.dart (13: the row on phones only + off, the layout, Media Hub, TV home, Home),
+  vesper_settings_tool_test (+1). Not run on a phone: blur cost and look on a real Android phone / iPhone unchecked.

@@ -4465,6 +4465,10 @@ const Map<String, String> kUk = {
   "No other app can play this. Playing in VesperTV.":
       "Жоден інший застосунок не може це відтворити. Відтворення у VesperTV.",
   "Play with": "Відтворити за допомогою",
+  // Settings > Appearance > Look > Frosted tab bar (phones, 2026-12-03).
+  "Frosted tab bar": "Матова панель вкладок",
+  "The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.":
+      "Панелі вкладок унизу екрана (головні вкладки, Media Hub) стають прозорим матовим склом: сторінка прокручується під ними, розмита. Лише для цього профілю.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

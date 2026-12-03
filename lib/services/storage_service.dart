@@ -1582,6 +1582,12 @@ class StorageService {
   Future<void> setColumnLines(String value) =>
       _prefs.setString(_vk(AppConstants.keyColumnLines), value);
 
+  /// See [AppConstants.keyFrostedTabBar]; off unless set.
+  bool getFrostedTabBar() =>
+      _prefs.getBool(_vk(AppConstants.keyFrostedTabBar)) ?? false;
+  Future<void> setFrostedTabBar(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyFrostedTabBar), value);
+
   /// Media Hub rows hidden with their eye (row keys), per viewer.
   Set<String> getHubHiddenRows() =>
       (_prefs.getStringList(_vk(AppConstants.keyHubHiddenRows)) ?? const [])
