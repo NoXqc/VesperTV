@@ -26,3 +26,5 @@ plugins {
 include(":app")
 // "VesperTV remote buttons" add-on (android/remotebuttons/build.gradle.kts).
 include(":remotebuttons")
+// "VesperTV Sports helper" add-on (android/sportshelper/build.gradle.kts).
+include(":sportshelper")

@@ -1656,6 +1656,24 @@ const Map<String, String> kFr = {
       "Données sportives d'ESPN et de TheSportsDB, repères pour passer l'intro d'IntroDB. VesperTV n'est ni affilié à ces services ni aux ligues ou équipes affichées, ni approuvé par eux.",
   'The scores provider asked us to slow down. Scores will be back in a few minutes.':
       "Le fournisseur des scores nous a demandé de ralentir. Les scores reviendront dans quelques minutes.",
+  'ESPN refused this connection. VPNs are often blocked: try another VPN server or turn the VPN off.':
+      "ESPN a refusé cette connexion. Les VPN sont souvent bloqués : essayez un autre serveur VPN ou désactivez le VPN.",
+  "ESPN refused the Sports helper too: in your VPN app, leave VesperTV Sports helper out of the VPN (split tunneling).":
+      "ESPN a aussi refusé l'assistant Sports : dans votre application VPN, excluez VesperTV Sports helper du VPN (tunnel fractionné).",
+  "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the Sports helper (Settings > Sports Trak) and leave it out of the VPN.":
+      "ESPN a refusé cette connexion. Les VPN sont souvent bloqués : essayez un autre serveur VPN, désactivez le VPN, ou ajoutez l'assistant Sports (Paramètres > Sports Trak) et excluez-le du VPN.",
+  "Scores with a VPN":
+      "Scores avec un VPN",
+  "Sports helper installed":
+      "Assistant Sports installé",
+  "Add the Sports helper":
+      "Ajouter l'assistant Sports",
+  "ESPN, where Sports Trak gets its scores, refuses most VPN servers. The free Sports helper is a small separate app: leave it out of your VPN (split tunneling) and Sports Trak's score requests skip the VPN, while VesperTV and your channels stay in it. It only fetches scores, only for VesperTV.":
+      "ESPN, d'où Sports Trak tire ses scores, refuse la plupart des serveurs VPN. L'assistant Sports gratuit est une petite application à part : excluez-la de votre VPN (tunnel fractionné) et les demandes de scores de Sports Trak contournent le VPN, tandis que VesperTV et vos chaînes y restent. Il ne récupère que des scores, uniquement pour VesperTV.",
+  "Leave it out of your VPN":
+      "Excluez-le de votre VPN",
+  "The Sports helper is installed. In your VPN app, leave VesperTV Sports helper out of the VPN (split tunneling).":
+      "L'assistant Sports est installé. Dans votre application VPN, excluez VesperTV Sports helper du VPN (tunnel fractionné).",
   'Trakt & Simkl': 'Trakt et Simkl',
   'Track what you watch, lists in the Media Hub':
       'Suivi de ce que vous regardez, listes dans le Media Hub',

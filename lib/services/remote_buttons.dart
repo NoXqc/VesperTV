@@ -658,20 +658,22 @@ class RemoteKeys {
   /// Updates does with VesperTV itself (Settings > Remote buttons, and Open by
   /// itself, which needs version 2). [AddonInstall.needsPermission]: Android
   /// must allow VesperTV to install apps first (this opens that page).
-  static Future<AddonInstall> installAddon() async {
+  static Future<AddonInstall> installAddon() => installAddonFrom(addonUrl);
+
+  /// Downloads an add-on APK from [url] and hands it to Android's installer
+  /// (also the Sports helper's, `SportsHelper.install`).
+  static Future<AddonInstall> installAddonFrom(String url) async {
     final updates = AppUpdateService();
     if (!await updates.canRequestInstalls()) {
       await updates.requestInstallPermission();
       return AddonInstall.needsPermission;
     }
     try {
-      final head = await http
-          .head(Uri.parse(addonUrl))
-          .timeout(const Duration(seconds: 15));
+      final head =
+          await http.head(Uri.parse(url)).timeout(const Duration(seconds: 15));
       final size = int.tryParse(head.headers['content-length'] ?? '') ?? 0;
       if (head.statusCode != 200 || size <= 0) return AddonInstall.failed;
-      final file =
-          await updates.downloadUpdate(addonUrl, expectedSizeBytes: size);
+      final file = await updates.downloadUpdate(url, expectedSizeBytes: size);
       await updates.installApk(file.path);
       return AddonInstall.started;
     } catch (_) {

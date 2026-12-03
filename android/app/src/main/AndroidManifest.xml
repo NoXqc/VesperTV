@@ -39,6 +39,12 @@
         android:name="com.nox.nox_iptv.permission.REMOTE_KEYS"
         android:protectionLevel="signature"/>
     <uses-permission android:name="com.nox.nox_iptv.permission.REMOTE_KEYS"/>
+    <!-- The "VesperTV Sports helper" add-on's FetchProvider (SportsHelperLink.kt); declared here too
+         so the order the two apps are installed in doesn't matter. -->
+    <permission
+        android:name="com.nox.nox_iptv.permission.SPORTS_FETCH"
+        android:protectionLevel="signature"/>
+    <uses-permission android:name="com.nox.nox_iptv.permission.SPORTS_FETCH"/>
     <!-- Not TV-only: phones/tablets can still install and run this fine. -->
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
@@ -201,6 +207,8 @@
     <queries>
         <!-- The remote buttons add-on (RemoteKeysLink.kt). -->
         <package android:name="com.nox.nox_iptv.remotebuttons"/>
+        <!-- The Sports helper add-on (SportsHelperLink.kt). -->
+        <package android:name="com.nox.nox_iptv.sportshelper"/>
         <!-- Android TV's TvProvider (LauncherChannels.kt). -->
         <provider android:authorities="android.media.tv" />
         <intent>

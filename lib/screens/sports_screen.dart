@@ -422,6 +422,9 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     if (_desktopSports) {
       DesktopMiniPlayer.instance.channel.addListener(_onMiniPlayerChanged);
     }
+    // After ESPN refused this connection (a VPN), opening Sports Trak tries
+    // once more: the viewer may have turned the VPN off since.
+    _service.retryIfRefused();
     _storage = context.read<StorageService>();
     _matcher = SportsChannelMatcher.shared(context.read<EpgService>());
     _picks = SportsChannelPicks.load(_storage);
