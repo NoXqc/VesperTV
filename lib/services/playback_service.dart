@@ -867,11 +867,15 @@ class PlaybackService extends ChangeNotifier {
       if (controller != newController) return;
       if (session != null) {
         await CatchupSession.markFinite(newController);
+        if (controller != newController) return;
+        // Watched before the start seek: a `.ts` request can wait a few
+        // seconds for its start point to download ([_seekToCatchupStart]),
+        // and an error meanwhile must still reach the catch-up retry.
+        _watchCatchupEnd(newController, session);
         if (session.startOffset > Duration.zero) {
-          await newController.seekTo(session.startOffset);
+          await _seekToCatchupStart(newController, session);
         }
         if (controller != newController) return;
-        _watchCatchupEnd(newController, session);
       }
       await newController.play();
       unawaited(AudioTrackPreferences.apply(_storage, channel, newController,
@@ -1131,6 +1135,64 @@ class PlaybackService extends ChangeNotifier {
         '(${((ahead ?? 0) / 1000).toStringAsFixed(1)} s ahead): a new request '
         'from ${at.toUtc().toIso8601String()}');
     await playCatchup(s.live, at, toProgrammeEnd: s.until != null);
+  }
+
+  /// How long a new `.ts` catch-up request waits at most for its start point
+  /// to download ([_seekToCatchupStart]); it gives up sooner when the
+  /// download stops growing for [_catchupStartStall].
+  static const _catchupStartWait = Duration(seconds: 15);
+  static const _catchupStartStall = Duration(seconds: 2);
+  static const _catchupStartPoll = Duration(milliseconds: 200);
+
+  /// Takes a new catch-up request [c] to [s]'s start point (the request
+  /// starts on the whole minute before it). A `.ts` request first waits,
+  /// paused on its first picture, until the player has downloaded that far,
+  /// then seeks in memory: seeking at once made media3 search the long file
+  /// one request at a time (TsBinarySearchSeeker), 17-26 s of still picture
+  /// for a 5-52 s offset on a panel answering in 1.2 s, where the download
+  /// itself brings ~15 s of video a second (GitHub #31, LOG-QXWZUW, Shield).
+  /// Not known, stalled or too slow = seeks as before. HLS seeks at once
+  /// (one segment at that time).
+  Future<void> _seekToCatchupStart(
+      VideoPlayerHdrController c, CatchupSession s) async {
+    final target = s.startOffset;
+    if (!_catchupIsHls(s)) {
+      final watch = Stopwatch()..start();
+      var waited = Duration.zero;
+      var still = Duration.zero;
+      int? last;
+      while (true) {
+        final ahead = ((await statsOf(c))?['bufferedMs'] as num?)?.toInt();
+        if (controller != c || catchup != s) return;
+        // An error is the end watcher's ([_watchCatchupEnd]): it asks again.
+        if (c.value.hasError) return;
+        final position = c.value.position;
+        if (CatchupFormat.seekInMemory(position, target, ahead)) {
+          if (waited > Duration.zero) {
+            debugPrint('Catchup: start point +${target.inSeconds}s downloaded '
+                'after ${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)}'
+                ' s, seeking in memory');
+          }
+          break;
+        }
+        final got = ahead ?? 0;
+        still = last != null && got <= last
+            ? still + _catchupStartPoll
+            : Duration.zero;
+        last = got;
+        if (waited >= _catchupStartWait || still >= _catchupStartStall) {
+          debugPrint('Catchup: start point +${target.inSeconds}s not '
+              'downloaded after '
+              '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s '
+              '(${(got / 1000).toStringAsFixed(1)} s ahead), seeking in the '
+              'file');
+          break;
+        }
+        await Future<void>.delayed(_catchupStartPoll);
+        waited += _catchupStartPoll;
+      }
+    }
+    await c.seekTo(target);
   }
 
   /// An HLS catch-up seeks by asking for the one segment at that time.
