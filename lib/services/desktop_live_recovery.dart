@@ -9,6 +9,7 @@ import 'package:media_kit/media_kit.dart';
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/playlist_profile.dart';
+import 'aether/player_engine.dart' show isAetherPlayer;
 import 'channel_copy_fallback.dart';
 import 'desktop_audio.dart';
 import 'desktop_stream_setup.dart';
@@ -387,6 +388,9 @@ class DesktopLiveRecovery {
   MpvFreezeTarget? _freezeTarget() {
     final channel = _channel;
     if (channel == null || _recovering) return null;
+    // AetherEngine rebuilds a picture that stops by itself
+    // (nativeVideoFrameRecovery); mpv's properties aren't there to read.
+    if (isAetherPlayer(player)) return null;
     final life = SchedulerBinding.instance.lifecycleState;
     if (life == AppLifecycleState.hidden || life == AppLifecycleState.paused) {
       return null;

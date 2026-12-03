@@ -1000,6 +1000,12 @@ class StorageService {
   /// with the Apple TV's own Match Frame Rate on, every movie closed the app
   /// (GitHub #20; off = they play), cause not found yet: off until a test box
   /// shows the switch works (dev-notes/apple-tv.md, "Match frame rate").
+  /// Settings > Playback > Video player (Apple, 18+): `auto` by default.
+  String getPlayerEngine() =>
+      _prefs.getString(AppConstants.keyPlayerEngine) ?? 'auto';
+  Future<void> setPlayerEngine(String value) =>
+      _prefs.setString(AppConstants.keyPlayerEngine, value);
+
   bool getMatchFrameRate() =>
       _prefs.getBool(AppConstants.keyMatchFrameRate) ?? false;
   Future<void> setMatchFrameRate(bool value) =>
@@ -2431,6 +2437,8 @@ class StorageService {
     AppConstants.keyAppleTvRender1080,
     // External player: which player apps a device has is its own.
     AppConstants.keyExternalPlayer,
+    // Which engines this device has (iOS / tvOS 18+ only).
+    AppConstants.keyPlayerEngine,
   ];
 
   static bool _transferable(String key) =>

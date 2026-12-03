@@ -71,6 +71,27 @@ void main() {
       expect(RadioDetect.mpvAudioOnly(' ', '0'), isFalse);
     });
 
+    test('AetherEngine: no picture, no video codec and a sound track = radio',
+        () {
+      bool radio(
+              {bool first = false,
+              String? codec,
+              int? height,
+              int audio = 1}) =>
+          RadioDetect.aetherAudioOnly(
+              firstFrame: first,
+              videoCodec: codec,
+              videoHeight: height,
+              audioTracks: audio);
+      expect(radio(), isTrue);
+      expect(radio(codec: ''), isTrue);
+      // A 4K channel slow to show its first picture already has its codec.
+      expect(radio(codec: 'hevc'), isFalse);
+      expect(radio(height: 2160), isFalse);
+      expect(radio(first: true), isFalse);
+      expect(radio(audio: 0), isFalse); // nothing read yet
+    });
+
     test('RadioWatch: three readings in a row turn it on, a picture off', () {
       final w = RadioWatch();
       expect(w.add(true), isFalse);
@@ -138,7 +159,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('Android layer: shows after 3 audio-only seconds, hides on a '
+  testWidgets(
+      'Android layer: shows after 3 audio-only seconds, hides on a '
       'picture', (tester) async {
     var stats = <Object?, Object?>{..._audioOnly};
     final controller = _Playing();

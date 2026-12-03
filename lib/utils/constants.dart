@@ -192,6 +192,11 @@ class AppConstants {
   /// drawn at 1080p (`AppleTvRenderSize`).
   static const String keyAppleTvRender1080 = 'vesper_atv_render_1080';
 
+  /// Device-only (a backup keeps it): Settings > Playback > Video player on
+  /// iPhone / iPad / Apple TV 18+: `auto` (AetherEngine, mpv when a stream
+  /// won't open there), `aether` or `mpv` ([PlayerEngineChoice]).
+  static const String keyPlayerEngine = 'vesper_player_engine';
+
   /// Seconds one tap of the skip buttons / the remote's Rewind and
   /// Fast-forward jumps (5, 10, 15, 30 or 60; 10 by default).
   static const String keySkipSeconds = 'vesper_skip_seconds';

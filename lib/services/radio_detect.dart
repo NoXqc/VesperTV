@@ -15,8 +15,8 @@ class RadioDetect {
   /// stream has no video track; a video format without a size still counts
   /// as a picture).
   static bool androidAudioOnly(Map<Object?, Object?> stats) {
-    final video = stats['mime'] != null ||
-        ((stats['height'] as num?)?.toInt() ?? 0) > 0;
+    final video =
+        stats['mime'] != null || ((stats['height'] as num?)?.toInt() ?? 0) > 0;
     final audio = stats['audioMime'] != null ||
         ((stats['audioChannels'] as num?)?.toInt() ?? 0) > 0;
     return !video && audio;
@@ -28,6 +28,19 @@ class RadioDetect {
   static bool mpvAudioOnly(String videoTrackId, String audioChannels) =>
       videoTrackId.trim().isEmpty &&
       (int.tryParse(audioChannels.trim()) ?? 0) > 0;
+
+  /// AetherEngine (iOS / tvOS 18+): no picture yet, no video codec or size
+  /// in the engine's video facts (sent once a second: a 4K channel slow to
+  /// show its first picture already has its codec), and an audio track.
+  static bool aetherAudioOnly(
+          {required bool firstFrame,
+          required String? videoCodec,
+          required int? videoHeight,
+          required int audioTracks}) =>
+      !firstFrame &&
+      (videoCodec == null || videoCodec.trim().isEmpty) &&
+      (videoHeight ?? 0) <= 0 &&
+      audioTracks > 0;
 }
 
 /// Readings once a second into a steady answer: [needed] audio-only readings

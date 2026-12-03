@@ -42,12 +42,16 @@ import '../widgets/player_clock_pill.dart';
 import '../widgets/player_side_panel.dart';
 import '../widgets/desktop_audio_button.dart';
 import '../services/desktop_catchup.dart';
+import '../services/aether/aether_player.dart';
+import '../services/aether/player_engine.dart';
 import '../services/desktop_timeshift.dart';
 import '../services/live_timeshift.dart';
 import '../widgets/desktop_live_timeline.dart';
 import '../utils/time_format.dart';
 import '../utils/data_overlay_options.dart';
 import '../widgets/desktop_data_pool_card.dart';
+import '../widgets/aether_video.dart';
+import '../widgets/radio_screen.dart' show DesktopRadioLayer;
 import '../widgets/desktop_quality_badges.dart';
 import '../widgets/desktop_subtitles.dart';
 import '../services/desktop_audio.dart';
@@ -211,8 +215,14 @@ class _DesktopLiveHistory {
 
 class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     implements ChannelNumberTarget {
-  late final Player _player;
-  late final VideoController _videoController;
+  // Not final: a stream AetherEngine can't open goes to a new mpv player
+  // ([_useMpv]).
+  late Player _player;
+  late VideoController _videoController;
+
+  /// AetherEngine's failures for the Automatic engine's switch to mpv.
+  StreamSubscription<AetherFailure>? _aetherFailures;
+  bool _switchingEngine = false;
   late Channel _currentChannel;
   bool _controlsVisible = true;
 
@@ -1036,7 +1046,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         if (widget.channel.isLive) _tuliproxOpened = widget.channel;
       }
     } else {
-      _player = newDesktopPlayer(bigCache: true);
+      // iPhone / iPad / Apple TV on 18+: AetherEngine when the viewer's
+      // Settings > Playback > Video player allows it (PlayerEngine).
+      _player = newDesktopPlayer(bigCache: true, aetherFor: _currentChannel);
       // Best-effort mpv/ffmpeg-level reconnect tuning for a live,
       // non-seekable TS stream — reconnect_streamed=1 is necessary for
       // mpv to even attempt recovering a genuinely dropped/reset read
@@ -1105,23 +1117,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
     _progressTimer =
         Timer.periodic(const Duration(seconds: 5), (_) => _saveProgress());
-    _heightSubscription = _player.stream.height.listen((height) {
-      // A picture: whatever failed before it is over.
-      if (height != null && _tvError != null && mounted) {
-        setState(() => _tvError = null);
-      }
-      if (!_isLive || height == null) return;
-      Real4kChannels.record(
-          _currentChannel.id, _player.state.width ?? 0, height);
-    });
-    // Live: DesktopLiveRecovery (waits, retries, copies). A movie or
-    // episode that ends early was a cut stream: continue at the position.
-    _completedSubscription = _player.stream.completed.listen((completed) {
-      // mpv is stopped on purpose while Apple's player has the stream.
-      if (completed && mounted && !_isLive && !_inPip) _resumeAfterCut();
-    });
-    _errorSubscription = _player.stream.error.listen(_onPlayerError);
-    _upNextSubscription = _player.stream.position.listen(_checkUpNext);
+    _listenToPlayer();
     if (_touch) {
       IosPip.onStopped = _onPipStopped;
       // Full screen: no status bar. A phone turns sideways, also with its
@@ -1139,6 +1135,94 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       });
       _armTouchHide();
     }
+  }
+
+  /// The player's streams this screen follows (again after [_useMpv]).
+  void _listenToPlayer() {
+    _heightSubscription = _player.stream.height.listen((height) {
+      // A picture: whatever failed before it is over.
+      if (height != null && _tvError != null && mounted) {
+        setState(() => _tvError = null);
+      }
+      if (!_isLive || height == null) return;
+      Real4kChannels.record(
+          _currentChannel.id, _player.state.width ?? 0, height);
+    });
+    // Live: DesktopLiveRecovery (waits, retries, copies). A movie or
+    // episode that ends early was a cut stream: continue at the position.
+    _completedSubscription = _player.stream.completed.listen((completed) {
+      // mpv is stopped on purpose while Apple's player has the stream.
+      if (completed && mounted && !_isLive && !_inPip) _resumeAfterCut();
+    });
+    _errorSubscription = _player.stream.error.listen(_onPlayerError);
+    _upNextSubscription = _player.stream.position.listen(_checkUpNext);
+    // Automatic engine: a stream AetherEngine can't open goes to mpv
+    // (only before its first picture: later trouble is the reconnects').
+    final aether = aetherOf(_player);
+    _aetherFailures = aether?.failures.listen((failure) {
+      if (!mounted || aether.firstFrame.value) return;
+      // Catch-up tries its .ts link itself (DesktopCatchup).
+      if (_inCatchup || !PlayerEngine.shouldFallBack(failure)) return;
+      PlayerEngine.noteFailed(_currentChannel);
+      unawaited(
+          _useMpv('did not open with AetherEngine: ${failure.describe()}'));
+    });
+  }
+
+  Future<void> _stopListeningToPlayer() async {
+    await _heightSubscription?.cancel();
+    await _completedSubscription?.cancel();
+    await _errorSubscription?.cancel();
+    await _upNextSubscription?.cancel();
+    await _aetherFailures?.cancel();
+    _heightSubscription = null;
+    _completedSubscription = null;
+    _errorSubscription = null;
+    _upNextSubscription = null;
+    _aetherFailures = null;
+  }
+
+  /// The AetherEngine player gives way to a new mpv player in this screen,
+  /// at the same place (a movie) or live: Automatic after a failed open,
+  /// or a channel AetherEngine already failed on this run ([PlayerEngine]).
+  Future<void> _useMpv(String why, {Channel? open, Duration? start}) async {
+    if (_switchingEngine || !mounted || !isAetherPlayer(_player)) return;
+    _switchingEngine = true;
+    final channel = open ?? _currentChannel;
+    final old = _player;
+    final at = start ??
+        (!channel.isLive && old.state.position > Duration.zero
+            ? old.state.position
+            : null);
+    debugPrint('PlayerEngine: ${channel.name} $why: mpv plays it');
+    ++_openGeneration;
+    _timeshift.state.removeListener(_onTimeshiftChanged);
+    await _stopListeningToPlayer();
+    DesktopTimeshift.release(old);
+    DesktopLiveRecovery.of(old).stop();
+    final closed = aetherOf(old)?.closed;
+    DesktopLiveRecovery.disposePlayer(old);
+    // One connection: the engine lets go of the stream before mpv asks.
+    await closed?.timeout(const Duration(seconds: 2), onTimeout: () {});
+    if (!mounted) {
+      _switchingEngine = false;
+      return;
+    }
+    final created = newDesktopPlayer(bigCache: true);
+    configureDesktopStreamPlayer(created, 'player');
+    final storage = context.read<StorageService>();
+    setState(() {
+      _player = created;
+      _videoController = desktopVideoController(created, tag: 'full screen');
+    });
+    unawaited(_player
+        .setVolume(storage.getDesktopMuted() ? 0 : storage.getDesktopVolume()));
+    _timeshift.state.addListener(_onTimeshiftChanged);
+    _listenToPlayer();
+    _switchingEngine = false;
+    _catchupPlayer?.dispose();
+    _catchupPlayer = null;
+    await _openMedia(channel, start: at);
   }
 
   /// iOS picture-in-picture. iOS only floats Apple's own player, so the
@@ -1307,6 +1391,27 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// a new mode never recreates the video view.
   Widget _video(AppPreferences prefs) {
     final fit = prefs.videoFit;
+    // AetherEngine draws in its own view behind a hole (AetherVideo); the
+    // subtitles are the app's, from the engine's cues.
+    if (aetherOf(_player) case final aether?) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          AetherVideo(
+              player: aether,
+              fit: fit,
+              why: _isLive ? 'full screen, live' : 'full screen'),
+          // Radio channels: logo, name and guide (mpv's is in PlaneVideo).
+          Positioned.fill(
+              child: DesktopRadioLayer(player: _player, full: true)),
+          SubtitleView(
+              controller: _videoController,
+              configuration: SubtitleViewConfiguration(
+                  style: prefs.subtitleStyle.mediaKit(),
+                  textScaler: TextScaler.linear(prefs.subtitleScale))),
+        ],
+      );
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1536,6 +1641,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
 
   Future<void> _openMedia(Channel channel,
       {Duration? start, bool play = true}) async {
+    // A channel AetherEngine already failed on this run, or the viewer
+    // chose mpv since: an mpv player first.
+    if (isAetherPlayer(_player) &&
+        !_switchingEngine &&
+        !PlayerEngine.useAetherFor(channel)) {
+      return _useMpv('is not for AetherEngine', open: channel, start: start);
+    }
     final generation = ++_openGeneration;
     _progressReady = false;
     bool current() =>
@@ -1662,6 +1774,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
     _completedSubscription?.cancel();
     _heightSubscription?.cancel();
+    _aetherFailures?.cancel();
     _catchupPlayer?.dispose();
     _segments.dispose();
     DesktopPlayerControl.unregister(_control);
@@ -1706,6 +1819,20 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     // Apple's player has the stream: mpv is stopped, nothing to hand to
     // the mini player. Closing the screen ends PiP (dispose).
     if (_inPip || _pipStarting) {
+      Navigator.of(context).pop();
+      return;
+    }
+    // AetherEngine: the guide's preview plays with mpv, so nothing to hand
+    // over. A live channel opens there again once this player let go of
+    // its stream (one connection); a catch-up or a movie just ends.
+    if (aetherOf(_player) case final aether?) {
+      if (_isLive && !_inCatchup) {
+        final channel = _currentChannel;
+        _liveScrub.cancel('leaving full screen');
+        unawaited(aether.closed
+            .timeout(const Duration(seconds: 2), onTimeout: () {})
+            .then((_) => DesktopMiniPlayer.instance.play(channel)));
+      }
       Navigator.of(context).pop();
       return;
     }

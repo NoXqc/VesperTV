@@ -43,3 +43,22 @@ post_install do |installer|
     end
   end
 end
+
+# The AetherEngine player (third_party/vesper_aether/README.md): its
+# frameworks need iOS / tvOS 18, the app runs on 15. CocoaPods embeds and
+# signs them; linking them would load them at launch and stop the app on an
+# older system, so their -framework flags go. VesperAetherPlugin loads them
+# at run time on 18+ only.
+post_integrate do |installer|
+  aether = Dir.glob(File.join(File.dirname(File.realpath(__FILE__)), '..', 'third_party', 'vesper_aether', '*', 'Frameworks', '*.xcframework'))
+              .map { |path| File.basename(path, '.xcframework') }.uniq
+  next if aether.empty?
+  Dir.glob(File.join(installer.sandbox.root.to_s, 'Target Support Files', '**', '*.xcconfig')).each do |path|
+    text = File.read(path)
+    kept = text.dup
+    aether.each { |name| kept.gsub!(/[ \t]+-framework[ \t]+"?#{Regexp.escape(name)}"?(?=[ \t\r\n])/, '') }
+    next if kept == text
+    File.write(path, kept)
+    puts "AetherEngine: not linked in #{File.basename(path)} (#{aether.join(', ')})"
+  end
+end

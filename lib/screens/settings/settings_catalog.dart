@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/playlist_profile.dart';
+import '../../services/aether/player_engine.dart';
 import '../../services/sports_helper.dart';
 import '../../services/app_preferences.dart';
 import '../../services/archive_service.dart';
@@ -1100,6 +1101,25 @@ class SettingsCatalog {
                       'Sends Dolby Digital, Dolby Atmos and DTS sound to your soundbar or receiver untouched (HDMI passthrough), so it can play Atmos. Off: this device turns that sound into plain stereo/5.1 first, so Atmos is lost. While on, the volume of that sound is set on your TV or receiver only, and if you hear nothing on a channel, turn this off. Multiview always uses plain sound (passthrough there kept muted screens playing). Applies from the next channel.'),
                   value: prefs.audioPassthrough,
                   onChanged: prefs.setAudioPassthrough),
+          ]),
+        // iPhone / iPad / Apple TV on iOS / tvOS 18+ with AetherEngine in the
+        // build (PlayerEngine, dev-notes/aether-engine.md).
+        if ((isAppleTv || isIosTarget) && PlayerEngine.aetherAvailable)
+          SettingsSection(title: tr('Video player'), [
+            SettingsChoice(
+                id: 'player_engine',
+                icon: Icons.movie_filter_outlined,
+                title: tr('Video player'),
+                help: tr(
+                    "Automatic: full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode and Dolby Atmos reaches your receiver. A stream it can't open plays with mpv instead. AetherEngine: never switches to mpv (to try it out). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie."),
+                options: [
+                  SettingsOption('auto', tr('Automatic')),
+                  const SettingsOption('aether', 'AetherEngine'),
+                  const SettingsOption('mpv', 'mpv'),
+                ],
+                selected: prefs.playerEngine.id,
+                onPick: (id) =>
+                    prefs.setPlayerEngine(PlayerEngineChoice.parse(id))),
           ]),
         // Android (DisplayMatch) and Apple TV (AppleTvDisplayMatch, frame
         // rate only); a computer follows its monitor.

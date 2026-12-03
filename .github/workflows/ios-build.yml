@@ -38,6 +38,28 @@ jobs:
       - run: flutter --version
       - run: flutter pub get
 
+      # The AetherEngine player (third_party/vesper_aether, dev-notes/aether-engine.md):
+      # iPhone / iPad on iOS 18+ play full screen with it, older ones with mpv.
+      # A failure leaves the app on mpv, not broken.
+      - name: Cache the AetherEngine player
+        id: aether-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/vesper_aether/ios/Frameworks/*.xcframework
+          key: ios-aether-${{ hashFiles('third_party/vesper_aether/engine/**', 'tools/apple/build_aether_engine.sh') }}
+      - name: Build the AetherEngine player (iOS 18+)
+        if: steps.aether-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          bash tools/apple/build_aether_engine.sh ios third_party/vesper_aether/ios/Frameworks 2>&1 | tee aether-build.log | grep -E "error|xcframework:|engine:|resources:|Xcode for|BUILD" | tail -40
+      - name: AetherEngine player in this build?
+        shell: bash
+        run: |
+          ls third_party/vesper_aether/ios/Frameworks/ 2>/dev/null || true
+          ls third_party/vesper_aether/ios/Frameworks/*.xcframework > /dev/null 2>&1             || echo "::warning::No AetherEngine framework: this build plays with mpv only"
+
       # ---- Unsigned .ipa (sideloading) --------------------------------------
       - name: Build iOS (release, unsigned)
         if: ${{ !inputs.testflight }}

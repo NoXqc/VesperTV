@@ -1371,8 +1371,16 @@
     "id": "a5ce640c0069d8af",
     "category": "Recordings",
     "title": "Watch what your Android box recorded",
-    "answer": "Apple TV and iPhone don't record or download, but they can play what an Android box saved to a network folder. Set up the same shared folder there (\\computer older, the folder inside it, user name and password; From phone lets you type them on your phone, same Wi-Fi) and press Save. A Recordings tab then shows On the network folder: OK plays a video, hold OK for Play from the network folder or Delete from the network folder. Your computer or NAS must accept SMB 2 (Windows and most NAS do).",
+    "answer": "Apple TV and iPhone don't record or download, but they can play what an Android box saved to a network folder. Set up the same shared folder there (\\\\computer\\folder, the folder inside it, user name and password; From phone lets you type them on your phone, same Wi-Fi) and press Save. A Recordings tab then shows On the network folder: OK plays a video, hold OK for Play from the network folder or Delete from the network folder. Your computer or NAS must accept SMB 2 (Windows and most NAS do).",
     "controls": "Settings → Network folder APPLE TV · IPHONE",
+    "url": "https://vespertv.app/remote.html#Recordings"
+  },
+  {
+    "id": "14b8c614e3eee0b3",
+    "category": "Recordings",
+    "title": "Dolby Vision, HDR and Atmos with AetherEngine",
+    "answer": "On Apple TV, iPhone and iPad with tvOS / iOS 18 or newer, full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode, and Dolby Atmos reaches your receiver. Automatic (the default) plays a stream it can't open with mpv instead; AetherEngine never switches (to try it out); mpv is the player VesperTV always had. The guide's preview, the mini player and Multiview always use mpv, and older systems keep mpv.",
+    "controls": "Settings → Playback → Video player APPLE TV · IPHONE",
     "url": "https://vespertv.app/remote.html#Recordings"
   },
   {

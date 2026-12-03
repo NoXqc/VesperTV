@@ -10,12 +10,15 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../models/channel.dart';
 import '../models/stream_drm.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
+import 'aether/aether_player.dart';
+import 'aether/player_engine.dart';
 import 'apple_tv_render_size.dart';
 import 'apple_tv_video_plane.dart';
 import 'desktop_audio.dart';
 import 'recording_service.dart';
 import 'stream_open_check.dart';
 import 'live_stream_format.dart';
+import 'live_timeshift.dart';
 import 'mpv_live_cushion.dart';
 import 'rebuffer_count.dart';
 import 'vod_buffering.dart';
@@ -45,7 +48,17 @@ final Set<Player> _openPlayers = {};
 /// (dev-notes/apple-tv-parity-plan.md point 3: media_kit's 32 MiB stalled
 /// 4K remuxes, and an Apple TV 4K has 3-4 GB of memory). An iPhone could
 /// not spare it.
-Player newDesktopPlayer({bool bigCache = false}) {
+Player newDesktopPlayer({bool bigCache = false, Channel? aetherFor}) {
+  // iPhone / iPad / Apple TV on 18+: full screen can play with AetherEngine
+  // (PlayerEngine, dev-notes/aether-engine.md).
+  if (aetherFor != null) {
+    final aether = PlayerEngine.newAetherPlayer(aetherFor);
+    if (aether != null) {
+      _openPlayers.add(aether);
+      _IosBackgroundVideo.ensure();
+      return aether;
+    }
+  }
   final appleTv = bigCache && isAppleTv;
   final big = bigCache && !Platform.isIOS && !Platform.isAndroid;
   final player = big
@@ -235,6 +248,13 @@ String get desktopDeviceName => isAppleTv
 /// into Send log (a refused stream used to fail silently), and Settings >
 /// Playback > Audio ([DesktopAudio]; never passthrough in Multiview).
 void configureDesktopStreamPlayer(Player player, String tag) {
+  // AetherEngine: none of mpv's options, only the viewer's audio delay (the
+  // rest is the engine's own: reconnects, captions off until picked; its
+  // failures and log lines go to Send log through AetherPlayer).
+  if (isAetherPlayer(player)) {
+    DesktopAudio.track(player, multiview: false);
+    return;
+  }
   final native = player.platform as NativePlayer;
   DesktopAudio.track(player, multiview: tag == 'multiview');
   // Software video: no GPU surfaces ([desktopSoftwareHwdec]).
@@ -500,7 +520,8 @@ Channel? desktopChannelOf(Player player) => _openedChannels[player];
 
 Future<void> openDesktopStream(Player player, Channel channel,
     {Duration? start, bool play = true}) async {
-  final native = player.platform as NativePlayer;
+  // Null: an AetherEngine player ([_openAether]).
+  final native = mpvOf(player);
   _openedChannels[player] = channel;
   // DRM (StreamDrm): only the Android player decrypts it. The bundled
   // libmpv (FFmpeg 6.0) crashed in its DASH reader on these live manifests,
@@ -542,6 +563,11 @@ Future<void> openDesktopStream(Player player, Channel channel,
     _reportStreams();
   }
   final live = channel.isLive && !channel.transientPlayback;
+  if (native == null) {
+    await _openAether(player, channel, url,
+        live: live, start: start, play: play);
+    return;
+  }
   final ms = live ? VodBuffering.liveBufferMs : 0;
   await native.setProperty('cache-pause-initial', ms > 0 ? 'yes' : 'no');
   if (ms > 0) {
@@ -562,6 +588,38 @@ Future<void> openDesktopStream(Player player, Channel channel,
       play: play);
   MpvLiveCushion.opened(player,
       live: live, gradual: VodBuffering.liveBufferMs < 0, name: channel.name);
+}
+
+/// [channel] on an AetherEngine player: the same link as mpv's, the
+/// channel's own headers (a source's User-Agent wins over ours), live with
+/// the Pause & rewind window as the engine's DVR ([AetherTimeshiftMpv]),
+/// and the viewer's audio delay from the start. The engine opens HLS and
+/// MPEG-TS itself and reconnects on its own ([DesktopLiveRecovery] reopens
+/// what it gives up on).
+Future<void> _openAether(Player player, Channel channel, String url,
+    {required bool live, Duration? start, required bool play}) async {
+  final headers = <String, String>{
+    'User-Agent': kDesktopStreamUserAgent,
+    ...StreamDrm.withoutDrm(channel.httpHeaders),
+  };
+  final minutes = LiveTimeshift.minutes;
+  final openUrl = live ? LiveStreamFormat.urlFor(url) : url;
+  // Data pool's Rebuffers, as mpv's ([MpvRebuffers.begin]): the engine's own
+  // count, on the Player the overlay and card look up.
+  final aether = player.platform;
+  if (aether is AetherPlayer) {
+    aether.beginRebuffers(channel.id);
+    RebufferCount.attach(player, aether.rebuffers);
+  }
+  await player.open(
+      Media(openUrl, start: start, httpHeaders: headers, extras: {
+        'aether': {
+          'live': live,
+          if (live && minutes > 0) 'dvrSeconds': minutes * 60,
+          'audioDelaySeconds': DesktopAudio.delayMs / 1000.0,
+        },
+      }),
+      play: play);
 }
 
 /// Settings > Playback > Software video (Windows; StorageService
@@ -593,6 +651,9 @@ String? get desktopSoftwareHwdec =>
 /// Multiview, trailers). media_kit_video sets `hwdec` itself when the
 /// controller is created, so the software choice goes in here too.
 VideoController desktopVideoController(Player player, {String tag = 'player'}) {
+  // AetherEngine draws in its own view (AetherVideo): the controller only
+  // carries the player (subtitles, hand-offs); its texture never starts.
+  if (isAetherPlayer(player)) return VideoController(player);
   final controller = VideoController(player,
       configuration: VideoControllerConfiguration(
           enableHardwareAcceleration: !desktopSoftwareVideo,
