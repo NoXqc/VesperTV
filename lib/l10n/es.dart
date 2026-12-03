@@ -4567,4 +4567,6 @@ const Map<String, String> kEs = {
   "Rebuffers": "Paradas de búfer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Veces que la imagen se detuvo para cargar el búfer en este canal, y durante cuánto tiempo",
+  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
+      "Los nuevos estrenos digitales de películas y series en el Media Hub, con cualquier complemento que reproduzca títulos de IMDb. Funciona con o sin el catálogo de Cinemeta.",
 };

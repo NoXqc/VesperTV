@@ -4473,4 +4473,6 @@ const Map<String, String> kDe = {
   "Rebuffers": "Puffer-Stopps",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Wie oft das Bild auf diesem Sender zum Puffern anhielt, und wie lange",
+  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
+      "Neue digitale Veröffentlichungen von Filmen und Serien im Media Hub, mit jedem Add-on, das IMDb-Titel abspielt. Funktioniert mit oder ohne den Cinemeta-Katalog.",
 };

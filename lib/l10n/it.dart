@@ -4580,4 +4580,6 @@ const Map<String, String> kIt = {
   "Rebuffers": "Interruzioni buffer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Volte in cui l'immagine si è fermata per il buffering su questo canale, e per quanto tempo",
+  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
+      "Le nuove uscite digitali di film e serie nel Media Hub, con qualsiasi add-on che riproduce titoli IMDb. Funziona con o senza il catalogo Cinemeta.",
 };

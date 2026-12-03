@@ -4400,4 +4400,6 @@ const Map<String, String> kUk = {
   "Rebuffers": "Зупинки на буферизацію",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Скільки разів зображення зупинялося для буферизації на цьому каналі та як довго",
+  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
+      "Нові цифрові релізи фільмів і серіалів у Media Hub, з будь-яким доповненням, що відтворює назви з IMDb. Працює з каталогом Cinemeta або без нього.",
 };

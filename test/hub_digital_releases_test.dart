@@ -394,13 +394,15 @@ void main() {
     Future<void> start(
         {bool streamSource = true,
         bool server = false,
-        bool cinemeta = true}) async {
+        bool cinemeta = true,
+        bool whatsNew = true}) async {
       SharedPreferences.setMockInitialValues({
         AppConstants.keyArchiveSources: jsonEncode([
           if (streamSource) streams.toJson(),
           if (server) jellyfin.toJson(),
         ]),
         AppConstants.keyArchiveCinemetaCatalog: cinemeta,
+        if (!whatsNew) 'vesper_archive_whats_new': false,
       });
       storage = StorageService();
       await storage.init();
@@ -439,16 +441,34 @@ void main() {
           reason: 'never in the sources list, never saved');
     });
 
-    test('no stream add-on, a kids profile or built-in rows off: no row',
+    test('no stream add-on, a kids profile or its switch off: no row',
         () async {
       await start(streamSource: false);
       expect(archive.enabledSources, isEmpty);
-      await start(cinemeta: false);
+      await start(whatsNew: false);
       expect(archive.enabledSources.map((s) => s.manifestUrl),
           isNot(contains(HubDigitalReleases.url)));
       await start();
       await storage.setActiveViewerId('kid');
       expect(archive.enabledSources, isEmpty);
+    });
+
+    // di5cord20 (2026-12-02): AIOStreams + its own catalogs, Show Cinemeta
+    // catalog off to avoid duplicate rows: What's New was gone with it.
+    test('Cinemeta catalog off: What\'s New stays', () async {
+      await start(cinemeta: false);
+      expect(archive.enabledSources.first.manifestUrl, HubDigitalReleases.url);
+      expect(archive.whatsNewSource?.manifestUrl, HubDigitalReleases.url);
+    });
+
+    test('its switch hides it and brings it back', () async {
+      await start();
+      expect(archive.whatsNewOn, isTrue);
+      await archive.setWhatsNewOn(false);
+      expect(archive.whatsNewSource, isNull);
+      expect(storage.getHubWhatsNewRow(), isFalse);
+      await archive.setWhatsNewOn(true);
+      expect(archive.whatsNewSource?.manifestUrl, HubDigitalReleases.url);
     });
 
     // Owner, 2026-12-01: Apple TV / iPhone (App Store build: no add-ons)
@@ -470,8 +490,8 @@ void main() {
         expect(archive.enabledSources, isEmpty);
       });
 
-      test('a kids profile or built-in rows off: still no row', () async {
-        await start(streamSource: false, server: true, cinemeta: false);
+      test('a kids profile or its switch off: still no row', () async {
+        await start(streamSource: false, server: true, whatsNew: false);
         expect(archive.whatsNewSource, isNull);
         await start(streamSource: false, server: true);
         await storage.setActiveViewerId('kid');

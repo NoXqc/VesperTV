@@ -250,3 +250,12 @@ the What's New on Home switch shows on phones. **Settings > Appearance > Movies 
 its rows on every device (TV too) and the titles aren't asked for; Media Hub `select`s it, so it acts at once. 2 strings
 x 8 languages. Tests: hub_phone_slideshow_test (3), home_whats_new_test (+1).
 
+
+## What's New has its own switch (Claude, 2026-12-02, `claude/whats-new-switch`)
+di5cord20 (Discord, AIOStreams usenet with its own catalogs): no What's New on Home or in the Media Hub. It was tied to
+Show Cinemeta catalog (`_digitalOn`), which viewers with AIOMetadata / AIOStreams catalogs turn off to avoid duplicate
+rows; turning Cinemeta back on brought it back. Owner: its own switch. Settings > Appearance > Movies & TV Shows >
+**What's New** (`vesper_archive_whats_new`, per viewer `_vk`, on; `ArchiveService.whatsNewOn` / `setWhatsNewOn`):
+row + slideshow; the old What's New slideshow switch still hides only the slideshow. Cinemeta off no longer hides it.
+1 string x 8 languages; remote.html + guide.json. Tests: hub_digital_releases_test (+2), archive_cinemeta_catalog_test
+(What's New off there: it checks Cinemeta's own rows).

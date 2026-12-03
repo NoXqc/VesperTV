@@ -4413,4 +4413,6 @@ const Map<String, String> kPl = {
   "Rebuffers": "Przerwy na buforowanie",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Ile razy obraz zatrzymał się na buforowanie na tym kanale i na jak długo",
+  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
+      "Nowe premiery cyfrowe filmów i seriali w Media Hub, z każdym dodatkiem, który odtwarza tytuły z IMDb. Działa z katalogiem Cinemeta lub bez niego.",
 };

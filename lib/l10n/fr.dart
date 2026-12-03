@@ -4591,4 +4591,6 @@ const Map<String, String> kFr = {
   "Rebuffers": "Arrêts de tampon",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Nombre de fois où l’image s’est arrêtée pour se mettre en mémoire tampon sur cette chaîne, et pendant combien de temps",
+  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
+      "Les nouvelles sorties numériques de films et séries dans le Media Hub, avec tout add-on qui lit les titres IMDb. Fonctionne avec ou sans le catalogue Cinemeta.",
 };
