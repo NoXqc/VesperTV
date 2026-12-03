@@ -1688,6 +1688,14 @@
     "url": "https://vespertv.app/remote.html#Sync"
   },
   {
+    "id": "914d2585a83175dc",
+    "category": "Sync",
+    "title": "Sync on your own Dispatcharr: no device limit",
+    "answer": "Signed in at Settings › Dispatcharr (Dispatcharr 0.33 or newer)? A sync that runs shows Move the sync to your Dispatcharr server: the sync then lives in your Dispatcharr user's app data instead of on VesperTV's server, with no limit on devices. Everything keeps syncing, every playlist: Dispatcharr only stores your data sealed and can't read it. Dispatcharr keeps a limited amount for each app, 128 KB unless its admin raised it. A sync bigger than that isn't moved, and Sync says how big it is; one that grows past it later moves back to VesperTV's server on its own, and your devices follow. Your other devices follow at their next sync, and a new device you link gets the Dispatcharr sign-in with the link code. Devices on an older VesperTV stay on the old copy until they're updated. Devices on this sync shows each device and when it last sent a change. If Dispatcharr's Network Access settings keep a device's network out (a phone away from home, for example), that device can't sync from there, and Sync says so.",
+    "controls": "Settings > Backup & devices > Sync > Move the sync to your Dispatcharr server",
+    "url": "https://vespertv.app/remote.html#Sync"
+  },
+  {
     "id": "1fecb49a520781cd",
     "category": "Sync",
     "title": "Show or use a sync recovery code",

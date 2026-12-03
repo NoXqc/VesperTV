@@ -4558,4 +4558,27 @@ const Map<String, String> kEl = {
   "{day}: pick a time": "{day}: επιλέξτε ώρα",
   // Radio screen (a channel with sound and no picture).
   "Radio": "Ραδιόφωνο",
+  // Sync on a Dispatcharr (2026-12-02).
+  "Couldn't reach your Dispatcharr server ({host}). Check this device's internet connection and try again.":
+      "Δεν ήταν δυνατή η σύνδεση με τον διακομιστή Dispatcharr σας ({host}). Ελέγξτε τη σύνδεση στο διαδίκτυο αυτής της συσκευής και δοκιμάστε ξανά.",
+  "Your Dispatcharr server ({host}) has no app data storage: it needs Dispatcharr 0.33 or newer. Update Dispatcharr, or keep the sync on VesperTV's server.":
+      "Ο διακομιστής Dispatcharr σας ({host}) δεν έχει χώρο δεδομένων εφαρμογών: χρειάζεται Dispatcharr 0.33 ή νεότερο. Ενημερώστε το Dispatcharr ή κρατήστε τον συγχρονισμό στον διακομιστή του VesperTV.",
+  "Your Dispatcharr server ({host}) refused the sign-in VesperTV keeps for the sync. Move the sync back to VesperTV's server, then move it to Dispatcharr again.":
+      "Ο διακομιστής Dispatcharr σας ({host}) απέρριψε τη σύνδεση που κρατά το VesperTV για τον συγχρονισμό. Επιστρέψτε τον συγχρονισμό στον διακομιστή του VesperTV και μετά μεταφέρετέ τον ξανά στο Dispatcharr.",
+  "Your Dispatcharr user on {host} has no room left for app data ({size} needed, {limit} free). Clear another app's data in Dispatcharr (Users, App Data), or keep the sync on VesperTV's server.":
+      "Ο χρήστης σας στο Dispatcharr ({host}) δεν έχει πια χώρο για δεδομένα εφαρμογών (χρειάζονται {size}, ελεύθερα {limit}). Διαγράψτε τα δεδομένα μιας άλλης εφαρμογής στο Dispatcharr (Users, App Data) ή κρατήστε τον συγχρονισμό στον διακομιστή του VesperTV.",
+  "Your sync is {size}, and your Dispatcharr server ({host}) keeps up to {limit} for each app. It stays on VesperTV's server. Dispatcharr's admin may be able to raise the limit.":
+      "Ο συγχρονισμός σας είναι {size} και ο διακομιστής Dispatcharr σας ({host}) κρατά έως {limit} για κάθε εφαρμογή. Μένει στον διακομιστή του VesperTV. Ο διαχειριστής του Dispatcharr ίσως μπορεί να αυξήσει το όριο.",
+  "Move the sync to your Dispatcharr server":
+      "Μεταφορά του συγχρονισμού στον διακομιστή Dispatcharr σας",
+  "Your devices follow at their next sync, with no device limit. Everything keeps syncing: every playlist. Your Dispatcharr ({host}) only stores the data sealed in its app data: it can't read it. Dispatcharr keeps a limited amount for each app (128 KB unless its admin raised it): if the sync grows past it, the sync moves back to VesperTV's server on its own. Devices on an older VesperTV stay on the old copy until they're updated.":
+      "Οι συσκευές σας ακολουθούν στον επόμενο συγχρονισμό τους, χωρίς όριο συσκευών. Όλα συνεχίζουν να συγχρονίζονται: κάθε λίστα. Το Dispatcharr σας ({host}) κρατά μόνο τα σφραγισμένα δεδομένα στα δεδομένα εφαρμογών του: δεν μπορεί να τα διαβάσει. Το Dispatcharr κρατά περιορισμένο χώρο για κάθε εφαρμογή (128 KB, εκτός αν ο διαχειριστής του τον αύξησε): αν ο συγχρονισμός τον ξεπεράσει, επιστρέφει μόνος του στον διακομιστή του VesperTV. Οι συσκευές με παλαιότερο VesperTV μένουν στο παλιό αντίγραφο μέχρι να ενημερωθούν.",
+  "Kept on your Dispatcharr server ({host}), no device limit.":
+      "Φυλάσσεται στον διακομιστή Dispatcharr σας ({host}), χωρίς όριο συσκευών.",
+  "The sync grew past what your Dispatcharr server ({host}) keeps for one app ({limit}), so it moved back to VesperTV's server. Your devices follow at their next sync.":
+      "Ο συγχρονισμός ξεπέρασε όσα κρατά ο διακομιστής Dispatcharr σας ({host}) για μία εφαρμογή ({limit}), οπότε επέστρεψε στον διακομιστή του VesperTV. Οι συσκευές σας ακολουθούν στον επόμενο συγχρονισμό τους.",
+  "{used} devices on this sync. Your Dispatcharr server has no device limit. Each device shows when it last sent a change.":
+      "{used} συσκευές σε αυτόν τον συγχρονισμό. Ο διακομιστής Dispatcharr σας δεν έχει όριο συσκευών. Κάθε συσκευή δείχνει πότε έστειλε τελευταία φορά μια αλλαγή.",
+  "Your Dispatcharr server ({host}) doesn't let this device's network in (Dispatcharr's Network Access settings). Allow it there, or keep the sync on VesperTV's server.":
+      "Ο διακομιστής Dispatcharr σας ({host}) δεν επιτρέπει το δίκτυο αυτής της συσκευής (ρυθμίσεις Network Access του Dispatcharr). Επιτρέψτε το εκεί ή κρατήστε τον συγχρονισμό στον διακομιστή του VesperTV.",
 };

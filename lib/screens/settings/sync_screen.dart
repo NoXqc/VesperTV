@@ -44,6 +44,9 @@ String _syncError(TransferException error, {SyncServer? server}) =>
       TransferError.wrongCode ||
       TransferError.invalid =>
         tr('That code isn\'t right. Check it on the other device.'),
+      _ when server != null && server.dispatcharr => tr(
+          'Couldn\'t reach your Dispatcharr server ({host}). Check this device\'s internet connection and try again.',
+          {'host': server.host}),
       _ when server != null => tr(
           'Couldn\'t reach your Tuliprox server ({host}). Check this device\'s internet connection and try again.',
           {'host': server.host}),
@@ -51,17 +54,46 @@ String _syncError(TransferException error, {SyncServer? server}) =>
           'Couldn\'t reach the VesperTV transfer server. Check this device\'s internet connection and try again.'),
     };
 
-/// The sync's Tuliprox refused it ([SyncServerRefused]).
-String _serverProblemText(SyncServerProblem problem, SyncServer? server) {
+/// "96 KB" ("?" when unknown).
+String _kb(int? bytes) => bytes == null ? '?' : '${(bytes / 1024).ceil()} KB';
+
+/// The sync's Tuliprox or Dispatcharr refused it ([SyncServerRefused]).
+/// [server]: the one that refused (the move's target while moving).
+String _serverProblemText(SyncServerRefused refusal, SyncServer? server) {
+  final problem = refusal.problem;
+  if (server != null && server.dispatcharr) {
+    final words = {
+      'host': server.host,
+      'size': _kb(refusal.size),
+      'limit': _kb(refusal.limit),
+    };
+    return switch (problem) {
+      SyncServerProblem.off => tr(
+          'Your Dispatcharr server ({host}) has no app data storage: it needs Dispatcharr 0.33 or newer. Update Dispatcharr, or keep the sync on VesperTV\'s server.',
+          words),
+      SyncServerProblem.signIn => tr(
+          'Your Dispatcharr server ({host}) refused the sign-in VesperTV keeps for the sync. Move the sync back to VesperTV\'s server, then move it to Dispatcharr again.',
+          words),
+      SyncServerProblem.network => tr(
+          'Your Dispatcharr server ({host}) doesn\'t let this device\'s network in (Dispatcharr\'s Network Access settings). Allow it there, or keep the sync on VesperTV\'s server.',
+          words),
+      SyncServerProblem.full => tr(
+          'Your Dispatcharr user on {host} has no room left for app data ({size} needed, {limit} free). Clear another app\'s data in Dispatcharr (Users, App Data), or keep the sync on VesperTV\'s server.',
+          words),
+      SyncServerProblem.tooBig => tr(
+          'Your sync is {size}, and your Dispatcharr server ({host}) keeps up to {limit} for each app. It stays on VesperTV\'s server. Dispatcharr\'s admin may be able to raise the limit.',
+          words),
+    };
+  }
   final host = {'host': server?.host ?? 'Tuliprox'};
   return switch (problem) {
     SyncServerProblem.off => tr(
         'Your Tuliprox server ({host}) turned Vesper sync off for this playlist user. Move the sync back to VesperTV\'s server, or ask the server\'s owner to turn it on again.',
         host),
-    SyncServerProblem.signIn => tr(
+    SyncServerProblem.signIn || SyncServerProblem.network => tr(
         'Your Tuliprox server ({host}) refused the playlist\'s sign-in. Check the playlist\'s user name and password, or move the sync back to VesperTV\'s server.',
         host),
-    SyncServerProblem.full => tr(
+    SyncServerProblem.full || SyncServerProblem.tooBig => tr(
         'Your Tuliprox server ({host}) is out of room for the sync. Free some space on it, or move the sync back to VesperTV\'s server.',
         host),
   };
@@ -134,9 +166,10 @@ class _SyncScreenState extends State<SyncScreen> {
     } on SyncServerRefused catch (e) {
       if (mounted) {
         setState(() => _error = _serverProblemText(
-            e.problem, context.read<CloudSyncService>().server));
+            e, _moving ?? context.read<CloudSyncService>().server));
       }
     } finally {
+      _moving = null;
       if (mounted) {
         setState(() => _busy = false);
         final status = context.read<CloudSyncService>().status;
@@ -145,19 +178,26 @@ class _SyncScreenState extends State<SyncScreen> {
     }
   }
 
+  /// Where a move is going while it runs: a refusal names that server.
+  SyncServer? _moving;
+
   /// uzumaki / owner, 2026-12-01: the sync on the viewer's own Tuliprox (no
-  /// device limit), or back to VesperTV's server.
-  Widget _moveTile(CloudSyncService sync) {
+  /// device limit), or back to VesperTV's server. Owner, 2026-12-02: or the
+  /// viewer's Dispatcharr ([dispatcharr]: its App Data).
+  Widget _moveTile(CloudSyncService sync, {SyncServer? dispatcharr}) {
     final back = sync.server != null;
+    final id = dispatcharr != null ? 'move-dispatcharr' : 'move';
     final title = back
         ? tr('Move the sync back to VesperTV\'s server')
-        : tr('Move the sync to your Tuliprox server');
+        : dispatcharr != null
+            ? tr('Move the sync to your Dispatcharr server')
+            : tr('Move the sync to your Tuliprox server');
     return _tile(
-        'move',
+        id,
         back ? Icons.cloud_outlined : Icons.dns_outlined,
         title,
-        () => _run('move', () async {
-              final target = back ? null : _homes.first;
+        () => _run(id, () async {
+              final target = back ? null : dispatcharr ?? _homes.first;
               final ok = await _confirm(
                   title,
                   back
@@ -166,10 +206,17 @@ class _SyncScreenState extends State<SyncScreen> {
                           {
                               'max': kSyncMaxDevices
                             })
-                      : tr(
-                          'Your devices follow at their next sync, with no device limit. Everything keeps syncing: every playlist, Tuliprox or not. Your Tuliprox ({host}) only stores the data sealed: it can\'t read it. Devices on VesperTV 1.0.74 or older stay on the old copy until they\'re updated.',
-                          {'host': target!.host}));
+                      : target!.dispatcharr
+                          ? tr(
+                              'Your devices follow at their next sync, with no device limit. Everything keeps syncing: every playlist. Your Dispatcharr ({host}) only stores the data sealed in its app data: it can\'t read it. Dispatcharr keeps a limited amount for each app (128 KB unless its admin raised it): if the sync grows past it, the sync moves back to VesperTV\'s server on its own. Devices on an older VesperTV stay on the old copy until they\'re updated.',
+                              {
+                                  'host': target.host
+                                })
+                          : tr(
+                              'Your devices follow at their next sync, with no device limit. Everything keeps syncing: every playlist, Tuliprox or not. Your Tuliprox ({host}) only stores the data sealed: it can\'t read it. Devices on VesperTV 1.0.74 or older stay on the old copy until they\'re updated.',
+                              {'host': target.host}));
               if (!ok || !mounted) return;
+              _moving = target;
               await sync.moveTo(target);
             }));
   }
@@ -227,12 +274,15 @@ class _SyncScreenState extends State<SyncScreen> {
     final restart = on && sync.restartNeeded;
     final home = sync.server;
     final canMove = home != null || _homes.isNotEmpty;
+    // Settings > Dispatcharr signed in: the sync can live there too.
+    final dispatcharr = home == null ? sync.dispatcharrHome() : null;
     final ids = on
         ? [
             if (restart) 'restart',
             'now',
             'devices',
             if (canMove) 'move',
+            if (dispatcharr != null) 'move-dispatcharr',
             'link',
             'recovery',
             'reset',
@@ -309,13 +359,31 @@ class _SyncScreenState extends State<SyncScreen> {
                                 {
                                     'max': kSyncMaxDevices
                                   })
-                            : tr(
-                                'Kept on your Tuliprox server ({host}), no device limit.',
-                                {'host': home.host}),
+                            : home.dispatcharr
+                                ? tr(
+                                    'Kept on your Dispatcharr server ({host}), no device limit.',
+                                    {
+                                        'host': home.host
+                                      })
+                                : tr(
+                                    'Kept on your Tuliprox server ({host}), no device limit.',
+                                    {'host': home.host}),
                         style: const TextStyle(color: Colors.white54)),
-                    if (sync.serverProblem != null) ...[
+                    if (sync.movedBack case final moved? when home == null) ...[
                       const SizedBox(height: 8),
-                      Text(_serverProblemText(sync.serverProblem!, home),
+                      Text(
+                          tr(
+                              'The sync grew past what your Dispatcharr server ({host}) keeps for one app ({limit}), so it moved back to VesperTV\'s server. Your devices follow at their next sync.',
+                              {
+                                'host': moved.from.host,
+                                'limit': _kb(moved.why.limit),
+                              }),
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary)),
+                    ],
+                    if (sync.serverRefusal != null) ...[
+                      const SizedBox(height: 8),
+                      Text(_serverProblemText(sync.serverRefusal!, home),
                           style: TextStyle(
                               color: Theme.of(context).colorScheme.error)),
                     ],
@@ -328,6 +396,8 @@ class _SyncScreenState extends State<SyncScreen> {
                             })),
                     _devicesTile(),
                     if (canMove) _moveTile(sync),
+                    if (dispatcharr != null)
+                      _moveTile(sync, dispatcharr: dispatcharr),
                     _tile(
                         'link',
                         Icons.add_to_queue,
@@ -562,8 +632,8 @@ class _SyncDevicesScreenState extends State<_SyncDevicesScreen> {
       _focusLater(_retry);
     } on SyncServerRefused catch (e) {
       if (!mounted) return;
-      setState(() => _error = _serverProblemText(
-          e.problem, context.read<CloudSyncService>().server));
+      setState(() => _error =
+          _serverProblemText(e, context.read<CloudSyncService>().server));
       _focusLater(_retry);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -616,7 +686,7 @@ class _SyncDevicesScreenState extends State<_SyncDevicesScreen> {
       }
     } on SyncServerRefused catch (e) {
       if (mounted) {
-        setState(() => _error = _serverProblemText(e.problem, sync.server));
+        setState(() => _error = _serverProblemText(e, sync.server));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -646,15 +716,21 @@ class _SyncDevicesScreenState extends State<_SyncDevicesScreen> {
                 children: [
                   if (slots != null)
                     Text(
-                        slots.max == 0
+                        slots.max == 0 && (sync.server?.dispatcharr ?? false)
                             ? tr(
-                                '{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.',
+                                '{used} devices on this sync. Your Dispatcharr server has no device limit. Each device shows when it last sent a change.',
                                 {
                                     'used': devices.length
                                   })
-                            : tr(
-                                '{used} of {max} places used. A device unused for 30 days frees its place on its own.',
-                                {'used': devices.length, 'max': slots.max}),
+                            : slots.max == 0
+                                ? tr(
+                                    '{used} devices on this sync. Your Tuliprox server has no device limit. A device unused for 30 days drops off on its own.',
+                                    {
+                                        'used': devices.length
+                                      })
+                                : tr(
+                                    '{used} of {max} places used. A device unused for 30 days frees its place on its own.',
+                                    {'used': devices.length, 'max': slots.max}),
                         style: const TextStyle(color: Colors.white70)),
                   if (sync.status == SyncStatus.full) ...[
                     const SizedBox(height: 8),

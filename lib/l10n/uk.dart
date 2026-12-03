@@ -4416,4 +4416,27 @@ const Map<String, String> kUk = {
   "{day}: pick a time": "{day}: виберіть час",
   // Radio screen (a channel with sound and no picture).
   "Radio": "Радіо",
+  // Sync on a Dispatcharr (2026-12-02).
+  "Couldn't reach your Dispatcharr server ({host}). Check this device's internet connection and try again.":
+      "Не вдалося зв'язатися з вашим сервером Dispatcharr ({host}). Перевірте підключення цього пристрою до інтернету й спробуйте ще раз.",
+  "Your Dispatcharr server ({host}) has no app data storage: it needs Dispatcharr 0.33 or newer. Update Dispatcharr, or keep the sync on VesperTV's server.":
+      "Ваш сервер Dispatcharr ({host}) не має сховища даних застосунків: потрібен Dispatcharr 0.33 або новіший. Оновіть Dispatcharr або залиште синхронізацію на сервері VesperTV.",
+  "Your Dispatcharr server ({host}) refused the sign-in VesperTV keeps for the sync. Move the sync back to VesperTV's server, then move it to Dispatcharr again.":
+      "Ваш сервер Dispatcharr ({host}) відхилив вхід, який VesperTV зберігає для синхронізації. Поверніть синхронізацію на сервер VesperTV, а потім знову перенесіть її на Dispatcharr.",
+  "Your Dispatcharr user on {host} has no room left for app data ({size} needed, {limit} free). Clear another app's data in Dispatcharr (Users, App Data), or keep the sync on VesperTV's server.":
+      "У вашого користувача Dispatcharr на {host} не залишилося місця для даних застосунків (потрібно {size}, вільно {limit}). Видаліть дані іншого застосунку в Dispatcharr (Users, App Data) або залиште синхронізацію на сервері VesperTV.",
+  "Your sync is {size}, and your Dispatcharr server ({host}) keeps up to {limit} for each app. It stays on VesperTV's server. Dispatcharr's admin may be able to raise the limit.":
+      "Ваша синхронізація займає {size}, а ваш сервер Dispatcharr ({host}) зберігає до {limit} для кожного застосунку. Вона залишається на сервері VesperTV. Адміністратор Dispatcharr може підняти обмеження.",
+  "Move the sync to your Dispatcharr server":
+      "Перенести синхронізацію на ваш сервер Dispatcharr",
+  "Your devices follow at their next sync, with no device limit. Everything keeps syncing: every playlist. Your Dispatcharr ({host}) only stores the data sealed in its app data: it can't read it. Dispatcharr keeps a limited amount for each app (128 KB unless its admin raised it): if the sync grows past it, the sync moves back to VesperTV's server on its own. Devices on an older VesperTV stay on the old copy until they're updated.":
+      "Ваші пристрої підуть за нею під час наступної синхронізації, без обмеження пристроїв. Усе й далі синхронізується: кожен плейлист. Ваш Dispatcharr ({host}) зберігає лише запечатані дані у своїх даних застосунків: він не може їх прочитати. Dispatcharr зберігає обмежений обсяг для кожного застосунку (128 КБ, якщо адміністратор його не підняв): якщо синхронізація перевищить його, вона сама повернеться на сервер VesperTV. Пристрої зі старішим VesperTV залишаються на старій копії, доки їх не оновлять.",
+  "Kept on your Dispatcharr server ({host}), no device limit.":
+      "Зберігається на вашому сервері Dispatcharr ({host}), без обмеження пристроїв.",
+  "The sync grew past what your Dispatcharr server ({host}) keeps for one app ({limit}), so it moved back to VesperTV's server. Your devices follow at their next sync.":
+      "Синхронізація перевищила те, що ваш сервер Dispatcharr ({host}) зберігає для одного застосунку ({limit}), тож вона повернулася на сервер VesperTV. Ваші пристрої підуть за нею під час наступної синхронізації.",
+  "{used} devices on this sync. Your Dispatcharr server has no device limit. Each device shows when it last sent a change.":
+      "Пристроїв у цій синхронізації: {used}. Ваш сервер Dispatcharr не має обмеження пристроїв. Кожен пристрій показує, коли востаннє надіслав зміну.",
+  "Your Dispatcharr server ({host}) doesn't let this device's network in (Dispatcharr's Network Access settings). Allow it there, or keep the sync on VesperTV's server.":
+      "Ваш сервер Dispatcharr ({host}) не пускає мережу цього пристрою (налаштування Network Access у Dispatcharr). Дозвольте її там або залиште синхронізацію на сервері VesperTV.",
 };
