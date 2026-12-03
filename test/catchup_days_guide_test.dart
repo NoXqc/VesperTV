@@ -201,6 +201,10 @@ void main() {
     final day = CatchupDays.dayStart(-3, now);
     final noon =
         TimeFormat.hm.format(DateTime(day.year, day.month, day.day, 12));
+    // The menu opens on this time of day: in the evening 12:00 is scrolled
+    // off its top (the tap then landed outside and closed it).
+    await tester.ensureVisible(find.text(noon).last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text(noon).last);
     await tester.pumpAndSettle();
 
