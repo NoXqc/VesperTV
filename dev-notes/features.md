@@ -720,3 +720,41 @@ see the record rows; View (the users' default) / None get one line saying record
 Recordings), View lists and plays. Shared Dart: Android, Apple TV, iPhone, computers (Recordings shows there once
 `DispatcharrDvr.serverDvr` is on). Details, endpoints, permissions, gaps: dev-notes/dispatcharr.md (last section). 19
 strings x 8 languages; remote.html Recordings row + guide.json.
+## Guide updates: Every hour + the Updating cue (2026-12-03, Claude, `claude/epg-hourly-cue`)
+Users: "Have a 1h interval option" and "Have a visual cue that it's still loading". Owner: TiviMate shows no programmes
+while it refreshes, "but that would cost the loss of the current EPG": the current guide stays on screen, a light cue says
+it's updating.
+
+- **Every hour** (Settings > Playlists & sources > TV guide (EPG) > General > Auto-refresh interval, "1 hour"): `AppConstants.refreshIntervalOptions`
+  starts with `hourlyRefreshMinutes` (60); 12 h stays the default. Picked = helper text under the field (more of the box; 3 h
+  or more on a slow box). An old install's stored 60 (the 15-120 min choices before the guide database) stays 12 h:
+  `StorageService.getRefreshInterval` takes 60 only with `vesper_refresh_hourly` (set by `setRefreshInterval(60)`, removed by
+  any other choice). Owner ("Apply all three", 2026-12-03): **closed, the guide updates every 3 h at most**
+  (`ContentDue.guideInterval`, `minGuideMinutes` 180; the app's own timer stays hourly while it runs); the help text says so.
+- **No stacked updates:** the timer's ticks go through `EpgService.autoRefreshTick`: skipped while an update runs, and when a
+  full update STARTED less than `minAutoGap` (3/4 of the interval: 45 min for hourly) ago and loaded (`_lastUpdateStart` <=
+  `lastUpdated`). From the start, not the end, so a 20-min hourly update still runs every hour; a failed one doesn't count
+  (its guides keep `_scheduleRetry`'s 15/30/60/120 min, the next tick tries everything). Log `EpgService: auto-update skipped:
+  ...`.
+- **The cue** (`widgets/guide_updating_cue.dart`, `GuideUpdatingCue`): "Updating TV guide…" ("... 2 of 5" with several guides)
+  in a small black pill, accent border + a static sync icon. Timeline guide: the right end of the hours line (beside the past
+  view's Now chip); Live list view: over the video's top left, beside the list. It listens to `EpgService.updating`
+  (`ValueNotifier<GuideUpdateProgress?>`, `(guide, guides)`, 0 = waiting for the live lists, null = no update) only, inside
+  its own RepaintBoundary: a step to the next guide repaints the pill alone, never the rows or the TV screen. **No spinner**
+  on purpose: an indeterminate spinner draws a frame every vsync for the whole update (minutes on the Homatics, §10 frame
+  cost). **Full updates only** (owner): automatic, Update EPG Now, the first load, a playlist's new guides (`loadAdded`), free
+  guides added in Settings (`loadGuides`), the closed-app update in the app; never the quiet retry of failed guides
+  (`_retryFailed` -> `_runRefresh(cue: false)`: `isLoading` true, `updating` / `loadingGuide` untouched).
+- **"Loading guide…"** (`noGuideDataLabel`) instead of "No program data available" while `EpgService.guideLoading`
+  (`loadingGuide`, a ValueNotifier: `updating != null` or the first update due) = a full update runs, or the first one is due (`startAutoRefresh` with no update stored, until a run ends or no playlist has a guide): a
+  whole empty Timeline row, its holes (`_holeBlock`), a catch-up row's live rest, the description panels (`_GuideNowPanel`,
+  `_ProgramDetails`) and the Live list's "No program data" line; and (owner) the player's Channel schedule
+  (`ChannelSchedulePanel`), info card (`LiveChannelInfoCard`), live info bar (`LiveInfoBar`), guide line (`EpgGuide`) on both
+  players (DesktopPlayerScreen uses the same widgets) and Search's channel lines (`SearchChannelTile`) through
+  `NoGuideDataText` / a ValueListenableBuilder on `loadingGuide`: only that text / line rebuilds when an update starts or ends. Was `isLoading || lastUpdated == null` on whole empty rows
+  only ("Loading EPG…"): it stayed "Loading" for good after a failed first update or with no guide at all. The rows already
+  rebuilt when `isLoading` flips (`_RowInputs.epgLoading`), so no new rebuilds.
+- Shared Dart: every platform (TvHomeScreen is the UI on TV boxes, phones, computers, iPhone, Apple TV). Not changed: Sports
+  Trak's "No program data".
+- 4 strings x 8 languages; remote.html "How often the guide updates" + guide.json. Tests: epg_hourly_update_test (9),
+  guide_updating_cue_test (3), no_guide_data_text_test (3), content_updates_test (+1).

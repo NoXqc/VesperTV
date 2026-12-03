@@ -4569,4 +4569,11 @@ const Map<String, String> kPlStreams = {
       "Zegar serwera nie zgadza się z zegarem tego urządzenia, więc cotygodniowe nagranie zaczęłoby się o złej godzinie.",
   "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.":
       "Nagrywanie na serwerze Dispatcharr wymaga „DVR Access: Manage”. Poproś administratora swojego Dispatcharr.",
+  // TV guide: Every hour + the Updating cue (2026-12-03).
+  "Updating TV guide…": "Aktualizowanie przewodnika TV…",
+  "Updating TV guide… {n} of {total}":
+      "Aktualizowanie przewodnika TV… {n} z {total}",
+  "Loading guide…": "Wczytywanie przewodnika…",
+  "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
+      "Każda aktualizacja pobiera i wczytuje cały przewodnik od nowa, więc co godzinę bardziej obciąża urządzenie. Na wolnym urządzeniu wybierz 3 godziny lub więcej. Gdy VesperTV jest zamknięty, przewodnik aktualizuje się najwyżej co 3 godziny.",
 };

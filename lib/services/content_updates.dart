@@ -147,9 +147,21 @@ class ContentDue {
         storage.getPlaylists().any((p) => p.enabled && p.guideUrls.isNotEmpty);
     if (!hasGuide) return null;
     final last = storage.getEpgLastUpdated();
-    return last == null
-        ? _overdue
-        : last.add(Duration(minutes: storage.getRefreshInterval()));
+    return last == null ? _overdue : last.add(guideInterval(storage));
+  }
+
+  /// Closed, the guide updates every [minGuideMinutes] at most: with Every
+  /// hour picked, a box in standby would read the whole guide each hour
+  /// (owner, 2026-12-03). The app's own timer keeps the hourly interval
+  /// while it runs (`EpgService.startAutoRefresh`).
+  static const int minGuideMinutes = 180;
+
+  /// The guide's interval while VesperTV is closed: Settings' interval,
+  /// at least [minGuideMinutes].
+  static Duration guideInterval(StorageService storage) {
+    final minutes = storage.getRefreshInterval();
+    return Duration(
+        minutes: minutes < minGuideMinutes ? minGuideMinutes : minutes);
   }
 
   /// How much earlier than due the job syncs a playlist: a quarter of its

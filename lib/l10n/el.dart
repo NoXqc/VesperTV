@@ -4698,4 +4698,10 @@ const Map<String, String> kElStreams = {
       "Το ρολόι του διακομιστή δεν ταιριάζει με αυτής της συσκευής, οπότε μια εβδομαδιαία εγγραφή θα ξεκινούσε σε λάθος ώρα.",
   "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.":
       "Η εγγραφή στον διακομιστή Dispatcharr χρειάζεται «DVR Access: Manage». Ζητήστε το από τον διαχειριστή του Dispatcharr σας.",
+  // TV guide: Every hour + the Updating cue (2026-12-03).
+  "Updating TV guide…": "Ενημέρωση οδηγού TV…",
+  "Updating TV guide… {n} of {total}": "Ενημέρωση οδηγού TV… {n} από {total}",
+  "Loading guide…": "Φόρτωση οδηγού…",
+  "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
+      "Κάθε ενημέρωση κατεβάζει και διαβάζει ξανά ολόκληρο τον οδηγό, οπότε η ωριαία ενημέρωση επιβαρύνει περισσότερο τη συσκευή. Σε αργή συσκευή, επιλέξτε 3 ώρες ή περισσότερο. Όταν το VesperTV είναι κλειστό, ο οδηγός ενημερώνεται το πολύ κάθε 3 ώρες.",
 };

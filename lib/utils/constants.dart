@@ -52,6 +52,9 @@ class AppConstants {
   static const String keyM3uUrl = 'nox_m3u_url';
   static const String keyEpgUrl = 'nox_epg_url';
   static const String keyRefreshInterval = 'nox_refresh_interval_minutes';
+  // Every hour picked since 2026-12-03: a pre-database install's stored 60
+  // (the old 15-120 min choices) stays the default without it.
+  static const String keyRefreshHourly = 'vesper_refresh_hourly';
   static const String keyTmdbApiKey = 'nox_tmdb_api_key';
   // Media Hub custom poster URL pattern (ArchivePosters), device-only.
   static const String keyArchivePosterPattern = 'vesper_archive_poster_pattern';
@@ -986,7 +989,18 @@ class AppConstants {
   /// EPG auto-refresh. Was 15-120 min — each refresh is ~45 s of heavy
   /// work on a Formuler (measured), so every 30 min cost a quarter of the
   /// box's time. A stored legacy value falls back to the default (see
-  /// `StorageService.getRefreshInterval`).
+  /// `StorageService.getRefreshInterval`). Every hour is back as a choice
+  /// (users, 2026-12-03; guides are read on a background isolate since
+  /// 2026-11-30), with a note that it uses more of the box; 12 h stays the
+  /// default, and a tick right after another update is skipped
+  /// (`EpgService.autoRefreshTick`).
   static const int defaultRefreshIntervalMinutes = 720;
-  static const List<int> refreshIntervalOptions = [180, 360, 720, 1440];
+  static const int hourlyRefreshMinutes = 60;
+  static const List<int> refreshIntervalOptions = [
+    hourlyRefreshMinutes,
+    180,
+    360,
+    720,
+    1440,
+  ];
 }

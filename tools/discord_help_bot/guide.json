@@ -272,6 +272,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "5804597ce734756c",
+    "category": "Live TV",
+    "title": "How often the guide updates",
+    "answer": "The guide updates by itself every 12 hours unless you pick 1, 3, 6 or 24 hours. Every hour downloads and reads the whole guide again each hour, so it uses more of the box: on a slow box, keep 3 hours or more. While VesperTV is closed (Update while VesperTV is closed), the guide updates every 3 hours at most. An update never stacks on another: right after Update EPG Now, the next hourly update waits. While the guide updates, the programmes already loaded stay on screen: Updating TV guide… shows at the right end of the guide's hours (with 2 of 5 when it reads several guides) or over the video beside the channel list, and channels without programmes say Loading guide… until it's done (also in the player's info and Channel schedule, and in Search). A guide that failed and is tried again by itself shows nothing.",
+    "controls": "Settings > Playlists & sources > TV guide (EPG) > Auto-refresh interval",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "c2d59d58a84b464c",
     "category": "Live TV",
     "title": "Free guides by country",

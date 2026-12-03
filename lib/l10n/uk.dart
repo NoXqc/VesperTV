@@ -4556,4 +4556,10 @@ const Map<String, String> kUkStreams = {
       "Годинник сервера не збігається з годинником цього пристрою, тож щотижневий запис почався б не в той час.",
   "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.":
       "Для запису на сервері Dispatcharr потрібен «DVR Access: Manage». Попросіть адміністратора вашого Dispatcharr.",
+  // TV guide: Every hour + the Updating cue (2026-12-03).
+  "Updating TV guide…": "Оновлення телегіду…",
+  "Updating TV guide… {n} of {total}": "Оновлення телегіду… {n} з {total}",
+  "Loading guide…": "Завантаження телегіду…",
+  "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
+      "Кожне оновлення заново завантажує й читає весь телегід, тож щогодини пристрій працює більше. На повільному пристрої виберіть 3 години або більше. Коли VesperTV закрито, телегід оновлюється не частіше ніж раз на 3 години.",
 };
