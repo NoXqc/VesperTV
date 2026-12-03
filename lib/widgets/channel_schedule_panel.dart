@@ -14,6 +14,7 @@ import '../services/recording_service.dart';
 import '../services/playlist_manager.dart';
 import '../utils/refined_finish.dart';
 import '../utils/time_format.dart';
+import 'guide_updating_cue.dart';
 import 'player_side_panel.dart';
 import 'programme_actions.dart';
 
@@ -341,10 +342,11 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
             ),
             Expanded(
               child: list.isEmpty
-                  ? Center(
-                      child: Text(tr('No program data available'),
-                          style: const TextStyle(
-                              color: Colors.white70, fontSize: 14)),
+                  ? const Center(
+                      // "Loading guide…" while a full guide update runs.
+                      child: NoGuideDataText(
+                          style:
+                              TextStyle(color: Colors.white70, fontSize: 14)),
                     )
                   : ListView.builder(
                       controller: _scroll,

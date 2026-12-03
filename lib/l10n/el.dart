@@ -4608,4 +4608,10 @@ const Map<String, String> kEl = {
       "Οι νέες ψηφιακές κυκλοφορίες ταινιών και σειρών στο Media Hub. Παίζουν από τον δικό σας διακομιστή πολυμέσων.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Οι αριθμοί που δίνει ο πάροχος ή ο διακομιστής σας (όπως το Tuliprox ή το Dispatcharr) στα κανάλια του, στον οδηγό. Μια λίστα χωρίς αριθμούς μετρά τις γραμμές της.",
+  // TV guide: Every hour + the Updating cue (2026-12-03).
+  "Updating TV guide…": "Ενημέρωση οδηγού TV…",
+  "Updating TV guide… {n} of {total}": "Ενημέρωση οδηγού TV… {n} από {total}",
+  "Loading guide…": "Φόρτωση οδηγού…",
+  "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
+      "Κάθε ενημέρωση κατεβάζει και διαβάζει ξανά ολόκληρο τον οδηγό, οπότε η ωριαία ενημέρωση επιβαρύνει περισσότερο τη συσκευή. Σε αργή συσκευή, επιλέξτε 3 ώρες ή περισσότερο. Όταν το VesperTV είναι κλειστό, ο οδηγός ενημερώνεται το πολύ κάθε 3 ώρες.",
 };

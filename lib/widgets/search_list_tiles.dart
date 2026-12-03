@@ -10,6 +10,7 @@ import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../services/epg_service.dart';
 import '../utils/time_format.dart';
+import 'guide_updating_cue.dart';
 import 'hold_to_activate.dart';
 import 'ink_layer.dart';
 
@@ -247,37 +248,43 @@ class SearchChannelTile extends StatelessWidget {
     final logo = channel.logoUrl;
     final logoW = 64 * scale, logoH = 40 * scale;
     const fallback = Icon(Icons.tv, color: Colors.white54);
-    return SearchListTile(
-      focusNode: focusNode,
-      height: SearchListTile.channelHeight * scale,
-      leading: SizedBox(
-        width: logoW,
-        height: logoH,
-        child: logo == null || logo.isEmpty
-            ? fallback
-            : CachedNetworkImage(
-                imageUrl: logo,
-                fit: BoxFit.contain,
-                memCacheWidth: (logoW * dpr).round(),
-                errorWidget: (_, __, ___) => fallback,
-              ),
-      ),
-      title: channel.name,
-      trailing: source,
-      starred: starred,
-      subtitle: now == null
-          ? tr('No program data')
-          : '${TimeFormat.hm.format(now.start.toLocal())}  ${now.title}',
-      progress: progress,
-      detail: next == null
-          ? null
-          : '${tr('Next')}  ${TimeFormat.hm.format(next.start.toLocal())}  '
-              '${next.title}',
-      onTap: onTap,
-      onHold: onHold,
-      onFocusGained: onFocusGained,
-      onLeft: onLeft,
-    );
+    Widget line(bool loadingGuide) => SearchListTile(
+          focusNode: focusNode,
+          height: SearchListTile.channelHeight * scale,
+          leading: SizedBox(
+            width: logoW,
+            height: logoH,
+            child: logo == null || logo.isEmpty
+                ? fallback
+                : CachedNetworkImage(
+                    imageUrl: logo,
+                    fit: BoxFit.contain,
+                    memCacheWidth: (logoW * dpr).round(),
+                    errorWidget: (_, __, ___) => fallback,
+                  ),
+          ),
+          title: channel.name,
+          trailing: source,
+          starred: starred,
+          subtitle: now == null
+              ? noGuideDataLabel(loadingGuide, short: true)
+              : '${TimeFormat.hm.format(now.start.toLocal())}  ${now.title}',
+          progress: progress,
+          detail: next == null
+              ? null
+              : '${tr('Next')}  ${TimeFormat.hm.format(next.start.toLocal())}  '
+                  '${next.title}',
+          onTap: onTap,
+          onHold: onHold,
+          onFocusGained: onFocusGained,
+          onLeft: onLeft,
+        );
+    // No programme: "Loading guide…" while a full guide update runs. Only
+    // this line follows it (Search never rebuilds for it).
+    final loading = epg?.loadingGuide;
+    if (now != null || loading == null) return line(false);
+    return ValueListenableBuilder<bool>(
+        valueListenable: loading, builder: (_, on, __) => line(on));
   }
 }
 

@@ -4479,4 +4479,11 @@ const Map<String, String> kPl = {
       "Nowe premiery cyfrowe filmów i seriali w Media Hub. Grają z Twojego własnego serwera multimediów.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Numery, które twój dostawca lub serwer (np. Tuliprox albo Dispatcharr) nadaje swoim kanałom, w przewodniku. Lista bez numerów liczy swoje wiersze.",
+  // TV guide: Every hour + the Updating cue (2026-12-03).
+  "Updating TV guide…": "Aktualizowanie przewodnika TV…",
+  "Updating TV guide… {n} of {total}":
+      "Aktualizowanie przewodnika TV… {n} z {total}",
+  "Loading guide…": "Wczytywanie przewodnika…",
+  "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
+      "Każda aktualizacja pobiera i wczytuje cały przewodnik od nowa, więc co godzinę bardziej obciąża urządzenie. Na wolnym urządzeniu wybierz 3 godziny lub więcej. Gdy VesperTV jest zamknięty, przewodnik aktualizuje się najwyżej co 3 godziny.",
 };

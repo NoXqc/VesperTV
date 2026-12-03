@@ -4657,4 +4657,11 @@ const Map<String, String> kFr = {
       "Les nouvelles sorties numériques de films et séries dans le Media Hub. Ils jouent depuis votre propre serveur multimédia.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Les numéros que votre fournisseur ou serveur (comme Tuliprox ou Dispatcharr) donne à ses chaînes, dans le guide. Une liste sans numéros compte ses lignes.",
+  // TV guide: Every hour + the Updating cue (2026-12-03).
+  "Updating TV guide…": "Mise à jour du guide télé…",
+  "Updating TV guide… {n} of {total}":
+      "Mise à jour du guide télé… {n} sur {total}",
+  "Loading guide…": "Chargement du guide…",
+  "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
+      "Chaque mise à jour télécharge et relit tout le guide : toutes les heures, l'appareil travaille davantage. Sur un appareil lent, choisissez 3 heures ou plus. Quand VesperTV est fermé, le guide se met à jour toutes les 3 heures au plus.",
 };

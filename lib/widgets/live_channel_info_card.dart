@@ -9,6 +9,7 @@ import '../services/epg_service.dart';
 import '../services/playlist_manager.dart';
 import '../utils/time_format.dart';
 import 'gold_tag.dart';
+import 'guide_updating_cue.dart';
 
 /// Compact live/catch-up information, with the schedule action inside its header.
 /// The player's existing node/key handler still owns all remote navigation.
@@ -101,7 +102,9 @@ class LiveChannelInfoCard extends StatelessWidget {
                   if (inline) ...[const SizedBox(width: 10), action],
                 ]),
                 if (program == null)
-                  Text(tr('No program data available'),
+                  // "Loading guide…" while a full guide update runs.
+                  NoGuideDataText(
+                      loading: epg.loadingGuide,
                       style:
                           const TextStyle(color: Colors.white70, fontSize: 12))
                 else ...[

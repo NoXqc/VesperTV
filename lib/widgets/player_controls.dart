@@ -29,6 +29,7 @@ import '../utils/video_quality.dart';
 import 'audio_delay_adjuster.dart';
 import 'data_pool_card.dart';
 import 'epg_guide.dart';
+import 'guide_updating_cue.dart';
 import 'gold_tag.dart';
 import 'hold_to_activate.dart';
 import 'live_buffer_picker.dart';
@@ -3174,10 +3175,15 @@ class LiveInfoBar extends StatelessWidget {
           ),
         divider(),
         Expanded(
-          child: Text(program?.title ?? tr('No program data available'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: program == null ? dim : strong),
+          child: program == null
+              // "Loading guide…" while a full guide update runs.
+              ? NoGuideDataText(
+                  loading: epg?.loadingGuide,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: dim)
+              : Text(program.title,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
         ),
         const SizedBox(width: 12),
         _LiveRemainingLabel(channelId: epgId, style: dim),

@@ -5,6 +5,7 @@ import '../utils/time_format.dart';
 import '../services/catchup_session.dart';
 import '../services/epg_service.dart';
 import '../l10n/l10n.dart';
+import 'guide_updating_cue.dart';
 
 /// Shows the current and next program for a channel.
 ///
@@ -34,7 +35,10 @@ class EpgGuide extends StatelessWidget {
 
     if (current == null && next == null) {
       return compact
-          ? Text(tr('No program data'), style: const TextStyle(fontSize: 12))
+          ? NoGuideDataText(
+              loading: epg.loadingGuide,
+              short: true,
+              style: const TextStyle(fontSize: 12))
           : const SizedBox.shrink();
     }
 

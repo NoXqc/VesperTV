@@ -4466,4 +4466,10 @@ const Map<String, String> kUk = {
       "Нові цифрові релізи фільмів і серіалів у Media Hub. Вони грають із вашого власного медіасервера.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Номери, які ваш провайдер або сервер (наприклад, Tuliprox чи Dispatcharr) дає своїм каналам, у телегіді. Список без номерів рахує свої рядки.",
+  // TV guide: Every hour + the Updating cue (2026-12-03).
+  "Updating TV guide…": "Оновлення телегіду…",
+  "Updating TV guide… {n} of {total}": "Оновлення телегіду… {n} з {total}",
+  "Loading guide…": "Завантаження телегіду…",
+  "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
+      "Кожне оновлення заново завантажує й читає весь телегід, тож щогодини пристрій працює більше. На повільному пристрої виберіть 3 години або більше. Коли VesperTV закрито, телегід оновлюється не частіше ніж раз на 3 години.",
 };

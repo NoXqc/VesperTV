@@ -54,6 +54,33 @@ void main() {
       expect(ContentDue.playlistsDue(storage, now), 1);
     });
 
+    // Owner, 2026-12-03: with Every hour picked, the closed app updates
+    // the guide every 3 hours at most (the app's own timer stays hourly).
+    test('Every hour: closed, the guide is due every 3 hours at most',
+        () async {
+      // M3U: no playlist sync due, only the guide.
+      await storage
+          .setPlaylists([playlist('a', mode: 'm3u', epg: 'http://x/epg.xml')]);
+      await storage.setRefreshInterval(60);
+      expect(storage.getRefreshInterval(), 60);
+      await storage.setEpgLastUpdated(now);
+      expect(ContentDue.guideInterval(storage), const Duration(hours: 3));
+      expect(ContentDue.guideDue(storage, now.add(const Duration(hours: 1))),
+          isFalse);
+      expect(
+          ContentDue.guideDue(
+              storage, now.add(const Duration(hours: 2, minutes: 59))),
+          isFalse);
+      expect(ContentDue.guideDue(storage, now.add(const Duration(hours: 3))),
+          isTrue);
+      expect(ContentDue.next(storage, now), now.add(const Duration(hours: 3)));
+      // Longer intervals are kept as they are.
+      await storage.setRefreshInterval(720);
+      expect(ContentDue.guideInterval(storage), const Duration(hours: 12));
+      expect(ContentDue.guideDue(storage, now.add(const Duration(hours: 3))),
+          isFalse);
+    });
+
     test('recent ones are not, and next is the earliest', () async {
       await storage.setPlaylists([
         playlist('a', epg: 'http://x/epg.xml'),

@@ -198,12 +198,20 @@ class _EpgSettingsScreenState extends State<EpgSettingsScreen>
                               decoration: InputDecoration(
                                 labelText: tr('Auto-refresh interval'),
                                 border: const OutlineInputBorder(),
+                                // Every hour: what it costs the box.
+                                helperText: _refreshInterval ==
+                                        AppConstants.hourlyRefreshMinutes
+                                    ? tr(
+                                        'Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.')
+                                    : null,
+                                helperMaxLines: 3,
                               ),
                               items: AppConstants.refreshIntervalOptions
                                   .map((m) => DropdownMenuItem(
                                       value: m,
-                                      child: Text(
-                                          tr('{p} hours', {'p': m ~/ 60}))))
+                                      child: Text(m == 60
+                                          ? tr('1 hour')
+                                          : tr('{p} hours', {'p': m ~/ 60}))))
                                   .toList(),
                               onChanged: (value) {
                                 if (value != null) _applyInterval(value);

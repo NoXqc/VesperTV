@@ -21,6 +21,10 @@ import '../l10n/l10n.dart';
 /// programmes for — see [EpgService.refresh]'s doc comment.
 typedef EpgSource = ({String url, Set<String> knownChannelIds});
 
+/// A guide update running now ([EpgService.updating]): [guide] = the guide
+/// it's on (1-based; 0 = still waiting for the live lists) of [guides].
+typedef GuideUpdateProgress = ({int guide, int guides});
+
 /// Every EPG channel id this service touches — a feed's own `<channel id>`,
 /// a provider's `epg_channel_id`, a manual override, an M3U `tvg-id` — is
 /// normalized through this before it's ever used as a map key or compared.
@@ -84,7 +88,9 @@ List<EpgProgram> _untangle(List<EpgRow> rows) {
 /// - [hasPrograms] reads [_withData].
 class EpgService extends ChangeNotifier {
   EpgService(this._storage, {@visibleForTesting EpgDatabase? database})
-      : _db = database ?? EpgDatabase();
+      : _db = database ?? EpgDatabase() {
+    updating.addListener(_syncLoadingGuide);
+  }
 
   final StorageService _storage;
   final EpgDatabase _db;
@@ -424,10 +430,52 @@ class EpgService extends ChangeNotifier {
   bool isLoading = false;
   String? error;
 
+  /// The full guide update running now (automatic, Update EPG Now, the
+  /// first load, Settings changes that load guides; not the retry of the
+  /// guides that failed, owner 2026-12-03), null when none: the guide's
+  /// "Updating TV guide…" cue listens to this alone. Its own notifier, not
+  /// [notifyListeners]: `TvHomeScreen` watches this whole service, and a
+  /// step from one guide to the next must not rebuild the TV screen.
+  final ValueNotifier<GuideUpdateProgress?> updating = ValueNotifier(null);
+
+  /// No guide update has finished yet this run while the first one is due
+  /// ([startAutoRefresh] with no update ever stored): see [loadingGuide].
+  bool _firstLoadPending = false;
+
+  /// Rows / lines without programmes say "Loading guide…" instead of "No
+  /// program data (available)": a full update is running ([updating]), or
+  /// the first one is about to. Back to the normal text once it ends,
+  /// loaded or not (it used to stay "Loading" for good while no update had
+  /// ever succeeded, a playlist without any guide included). Changes only
+  /// when an update starts or ends: the player's panels and Search's lines
+  /// listen to it alone (`NoGuideDataText`), the TV screen reads
+  /// [guideLoading] when it rebuilds.
+  final ValueNotifier<bool> loadingGuide = ValueNotifier(false);
+  bool get guideLoading => loadingGuide.value;
+
+  void _syncLoadingGuide() =>
+      loadingGuide.value = updating.value != null || _firstLoadPending;
+
+  void _setFirstLoadPending(bool on) {
+    if (_firstLoadPending == on) return;
+    _firstLoadPending = on;
+    _syncLoadingGuide();
+    notifyListeners();
+  }
+
+  /// When the last full update (every guide, counted as an update)
+  /// started: the auto-refresh skips a tick right after one
+  /// ([autoRefreshTick]).
+  DateTime? _lastUpdateStart;
+
   /// The refresh running now ([_runRefresh]): [refreshOnce] waits for it.
   Future<void>? _running;
 
   Timer? _refreshTimer;
+
+  /// The interval [startAutoRefresh] was given.
+  Duration _autoInterval =
+      const Duration(minutes: AppConstants.defaultRefreshIntervalMinutes);
 
   /// Evaluated fresh on every auto-refresh tick (not a frozen snapshot
   /// taken once at `startAutoRefresh` time) — playlists can be
@@ -518,11 +566,15 @@ class EpgService extends ChangeNotifier {
   /// isolate for ~30 s on a Formuler, and the first seconds after the
   /// splash are when weak boxes used to crash under load (see main.dart's
   /// splash comments). The stored guide is already on screen meanwhile.
+  ///
+  /// Each tick goes through [autoRefreshTick], which skips it right after
+  /// another update (Every hour, 2026-12-03).
   void startAutoRefresh(
       int minutes, List<EpgSource> Function() sourcesProvider) {
     _refreshTimer?.cancel();
     _sourcesProvider = sourcesProvider;
     final interval = Duration(minutes: minutes);
+    _autoInterval = interval;
     final age = lastUpdated == null
         ? interval
         : DateTime.now().difference(lastUpdated!);
@@ -530,10 +582,44 @@ class EpgService extends ChangeNotifier {
     if (firstDelay < _minFirstRefreshDelay) {
       firstDelay = _minFirstRefreshDelay;
     }
+    if (lastUpdated == null && !isLoading) _setFirstLoadPending(true);
     _refreshTimer = Timer(firstDelay, () {
-      refreshAll();
-      _refreshTimer = Timer.periodic(interval, (_) => refreshAll());
+      unawaited(autoRefreshTick());
+      _refreshTimer =
+          Timer.periodic(interval, (_) => unawaited(autoRefreshTick()));
     });
+  }
+
+  /// A full update that started less than this before a tick, and loaded,
+  /// makes the tick skip: 45 min for Every hour (Update EPG Now at 10:50
+  /// and the hourly tick at 11:00 read every guide twice in ten minutes on
+  /// a box where one update is heavy work). From the update's start, not
+  /// its end: an hourly update that takes 20 min still runs every hour.
+  static Duration minAutoGap(Duration interval) => interval * 3 ~/ 4;
+
+  /// The auto-refresh timer's tick: [refreshAll], unless an update is
+  /// running (that one is the update) or a full update started less than
+  /// [minAutoGap] ago and loaded. A failed one doesn't count (its guides
+  /// are retried on their own schedule, [_scheduleRetry], and the next tick
+  /// tries everything again). True when it refreshed. [now]: tests.
+  Future<bool> autoRefreshTick({DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    if (isLoading) {
+      debugPrint('EpgService: auto-update skipped: an update is running');
+      return false;
+    }
+    final started = _lastUpdateStart;
+    final loaded = lastUpdated;
+    if (started != null &&
+        loaded != null &&
+        !loaded.isBefore(started) &&
+        at.difference(started) < minAutoGap(_autoInterval)) {
+      debugPrint('EpgService: auto-update skipped: the guide updated '
+          '${at.difference(started).inMinutes} min ago');
+      return false;
+    }
+    await refreshAll();
+    return true;
   }
 
   void stopAutoRefresh() {
@@ -591,7 +677,8 @@ class EpgService extends ChangeNotifier {
       _scheduleRetry(const {}, of: 0);
       return;
     }
-    await _runRefresh(sources, only: urls);
+    // Quiet: no "Updating TV guide…" cue for one guide tried again.
+    await _runRefresh(sources, only: urls, cue: false);
   }
 
   /// Tests: the guides the pending retry downloads again.
@@ -616,7 +703,11 @@ class EpgService extends ChangeNotifier {
     if (_sourcesProvider == null) return;
     final sources = _sourcesProvider?.call() ?? const [];
     _sourceChannels.removeWhere((url, _) => !sources.any((s) => s.url == url));
-    if (sources.isEmpty) return;
+    if (sources.isEmpty) {
+      // No playlist has a guide: nothing is coming.
+      _setFirstLoadPending(false);
+      return;
+    }
     await _runRefresh(sources);
   }
 
@@ -686,10 +777,13 @@ class EpgService extends ChangeNotifier {
   /// [only]: a retry ([_retryFailed]) downloads just these guides; the
   /// others keep the channels they filled (the guides' order is still the
   /// priority) and [lastUpdated] stays (their next update stays due).
+  ///
+  /// [cue]: [updating] / [loadingGuide] follow this run (the guide's
+  /// "Updating TV guide…" and "Loading guide…"); false for a retry.
   Future<void> _runRefresh(List<EpgSource> sources,
-      {bool countsAsUpdate = true, Set<String>? only}) {
-    final run =
-        _refreshSources(sources, countsAsUpdate: countsAsUpdate, only: only);
+      {bool countsAsUpdate = true, Set<String>? only, bool cue = true}) {
+    final run = _refreshSources(sources,
+        countsAsUpdate: countsAsUpdate, only: only, cue: cue);
     _running = run;
     return run.whenComplete(() {
       if (identical(_running, run)) _running = null;
@@ -697,8 +791,12 @@ class EpgService extends ChangeNotifier {
   }
 
   Future<void> _refreshSources(List<EpgSource> sources,
-      {required bool countsAsUpdate, Set<String>? only}) async {
+      {required bool countsAsUpdate,
+      Set<String>? only,
+      required bool cue}) async {
     isLoading = true;
+    if (countsAsUpdate && only == null) _lastUpdateStart = DateTime.now();
+    if (cue) updating.value = (guide: 0, guides: 0);
     notifyListeners();
     try {
       await init();
@@ -735,12 +833,18 @@ class EpgService extends ChangeNotifier {
       final failed = <String>{};
       final started = DateTime.now();
       var loaded = 0;
+      // "2 of 5" on the guide's cue: the guides this update downloads.
+      final guides =
+          merged.keys.where((u) => only == null || only.contains(u)).length;
+      var guide = 0;
       for (final entry in merged.entries) {
         final url = entry.key;
         if (only != null && !only.contains(url)) {
           covered.addAll(await _filledBy(url));
           continue;
         }
+        guide++;
+        if (cue) updating.value = (guide: guide, guides: guides);
         var filter = entry.value ?? const <String>{};
         if (fresh != null && fresh.containsKey(url)) {
           final shown = fresh[url];
@@ -787,6 +891,9 @@ class EpgService extends ChangeNotifier {
       await _reloadCaches();
     } finally {
       isLoading = false;
+      _firstLoadPending = false;
+      if (cue) updating.value = null;
+      _syncLoadingGuide();
       notifyListeners();
     }
   }
@@ -1180,6 +1287,8 @@ class EpgService extends ChangeNotifier {
     _retryTimer?.cancel();
     _soonTimer?.cancel();
     guideRowsLoaded.dispose();
+    updating.dispose();
+    loadingGuide.dispose();
     super.dispose();
   }
 }

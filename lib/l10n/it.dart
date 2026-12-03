@@ -4646,4 +4646,10 @@ const Map<String, String> kIt = {
       "Le nuove uscite digitali di film e serie nel Media Hub. Si riproducono dal tuo server multimediale.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "I numeri che il tuo fornitore o server (come Tuliprox o Dispatcharr) dà ai suoi canali, nella guida. Una lista senza numeri conta le sue righe.",
+  // TV guide: Every hour + the Updating cue (2026-12-03).
+  "Updating TV guide…": "Aggiornamento guida TV…",
+  "Updating TV guide… {n} of {total}": "Aggiornamento guida TV… {n} di {total}",
+  "Loading guide…": "Caricamento guida…",
+  "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
+      "Ogni aggiornamento scarica e rilegge tutta la guida, quindi ogni ora impegna di più il dispositivo. Su un dispositivo lento, scegli 3 ore o più. Con VesperTV chiuso, la guida si aggiorna al massimo ogni 3 ore.",
 };

@@ -429,13 +429,25 @@ class StorageService {
   int getRefreshInterval() {
     final stored = _prefs.getInt(AppConstants.keyRefreshInterval);
     // A pre-database install stored 15-120 min — not an option any more.
+    // 60 is again (Every hour), but only when picked since then: an old
+    // install's 60 would otherwise come back as an hourly update.
+    if (stored == AppConstants.hourlyRefreshMinutes &&
+        _prefs.getBool(AppConstants.keyRefreshHourly) != true) {
+      return AppConstants.defaultRefreshIntervalMinutes;
+    }
     return AppConstants.refreshIntervalOptions.contains(stored)
         ? stored!
         : AppConstants.defaultRefreshIntervalMinutes;
   }
 
-  Future<void> setRefreshInterval(int minutes) =>
-      _prefs.setInt(AppConstants.keyRefreshInterval, minutes);
+  Future<void> setRefreshInterval(int minutes) async {
+    if (minutes == AppConstants.hourlyRefreshMinutes) {
+      await _prefs.setBool(AppConstants.keyRefreshHourly, true);
+    } else {
+      await _prefs.remove(AppConstants.keyRefreshHourly);
+    }
+    await _prefs.setInt(AppConstants.keyRefreshInterval, minutes);
+  }
 
   /// Null/empty means "release-date sorting is off" — `TmdbEnrichmentService`
   /// treats a missing key as a no-op rather than erroring, so a user who

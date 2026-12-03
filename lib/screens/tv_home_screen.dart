@@ -70,6 +70,7 @@ import '../widgets/video_tap_layer.dart';
 import '../widgets/catalog_warmup_banner.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/gap_extent_list.dart';
+import '../widgets/guide_updating_cue.dart';
 import '../widgets/hd_network_image.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/live_resume_hint.dart';
@@ -8054,6 +8055,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     ),
                   ),
                 ),
+                // "Updating TV guide…" over the video's top left, beside the
+                // list, while a guide update runs (the Timeline guide shows
+                // it on its hours line). Its own listener and layer.
+                Positioned(
+                  top: 12,
+                  left: 380 + 12,
+                  child: GuideUpdatingCue(progress: epg.updating),
+                ),
                 // The description sits right of the list, over the video, and
                 // follows the highlighted channel (the playing one otherwise).
                 if (cardWidth >= 220)
@@ -11186,7 +11195,9 @@ class _CurrentProgramLine extends StatelessWidget {
     final epg = context.watch<EpgService>();
     final current = epg.getCurrentProgram(channelId);
     if (current == null)
-      return Text(tr('No program data'), style: const TextStyle(fontSize: 12));
+      return Text(
+          epg.guideLoading ? tr('Loading guide…') : tr('No program data'),
+          style: const TextStyle(fontSize: 12));
     return Text(current.title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -11257,7 +11268,7 @@ class _ProgramDetails extends StatelessWidget {
               ),
             ],
           ] else
-            Text(tr('No program data available'),
+            Text(noGuideDataLabel(epg.guideLoading),
                 style: const TextStyle(color: Colors.white70)),
           if (next != null) ...[
             const SizedBox(height: 8),
@@ -11384,7 +11395,7 @@ class _GuideNowPanel extends StatelessWidget {
               ),
             ],
           ] else
-            Text(tr('No program data available'),
+            Text(noGuideDataLabel(epg.guideLoading),
                 style: const TextStyle(color: Colors.white70)),
         ],
       ),
@@ -12854,8 +12865,10 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     // genuinely has none" for a row with nothing to show — reported on
     // real hardware as every row rendering completely empty (nothing to
     // focus, so Down couldn't even reach past it) during the window
-    // before EPG had loaded at all.
-    final epgLoading = widget.epg.isLoading || widget.epg.lastUpdated == null;
+    // before EPG had loaded at all. Only while an update runs (or the first
+    // one is due): "Loading guide…" for good after a failed first update
+    // read as broken too.
+    final epgLoading = widget.epg.guideLoading;
     // Open programme details: the gap under that row in both lists.
     final detailsRow = _detailsRow;
     final gapRow = detailsRow != null &&
@@ -12916,17 +12929,30 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
                         ),
                       ),
                     ),
-                    // In the past: a way back to now for touch / mouse
-                    // (the remote has Back). Out of D-pad traversal.
-                    if (widget.anchor != null)
-                      Positioned(
-                        right: 4,
-                        top: 2,
-                        bottom: 2,
-                        child: ExcludeFocus(
-                          child: _GuideNowChip(onPressed: () => backToNow()),
+                    // The right end: "Updating TV guide…" while an update
+                    // runs (its own layer + listener: the rows never rebuild
+                    // for it), and in the past, a way back to now for touch
+                    // / mouse (the remote has Back). Out of D-pad traversal.
+                    Positioned(
+                      right: 4,
+                      top: 2,
+                      bottom: 2,
+                      child: ExcludeFocus(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Center(
+                              child: GuideUpdatingCue(
+                                  progress: widget.epg.updating),
+                            ),
+                            if (widget.anchor != null) ...[
+                              const SizedBox(width: 6),
+                              _GuideNowChip(onPressed: () => backToNow()),
+                            ],
+                          ],
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -14118,9 +14144,7 @@ class _TimelineRow extends StatelessWidget {
           padding: const EdgeInsets.only(top: 4, bottom: 4),
           child: _ProgramBlock(
             program: null,
-            placeholderLabel: epgLoading
-                ? tr('Loading EPG…')
-                : tr('No program data available'),
+            placeholderLabel: noGuideDataLabel(epgLoading),
             isNow: false,
             translucent: translucent,
             onOpen: onOpen,
@@ -14246,7 +14270,8 @@ class _TimelineRow extends StatelessWidget {
     ];
   }
 
-  /// "No program data available" over [h]: OK plays the channel live.
+  /// "No program data available" over [h] ("Loading guide…" while the
+  /// guide updates): OK plays the channel live.
   Widget _holeBlock(({DateTime start, DateTime end}) h) {
     final left = _leftOf(h.start);
     final width = h.end.difference(h.start).inMinutes * pixelsPerMinute;
@@ -14258,7 +14283,7 @@ class _TimelineRow extends StatelessWidget {
       bottom: 4,
       child: _ProgramBlock(
         program: null,
-        placeholderLabel: tr('No program data available'),
+        placeholderLabel: noGuideDataLabel(epgLoading),
         isNow: false,
         ended: !h.end.isAfter(DateTime.now()),
         translucent: translucent,
@@ -14355,7 +14380,7 @@ class _TimelineRow extends StatelessWidget {
       bottom: 4,
       child: _ProgramBlock(
         program: null,
-        placeholderLabel: tr('No program data available'),
+        placeholderLabel: noGuideDataLabel(epgLoading),
         isNow: false,
         translucent: translucent,
         onOpen: onOpen,
