@@ -4657,4 +4657,44 @@ const Map<String, String> kFr = {
       "Les nouvelles sorties numériques de films et séries dans le Media Hub. Ils jouent depuis votre propre serveur multimédia.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Les numéros que votre fournisseur ou serveur (comme Tuliprox ou Dispatcharr) donne à ses chaînes, dans le guide. Une liste sans numéros compte ses lignes.",
+  // Dispatcharr DVR (2026-12-03)
+  "Dispatcharr records it, even with this box off.":
+      "Dispatcharr l’enregistre, même avec ce boîtier éteint.",
+  "Record every episode on the server":
+      "Enregistrer chaque épisode sur le serveur",
+  "New episodes only":
+      "Nouveaux épisodes seulement",
+  "Only the ones the guide marks as new":
+      "Seulement ceux que le guide indique comme nouveaux",
+  "The server records every episode of {title}.":
+      "Le serveur enregistrera chaque épisode de {title}.",
+  "The server records the new episodes of {title}.":
+      "Le serveur enregistrera les nouveaux épisodes de {title}.",
+  "Dispatcharr has no guide for this channel, so it can't find the episodes.":
+      "Dispatcharr n'a pas de guide pour cette chaîne, il ne peut donc pas trouver les épisodes.",
+  "On the Dispatcharr server":
+      "Sur le serveur Dispatcharr",
+  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.":
+      "Rien sur le serveur Dispatcharr pour l'instant. Maintenez OK sur une chaîne en direct et choisissez Enregistrer sur le serveur.",
+  "A recording on the Dispatcharr server is ready.":
+      "Un enregistrement sur le serveur Dispatcharr est prêt.",
+  "A recording on the Dispatcharr server stopped early. What it recorded is in Recordings.":
+      "Un enregistrement sur le serveur Dispatcharr s'est arrêté avant la fin. Ce qu'il a enregistré est dans Enregistrements.",
+  "A recording on the Dispatcharr server failed.":
+      "Un enregistrement sur le serveur Dispatcharr a échoué.",
+  // Dispatcharr weekly recording + DVR Access (2026-12-03)
+  "For 1 month":
+      "Pendant 1 mois",
+  "For 3 months":
+      "Pendant 3 mois",
+  "For 6 months":
+      "Pendant 6 mois",
+  "Until {date}":
+      "Jusqu'au {date}",
+  "The server records {title} every {day} at {time} until {date}.":
+      "Le serveur enregistrera {title} chaque {day} à {time} jusqu'au {date}.",
+  "The server's clock doesn't match this device's, so a weekly recording would start at the wrong time.":
+      "L'horloge du serveur ne correspond pas à celle de cet appareil : un enregistrement hebdomadaire commencerait à la mauvaise heure.",
+  "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.":
+      "Enregistrer sur le serveur Dispatcharr demande « DVR Access: Manage ». Demandez-le à l'administrateur de votre Dispatcharr.",
 };

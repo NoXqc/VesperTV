@@ -21,6 +21,7 @@ import '../../services/playback_service.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/recording_service.dart';
 import '../../services/tuliprox.dart';
+import '../../services/dispatcharr.dart';
 import '../../services/apple_tv_remote.dart';
 import '../../services/auto_start.dart';
 import '../../widgets/settings_scaffold.dart';
@@ -593,11 +594,13 @@ class SettingsCatalog {
               tr('Removes the Media Hub tab.'),
               !prefs.hideArchive,
               (v) => prefs.setHideArchive(!v)),
-          // Apple TV: the Tuliprox server's recordings, once its DVR is
-          // on, and the network folder's videos once one is set up.
+          // Apple TV: the Tuliprox / Dispatcharr server's recordings, once
+          // its DVR is on, and the network folder's videos once one is set
+          // up.
           if (RecordingService.downloadsSupported ||
               (RecordingService.serverRecordingsOnly &&
                   (Tuliprox.instance.serverDvr.value ||
+                      DispatcharrDvr.instance.serverDvr.value ||
                       RecordingService.instance.networkFolderSet.value)))
             _tab(
                 'tab_recordings',

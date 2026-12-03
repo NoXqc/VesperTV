@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../services/dispatcharr.dart';
 import '../services/network_files.dart';
 import '../services/playlist_manager.dart';
 import '../services/recording_service.dart';
@@ -14,6 +15,7 @@ import '../services/tuliprox.dart';
 import '../utils/constants.dart';
 import '../utils/time_format.dart';
 import '../utils/tv_theme.dart';
+import '../widgets/dispatcharr_record.dart';
 import '../widgets/download_sheet.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/hd_network_image.dart';
@@ -63,16 +65,83 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
   /// [_server] has been read once (the server-only page says Loading… until).
   bool _serverRead = false;
 
+  /// The viewer's Dispatcharr's recordings and series rules (its DVR).
+  DispatcharrServerRecordings? _dispatcharr;
+  bool _dispatcharrRead = false;
+
+  /// Playlist channel logos by Dispatcharr channel id (Xtream playlists).
+  Map<int, String> _dispatcharrLogos = const {};
+
+  /// Reads [_dispatcharr] again while something there records or starts
+  /// soon (its status changes on the server).
+  Timer? _dispatcharrPoll;
+
   @override
   void initState() {
     super.initState();
     _service.addListener(_changed);
     Tuliprox.instance.recordingsChanged.addListener(_serverChanged);
+    DispatcharrDvr.instance.recordingsChanged.addListener(_dispatcharrChanged);
     unawaited(_service.init().then((_) async {
       await _service.refreshStatus();
       await _loadNetwork();
     }));
     unawaited(_loadServer());
+    unawaited(_loadDispatcharr());
+  }
+
+  void _dispatcharrChanged() => unawaited(_loadDispatcharr());
+
+  /// The viewer's Dispatcharr (Settings > Dispatcharr), when this account
+  /// may see its recordings and a playlist of this profile plays from it.
+  Future<void> _loadDispatcharr() async {
+    _dispatcharrPoll?.cancel();
+    if (!mounted) return;
+    final manager = context.read<PlaylistManager>();
+    await manager.ensureLiveChannelsLoaded();
+    if (!mounted) return;
+    final channels = manager.visibleChannels(category: 'tv');
+    final at = await DispatcharrDvr.instance.serverRecordings(channels);
+    if (!mounted) return;
+    final logos = <int, String>{};
+    if (at != null) {
+      final wanted = {for (final r in at.recordings) r.channelId};
+      final playlists = {
+        for (final c in DispatcharrDvr.instance.onePerPlaylist(channels))
+          c.playlistId
+      };
+      for (final c in channels) {
+        if (!playlists.contains(c.playlistId) || c.logoUrl == null) continue;
+        final id = Dispatcharr.instance.refOf(c)?.id;
+        if (id != null && wanted.contains(id)) logos[id] ??= c.logoUrl!;
+        if (logos.length == wanted.length) break;
+      }
+      final now = DateTime.now();
+      debugPrint('DispatcharrDvr: Recordings page: '
+          '${at.recordings.length} recording(s) '
+          '(${at.recordings.where((r) => r.finished).length} done, '
+          '${at.recordings.where((r) => r.running).length} recording, '
+          '${at.recordings.where((r) => r.upcoming(now)).length} to come), '
+          '${at.rules.length} series rule(s), ${at.access.name}');
+      // A status changes on the server: read again while one records,
+      // starts within 10 minutes or just ended.
+      final busy = at.recordings.any((r) =>
+          r.running ||
+          (r.upcoming(now) &&
+              r.start.difference(now) < const Duration(minutes: 10)) ||
+          (!r.finished &&
+              now.difference(r.end) < const Duration(minutes: 5) &&
+              !r.end.isAfter(now)));
+      if (busy) {
+        _dispatcharrPoll = Timer(
+            const Duration(seconds: 30), () => unawaited(_loadDispatcharr()));
+      }
+    }
+    setState(() {
+      _dispatcharr = at;
+      _dispatcharrLogos = logos;
+      _dispatcharrRead = true;
+    });
   }
 
   void _serverChanged() => unawaited(_loadServer());
@@ -138,6 +207,9 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
   void dispose() {
     _service.removeListener(_changed);
     Tuliprox.instance.recordingsChanged.removeListener(_serverChanged);
+    DispatcharrDvr.instance.recordingsChanged
+        .removeListener(_dispatcharrChanged);
+    _dispatcharrPoll?.cancel();
     super.dispose();
   }
 
@@ -446,15 +518,19 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                 series.isEmpty &&
                 offered.isEmpty &&
                 !_server.any(_serverHasItems) &&
+                !_dispatcharrHasItems(_dispatcharr) &&
                 !_netLoading &&
                 !(serverOnly && _service.settings.network != null))
               Padding(
                 padding: const EdgeInsets.only(top: 40),
                 child: Text(
                   serverOnly
-                      ? _serverRead
-                          ? tr(
-                              'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.')
+                      ? _serverRead && _dispatcharrRead
+                          ? _server.isEmpty && _dispatcharr != null
+                              ? tr(
+                                  'Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.')
+                              : tr(
+                                  'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.')
                           : tr('Loading…')
                       : '${tr('Nothing recorded yet. Hold OK on a game in {tab} and pick Record, or hold OK on a live channel.', {
                               'tab': AppConstants.sportsTabName
@@ -474,6 +550,9 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
               if (_serverSection(at,
                       autofocus: first, several: _server.length > 1)
                   case final section?)
+                section,
+            if (_dispatcharr case final at?)
+              if (_dispatcharrSection(at, autofocus: first) case final section?)
                 section,
             if (all.isNotEmpty)
               Text(
@@ -745,6 +824,433 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
       }
     }
     Tuliprox.instance.recordingsChanged.value++;
+  }
+
+  /// [_dispatcharrSection] has something to show for [at]: recordings,
+  /// rules, or (an account that may not record) why there's no Record on
+  /// the server.
+  static bool _dispatcharrHasItems(DispatcharrServerRecordings? at) =>
+      at != null &&
+      (at.recordings.isNotEmpty ||
+          at.rules.isNotEmpty ||
+          at.weekly.isNotEmpty ||
+          !at.access.canRecord);
+
+  /// "On the Dispatcharr server": its series and weekly rules (each with
+  /// how many it has to come and the next one), then what records now,
+  /// the one-off recordings to come and what it recorded. An account that
+  /// may only watch gets one line on what recording needs. Null when
+  /// there is nothing.
+  Widget? _dispatcharrSection(DispatcharrServerRecordings at,
+      {required bool autofocus}) {
+    if (!_dispatcharrHasItems(at)) return null;
+    final now = DateTime.now();
+    final rules = at.rules;
+    final weeklyIds = {for (final w in at.weekly) w.id};
+    bool ruled(DispatcharrRecording r) =>
+        weeklyIds.contains(r.ruleId) || rules.any((rule) => rule.covers(r));
+    final running = [
+      for (final r in at.recordings)
+        if (r.running) r
+    ]..sort((a, b) => a.start.compareTo(b.start));
+    // A rule's airings show on its card, not one by one.
+    final coming = [
+      for (final r in at.recordings)
+        if (r.upcoming(now) && !ruled(r)) r
+    ]..sort((a, b) => a.start.compareTo(b.start));
+    final past = [
+      for (final r in at.recordings)
+        if (r.finished || r.failed(now)) r
+    ]..sort((a, b) => b.start.compareTo(a.start));
+    final cards = <Widget>[];
+    void add(Widget Function(bool autofocus) card) =>
+        cards.add(card(autofocus && cards.isEmpty));
+    for (final rule in rules) {
+      add((focus) => _RecordingCard(
+            entry: _dispatcharrRuleEntry(at, rule, now),
+            autofocus: focus,
+            status: _dispatcharrRuleStatus(at, rule, now),
+            onTap: () => _dispatcharrRuleMenu(at, rule),
+            onHold: () => _dispatcharrRuleMenu(at, rule),
+          ));
+    }
+    for (final rule in at.weekly) {
+      add((focus) => _RecordingCard(
+            entry: _dispatcharrWeeklyEntry(at, rule, now),
+            autofocus: focus,
+            status: _dispatcharrWeeklyStatus(at, rule, now),
+            onTap: () => _dispatcharrWeeklyMenu(at, rule),
+            onHold: () => _dispatcharrWeeklyMenu(at, rule),
+          ));
+    }
+    for (final r in [...running, ...coming, ...past]) {
+      add((focus) => _RecordingCard(
+            entry: _dispatcharrEntry(at, r, now),
+            autofocus: focus,
+            status: _dispatcharrStatus(r, now),
+            onTap: () => _dispatcharrOpen(at, r),
+            onHold: () => _dispatcharrMenu(at, r),
+          ));
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('On the Dispatcharr server').toUpperCase(),
+              style: const TextStyle(
+                  fontSize: 12, letterSpacing: 1.2, color: Colors.white54)),
+          const SizedBox(height: 8),
+          if (!at.access.canRecord) const DispatcharrNeedsManage(),
+          if (cards.isNotEmpty) Wrap(children: cards),
+        ],
+      ),
+    );
+  }
+
+  /// A Dispatcharr recording drawn like a channel recording.
+  RecordingEntry _dispatcharrEntry(
+      DispatcharrServerRecordings at, DispatcharrRecording r, DateTime now) {
+    final channel = at.channelNames[r.channelId] ?? 'Dispatcharr';
+    final title = r.title.isEmpty ? channel : r.title;
+    return RecordingEntry(
+      id: 'dsp:${r.id}',
+      title: title,
+      league: '',
+      gameKey: '',
+      leagueId: '',
+      gameStart: r.start,
+      startAt: r.start,
+      endAt: r.end,
+      channelId: '',
+      channelName: channel,
+      channelLogo: _dispatcharrLogos[r.channelId],
+      playlistId: '',
+      url: '',
+      path: '',
+      program: r.subtitle.isEmpty ? title : '$title · ${r.subtitle}',
+      bytes: r.bytes,
+      state: r.running
+          ? RecState.recording
+          : r.status == 'interrupted'
+              ? RecState.interrupted
+              : r.finished
+                  ? RecState.done
+                  : r.failed(now)
+                      ? RecState.failed
+                      : RecState.scheduled,
+    );
+  }
+
+  /// A Dispatcharr series rule drawn like a channel recording: its title,
+  /// which airings, and the next one.
+  RecordingEntry _dispatcharrRuleEntry(DispatcharrServerRecordings at,
+      DispatcharrSeriesRule rule, DateTime now) {
+    final id = rule.channelId;
+    final channel = (id == null ? null : at.channelNames[id]) ??
+        (rule.tvgId.isEmpty ? 'Dispatcharr' : rule.tvgId);
+    final next = _dispatcharrComing(at, rule, now).firstOrNull;
+    return RecordingEntry(
+      id: 'dsprule:${rule.tvgId}|${rule.title}',
+      title: rule.title,
+      league: '',
+      gameKey: '',
+      leagueId: '',
+      gameStart: now,
+      startAt: now,
+      endAt: now,
+      channelId: '',
+      channelName: channel,
+      channelLogo: id == null ? null : _dispatcharrLogos[id],
+      playlistId: '',
+      url: '',
+      path: '',
+      program: [
+        '${rule.title} · ${rule.newOnly ? tr('New episodes only') : tr('Every airing')}',
+        if (next != null)
+          tr('Next: {when}', {'when': _when(_dispatcharrEntry(at, next, now))}),
+      ].join('\n'),
+      seriesId: 'dsprule:${rule.tvgId}|${rule.title}',
+      state: RecState.scheduled,
+    );
+  }
+
+  /// The airings [rule] has to come, soonest first.
+  static List<DispatcharrRecording> _dispatcharrComing(
+          DispatcharrServerRecordings at,
+          DispatcharrSeriesRule rule,
+          DateTime now) =>
+      [
+        for (final r in at.recordings)
+          if (r.upcoming(now) && rule.covers(r)) r
+      ]..sort((a, b) => a.start.compareTo(b.start));
+
+  /// "3 scheduled", or waiting for the server's guide to list one.
+  String _dispatcharrRuleStatus(DispatcharrServerRecordings at,
+      DispatcharrSeriesRule rule, DateTime now) {
+    final count = _dispatcharrComing(at, rule, now).length;
+    return count == 0
+        ? tr('Waiting for the guide')
+        : tr('{count} scheduled', {'count': '$count'});
+  }
+
+  /// The recordings weekly [rule] has to come, soonest first.
+  static List<DispatcharrRecording> _dispatcharrWeeklyComing(
+          DispatcharrServerRecordings at,
+          DispatcharrRecurringRule rule,
+          DateTime now) =>
+      [
+        for (final r in at.recordings)
+          if (r.ruleId == rule.id && r.upcoming(now)) r
+      ]..sort((a, b) => a.start.compareTo(b.start));
+
+  /// A Dispatcharr weekly rule drawn like a channel recording: its name,
+  /// days and time (this device's clock: from its next recording when
+  /// there is one), and its last day.
+  RecordingEntry _dispatcharrWeeklyEntry(DispatcharrServerRecordings at,
+      DispatcharrRecurringRule rule, DateTime now) {
+    final channel = at.channelNames[rule.channelId] ?? 'Dispatcharr';
+    final next = _dispatcharrWeeklyComing(at, rule, now).firstOrNull;
+    String dayName(int d) =>
+        DateFormat('EEEE').format(DateTime(2024, 1, 1).add(Duration(days: d)));
+    final String days;
+    final String time;
+    if (next != null && rule.days.length <= 1) {
+      days = DateFormat('EEEE').format(next.start);
+      time = TimeFormat.hm.format(next.start);
+    } else {
+      // Dispatcharr's own clock (a rule made in its page, or none to come).
+      days = rule.days.map(dayName).join(', ');
+      final parts = rule.startTime.split(':');
+      time = TimeFormat.hm.format(DateTime(
+          2024,
+          1,
+          1,
+          int.tryParse(parts.first) ?? 0,
+          parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0));
+    }
+    final name = rule.name.isEmpty ? channel : rule.name;
+    final end = rule.endDate;
+    return RecordingEntry(
+      id: 'dspweekly:${rule.id}',
+      title: name,
+      league: '',
+      gameKey: '',
+      leagueId: '',
+      gameStart: now,
+      startAt: now,
+      endAt: now,
+      channelId: '',
+      channelName: channel,
+      channelLogo: _dispatcharrLogos[rule.channelId],
+      playlistId: '',
+      url: '',
+      path: '',
+      program: [
+        '$name · ${tr('Every {day} at {time}', {'day': days, 'time': time})}',
+        if (end != null) tr('Until {date}', {'date': dispatcharrEndDate(end)}),
+      ].join('\n'),
+      seriesId: 'dspweekly:${rule.id}',
+      state: RecState.scheduled,
+    );
+  }
+
+  /// "4 scheduled", or Weekly when none is left to come.
+  String _dispatcharrWeeklyStatus(DispatcharrServerRecordings at,
+      DispatcharrRecurringRule rule, DateTime now) {
+    final count = _dispatcharrWeeklyComing(at, rule, now).length;
+    return count == 0
+        ? tr('Weekly')
+        : tr('{count} scheduled', {'count': '$count'});
+  }
+
+  /// Stop a weekly rule: Dispatcharr cancels the recordings it has to come
+  /// (one recording now and the finished ones stay).
+  Future<void> _dispatcharrWeeklyMenu(
+      DispatcharrServerRecordings at, DispatcharrRecurringRule rule) async {
+    if (!at.access.canRecord) return;
+    final scheduled = _dispatcharrWeeklyComing(at, rule, DateTime.now()).length;
+    final action = await showGlassMenu<String>(
+      context: context,
+      builder: (context) => SwallowHeldActivate(
+        child: GlassMenuDialog(
+          title: Text(rule.name.isEmpty ? 'Dispatcharr' : rule.name,
+              maxLines: 2, overflow: TextOverflow.ellipsis),
+          content: SizedBox(
+            width: 460,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TvMenuTile(
+                  autofocus: true,
+                  icon: Icons.event_busy,
+                  title: tr('Stop weekly recording'),
+                  subtitle: scheduled == 0
+                      ? tr('Recordings made stay.')
+                      : tr('Cancels {count} scheduled. Recordings made stay.',
+                          {'count': '$scheduled'}),
+                  onTap: () => Navigator.of(context).pop('stop'),
+                ),
+                TvMenuTile(
+                  icon: Icons.close,
+                  title: tr('Close'),
+                  onTap: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (action != 'stop' || !mounted) return;
+    try {
+      await DispatcharrDvr.instance.deleteWeekly(at, rule);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(dispatcharrRecordingErrorText(e))));
+      }
+    }
+  }
+
+  String _dispatcharrStatus(DispatcharrRecording r, DateTime now) {
+    if (r.running) return tr('REC');
+    if (r.status == 'interrupted') {
+      return r.bytes > 0
+          ? tr('Interrupted · {size}', {'size': _size(r.bytes)})
+          : tr('Failed');
+    }
+    if (r.finished) {
+      return [
+        DateFormat('EEE d MMM').format(r.start),
+        if (r.status == 'stopped') tr('Stopped'),
+        if (r.bytes > 0) _size(r.bytes),
+      ].join(' · ');
+    }
+    if (r.failed(now)) return tr('Failed');
+    return TimeFormat.dayTime(r.start);
+  }
+
+  /// OK: a finished recording plays; anything else opens its menu.
+  Future<void> _dispatcharrOpen(
+          DispatcharrServerRecordings at, DispatcharrRecording r) =>
+      r.finished
+          ? _push(DispatcharrDvr.instance.recordingChannel(at, r))
+          : _dispatcharrMenu(at, r);
+
+  /// Play / Stop / Cancel / Delete, as the account may (Dispatcharr's DVR
+  /// access: watching only = Play).
+  Future<void> _dispatcharrMenu(
+      DispatcharrServerRecordings at, DispatcharrRecording r) async {
+    final now = DateTime.now();
+    final manage = at.access.canRecord;
+    final playable = r.finished || r.running;
+    final action = await showGlassMenu<String>(
+      context: context,
+      builder: (context) => SwallowHeldActivate(
+        child: GlassMenuDialog(
+          title: Text(r.title.isEmpty ? 'Dispatcharr' : r.title,
+              maxLines: 2, overflow: TextOverflow.ellipsis),
+          children: [
+            if (playable)
+              TvDialogOption(
+                autofocus: true,
+                onPressed: () => Navigator.of(context).pop('play'),
+                child: Text(tr('Play')),
+              ),
+            if (manage && r.running)
+              TvDialogOption(
+                onPressed: () => Navigator.of(context).pop('stop'),
+                child: Text(tr('Stop recording')),
+              ),
+            if (manage && r.upcoming(now))
+              TvDialogOption(
+                autofocus: !playable,
+                onPressed: () => Navigator.of(context).pop('delete'),
+                child: Text(tr('Cancel recording')),
+              )
+            else if (manage)
+              TvDialogOption(
+                autofocus: !playable,
+                onPressed: () => Navigator.of(context).pop('delete'),
+                child: Text(tr('Delete from the server')),
+              ),
+            TvDialogOption(
+              autofocus: !playable && !manage,
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(tr('Close')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (action == 'play') {
+      await _push(DispatcharrDvr.instance.recordingChannel(at, r));
+      return;
+    }
+    try {
+      if (action == 'stop') {
+        await DispatcharrDvr.instance.stop(at, r);
+      } else if (action == 'delete') {
+        await DispatcharrDvr.instance.delete(at, r);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(dispatcharrRecordingErrorText(e))));
+      }
+    }
+  }
+
+  /// Stop a series rule: the server also cancels the airings it has to
+  /// come; what it recorded stays.
+  Future<void> _dispatcharrRuleMenu(
+      DispatcharrServerRecordings at, DispatcharrSeriesRule rule) async {
+    if (!at.access.canRecord) return;
+    final now = DateTime.now();
+    final scheduled =
+        at.recordings.where((r) => r.upcoming(now) && rule.covers(r)).length;
+    final action = await showGlassMenu<String>(
+      context: context,
+      builder: (context) => SwallowHeldActivate(
+        child: GlassMenuDialog(
+          title: Text(rule.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+          content: SizedBox(
+            width: 460,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TvMenuTile(
+                  autofocus: true,
+                  icon: Icons.event_busy,
+                  title: tr('Stop series recording'),
+                  subtitle: scheduled == 0
+                      ? tr('Recordings made stay.')
+                      : tr('Cancels {count} scheduled. Recordings made stay.',
+                          {'count': '$scheduled'}),
+                  onTap: () => Navigator.of(context).pop('stop'),
+                ),
+                TvMenuTile(
+                  icon: Icons.close,
+                  title: tr('Close'),
+                  onTap: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (action != 'stop' || !mounted) return;
+    try {
+      await DispatcharrDvr.instance.deleteRule(at, rule);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(dispatcharrRecordingErrorText(e))));
+      }
+    }
   }
 
   /// "Network folder": what other devices saved there. OK = Copy to this

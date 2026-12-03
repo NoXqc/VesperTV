@@ -590,3 +590,16 @@ a list by default.
   with `Scrollable.ensureVisible` jumps (keepVisibleAtEnd / AtStart by direction; the first line shows the heading).
 - 3 strings x 8 languages; remote.html "Search channels" row + guide.json. Tests: test/search_lists_test.dart (4);
   global_title_search_test + search_source_menu_test pinned to the row view (written for the cards). Not box-tested.
+
+## Dispatcharr DVR: Record on the server (2026-12-03, Claude, `claude/dispatcharr-dvr`)
+The viewer's Dispatcharr (Settings > Dispatcharr) records a channel of its playlist even with the device off, like
+Tuliprox's "Record on the server": hold menu + player Channel schedule rows (Record on the server, Record every episode on
+the server = a Dispatcharr series rule, every airing / new only; Record weekly on the server = a Dispatcharr recurring
+rule for 1 / 3 / 6 months, set on the server's clock with package:timezone and ended early when the server's and the
+device's summer time dates differ), Recordings > On the Dispatcharr server (play, stop, cancel, delete, stop a series or
+weekly rule), a ready / stopped early / failed notice for every recording this device saw recording (looks every 150 s
+only while on screen and something records or starts within 10 min). Only accounts with Dispatcharr DVR Access = Manage (admins)
+see the record rows; View (the users' default) / None get one line saying recording needs DVR Access: Manage (menus and
+Recordings), View lists and plays. Shared Dart: Android, Apple TV, iPhone, computers (Recordings shows there once
+`DispatcharrDvr.serverDvr` is on). Details, endpoints, permissions, gaps: dev-notes/dispatcharr.md (last section). 19
+strings x 8 languages; remote.html Recordings row + guide.json.

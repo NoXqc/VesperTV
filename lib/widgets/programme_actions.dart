@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/epg_program.dart';
 import '../services/programme_reminders.dart';
+import '../services/dispatcharr.dart';
 import '../services/recording_service.dart';
 import '../services/tuliprox.dart';
 import '../utils/time_format.dart';
+import 'dispatcharr_record.dart';
 import 'glass_menu.dart';
 import 'hold_to_activate.dart';
 import 'tv_dialog_option.dart';
@@ -40,7 +43,8 @@ Future<String> recordUpcomingProgramme(
   final conflict =
       recordings.programmeConflict(channel, programme, maxConnections);
   if (conflict != null) {
-    return tr('Overlaps {title}. Your playlist has no free recording connection.',
+    return tr(
+        'Overlaps {title}. Your playlist has no free recording connection.',
         {'title': conflict.title});
   }
   try {
@@ -147,7 +151,8 @@ Future<String> addSeriesRecording(RecordingService recordings,
 
 String seriesAddedMessage(int added, int conflicts) => [
       added == 0
-          ? tr('Series recording on. Airings are added as the guide lists them.')
+          ? tr(
+              'Series recording on. Airings are added as the guide lists them.')
           : tr('Series recording on: {count} scheduled', {'count': '$added'}),
       if (conflicts > 0)
         tr('{count} skipped (no free connection)', {'count': '$conflicts'}),
@@ -220,8 +225,8 @@ class _ProgrammeActionsState extends State<_ProgrammeActions> {
                               p.start.isAfter(widget.reminders.now());
                           final conflict = widget.recordings.programmeConflict(
                               widget.channel, p, widget.maxConnections);
-                          final series =
-                              widget.recordings.seriesFor(widget.channel, p.title);
+                          final series = widget.recordings
+                              .seriesFor(widget.channel, p.title);
                           final upcomingOf = widget.upcoming;
                           return Column(
                               mainAxisSize: MainAxisSize.min,
@@ -318,7 +323,8 @@ class _ProgrammeActionsState extends State<_ProgrammeActions> {
                                           ? tr('Record series…')
                                           : tr('Stop series recording'),
                                       subtitle: series == null
-                                          ? tr('Every showing of {title} on this channel',
+                                          ? tr(
+                                              'Every showing of {title} on this channel',
                                               {'title': p.title})
                                           : tr('Recordings made stay.'),
                                       onTap: () async {
@@ -378,6 +384,93 @@ class _ProgrammeActionsState extends State<_ProgrammeActions> {
                                                   e);
                                             }
                                           }, '')),
+                                // The channel's Dispatcharr records it (its
+                                // DVR), once, or every episode.
+                                if (DispatcharrDvr.instance
+                                        .canRecordNow(widget.channel) &&
+                                    p.stop.isAfter(widget.reminders.now()))
+                                  TvMenuTile(
+                                      key: const ValueKey(
+                                          'programme-dispatcharr-record'),
+                                      enabled: !_busy,
+                                      icon: Icons.dns_outlined,
+                                      title: tr('Record on the server'),
+                                      subtitle: tr(
+                                          'Dispatcharr records it, even with this box off.'),
+                                      onTap: () => _run(
+                                          () => recordOnDispatcharr(
+                                              widget.channel, p),
+                                          '')),
+                                if (DispatcharrDvr.instance
+                                    .canRecordSeriesNow(widget.channel))
+                                  TvMenuTile(
+                                      key: const ValueKey(
+                                          'programme-dispatcharr-series'),
+                                      enabled: !_busy,
+                                      icon: Icons.event_repeat,
+                                      title: tr(
+                                          'Record every episode on the server'),
+                                      subtitle: tr(
+                                          'Every showing of {title} on this channel',
+                                          {'title': p.title}),
+                                      onTap: () async {
+                                        if (_busy) return;
+                                        // The choice first, as Record
+                                        // series… does.
+                                        final newOnly =
+                                            await showDispatcharrSeriesChoice(
+                                                context,
+                                                title: p.title,
+                                                channelName:
+                                                    widget.channel.name);
+                                        if (newOnly == null || !mounted) {
+                                          return;
+                                        }
+                                        await _run(
+                                            () => recordSeriesOnDispatcharrAs(
+                                                widget.channel, p,
+                                                newOnly: newOnly),
+                                            '');
+                                      }),
+                                if (p.stop.isAfter(widget.reminders.now()) &&
+                                    DispatcharrDvr.instance.weeklyPlanNow(
+                                            widget.channel,
+                                            start: p.start,
+                                            end: p.stop) !=
+                                        null)
+                                  TvMenuTile(
+                                      key: const ValueKey(
+                                          'programme-dispatcharr-weekly'),
+                                      enabled: !_busy,
+                                      icon: Icons.date_range,
+                                      title: tr('Record weekly on the server'),
+                                      subtitle: tr(
+                                          '{title} · every {day} at {time}', {
+                                        'title': p.title,
+                                        'day': DateFormat('EEEE')
+                                            .format(p.start.toLocal()),
+                                        'time': TimeFormat.hm
+                                            .format(p.start.toLocal()),
+                                      }),
+                                      onTap: () async {
+                                        if (_busy) return;
+                                        final months =
+                                            await showDispatcharrWeeklyChoice(
+                                                context, widget.channel, p);
+                                        if (months == null || !mounted) {
+                                          return;
+                                        }
+                                        await _run(
+                                            () => recordWeeklyOnDispatcharrAs(
+                                                widget.channel, p,
+                                                months: months),
+                                            '');
+                                      }),
+                                // An account that may only watch the
+                                // server's recordings: why there's no row.
+                                if (DispatcharrDvr.instance
+                                    .recordNeedsAccess(widget.channel))
+                                  const DispatcharrNeedsManage(),
                                 if (_error != null)
                                   Padding(
                                       padding: const EdgeInsets.all(8),

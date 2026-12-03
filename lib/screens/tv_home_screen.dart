@@ -50,6 +50,8 @@ import '../services/playlist_manager.dart';
 import '../services/user_groups.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
+import '../services/dispatcharr.dart';
+import '../widgets/dispatcharr_record.dart';
 import '../services/viewer_profile_service.dart';
 import '../utils/scroll_safety.dart';
 import '../utils/live_group_sort.dart';
@@ -1357,6 +1359,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       }
       if (!mounted) return;
     }
+    // A channel of the viewer's Dispatcharr: whether its DVR records for
+    // this account (and has a guide for it), read once and kept.
+    if (DispatcharrDvr.instance.needsWarm(channel)) {
+      try {
+        await DispatcharrDvr.instance
+            .warm(channel)
+            .timeout(const Duration(milliseconds: 900));
+      } catch (_) {
+        // Slow server: the menu opens without the server rows.
+      }
+      if (!mounted) return;
+    }
     final playlist = context.read<PlaylistManager>();
     final menuViewer = context.read<StorageService>().getActiveViewerId();
     final isFavorited = channel.isFavorite;
@@ -1422,11 +1436,26 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // the show held (or on now), and weekly at that time.
     final serverRecords =
         channel.isLive && Tuliprox.instance.canRecordNow(channel);
-    final serverShow = !serverRecords
+    // Or the channel's Dispatcharr (its DVR): the show, and every episode
+    // of it when the server has a guide for the channel.
+    final dispatcharrRecords = DispatcharrDvr.instance.canRecordNow(channel);
+    final serverShow = !serverRecords && !dispatcharrRecords
         ? null
         : held != null && held.stop.isAfter(nowTime)
             ? held
             : context.read<EpgService>().getCurrentProgram(channel.epgId);
+    final dispatcharrSeries = dispatcharrRecords &&
+        serverShow != null &&
+        DispatcharrDvr.instance.canRecordSeriesNow(channel);
+    // Weekly: only when the server's clock gives the show's time.
+    final dispatcharrWeekly = dispatcharrRecords &&
+        serverShow != null &&
+        DispatcharrDvr.instance.weeklyPlanNow(channel,
+                start: serverShow.start, end: serverShow.stop) !=
+            null;
+    // An account that may only watch the server's recordings.
+    final dispatcharrNeedsAccess =
+        DispatcharrDvr.instance.recordNeedsAccess(channel);
     final showEnds = onNow == null
         ? tr('No guide for this channel: stops after 2 hours')
         : tr('{title} · stops at {time}', {
@@ -1562,7 +1591,35 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           ],
           if (upcoming == null)
             if (seriesOption(context) case final option?) option,
-          if (serverShow != null) ...[
+          if (serverShow != null && dispatcharrRecords) ...[
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('dispatcharrRecord'),
+              child: twoLines(tr('Record on the server'),
+                  '${serverShow.title} · ${TimeFormat.dayTime(serverShow.start)}'),
+            ),
+            if (dispatcharrSeries)
+              TvDialogOption(
+                onPressed: () => Navigator.of(context).pop('dispatcharrSeries'),
+                child: twoLines(
+                    tr('Record every episode on the server'),
+                    tr('Every showing of {title} on this channel',
+                        {'title': serverShow.title})),
+              ),
+            if (dispatcharrWeekly)
+              TvDialogOption(
+                onPressed: () => Navigator.of(context).pop('dispatcharrWeekly'),
+                child: twoLines(
+                    tr('Record weekly on the server'),
+                    tr('{title} · every {day} at {time}', {
+                      'title': serverShow.title,
+                      'day':
+                          DateFormat('EEEE').format(serverShow.start.toLocal()),
+                      'time': TimeFormat.hm.format(serverShow.start.toLocal()),
+                    })),
+              ),
+          ],
+          if (dispatcharrNeedsAccess) const DispatcharrNeedsManage(),
+          if (serverShow != null && serverRecords) ...[
             TvDialogOption(
               onPressed: () => Navigator.of(context).pop('serverRecord'),
               child: twoLines(tr('Record on the server'),
@@ -1618,6 +1675,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         if (serverShow != null) {
           await _recordOnServer(channel, serverShow,
               weekly: choice == 'serverWeekly');
+        }
+      case 'dispatcharrRecord':
+      case 'dispatcharrSeries':
+      case 'dispatcharrWeekly':
+        if (serverShow != null) {
+          await _recordOnDispatcharr(channel, serverShow, choice!);
         }
       case 'stopSeries':
         if (seriesRule != null) {
@@ -1692,6 +1755,26 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       text = tuliproxRecordingErrorText(e);
     }
     if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(text), duration: const Duration(seconds: 4)));
+  }
+
+  /// Asks the channel's Dispatcharr to record [show] ([how]: once, every
+  /// episode (asked every / new only first) or weekly (asked until when
+  /// first)): it records even with this box off, and the recording shows
+  /// in Recordings.
+  Future<void> _recordOnDispatcharr(
+      Channel channel, EpgProgram show, String how) async {
+    final Future<String?> asked;
+    if (how == 'dispatcharrSeries') {
+      asked = recordSeriesOnDispatcharr(context, channel, show);
+    } else if (how == 'dispatcharrWeekly') {
+      asked = recordWeeklyOnDispatcharr(context, channel, show);
+    } else {
+      asked = recordOnDispatcharr(channel, show);
+    }
+    final text = await asked;
+    if (text == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(text), duration: const Duration(seconds: 4)));
   }
@@ -3470,14 +3553,25 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // so the screen asks (once a run) and the pill follows the answer.
     if (RecordingService.serverRecordingsOnly) {
       Tuliprox.instance.serverDvr.addListener(_serverDvrChanged);
-      RecordingService.instance.networkFolderSet
-          .addListener(_serverDvrChanged);
+      DispatcharrDvr.instance.serverDvr.addListener(_serverDvrChanged);
+      RecordingService.instance.networkFolderSet.addListener(_serverDvrChanged);
       final manager = context.read<PlaylistManager>();
       unawaited(() async {
         await manager.ensureLiveChannelsLoaded();
         if (!mounted) return;
         await Tuliprox.instance
             .checkServerDvrOnce(manager.visibleChannels(category: 'tv'));
+      }());
+    }
+    // The viewer's Dispatcharr: what its DVR lets this account do, once a
+    // run (every device: the guide's "Record on the server" rows).
+    if (Dispatcharr.instance.login.value != null) {
+      final manager = context.read<PlaylistManager>();
+      unawaited(() async {
+        await manager.ensureLiveChannelsLoaded();
+        if (!mounted) return;
+        await DispatcharrDvr.instance
+            .checkOnce(manager.visibleChannels(category: 'tv'));
       }());
     }
     final handOver = _remountHandOver;
@@ -3611,6 +3705,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       HomeScreen.rootPill.value = null;
     }
     Tuliprox.instance.serverDvr.removeListener(_serverDvrChanged);
+    DispatcharrDvr.instance.serverDvr.removeListener(_serverDvrChanged);
     RecordingService.instance.networkFolderSet
         .removeListener(_serverDvrChanged);
     _returnBackGuard?.cancel();
@@ -4620,9 +4715,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (mounted && _topPill) setState(() {});
   }
 
-  /// Apple TV / iPhone: a Tuliprox DVR or a network folder to show.
+  /// Apple TV / iPhone: a Tuliprox or Dispatcharr DVR or a network folder
+  /// to show.
   static bool get _serverRecordingsShown =>
       Tuliprox.instance.serverDvr.value ||
+      DispatcharrDvr.instance.serverDvr.value ||
       RecordingService.instance.networkFolderSet.value;
 
   /// Up in a column or the channel list: the row above when there is one,
@@ -6071,8 +6168,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       case 'multiview':
         _openMultiview();
       case 'recordings':
-        unawaited(Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const RecordingsScreen())));
+        unawaited(Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const RecordingsScreen())));
       case 'update':
         unawaited(_refreshPlaylist(context));
       case 'exit':
@@ -9474,6 +9571,9 @@ class _ServerRecordingsRowState extends State<_ServerRecordingsRow> {
       if (!mounted) return;
       await Tuliprox.instance
           .checkServerDvrOnce(manager.visibleChannels(category: 'tv'));
+      if (!mounted) return;
+      await DispatcharrDvr.instance
+          .checkOnce(manager.visibleChannels(category: 'tv'));
     }());
   }
 
@@ -9488,19 +9588,23 @@ class _ServerRecordingsRowState extends State<_ServerRecordingsRow> {
 
   final _folder = RecordingService.instance.networkFolderSet;
 
+  /// The viewer's Dispatcharr lists its recordings for this account.
+  final _dispatcharr = DispatcharrDvr.instance.serverDvr;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([_dvr, _folder]),
-        builder: (context, _) => !_dvr.value && !_folder.value
-            ? const SizedBox.shrink()
-            : _SelectableRow(
-                icon: Icons.fiber_smart_record_outlined,
-                label: tr('Recordings'),
-                selected: false,
-                collapsed: widget.collapsed,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const RecordingsScreen())),
-              ),
+        listenable: Listenable.merge([_dvr, _folder, _dispatcharr]),
+        builder: (context, _) =>
+            !_dvr.value && !_folder.value && !_dispatcharr.value
+                ? const SizedBox.shrink()
+                : _SelectableRow(
+                    icon: Icons.fiber_smart_record_outlined,
+                    label: tr('Recordings'),
+                    selected: false,
+                    collapsed: widget.collapsed,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const RecordingsScreen())),
+                  ),
       );
 }
 

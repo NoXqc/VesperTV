@@ -2,11 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:http/http.dart' as http;
+import 'package:timezone/data/latest_10y.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
+import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../widgets/top_notice_overlay.dart';
 import 'live_stream_format.dart';
 import 'storage_service.dart';
+
+part 'dispatcharr_dvr.dart';
 
 /// Dispatcharr (github.com/Dispatcharr/Dispatcharr): a server that merges
 /// many provider streams into one channel and switches between them on its
@@ -63,8 +70,14 @@ class DispatcharrLogin {
 /// What signing in learned about the account.
 class DispatcharrAccount {
   const DispatcharrAccount(
-      {required this.login, this.xcPassword, this.admin = false});
+      {required this.login,
+      this.xcPassword,
+      this.admin = false,
+      this.dvr = DispatcharrDvrAccess.none});
   final DispatcharrLogin login;
+
+  /// What it may do with the server's DVR ([DispatcharrDvrAccess.of]).
+  final DispatcharrDvrAccess dvr;
 
   /// The Xtream password the admin gave this user, null when unset (then
   /// the playlist is added from the M3U / EPG output links instead).
@@ -450,6 +463,7 @@ class DispatcharrApi {
           username: me['username'] as String? ?? login.username),
       xcPassword: xc is String && xc.isNotEmpty ? xc : null,
       admin: level is num && level >= 10,
+      dvr: DispatcharrDvrAccess.of(me),
     );
   }
 

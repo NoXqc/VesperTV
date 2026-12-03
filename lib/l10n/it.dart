@@ -4646,4 +4646,44 @@ const Map<String, String> kIt = {
       "Le nuove uscite digitali di film e serie nel Media Hub. Si riproducono dal tuo server multimediale.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "I numeri che il tuo fornitore o server (come Tuliprox o Dispatcharr) dà ai suoi canali, nella guida. Una lista senza numeri conta le sue righe.",
+  // Dispatcharr DVR (2026-12-03)
+  "Dispatcharr records it, even with this box off.":
+      "Dispatcharr lo registra, anche con questo box spento.",
+  "Record every episode on the server":
+      "Registra ogni episodio sul server",
+  "New episodes only":
+      "Solo episodi nuovi",
+  "Only the ones the guide marks as new":
+      "Solo quelli che la guida segna come nuovi",
+  "The server records every episode of {title}.":
+      "Il server registrerà ogni episodio di {title}.",
+  "The server records the new episodes of {title}.":
+      "Il server registrerà gli episodi nuovi di {title}.",
+  "Dispatcharr has no guide for this channel, so it can't find the episodes.":
+      "Dispatcharr non ha una guida per questo canale, quindi non può trovare gli episodi.",
+  "On the Dispatcharr server":
+      "Sul server Dispatcharr",
+  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.":
+      "Ancora niente sul server Dispatcharr. Tieni premuto OK su un canale in diretta e scegli Registra sul server.",
+  "A recording on the Dispatcharr server is ready.":
+      "Una registrazione sul server Dispatcharr è pronta.",
+  "A recording on the Dispatcharr server stopped early. What it recorded is in Recordings.":
+      "Una registrazione sul server Dispatcharr si è fermata prima della fine. Quello che ha registrato è in Registrazioni.",
+  "A recording on the Dispatcharr server failed.":
+      "Una registrazione sul server Dispatcharr non è riuscita.",
+  // Dispatcharr weekly recording + DVR Access (2026-12-03)
+  "For 1 month":
+      "Per 1 mese",
+  "For 3 months":
+      "Per 3 mesi",
+  "For 6 months":
+      "Per 6 mesi",
+  "Until {date}":
+      "Fino al {date}",
+  "The server records {title} every {day} at {time} until {date}.":
+      "Il server registrerà {title} ogni {day} alle {time} fino al {date}.",
+  "The server's clock doesn't match this device's, so a weekly recording would start at the wrong time.":
+      "L'orologio del server non corrisponde a quello di questo dispositivo, quindi una registrazione settimanale partirebbe all'ora sbagliata.",
+  "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.":
+      "Registrare sul server Dispatcharr richiede «DVR Access: Manage». Chiedilo all'amministratore del tuo Dispatcharr.",
 };

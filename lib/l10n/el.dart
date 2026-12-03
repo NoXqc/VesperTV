@@ -4608,4 +4608,44 @@ const Map<String, String> kEl = {
       "Οι νέες ψηφιακές κυκλοφορίες ταινιών και σειρών στο Media Hub. Παίζουν από τον δικό σας διακομιστή πολυμέσων.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Οι αριθμοί που δίνει ο πάροχος ή ο διακομιστής σας (όπως το Tuliprox ή το Dispatcharr) στα κανάλια του, στον οδηγό. Μια λίστα χωρίς αριθμούς μετρά τις γραμμές της.",
+  // Dispatcharr DVR (2026-12-03)
+  "Dispatcharr records it, even with this box off.":
+      "Το Dispatcharr το γράφει, ακόμα και με αυτή τη συσκευή κλειστή.",
+  "Record every episode on the server":
+      "Εγγραφή κάθε επεισοδίου στον διακομιστή",
+  "New episodes only":
+      "Μόνο νέα επεισόδια",
+  "Only the ones the guide marks as new":
+      "Μόνο όσα ο οδηγός σημειώνει ως νέα",
+  "The server records every episode of {title}.":
+      "Ο διακομιστής θα γράψει κάθε επεισόδιο του {title}.",
+  "The server records the new episodes of {title}.":
+      "Ο διακομιστής θα γράψει τα νέα επεισόδια του {title}.",
+  "Dispatcharr has no guide for this channel, so it can't find the episodes.":
+      "Το Dispatcharr δεν έχει οδηγό για αυτό το κανάλι, οπότε δεν μπορεί να βρει τα επεισόδια.",
+  "On the Dispatcharr server":
+      "Στον διακομιστή Dispatcharr",
+  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.":
+      "Τίποτα ακόμα στον διακομιστή Dispatcharr. Κρατήστε OK σε ένα ζωντανό κανάλι και επιλέξτε Εγγραφή στον διακομιστή.",
+  "A recording on the Dispatcharr server is ready.":
+      "Μια εγγραφή στον διακομιστή Dispatcharr είναι έτοιμη.",
+  "A recording on the Dispatcharr server stopped early. What it recorded is in Recordings.":
+      "Μια εγγραφή στον διακομιστή Dispatcharr σταμάτησε νωρίτερα. Ό,τι έγραψε είναι στις Εγγραφές.",
+  "A recording on the Dispatcharr server failed.":
+      "Μια εγγραφή στον διακομιστή Dispatcharr απέτυχε.",
+  // Dispatcharr weekly recording + DVR Access (2026-12-03)
+  "For 1 month":
+      "Για 1 μήνα",
+  "For 3 months":
+      "Για 3 μήνες",
+  "For 6 months":
+      "Για 6 μήνες",
+  "Until {date}":
+      "Έως {date}",
+  "The server records {title} every {day} at {time} until {date}.":
+      "Ο διακομιστής θα γράφει το {title} κάθε {day} στις {time} έως {date}.",
+  "The server's clock doesn't match this device's, so a weekly recording would start at the wrong time.":
+      "Το ρολόι του διακομιστή δεν ταιριάζει με αυτής της συσκευής, οπότε μια εβδομαδιαία εγγραφή θα ξεκινούσε σε λάθος ώρα.",
+  "Recording on the Dispatcharr server needs DVR Access: Manage. Ask your Dispatcharr admin.":
+      "Η εγγραφή στον διακομιστή Dispatcharr χρειάζεται «DVR Access: Manage». Ζητήστε το από τον διαχειριστή του Dispatcharr σας.",
 };

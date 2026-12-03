@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/epg_program.dart';
 import '../services/catchup_session.dart';
+import '../services/dispatcharr.dart';
 import '../services/epg_service.dart';
 import '../services/programme_reminders.dart';
 import '../services/recording_service.dart';
@@ -159,6 +160,17 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
         .firstOrNull;
     try {
       await recordings.init();
+      // A channel of the viewer's Dispatcharr: whether its DVR records for
+      // this account (and has a guide for it), read once and kept.
+      if (DispatcharrDvr.instance.needsWarm(widget.channel)) {
+        try {
+          await DispatcharrDvr.instance
+              .warm(widget.channel)
+              .timeout(const Duration(milliseconds: 900));
+        } catch (_) {
+          // Slow server: the menu opens without the server rows.
+        }
+      }
       if (!mounted) return;
       await showProgrammeActions(context,
           channel: widget.channel,
