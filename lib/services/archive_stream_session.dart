@@ -4,6 +4,18 @@ import 'archive_service.dart';
 
 enum ArchiveSourceStatus { loading, ready, empty, failed }
 
+/// What a source sent that this device leaves out, when that was all it
+/// sent: the chip's word ("No streams" otherwise) and the picker's message.
+class ArchiveLeftOut {
+  const ArchiveLeftOut(
+      {required this.chip, required this.message, this.rank = 0});
+  final String Function() chip;
+  final String Function() message;
+
+  /// The picker's message is the highest rank's among the sources.
+  final int rank;
+}
+
 /// A metadata search, never a video connection. Rows retain their identity as
 /// providers finish; completed sessions can be reused briefly by their owner.
 class ArchiveStreamSession extends ChangeNotifier {
@@ -12,26 +24,22 @@ class ArchiveStreamSession extends ChangeNotifier {
   final Map<String, ArchiveSourceStatus> statuses = {};
   final Map<String, String> names = {};
 
-  /// Sources that answered with torrent links only (no debrid service set up
-  /// in the add-on): VesperTV plays direct links, so none of them is listed.
-  final Set<String> torrentsOnly = {};
+  /// Sources that answered only with links this device leaves out (torrent
+  /// or usenet entries: `leftOutLinks`, lib/services/archive_left_out.dart;
+  /// never in an App Store build), and how the picker names them.
+  final Map<String, ArchiveLeftOut> leftOut = {};
 
-  /// Nothing to play and at least one source had torrents only: the picker
-  /// explains debrid instead of a bare "No playable stream".
-  bool get onlyTorrentsFound =>
-      !loading &&
-      torrentsOnly.isNotEmpty &&
-      statuses.values.every((s) => s != ArchiveSourceStatus.ready);
+  /// Nothing to play and at least one source sent only links left out: the
+  /// picker explains why instead of a bare "No playable stream".
+  ArchiveLeftOut? get onlyLeftOut {
+    if (loading ||
+        leftOut.isEmpty ||
+        statuses.values.any((s) => s == ArchiveSourceStatus.ready)) {
+      return null;
+    }
+    return leftOut.values.reduce((a, b) => b.rank > a.rank ? b : a);
+  }
 
-  /// Sources that answered with usenet streams only on a device that can't
-  /// play them (`UsenetStreams.supported`: Apple, computers).
-  final Set<String> usenetOnly = {};
-
-  /// Nothing to play and at least one source had usenet only.
-  bool get onlyUsenetFound =>
-      !loading &&
-      usenetOnly.isNotEmpty &&
-      statuses.values.every((s) => s != ArchiveSourceStatus.ready);
   final Map<String, List<ArchiveStreamOption>> _results = {};
   final Set<String> _excluded = {};
   String _id(ArchiveStreamOption o) => '${o.source.key}|${o.stream.identity}';
@@ -103,15 +111,14 @@ class ArchiveStreamSession extends ChangeNotifier {
     completedAt = null;
     if (_done.isCompleted) _done = Completer<void>();
     statuses[key] = ArchiveSourceStatus.loading;
-    torrentsOnly.remove(key);
-    usenetOnly.remove(key);
+    leftOut.remove(key);
     _results.remove(key);
     _excluded.removeWhere((id) => id.startsWith('$key|'));
     notifyListeners();
   }
 
   void finish(String key, List<ArchiveStreamOption> result,
-      {bool failed = false, int skippedTorrents = 0, int skippedUsenet = 0}) {
+      {bool failed = false, ArchiveLeftOut? leftOut}) {
     if (!active) {
       if (!_done.isCompleted) _done.complete();
       if (!_disposed) {
@@ -126,15 +133,11 @@ class ArchiveStreamSession extends ChangeNotifier {
       return;
     }
     _results[key] = result;
-    if (!failed && result.isEmpty && skippedTorrents > 0) {
-      torrentsOnly.add(key);
+    final left = failed || result.isNotEmpty ? null : leftOut;
+    if (left != null) {
+      this.leftOut[key] = left;
     } else {
-      torrentsOnly.remove(key);
-    }
-    if (!failed && result.isEmpty && skippedUsenet > 0) {
-      usenetOnly.add(key);
-    } else {
-      usenetOnly.remove(key);
+      this.leftOut.remove(key);
     }
     statuses[key] = failed
         ? ArchiveSourceStatus.failed

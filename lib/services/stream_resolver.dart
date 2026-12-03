@@ -21,6 +21,13 @@ Future<String> resolveRedirects(String url,
         Duration timeout = const Duration(seconds: 8)}) async =>
     (await resolveLink(url, maxHops: maxHops, timeout: timeout)).url;
 
+/// A stream that can't be opened to play at all (a usenet release the engine
+/// can't read, `UsenetOpenFailed`): the Media Hub says it like a dead link and
+/// offers the other streams.
+class LinkOpenFailed implements Exception {
+  const LinkOpenFailed();
+}
+
 /// [resolveRedirects]'s result plus what the final server said about the
 /// file: [totalBytes] from `Content-Range` (`bytes 0-0/N`) or, without a
 /// range reply, `Content-Length`. Null when unknown or on any failure.

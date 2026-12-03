@@ -100,7 +100,7 @@ class AddonService {
   static final Map<String, String?> _imdbCache = {};
 
   List<Addon> get addons {
-    if (appStoreBuild) return const [];
+    if (kAppStoreBinary || appStoreBuild) return const [];
     final raw = _storage.getAddonsJson();
     if (raw == null) return _defaults;
     try {
@@ -122,7 +122,9 @@ class AddonService {
   /// offers no subtitles (the only resource used here).
   static Future<Addon?> fetchManifest(String url) async {
     var u = url.trim();
-    if (u.startsWith('stremio://')) u = 'https://${u.substring(10)}';
+    if (!kAppStoreBinary && u.startsWith('stremio://')) {
+      u = 'https://${u.substring(10)}';
+    }
     if (!u.endsWith('/manifest.json')) {
       u = '${u.replaceAll(RegExp(r'/+$'), '')}/manifest.json';
     }
@@ -230,7 +232,8 @@ class AddonService {
             addonName: tr('Current stream'),
             fileName: s.name)
     ];
-    if (!supports(channel)) return supplied;
+    // App Store builds: no subtitle add-ons ([kAppStoreBinary]).
+    if (kAppStoreBinary || !supports(channel)) return supplied;
     final enabled = addons.where((a) => a.enabled).toList();
     if (enabled.isEmpty) return supplied;
     final target = await _stremioId(channel);

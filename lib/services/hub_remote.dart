@@ -68,7 +68,8 @@ class HubEntry {
   final int movieCatalogs, showCatalogs, otherCatalogs;
 
   /// Catalogs come from Cinemeta (a stream-only add-on).
-  bool get cinemetaCatalogs => source?.streamOnly ?? false;
+  bool get cinemetaCatalogs =>
+      !kAppStoreBinary && (source?.streamOnly ?? false);
 
   final ArchiveSource? source;
   final Addon? addon;
@@ -79,7 +80,7 @@ class HubEntry {
   /// the subtitle add-ons.
   static List<HubEntry> all(ArchiveService archive, AddonService addons) => [
         for (final s in archive.sources) fromSource(s),
-        if (!appStoreBuild)
+        if (!kAppStoreBinary && !appStoreBuild)
           HubEntry._(
           key: cinemetaKey,
           name: ArchiveCatalogProvider.name,
@@ -226,7 +227,9 @@ class HubRemote {
         };
       case 'hub/add':
         final text = '${params['links'] ?? ''}';
-        final links = AddonImporter.linksIn(text);
+        // App Store builds take no add-ons ([kAppStoreBinary]): files only.
+        final links =
+            kAppStoreBinary ? const <String>[] : AddonImporter.linksIn(text);
         if (links.isEmpty) {
           // A Nuvio collections file: its tiles go to the Media Hub tab.
           final file =
@@ -260,8 +263,9 @@ class HubRemote {
           return _error('Paste a link that ends with manifest.json.');
         }
         if (links.length > 40) return _error('40 links at a time, at most.');
-        final result =
-            await AddonImporter(archive, addons).importLinks(links);
+        final result = kAppStoreBinary
+            ? AddonImportResult()
+            : await AddonImporter(archive, addons).importLinks(links);
         return {
           'result': {
             ..._list(archive, addons),
@@ -278,7 +282,7 @@ class HubRemote {
   /// rows, or a subtitle add-on (for the device). The TV page uses it too.
   static Future<void> setEntryEnabled(ArchiveService archive,
       AddonService addons, HubEntry e, bool on) async {
-    if (e.key == HubEntry.cinemetaKey) {
+    if (!kAppStoreBinary && e.key == HubEntry.cinemetaKey) {
       await archive.setShowCinemetaCatalog(on);
     } else if (e.source != null) {
       await archive.setEnabled(e.source!, on);
@@ -323,7 +327,7 @@ class HubRemote {
               if (e.liveTv != null) 'tv': e.liveTv,
               'removable': e.removable,
               'hasUrl': e.hasUrl,
-              if (e.cinemetaCatalogs) 'cinemeta': true,
+              if (!kAppStoreBinary && e.cinemetaCatalogs) 'cinemeta': true,
               'movies': e.movieCatalogs,
               'shows': e.showCatalogs,
               'others': e.otherCatalogs,
