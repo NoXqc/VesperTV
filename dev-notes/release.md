@@ -146,13 +146,19 @@ Only when the owner asks ("test build", "pre-release", `/cutr test`). Android on
    Keep a copy as `C:\Users\aarse\VesperTV-<next>-dev.<N>.apk`.
 3. Push `main` (the test build's commit must be on GitHub).
 4. `gh release create <next>-dev.<N> --prerelease --target <full-sha> --title "VesperTV <next> test build <N>" --notes-file <file> build/app/outputs/flutter-apk/app-release.apk`.
-   Notes: short, **What to test** first (who asked, what to check, what to send back), then the changes since
+   Notes: **What to test** first (owner, 2026-12-02: "The test build announcements needs to describe what test
+   users needs to test so they can provide proper feedback"). One numbered item per thing to test, each with:
+   who it's for (setup / provider type), **Try:** where to turn it on + the steps, **Check:** what should happen,
+   **Tell us:** what to send back (photo, log code, a timing, yes / no). Then a "How to send feedback" line (Send log
+   right after the problem, post the LOG- code with device + what you did), then the changes since
    the last test build. End with: "Settings > Check for Updates > Update channel: Test builds. Everyone else
    gets these fixes on Sunday."
 5. Verify: `gh api repos/NoXqc/VesperTV/releases/latest --jq .tag_name` is still the stable release (a test
    build must never be Latest); the pre-release's APK downloads and its sha256 matches the local file.
-6. Announce: automatic when `DISCORD_TEST_WEBHOOK` is set (check the workflow run); otherwise tell the owner
-   it wasn't announced and give him a short text for his testers.
+6. Announce: automatic when `DISCORD_TEST_WEBHOOK` is set (check the workflow run; the embed keeps ~3500
+   characters, so What to test must fit first); otherwise tell the owner it wasn't announced and give him a
+   post for his testers under Discord's 2000-character limit: the same numbered items, each one line of Try +
+   the question to answer, the feedback line and the release link. A list of features is not enough.
 7. HANDOFF.md: one line (tag, N, what's in it). Next build > N.
 
 ### Android-only release (owner instruction, 2026-10-29)
