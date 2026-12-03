@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../models/playlist_profile.dart';
 import '../../services/playback_service.dart';
 import '../../services/playlist_manager.dart';
+import '../../services/viewer_profile_service.dart';
 import '../../utils/time_format.dart';
 import '../../utils/constants.dart';
 import '../../utils/tv_theme.dart';
@@ -13,6 +14,7 @@ import '../../widgets/mode_button.dart';
 import '../../widgets/section_label.dart';
 import '../../widgets/settings_panel.dart';
 import '../../widgets/settings_scaffold.dart';
+import '../../widgets/source_profiles.dart';
 import '../../widgets/tv_app_bar_button.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../../widgets/tv_menu_tile.dart';
@@ -153,12 +155,13 @@ class _PlaylistManagerScreenState extends State<PlaylistManagerScreen> {
                                     ? tr('Xtream Codes')
                                     : 'M3U',
                                 trailing: Icon(
-                                    profile.enabled
+                                    playlist.isPlaylistEnabled(profile.id)
                                         ? Icons.check_circle
                                         : Icons.pause_circle_outline,
-                                    color: profile.enabled
-                                        ? Colors.greenAccent
-                                        : Colors.white38,
+                                    color:
+                                        playlist.isPlaylistEnabled(profile.id)
+                                            ? Colors.greenAccent
+                                            : Colors.white38,
                                     size: 20),
                                 onTap: () {
                                   _select(profile.id);
@@ -354,6 +357,9 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
     // inside the loop, so Dart won't promote its type across the
     // null-check for the rest of this method.
     final profile = found;
+    // No profile service (a page on its own in a test) = one profile.
+    final viewers = context.watch<ViewerProfileService?>();
+    final perProfile = viewers != null && SourceProfiles.shown(viewers);
 
     final summary = playlist.summaryFor(profile.id);
     final lastLoaded = playlist.lastLoadedFor(profile.id);
@@ -405,13 +411,42 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                           focusNode: widget.enabledFocus,
                           title: Text(tr('Playlist enabled')),
                           subtitle: Text(
-                            tr('Frees up this account\'s stream slot for another device — stops playback here immediately, keeps everything else intact.'),
+                            perProfile
+                                ? tr(
+                                    'On this profile only ({name}). Each profile has its own switch; off on every profile frees the account\'s stream slot.',
+                                    {
+                                        'name': viewers.active.displayName
+                                      })
+                                : tr(
+                                    'Frees up this account\'s stream slot for another device — stops playback here immediately, keeps everything else intact.'),
                           ),
-                          value: profile.enabled,
+                          value: playlist.isPlaylistEnabled(profile.id),
                           onChanged: (value) {
-                            playlist.setPlaylistEnabled(profile.id, value);
-                            if (!value) {
-                              context.read<PlaybackService>().stop();
+                            // Only the profile in use (owner, 2026-12-01).
+                            playlist.setPlaylistShown(profile.id, value);
+                            if (value) return;
+                            final playback = context.read<PlaybackService>();
+                            if (!perProfile ||
+                                playback.currentChannel?.playlistId ==
+                                    profile.id) {
+                              playback.stop();
+                            }
+                          },
+                        ),
+                        SourceProfilesRow(
+                          key: const ValueKey('playlist-profiles'),
+                          title: tr('Profiles'),
+                          profileIds: perProfile
+                              ? playlist.playlistViewers(profile.id)
+                              : null,
+                          onChanged: (ids) {
+                            final active = viewers?.active.id;
+                            playlist.setPlaylistProfiles(profile.id, ids);
+                            if (active == null || ids.contains(active)) return;
+                            final playback = context.read<PlaybackService>();
+                            if (playback.currentChannel?.playlistId ==
+                                profile.id) {
+                              playback.stop();
                             }
                           },
                         ),

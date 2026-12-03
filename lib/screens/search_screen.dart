@@ -304,8 +304,7 @@ class _SearchScreenState extends State<SearchScreen> {
     // Restricted to enabled playlists — a disabled playlist's stale
     // cached rows shouldn't surface in search results.
     // Xtream and stored M3U playlists alike (M3uImport).
-    final playlistIds =
-        playlist.profiles.where((p) => p.enabled).map((p) => p.id).toList();
+    final playlistIds = playlist.shownProfiles.map((p) => p.id).toList();
     // Goes through PlaylistManager, not CatalogDatabase directly — see
     // PlaylistManager.searchVisibleVod's doc comment for why a direct DB
     // search has no hidden-group awareness at all.
@@ -884,7 +883,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final rows = <_ResultRow>[];
     final search = TitleSearch(q);
     // With two or more playlists on, every card names its playlist.
-    final enabled = playlist.profiles.where((p) => p.enabled).toList();
+    final enabled = playlist.shownProfiles;
     _sourceNames =
         enabled.length > 1 ? {for (final p in enabled) p.id: p.name} : null;
 

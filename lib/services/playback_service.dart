@@ -515,6 +515,8 @@ class PlaybackService extends ChangeNotifier {
     final result = <Channel>[];
     for (final c in _recentlyPlayed) {
       if (!c.isLive || !seen.add(c.id)) continue;
+      // A playlist this profile turned off (Settings > Playlist Manager).
+      if (_playlistManager.isPlaylistOffForViewer(c.playlistId)) continue;
       result.add(c);
       if (result.length >= limit) break;
     }
@@ -691,8 +693,11 @@ class PlaybackService extends ChangeNotifier {
         !Channel.isHubLiveId(channel.rawId) &&
         !Channel.isRecordingId(channel.rawId) &&
         !_playlistManager.isPlaylistEnabled(channel.playlistId)) {
-      error = tr(
-          'This playlist is disabled on this device — enable it in Settings > Playlist Manager to watch.');
+      error = _playlistManager.isPlaylistOffForViewer(channel.playlistId)
+          ? tr(
+              'This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.')
+          : tr(
+              'This playlist is disabled on this device — enable it in Settings > Playlist Manager to watch.');
       notifyListeners();
       return;
     }

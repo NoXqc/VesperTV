@@ -4587,4 +4587,8 @@ const Map<String, String> kFr = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Seuls des flux usenet ont été trouvés, et {app} ne lit l’usenet que sur Android pour l’instant. Ici, réglez le module sur un service usenet qui donne des liens (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Ouverture du fichier usenet…",
+  "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
+      "Sur ce profil seulement ({name}). Chaque profil a son propre interrupteur ; désactivée sur tous les profils, elle libère la connexion du compte.",
+  "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
+      "Cette liste est désactivée pour ce profil — activez-la dans Paramètres > Gestion des listes pour regarder.",
 };

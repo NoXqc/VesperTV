@@ -4563,4 +4563,8 @@ const Map<String, String> kEs = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Solo se encontraron streams de usenet, y {app} reproduce usenet solo en Android por ahora. Aquí, configura el complemento con un servicio de usenet que envíe enlaces (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Abriendo el archivo de usenet…",
+  "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
+      "Solo en este perfil ({name}). Cada perfil tiene su propio interruptor; desactivada en todos los perfiles, libera la conexión de la cuenta.",
+  "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
+      "Esta lista está desactivada para este perfil: actívala en Ajustes > Gestor de listas para ver.",
 };

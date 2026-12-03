@@ -4396,4 +4396,8 @@ const Map<String, String> kUk = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Знайдено лише потоки usenet, а {app} поки що відтворює usenet лише на Android. Тут налаштуйте в додатку сервіс usenet, який надсилає посилання (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Відкриття файлу usenet…",
+  "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
+      "Лише в цьому профілі ({name}). Кожен профіль має власний перемикач; вимкнений у всіх профілях, він звільняє з'єднання облікового запису.",
+  "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
+      "Цей плейлист вимкнено для цього профілю — увімкніть його в Налаштування > Менеджер плейлистів, щоб дивитися.",
 };

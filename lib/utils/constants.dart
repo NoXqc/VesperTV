@@ -247,6 +247,12 @@ class AppConstants {
   /// the key gets a `_<category>` suffix ('tv'/'vod'/'series'). Their
   /// channels stay in Search and Favourites and keep playing.
   static const String keyHiddenPlaylistGroups = 'vesper_hidden_playlist_groups';
+
+  /// Playlists a viewer turned off (Settings > Playlists > Playlist enabled
+  /// with 2+ profiles, or the playlist's Profiles row), per viewer: hidden
+  /// everywhere for that viewer. `PlaylistProfile.enabled` stays the
+  /// household switch (loaded / updated while any profile uses it).
+  static const String keyPlaylistsOff = 'vesper_playlists_off';
   static const String keyRecentSearches = 'nox_recent_searches';
 
   /// The JSON-encoded `List<PlaylistProfile>` — the whole multi-playlist

@@ -163,7 +163,8 @@ class _SyncPlaylistRemap {
       ].contains(bare)) {
         changed =
             raw.map((id) => id is String ? composite(id) : id).toSet().toList();
-      } else if (bare.startsWith('${AppConstants.keyHiddenPlaylistGroups}_')) {
+      } else if (bare.startsWith('${AppConstants.keyHiddenPlaylistGroups}_') ||
+          bare == AppConstants.keyPlaylistsOff) {
         changed =
             raw.map((id) => id is String ? playlist(id) : id).toSet().toList();
       }

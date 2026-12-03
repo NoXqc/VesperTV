@@ -177,7 +177,7 @@ final _myGroupsTool = VesperTool(
           // A provider group of any enabled playlist (the editor's Move /
           // Copy to group), by the title the TV shows.
           final s = _editorSessions(box, playlistName, allowAll: false).single;
-          if (!s.profile.enabled) {
+          if (!playlist.isPlaylistEnabled(s.profile.id)) {
             throw VesperToolError('${s.profile.name} is turned off.');
           }
           await s.ensureLiveChannelsLoaded();
@@ -289,7 +289,9 @@ final _myGroupsTool = VesperTool(
         // Moved or copied into another playlist's group: that one's list.
         for (final p in playlist.profiles) {
           if (shown.any((x) => x.id == c.id)) break;
-          if (!p.enabled || p.id == c.playlistId) continue;
+          if (!playlist.isPlaylistEnabled(p.id) || p.id == c.playlistId) {
+            continue;
+          }
           shown = playlist.visibleChannels(
               playlistId: p.id, groupTitle: group, category: 'tv');
         }

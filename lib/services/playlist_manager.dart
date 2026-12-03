@@ -157,7 +157,7 @@ class PlaylistManager extends ChangeNotifier {
       _refreshEventChannels().whenComplete(() => _eventRefreshRun = null);
 
   Future<void> _refreshEventChannels() async {
-    for (final s in _enabledSessionsSorted) {
+    for (final s in _loadedSessionsSorted) {
       final state = SchedulerBinding.instance.lifecycleState;
       if (state != null && state != AppLifecycleState.resumed) return;
       if (!s.isXtream ||
@@ -174,6 +174,12 @@ class PlaylistManager extends ChangeNotifier {
   /// changed in one place ([applyActiveViewer]) on a viewer switch, visible
   /// to every session immediately with no per-session plumbing needed.
   bool _activeViewerRestricted = false;
+
+  /// Playlists the viewer in use turned off (`StorageService
+  /// .getPlaylistsOff`): hidden everywhere for them, still loaded and
+  /// updated while another profile shows them (owner, 2026-12-01: two
+  /// playlists turned on in his profile showed up in his wife's).
+  Set<String> _viewerOff = const {};
 
   /// The active viewer's groups are limited (a kid profile): Vesper AI may
   /// not hide or show groups for it.
@@ -221,7 +227,19 @@ class PlaylistManager extends ChangeNotifier {
   List<PlaylistProfile> get profiles => _sessions.map((s) => s.profile).toList()
     ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
+  /// The playlists the viewer in use sees: on for the household
+  /// ([PlaylistProfile.enabled]) and not turned off in their profile.
+  bool _shown(PlaylistSession s) =>
+      s.profile.enabled && !_viewerOff.contains(s.profile.id);
+
+  /// What the viewer in use sees (every list, count, search, pick).
   List<PlaylistSession> get _enabledSessionsSorted =>
+      _sessions.where(_shown).toList()
+        ..sort((a, b) => a.profile.sortOrder.compareTo(b.profile.sortOrder));
+
+  /// Every playlist some profile uses: loaded, updated, guides read and
+  /// paired for all of them, whoever is watching right now.
+  List<PlaylistSession> get _loadedSessionsSorted =>
       _sessions.where((s) => s.profile.enabled).toList()
         ..sort((a, b) => a.profile.sortOrder.compareTo(b.profile.sortOrder));
 
@@ -235,7 +253,7 @@ class PlaylistManager extends ChangeNotifier {
   /// base order above since nothing about
   /// those is tab-specific or genuinely order-sensitive to the viewer.
   List<PlaylistSession> _enabledSessionsSortedFor(String tabCategory) =>
-      _sessions.where((s) => s.profile.enabled).toList()
+      _sessions.where(_shown).toList()
         ..sort((a, b) => a.profile
             .sortOrderFor(tabCategory)
             .compareTo(b.profile.sortOrderFor(tabCategory)));
@@ -251,8 +269,94 @@ class PlaylistManager extends ChangeNotifier {
   /// to block playback for a disabled playlist's channels, the per-channel
   /// replacement for what used to be one global "playlist enabled" toggle
   /// (`AppPreferences.playlistEnabled`) before multi-playlist support.
-  bool isPlaylistEnabled(String playlistId) =>
+  ///
+  /// Per viewer: a playlist the profile in use turned off counts as off
+  /// here (its channels don't play for them, `PlaybackService.play`).
+  bool isPlaylistEnabled(String playlistId) {
+    final s = _sessionFor(playlistId);
+    return s != null && _shown(s);
+  }
+
+  /// The profile in use turned [playlistId] off (its own list only; a
+  /// playlist off for the household isn't on it). Recall lists and the
+  /// computers' / Apple's player (`desktopPlaylistOff`) leave its channels
+  /// out.
+  bool isPlaylistOffForViewer(String playlistId) =>
+      _viewerOff.contains(playlistId);
+
+  /// On for the household: some profile uses it, so it loads and updates.
+  bool isPlaylistLoaded(String playlistId) =>
       _sessionFor(playlistId)?.profile.enabled ?? false;
+
+  /// The playlists the viewer in use sees, in the base order.
+  List<PlaylistProfile> get shownProfiles => [
+        for (final p in profiles)
+          if (p.enabled && !_viewerOff.contains(p.id)) p,
+      ];
+
+  /// Turns [playlistId] on or off for the profile in use only (Settings >
+  /// Playlists with 2+ profiles). On: a playlist off for everyone starts
+  /// loading, and stays off for the other profiles. Off: when no profile
+  /// uses it any more it stops loading (the household switch), as the one
+  /// switch did before.
+  Future<void> setPlaylistShown(String playlistId, bool shown) async {
+    final ids = playlistViewers(playlistId);
+    final active = _storage.getActiveViewerId();
+    shown ? ids.add(active) : ids.remove(active);
+    await setPlaylistProfiles(playlistId, ids);
+  }
+
+  /// Which profiles show [playlistId] (the Profiles row).
+  Set<String> playlistViewers(String playlistId) => {
+        for (final v in _viewerIds())
+          if (_onFor(v, playlistId)) v,
+      };
+
+  /// Shows [playlistId] to exactly [viewerIds]; none = off for the
+  /// household (stops loading, every profile's own choice cleared).
+  Future<void> setPlaylistProfiles(
+      String playlistId, Set<String> viewerIds) async {
+    final session = _sessionFor(playlistId);
+    if (session == null) return;
+    final viewers = _viewerIds();
+    final anyone = viewers.any(viewerIds.contains);
+    for (final v in viewers) {
+      final off = _storage.getPlaylistsOff(viewerId: v);
+      final want = anyone && !viewerIds.contains(v);
+      if (off.contains(playlistId) == want) continue;
+      await _storage.setPlaylistsOff(
+          want ? {...off, playlistId} : (off..remove(playlistId)),
+          viewerId: v);
+    }
+    _viewerOff = _storage.getPlaylistsOff();
+    debugPrint('PlaylistManager: playlist ..${_tail(playlistId)} shown to '
+        '${viewerIds.where(viewers.contains).length} of ${viewers.length} '
+        'profile(s)');
+    // Starred movies / shows of a playlist just hidden or shown.
+    _invalidateFavoriteCatalog(clear: true);
+    if (session.profile.enabled != anyone) {
+      await setPlaylistEnabled(playlistId, anyone);
+    } else {
+      notifyListeners();
+    }
+    unawaited(ensureFavoriteCatalogLoaded());
+  }
+
+  bool _onFor(String viewerId, String playlistId) =>
+      isPlaylistLoaded(playlistId) && !_offFor(viewerId, playlistId);
+
+  bool _offFor(String viewerId, String playlistId) =>
+      _storage.getPlaylistsOff(viewerId: viewerId).contains(playlistId);
+
+  /// Every profile on this device (Main always first).
+  List<String> _viewerIds() => [
+        AppConstants.mainViewerId,
+        for (final p in _storage.getViewerProfiles())
+          if (p.id != AppConstants.mainViewerId) p.id,
+      ];
+
+  static String _tail(String id) =>
+      id.length > 4 ? id.substring(id.length - 4) : id;
 
   /// True if any *enabled* playlist is Xtream mode — gates Xtream-only UI
   /// (the TV Shows tab, Full Catalog Sync, etc.). With a mixed M3U +
@@ -298,6 +402,7 @@ class PlaylistManager extends ChangeNotifier {
       _favoritesViewer = _storage.getActiveViewerId();
       _favoriteSeriesIds = _storage.getFavoriteSeries();
       _activeViewerRestricted = _activeViewerIsRestricted();
+      _viewerOff = _storage.getPlaylistsOff();
       _myGroups.load(_storage.getMyGroups());
       _myGroupColors = _storage.getGroupColors(GroupColor.ownScope);
       _logFavorites('start');
@@ -311,7 +416,7 @@ class PlaylistManager extends ChangeNotifier {
       // network load if there's none yet) in parallel — each one notifies
       // independently via its own `onNotify`, so the UI fills in
       // playlist-by-playlist rather than waiting for the slowest one.
-      await Future.wait(_enabledSessionsSorted.map((s) => s.restoreOrLoad()));
+      await Future.wait(_loadedSessionsSorted.map((s) => s.restoreOrLoad()));
       await ensureFavoriteCatalogLoaded();
     } finally {
       _initializing = false;
@@ -327,7 +432,7 @@ class PlaylistManager extends ChangeNotifier {
   /// concurrent-category-fetch path; a manual, user-initiated single retry
   /// is a different, much smaller thing than that was.
   Future<void> retryFailedConnections() async {
-    await Future.wait(_enabledSessionsSorted
+    await Future.wait(_loadedSessionsSorted
         .where((s) => s.error != null)
         .map((s) => s.restoreOrLoad()));
     _invalidateFavoriteCatalog(clear: true);
@@ -451,6 +556,7 @@ class PlaylistManager extends ChangeNotifier {
   void applyActiveViewer() {
     _invalidateFavoriteCatalog(clear: true);
     _activeViewerRestricted = _activeViewerIsRestricted();
+    _viewerOff = _storage.getPlaylistsOff();
     _favoriteIds = _storage.getFavorites();
     _favoritesViewer = _storage.getActiveViewerId();
     _logFavorites('reload');
@@ -642,6 +748,13 @@ class PlaylistManager extends ChangeNotifier {
     await _storage.setPlaylists(updated);
     await _sessionFor(playlistId)?.deleteM3uFiles();
     _sessions.removeWhere((s) => s.profile.id == playlistId);
+    for (final v in _viewerIds()) {
+      final off = _storage.getPlaylistsOff(viewerId: v);
+      if (off.remove(playlistId)) {
+        await _storage.setPlaylistsOff(off, viewerId: v);
+      }
+    }
+    _viewerOff = _storage.getPlaylistsOff();
     await _catalogDb.clearForPlaylist(playlistId);
     if (_foregroundSession?.profile.id == playlistId) _foregroundSession = null;
     notifyListeners();
@@ -1323,7 +1436,7 @@ class PlaylistManager extends ChangeNotifier {
   /// Channels" rather than picked by hand, across every enabled playlist
   /// — feeds "Unpair Channels"' confirmation count before it actually
   /// runs. See [PlaylistSession.autoPairedEpgOverrides]'s doc comment.
-  int get autoPairedEpgOverrideCount => _enabledSessionsSorted.fold(
+  int get autoPairedEpgOverrideCount => _loadedSessionsSorted.fold(
       0, (sum, s) => sum + s.autoPairedEpgOverrides.length);
 
   /// Undoes every EPG assignment "Auto-Pair Channels" made (not anything
@@ -1375,7 +1488,7 @@ class PlaylistManager extends ChangeNotifier {
 
   /// See [autoPairedEpgOverrideCount]'s doc comment — same idea, for
   /// cross-playlist channel links instead of EPG assignments.
-  int get autoPairedChannelLinkCount => _enabledSessionsSorted.fold(
+  int get autoPairedChannelLinkCount => _loadedSessionsSorted.fold(
       0, (sum, s) => sum + s.autoPairedChannelLinks.length);
 
   /// See [unpairAutoEpgOverrides]'s doc comment — same idea, for
@@ -1647,7 +1760,7 @@ class PlaylistManager extends ChangeNotifier {
   /// manual). Returns every channel's composite `id` this pass actually
   /// linked, so the caller can offer to review just those.
   Future<Set<String>> autoPairChannelLinks() async {
-    final sessions = _enabledSessionsSorted;
+    final sessions = _loadedSessionsSorted;
     // Visible (non-hidden-group, non-hidden-channel) live channels only —
     // pairing something the user has deliberately hidden serves no
     // purpose, and it's also most of why this was slow: reported
@@ -1717,7 +1830,7 @@ class PlaylistManager extends ChangeNotifier {
     }
 
     final paired = <String>{};
-    for (final session in _enabledSessionsSorted) {
+    for (final session in _loadedSessionsSorted) {
       // Same two fixes as autoPairChannelLinks (visible channels only,
       // one bulk write per session instead of one per match) — see that
       // method's own doc comments for why both matter.
@@ -2057,7 +2170,7 @@ class PlaylistManager extends ChangeNotifier {
   /// Changes when an enabled playlist's live list or hidden state does.
   String _liveListsKey() => [
         for (final s in _sessions)
-          if (s.profile.enabled)
+          if (_shown(s))
             '${s.profile.id}:${identityHashCode(s.isXtream ? s.liveChannels : s.channels)}'
                 ':${(s.isXtream ? s.liveChannels : s.channels).length}'
                 ':${s.hiddenGroups.length}:${s.hiddenChannels.length}'
@@ -2082,7 +2195,7 @@ class PlaylistManager extends ChangeNotifier {
   Map<String, int> _computeCatchupDaysByEpgId() {
     final out = <String, int>{};
     for (final session in _sessions) {
-      if (!session.profile.enabled) continue;
+      if (!_shown(session)) continue;
       for (final c
           in (session.isXtream ? session.liveChannels : session.channels)) {
         if (!c.hasCatchup ||
@@ -2126,7 +2239,7 @@ class PlaylistManager extends ChangeNotifier {
     PerfDiagnostics.timedSync('nameEvents', () {
       final now = DateTime.now();
       for (final session in _sessions) {
-        if (!session.profile.enabled) continue;
+        if (!_shown(session)) continue;
         final channels =
             session.isXtream ? session.liveChannels : session.channels;
         for (var i = 0; i < channels.length; i++) {
@@ -2152,7 +2265,7 @@ class PlaylistManager extends ChangeNotifier {
       final idle = <String>{};
       var n = 0;
       for (final session in List.of(_sessions)) {
-        if (!session.profile.enabled) continue;
+        if (!_shown(session)) continue;
         final channels =
             session.isXtream ? session.liveChannels : session.channels;
         for (var i = 0; i < channels.length; i++) {
@@ -2211,7 +2324,7 @@ class PlaylistManager extends ChangeNotifier {
   /// this is lazy per playlist. Safe to call unconditionally on every
   /// build; no-ops for anything already loaded.
   Future<void> ensureLiveChannelsLoaded() => Future.wait(
-      _enabledSessionsSorted.map((s) => s.ensureLiveChannelsLoaded()));
+      _loadedSessionsSorted.map((s) => s.ensureLiveChannelsLoaded()));
 
   // --- Favorites (per viewer — see `applyActiveViewer`) ----------------------
 
@@ -3099,7 +3212,7 @@ class PlaylistManager extends ChangeNotifier {
   bool _groupShown(GroupRef r) {
     if (r.isOwn) return _myGroups.contains(r.title);
     final s = _sessionFor(r.playlistId!);
-    return s != null && s.profile.enabled && !s.hiddenGroups.contains(r.title);
+    return s != null && _shown(s) && !s.hiddenGroups.contains(r.title);
   }
 
   // --- Move / Copy into a group (playlist editor) -----------------------
@@ -3118,7 +3231,7 @@ class PlaylistManager extends ChangeNotifier {
         final out = <String, Channel>{};
         for (final e in want.entries) {
           final s = _sessionFor(e.key);
-          if (s == null || !s.profile.enabled) continue;
+          if (s == null || !_shown(s)) continue;
           for (final c in s.allLiveChannels) {
             if (e.value.contains(c.rawId)) out[c.id] = c;
           }
@@ -3447,7 +3560,7 @@ class PlaylistManager extends ChangeNotifier {
         for (final s in _sessions) ...[
           s.profile.id,
           s.profile.name,
-          s.profile.enabled,
+          _shown(s),
           s.profile.sortOrderFor('tv'),
         ],
       ]),
@@ -3697,11 +3810,11 @@ class PlaylistManager extends ChangeNotifier {
   /// True if *any* enabled Xtream playlist is due for a full sync — see
   /// `PlaylistSession.needsFullSync`. main.dart checks this once at
   /// startup to decide whether to block behind [runFullCatalogSync].
-  bool needsFullSync() => _enabledSessionsSorted.any((s) => s.needsFullSync());
+  bool needsFullSync() => _loadedSessionsSorted.any((s) => s.needsFullSync());
 
   /// Every playlist that needs a full sync has "Update automatically" on
   /// ([PlaylistProfile.autoSync]): launch runs it without asking.
-  bool dueSyncIsAutomatic() => _enabledSessionsSorted
+  bool dueSyncIsAutomatic() => _loadedSessionsSorted
       .where((s) => s.needsFullSync())
       .every((s) => s.profile.autoSync);
 
@@ -3715,7 +3828,7 @@ class PlaylistManager extends ChangeNotifier {
   Future<void> runFullCatalogSync() async {
     _fullSyncStarted();
     try {
-      for (final session in _enabledSessionsSorted.where((s) => s.isXtream)) {
+      for (final session in _loadedSessionsSorted.where((s) => s.isXtream)) {
         _foregroundSession = session;
         notifyListeners();
         await session.runFullCatalogSync();
@@ -3771,14 +3884,14 @@ class PlaylistManager extends ChangeNotifier {
         early: early ? ContentDue.earlyFor(s.profile.syncInterval) : null);
     while (_fullSyncsIdle != null) {
       if (stop?.call() ?? false) {
-        return (0, _enabledSessionsSorted.where(due).length);
+        return (0, _loadedSessionsSorted.where(due).length);
       }
       await Future.any([
         _fullSyncsIdle!.future,
         Future<void>.delayed(const Duration(seconds: 1)),
       ]);
     }
-    final todo = _enabledSessionsSorted.where(due).toList();
+    final todo = _loadedSessionsSorted.where(due).toList();
     var synced = 0;
     _fullSyncStarted();
     try {

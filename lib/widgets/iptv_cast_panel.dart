@@ -66,8 +66,7 @@ class IptvCastPanel extends StatelessWidget {
       int viewer, ArchiveMeta meta) async {
     if (!context.mounted || storage.viewerGeneration != viewer) return;
     final playlist = context.read<PlaylistManager>();
-    final ids =
-        playlist.profiles.where((p) => p.enabled).map((p) => p.id).toList();
+    final ids = playlist.shownProfiles.map((p) => p.id).toList();
     try {
       Widget? page;
       if (meta.type == ArchiveType.movie) {

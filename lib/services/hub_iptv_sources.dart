@@ -38,10 +38,7 @@ class HubIptvSources {
       ArchiveMeta meta, ArchiveVideo? episode, bool Function() active) async {
     final query = cleanDisplayTitle(meta.name).trim();
     if (query.isEmpty) return const [];
-    final ids = [
-      for (final p in _playlists.profiles)
-        if (p.enabled) p.id,
-    ];
+    final ids = [for (final p in _playlists.shownProfiles) p.id];
     if (ids.isEmpty) return const [];
     final names = {for (final p in _playlists.profiles) p.id: p.name};
     final tmdb = tmdbOf(meta);

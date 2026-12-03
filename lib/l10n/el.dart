@@ -4538,4 +4538,8 @@ const Map<String, String> kEl = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Βρέθηκαν μόνο ροές usenet και το {app} παίζει usenet μόνο σε Android προς το παρόν. Εδώ, ρυθμίστε το πρόσθετο σε μια υπηρεσία usenet που στέλνει συνδέσμους (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Άνοιγμα του αρχείου usenet…",
+  "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
+      "Μόνο σε αυτό το προφίλ ({name}). Κάθε προφίλ έχει τον δικό του διακόπτη· όταν είναι ανενεργή σε όλα τα προφίλ, ελευθερώνει τη σύνδεση του λογαριασμού.",
+  "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
+      "Αυτή η λίστα είναι ανενεργή για αυτό το προφίλ — ενεργοποιήστε την στις Ρυθμίσεις > Διαχείριση λιστών για να τη δείτε.",
 };

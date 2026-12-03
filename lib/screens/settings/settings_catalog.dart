@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
+import '../../models/playlist_profile.dart';
 import '../../services/app_preferences.dart';
 import '../../services/archive_service.dart';
 import '../../services/audio_delay.dart';
@@ -1265,8 +1266,11 @@ class SettingsCatalog {
       ..sort((a, b) => a.sortOrderFor('tv').compareTo(b.sortOrderFor('tv')));
     final countries = _storage.getSportsPreferredCountries();
     final preferred = _storage.getSportsPreferredPlaylist();
-    final preferredGone = preferred != null &&
-        !playlists.any((p) => p.id == preferred && p.enabled);
+    // On for this profile (a playlist another profile keeps is off here).
+    final off = _storage.getPlaylistsOff();
+    bool on(PlaylistProfile p) => p.enabled && !off.contains(p.id);
+    final preferredGone =
+        preferred != null && !playlists.any((p) => p.id == preferred && on(p));
     return SettingsCategory(
       id: 'sports',
       icon: Icons.sports,
@@ -1382,10 +1386,10 @@ class SettingsCatalog {
                   // A disabled playlist can't be picked; the saved one still
                   // shows (dimmed) so the viewer sees why it is not used.
                   for (final p in playlists)
-                    if (p.enabled || p.id == preferred)
+                    if (on(p) || p.id == preferred)
                       SettingsOption(p.id, p.name,
-                          subtitle: p.enabled ? null : tr('Disabled'),
-                          dimmed: !p.enabled),
+                          subtitle: on(p) ? null : tr('Disabled'),
+                          dimmed: !on(p)),
                 ],
                 valueText: preferredGone
                     ? playlists

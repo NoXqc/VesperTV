@@ -4576,4 +4576,8 @@ const Map<String, String> kIt = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Sono stati trovati solo flussi usenet e per ora {app} riproduce usenet solo su Android. Qui, imposta il componente aggiuntivo su un servizio usenet che fornisca link (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Apertura del file usenet…",
+  "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
+      "Solo su questo profilo ({name}). Ogni profilo ha il suo interruttore; disattivata su tutti i profili, libera la connessione dell'account.",
+  "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
+      "Questa lista è disattivata per questo profilo: attivala in Impostazioni > Gestione liste per guardare.",
 };

@@ -582,6 +582,18 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-12-01 - playlists per profile (`claude/playlist-profiles`, worktree `VesperTV-claude-playlistprofiles`,
+  from main a498c8e2, APK 1128):** owner (via the apple session): "I enabled two playlist on my main profile and they got
+  enabled on my wife's profile". Settings > Playlist Manager > Playlist enabled now changes the profile in use only
+  (`PlaylistManager.setPlaylistShown`) + a **Profiles** row (2+ profiles, `SourceProfilesRow`: `setPlaylistProfiles`).
+  Per viewer OFF list `vesper_playlists_off` (`_vk`, synced, remapped by `matchSyncPlaylists`, live via
+  `applyActiveViewer`); `PlaylistProfile.enabled` stays the household "some profile uses it" (loads, updates, guides,
+  pairing: `_loadedSessionsSorted`). Off for the viewer = hidden everywhere for them (`_shown`: TV tab + guide in
+  `liveViewSignature`, Movies / TV Shows, Search, Favourites, Sports Trak, Media Hub IPTV copies, Vesper tools) and its
+  channels refused in `PlaybackService.play` (2 strings x 8 in all) and on mpv in `openDesktopStream` (`desktopPlaylistOff`, apple session's
+  review); Recall leaves them out, mpv's run Recall list is per profile. New profile = every regular profile's off list
+  together. remote.html "Different playlists for each profile" + guide.json; dev-notes/features.md (viewer profiles).
+  test/playlist_profiles_test.dart (9). Shared Dart only (every platform). Not box-tested.
 - **Claude, 2026-12-01 - AI apps can move provider groups (`claude/mcp-group-move`, worktree `VesperTV-claude-groupmove`,
   from main ec50f0e3):** owner: "our MCP can not move providers groups ... two people tried today without success" ("Move
   all US prefixe groups to the top"); only `my_groups` (own groups) could order. Vesper / AI apps `groups` action **move**
