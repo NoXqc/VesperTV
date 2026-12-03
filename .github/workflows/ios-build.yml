@@ -46,7 +46,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: third_party/vesper_aether/ios/Frameworks/*.xcframework
-          key: ios-aether-${{ hashFiles('third_party/vesper_aether/engine/**', 'tools/apple/build_aether_engine.sh') }}
+          key: ios-aether-${{ hashFiles('third_party/vesper_aether/engine/**', 'tools/apple/build_aether_engine.sh', 'tools/apple/aether_xcode26_fixes.py') }}
       - name: Build the AetherEngine player (iOS 18+)
         if: steps.aether-cache.outputs.cache-hit != 'true'
         continue-on-error: true

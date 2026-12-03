@@ -161,7 +161,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: third_party/vesper_aether/tvos/Frameworks/*.xcframework
-          key: tvos-aether-${{ hashFiles('third_party/vesper_aether/engine/**', 'tools/apple/build_aether_engine.sh') }}
+          key: tvos-aether-${{ hashFiles('third_party/vesper_aether/engine/**', 'tools/apple/build_aether_engine.sh', 'tools/apple/aether_xcode26_fixes.py') }}
       - name: Build the AetherEngine player (Apple TV 18+)
         if: ${{ always() && steps.aether-cache.outputs.cache-hit != 'true' }}
         continue-on-error: true

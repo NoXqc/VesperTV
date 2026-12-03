@@ -38,11 +38,20 @@ mkdir -p "$out"
 
 (
   cd "$package"
+  # Fetch the engine first: Xcode 26 needs a fix in its sources
+  # (tools/apple/aether_xcode26_fixes.py), then build without updating them.
+  xcodebuild -resolvePackageDependencies \
+    -scheme VesperAetherEngine \
+    -derivedDataPath "$derived" \
+    -skipPackagePluginValidation \
+    -skipMacroValidation
+  python3 "$here/tools/apple/aether_xcode26_fixes.py" "$derived/SourcePackages/checkouts/AetherEngine"
   xcodebuild build \
     -scheme VesperAetherEngine \
     -destination "$destination" \
     -configuration Release \
     -derivedDataPath "$derived" \
+    -skipPackageUpdates \
     -skipPackagePluginValidation \
     -skipMacroValidation \
     SKIP_INSTALL=NO \
