@@ -4396,4 +4396,7 @@ const Map<String, String> kUk = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Знайдено лише потоки usenet, а {app} поки що відтворює usenet лише на Android. Тут налаштуйте в додатку сервіс usenet, який надсилає посилання (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Відкриття файлу usenet…",
+  // Catch-up group: the day button beside the guide's search button.
+  "Go to a day": "Перейти до дня",
+  "{day}: pick a time": "{day}: виберіть час",
 };

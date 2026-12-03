@@ -60,6 +60,8 @@ Rect? rollDownAnchorOf(BuildContext? context) {
 /// [centered]: centred under the anchor (a bar button); otherwise its left
 /// edge lines up with the anchor's (a column row). Held-OK repeats from the
 /// press that opened it are swallowed ([SwallowHeldActivate]).
+/// [focusValue]: the item the remote starts on (else the selected one, else
+/// the first).
 Future<T?> showRollDownMenu<T>(
   BuildContext context, {
   required Rect? anchor,
@@ -67,6 +69,7 @@ Future<T?> showRollDownMenu<T>(
   required List<RollDownMenuItem<T>> items,
   bool centered = true,
   double width = 280,
+  T? focusValue,
 }) {
   // The glass is the page frozen and blurred once (GlassFrost), not a live
   // blur redone on every frame of the reveal and every step.
@@ -87,6 +90,7 @@ Future<T?> showRollDownMenu<T>(
         items: items,
         centered: centered,
         width: width,
+        focusValue: focusValue,
       ),
     )),
   ));
@@ -100,6 +104,7 @@ class _RollDownMenu<T> extends StatelessWidget {
     required this.items,
     required this.centered,
     required this.width,
+    this.focusValue,
   });
 
   final Rect? anchor;
@@ -108,6 +113,7 @@ class _RollDownMenu<T> extends StatelessWidget {
   final List<RollDownMenuItem<T>> items;
   final bool centered;
   final double width;
+  final T? focusValue;
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +138,10 @@ class _RollDownMenu<T> extends StatelessWidget {
     final opensAbove = a != null && below < 160 && above > below;
     final top = preferredTop.clamp(topEdge, bottomEdge - 1);
     final maxHeight = (opensAbove ? above : below).clamp(1.0, screen.height);
-    final focusIndex = items.indexWhere((i) => i.selected);
+    final asked = focusValue == null
+        ? -1
+        : items.indexWhere((i) => i.value == focusValue);
+    final focusIndex = asked >= 0 ? asked : items.indexWhere((i) => i.selected);
     final curve =
         CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
     return Stack(

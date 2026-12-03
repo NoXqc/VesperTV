@@ -4538,4 +4538,7 @@ const Map<String, String> kEl = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Βρέθηκαν μόνο ροές usenet και το {app} παίζει usenet μόνο σε Android προς το παρόν. Εδώ, ρυθμίστε το πρόσθετο σε μια υπηρεσία usenet που στέλνει συνδέσμους (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Άνοιγμα του αρχείου usenet…",
+  // Catch-up group: the day button beside the guide's search button.
+  "Go to a day": "Μετάβαση σε ημέρα",
+  "{day}: pick a time": "{day}: επιλέξτε ώρα",
 };

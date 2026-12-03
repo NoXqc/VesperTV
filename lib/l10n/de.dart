@@ -4469,4 +4469,7 @@ const Map<String, String> kDe = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Es wurden nur Usenet-Streams gefunden, und {app} spielt Usenet vorerst nur auf Android ab. Stell das Add-on hier auf einen Usenet-Dienst um, der Links liefert (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Usenet-Datei wird geöffnet…",
+  // Catch-up group: the day button beside the guide's search button.
+  "Go to a day": "Zu einem Tag springen",
+  "{day}: pick a time": "{day}: Uhrzeit wählen",
 };

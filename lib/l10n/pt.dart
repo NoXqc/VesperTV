@@ -4576,4 +4576,7 @@ const Map<String, String> kPt = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Só foram encontradas transmissões usenet, e por agora a {app} só reproduz usenet no Android. Aqui, configure o suplemento com um serviço usenet que envie ligações (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "A abrir o ficheiro usenet…",
+  // Catch-up group: the day button beside the guide's search button.
+  "Go to a day": "Ir para um dia",
+  "{day}: pick a time": "{day}: escolha uma hora",
 };

@@ -4587,4 +4587,7 @@ const Map<String, String> kFr = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Seuls des flux usenet ont été trouvés, et {app} ne lit l’usenet que sur Android pour l’instant. Ici, réglez le module sur un service usenet qui donne des liens (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Ouverture du fichier usenet…",
+  // Catch-up group: the day button beside the guide's search button.
+  "Go to a day": "Aller à un jour",
+  "{day}: pick a time": "{day} : choisissez une heure",
 };

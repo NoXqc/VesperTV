@@ -4576,4 +4576,7 @@ const Map<String, String> kIt = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Sono stati trovati solo flussi usenet e per ora {app} riproduce usenet solo su Android. Qui, imposta il componente aggiuntivo su un servizio usenet che fornisca link (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Apertura del file usenet…",
+  // Catch-up group: the day button beside the guide's search button.
+  "Go to a day": "Vai a un giorno",
+  "{day}: pick a time": "{day}: scegli un orario",
 };
