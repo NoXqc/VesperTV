@@ -58,12 +58,17 @@ void main() {
   late _Playlists playlists;
   late ArchiveService hub;
 
-  Future<void> pump(WidgetTester tester, {int live = 3}) async {
+  Future<void> pump(WidgetTester tester,
+      {int live = 3,
+      Map<String, String> views = const {},
+      bool tv = false}) async {
     SharedPreferences.setMockInitialValues({});
     storage = StorageService();
     await storage.init();
     prefs = AppPreferences(storage);
     await prefs.init();
+    prefs.isTelevision = tv;
+    await storage.setSearchViews(views);
     playlists = _Playlists(storage, CatalogDatabase(), live: live);
     hub = ArchiveService(storage);
     tester.view.physicalSize = const Size(1280, 1600);
@@ -112,9 +117,21 @@ void main() {
         '?';
   }
 
-  testWidgets('channels open as a guide list: now with its progress, next',
-      (tester) async {
+  testWidgets('every category opens as a row (owner on 1140)', (tester) async {
     await pump(tester);
+    expect(find.byType(SearchChannelTile), findsNothing);
+    expect(find.byType(SearchTitleTile), findsNothing);
+    expect(
+        tester
+            .widgetList<PosterCard>(find.byType(PosterCard))
+            .map((p) => p.title),
+        ['TSN 1', 'TSN 2', 'TSN 3', 'TSN Story vod', 'TSN Story series']);
+    await done(tester);
+  });
+
+  testWidgets('channels as a guide list: now with its progress, next',
+      (tester) async {
+    await pump(tester, views: {'live': 'list'});
     expect(find.byType(SearchChannelTile), findsNWidgets(3));
     expect(find.text('TSN 1'), findsOneWidget);
     expect(find.textContaining('Hockey on tv1'), findsOneWidget);
@@ -131,7 +148,7 @@ void main() {
 
   testWidgets('each category switches between Row and List, remembered',
       (tester) async {
-    await pump(tester);
+    await pump(tester, views: {'live': 'list'});
     // Live TV's switch (the first one): to Row.
     await tester.tap(find.byType(SearchViewSwitch).first);
     await tester.pumpAndSettle();
@@ -149,7 +166,7 @@ void main() {
   testWidgets(
       'the remote: Down walks the list, Up past it = its switch, '
       'Left = the switch, OK flips it', (tester) async {
-    await pump(tester);
+    await pump(tester, views: {'live': 'list'});
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(focused(), 'TSN 1');
     await press(tester, LogicalKeyboardKey.arrowDown);
@@ -157,6 +174,8 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(focused(), 'TSN Story vod', reason: 'past the list: next category');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(focused(), 'switch', reason: "Movies' switch first");
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(focused(), 'TSN 3', reason: 'back up: the list\'s last line');
     await press(tester, LogicalKeyboardKey.arrowLeft);
@@ -174,7 +193,7 @@ void main() {
 
   testWidgets('a long list stops at 150 and says how to narrow it',
       (tester) async {
-    await pump(tester, live: 400);
+    await pump(tester, live: 400, views: {'live': 'list'});
     // The line comes after the 150th channel: scroll the page down to it.
     await tester.scrollUntilVisible(
         find.textContaining('Showing 150 of 400'), 600,
@@ -184,6 +203,35 @@ void main() {
             .first);
     expect(find.textContaining('Showing 150 of 400'), findsOneWidget);
     expect(find.text('TSN 151'), findsNothing);
+    await done(tester);
+  });
+
+  testWidgets(
+      'card rows: Up = their switch, then the row above; OK flips Movies '
+      '(owner on 1140: its switch was out of reach)', (tester) async {
+    await pump(tester);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(), 'TSN 1');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(), 'TSN Story vod');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(focused(), 'switch', reason: "Movies' own switch");
+    await press(tester, LogicalKeyboardKey.select);
+    expect(
+        find.widgetWithText(SearchTitleTile, 'TSN Story vod'), findsOneWidget);
+    expect(storage.getSearchViews()['movies'], 'list');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(focused(), 'TSN 1', reason: 'the row above');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(focused(), 'switch', reason: "Live TV's switch");
+    await done(tester);
+  });
+
+  testWidgets('TV: the search field shows a ring while the remote is on it',
+      (tester) async {
+    await pump(tester, tv: true);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.decoration!.focusedBorder, isA<OutlineInputBorder>());
     await done(tester);
   });
 }

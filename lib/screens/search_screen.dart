@@ -185,11 +185,13 @@ class _SearchScreenState extends State<SearchScreen> {
   FocusNode _itemNode(String key) => _itemNodes.putIfAbsent(key, FocusNode.new);
 
   /// Row / List per category (owner, 2026-12-02: "A single row isn't
-  /// great ... view each categories as List"; Live TV opens as a list).
+  /// great ... view each categories as List"). Every category opens as a
+  /// row (owner on 1140: "for channels row should be default actually
+  /// otherwise you can't see any other content"); List is the viewer's
+  /// pick, remembered per category.
   late Map<String, String> _views =
       context.read<StorageService>().getSearchViews();
-  bool _isList(String view) =>
-      (_views[view] ?? (view == 'live' ? 'list' : 'row')) == 'list';
+  bool _isList(String view) => (_views[view] ?? 'row') == 'list';
   void _setView(String view, bool list) {
     setState(() => _views = {..._views, view: list ? 'list' : 'row'});
     unawaited(context.read<StorageService>().setSearchViews(_views));
@@ -700,6 +702,13 @@ class _SearchScreenState extends State<SearchScreen> {
         }
         return;
       }
+      // A card row: Up = its heading's Row / List switch, then the category
+      // above (owner on 1140: Movies' and TV Shows' switches couldn't be
+      // reached; Up went straight to the row above).
+      if (!row.list && delta < 0 && row.switchNode.context != null) {
+        row.switchNode.requestFocus();
+        return;
+      }
       // A list: Up / Down walk its lines first; Up past the first = its
       // switch, Down past the last = the next category.
       if (row.list) {
@@ -873,6 +882,23 @@ class _SearchScreenState extends State<SearchScreen> {
                                 ? tr('Search everything... (press OK to type)')
                                 : tr('Search everything...'),
                             border: InputBorder.none,
+                            // TV: a ring while the remote is on the field
+                            // (owner on 1140: Up from the results "lands
+                            // nowhere": the field had focus, nothing showed).
+                            focusedBorder: readOnly
+                                ? OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(24),
+                                    borderSide: BorderSide(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        width: 2))
+                                : InputBorder.none,
+                            contentPadding:
+                                context.read<AppPreferences>().isTelevision
+                                    ? const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 10)
+                                    : null,
                             hintStyle: TextStyle(
                                 color: Theme.of(context)
                                     .appBarTheme

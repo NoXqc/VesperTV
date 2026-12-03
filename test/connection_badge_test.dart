@@ -86,4 +86,39 @@ void main() {
     expect(colourOf(tester, '5/5'), ConnectionBadge.full);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      "Multiview's picker: the playlist name and a small badge; one request "
+      'for all the rows of an account', (tester) async {
+    var asked = 0;
+    accounts['shared'] = ConnectionAccount(
+        key: 'shared.example|u',
+        name: 'shared',
+        max: 4,
+        status: () async {
+          asked++;
+          return (max: 4, active: 1);
+        });
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Column(children: [
+      for (var i = 0; i < 12; i++)
+        const ConnectionSourceTag(playlistId: 'shared', name: 'blck'),
+    ]))));
+    await tester.pumpAndSettle();
+    expect(asked, 1, reason: 'twelve rows, one question');
+    expect(find.text('blck'), findsNWidgets(12));
+    expect(find.text('1/4'), findsNWidgets(12));
+    final count = tester.widget<Text>(find.text('1/4').first);
+    expect(count.style!.color, ConnectionBadge.free);
+    expect(count.style!.fontSize, lessThan(12));
+  });
+
+  testWidgets('one playlist: the badge alone, no name', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: ConnectionSourceTag(playlistId: 'full'))));
+    await tester.pumpAndSettle();
+    expect(find.text('5/5'), findsOneWidget);
+    expect(find.byType(Text), findsOneWidget);
+  });
 }
