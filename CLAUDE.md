@@ -597,6 +597,18 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   request from that time; inside it / HLS catch-up = seek. mpv unchanged (not measured). bugs-and-fixes row +
   dev-notes/catchup-plan.md. Tests: rebuffer_count_test (9), VideoPlayerTest (+1), catchup_skip_test (8). Not
   box-tested. APK 1132 = #32 alone (before the merge).
+- **Claude, 2026-12-01 - playlists per profile (`claude/playlist-profiles`, worktree `VesperTV-claude-playlistprofiles`,
+  from main a498c8e2, APK 1128):** owner (via the apple session): "I enabled two playlist on my main profile and they got
+  enabled on my wife's profile". Settings > Playlist Manager > Playlist enabled now changes the profile in use only
+  (`PlaylistManager.setPlaylistShown`) + a **Profiles** row (2+ profiles, `SourceProfilesRow`: `setPlaylistProfiles`).
+  Per viewer OFF list `vesper_playlists_off` (`_vk`, synced, remapped by `matchSyncPlaylists`, live via
+  `applyActiveViewer`); `PlaylistProfile.enabled` stays the household "some profile uses it" (loads, updates, guides,
+  pairing: `_loadedSessionsSorted`). Off for the viewer = hidden everywhere for them (`_shown`: TV tab + guide in
+  `liveViewSignature`, Movies / TV Shows, Search, Favourites, Sports Trak, Media Hub IPTV copies, Vesper tools) and its
+  channels refused in `PlaybackService.play` (2 strings x 8 in all) and on mpv in `openDesktopStream` (`desktopPlaylistOff`, apple session's
+  review); Recall leaves them out, mpv's run Recall list is per profile. New profile = every regular profile's off list
+  together. remote.html "Different playlists for each profile" + guide.json; dev-notes/features.md (viewer profiles).
+  test/playlist_profiles_test.dart (9). Shared Dart only (every platform). Not box-tested.
 - **Claude, 2026-12-01 - AI apps can move provider groups (`claude/mcp-group-move`, worktree `VesperTV-claude-groupmove`,
   from main ec50f0e3):** owner: "our MCP can not move providers groups ... two people tried today without success" ("Move
   all US prefixe groups to the top"); only `my_groups` (own groups) could order. Vesper / AI apps `groups` action **move**

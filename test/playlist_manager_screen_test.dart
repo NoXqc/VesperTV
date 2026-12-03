@@ -43,6 +43,15 @@ class _Playlists extends PlaylistManager {
     entries.firstWhere((p) => p.id == id).enabled = enabled;
     notifyListeners();
   }
+
+  // One profile: the switch is the playlist's own (playlist_profiles_test
+  // covers several).
+  @override
+  bool isPlaylistEnabled(String id) =>
+      entries.any((p) => p.id == id && p.enabled);
+  @override
+  Future<void> setPlaylistShown(String id, bool shown) =>
+      setPlaylistEnabled(id, shown);
 }
 
 Future<_Playlists> _open(WidgetTester tester, Size size,

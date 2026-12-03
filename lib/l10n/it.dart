@@ -4582,4 +4582,8 @@ const Map<String, String> kIt = {
       "Volte in cui l'immagine si è fermata per il buffering su questo canale, e per quanto tempo",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Le nuove uscite digitali di film e serie nel Media Hub, con qualsiasi add-on che riproduce titoli IMDb. Funziona con o senza il catalogo Cinemeta.",
+  "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
+      "Solo su questo profilo ({name}). Ogni profilo ha il suo interruttore; disattivata su tutti i profili, libera la connessione dell'account.",
+  "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
+      "Questa lista è disattivata per questo profilo: attivala in Impostazioni > Gestione liste per guardare.",
 };

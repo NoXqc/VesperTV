@@ -276,8 +276,7 @@ class VesperToolbox {
     return '';
   }
 
-  bool get _manyPlaylists =>
-      playlist.profiles.where((p) => p.enabled).length > 1;
+  bool get _manyPlaylists => playlist.shownProfiles.length > 1;
 
   Map<String, Object?> describeChannel(Channel c, {bool withNow = true}) {
     final now = c.isLive && withNow ? epg.getCurrentProgram(c.epgId) : null;
@@ -311,8 +310,8 @@ class VesperToolbox {
 
   Future<List<Channel>> findMovies(String query, {int limit = 20}) async {
     if (prefs.hideMoviesShows) return const [];
-    final ids = playlist.profiles
-        .where((p) => p.enabled && p.isXtream)
+    final ids = playlist.shownProfiles
+        .where((p) => p.isXtream)
         .map((p) => p.id)
         .toList();
     final seen = <String>{};
@@ -334,8 +333,8 @@ class VesperToolbox {
   /// Xtream shows; M3U shows are channels ([findM3uShows]).
   Future<List<XtreamSeries>> findSeries(String query, {int limit = 20}) async {
     if (prefs.hideMoviesShows) return const [];
-    final ids = playlist.profiles
-        .where((p) => p.enabled && p.isXtream)
+    final ids = playlist.shownProfiles
+        .where((p) => p.isXtream)
         .map((p) => p.id)
         .toList();
     if (ids.isEmpty) return const [];

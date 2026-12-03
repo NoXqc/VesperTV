@@ -4475,4 +4475,8 @@ const Map<String, String> kDe = {
       "Wie oft das Bild auf diesem Sender zum Puffern anhielt, und wie lange",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Neue digitale Veröffentlichungen von Filmen und Serien im Media Hub, mit jedem Add-on, das IMDb-Titel abspielt. Funktioniert mit oder ohne den Cinemeta-Katalog.",
+  "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
+      "Nur in diesem Profil ({name}). Jedes Profil hat seinen eigenen Schalter; in allen Profilen aus, gibt sie den Stream-Platz des Kontos frei.",
+  "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
+      "Diese Playlist ist für dieses Profil deaktiviert – aktiviere sie unter Einstellungen > Playlist-Manager, um zu schauen.",
 };

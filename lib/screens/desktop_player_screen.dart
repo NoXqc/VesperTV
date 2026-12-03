@@ -175,20 +175,35 @@ class DesktopPlayerScreen extends StatefulWidget {
 class _DesktopLiveHistory {
   static final List<Channel> _recent = [];
 
+  /// Whose channels [_recent] holds: a profile switch starts it again
+  /// (Recall never offers another profile's channels).
+  static String? _viewer;
+
+  static void _forViewer(String viewer) {
+    if (_viewer == viewer) return;
+    _viewer = viewer;
+    _recent.clear();
+  }
+
   /// For the Send log: channels this run knows before the saved History.
   static int get runCount => _recent.length;
 
-  static void record(Channel channel) {
+  static void record(Channel channel, String viewer) {
+    _forViewer(viewer);
     _recent.removeWhere((c) => c.id == channel.id);
     _recent.insert(0, channel);
     if (_recent.length > 6) _recent.removeRange(6, _recent.length);
   }
 
-  static List<Channel> recentExcluding(String id, [PlaybackService? saved]) {
+  static List<Channel> recentExcluding(String id, String viewer,
+      [PlaybackService? saved]) {
+    _forViewer(viewer);
     final seen = <String>{id};
     return [
       for (final c in [..._recent, ...?saved?.recentLiveChannels()])
-        if (seen.add(c.id)) c,
+        if (seen.add(c.id) &&
+            !(desktopPlaylistOff?.call(c.playlistId) ?? false))
+          c,
     ].take(4).toList();
   }
 }
@@ -553,7 +568,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
   /// full screen too (they only reached the in-memory list here). Trailers
   /// and catch-up stay out, as there.
   void _recordLive(Channel channel) {
-    _DesktopLiveHistory.record(channel);
+    _DesktopLiveHistory.record(
+        channel, context.read<StorageService>().getActiveViewerId());
     if (!channel.transientPlayback) unawaited(_history.recordWatched(channel));
   }
 
@@ -594,8 +610,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
 
   /// Remote Right on a live channel: the channel watched before it.
   void _lastChannel() {
-    final previous =
-        _DesktopLiveHistory.recentExcluding(_currentChannel.id, _history);
+    final previous = _DesktopLiveHistory.recentExcluding(_currentChannel.id,
+        context.read<StorageService>().getActiveViewerId(), _history);
     debugPrint('Recall: last channel: ${_DesktopLiveHistory.runCount} this '
         'run, ${previous.length} offered'
         '${previous.isEmpty ? '' : ' -> ${previous.first.name}'}');
@@ -2265,8 +2281,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
   }
 
   Future<void> _openRecallPicker() async {
-    final history =
-        _DesktopLiveHistory.recentExcluding(_currentChannel.id, _history);
+    final history = _DesktopLiveHistory.recentExcluding(_currentChannel.id,
+        context.read<StorageService>().getActiveViewerId(), _history);
     final chosen = await showModalBottomSheet<Channel>(
       context: context,
       backgroundColor: Colors.transparent,

@@ -159,6 +159,14 @@ class StorageService {
           await _prefs.setStringList(target, [...l]);
       }
     }
+    // A playlist some regular profile has turned off stays off for a new
+    // profile (one kept for one person stays theirs); Main's choice is in
+    // there, so "copy what Main hides" adds nothing to it.
+    final off = {
+      for (final p in getViewerProfiles())
+        if (!p.isRestricted) ...getPlaylistsOff(viewerId: p.id),
+    };
+    if (off.isNotEmpty) await setPlaylistsOff(off, viewerId: id);
     if (selected.contains(ProfileCopy.history)) {
       final history = await readCacheFile('recently_played');
       if (history != null) {
@@ -1820,6 +1828,19 @@ class StorageService {
         ids.toList(),
       );
 
+  /// See [AppConstants.keyPlaylistsOff]; [viewerId] null = the viewer in
+  /// use.
+  Set<String> getPlaylistsOff({String? viewerId}) => (_prefs.getStringList(
+              _vk(AppConstants.keyPlaylistsOff, viewerId: viewerId)) ??
+          const <String>[])
+      .toSet();
+  Future<void> setPlaylistsOff(Set<String> ids, {String? viewerId}) {
+    final key = _vk(AppConstants.keyPlaylistsOff, viewerId: viewerId);
+    return ids.isEmpty
+        ? _prefs.remove(key)
+        : _prefs.setStringList(key, ids.toList()..sort());
+  }
+
   /// Group title → ordered live channel rawIds — see
   /// [AppConstants.keyChannelOrder]. Empty = provider order everywhere.
   Map<String, List<String>> getChannelOrder(String playlistId) {
@@ -2633,6 +2654,7 @@ class StorageService {
     AppConstants.keyShownGroups,
     AppConstants.keyHiddenChannels,
     AppConstants.keyHiddenPlaylistGroups,
+    AppConstants.keyPlaylistsOff,
     AppConstants.keyLastPositionPrefix,
     AppConstants.keyLastDurationPrefix,
     AppConstants.keyPaletteId,

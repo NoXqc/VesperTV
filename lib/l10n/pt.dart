@@ -4582,4 +4582,8 @@ const Map<String, String> kPt = {
       "Vezes que a imagem parou para fazer buffer neste canal, e durante quanto tempo",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Os novos lançamentos digitais de filmes e séries no Media Hub, com qualquer extra que reproduza títulos do IMDb. Funciona com ou sem o catálogo Cinemeta.",
+  "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
+      "Só neste perfil ({name}). Cada perfil tem o seu próprio interruptor; desligada em todos os perfis, liberta a ligação da conta.",
+  "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
+      "Esta lista está desativada para este perfil — ativa-a em Definições > Gestor de Listas para ver.",
 };

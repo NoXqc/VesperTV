@@ -1043,6 +1043,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _catalogDb = CatalogDatabase();
 
       _playlistManager = PlaylistManager(_storage, _catalogDb);
+      desktopPlaylistOff = _playlistManager.isPlaylistOffForViewer;
       _epgService = EpgService(_storage)
         ..catchupDaysProvider = _playlistManager.catchupDaysByEpgId
         ..nameEventsProvider = _playlistManager.channelNameEventsByEpgId

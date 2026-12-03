@@ -728,6 +728,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "988d64b9a44acbc9",
+    "category": "Media Hub",
+    "title": "Different playlists for each profile",
+    "answer": "With more than one profile, Playlist enabled turns a playlist on or off for the profile in use only: turning one on in your profile doesn't put it in someone else's. Profiles, under it, picks exactly which profiles see it (Only this profile, Every profile, or ticks; a Kids profile asks the PIN). A playlist that is off for a profile is gone from its TV tab, guide, Movies, TV Shows, Search, Favourites and Sports Trak, and its channels don't play there. It keeps updating while any profile uses it; off on every profile, it stops and frees the account's stream slot. A new profile doesn't get a playlist that someone has turned off for themselves. With one profile, the switch works as before.",
+    "controls": "Settings › Playlists & sources › Playlist Manager › a playlist",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "0de72513fd5c8f71",
     "category": "Media Hub",
     "title": "A Trakt or Simkl account for each profile",

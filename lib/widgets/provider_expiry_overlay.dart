@@ -82,7 +82,7 @@ class _ProviderExpiryOverlayState extends State<ProviderExpiryOverlay>
     final today = _day(now);
     if (storage.getProviderExpiryNoticeDay() == today) return;
     final list =
-        expiringPlaylists(context.read<PlaylistManager>().profiles, now);
+        expiringPlaylists(context.read<PlaylistManager>().shownProfiles, now);
     if (list.isEmpty) return;
     await storage.setProviderExpiryNoticeDay(today);
     if (!mounted) return;

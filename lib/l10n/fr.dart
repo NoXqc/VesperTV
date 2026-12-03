@@ -4593,4 +4593,8 @@ const Map<String, String> kFr = {
       "Nombre de fois où l’image s’est arrêtée pour se mettre en mémoire tampon sur cette chaîne, et pendant combien de temps",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Les nouvelles sorties numériques de films et séries dans le Media Hub, avec tout add-on qui lit les titres IMDb. Fonctionne avec ou sans le catalogue Cinemeta.",
+  "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
+      "Sur ce profil seulement ({name}). Chaque profil a son propre interrupteur ; désactivée sur tous les profils, elle libère la connexion du compte.",
+  "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
+      "Cette liste est désactivée pour ce profil — activez-la dans Paramètres > Gestion des listes pour regarder.",
 };

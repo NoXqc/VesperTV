@@ -4415,4 +4415,8 @@ const Map<String, String> kPl = {
       "Ile razy obraz zatrzymał się na buforowanie na tym kanale i na jak długo",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Nowe premiery cyfrowe filmów i seriali w Media Hub, z każdym dodatkiem, który odtwarza tytuły z IMDb. Działa z katalogiem Cinemeta lub bez niego.",
+  "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
+      "Tylko w tym profilu ({name}). Każdy profil ma własny przełącznik; wyłączona we wszystkich profilach zwalnia połączenie konta.",
+  "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
+      "Ta playlista jest wyłączona dla tego profilu — włącz ją w Ustawienia > Menedżer playlist, aby oglądać.",
 };

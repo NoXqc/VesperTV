@@ -459,6 +459,12 @@ Future<void> setDesktopSubtitle(Player player, SubtitleTrack? track) {
   return player.setSubtitleTrack(track ?? SubtitleTrack.no());
 }
 
+/// Set in main.dart to `PlaylistManager.isPlaylistOffForViewer`: a
+/// playlist the profile in use turned off never opens here (Recall's run
+/// list, Top Shelf items, anything holding a Channel), as Android's
+/// `PlaybackService.play` refuses it.
+bool Function(String playlistId)? desktopPlaylistOff;
+
 /// Opens [channel] on [player] the way every Windows player does: the
 /// playlist's HLS stream format ([LiveStreamFormat]), and for live TV the
 /// Settings > Playback > Live buffer (mpv waits until that much is cached
@@ -474,6 +480,15 @@ Future<void> openDesktopStream(Player player, Channel channel,
   if (StreamDrm.of(channel.httpHeaders) != null) {
     debugPrint('DesktopPlayer: ${channel.name} is DRM-protected '
         '(not opened: Android only)');
+    await player.stop();
+    return;
+  }
+  if (!Channel.isArchiveId(channel.rawId) &&
+      !Channel.isHubLiveId(channel.rawId) &&
+      !Channel.isRecordingId(channel.rawId) &&
+      (desktopPlaylistOff?.call(channel.playlistId) ?? false)) {
+    debugPrint('DesktopPlayer: ${channel.name} is in a playlist off for '
+        'this profile (not opened)');
     await player.stop();
     return;
   }

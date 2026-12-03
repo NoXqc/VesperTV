@@ -174,6 +174,24 @@ Read before changing guide/Multiview/profiles/palettes/backup-server logic.
   (`addSourceProfiles`, `AddonImportResult.nowOn`; Stremio's list ticks the ones off for this profile:
   `hasSourceOn`). Media servers / Trakt / Simkl: options > Profiles after connecting. Remove is still for
   everyone. Tests: source_profiles_test, source_profiles_picker_test.
+  **Playlists per profile (owner, 2026-12-01, `claude/playlist-profiles`):** "I enabled two playlist on my main
+  profile and they got enabled on my wife's profile": Settings > Playlists > Playlist enabled was the household
+  `PlaylistProfile.enabled`. Now each viewer has an OFF list (`vesper_playlists_off` + `_vk`,
+  `StorageService.get/setPlaylistsOff(viewerId:)`, synced, ids remapped in `matchSyncPlaylists`, applied live via
+  `applyActiveViewer`). Shown for a viewer = `enabled` AND not on their list (`PlaylistManager._shown`,
+  `isPlaylistEnabled`, `shownProfiles`); `enabled` stays "some profile uses it" = loaded, updated, guides read /
+  paired, Update Content (`_loadedSessionsSorted`, `isPlaylistLoaded`). The switch = `setPlaylistShown` (the profile
+  in use; on for a playlist off for everyone = on for this profile only, the others get it on their list; off on the
+  last profile = `enabled` false and every list cleared, as the one switch did) + a **Profiles** row under it
+  (`SourceProfilesRow`, 2+ profiles: `playlistViewers` / `setPlaylistProfiles`). Hidden for the viewer: TV tab +
+  guide (in `liveViewSignature`), Movies / TV Shows, Search, Favourites, catch-up, name events, Media Hub IPTV
+  copies, cast panel, expiry notice, Sports Trak preferred playlist, Vesper tools; playing one of its channels is
+  refused (`PlaybackService.play`, "This playlist is off for this profile ..."; mpv: `openDesktopStream` refuses a
+  playlist on the viewer's own list via `desktopPlaylistOff` = `isPlaylistOffForViewer`, set in main.dart: Top Shelf,
+  Recall, anything holding a Channel). Recall leaves them out (`PlaybackService.recentLiveChannels`; mpv's run list
+  `_DesktopLiveHistory` starts again on a profile switch: it was one list for the whole run). A new profile's list = every regular profile's list together
+  (`copyMainToViewer`: a playlist kept for one person stays theirs). Kids allowlist unchanged on top. Household:
+  Playlist Priority, channel linking, playlist editor, EPG settings. Tests: playlist_profiles_test (9).
   **Tabs + Minimalist per profile (owner, 2026-11-25, `claude/profile-tabs`):** his wife's profile turned
   Minimalist on, hid Movies / TV Shows and showed the Media Hub, and his profile had it all too: Settings >
   Interface > Tabs (Home, Live TV, Movies, TV Shows, What's New, Sports Trak, Media Hub, Recordings, Multiview)
