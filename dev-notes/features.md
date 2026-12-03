@@ -487,3 +487,26 @@ its time); counted when the stall starts, its time includes a stall still going 
   reopen, a catch-up jump) carries on.
 Tests: VideoPlayerTest `rebuffersCountStallsAfterTheFirstReadyWithoutSeekWaits`, test/rebuffer_count_test.dart (8).
 Not box-tested.
+
+## Radio screen (2026-12-02, Claude, `claude/radio-screen`)
+Owner: "a *radio screen saver* for when people just listen to radio channels without image. Right now it's just the
+previous video that just freezes" (chose it over dimming the UI). Android's native-surface zap keeps one player and
+surface, and mpv's texture keeps its last frame, so a stream with sound and no video track left the channel before's
+last picture up.
+
+- **Detection** (`services/radio_detect.dart`): Android = a StatsBridge sample with an audio format and no video format
+  (`mime` / `height` absent; a video format without a size still counts as a picture); mpv = `current-tracks/video/id`
+  empty + `audio-params/channel-count` > 0, skipped while `vid=no` (the Apple TV plane turns the picture off during a TV
+  mode switch). `RadioWatch`: 3 readings a second apart turn it on, one with a picture turns it off. Only polled while
+  playing and the ticker is on.
+- **Where:** Android `RadioLayer` in `VideoPlayerPane`'s Stack over the picture (`fullScreen: true` from PlayerScreen
+  outside picture-in-picture; previews compact); names `PlaybackService.liveChannel`, no guide lines in catch-up.
+  Computers / iPhone / Apple TV `DesktopRadioLayer` inside `PlaneVideo` (full = `fit != null`), channel from
+  `desktopChannelOf(player)` (an Expando set by `openDesktopStream`). Multiview tiles unchanged.
+- **Screen** (`widgets/radio_screen.dart`, `RadioScreen`): black, logo (`memCacheWidth` only, radio icon fallback), name,
+  Now / Next from the guide, 5 level bars (4 fps, not the real sound: neither player hands the app audio samples) and the
+  clock. Full screen: drifts to a new place every 30 s (6 s glide), dims to 15 % after 2 min without a key / tap / mouse
+  (a HardwareKeyboard handler that returns false + a global pointer route: keys still reach the player). IgnorePointer +
+  ExcludeFocus. Previews / under 640 px wide: logo, name, "Radio".
+- Send log: `Radio: "<name>" plays without a picture: radio screen` / `... shows a picture again`.
+- 1 string ("Radio") x 8 languages; remote.html "A radio channel" + guide.json. test/radio_screen_test.dart (10).

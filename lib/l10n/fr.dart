@@ -4591,4 +4591,6 @@ const Map<String, String> kFr = {
   "Rebuffers": "Arrêts de tampon",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Nombre de fois où l’image s’est arrêtée pour se mettre en mémoire tampon sur cette chaîne, et pendant combien de temps",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Radio",
 };

@@ -4580,4 +4580,6 @@ const Map<String, String> kPt = {
   "Rebuffers": "Paragens para buffer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Vezes que a imagem parou para fazer buffer neste canal, e durante quanto tempo",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Rádio",
 };

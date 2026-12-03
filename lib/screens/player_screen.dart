@@ -2213,6 +2213,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                             showControls: false,
                             showEpgBar: false,
                             fit: prefs.videoFit,
+                            fullScreen: !inPip,
                             switchButtonFocusNode: _switchButtonFocus,
                           ),
                         ),

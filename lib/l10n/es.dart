@@ -4567,4 +4567,6 @@ const Map<String, String> kEs = {
   "Rebuffers": "Paradas de búfer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Veces que la imagen se detuvo para cargar el búfer en este canal, y durante cuánto tiempo",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Radio",
 };

@@ -408,6 +408,14 @@
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
+    "id": "0ec0b08ab9d7ecf2",
+    "category": "Full screen",
+    "title": "Radio channels get their own screen",
+    "answer": "A channel with sound and no picture (a radio station in your playlist) shows its logo, name and what's on now and next from the guide on black, with the clock, instead of the last picture of the channel before. In full screen the card moves to a new place every 30 seconds so nothing stays lit in one spot, and after 2 minutes without a button press it dims; any button, a tap or the mouse brings it back. The guide preview, Home and Sports Trak show a smaller card. It shows after about 3 seconds of sound without a picture and goes as soon as the channel shows one. Every device: TV boxes, phones, computers, iPhone and Apple TV.",
+    "controls": "A radio channel",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
     "id": "310a11700a9325de",
     "category": "Full screen",
     "title": "Keep the download speed on screen",

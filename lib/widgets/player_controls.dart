@@ -37,6 +37,7 @@ import 'rec_cue.dart';
 import 'player_bar_title.dart';
 import 'tv_menu_tile.dart';
 import '../l10n/l10n.dart';
+import 'radio_screen.dart';
 import '../utils/app_store.dart';
 import '../utils/scrub_steps.dart';
 import '../utils/skip_step.dart';
@@ -58,7 +59,12 @@ class VideoPlayerPane extends StatelessWidget {
       this.showControls = true,
       this.fit = VideoFit.fit,
       this.showBadges = false,
+      this.fullScreen = false,
       this.switchButtonFocusNode});
+
+  /// The full-screen player: the radio screen (an audio-only channel)
+  /// drifts and dims there; the previews get a still, compact one.
+  final bool fullScreen;
 
   /// HD / FHD / 4K + frame rate pills in the top-right corner, for the
   /// small previews (Settings > Interface > Live TV > Quality on the
@@ -254,6 +260,16 @@ class VideoPlayerPane extends StatelessWidget {
                   // the same translucent-scrim look the Recall picker
                   // already uses, just centered over the video instead of
                   // anchored to the controls bar.
+                  // Radio channels (sound, no video track): logo, name and
+                  // guide instead of the last picture of the channel before.
+                  Positioned.fill(
+                    child: RadioLayer(
+                      controller: controller,
+                      channel: playback.liveChannel ?? channel,
+                      full: fullScreen,
+                      showGuide: playback.catchup == null,
+                    ),
+                  ),
                   if (playback.reconnectStatus != null)
                     Center(
                       child: Container(

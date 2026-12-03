@@ -4542,4 +4542,6 @@ const Map<String, String> kEl = {
   "Rebuffers": "Διακοπές buffer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Πόσες φορές σταμάτησε η εικόνα για φόρτωση buffer σε αυτό το κανάλι και για πόση ώρα",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Ραδιόφωνο",
 };

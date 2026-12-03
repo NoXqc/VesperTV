@@ -4400,4 +4400,6 @@ const Map<String, String> kUk = {
   "Rebuffers": "Зупинки на буферизацію",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Скільки разів зображення зупинялося для буферизації на цьому каналі та як довго",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Радіо",
 };

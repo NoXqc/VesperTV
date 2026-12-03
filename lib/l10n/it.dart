@@ -4580,4 +4580,6 @@ const Map<String, String> kIt = {
   "Rebuffers": "Interruzioni buffer",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Volte in cui l'immagine si è fermata per il buffering su questo canale, e per quanto tempo",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Radio",
 };

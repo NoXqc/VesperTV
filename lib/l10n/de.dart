@@ -4473,4 +4473,6 @@ const Map<String, String> kDe = {
   "Rebuffers": "Puffer-Stopps",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Wie oft das Bild auf diesem Sender zum Puffern anhielt, und wie lange",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Radio",
 };

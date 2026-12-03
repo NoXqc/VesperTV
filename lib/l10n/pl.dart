@@ -4413,4 +4413,6 @@ const Map<String, String> kPl = {
   "Rebuffers": "Przerwy na buforowanie",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Ile razy obraz zatrzymał się na buforowanie na tym kanale i na jak długo",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Radio",
 };
