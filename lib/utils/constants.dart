@@ -260,6 +260,10 @@ class AppConstants {
   static const String keyPlaylistsOff = 'vesper_playlists_off';
   static const String keyRecentSearches = 'nox_recent_searches';
 
+  /// Per viewer: global Search's Row / List view per category
+  /// (`live`, `movies`, `shows`, `hub_movies`, `hub_shows` -> `row` / `list`).
+  static const String keySearchViews = 'vesper_search_views';
+
   /// The JSON-encoded `List<PlaylistProfile>` — the whole multi-playlist
   /// list lives in one SharedPreferences string, same "small scalar" shape
   /// as everything else in this section (unlike the EPG cache, which is

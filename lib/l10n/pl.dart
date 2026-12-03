@@ -4470,4 +4470,8 @@ const Map<String, String> kPl = {
       "{active} z {max} połączeń w użyciu",
   "{active} connections in use (no limit)":
       "{active} połączeń w użyciu (bez limitu)",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Rząd",
+  "List": "Lista",
+  "Showing {shown} of {total}: type more to narrow it down": "Pokazano {shown} z {total}: wpisz więcej, aby zawęzić",
 };

@@ -4457,4 +4457,8 @@ const Map<String, String> kUk = {
       "{active} з {max} з'єднань використовується",
   "{active} connections in use (no limit)":
       "{active} з'єднань використовується (без обмеження)",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Ряд",
+  "List": "Список",
+  "Showing {shown} of {total}: type more to narrow it down": "Показано {shown} з {total}: введіть більше, щоб звузити",
 };

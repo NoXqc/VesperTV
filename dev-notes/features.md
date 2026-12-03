@@ -562,3 +562,23 @@ description. Also ... show active connections for a server with 5 and if 2 peopl
   provider answers (the menu never waits), nothing for M3U / no answer. Works whether Connection check is on or off.
 - 8 strings x 8 languages; remote.html row + guide.json. Tests: connection_check_test (12), connection_badge_test (5).
   Not box-tested.
+## Search: Row / List per category (2026-12-02, Claude, `claude/search-lists`)
+Owner: "I'd like to improve our global search too. Especially channels. A single row isn't great. Maybe add the options to view
+each categories as List and for channel show the EPG similar to the Live view guide"; chose a switch per category, Live TV as
+a list by default.
+
+- **Each heading** (Live TV, Movies, TV Shows, the Media Hub's two) has a count and a **Row / List** switch
+  (`SearchViewSwitch`, widgets/search_list_tiles.dart); remembered per viewer in `vesper_search_views` (`live:list,movies:row`,
+  `StorageService.getSearchViews`); defaults: `live` = list, the rest = row.
+- **List lines** (`SearchListTile`): channels = `SearchChannelTile` (logo, name, playlist, now + progress bar, Next HH:MM title:
+  the Live view's line, `EpgService.getCurrentProgram` / `getNextProgram`); movies / shows / Media Hub = `SearchTitleTile`
+  (poster, title, rating · quality · N sources). OK opens, hold OK = the card's hold action (`HoldToActivate`), at most 150 per
+  list (`_listMax`, then "Showing 150 of N: type more to narrow it down").
+- **One flat lazy list** (`_buildResultRows`): each category's heading, then its card row or its lines, so a long list costs
+  only the lines on screen (cache extent 600 px keeps the next line built for Down).
+- **Remote** (`_moveRowFocus` / `_enterZone`): in a list Up / Down walk its lines; Up past the first = its switch, Down past
+  the last = the next category; arriving from below lands on a list's last line. Left on a line / at a card row's start =
+  the switch (`_keepInRow(atStart:)`); on the switch OK flips, Down = the first result, Up = the category above. Lines scroll
+  with `Scrollable.ensureVisible` jumps (keepVisibleAtEnd / AtStart by direction; the first line shows the heading).
+- 3 strings x 8 languages; remote.html "Search channels" row + guide.json. Tests: test/search_lists_test.dart (4);
+  global_title_search_test + search_source_menu_test pinned to the row view (written for the cards). Not box-tested.

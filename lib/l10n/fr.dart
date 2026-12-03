@@ -4648,4 +4648,8 @@ const Map<String, String> kFr = {
       "{active} connexions utilisées sur {max}",
   "{active} connections in use (no limit)":
       "{active} connexions utilisées (sans limite)",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Rangée",
+  "List": "Liste",
+  "Showing {shown} of {total}: type more to narrow it down": "{shown} affichés sur {total} : tapez-en plus pour affiner",
 };

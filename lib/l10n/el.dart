@@ -4599,4 +4599,8 @@ const Map<String, String> kEl = {
       "{active} από {max} συνδέσεις σε χρήση",
   "{active} connections in use (no limit)":
       "{active} συνδέσεις σε χρήση (χωρίς όριο)",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Σειρά",
+  "List": "Λίστα",
+  "Showing {shown} of {total}: type more to narrow it down": "Εμφανίζονται {shown} από {total}: γράψτε περισσότερα για να περιορίσετε",
 };

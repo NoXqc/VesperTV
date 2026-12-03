@@ -4530,4 +4530,8 @@ const Map<String, String> kDe = {
       "{active} von {max} Verbindungen belegt",
   "{active} connections in use (no limit)":
       "{active} Verbindungen belegt (unbegrenzt)",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Reihe",
+  "List": "Liste",
+  "Showing {shown} of {total}: type more to narrow it down": "{shown} von {total} angezeigt: tippe mehr, um einzugrenzen",
 };

@@ -22,6 +22,7 @@ import '../utils/tv_theme.dart';
 import '../utils/title_search.dart';
 import '../widgets/title_hold_menu.dart';
 import '../widgets/poster_card.dart';
+import '../widgets/search_list_tiles.dart';
 import '../widgets/search_source_menu.dart';
 import '../widgets/settings_scaffold.dart';
 import '../widgets/tv_text_field_gate.dart';
@@ -69,8 +70,30 @@ class SearchScreen extends StatefulWidget {
 /// gets the same fix.
 class _ResultRow {
   _ResultRow(this.label, this.rowKey, this.firstFocusNode, this.children,
-      {this.section, this.hasSource = false, required this.posterHeight});
+      {this.section,
+      this.hasSource = false,
+      required this.posterHeight,
+      required this.view,
+      required this.switchNode,
+      this.list = false,
+      this.itemNodes = const [],
+      this.total = 0});
   final String label;
+
+  /// Its category for the Row / List switch (`live`, `movies`, `shows`,
+  /// `hub_movies`, `hub_shows`).
+  final String view;
+
+  /// The heading's Row / List switch ([SearchViewSwitch]).
+  final FocusNode switchNode;
+
+  /// Shown as a list: [children] are its lines, [itemNodes] their focus
+  /// nodes in order (Up / Down walk them, [_SearchScreenState._moveRowFocus]).
+  final bool list;
+  final List<FocusNode> itemNodes;
+
+  /// Results before a list's cap ([_SearchScreenState._listMax]).
+  final int total;
 
   /// Its cards' artwork height (logos are shorter than posters).
   final double posterHeight;
@@ -152,6 +175,32 @@ class _SearchScreenState extends State<SearchScreen> {
   final Map<String, FocusNode> _rowNodes = {};
   GlobalKey _rowKey(String id) => _rowKeys.putIfAbsent(id, GlobalKey.new);
   FocusNode _rowNode(String id) => _rowNodes.putIfAbsent(id, FocusNode.new);
+
+  /// Each category's Row / List switch, and its list lines' nodes (by
+  /// category + result id), kept while the page is open.
+  final Map<String, FocusNode> _switchNodes = {};
+  final Map<String, FocusNode> _itemNodes = {};
+  FocusNode _switchNode(String view) =>
+      _switchNodes.putIfAbsent(view, FocusNode.new);
+  FocusNode _itemNode(String key) => _itemNodes.putIfAbsent(key, FocusNode.new);
+
+  /// Row / List per category (owner, 2026-12-02: "A single row isn't
+  /// great ... view each categories as List"; Live TV opens as a list).
+  late Map<String, String> _views =
+      context.read<StorageService>().getSearchViews();
+  bool _isList(String view) =>
+      (_views[view] ?? (view == 'live' ? 'list' : 'row')) == 'list';
+  void _setView(String view, bool list) {
+    setState(() => _views = {..._views, view: list ? 'list' : 'row'});
+    unawaited(context.read<StorageService>().setSearchViews(_views));
+  }
+
+  /// A list shows at most this many results (a short query matched
+  /// thousands of channels); typing more narrows it.
+  static const _listMax = 150;
+
+  /// The last Up (-1) / Down (+1): which edge a list line scrolls to.
+  int _lastDelta = 1;
 
   /// Channel names folded once while this page is open
   /// ([TitleSearch.prepare]), kept with each channel object: a rebuilt
@@ -261,7 +310,11 @@ class _SearchScreenState extends State<SearchScreen> {
     _searchDebounce?.cancel();
     _hubDebounce?.cancel();
     _hubPublish?.cancel();
-    for (final node in _rowNodes.values) {
+    for (final node in [
+      ..._rowNodes.values,
+      ..._switchNodes.values,
+      ..._itemNodes.values,
+    ]) {
       node.dispose();
     }
     _controller.dispose();
@@ -633,6 +686,44 @@ class _SearchScreenState extends State<SearchScreen> {
       (target == -1 ? _searchFieldFocus : _recentFirstFocus).requestFocus();
       return;
     }
+    _lastDelta = delta;
+    final zone = _focusedZone;
+    if (zone >= 0 && zone < rows.length) {
+      final row = rows[zone];
+      // On the heading's Row / List switch: Down = this category's first
+      // result, Up = the category above.
+      if (row.switchNode.hasPrimaryFocus) {
+        if (delta > 0) {
+          row.firstFocusNode.requestFocus();
+        } else {
+          _enterZone(zone - 1, rows, fromBelow: true);
+        }
+        return;
+      }
+      // A list: Up / Down walk its lines first; Up past the first = its
+      // switch, Down past the last = the next category.
+      if (row.list) {
+        final i = row.itemNodes.indexWhere((n) => n.hasPrimaryFocus);
+        if (i >= 0) {
+          final j = i + delta;
+          if (j < 0) {
+            row.switchNode.requestFocus();
+            return;
+          }
+          if (j < row.itemNodes.length) {
+            row.itemNodes[j].requestFocus();
+            return;
+          }
+        }
+      }
+    }
+    _enterZone(target, rows, fromBelow: delta < 0);
+  }
+
+  /// Focus on category [target] (-1 = the search field): its first result,
+  /// or a list's last line when arriving from below.
+  void _enterZone(int target, List<_ResultRow> rows,
+      {required bool fromBelow}) {
     if (target < -1 || target >= rows.length) return;
     // Set directly rather than relying on a focus-change callback to do
     // it as a side effect — `TextField` only exposes `onTap`, which never
@@ -642,9 +733,32 @@ class _SearchScreenState extends State<SearchScreen> {
     _focusedZone = target;
     if (target == -1) {
       _searchFieldFocus.requestFocus();
-    } else {
-      rows[target].firstFocusNode.requestFocus();
+      return;
     }
+    final row = rows[target];
+    if (fromBelow && row.list && row.itemNodes.last.context != null) {
+      row.itemNodes.last.requestFocus();
+    } else {
+      row.firstFocusNode.requestFocus();
+    }
+  }
+
+  /// A list line got focus: its category's first line shows the heading
+  /// too; the others stay in view at the edge they came from.
+  void _showListItem(GlobalKey rowKey, FocusNode node, int index) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (index == 0) {
+        final heading = rowKey.currentContext;
+        if (heading != null) Scrollable.ensureVisible(heading, alignment: 0);
+        return;
+      }
+      final ctx = node.context;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(ctx,
+          alignmentPolicy: _lastDelta < 0
+              ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+              : ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+    });
   }
 
   /// Keeps a whole row's header visible when D-pad focus lands on (or
@@ -903,7 +1017,8 @@ class _SearchScreenState extends State<SearchScreen> {
         : _matching(playlist, 'vod', search);
     if (!prefs.hideMovies && vodMatches != null && vodMatches.isNotEmpty) {
       rows.add(_buildTitleRow(
-          rows.length, tr('Movies'), _channelGroups('vod', vodMatches)));
+          rows.length, tr('Movies'), _channelGroups('vod', vodMatches),
+          view: 'movies'));
     }
 
     if (prefs.hideShows) {
@@ -921,7 +1036,8 @@ class _SearchScreenState extends State<SearchScreen> {
       final seriesMatches = _matching(playlist, 'series', search);
       if (seriesMatches.isNotEmpty) {
         rows.add(_buildTitleRow(rows.length, tr('TV Shows'),
-            _channelGroups('m3u_series', seriesMatches)));
+            _channelGroups('m3u_series', seriesMatches),
+            view: 'shows'));
       }
     }
 
@@ -942,6 +1058,48 @@ class _SearchScreenState extends State<SearchScreen> {
       final items = all.length > _hubRowMax ? all.sublist(0, _hubRowMax) : all;
       final rowIndex = firstIndex + rows.length;
       final rowKey = _rowKey(id);
+      if (_isList(id)) {
+        final nodes = [
+          for (final (s, m) in items) _itemNode('$id|${s.key}|${m.id}')
+        ];
+        rows.add(_ResultRow(
+          label,
+          rowKey,
+          nodes.first,
+          [
+            for (var i = 0; i < items.length; i++)
+              SearchTitleTile(
+                key: ValueKey('hubl_${items[i].$1.key}_${items[i].$2.id}'),
+                focusNode: nodes[i],
+                scale: _scale,
+                title: items[i].$2.name,
+                imageUrl: items[i].$2.posterUrl,
+                details: [
+                  if (items[i].$2.year != null) items[i].$2.year!,
+                  if (items[i].$2.releaseTag != null)
+                    items[i].$2.releaseTag!.label,
+                ].join(' · '),
+                source: items[i].$1.name,
+                starred: hub.isFavorite(items[i].$1, items[i].$2),
+                onTap: () => _openHubTitle(items[i].$1, items[i].$2),
+                onHold: () => _holdHub(items[i].$1, items[i].$2),
+                onFocusGained: () {
+                  _focusedZone = rowIndex;
+                  _showListItem(rowKey, nodes[i], i);
+                },
+                onLeft: () => _switchNode(id).requestFocus(),
+              ),
+          ],
+          section: rows.isEmpty ? tr('Media Hub') : null,
+          posterHeight: _posterHeight,
+          view: id,
+          switchNode: _switchNode(id),
+          list: true,
+          itemNodes: nodes,
+          total: items.length,
+        ));
+        continue;
+      }
       final firstFocusNode = _rowNode(id);
       rows.add(_ResultRow(
         label,
@@ -975,6 +1133,9 @@ class _SearchScreenState extends State<SearchScreen> {
         section: rows.isEmpty ? tr('Media Hub') : null,
         hasSource: true,
         posterHeight: _posterHeight,
+        view: id,
+        switchNode: _switchNode(id),
+        total: items.length,
       ));
     }
     return rows;
@@ -991,6 +1152,41 @@ class _SearchScreenState extends State<SearchScreen> {
   /// apart here; movies and shows group, [_buildTitleRow]).
   _ResultRow _buildChannelRow(int rowIndex, String label, List<Channel> items) {
     final rowKey = _rowKey('local_$label');
+    if (_isList('live')) {
+      final shown =
+          items.length > _listMax ? items.sublist(0, _listMax) : items;
+      final nodes = [for (final c in shown) _itemNode('live|${c.id}')];
+      final playlist = context.read<PlaylistManager>();
+      return _ResultRow(
+        label,
+        rowKey,
+        nodes.first,
+        [
+          for (var i = 0; i < shown.length; i++)
+            SearchChannelTile(
+              key: ValueKey('livel_${shown[i].id}'),
+              channel: shown[i],
+              focusNode: nodes[i],
+              scale: _scale,
+              source: _sourceNames?[shown[i].playlistId],
+              starred: playlist.isChannelFavorited(shown[i].id),
+              onTap: () => _openChannel(shown[i]),
+              onHold: () => _toggleChannelFavorite(shown[i]),
+              onFocusGained: () {
+                _focusedZone = rowIndex;
+                _showListItem(rowKey, nodes[i], i);
+              },
+              onLeft: () => _switchNode('live').requestFocus(),
+            ),
+        ],
+        posterHeight: 64 * _scale,
+        view: 'live',
+        switchNode: _switchNode('live'),
+        list: true,
+        itemNodes: nodes,
+        total: items.length,
+      );
+    }
     final firstFocusNode = _rowNode('local_$label');
     final children = <Widget>[
       for (var i = 0; i < items.length; i++)
@@ -1016,7 +1212,63 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
     ];
     return _ResultRow(label, rowKey, firstFocusNode, children,
-        posterHeight: 64 * _scale);
+        posterHeight: 64 * _scale,
+        view: 'live',
+        switchNode: _switchNode('live'),
+        total: items.length);
+  }
+
+  /// A movie / show result as a list line ([_titleCard]'s list twin).
+  SearchTitleTile _titleTile<T>(
+    SearchTitleGroup<T> group, {
+    required Key key,
+    required FocusNode focusNode,
+    required String view,
+    required int index,
+    required String Function(T) nameOf,
+    required String playlistId,
+    required String? Function(T) imageOf,
+    String? Function(T)? ratingOf,
+    required bool Function(T) isStarred,
+    required void Function(T) onHold,
+    required VoidCallback onTap,
+    required int rowIndex,
+    required GlobalKey rowKey,
+  }) {
+    final many = group.hasCopies;
+    String? firstOf(String? Function(T) of) {
+      for (final copy in group.copies) {
+        final value = of(copy);
+        if (value != null && value.isNotEmpty) return value;
+      }
+      return null;
+    }
+
+    final rating = ratingOf == null
+        ? null
+        : (many ? firstOf(ratingOf) : ratingOf(group.first));
+    final starred = group.copies.where(isStarred).firstOrNull;
+    return SearchTitleTile(
+      key: key,
+      focusNode: focusNode,
+      scale: _scale,
+      title: many ? group.displayTitle : nameOf(group.first),
+      imageUrl: many ? firstOf(imageOf) : imageOf(group.first),
+      details: [
+        if (rating != null && rating.isNotEmpty) rating,
+        if (many && group.best.label != null) group.best.label!,
+        if (many) tr('{n} sources', {'n': group.copies.length}),
+      ].where((s) => s.isNotEmpty).join(' · '),
+      source: many ? null : _sourceNames?[playlistId],
+      starred: starred != null,
+      onTap: onTap,
+      onHold: () => onHold(starred ?? group.first),
+      onFocusGained: () {
+        _focusedZone = rowIndex;
+        _showListItem(rowKey, focusNode, index);
+      },
+      onLeft: () => _switchNode(view).requestFocus(),
+    );
   }
 
   /// A movie / show result's card. One copy: the card as before (its own
@@ -1076,10 +1328,46 @@ class _SearchScreenState extends State<SearchScreen> {
   /// Movies (and M3U shows): one card per title, its copies behind
   /// "Choose a source" (services/search_title_groups.dart).
   _ResultRow _buildTitleRow(
-      int rowIndex, String label, List<SearchTitleGroup<Channel>> groups) {
+      int rowIndex, String label, List<SearchTitleGroup<Channel>> groups,
+      {required String view}) {
     final rowKey = _rowKey('local_$label');
-    final firstFocusNode = _rowNode('local_$label');
     final playlist = context.read<PlaylistManager>();
+    if (_isList(view)) {
+      final shown =
+          groups.length > _listMax ? groups.sublist(0, _listMax) : groups;
+      final nodes = [for (final g in shown) _itemNode('$view|${g.first.id}')];
+      return _ResultRow(
+        label,
+        rowKey,
+        nodes.first,
+        [
+          for (final (i, group) in shown.indexed)
+            _titleTile<Channel>(
+              group,
+              key: ValueKey('${view}l_${group.first.id}'),
+              focusNode: nodes[i],
+              view: view,
+              index: i,
+              nameOf: (c) => c.name,
+              playlistId: group.first.playlistId,
+              imageOf: (c) => c.logoUrl,
+              ratingOf: (c) => c.rating,
+              isStarred: (c) => playlist.isChannelFavorited(c.id),
+              onHold: _holdMovie,
+              onTap: () => _openTitleGroup(group),
+              rowIndex: rowIndex,
+              rowKey: rowKey,
+            ),
+        ],
+        posterHeight: _posterHeight,
+        view: view,
+        switchNode: _switchNode(view),
+        list: true,
+        itemNodes: nodes,
+        total: groups.length,
+      );
+    }
+    final firstFocusNode = _rowNode('local_$label');
     final children = <Widget>[
       for (final (i, group) in groups.indexed)
         _titleCard<Channel>(
@@ -1098,14 +1386,52 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
     ];
     return _ResultRow(label, rowKey, firstFocusNode, children,
-        hasSource: groups.any((g) => g.hasCopies), posterHeight: _posterHeight);
+        hasSource: groups.any((g) => g.hasCopies),
+        posterHeight: _posterHeight,
+        view: view,
+        switchNode: _switchNode(view),
+        total: groups.length);
   }
 
   _ResultRow _buildSeriesRow(
       int rowIndex, String label, List<SearchTitleGroup<XtreamSeries>> groups) {
     final rowKey = _rowKey('series_$label');
-    final firstFocusNode = _rowNode('series_$label');
     final playlist = context.read<PlaylistManager>();
+    if (_isList('shows')) {
+      final shown =
+          groups.length > _listMax ? groups.sublist(0, _listMax) : groups;
+      final nodes = [for (final g in shown) _itemNode('shows|${g.first.id}')];
+      return _ResultRow(
+        label,
+        rowKey,
+        nodes.first,
+        [
+          for (final (i, group) in shown.indexed)
+            _titleTile<XtreamSeries>(
+              group,
+              key: ValueKey('showsl_${group.first.id}'),
+              focusNode: nodes[i],
+              view: 'shows',
+              index: i,
+              nameOf: (s) => s.name,
+              playlistId: group.first.playlistId,
+              imageOf: (s) => s.coverUrl,
+              isStarred: (s) => playlist.isSeriesFavorited(s.id),
+              onHold: _holdSeries,
+              onTap: () => _openSeriesGroup(group),
+              rowIndex: rowIndex,
+              rowKey: rowKey,
+            ),
+        ],
+        posterHeight: _posterHeight,
+        view: 'shows',
+        switchNode: _switchNode('shows'),
+        list: true,
+        itemNodes: nodes,
+        total: groups.length,
+      );
+    }
+    final firstFocusNode = _rowNode('series_$label');
     final children = <Widget>[
       for (final (i, group) in groups.indexed)
         _titleCard<XtreamSeries>(
@@ -1123,7 +1449,11 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
     ];
     return _ResultRow(label, rowKey, firstFocusNode, children,
-        hasSource: groups.any((g) => g.hasCopies), posterHeight: _posterHeight);
+        hasSource: groups.any((g) => g.hasCopies),
+        posterHeight: _posterHeight,
+        view: 'shows',
+        switchNode: _switchNode('shows'),
+        total: groups.length);
   }
 
   /// Row titles grow with the cards (not past them).
@@ -1137,7 +1467,8 @@ class _SearchScreenState extends State<SearchScreen> {
   /// remote then felt stuck there (owner, Apple TV 1116: "Going to the end of
   /// one row brings the focus to the next row but it get stuck"). Up / Down
   /// change rows ([_moveRowFocus]).
-  KeyEventResult _keepInRow(FocusNode row, KeyEvent event) {
+  KeyEventResult _keepInRow(FocusNode row, KeyEvent event,
+      {VoidCallback? atStart}) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final right = key == LogicalKeyboardKey.arrowRight;
@@ -1155,8 +1486,71 @@ class _SearchScreenState extends State<SearchScreen> {
         (right
             ? n.rect.left >= here.right - 1
             : n.rect.right <= here.left + 1));
-    return more ? KeyEventResult.ignored : KeyEventResult.handled;
+    if (more) return KeyEventResult.ignored;
+    // Left at the row's start: its heading's Row / List switch.
+    if (!right && event is KeyDownEvent) atStart?.call();
+    return KeyEventResult.handled;
   }
+
+  /// A category's heading: its name, how many results, the Row / List
+  /// switch (and the "Media Hub" section line above the first hub row).
+  Widget _heading(_ResultRow row, int rowIndex) => Padding(
+        key: row.rowKey,
+        padding: const EdgeInsets.only(top: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (row.section != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: Row(
+                  children: [
+                    Text(row.section!,
+                        textScaler: _labelScaler(context),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: Theme.of(context).colorScheme.primary)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Divider(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.4)),
+                    ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(children: [
+                Text(row.label,
+                    textScaler: _labelScaler(context),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(width: 8),
+                Text('${row.total}',
+                    textScaler: _labelScaler(context),
+                    style: const TextStyle(color: Colors.white54)),
+                const SizedBox(width: 14),
+                SearchViewSwitch(
+                  focusNode: row.switchNode,
+                  list: row.list,
+                  scale: _scale,
+                  onChanged: (list) => _setView(row.view, list),
+                  onFocusGained: () {
+                    _focusedZone = rowIndex;
+                    _ensureRowVisible(row.rowKey);
+                  },
+                ),
+              ]),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      );
 
   Widget _buildResultRows(List<_ResultRow> rows) {
     if (rows.isEmpty && _hubSearching) {
@@ -1178,76 +1572,57 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       );
     }
+    // One flat lazy list: each category's heading, then its card row or
+    // its list lines (a list of 150 channels costs only the lines on
+    // screen). The next line is always built (cache extent), so Down from
+    // a line finds it.
+    final entries = <Widget>[];
+    for (final (rowIndex, row) in rows.indexed) {
+      entries.add(_heading(row, rowIndex));
+      if (row.list) {
+        entries.addAll(row.children);
+        if (row.total > row.children.length) {
+          entries.add(Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Text(
+                tr('Showing {shown} of {total}: type more to narrow it down',
+                    {'shown': row.children.length, 'total': row.total}),
+                style: const TextStyle(color: Colors.white54)),
+          ));
+        }
+        entries.add(const SizedBox(height: 16));
+        continue;
+      }
+      entries.add(Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: SizedBox(
+          height: row.posterHeight +
+              PosterCard.titleHeight * _scale +
+              12 +
+              (_sourceNames == null && !row.hasSource
+                  ? 0
+                  : PosterCard.sourceHeight * _scale),
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (node, event) => _keepInRow(node, event,
+                atStart: () => row.switchNode.requestFocus()),
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              // The next card is always built, so [_keepInRow] sees it.
+              scrollCacheExtent: ScrollCacheExtent.pixels(_cardWidth * 2),
+              children: row.children,
+            ),
+          ),
+        ),
+      ));
+    }
     return ListView.builder(
       padding: const EdgeInsets.only(top: 8, bottom: 24),
-      itemCount: rows.length,
-      itemBuilder: (context, rowIndex) {
-        final row = rows[rowIndex];
-        return Padding(
-          key: row.rowKey,
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (row.section != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                  child: Row(
-                    children: [
-                      Text(row.section!,
-                          textScaler: _labelScaler(context),
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color:
-                                      Theme.of(context).colorScheme.primary)),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Divider(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primary
-                                .withValues(alpha: 0.4)),
-                      ),
-                    ],
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(row.label,
-                    textScaler: _labelScaler(context),
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: row.posterHeight +
-                    PosterCard.titleHeight * _scale +
-                    12 +
-                    (_sourceNames == null && !row.hasSource
-                        ? 0
-                        : PosterCard.sourceHeight * _scale),
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onKeyEvent: _keepInRow,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    // The next card is always built, so [_keepInRow] sees it.
-                    scrollCacheExtent: ScrollCacheExtent.pixels(_cardWidth * 2),
-                    children: row.children,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+      itemCount: entries.length,
+      itemBuilder: (context, i) => entries[i],
     );
   }
 }

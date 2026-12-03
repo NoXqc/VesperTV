@@ -157,6 +157,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
+    // Written for the card rows; Live TV opens as a list since 2026-12-02.
+    await storage.setSearchViews({'live': 'row'});
     final prefs = AppPreferences(storage);
     await prefs.init();
     final playlists = _Playlists(storage, CatalogDatabase());

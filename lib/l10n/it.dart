@@ -4637,4 +4637,8 @@ const Map<String, String> kIt = {
       "{active} di {max} connessioni in uso",
   "{active} connections in use (no limit)":
       "{active} connessioni in uso (senza limite)",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Riga",
+  "List": "Elenco",
+  "Showing {shown} of {total}: type more to narrow it down": "Mostrati {shown} di {total}: scrivi di più per restringere",
 };

@@ -4624,4 +4624,8 @@ const Map<String, String> kEs = {
       "{active} de {max} conexiones en uso",
   "{active} connections in use (no limit)":
       "{active} conexiones en uso (sin límite)",
+  // Search: Row / List per category (2026-12-02).
+  "Row": "Fila",
+  "List": "Lista",
+  "Showing {shown} of {total}: type more to narrow it down": "Se muestran {shown} de {total}: escribe más para afinar",
 };
