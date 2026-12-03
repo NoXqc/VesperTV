@@ -140,9 +140,12 @@ class SportsLeague {
   bool get dateOnlyAtMidnight => isDarts || id == 'boxing.bkfc';
 
   /// Reads "Home vs Away" like soccer (rugby and cricket list the home
-  /// side first); North American leagues read "Away at Home".
+  /// side first, and so does British hockey); North American leagues read
+  /// "Away at Home".
   bool get homeFirst =>
-      soccer || const {'rugby', 'rugby-league', 'cricket'}.contains(sport);
+      soccer ||
+      const {'rugby', 'rugby-league', 'cricket'}.contains(sport) ||
+      id == 'hockey.eihl';
 }
 
 /// The base leagues — always available in the League manager, in the
@@ -1613,6 +1616,21 @@ const List<SportsLeague> kSportsLeagueBank = [
       hasStandings: false,
       homeTags: ['ca'],
       cityNames: true),
+  // Elite Ice Hockey League, UK (a user via the owner, 2026-12-02). Not on
+  // ESPN; TheSportsDB 4381 ("UK Elite Ice Hockey League"), checked
+  // 2026-12-02: fixtures with face-off times, results as FT, no table on
+  // the free key. British listings name the home side first.
+  SportsLeague(
+      id: 'hockey.eihl',
+      espnPath: 'hockey/eihl',
+      sportsDbId: '4381',
+      name: 'Elite Ice Hockey League',
+      shortName: 'EIHL',
+      logoUrl:
+          'https://r2.thesportsdb.com/images/media/league/badge/b3ohv51743268423.png',
+      region: 'Hockey',
+      hasStandings: false,
+      seriesPhrases: ['elite league', 'eihl']),
   SportsLeague(
       id: 'australian-football.afl',
       espnPath: 'australian-football/afl',
