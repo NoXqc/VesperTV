@@ -166,7 +166,6 @@ const Map<String, String> kUk = {
   "Could not change Sports Mode. Try again.":
       "Не вдалося змінити спортивний режим. Спробуйте ще раз.",
   "Enabled": "Увімкнено",
-  "Catalogs from Cinemeta": "Каталоги з Cinemeta",
   "Media server": "Медіасервер",
   "Tracker lists": "Списки трекерів",
   "Catalogs only": "Лише каталоги",
@@ -184,8 +183,6 @@ const Map<String, String> kUk = {
       "Знаходьте назви тут; відтворення надходить із ваших джерел вище.",
   "Popular · New · Featured": "Популярне · Нове · Рекомендоване",
   "Catalogs for stream-only sources": "Каталоги для джерел лише з потоками",
-  "Posters and episode details may still use Cinemeta when this is off.":
-      "Постери та дані епізодів можуть і далі використовувати Cinemeta, коли це вимкнено.",
   "Hold OK on Enabled to remove a source.":
       "Утримуйте OK на «Увімкнено», щоб видалити джерело.",
   "Show under Other keeps a source behind the Other genre filter in Movies and TV Shows.":
@@ -1661,8 +1658,6 @@ const Map<String, String> kUk = {
       "Це посилання не є джерелом Media Hub (потрібні потоки фільмів або серіалів).",
   "Removes every Media Hub source and its saved catalog from this device.":
       "Видаляє всі джерела Media Hub та їхні збережені каталоги з цього пристрою.",
-  "The Media Hub tab shows films and series from sources you add here. Any source that follows the catalog/stream add-on format works; a source that only offers streams by IMDb id gets its posters and episodes from Cinemeta. Only direct video links are played; torrent links are ignored.":
-      "Вкладка Media Hub показує фільми й серіали з джерел, які ви тут додаєте. Підійде будь-яке джерело у форматі додатків catalog/stream; джерело, що пропонує лише потоки за ID IMDb, бере постери та епізоди з Cinemeta. Відтворюються лише прямі відеопосилання; торент-посилання ігноруються.",
   "Hide Media Hub": "Приховати Media Hub",
   "Removes the Media Hub tab.": "Прибирає вкладку Media Hub.",
   "Hide Multiview": "Приховати мультиперегляд",
@@ -1910,21 +1905,12 @@ const Map<String, String> kUk = {
   "Saved — key verified ✓": "Збережено — ключ перевірено ✓",
   "Saved, but {service} rejected the key — double-check it":
       "Збережено, але {service} відхилив ключ — перевірте його",
-  "Debrid accounts": "Облікові записи debrid",
   "This page doesn't add movies or shows":
       "Ця сторінка не додає фільми чи серіали",
-  "To watch with your Real-Debrid or TorBox account, add a Media Hub source that uses it, such as Torrentio or AIOStreams set up with your debrid key. Its movies and shows then appear in the Media Hub.":
-      "Щоб дивитися з вашим обліковим записом Real-Debrid або TorBox, додайте джерело Media Hub, яке його використовує, наприклад Torrentio або AIOStreams, налаштований з вашим ключем debrid. Його фільми й серіали тоді з'являться в Media Hub.",
   "Open Media Hub sources": "Відкрити джерела Media Hub",
   "What these keys do": "Для чого ці ключі",
-  "Optional. Some debrid sources answer Play with a short \"being downloaded\" video while your account fetches the title. With your key here, VesperTV asks your account directly and puts a \"Ready\" tag on the poster as soon as the title is there. Without a key it still works: VesperTV asks the source again every minute.":
-      "Необов'язково. Деякі джерела debrid відповідають на «Відтворити» коротким відео «завантажується», поки ваш обліковий запис отримує назву. З вашим ключем тут VesperTV питає ваш обліковий запис напряму й ставить позначку «Готово» на постер, щойно назва там. Без ключа теж працює: VesperTV питає джерело знову щохвилини.",
   "Only for the \"Ready\" tag. Add content in Media Hub sources":
       "Лише для позначки «Готово». Вміст додається в Джерелах Media Hub",
-  "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (API key). Kept in VesperTV and only used to read your downloads list.":
-      "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (API key). Зберігається у VesperTV і використовується лише для читання списку ваших завантажень.",
-  "Real-Debrid API token": "Токен API Real-Debrid",
-  "TorBox API key": "Ключ API TorBox",
   "College": "Коледж",
   "Support VesperTV": "Підтримати VesperTV",
   "How you can help": "Як ви можете допомогти",
@@ -1951,8 +1937,6 @@ const Map<String, String> kUk = {
       "Формат цього файлу тут не відтворюється. Спробуйте інший потік (MKV або MP4).",
   "Your source sent a message instead of the video:":
       "Ваше джерело надіслало повідомлення замість відео:",
-  "Check your source or debrid account (plan limits, active downloads), or pick another stream.":
-      "Перевірте джерело або обліковий запис debrid (ліміти тарифу, активні завантаження) чи виберіть інший потік.",
   "Check your source (plan limits, active downloads), or pick another stream.":
       "Перевірте джерело (ліміти тарифу, активні завантаження) або виберіть інший потік.",
   "Added to the Media Hub: {names}": "Додано до Media Hub: {names}",
@@ -1960,22 +1944,9 @@ const Map<String, String> kUk = {
   "Already added: {names}": "Уже додано: {names}",
   "Not usable in VesperTV: {names}": "Не підходять для VesperTV: {names}",
   "Couldn't reach: {names}": "Не вдалося зв'язатися: {names}",
-  "Import from Stremio": "Імпорт зі Stremio",
-  "Couldn't reach Stremio. Check your internet connection.":
-      "Не вдалося зв'язатися зі Stremio. Перевірте інтернет-з'єднання.",
-  "Couldn't read your Stremio add-ons. Try again.":
-      "Не вдалося прочитати ваші додатки Stremio. Спробуйте ще раз.",
-  "Copy the add-ons from your Stremio account. Nothing is changed on your Stremio account.":
-      "Скопіюйте додатки з вашого облікового запису Stremio. У вашому обліковому записі Stremio нічого не змінюється.",
   "On your phone, scan the code or open":
       "На телефоні скануйте код або відкрийте",
   "Code": "Код",
-  "Then sign in to Stremio there. This page continues on its own.":
-      "Потім увійдіть там у Stremio. Ця сторінка продовжить сама.",
-  "Your Stremio account has no add-ons VesperTV can copy.":
-      "У вашому обліковому записі Stremio немає додатків, які VesperTV може скопіювати.",
-  "Your Stremio add-ons. Untick any you don't want.":
-      "Ваші додатки Stremio. Зніміть позначку з тих, які вам не потрібні.",
   "Add {n} add-ons": "Додати додатки ({n})",
   "Already added": "Уже додано",
   "Can't play in VesperTV": "Не відтворюється у VesperTV",
@@ -2103,9 +2074,6 @@ const Map<String, String> kUk = {
   "Hold OK on a profile to edit it. Hold OK on a season to mark it watched or unwatched.":
       "Утримуйте OK на профілі, щоб змінити його. Утримуйте OK на сезоні, щоб позначити його переглянутим чи непереглянутим.",
   "Coming soon": "Незабаром",
-  "Show Cinemeta catalog": "Показувати каталог Cinemeta",
-  "Show the default Popular, New and Featured rows and Cinemeta search results. Turn off to browse only your own catalogs. Posters and episode details may still use Cinemeta.":
-      "Показувати стандартні рядки «Популярне», «Нове» та «Рекомендоване» й результати пошуку Cinemeta. Вимкніть, щоб переглядати лише власні каталоги. Постери та дані епізодів можуть і далі використовувати Cinemeta.",
   "Expand": "Розгорнути",
   "Fill the screen with the Timeline guide":
       "Заповнити екран телегідом «Шкала часу»",
@@ -3241,8 +3209,6 @@ const Map<String, String> kUk = {
   "Reads every add-on again: new catalogs, logos, versions":
       "Повторно читає всі додатки: нові каталоги, логотипи, версії",
   "Media Hub refreshed.": "Media Hub оновлено.",
-  "A link, Stremio, a media server or Trakt / Simkl":
-      "Посилання, Stremio, медіасервер або Trakt / Simkl",
   "Catalogs": "Каталоги",
   "Discover": "Огляд",
   "More catalogs": "Більше каталогів",
@@ -3295,8 +3261,6 @@ const Map<String, String> kUk = {
       "Пакет спільноти: Nuvio Perfect Collections",
   "Streaming, genres, studios, decades… made for the AIOMetadata catalogs of the same setup":
       "Стримінг, жанри, студії, десятиліття… створено для каталогів AIOMetadata того ж налаштування",
-  "By luckynumb3rs (stremio-perfect-setup). Its tiles show once your AIOMetadata has the same catalogs.":
-      "Від luckynumb3rs (stremio-perfect-setup). Його плитки з'являються, щойно ваш AIOMetadata має ті ж каталоги.",
   "Hide their catalogs from the rows": "Приховувати їхні каталоги з рядків",
   "A catalog in a collection shows only on its tile's page":
       "Каталог у колекції показується лише на сторінці своєї плитки",
@@ -3911,9 +3875,6 @@ const Map<String, String> kUk = {
   "Skip": "Перехід",
 
   // Media Hub: a source that found torrent links only (no debrid service).
-  "Torrents only": "Лише торенти",
-  "Only torrent links were found, and {app} can't play torrents. Turn on a debrid service (Real-Debrid, TorBox…) in the add-on's settings so it sends direct links.":
-      "Знайдено лише торент-посилання, а {app} не відтворює торенти. Увімкни debrid-сервіс (Real-Debrid, TorBox…) у налаштуваннях додатка, щоб він давав прямі посилання.",
 
   // Trailers: YouTube's bot check refused this connection (a VPN).
   "YouTube won't play trailers on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
@@ -4410,16 +4371,10 @@ const Map<String, String> kUk = {
       "Папка всередині",
 
   // Media Hub usenet streams (UsenetStreams).
-  "Usenet only": "Лише usenet",
-  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
-      "Знайдено лише потоки usenet, а {app} поки що відтворює usenet лише на Android. Тут налаштуйте в додатку сервіс usenet, який надсилає посилання (TorBox, Easynews, NzbDAV…).",
-  "Opening the usenet file…": "Відкриття файлу usenet…",
   // Data pool: Rebuffers (GitHub #32).
   "Rebuffers": "Зупинки на буферизацію",
   "Times the picture stopped to buffer on this channel, and for how long":
       "Скільки разів зображення зупинялося для буферизації на цьому каналі та як довго",
-  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
-      "Нові цифрові релізи фільмів і серіалів у Media Hub, з будь-яким доповненням, що відтворює назви з IMDb. Працює з каталогом Cinemeta або без нього.",
   "On this profile only ({name}). Each profile has its own switch; off on every profile frees the account's stream slot.":
       "Лише в цьому профілі ({name}). Кожен профіль має власний перемикач; вимкнений у всіх профілях, він звільняє з'єднання облікового запису.",
   "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
@@ -4510,4 +4465,55 @@ const Map<String, String> kUk = {
   "No other app can play this. Playing in VesperTV.":
       "Жоден інший застосунок не може це відтворити. Відтворення у VesperTV.",
   "Play with": "Відтворити за допомогою",
+};
+
+/// The texts that name debrid, torrent, usenet or Stremio-style add-on
+/// services: never in an App Store build (`kAppStoreBinary`, lib/l10n/l10n.dart;
+/// App Review 2.5.19, 2026-12-03).
+const Map<String, String> kUkStreams = {
+  "Catalogs from Cinemeta": "Каталоги з Cinemeta",
+  "Posters and episode details may still use Cinemeta when this is off.":
+      "Постери та дані епізодів можуть і далі використовувати Cinemeta, коли це вимкнено.",
+  "The Media Hub tab shows films and series from sources you add here. Any source that follows the catalog/stream add-on format works; a source that only offers streams by IMDb id gets its posters and episodes from Cinemeta. Only direct video links are played; torrent links are ignored.":
+      "Вкладка Media Hub показує фільми й серіали з джерел, які ви тут додаєте. Підійде будь-яке джерело у форматі додатків catalog/stream; джерело, що пропонує лише потоки за ID IMDb, бере постери та епізоди з Cinemeta. Відтворюються лише прямі відеопосилання; торент-посилання ігноруються.",
+  "Debrid accounts": "Облікові записи debrid",
+  "To watch with your Real-Debrid or TorBox account, add a Media Hub source that uses it, such as Torrentio or AIOStreams set up with your debrid key. Its movies and shows then appear in the Media Hub.":
+      "Щоб дивитися з вашим обліковим записом Real-Debrid або TorBox, додайте джерело Media Hub, яке його використовує, наприклад Torrentio або AIOStreams, налаштований з вашим ключем debrid. Його фільми й серіали тоді з'являться в Media Hub.",
+  "Optional. Some debrid sources answer Play with a short \"being downloaded\" video while your account fetches the title. With your key here, VesperTV asks your account directly and puts a \"Ready\" tag on the poster as soon as the title is there. Without a key it still works: VesperTV asks the source again every minute.":
+      "Необов'язково. Деякі джерела debrid відповідають на «Відтворити» коротким відео «завантажується», поки ваш обліковий запис отримує назву. З вашим ключем тут VesperTV питає ваш обліковий запис напряму й ставить позначку «Готово» на постер, щойно назва там. Без ключа теж працює: VesperTV питає джерело знову щохвилини.",
+  "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (API key). Kept in VesperTV and only used to read your downloads list.":
+      "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (API key). Зберігається у VesperTV і використовується лише для читання списку ваших завантажень.",
+  "Real-Debrid API token": "Токен API Real-Debrid",
+  "TorBox API key": "Ключ API TorBox",
+  "Check your source or debrid account (plan limits, active downloads), or pick another stream.":
+      "Перевірте джерело або обліковий запис debrid (ліміти тарифу, активні завантаження) чи виберіть інший потік.",
+  "Import from Stremio": "Імпорт зі Stremio",
+  "Couldn't reach Stremio. Check your internet connection.":
+      "Не вдалося зв'язатися зі Stremio. Перевірте інтернет-з'єднання.",
+  "Couldn't read your Stremio add-ons. Try again.":
+      "Не вдалося прочитати ваші додатки Stremio. Спробуйте ще раз.",
+  "Copy the add-ons from your Stremio account. Nothing is changed on your Stremio account.":
+      "Скопіюйте додатки з вашого облікового запису Stremio. У вашому обліковому записі Stremio нічого не змінюється.",
+  "Then sign in to Stremio there. This page continues on its own.":
+      "Потім увійдіть там у Stremio. Ця сторінка продовжить сама.",
+  "Your Stremio account has no add-ons VesperTV can copy.":
+      "У вашому обліковому записі Stremio немає додатків, які VesperTV може скопіювати.",
+  "Your Stremio add-ons. Untick any you don't want.":
+      "Ваші додатки Stremio. Зніміть позначку з тих, які вам не потрібні.",
+  "Show Cinemeta catalog": "Показувати каталог Cinemeta",
+  "Show the default Popular, New and Featured rows and Cinemeta search results. Turn off to browse only your own catalogs. Posters and episode details may still use Cinemeta.":
+      "Показувати стандартні рядки «Популярне», «Нове» та «Рекомендоване» й результати пошуку Cinemeta. Вимкніть, щоб переглядати лише власні каталоги. Постери та дані епізодів можуть і далі використовувати Cinemeta.",
+  "A link, Stremio, a media server or Trakt / Simkl":
+      "Посилання, Stremio, медіасервер або Trakt / Simkl",
+  "By luckynumb3rs (stremio-perfect-setup). Its tiles show once your AIOMetadata has the same catalogs.":
+      "Від luckynumb3rs (stremio-perfect-setup). Його плитки з'являються, щойно ваш AIOMetadata має ті ж каталоги.",
+  "Torrents only": "Лише торенти",
+  "Only torrent links were found, and {app} can't play torrents. Turn on a debrid service (Real-Debrid, TorBox…) in the add-on's settings so it sends direct links.":
+      "Знайдено лише торент-посилання, а {app} не відтворює торенти. Увімкни debrid-сервіс (Real-Debrid, TorBox…) у налаштуваннях додатка, щоб він давав прямі посилання.",
+  "Usenet only": "Лише usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Знайдено лише потоки usenet, а {app} поки що відтворює usenet лише на Android. Тут налаштуйте в додатку сервіс usenet, який надсилає посилання (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "Відкриття файлу usenet…",
+  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
+      "Нові цифрові релізи фільмів і серіалів у Media Hub, з будь-яким доповненням, що відтворює назви з IMDb. Працює з каталогом Cinemeta або без нього.",
 };

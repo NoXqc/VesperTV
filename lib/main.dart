@@ -95,6 +95,7 @@ import 'widgets/channel_number_overlay.dart';
 import 'widgets/native_video_hole.dart';
 import 'services/viewer_profile_service.dart';
 import 'models/cyberpunk_palette.dart';
+import 'utils/app_store.dart';
 import 'utils/constants.dart';
 import 'utils/startup_routes.dart';
 import 'utils/route_observer.dart';
@@ -166,8 +167,9 @@ Future<void> _main() async {
     }
     // Android 7.0 lacks Let's Encrypt's roots: blank logos / posters there.
     await ExtraRootCerts.installIfNeeded();
-    // Whether this APK carries the usenet engine (Media Hub usenet streams).
-    unawaited(UsenetStreams.instance.init());
+    // Whether this APK carries the usenet engine (Media Hub usenet streams;
+    // never in an App Store build).
+    if (!kAppStoreBinary) unawaited(UsenetStreams.instance.init());
   }
   // Plain `sqflite` has no Windows/Linux implementation at all — confirmed
   // via .flutter-plugins-dependencies: sqflite_android/sqflite_darwin exist

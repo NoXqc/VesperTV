@@ -2623,7 +2623,6 @@ class StorageService {
   /// `ArchiveService.channelId`). Its catalog cache is a separate database
   /// and never transfers.
   static bool _isArchiveKey(String key) =>
-      key == AppConstants.keyArchiveCinemetaCatalog ||
       key == AppConstants.keyArchiveSources ||
       key.startsWith('vesper_archive_') ||
       key.startsWith(AppConstants.keyArchiveHistory) ||

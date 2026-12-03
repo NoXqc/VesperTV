@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/archive_api_service.dart';
+import 'package:nox_iptv/services/archive_left_out.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/archive_stream_session.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -57,27 +58,29 @@ void main() {
               ]
             }),
             200)));
-    int? skipped;
+    ArchiveLeftOut? left;
     final streams = await api.fetchStreams(
         'https://torrentio.example', ArchiveType.movie, 'tt24818230',
-        skippedTorrents: (n) => skipped = n);
+        onLeftOut: (l) => left = l);
     expect(streams.map((s) => s.url), ['https://media.example/a.mkv']);
-    expect(skipped, 2);
+    expect(left?.chip(), 'Torrents only');
+    expect(left?.message(), _message);
   });
 
   test('a source with torrents only is marked; a retry clears it', () {
     final session = ArchiveStreamSession(isCurrent: () => true);
     session.addSource(_torrentio.key, _torrentio.name);
     session.addSource(_comet.key, _comet.name);
-    session.finish(_torrentio.key, const [], skippedTorrents: 76);
-    expect(session.onlyTorrentsFound, isFalse, reason: 'Comet still loading');
+    session.finish(_torrentio.key, const [],
+        leftOut: leftOutLinks(torrents: 76, usenet: 0));
+    expect(session.onlyLeftOut, isNull, reason: 'Comet still loading');
     session.finish(_comet.key, const [], failed: true);
-    expect(session.torrentsOnly, {_torrentio.key});
-    expect(session.onlyTorrentsFound, isTrue);
+    expect(session.leftOut.keys, [_torrentio.key]);
+    expect(session.onlyLeftOut?.message(), _message);
     session.startRetry(_torrentio.key);
-    expect(session.torrentsOnly, isEmpty);
+    expect(session.leftOut, isEmpty);
     session.finish(_torrentio.key, const []);
-    expect(session.onlyTorrentsFound, isFalse);
+    expect(session.onlyLeftOut, isNull);
     session.dispose();
   });
 
@@ -86,7 +89,8 @@ void main() {
     final session = ArchiveStreamSession(isCurrent: () => true);
     session.addSource(_torrentio.key, _torrentio.name);
     session.addSource(_comet.key, _comet.name);
-    session.finish(_torrentio.key, const [], skippedTorrents: 76);
+    session.finish(_torrentio.key, const [],
+        leftOut: leftOutLinks(torrents: 76, usenet: 0));
     session.finish(_comet.key, const []);
     await _pick(tester, session);
     expect(find.text('Torrentio · Torrents only'), findsOneWidget);
