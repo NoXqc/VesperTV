@@ -394,4 +394,16 @@ void main() {
     expect(AetherVideoInfo.codecLabel(''), isNull);
     expect(AetherVideoInfo.codecLabel(null), isNull);
   });
+
+  test('Atmos reaches the receiver only when passed through or rendered', () {
+    // LOG-V9EEWV (1160): the Dolby Vision copy's English E-AC-3 Atmos was
+    // passed through; the HDR10 copy's TrueHD Atmos went through the E-AC-3
+    // bridge (5.1, no heights).
+    expect(AetherPlayer.atmosPath('Stream-copy (EAC3+JOC Atmos)'), isTrue);
+    expect(AetherPlayer.atmosPath('TRUEHD Atmos → 7.1.4 PCM'), isTrue);
+    expect(AetherPlayer.atmosPath('DTS:X → 7.1.4 PCM'), isTrue);
+    expect(AetherPlayer.atmosPath('TRUEHD → EAC3 bridge'), isFalse);
+    expect(AetherPlayer.atmosPath('TRUEHD Atmos → EAC3 bridge'), isFalse);
+    expect(AetherPlayer.atmosPath('Stream-copy (AC3)'), isFalse);
+  });
 }

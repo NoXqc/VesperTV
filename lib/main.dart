@@ -30,6 +30,7 @@ import 'screens/welcome_add_playlist_screen.dart';
 import 'screens/from_another_device_screen.dart';
 import 'screens/startup_profile_screen.dart';
 import 'services/app_log.dart';
+import 'services/audio_track_preferences.dart';
 import 'services/apple_tv_comeback.dart' show appleTvRelaunchDue;
 import 'services/apple_tv_menu.dart';
 import 'services/apple_tv_render_size.dart';
@@ -1058,6 +1059,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
       _playlistManager = PlaylistManager(_storage, _catalogDb);
       desktopPlaylistOff = _playlistManager.isPlaylistOffForViewer;
+      aetherAudioLanguages = (channel) {
+        final lang = AudioTrackPreferences.choice(_storage, channel)?['lang'];
+        return lang is String && lang.trim().isNotEmpty
+            ? [lang.trim()]
+            : const <String>[];
+      };
       _epgService = EpgService(_storage)
         ..catchupDaysProvider = _playlistManager.catchupDaysByEpgId
         ..nameEventsProvider = _playlistManager.channelNameEventsByEpgId

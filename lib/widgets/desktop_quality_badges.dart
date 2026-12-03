@@ -97,8 +97,8 @@ class _DesktopQualityBadgesState extends State<DesktopQualityBadges> {
         h == null ? null : qualityLabelForTrack(height: h, width: info?.width);
     final fps = info?.fps;
     final track = widget.player.state.track.audio;
-    final channels = track.channelscount;
-    final atmos = aether.atmosTracks.contains(track.id);
+    final channels = aether.bridgedChannels ?? track.channelscount;
+    final atmos = aether.atmosReaches(track.id);
     final channelsLabel = atmos
         ? 'Atmos'
         : channels == null || channels <= 2

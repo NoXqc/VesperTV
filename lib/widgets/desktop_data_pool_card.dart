@@ -105,8 +105,12 @@ class DesktopStreamStats {
       'video-format': info?.codec ?? '',
       'container-fps': n(info?.fps),
       'video-bitrate': n(info?.bitrate),
-      'audio-codec-name': audio.codec ?? '',
-      'audio-params/channel-count': n(audio.channelscount),
+      // What reaches the receiver (the engine's path), not just the file's
+      // track: E-AC-3 Atmos passed through, TrueHD Atmos rendered with its
+      // heights, or a channel bridge's codec and channels.
+      'audio-codec-name': _aetherAudioCodec(aether, audio),
+      'audio-params/channel-count':
+          n(aether.bridgedChannels ?? audio.channelscount),
       'demuxer-cache-duration': ahead.isNegative
           ? ''
           : (ahead.inMilliseconds / 1000).toStringAsFixed(1),
@@ -116,9 +120,24 @@ class DesktopStreamStats {
           : decoder.contains('HW') || decoder.contains('VideoToolbox')
               ? 'videotoolbox'
               : 'no',
-      'current-ao':
+      'current-ao': switch (aether.audioPath) {
+        final path? => 'AetherEngine · $path',
+        null =>
           'AetherEngine${info == null || info.audioDelivery.isEmpty ? '' : ' (${info.audioDelivery})'}',
+      },
     };
+  }
+
+  static String _aetherAudioCodec(AetherPlayer aether, AudioTrack audio) {
+    final codec = audio.codec ?? '';
+    final c = codec.toLowerCase();
+    if (aether.atmosReaches(audio.id)) {
+      if (c.contains('truehd')) return 'truehd-atmos';
+      if (c.contains('eac3') || c.contains('ec-3')) return 'eac3-joc';
+    } else if (aether.bridgedChannels != null) {
+      return 'eac3';
+    }
+    return codec;
   }
 
   /// mpv's `file-format` ("hls,applehttp", "mpegts", "matroska,webm"…).

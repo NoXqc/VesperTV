@@ -511,6 +511,38 @@ class AetherPlayer extends PlatformPlayer {
   /// Audio track ids the engine says carry Dolby Atmos.
   Set<String> atmosTracks = const {};
 
+  /// How the audio reaches the receiver, in the engine's words
+  /// (`activeAudioDecoder`): "Stream-copy (EAC3+JOC Atmos)", "TRUEHD → EAC3
+  /// bridge", "TRUEHD Atmos → 7.1.4 ..." (objects rendered). Null until known.
+  String? get audioPath {
+    final p = info.value?.audioDecoder?.trim();
+    return p == null || p.isEmpty ? null : p;
+  }
+
+  /// Dolby Atmos (or DTS:X heights) reaches the receiver for [trackId]: an
+  /// Atmos stream passed through or TrueHD Atmos / DTS:X rendered with its
+  /// heights; never through a channel bridge (owner, 1160: TrueHD Atmos
+  /// came out E-AC-3 5.1 while the file said Atmos).
+  bool atmosReaches(String trackId) {
+    final path = audioPath?.toLowerCase();
+    if (path == null) return atmosTracks.contains(trackId);
+    return atmosPath(path);
+  }
+
+  @visibleForTesting
+  static bool atmosPath(String path) {
+    final p = path.toLowerCase();
+    if (p.contains('bridge')) return false;
+    return p.contains('atmos') || p.contains('joc') || p.startsWith('dts:x');
+  }
+
+  /// Channels a channel bridge sends (E-AC-3 = 5.1), null when it passes
+  /// the track's own.
+  int? get bridgedChannels {
+    final p = audioPath?.toLowerCase() ?? '';
+    return p.contains('eac3 bridge') ? 6 : null;
+  }
+
   /// A track's name, with what the engine knows about it (commentary,
   /// forced, for the hard of hearing).
   static String? _name(Map<Object?, Object?> t) {

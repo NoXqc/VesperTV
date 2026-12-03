@@ -507,6 +507,13 @@ Future<void> setDesktopSubtitle(Player player, SubtitleTrack? track) {
 /// `PlaybackService.play` refuses it.
 bool Function(String playlistId)? desktopPlaylistOff;
 
+/// Set in main.dart: the audio languages an AetherEngine open asks for first
+/// (the title's remembered track, else Settings > Playback > Audio language),
+/// so the engine opens on that track instead of switching to it after the
+/// first load: a switch reloads the stream (owner's Spider-Man, LOG-V9EEWV:
+/// Russian first, then English).
+List<String> Function(Channel channel)? aetherAudioLanguages;
+
 /// Opens [channel] on [player] the way every Windows player does: the
 /// playlist's HLS stream format ([LiveStreamFormat]), and for live TV the
 /// Settings > Playback > Live buffer (mpv waits until that much is cached
@@ -617,6 +624,8 @@ Future<void> _openAether(Player player, Channel channel, String url,
           'live': live,
           if (live && minutes > 0) 'dvrSeconds': minutes * 60,
           'audioDelaySeconds': DesktopAudio.delayMs / 1000.0,
+          'audioLanguages':
+              aetherAudioLanguages?.call(channel) ?? const <String>[],
         },
       }),
       play: play);
