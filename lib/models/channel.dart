@@ -48,6 +48,7 @@ class Channel {
     this.catchupSource,
     this.streamId,
     this.imdbId,
+    this.number,
   })  : sourceName = name,
         sourceLogoUrl = logoUrl,
         httpHeaders = playlistHeaders.isEmpty
@@ -100,6 +101,17 @@ class Channel {
   /// A Media Hub title's IMDb id (`tt…`, the series' id for an episode):
   /// what subtitle add-ons are asked with (AddonService).
   final String? imdbId;
+
+  /// The provider's channel number (Xtream `num`, M3U `tvg-chno`), or null.
+  /// Shown and typed with Settings > Appearance > Live TV > Your provider's
+  /// channel numbers (`services/channel_numbers.dart`).
+  final int? number;
+
+  /// A provider's channel number, or null (missing, 0, not a whole number).
+  static int? numberFrom(Object? value) {
+    final n = int.tryParse('${value ?? ''}'.trim());
+    return n != null && n > 0 ? n : null;
+  }
 
   bool get hasCatchup => isLive && catchupDays > 0 && catchupKind != null;
 
@@ -385,6 +397,7 @@ class Channel {
         catchupSource: catchupSource,
         streamId: streamId,
         imdbId: imdbId,
+        number: number,
       )
         ..nameOverride = nameOverride
         ..logoOverride = logoOverride;
@@ -418,6 +431,7 @@ class Channel {
         if (catchupSource != null) 'catchupSource': catchupSource,
         if (streamId != null) 'streamId': streamId,
         if (imdbId != null) 'imdbId': imdbId,
+        if (number != null) 'number': number,
       };
 
   /// `playlistId` defaults to `'migrated_default'` and `rawId` to [id]
@@ -465,6 +479,7 @@ class Channel {
         catchupSource: json['catchupSource'] as String?,
         streamId: json['streamId'] as String?,
         imdbId: json['imdbId'] as String?,
+        number: json['number'] as int?,
       );
 
   static final Map<String, CatchupKind> _catchupKindByName = {

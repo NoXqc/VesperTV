@@ -17,6 +17,7 @@ import '../services/app_preferences.dart';
 import '../services/playback_service.dart';
 import '../services/held_key_swallow.dart';
 import '../services/remote_buttons.dart';
+import '../services/channel_numbers.dart';
 import '../services/subtitle_tracks.dart';
 import '../services/watch_game_offer.dart';
 import '../services/live_sources.dart';
@@ -450,7 +451,7 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen>
-    implements RemotePlayerTarget {
+    implements RemotePlayerTarget, ChannelNumberTarget {
   bool _immersive = false;
   bool _topVisible = false;
   bool _bottomVisible = false;
@@ -1093,6 +1094,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     _playback = context.read<PlaybackService>();
     // Remote buttons' player actions (info, picture, last channel...).
     RemoteButtons.instance.registerPlayer(this);
+    // The remote's number keys on a live channel (when the setting is on).
+    ChannelNumberKeys.instance.register(this);
     // Vesper AI's media_hub tool switches streams through the same sources.
     _playback.hubSources = widget.sources;
     _playback.play(widget.channel);
@@ -1776,6 +1779,51 @@ class _PlayerScreenState extends State<PlayerScreen>
     nav.pop();
   }
 
+  // ChannelNumberTarget (Settings > Your provider's channel numbers).
+  @override
+  bool get takesNumbers {
+    if (!mounted ||
+        !context.read<AppPreferences>().providerChannelNumbers ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        _panelOpen ||
+        _scheduleOpen ||
+        _sourceDrawerOpen) {
+      return false;
+    }
+    return (_playback.liveChannel ?? widget.channel).isLive;
+  }
+
+  /// The list CH+ / CH- step through ([_zapChannel]).
+  @override
+  List<Channel> get numberedList {
+    final current = _playback.liveChannel ?? widget.channel;
+    final list = _playback.zapList;
+    if (list != null && list.any((c) => c.id == current.id)) return list;
+    return context.read<PlaylistManager>().visibleChannels(
+        playlistId: current.playlistId,
+        groupTitle: current.group,
+        category: 'tv');
+  }
+
+  @override
+  List<Channel> allNumbered() =>
+      context.read<PlaylistManager>().visibleChannels(category: 'tv');
+
+  @override
+  String? get numberPlaylistId =>
+      (_playback.liveChannel ?? widget.channel).playlistId;
+
+  @override
+  void playNumbered(Channel channel) {
+    // Already on it (live): nothing to open again. From catch-up it goes
+    // back to live.
+    if (_playback.catchup == null &&
+        _playback.currentChannel?.id == channel.id) {
+      return;
+    }
+    _zapTo(channel);
+  }
+
   /// Right on a live channel: back to the channel watched before this one
   /// (the side panel's Last channels list), so Right again flips back.
   void _lastChannel() {
@@ -1927,6 +1975,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   @override
   void dispose() {
     RemoteButtons.instance.unregisterPlayer(this);
+    ChannelNumberKeys.instance.unregister(this);
     _fitPillTimer?.cancel();
     _sourceBackGuard.dispose();
     if (identical(_playback.hubSources, widget.sources)) {

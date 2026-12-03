@@ -17,6 +17,7 @@ import '../../services/desktop_timeshift.dart' show copyLimitGb;
 import '../../services/device_defaults.dart';
 import '../../services/launcher_channels.dart';
 import '../../services/playback_service.dart';
+import '../../services/playlist_manager.dart';
 import '../../services/recording_service.dart';
 import '../../services/tuliprox.dart';
 import '../../services/apple_tv_remote.dart';
@@ -732,6 +733,20 @@ class SettingsCatalog {
               help: tr('Show a number before each channel in the guide.'),
               value: prefs.guideChannelNumbers,
               onChanged: prefs.setGuideChannelNumbers),
+          SettingsToggle(
+              id: 'provider_channel_numbers',
+              icon: Icons.dialpad,
+              title: tr("Your provider's channel numbers"),
+              help: tr(
+                  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows."),
+              value: prefs.providerChannelNumbers,
+              onChanged: (on) {
+                prefs.setProviderChannelNumbers(on);
+                if (on) {
+                  unawaited(
+                      context.read<PlaylistManager>().refreshLiveNumbers());
+                }
+              }),
           SettingsToggle(
               id: 'guide_two_line_names',
               icon: Icons.wrap_text,

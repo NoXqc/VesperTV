@@ -232,10 +232,18 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "584542ea82d3f852",
+    "category": "Live TV",
+    "title": "Change channel with the number keys",
+    "answer": "Off by default. On: the guide shows the numbers your provider or server (Tuliprox, Dispatcharr) gives its channels, and typing one on the remote's number keys (or a computer's keyboard) changes channel, in the guide or in full screen. The number shows at the top right with the channel it names; it plays 2 seconds after the last digit, or at once with OK. Back forgets it. A playlist without numbers counts its rows, as Channel numbers does. Each profile has its own. A list saved before this version gets its numbers when you turn it on (Xtream) or at its next update. The Apple TV remote has no number keys.",
+    "controls": "Settings > Appearance > Live TV > Your provider's channel numbers",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "e9effa3eb8d88a8a",
     "category": "Live TV",
     "title": "How the list and guide look",
-    "answer": "Compact guide, Channel numbers, Long channel names on two lines, Show group counts, Guide transparency, Quality on the preview, Keep groups open and Show channels while moving through groups all live here.",
+    "answer": "Compact guide, Channel numbers, Your provider's channel numbers, Long channel names on two lines, Show group counts, Guide transparency, Quality on the preview, Keep groups open and Show channels while moving through groups all live here.",
     "controls": "Settings > Appearance > Live TV",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },

@@ -4396,4 +4396,9 @@ const Map<String, String> kUk = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Знайдено лише потоки usenet, а {app} поки що відтворює usenet лише на Android. Тут налаштуйте в додатку сервіс usenet, який надсилає посилання (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Відкриття файлу usenet…",
+  // Settings > Appearance > Live TV > Your provider's channel numbers.
+  "Your provider's channel numbers": "Номери каналів від провайдера",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
+      "Номери, які ваш провайдер або сервер (наприклад, Tuliprox чи Dispatcharr) дає своїм каналам, у телегіді. Наберіть номер цифровими кнопками пульта, щоб перемкнути канал. Список без номерів рахує свої рядки.",
+  "No channel {n}": "Немає каналу {n}",
 };

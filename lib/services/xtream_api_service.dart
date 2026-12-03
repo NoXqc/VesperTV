@@ -626,6 +626,8 @@ List<Channel> _buildLiveChannels(_LiveStreamsArgs args) {
       url: '${args.server}/live/${args.username}/${args.password}/$streamId.ts',
       logoUrl: item['stream_icon']?.toString(),
       streamId: streamId?.toString(),
+      // The provider's (or Tuliprox's / Dispatcharr's) channel number.
+      number: Channel.numberFrom(item['num']),
       catchupDays: days,
       catchupKind: days > 0 ? CatchupKind.xc : null,
       // "Recently added" group (opt in).

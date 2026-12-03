@@ -4538,4 +4538,9 @@ const Map<String, String> kEl = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Βρέθηκαν μόνο ροές usenet και το {app} παίζει usenet μόνο σε Android προς το παρόν. Εδώ, ρυθμίστε το πρόσθετο σε μια υπηρεσία usenet που στέλνει συνδέσμους (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Άνοιγμα του αρχείου usenet…",
+  // Settings > Appearance > Live TV > Your provider's channel numbers.
+  "Your provider's channel numbers": "Αριθμοί καναλιών του παρόχου σας",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
+      "Οι αριθμοί που δίνει ο πάροχος ή ο διακομιστής σας (όπως το Tuliprox ή το Dispatcharr) στα κανάλια του, στον οδηγό. Πληκτρολογήστε έναν με τα αριθμητικά πλήκτρα του τηλεχειριστηρίου για να αλλάξετε κανάλι. Μια λίστα χωρίς αριθμούς μετρά τις γραμμές της.",
+  "No channel {n}": "Κανένα κανάλι {n}",
 };

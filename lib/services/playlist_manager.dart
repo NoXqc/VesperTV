@@ -169,6 +169,22 @@ class PlaylistManager extends ChangeNotifier {
     }
   }
 
+  /// Settings > Your provider's channel numbers turned on: an Xtream live
+  /// list saved before the app kept the provider's numbers (`num`) is
+  /// fetched again, one playlist at a time; nothing else changes.
+  Future<void> refreshLiveNumbers() async {
+    for (final s in _enabledSessionsSorted) {
+      if (!s.isXtream ||
+          s.liveChannels.isEmpty ||
+          s.liveChannels.any((c) => c.number != null)) {
+        continue;
+      }
+      final done = await s.refreshLiveList();
+      debugPrint('ChannelNumbers: live list of ${s.profile.id} fetched '
+          'again for its numbers: $done');
+    }
+  }
+
   /// See this class' own doc comment. Read live by every `PlaylistSession`
   /// via the `isRestrictedViewer` callback passed to its constructor —
   /// changed in one place ([applyActiveViewer]) on a viewer switch, visible

@@ -558,7 +558,9 @@ class _ParseState {
             playlistHeaders: _entryHeaders(),
             catchupDays: catchup.days,
             catchupKind: catchup.kind,
-            catchupSource: catchup.source);
+            catchupSource: catchup.source,
+            // Dispatcharr's and most playlist tools' channel number.
+            number: onDemand ? null : Channel.numberFrom(_attrs['tvg-chno']));
         if (keep) channels.add(entry);
       }
       _pendingName = null;

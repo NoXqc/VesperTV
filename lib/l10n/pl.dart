@@ -4409,4 +4409,9 @@ const Map<String, String> kPl = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Znaleziono tylko strumienie usenet, a {app} na razie odtwarza usenet tylko na Androidzie. Tutaj ustaw w dodatku usługę usenet, która wysyła linki (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Otwieranie pliku usenet…",
+  // Settings > Appearance > Live TV > Your provider's channel numbers.
+  "Your provider's channel numbers": "Numery kanałów od dostawcy",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
+      "Numery, które twój dostawca lub serwer (np. Tuliprox albo Dispatcharr) nadaje swoim kanałom, w przewodniku. Wpisz numer przyciskami numerycznymi pilota, aby zmienić kanał. Lista bez numerów liczy swoje wiersze.",
+  "No channel {n}": "Brak kanału {n}",
 };

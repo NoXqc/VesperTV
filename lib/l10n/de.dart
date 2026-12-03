@@ -4469,4 +4469,9 @@ const Map<String, String> kDe = {
   "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
       "Es wurden nur Usenet-Streams gefunden, und {app} spielt Usenet vorerst nur auf Android ab. Stell das Add-on hier auf einen Usenet-Dienst um, der Links liefert (TorBox, Easynews, NzbDAV…).",
   "Opening the usenet file…": "Usenet-Datei wird geöffnet…",
+  // Settings > Appearance > Live TV > Your provider's channel numbers.
+  "Your provider's channel numbers": "Kanalnummern Ihres Anbieters",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
+      "Die Nummern, die Ihr Anbieter oder Server (etwa Tuliprox oder Dispatcharr) seinen Sendern gibt, im Guide. Geben Sie eine mit den Zifferntasten der Fernbedienung ein, um den Sender zu wechseln. Eine Liste ohne Nummern zählt ihre Zeilen.",
+  "No channel {n}": "Kein Sender {n}",
 };

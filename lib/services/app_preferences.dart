@@ -60,6 +60,10 @@ class AppPreferences extends ChangeNotifier {
   /// (Discord, 2026-11-20: some viewers never use numbers).
   late bool guideChannelNumbers;
 
+  /// The provider's channel numbers in the guide and the remote's number
+  /// keys (per viewer, off: services/channel_numbers.dart).
+  late bool providerChannelNumbers;
+
   /// Long channel names wrap onto a second line in the Timeline.
   late bool guideTwoLineNames;
   late bool guideCompact;
@@ -618,6 +622,7 @@ class AppPreferences extends ChangeNotifier {
     guideExpanded = _storage.getGuideExpanded();
     guideRowDetails = _storage.getGuideRowDetails();
     guideChannelNumbers = _storage.getGuideChannelNumbers();
+    providerChannelNumbers = _storage.getProviderChannelNumbers();
     guideTwoLineNames = _storage.getGuideTwoLineNames();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
@@ -700,6 +705,7 @@ class AppPreferences extends ChangeNotifier {
     guideExpanded = _storage.getGuideExpanded();
     guideRowDetails = _storage.getGuideRowDetails();
     guideChannelNumbers = _storage.getGuideChannelNumbers();
+    providerChannelNumbers = _storage.getProviderChannelNumbers();
     guideTwoLineNames = _storage.getGuideTwoLineNames();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
@@ -854,6 +860,12 @@ class AppPreferences extends ChangeNotifier {
   void setGuideChannelNumbers(bool value) {
     guideChannelNumbers = value;
     _storage.setGuideChannelNumbers(value);
+    notifyListeners();
+  }
+
+  void setProviderChannelNumbers(bool value) {
+    providerChannelNumbers = value;
+    _storage.setProviderChannelNumbers(value);
     notifyListeners();
   }
 

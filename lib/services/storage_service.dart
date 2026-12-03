@@ -1497,6 +1497,10 @@ class StorageService {
       _guideBool(AppConstants.keyGuideChannelNumbers) ?? true;
   Future<void> setGuideChannelNumbers(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyGuideChannelNumbers), value);
+  bool getProviderChannelNumbers() =>
+      _prefs.getBool(_vk(AppConstants.keyProviderChannelNumbers)) ?? false;
+  Future<void> setProviderChannelNumbers(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyProviderChannelNumbers), value);
   bool getGuideTwoLineNames() =>
       _guideBool(AppConstants.keyGuideTwoLineNames) ?? false;
   Future<void> setGuideTwoLineNames(bool value) =>

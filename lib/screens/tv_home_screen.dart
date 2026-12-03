@@ -23,6 +23,7 @@ import '../models/epg_program.dart';
 import '../models/m3u_group.dart';
 import '../models/xtream_series.dart';
 import '../services/app_preferences.dart';
+import '../services/channel_numbers.dart';
 import '../services/back_press_swallow.dart';
 import '../services/perf_diagnostics.dart';
 import '../services/startup_quiet.dart';
@@ -157,7 +158,7 @@ class TvHomeScreen extends StatefulWidget {
 
 class _TvHomeScreenState extends State<TvHomeScreen>
     with RouteAware
-    implements GuideTarget {
+    implements GuideTarget, ChannelNumberTarget {
   String _tab = 'TV';
 
   @override
@@ -3344,6 +3345,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   void initState() {
     super.initState();
     GuideKey.register(this);
+    // The remote's number keys on the Live TV tab (when the setting is on).
+    ChannelNumberKeys.instance.register(this);
     FocusManager.instance.addListener(_scheduleFocusRecovery);
     HardwareKeyboard.instance.addHandler(_noteKey);
     WatchList.instance.changes.addListener(_watchListChanged);
@@ -3486,6 +3489,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     AppleTvMenu.setAtRoot(false);
     _playlistListened?.removeListener(_onPlaylistChanged);
     GuideKey.unregister(this);
+    ChannelNumberKeys.instance.unregister(this);
     HardwareKeyboard.instance.removeHandler(_noteKey);
     _focusPreviewTimer?.cancel();
     _groupFollowTimer?.cancel();
@@ -3996,6 +4000,41 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           duration: const Duration(milliseconds: 150));
     }
     if (mounted) _currentChannelFocusNode.requestFocus();
+  }
+
+  // ChannelNumberTarget (Settings > Your provider's channel numbers): a
+  // number typed on the Live TV tab opens that channel full screen.
+  @override
+  bool get takesNumbers =>
+      mounted &&
+      _tab == 'TV' &&
+      _movingChannel == null &&
+      _movingGroupKey == null &&
+      context.read<AppPreferences>().providerChannelNumbers &&
+      ModalRoute.of(context)?.isCurrent == true;
+
+  /// The group on screen: its numbers come first.
+  @override
+  List<Channel> get numberedList =>
+      _currentLiveChannels(context.read<PlaylistManager>());
+
+  @override
+  List<Channel> allNumbered() =>
+      context.read<PlaylistManager>().visibleChannels(category: 'tv');
+
+  @override
+  String? get numberPlaylistId =>
+      context.read<PlaybackService>().currentChannel?.playlistId ??
+      DesktopMiniPlayer.instance.channel.value?.playlistId;
+
+  @override
+  void playNumbered(Channel channel) {
+    // CH+ / CH- then step through the group on screen when the channel is
+    // in it, else its own group (the players' fallback).
+    final shown = numberedList;
+    context.read<PlaybackService>().zapList =
+        shown.any((c) => c.id == channel.id) ? shown : null;
+    unawaited(_selectChannel(channel));
   }
 
   Future<void> _selectChannel(Channel channel) async {
@@ -12628,6 +12667,12 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     _phoneColumn = !prefs.isTelevision &&
         !isDesktopTarget &&
         MediaQuery.sizeOf(context).shortestSide < 600;
+    // The provider's numbers can be 5 digits (the owner's Tuliprox: 55910):
+    // their box widens to the widest one.
+    final providerNumbers = prefs.providerChannelNumbers;
+    final numberDigits = providerNumbers
+        ? ChannelNumbers.widestDigits(widget.channels, provider: true)
+        : null;
     _channelColumnWidth = _phoneColumn
         ? (prefs.compactUi ? 136 : (prefs.largeUi ? 210 : 160))
         // +20 / +24 / +32 for the wider logo box (_ChannelLabel), so names
@@ -12738,10 +12783,17 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
                                     alignment: Alignment.topCenter,
                                     child: _ChannelLabel(
                                         channel: widget.channels[i],
-                                        number: _phoneColumn ||
-                                                !prefs.guideChannelNumbers
+                                        // The provider's numbers (Settings >
+                                        // Your provider's channel numbers),
+                                        // else the row's place.
+                                        number: _phoneColumn
                                             ? null
-                                            : i + 1,
+                                            : ChannelNumbers.shown(
+                                                widget.channels, i,
+                                                provider: providerNumbers,
+                                                positions:
+                                                    prefs.guideChannelNumbers),
+                                        numberDigits: numberDigits,
                                         playlistTag: _playlistTagFor(i),
                                         moving: widget.channels[i].id ==
                                             widget.movingChannelId,
@@ -13486,14 +13538,20 @@ class _ChannelLabel extends StatelessWidget {
   const _ChannelLabel(
       {required this.channel,
       this.number,
+      this.numberDigits,
       this.playlistTag,
       this.moving = false,
       this.selection});
 
   final Channel channel;
 
-  /// Position in the list shown (1-based), before the logo like TiviMate's.
+  /// Position in the list shown (1-based), or the provider's channel
+  /// number, before the logo like TiviMate's.
   final int? number;
+
+  /// Digits of the widest number in the list (provider's numbers only):
+  /// sizes the number's box. Null = room for 3-4 digits, as before.
+  final int? numberDigits;
 
   /// Ticked rows while selecting: a check after the name.
   final ValueListenable<Map<String, Channel>?>? selection;
@@ -13533,7 +13591,8 @@ class _ChannelLabel extends StatelessWidget {
           children: [
             if (number case final n?)
               SizedBox(
-                width: fontSize * 2.2,
+                width:
+                    fontSize * math.max(2.2, 0.62 * (numberDigits ?? 0) + 0.2),
                 child: Text(
                   '$n',
                   maxLines: 1,
