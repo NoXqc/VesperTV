@@ -313,19 +313,25 @@ class PlaylistSession {
     if (providers.isEmpty) return null;
     var wanted = name.trim();
     if (wanted.length > 120) wanted = wanted.substring(0, 120);
-    final to = wanted.isEmpty ? providers.first : wanted;
+    // '' = the name it has without a rename: the provider's, or what the
+    // group rename rules make of it.
+    final to = wanted.isEmpty ? edits.ruleGroupTitle(providers.first) : wanted;
+    // Into a group this playlist shows (a merge): it stays shown.
+    final staysShown = to != shown &&
+        !hiddenGroups.contains(to) &&
+        tvGroups.any((g) => g.title == to);
     // A new object: the TV tab's signature reads the edits' identity.
     final next = PlaylistEdits.fromJson(edits.toJson());
     for (final t in providers) {
-      final target = wanted.isEmpty ? t : wanted;
-      if (target == t) {
+      final target = wanted.isEmpty ? next.ruleGroupTitle(t) : wanted;
+      if (target == next.ruleGroupTitle(t)) {
         next.groupNames.remove(t);
       } else {
         next.groupNames[t] = target;
       }
     }
     await saveEdits(next);
-    await carryLiveGroupState(shown, to);
+    await carryLiveGroupState(shown, to, staysShown: staysShown);
     return to;
   }
 
@@ -333,7 +339,10 @@ class PlaylistSession {
   /// in the order, its star, hidden state and channel order (the editor's
   /// Save groups sends order and hidden by the new titles itself). Into a
   /// title that already has its own (a merge), that one's stay.
-  Future<void> carryLiveGroupState(String from, String to) async {
+  /// [staysShown]: a shown group is part of the result (a merge with a shown
+  /// group): it is never hidden, even when [from] was.
+  Future<void> carryLiveGroupState(String from, String to,
+      {bool staysShown = false}) async {
     if (from == to) return;
     final order = groupOrder['tv'];
     if (order != null && order.contains(from)) {
@@ -352,8 +361,8 @@ class PlaylistSession {
     // opposite of its allowlist: not rewritten from here (the TV offers no
     // Rename… there).
     if (!isRestrictedViewer()) {
-      final hidden = hiddenGroups.contains(from);
-      if (hidden || hiddenGroups.contains(to)) {
+      final hidden = hiddenGroups.contains(from) && !staysShown;
+      if (hiddenGroups.contains(from) || hiddenGroups.contains(to)) {
         hiddenGroups = {...hiddenGroups}..remove(from);
         if (hidden) {
           hiddenGroups.add(to);
@@ -378,6 +387,86 @@ class PlaylistSession {
       await storage.setChannelOrder(profile.id, channelOrder);
     }
     onNotify();
+  }
+
+  /// Group rename rules ([PlaylistEdits.ruleGroupTitle]) changed between
+  /// [before] and [edits]: the live groups they retitled keep what is
+  /// stored under their old titles (order place, hidden, star, colour,
+  /// channel order), like [carryLiveGroupState] for a rename. Titles a
+  /// rule made the same are merged, and a merged group is hidden only when
+  /// all of its groups were (a shown one never vanishes into a hidden
+  /// one). Changes from explicit names ([PlaylistEdits.groupNames]) are
+  /// left to their own paths. Returns old title -> new title.
+  Future<Map<String, String>> carryRuleRenames(PlaylistEdits before) async {
+    final olds = <String, List<String>>{};
+    var changed = false;
+    for (final t in sourceTvGroupTitles.toSet()) {
+      if (before.groupNames[t] != edits.groupNames[t]) continue;
+      final o = before.groupTitle(t), n = edits.groupTitle(t);
+      if (o != n) changed = true;
+      final list = olds.putIfAbsent(n, () => []);
+      if (!list.contains(o)) list.add(o);
+    }
+    if (!changed) return const {};
+    olds.removeWhere((n, list) => list.length == 1 && list.first == n);
+    final newTitles = {for (final g in _providerTvGroups) g.title};
+    final moves = <String, String>{
+      for (final e in olds.entries)
+        for (final o in e.value)
+          if (!newTitles.contains(o)) o: e.key,
+    };
+    final order = groupOrder['tv'];
+    if (order != null) {
+      final next = <String>[];
+      for (final x in order) {
+        final t = newTitles.contains(x) ? x : (moves[x] ?? x);
+        if (!next.contains(t)) next.add(t);
+      }
+      groupOrder['tv'] = next;
+      await storage.setGroupOrder(profile.id, 'tv', next);
+    }
+    if (!isRestrictedViewer()) {
+      final hidden = {...hiddenGroups}..removeAll(moves.keys);
+      for (final e in olds.entries) {
+        if (e.value.every(hiddenGroups.contains)) {
+          hidden.add(e.key);
+        } else {
+          hidden.remove(e.key);
+        }
+      }
+      if (hidden.length != hiddenGroups.length ||
+          !hidden.containsAll(hiddenGroups)) {
+        hiddenGroups = hidden;
+        await storage.setHiddenGroups(profile.id, hiddenGroups);
+      }
+    }
+    if (moves.keys.any(favoritedGroups.contains)) {
+      for (final e in moves.entries) {
+        if (favoritedGroups.remove(e.key)) favoritedGroups.add(e.value);
+      }
+      await storage.setFavoritedGroups(profile.id, favoritedGroups);
+    }
+    if (moves.keys.any(groupColors.containsKey)) {
+      final colors = {...groupColors};
+      for (final e in moves.entries) {
+        if (colors.remove(e.key) case final c?) {
+          colors.putIfAbsent(e.value, () => c);
+        }
+      }
+      groupColors = colors;
+      await storage.setGroupColors(profile.id, groupColors);
+    }
+    if (moves.keys.any(channelOrder.containsKey)) {
+      for (final e in moves.entries) {
+        if (channelOrder.remove(e.key) case final ids?) {
+          channelOrder.putIfAbsent(e.value, () => ids);
+        }
+      }
+      channelOrderVersion++;
+      await storage.setChannelOrder(profile.id, channelOrder);
+    }
+    onNotify();
+    return moves;
   }
 
   Future<void> saveEdits(PlaylistEdits next) async {
@@ -2359,7 +2448,7 @@ class PlaylistSession {
   /// first one's place.
   List<M3uGroup> get _providerTvGroups {
     final groups = _sourceTvGroups;
-    if (edits.groupNames.isEmpty) return groups;
+    if (!edits.renamesGroups) return groups;
     final byTitle = <String, M3uGroup>{};
     for (final g in groups) {
       final title = edits.groupTitle(g.title);
@@ -2503,7 +2592,7 @@ class PlaylistSession {
   Iterable<Channel> _m3uGroupEntries(String groupTitle, String category) {
     final bucket = _m3uList.groupsOf[category]?[groupTitle];
     if (category != 'tv') return bucket ?? const [];
-    if (bucket == null || edits.groupNames.isNotEmpty) {
+    if (bucket == null || edits.renamesGroups) {
       return m3uEntriesOf('tv');
     }
     return bucket;
@@ -3026,7 +3115,7 @@ class _KidsHiddenGroups extends SetBase<String> {
     final edits = _session.edits;
     if (!identical(edits, _editsSeen)) {
       _editsSeen = edits;
-      _allowedRenamed = edits.groupNames.isEmpty
+      _allowedRenamed = !edits.renamesGroups
           ? const {}
           : {for (final g in _allowed) edits.groupTitle(g)};
     }

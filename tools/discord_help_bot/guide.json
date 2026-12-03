@@ -1640,6 +1640,14 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "7f45c4d75b6d20c4",
+    "category": "Settings",
+    "title": "Remove a prefix from every group or channel name",
+    "answer": "Open the editor on your phone or PC, add a Rename rule, type the text to remove in Find (for example USA | with its spaces) and leave Replace empty. In: Name changes channel names, In: Group changes Live TV group names. Preview shows how many change; Save applies it, and it runs again on every content update. Groups that end up with the same name merge into one; a renamed group keeps its place, star, colour and hidden state. A group you rename by hand in the Groups tab keeps your name. Merging groups in the Groups tab never hides them: if a hidden group already has that name, the merged group stays shown. The Groups tab's Undo takes back changes one at a time, then your last Save groups. Vesper or an AI app can do all of it too: \"remove USA from my group names\", \"merge Documentary into Entertainment\", \"copy the Documentary channels into Entertainment\".",
+    "controls": "Settings → Playlists & sources → Playlist editor → Rules & cleanup",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "c3203008f5c8288d",
     "category": "Settings",
     "title": "Playlist editor",

@@ -169,7 +169,9 @@ void main() {
     expect([
       for (final g in manager.tvGroups)
         if (!g.isHidden) g.title
-    ], ['NEWS']);
+    ], [
+      'NEWS'
+    ]);
   });
 
   test('own groups rename; a name that is taken is refused', () async {
@@ -190,6 +192,79 @@ void main() {
         {'action': 'rename_group', 'group': 'SPORTS', 'new_name': 'Sport'});
     expect(r['changed'], isTrue, reason: '$r');
     expect(manager.isGroupFavorited('p', 'Sport'), isTrue);
+  });
+
+  // Discord 2026-12-03 (Thefibertek) + owner: "Give Mcp ai the tools to
+  // also do these": merge without losing a group to a hidden one, copy a
+  // whole group's channels, remove a prefix from every group name.
+  test('AI merge into a hidden group\'s name: the merged group stays shown',
+      () async {
+    await manager.setGroupHidden('p', 'NEWS', true);
+    final r = await box.call('playlist_editor',
+        {'action': 'rename_group', 'group': 'SPORTS', 'new_name': 'NEWS'});
+    expect(r['changed'], isTrue, reason: '$r');
+    expect([
+      for (final g in manager.tvGroups)
+        if (!g.isHidden) '${g.title} ${g.channels.length}'
+    ], [
+      'NEWS 4'
+    ]);
+  });
+
+  test('AI merge of a hidden group into a shown one keeps it shown', () async {
+    await manager.setGroupHidden('p', 'SPORTS', true);
+    await box.call('playlist_editor',
+        {'action': 'rename_group', 'group': 'SPORTS', 'new_name': 'NEWS'});
+    expect([
+      for (final g in manager.tvGroups)
+        if (!g.isHidden) g.title
+    ], [
+      'NEWS'
+    ]);
+  });
+
+  test('TV Rename… of a hidden group into a shown one keeps it shown',
+      () async {
+    await manager.setGroupHidden('p', 'SPORTS', true);
+    await manager.renameLiveGroup('p', 'SPORTS', 'NEWS');
+    expect([
+      for (final g in manager.tvGroups)
+        if (!g.isHidden) g.title
+    ], [
+      'NEWS'
+    ]);
+  });
+
+  test('my_groups add from_group copies a whole group into another', () async {
+    final r = await box.call('my_groups', {
+      'action': 'add',
+      'from_group': 'news',
+      'group': 'SPORTS',
+      'playlist': 'Home',
+      'copy': true,
+    });
+    expect(r['copied'], unorderedEquals(['CNN', 'CP24']), reason: '$r');
+    expect(names('SPORTS'), containsAll(['TSN 1', 'RDS', 'CNN', 'CP24']));
+    expect(names('NEWS'), ['CNN', 'CP24'], reason: 'a copy stays');
+  });
+
+  test('add_rule replace field group renames groups and keeps their star',
+      () async {
+    await manager.setGroupFavorited('p', 'SPORTS', true);
+    final r = await box.call('playlist_editor', {
+      'action': 'add_rule',
+      'rule_type': 'replace',
+      'field': 'group',
+      'find': 'SPOR',
+      'replace': 'SPOR-',
+    });
+    expect(r['changed'], isTrue, reason: '$r');
+    expect(liveTitles(), contains('SPOR-TS'));
+    expect(manager.isGroupFavorited('p', 'SPOR-TS'), isTrue);
+    // Undo through the AI log puts the name and the star back.
+    await box.call('playlist_editor', {'action': 'undo'});
+    expect(liveTitles(), contains('SPORTS'));
+    expect(manager.isGroupFavorited('p', 'SPORTS'), isTrue);
   });
 
   group('Vesper, without an AI', () {
