@@ -4,11 +4,13 @@
 """Lets AetherEngine build with Xcode 26 (GitHub's macOS runners have no
 Xcode 27, which upstream builds with).
 
-Xcode 26.6's type checker gives up on one expression in AetherEngine 7.78.0
-("the compiler is unable to type-check this expression in reasonable time",
-Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift, tvos run
-47185181258, 2026-12-03). The same bytes, written as plain loops. Only a
-benchmark's test packet; nothing that plays.
+Xcode 26.6 refuses two spots in AetherEngine 7.78.0's
+Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift (2026-12-03): its
+type checker gives up on the test packet's expression ("unable to type-check
+this expression in reasonable time", tvos run 47185181258) and its data-race
+check on a key path sent into a closure (engine check 47189406109). Both
+written as plain loops, same results. Benchmark code only; nothing that
+plays.
 
 Usage: aether_xcode26_fixes.py <AetherEngine checkout>
 A fix whose text isn't there (another engine version) is skipped with a
@@ -47,6 +49,17 @@ FIXES = [
             packet.append(contentsOf: nal)
         }
         return packet
+''',
+    ),
+    # Then (run 47189406109): "sending 'key' risks causing data races", the
+    # key path passed into map's closure. A loop, no closure.
+    (
+        'Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift',
+        '''            let sorted = steps.map { $0[keyPath: key] }.sorted()
+''',
+        '''            var values: [Double] = []
+            for step in steps { values.append(step[keyPath: key]) }
+            let sorted = values.sorted()
 ''',
     ),
 ]
