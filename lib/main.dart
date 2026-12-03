@@ -36,6 +36,7 @@ import 'services/apple_tv_storage.dart';
 import 'services/held_ok_repeat.dart';
 import 'services/app_exit.dart';
 import 'services/remote_buttons.dart';
+import 'services/channel_numbers.dart';
 import 'services/startup_quiet.dart';
 import 'services/launcher_channels.dart';
 import 'services/sync_link.dart';
@@ -89,6 +90,7 @@ import 'services/sports_goal_background.dart' show sportsGoalBackgroundMain;
 import 'widgets/game_reminder_overlay.dart';
 import 'widgets/goals_alert_overlay.dart';
 import 'widgets/top_notice_overlay.dart';
+import 'widgets/channel_number_overlay.dart';
 import 'widgets/native_video_hole.dart';
 import 'services/viewer_profile_service.dart';
 import 'models/cyberpunk_palette.dart';
@@ -710,6 +712,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     // Remote buttons: the viewer's own button actions (Settings > Backup &
     // devices > Remote buttons), only once the app is up.
     RemoteButtons.instance
+      ..isActive = (() => _ready && _profileSelection == null)
+      ..install();
+    // The remote's number keys change channel (when the setting is on).
+    ChannelNumberKeys.instance
       ..isActive = (() => _ready && _profileSelection == null)
       ..install();
     _bootstrap();
@@ -2300,6 +2306,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               const ProviderExpiryOverlay(),
               const GoalsAlertOverlay(),
               const TopNoticeOverlay(),
+              const ChannelNumberOverlay(),
               const VesperBubbleOverlay(),
             ],
           ),

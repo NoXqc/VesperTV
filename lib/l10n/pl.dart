@@ -4419,4 +4419,9 @@ const Map<String, String> kPl = {
       "Tylko w tym profilu ({name}). Każdy profil ma własny przełącznik; wyłączona we wszystkich profilach zwalnia połączenie konta.",
   "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
       "Ta playlista jest wyłączona dla tego profilu — włącz ją w Ustawienia > Menedżer playlist, aby oglądać.",
+  // Settings > Appearance > Live TV > Your provider's channel numbers.
+  "Your provider's channel numbers": "Numery kanałów od dostawcy",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
+      "Numery, które twój dostawca lub serwer (np. Tuliprox albo Dispatcharr) nadaje swoim kanałom, w przewodniku. Wpisz numer przyciskami numerycznymi pilota, aby zmienić kanał. Lista bez numerów liczy swoje wiersze.",
+  "No channel {n}": "Brak kanału {n}",
 };

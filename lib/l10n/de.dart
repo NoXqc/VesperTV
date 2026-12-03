@@ -4479,4 +4479,9 @@ const Map<String, String> kDe = {
       "Nur in diesem Profil ({name}). Jedes Profil hat seinen eigenen Schalter; in allen Profilen aus, gibt sie den Stream-Platz des Kontos frei.",
   "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
       "Diese Playlist ist für dieses Profil deaktiviert – aktiviere sie unter Einstellungen > Playlist-Manager, um zu schauen.",
+  // Settings > Appearance > Live TV > Your provider's channel numbers.
+  "Your provider's channel numbers": "Kanalnummern Ihres Anbieters",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
+      "Die Nummern, die Ihr Anbieter oder Server (etwa Tuliprox oder Dispatcharr) seinen Sendern gibt, im Guide. Geben Sie eine mit den Zifferntasten der Fernbedienung ein, um den Sender zu wechseln. Eine Liste ohne Nummern zählt ihre Zeilen.",
+  "No channel {n}": "Kein Sender {n}",
 };

@@ -4406,4 +4406,9 @@ const Map<String, String> kUk = {
       "Лише в цьому профілі ({name}). Кожен профіль має власний перемикач; вимкнений у всіх профілях, він звільняє з'єднання облікового запису.",
   "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
       "Цей плейлист вимкнено для цього профілю — увімкніть його в Налаштування > Менеджер плейлистів, щоб дивитися.",
+  // Settings > Appearance > Live TV > Your provider's channel numbers.
+  "Your provider's channel numbers": "Номери каналів від провайдера",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
+      "Номери, які ваш провайдер або сервер (наприклад, Tuliprox чи Dispatcharr) дає своїм каналам, у телегіді. Наберіть номер цифровими кнопками пульта, щоб перемкнути канал. Список без номерів рахує свої рядки.",
+  "No channel {n}": "Немає каналу {n}",
 };

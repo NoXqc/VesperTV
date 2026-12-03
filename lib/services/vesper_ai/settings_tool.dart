@@ -579,6 +579,15 @@ final List<_AiSetting> _aiSettings = [
       (b) => b.prefs.guideChannelNumbers,
       (b, on) => b.prefs.setGuideChannelNumbers(on)),
   _switch(
+      'provider_channel_numbers',
+      'guide',
+      "Your provider's channel numbers",
+      'The numbers the provider or server (Tuliprox, Dispatcharr) gives its '
+          "channels, shown in the guide; the remote's number keys then "
+          'change channel. Off by default.',
+      (b) => b.prefs.providerChannelNumbers,
+      (b, on) => b.prefs.setProviderChannelNumbers(on)),
+  _switch(
       'guide_two_line_names',
       'guide',
       'Long channel names on two lines',

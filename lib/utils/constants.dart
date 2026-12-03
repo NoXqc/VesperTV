@@ -771,6 +771,11 @@ class AppConstants {
   static const String keyGuideRowDetails = 'vesper_guide_row_details';
   static const String keyGuideChannelNumbers = 'vesper_guide_channel_numbers';
 
+  /// Settings > Appearance > Live TV > Your provider's channel numbers (per
+  /// viewer, off): the provider's numbers in the guide + the number keys.
+  static const String keyProviderChannelNumbers =
+      'vesper_provider_channel_numbers';
+
   /// Settings > Interface > Guide > Long channel names on two lines (per
   /// viewer, off): the Timeline's channel names wrap like before the
   /// one-line column (+886).

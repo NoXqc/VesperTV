@@ -4586,4 +4586,9 @@ const Map<String, String> kPt = {
       "Só neste perfil ({name}). Cada perfil tem o seu próprio interruptor; desligada em todos os perfis, liberta a ligação da conta.",
   "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
       "Esta lista está desativada para este perfil — ativa-a em Definições > Gestor de Listas para ver.",
+  // Settings > Appearance > Live TV > Your provider's channel numbers.
+  "Your provider's channel numbers": "Números dos canais do teu fornecedor",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
+      "Os números que o teu fornecedor ou servidor (como o Tuliprox ou o Dispatcharr) dá aos seus canais, no guia. Escreve um com as teclas numéricas do comando para mudar de canal. Uma lista sem números conta as suas linhas.",
+  "No channel {n}": "Nenhum canal {n}",
 };

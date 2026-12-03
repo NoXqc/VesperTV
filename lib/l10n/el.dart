@@ -4548,4 +4548,9 @@ const Map<String, String> kEl = {
       "Μόνο σε αυτό το προφίλ ({name}). Κάθε προφίλ έχει τον δικό του διακόπτη· όταν είναι ανενεργή σε όλα τα προφίλ, ελευθερώνει τη σύνδεση του λογαριασμού.",
   "This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.":
       "Αυτή η λίστα είναι ανενεργή για αυτό το προφίλ — ενεργοποιήστε την στις Ρυθμίσεις > Διαχείριση λιστών για να τη δείτε.",
+  // Settings > Appearance > Live TV > Your provider's channel numbers.
+  "Your provider's channel numbers": "Αριθμοί καναλιών του παρόχου σας",
+  "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows.":
+      "Οι αριθμοί που δίνει ο πάροχος ή ο διακομιστής σας (όπως το Tuliprox ή το Dispatcharr) στα κανάλια του, στον οδηγό. Πληκτρολογήστε έναν με τα αριθμητικά πλήκτρα του τηλεχειριστηρίου για να αλλάξετε κανάλι. Μια λίστα χωρίς αριθμούς μετρά τις γραμμές της.",
+  "No channel {n}": "Κανένα κανάλι {n}",
 };

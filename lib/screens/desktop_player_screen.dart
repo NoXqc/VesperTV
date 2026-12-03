@@ -24,6 +24,7 @@ import '../services/desktop_vod_progress.dart';
 import '../services/epg_service.dart';
 import '../services/playback_service.dart';
 import '../services/remote_buttons.dart';
+import '../services/channel_numbers.dart';
 import '../services/playlist_manager.dart';
 import '../services/real_4k_channels.dart';
 import '../services/storage_service.dart';
@@ -208,7 +209,8 @@ class _DesktopLiveHistory {
   }
 }
 
-class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
+class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
+    implements ChannelNumberTarget {
   late final Player _player;
   late final VideoController _videoController;
   late Channel _currentChannel;
@@ -398,6 +400,47 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
       unawaited(_switchTo(c));
       return;
     }
+  }
+
+  // ChannelNumberTarget (Settings > Your provider's channel numbers), like
+  // Android's PlayerScreen.
+  @override
+  bool get takesNumbers =>
+      mounted &&
+      context.read<AppPreferences>().providerChannelNumbers &&
+      ModalRoute.of(context)?.isCurrent == true &&
+      _currentChannel.isLive &&
+      !_panelOpen &&
+      !_scheduleOpen &&
+      !_inPip &&
+      !_pipStarting;
+
+  /// The list Up / Down step through ([_zapChannel]).
+  @override
+  List<Channel> get numberedList {
+    final current = _currentChannel;
+    final list = context.read<PlaybackService>().zapList;
+    if (list != null && list.any((c) => c.id == current.id)) return list;
+    return context.read<PlaylistManager>().visibleChannels(
+        playlistId: current.playlistId,
+        groupTitle: current.group,
+        category: 'tv');
+  }
+
+  @override
+  List<Channel> allNumbered() =>
+      context.read<PlaylistManager>().visibleChannels(category: 'tv');
+
+  @override
+  String? get numberPlaylistId => _currentChannel.playlistId;
+
+  @override
+  void playNumbered(Channel channel) {
+    // Already on it (live): nothing to open again. From catch-up it goes
+    // back to live, like a zap.
+    if (!_inCatchup && _currentChannel.id == channel.id) return;
+    _flashControls();
+    unawaited(_switchTo(channel));
   }
 
   /// Shows the bar (the new channel's name and programme) for 3 s after a
@@ -954,6 +997,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
     // (GlassBlur.live; each video frame redraws the whole screen there).
     if (isAppleTv) GlassBlur.videoScreenOpened();
     _currentChannel = widget.channel;
+    // A keyboard's (or remote's) number keys on a live channel, when
+    // Settings > Your provider's channel numbers is on.
+    ChannelNumberKeys.instance.register(this);
     if (_tv) {
       // Remote: the bar shows the channel for 3 s, then the picture.
       _controlsVisible = false;
@@ -1586,6 +1632,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
 
   @override
   void dispose() {
+    ChannelNumberKeys.instance.unregister(this);
     if (isAppleTv) GlassBlur.videoScreenClosed();
     _comeback?.dispose();
     _endArrowHold();
