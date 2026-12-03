@@ -4594,4 +4594,6 @@ const Map<String, String> kPt = {
   // Catch-up group: the day button beside the guide's search button.
   "Go to a day": "Ir para um dia",
   "{day}: pick a time": "{day}: escolha uma hora",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Rádio",
 };

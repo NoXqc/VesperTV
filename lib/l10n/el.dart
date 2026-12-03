@@ -4556,4 +4556,6 @@ const Map<String, String> kEl = {
   // Catch-up group: the day button beside the guide's search button.
   "Go to a day": "Μετάβαση σε ημέρα",
   "{day}: pick a time": "{day}: επιλέξτε ώρα",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Ραδιόφωνο",
 };

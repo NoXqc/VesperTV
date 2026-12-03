@@ -4414,4 +4414,6 @@ const Map<String, String> kUk = {
   // Catch-up group: the day button beside the guide's search button.
   "Go to a day": "Перейти до дня",
   "{day}: pick a time": "{day}: виберіть час",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Радіо",
 };

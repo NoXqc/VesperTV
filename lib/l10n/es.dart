@@ -4581,4 +4581,6 @@ const Map<String, String> kEs = {
   // Catch-up group: the day button beside the guide's search button.
   "Go to a day": "Ir a un día",
   "{day}: pick a time": "{day}: elige una hora",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Radio",
 };

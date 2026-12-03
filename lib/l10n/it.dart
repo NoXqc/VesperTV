@@ -4594,4 +4594,6 @@ const Map<String, String> kIt = {
   // Catch-up group: the day button beside the guide's search button.
   "Go to a day": "Vai a un giorno",
   "{day}: pick a time": "{day}: scegli un orario",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Radio",
 };

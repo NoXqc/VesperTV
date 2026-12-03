@@ -4605,4 +4605,6 @@ const Map<String, String> kFr = {
   // Catch-up group: the day button beside the guide's search button.
   "Go to a day": "Aller à un jour",
   "{day}: pick a time": "{day} : choisissez une heure",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Radio",
 };

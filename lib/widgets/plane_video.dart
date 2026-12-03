@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../services/apple_tv_video_plane.dart';
+import 'radio_screen.dart';
 import '../utils/video_fit.dart';
 
 /// Where the guide's player shows on Apple TV (full screen, the guide's
@@ -97,7 +98,19 @@ class PlaneVideoState extends State<PlaneVideo> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.passthrough,
+        children: [
+          _picture(),
+          // Radio channels (sound, no video track): logo, name and guide
+          // instead of the last picture of the channel before.
+          Positioned.fill(
+              child: DesktopRadioLayer(
+                  player: widget.player, full: widget.fit != null)),
+        ],
+      );
+
+  Widget _picture() {
     if (!_registered) return widget.child;
     return ValueListenableBuilder<Player?>(
       valueListenable: AppleTvVideoPlane.showing,

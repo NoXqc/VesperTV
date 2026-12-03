@@ -4487,4 +4487,6 @@ const Map<String, String> kDe = {
   // Catch-up group: the day button beside the guide's search button.
   "Go to a day": "Zu einem Tag springen",
   "{day}: pick a time": "{day}: Uhrzeit wählen",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Radio",
 };

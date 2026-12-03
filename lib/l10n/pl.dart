@@ -4427,4 +4427,6 @@ const Map<String, String> kPl = {
   // Catch-up group: the day button beside the guide's search button.
   "Go to a day": "Przejdź do dnia",
   "{day}: pick a time": "{day}: wybierz godzinę",
+  // Radio screen (a channel with sound and no picture).
+  "Radio": "Radio",
 };

@@ -470,9 +470,16 @@ bool Function(String playlistId)? desktopPlaylistOff;
 /// Settings > Playback > Live buffer (mpv waits until that much is cached
 /// before it starts; Gradual: [MpvLiveCushion], 96 % speed while the
 /// reserve is low, as on Android).
+/// The channel [openDesktopStream] last opened on each player: the radio
+/// screen (`widgets/radio_screen.dart`) shows its logo, name and guide.
+final _openedChannels = Expando<Channel>('desktopOpenedChannel');
+
+Channel? desktopChannelOf(Player player) => _openedChannels[player];
+
 Future<void> openDesktopStream(Player player, Channel channel,
     {Duration? start, bool play = true}) async {
   final native = player.platform as NativePlayer;
+  _openedChannels[player] = channel;
   // DRM (StreamDrm): only the Android player decrypts it. The bundled
   // libmpv (FFmpeg 6.0) crashed in its DASH reader on these live manifests,
   // with or without the key (2026-11-22, RTP / SIC from m3upt.com), so the
