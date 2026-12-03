@@ -4633,4 +4633,29 @@ const Map<String, String> kEs = {
       "Los nuevos estrenos digitales de películas y series en el Media Hub. Se reproducen desde tu propio servidor multimedia.",
   "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, in the guide. A playlist without numbers counts its rows.":
       "Los números que tu proveedor o servidor (como Tuliprox o Dispatcharr) da a sus canales, en la guía. Una lista sin números cuenta sus filas.",
+  // Settings > Playback > Player app, Open in external player (2026-12-03).
+  "Player app": "App de reproducción",
+  "The app that opens streams with Open in external player (hold OK on a channel, movie or episode): one on this device that opens video links (install VLC, MX Player... to see it here), or Ask each time for Android's list. Once one is chosen, the player's options row has an External player button.":
+      "La app que abre los streams con Abrir en el reproductor externo (mantén OK en un canal, una película o un episodio): una de este dispositivo que abra enlaces de vídeo (instala VLC, MX Player... para verla aquí), o Preguntar cada vez para la lista de Android. Una vez elegida, la fila de opciones del reproductor tiene un botón Reproductor externo.",
+  "Ask each time": "Preguntar cada vez",
+  "Not set": "Sin elegir",
+  "Open in the external player automatically":
+      "Abrir automáticamente en el reproductor externo",
+  "Off: only the streams you choose open in the Player app (Open in external player when you hold OK, or the player's External player button). Live TV, Movies & episodes or Everything: those open there by themselves instead of VesperTV's player. The guide preview, the Home mini player, Multiview, trailers, recordings and protected (DRM) channels still play here. VesperTV's own features (Live pause, catch-up controls, Multiview, recording, Sources, the Data pool overlay) don't work inside the other app. Movies and episodes carry on where you left them when the app tells VesperTV.":
+      "Desactivado: solo los streams que elijas se abren en la app de reproducción (Abrir en el reproductor externo al mantener OK, o el botón Reproductor externo del reproductor). TV en vivo, Películas y episodios o Todo: esos se abren allí solos en lugar del reproductor de VesperTV. La vista previa de la guía, el minirreproductor de Inicio, Multiview, los tráileres, las grabaciones y los canales protegidos (DRM) siguen reproduciéndose aquí. Las funciones propias de VesperTV (pausa en directo, controles de catch-up, Multiview, grabación, Fuentes, la superposición del Data pool) no funcionan dentro de la otra app. Las películas y los episodios siguen donde los dejaste cuando la app se lo indica a VesperTV.",
+  "Movies & episodes": "Películas y episodios",
+  "Open in external player": "Abrir en el reproductor externo",
+  "Play in external player": "Reproducir en el reproductor externo",
+  "VLC: to keep your place, VLC needs storage access (Android Settings > Apps > VLC > Permissions). No sound? Turn on Digital audio output (passthrough) in VLC's Settings > Audio.":
+      "VLC: para guardar dónde lo dejaste, VLC necesita acceso al almacenamiento (Ajustes de Android > Aplicaciones > VLC > Permisos). ¿Sin sonido? Activa la salida de audio digital (passthrough) en Ajustes de VLC > Audio.",
+  "VesperTV couldn't see where VLC stopped. To keep your place, allow VLC's storage access (Android Settings > Apps > VLC > Permissions).":
+      "VesperTV no pudo ver dónde se detuvo VLC. Para guardar dónde lo dejaste, permite el acceso al almacenamiento de VLC (Ajustes de Android > Aplicaciones > VLC > Permisos).",
+  "External player": "Reproductor externo",
+  "{app} is not installed any more. Playing in VesperTV.":
+      "{app} ya no está instalada. Se reproduce en VesperTV.",
+  "{app} can't open this link. Playing in VesperTV.":
+      "{app} no puede abrir este enlace. Se reproduce en VesperTV.",
+  "No other app can play this. Playing in VesperTV.":
+      "Ninguna otra app puede reproducir esto. Se reproduce en VesperTV.",
+  "Play with": "Reproducir con",
 };

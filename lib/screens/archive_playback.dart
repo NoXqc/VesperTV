@@ -20,6 +20,7 @@ import '../services/archive_resume_source.dart';
 import '../services/archive_stream_size.dart';
 import '../services/storage_service.dart';
 import '../services/desktop_mini_player.dart';
+import '../services/external_player.dart';
 import '../services/playback_service.dart';
 import '../services/recording_service.dart';
 import '../services/tracker_api.dart';
@@ -218,6 +219,10 @@ Future<void> playArchiveTitle(
   List<Channel>? queue,
   Map<String, ArchiveVideo> videosById = const {},
   ArchiveStreamOption? chosen,
+  // Play in external player / Open in external player (Android): the stream
+  // picked as usual goes to the Player app whatever Settings' automatic
+  // choice says; the app can't open it = VesperTV's player, with a notice.
+  bool external = false,
 }) async {
   final service = context.read<ArchiveService>();
   final playback = context.read<PlaybackService>();
@@ -489,6 +494,11 @@ Future<void> playArchiveTitle(
                   : null,
             )));
   } else {
+    // Settings > Playback > external player (one title: no Up Next).
+    if (await ExternalPlayer.instance.handOff(channel, force: external)) {
+      return;
+    }
+    if (!context.mounted) return;
     playback.setUpNextQueue(hasQueue ? queue : null,
         resolve: hasQueue ? resolve : null,
         seasons: hasQueue
@@ -694,6 +704,18 @@ Future<void> openArchiveSeries(
         videosById: videosById);
   }
 
+  // Hold OK on an episode > Open in external player: that one episode.
+  Future<void> playExternally(Channel episode) async {
+    final video = videosById[episode.id];
+    if (video == null) return;
+    await playArchiveTitle(context,
+        source: source,
+        meta: meta,
+        episode: video,
+        videosById: videosById,
+        external: true);
+  }
+
   return Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => SeriesDetailScreen(
             series: XtreamSeries(
@@ -707,6 +729,7 @@ Future<void> openArchiveSeries(
             ),
             loadEpisodes: load,
             playEpisode: play,
+            playEpisodeExternally: playExternally,
             downloadEpisodes: (context, episodes) => archiveDownloadItems(
                 context,
                 source: source,

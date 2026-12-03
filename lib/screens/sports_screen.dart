@@ -53,6 +53,7 @@ import '../services/sports_ranks.dart';
 import '../services/sports_service.dart';
 import '../services/storage_service.dart';
 import '../services/apple_tv_render_size.dart';
+import '../services/external_player.dart';
 import '../utils/time_format.dart';
 import '../utils/route_observer.dart';
 import '../utils/tv_theme.dart';
@@ -2145,6 +2146,28 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                 )));
         _refocusAfterFeed();
         return;
+      }
+      // Settings > Playback > external player: a preview start still
+      // waiting in the chain is skipped and the hand-off stops the hero's
+      // preview, so only the other app holds the provider's connection.
+      if (ExternalPlayer.instance.wants(channel)) {
+        _previewSeq++;
+        await _previewChain;
+        if (!mounted) return;
+        if (await ExternalPlayer.instance.handOff(channel)) {
+          // Its preview stopped for the other app (not when a recording's
+          // question was answered Cancel: it plays on).
+          if (mounted &&
+              context.read<PlaybackService>().currentChannel == null) {
+            setState(() {
+              _previewGame = null;
+              _previewChannel = null;
+            });
+          }
+          _refocusAfterFeed();
+          return;
+        }
+        if (!mounted) return;
       }
       if (game != null || keepPreview) {
         if (!await _ensurePreviewForFullScreen(channel, game)) return;

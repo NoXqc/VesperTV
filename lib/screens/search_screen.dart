@@ -14,6 +14,8 @@ import '../services/archive_ready_watch.dart';
 import '../services/archive_service.dart';
 import '../services/catalog_database.dart';
 import '../services/desktop_mini_player.dart';
+import '../services/external_player.dart';
+import 'external_player_open.dart';
 import '../services/playback_service.dart';
 import '../services/playlist_manager.dart';
 import '../services/search_title_groups.dart';
@@ -533,6 +535,9 @@ class _SearchScreenState extends State<SearchScreen> {
           builder: (_) => DesktopPlayerScreen(channel: channel)));
       return;
     }
+    // Settings > Playback > Player: automatic external player.
+    if (await ExternalPlayer.instance.handOff(channel)) return;
+    if (!mounted) return;
     // Awaited so PlayerScreen's own initState (which also calls play(),
     // guarded to no-op once this channel is already current) doesn't
     // race this call — see TvHomeScreen._selectChannel for the full
@@ -570,8 +575,14 @@ class _SearchScreenState extends State<SearchScreen> {
     final action = await showTitleHoldMenu(context,
         title: movie.name,
         isFavorite: playlist.isChannelFavorited(movie.id),
-        watched: context.read<StorageService>().isFullyWatched(movie.id));
+        watched: context.read<StorageService>().isFullyWatched(movie.id),
+        external: ExternalPlayer.instance.canOpen(movie));
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.external) {
+      await openInExternalPlayer(context, movie);
+      if (mounted) setState(() {});
+      return;
+    }
     if (action == TitleHoldAction.favorite) {
       await _toggleChannelFavorite(movie);
       return;
