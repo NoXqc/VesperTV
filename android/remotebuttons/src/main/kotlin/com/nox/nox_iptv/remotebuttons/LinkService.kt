@@ -1,7 +1,9 @@
 package com.nox.nox_iptv.remotebuttons
 
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -15,7 +17,8 @@ import android.os.RemoteException
  * VesperTV's key) and sends [HELLO] with its own Messenger, then [STATE] whenever it comes on
  * or leaves the screen and when Settings > Remote buttons changes the buttons it takes. The
  * accessibility service ([RemoteKeyService], same process) reads [Link] and hands the keys it
- * takes to VesperTV as [KEY]; [STATUS] tells VesperTV whether that service is running.
+ * takes to VesperTV as [KEY]; [STATUS] tells VesperTV whether that service is running, and
+ * (version 3) carries Open by itself's last decisions for VesperTV's Send log (`autoStartNotes`).
  */
 class LinkService : Service() {
     companion object {
@@ -44,6 +47,11 @@ class LinkService : Service() {
         }
         true
     })
+
+    override fun onCreate() {
+        super.onCreate()
+        Link.appContext = applicationContext
+    }
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
@@ -79,6 +87,10 @@ object Link {
     @Volatile
     var autoStart: AutoStartWatch? = null
 
+    /** For [AutoStartStore.notes] in [pushStatus]. */
+    @Volatile
+    var appContext: Context? = null
+
     fun send(message: Message): Boolean {
         val to = client ?: return false
         return try {
@@ -92,6 +104,12 @@ object Link {
     }
 
     fun pushStatus() {
-        send(Message.obtain(null, LinkService.STATUS, if (connected) 1 else 0, 0))
+        val message = Message.obtain(null, LinkService.STATUS, if (connected) 1 else 0, 0)
+        appContext?.let { context ->
+            message.data = Bundle().apply {
+                putStringArrayList("autoStartNotes", ArrayList(AutoStartStore.notes(context)))
+            }
+        }
+        send(message)
     }
 }

@@ -56,6 +56,7 @@ class RemoteKeyService : AccessibilityService() {
     private val held = HashMap<Int, Runnable>()
 
     override fun onServiceConnected() {
+        Link.appContext = applicationContext
         Link.connected = true
         Link.autoStart = autoStart
         Link.pushStatus()

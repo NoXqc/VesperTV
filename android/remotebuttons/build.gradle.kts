@@ -33,8 +33,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // 2 (2026-11-27): Open by itself (AutoStartWatch). Bump on any change.
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     signingConfigs {

@@ -29,22 +29,49 @@ object AutoStartPolicy {
     }
 
     /**
-     * Whether VesperTV may come up over what is in front: nothing known yet, the home screen,
-     * or VesperTV itself. Another app came up with the box (a Netflix or YouTube button wakes
-     * it and opens that app): leave it alone.
+     * Launchers that count as the home screen even when Android's default home is another one.
+     * On Google TV (onn 4K Pro, Chromecast) the default home can't be changed: Projectivy and
+     * the others cover Google TV's launcher through their own accessibility "override", so the
+     * box wakes into them while Android still names Google TV's launcher (Discord, LOG-8WJJ7Q,
+     * 2026-12-03: version 2 took Projectivy for another app and never opened VesperTV).
+     * Every app that answers the HOME intent counts too ([AutoStartWatch.homes]).
      */
-    fun frontAllows(front: String?, home: String?): Boolean =
-        front == null || front == VESPER || home == null || front == home
+    val KNOWN_LAUNCHERS = setOf(
+        "com.spocky.projengmenu", // Projectivy
+        "com.google.android.apps.tv.launcherx", // Google TV
+        "com.google.android.tvlauncher", // Android TV
+        "com.google.android.leanbacklauncher",
+        "com.amazon.tv.launcher", // Fire TV
+        "me.efesser.flauncher", // FLauncher
+        "com.wolf.firelauncher", // Wolf Launcher
+        "ca.dstudio.atvlauncher.free", // ATV Launcher
+        "ca.dstudio.atvlauncher.pro",
+        "com.klevico.monet", // Monet (Homatics)
+    )
+
+    /**
+     * Whether VesperTV may come up over what is in front: nothing known yet, a home screen
+     * ([homes]: every launcher on the box), or VesperTV itself. Another app came up with the box
+     * (a Netflix or YouTube button wakes it and opens that app): leave it alone.
+     */
+    fun frontAllows(front: String?, homes: Set<String>): Boolean =
+        front == null || front == VESPER || homes.isEmpty() || front in homes ||
+            front in KNOWN_LAUNCHERS
 
     /** The service connected (as Android starts it after a restart): open VesperTV? */
     fun openAfterConnect(
-        mode: String?, sinceBootMs: Long, vesperOnScreen: Boolean, front: String?, home: String?
+        mode: String?, sinceBootMs: Long, vesperOnScreen: Boolean, front: String?,
+        homes: Set<String>
     ): Boolean = normalize(mode) != OFF && sinceBootMs < BOOT_WINDOW_MS && !vesperOnScreen &&
-        frontAllows(front, home)
+        frontAllows(front, homes)
 
     /** The screen came back on: open VesperTV? */
-    fun openOnWake(mode: String?, vesperOnScreen: Boolean, front: String?, home: String?): Boolean =
-        normalize(mode) == WAKE && !vesperOnScreen && frontAllows(front, home)
+    fun openOnWake(
+        mode: String?, vesperOnScreen: Boolean, front: String?, homes: Set<String>
+    ): Boolean = normalize(mode) == WAKE && !vesperOnScreen && frontAllows(front, homes)
+
+    /** How many decisions [AutoStartStore.notes] keeps for VesperTV's Send log. */
+    const val NOTES_KEPT = 8
 
     /**
      * Windows that say nothing about the app in front: the system's own (volume, notices), this
@@ -74,6 +101,26 @@ object AutoStartStore {
             .apply()
         return true
     }
+
+    private const val NOTES = "notes"
+
+    /**
+     * The last [AutoStartPolicy.NOTES_KEPT] decisions, oldest first ("12-03 18:11:39 woke up:
+     * opened VesperTV (front ...)"). The add-on's own logcat never reaches VesperTV's Send log,
+     * so they go to VesperTV over the link ([Link.pushStatus], version 3+).
+     */
+    fun notes(context: Context): List<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(NOTES, null)
+            ?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+
+    fun note(context: Context, text: String) {
+        val stamp = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
+            .format(java.util.Date())
+        val kept = (notes(context) + "$stamp $text").takeLast(AutoStartPolicy.NOTES_KEPT)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(NOTES, kept.joinToString("\n")).apply()
+        Link.pushStatus()
+    }
 }
 
 /**
@@ -85,7 +132,8 @@ object AutoStartStore {
  *
  * While "wakes up" is chosen the service hears every app's window changes (packageNames null;
  * otherwise only VesperTV's, as in version 1), to know what came up with the box: it never comes
- * over another app (see [AutoStartPolicy.frontAllows]).
+ * over another app (see [AutoStartPolicy.frontAllows]). Version 3: any launcher counts as the
+ * home screen (Projectivy on Google TV), and each decision is a note for VesperTV's Send log.
  */
 class AutoStartWatch(private val service: AccessibilityService) {
     companion object {
@@ -115,21 +163,31 @@ class AutoStartWatch(private val service: AccessibilityService) {
     }
 
     private val wakeCheck = Runnable {
-        if (AutoStartPolicy.openOnWake(AutoStartStore.get(service), Link.onScreen, front, home())) {
-            open("wake")
+        val homes = homes()
+        if (AutoStartPolicy.openOnWake(AutoStartStore.get(service), Link.onScreen, front, homes)) {
+            open("wake", "front $front")
         } else {
-            Log.i(TAG, "woke up: not opening (front $front)")
+            val why = if (Link.onScreen) "VesperTV already on screen" else "another app in front"
+            note("woke up: not opening, $why (front $front; home screens ${homes.joinToString()})")
         }
     }
 
     private val bootCheck = Runnable {
+        val homes = homes()
         if (AutoStartPolicy.openAfterConnect(
                 AutoStartStore.get(service), SystemClock.elapsedRealtime(), Link.onScreen, front,
-                home()
+                homes
             )
         ) {
-            open("boot")
+            open("boot", "front $front")
+        } else {
+            note("restart: not opening (front $front; home screens ${homes.joinToString()})")
         }
+    }
+
+    private fun note(text: String) {
+        Log.i(TAG, text)
+        AutoStartStore.note(service, text)
     }
 
     /** RemoteKeyService.onServiceConnected. */
@@ -185,32 +243,44 @@ class AutoStartWatch(private val service: AccessibilityService) {
         front = pkg
     }
 
-    /** The default home screen's package (Projectivy when that is the launcher). */
-    private fun home(): String? = try {
-        service.packageManager.resolveActivity(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-            PackageManager.MATCH_DEFAULT_ONLY
-        )?.activityInfo?.packageName?.takeIf { it != "android" }
-    } catch (_: Exception) {
-        null
+    /**
+     * Every launcher on the box: the default home screen and each app that answers the HOME
+     * intent (Projectivy on Google TV isn't the default: it covers Google TV's launcher).
+     * Settings' fallback home is left out. [AutoStartPolicy.KNOWN_LAUNCHERS] count too.
+     */
+    private fun homes(): Set<String> {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val pm = service.packageManager
+        val found = mutableSetOf<String>()
+        try {
+            pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName?.let(found::add)
+        } catch (_: Exception) {
+        }
+        try {
+            pm.queryIntentActivities(home, 0).mapNotNullTo(found) { it.activityInfo?.packageName }
+        } catch (_: Exception) {
+        }
+        return found - setOf("android", "com.android.settings", "com.android.tv.settings")
     }
 
     /** VesperTV's launcher intent: a running VesperTV just comes to the front. */
-    private fun open(reason: String) {
+    private fun open(reason: String, detail: String) {
         val pm = service.packageManager
         val intent = (pm.getLeanbackLaunchIntentForPackage(AutoStartPolicy.VESPER)
             ?: pm.getLaunchIntentForPackage(AutoStartPolicy.VESPER))
         if (intent == null) {
-            Log.w(TAG, "VesperTV isn't installed")
+            note("VesperTV isn't installed")
             return
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
             .putExtra("vesper_auto_start", reason)
+        val event = if (reason == "wake") "woke up" else "restart"
         try {
             service.startActivity(intent)
-            Log.i(TAG, "opened VesperTV ($reason)")
+            note("$event: opened VesperTV ($detail)")
         } catch (e: Exception) {
-            Log.w(TAG, "could not open VesperTV: $e")
+            note("$event: could not open VesperTV ($detail): $e")
         }
     }
 }
