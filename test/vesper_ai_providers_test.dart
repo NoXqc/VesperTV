@@ -213,6 +213,69 @@ void main() {
     expect(contents[2]['parts'][0]['functionResponse']['name'], 'search');
   });
 
+  test('Gemini: every list in every Vesper tool says what it holds', () {
+    // Gemini refuses the whole request when one ARRAY has no `items`
+    // (Discord 2026-12-03: HTTP 400 "...function_declarations[8].parameters
+    // .properties[refs].items: missing field" on every question).
+    final missing = <String>[];
+    void walk(Object? node, String path) {
+      if (node is! Map) return;
+      if (node['type'] == 'ARRAY') {
+        final items = node['items'];
+        if (items is! Map || items['type'] is! String) missing.add(path);
+      }
+      final props = node['properties'];
+      if (props is Map) {
+        for (final e in props.entries) {
+          walk(e.value, '$path.${e.key}');
+        }
+      }
+      walk(node['items'], '$path[]');
+    }
+
+    var lists = 0;
+    for (final t in vesperTools) {
+      final converted = GeminiProvider.schema(t.schema);
+      walk(converted, t.name);
+      lists += RegExp('"ARRAY"').allMatches(jsonEncode(converted)).length;
+    }
+    expect(lists, greaterThan(0), reason: 'the tools have list settings');
+    expect(missing, isEmpty);
+
+    // Nested lists keep their own item type too.
+    final nested = GeminiProvider.schema({
+      'type': 'object',
+      'properties': {
+        'rows': {
+          'type': 'array',
+          'items': {
+            'type': 'object',
+            'properties': {
+              'ids': {
+                'type': 'array',
+                'items': {'type': 'string'}
+              }
+            }
+          }
+        }
+      }
+    });
+    expect(nested['properties'], {
+      'rows': {
+        'type': 'ARRAY',
+        'items': {
+          'type': 'OBJECT',
+          'properties': {
+            'ids': {
+              'type': 'ARRAY',
+              'items': {'type': 'STRING'}
+            }
+          }
+        }
+      }
+    });
+  });
+
   test('provider settings: what is needed for each', () {
     AiProvider? make(String? p,
             {String model = '', String key = '', String url = ''}) =>
@@ -243,16 +306,19 @@ void main() {
         r('player', {'action': 'seek'},
             {'error': 'This live channel cannot be rewound.'}).text,
         'This channel cannot be rewound.');
-    expect(
-        r('player', {'action': 'next_episode'}, {'playing': 'S01E02'}).text,
+    expect(r('player', {'action': 'next_episode'}, {'playing': 'S01E02'}).text,
         'Playing S01E02');
     expect(
-        r('player', {'action': 'next_episode'}, {
+        r('player', {
+          'action': 'next_episode'
+        }, {
           'error': 'No next episode: this is the last one, or not a show.'
         }).text,
         'No next episode.');
     expect(
-        r('player', {'action': 'previous_episode'}, {
+        r('player', {
+          'action': 'previous_episode'
+        }, {
           'error': 'No previous episode: this is the first one, or not a show.'
         }).text,
         'No previous episode.');

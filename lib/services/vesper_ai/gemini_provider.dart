@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'ai_provider.dart';
@@ -81,7 +82,12 @@ class GeminiProvider extends AiProvider {
   }
 
   /// Gemini reads an OpenAPI subset: upper-case types, no empty objects.
-  static Map<String, Object?> _schema(Map<String, Object?> s) {
+  /// A list (ARRAY) must say what it holds (`items`): without it Gemini
+  /// refuses the whole request (HTTP 400 "...properties[refs].items: missing
+  /// field", Discord 2026-12-03: every Vesper question failed on Gemini since
+  /// the favourites order / own groups tools added `refs` lists, 2026-11-09).
+  @visibleForTesting
+  static Map<String, Object?> schema(Map<String, Object?> s) {
     final out = <String, Object?>{};
     s.forEach((k, v) {
       if (k == 'type' && v is String) {
@@ -89,8 +95,10 @@ class GeminiProvider extends AiProvider {
       } else if (k == 'properties' && v is Map) {
         out[k] = {
           for (final e in v.entries)
-            e.key: _schema((e.value as Map).cast<String, Object?>())
+            e.key: schema((e.value as Map).cast<String, Object?>())
         };
+      } else if (k == 'items' && v is Map) {
+        out[k] = schema(v.cast<String, Object?>());
       } else if (k == 'description' || k == 'enum' || k == 'required') {
         out[k] = v;
       }
@@ -115,7 +123,7 @@ class GeminiProvider extends AiProvider {
                 'name': t.name,
                 'description': t.description,
                 if (((t.schema['properties'] as Map?) ?? const {}).isNotEmpty)
-                  'parameters': _schema(t.schema),
+                  'parameters': schema(t.schema),
               }
           ]
         }
