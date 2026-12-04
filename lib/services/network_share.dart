@@ -353,9 +353,34 @@ class NetworkShare {
 
   static final _rng = Random.secure();
 
-  Future<HttpServer> _ensureServer() async {
+  /// Two opens at once (AetherEngine, then mpv on Automatic) share one
+  /// check / start.
+  Future<HttpServer>? _starting;
+
+  Future<HttpServer> _ensureServer() =>
+      _starting ??= _serverThatAnswers().whenComplete(() => _starting = null);
+
+  Future<HttpServer> _serverThatAnswers() async {
     final s = _server;
-    if (s != null) return s;
+    if (s != null) {
+      // tvOS / iOS can take the listening socket back while the app is in
+      // the background without the server's stream ever ending: the next
+      // play got a dead address ("Could not connect to the server" in
+      // 12 ms; owner's Apple TV 1167, LOG-44HN2X, after a visit to the
+      // Apple TV's Settings). Ask it first; a server that doesn't answer is
+      // replaced. A closed one throws on `port`.
+      int? port;
+      try {
+        port = s.port;
+      } catch (_) {}
+      if (port != null && await answers(port)) return s;
+      debugPrint('NetworkShare: player server on 127.0.0.1:${port ?? '?'} '
+          'stopped answering (the app was in the background), new one');
+      if (identical(_server, s)) _server = null;
+      try {
+        unawaited(s.close(force: true).catchError((Object _) {}));
+      } catch (_) {}
+    }
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     // iOS / tvOS may take a listening socket back while the app is in the
     // background: the next play then starts a new server.
@@ -368,6 +393,25 @@ class NetworkShare {
     _server = server;
     debugPrint('NetworkShare: player server on 127.0.0.1:${server.port}');
     return server;
+  }
+
+  /// Tests: the player server as tvOS leaves it after the background (an
+  /// object whose port no longer answers, its stream never ended).
+  @visibleForTesting
+  set debugServer(HttpServer? server) => _server = server;
+
+  /// Whether something still accepts connections on 127.0.0.1:[port].
+  @visibleForTesting
+  static Future<bool> answers(int port,
+      {Duration timeout = const Duration(milliseconds: 400)}) async {
+    try {
+      final socket = await Socket.connect(InternetAddress.loopbackIPv4, port,
+          timeout: timeout);
+      socket.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   static String mimeOf(String url) =>
