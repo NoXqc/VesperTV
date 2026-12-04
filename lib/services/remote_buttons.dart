@@ -663,6 +663,14 @@ class RemoteKeys {
     );
   }
 
+  /// Open by itself's last decisions in the add-on (version 3+: "12-03
+  /// 18:11:39 woke up: opened VesperTV (front ...)"), oldest first; empty
+  /// when the add-on is older, not linked or off Android. For Send log.
+  static Future<List<String>> addonNotes() async {
+    final list = await _call<List<Object?>>('addonNotes');
+    return [for (final n in list ?? const <Object?>[]) '$n'];
+  }
+
   /// Downloads the add-on and hands it to Android's installer, like Check for
   /// Updates does with VesperTV itself (Settings > Remote buttons, and Open by
   /// itself, which needs version 2). [AddonInstall.needsPermission]: Android
@@ -683,7 +691,15 @@ class RemoteKeys {
       final size = int.tryParse(head.headers['content-length'] ?? '') ?? 0;
       if (head.statusCode != 200 || size <= 0) return AddonInstall.failed;
       final file = await updates.downloadUpdate(url, expectedSizeBytes: size);
-      await updates.installApk(file.path);
+      try {
+        await updates.installApkSession(file.path);
+      } catch (e) {
+        // A box whose installer refuses sessions: the old hand-off (the
+        // add-on may then need Allow restricted settings).
+        debugPrint(
+            'RemoteKeys: session install refused ($e), handing the file over');
+        await updates.installApk(file.path);
+      }
       return AddonInstall.started;
     } catch (_) {
       return AddonInstall.failed;

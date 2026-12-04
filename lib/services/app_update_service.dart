@@ -410,6 +410,14 @@ class AppUpdateService {
   Future<void> installApk(String filePath) =>
       _channel.invokeMethod('installApk', {'filePath': filePath});
 
+  /// Add-ons (remote buttons, Sports helper): an install session, like an
+  /// app store, so Android 13+ doesn't lock the add-on's accessibility
+  /// service as a "restricted setting" (many TV boxes can't allow it without
+  /// adb). Android still shows its own confirm screen. Throws when Android
+  /// refuses the session.
+  Future<void> installApkSession(String filePath) =>
+      _channel.invokeMethod('installApkSession', {'filePath': filePath});
+
   /// Android: the version handed to the installer before this start that
   /// never arrived (MainActivity's `UpdateAttempts`: GitHub #22, a Fire TV
   /// whose installer said "installed" and kept the old version), else null.

@@ -316,6 +316,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   AppLifecycleListener? _syncLifecycle;
   AppLifecycleListener? _vesperLifecycle;
   AppLifecycleListener? _launcherLifecycle;
+  AppLifecycleListener? _comebackLifecycle;
   bool _ready = false;
 
   /// Black over the app while the launch / a warm return opens the last
@@ -757,6 +758,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     _relaunchLifecycle?.dispose();
     _vesperLifecycle?.dispose();
     _launcherLifecycle?.dispose();
+    _comebackLifecycle?.dispose();
     McpBridge.instance.stop();
     _gameReminders?.dispose();
     _programmeReminders?.dispose();
@@ -1362,6 +1364,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           final nav = _navigatorKey.currentState;
           if (nav != null) await openLauncherCard(nav, card);
         });
+      // Android: back after a long sleep with a live channel open = reload it
+      // at live (LiveComeback; the paused stream stayed frozen, LOG-8WJJ7Q).
+      if (Platform.isAndroid) {
+        _comebackLifecycle = AppLifecycleListener(
+            onHide: _playbackService.noteHidden,
+            onResume: () => unawaited(_playbackService.comeBack()));
+      }
       _launcherLifecycle = AppLifecycleListener(
           onHide: LauncherChannels.instance.appHidden,
           onShow: LauncherChannels.instance.appShown);

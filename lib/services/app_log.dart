@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/playlist_profile.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
+import 'auto_start.dart';
 import 'content_updates.dart';
 import 'device_defaults.dart';
 import 'device_memory_service.dart';
@@ -214,6 +215,8 @@ class AppLog {
       out.writeln(await EpisodeAlertsBackground.diagnostics());
       out.writeln(await SportsPhoneNotifications.diagnostics());
       out.writeln(await ContentUpdates.diagnostics());
+      final autoStart = await AutoStart.diagnostics();
+      if (autoStart.isNotEmpty) out.writeln(autoStart);
       final exits = await DeviceMemoryService.lastExits();
       if (exits.isNotEmpty) {
         out.writeln('== Last exits (Android, newest first)');

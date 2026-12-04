@@ -151,6 +151,8 @@
         </service>
         <receiver android:name=".SportsAlarmReceiver" android:exported="false"/>
         <receiver android:name=".RecorderAlarmReceiver" android:exported="false"/>
+        <!-- Add-on installs through an install session (SessionInstall.kt). -->
+        <receiver android:name=".SessionInstallReceiver" android:exported="false"/>
         <!-- Clears the launcher's "Live now in Sports" row once the app stops
              refreshing it (LauncherLiveExpiry.kt). -->
         <receiver android:name=".LauncherLiveExpiry" android:exported="false"/>

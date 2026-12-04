@@ -446,6 +446,24 @@ class MainActivity : FlutterActivity() {
                     }
                     result.success(null)
                 }
+                // Add-ons: an install session, so Android 13+ doesn't lock their
+                // accessibility service as a restricted setting (SessionInstall.kt).
+                "installApkSession" -> {
+                    val filePath = call.argument<String>("filePath")
+                    if (filePath == null) {
+                        result.error("NO_PATH", "filePath argument missing", null)
+                        return@setMethodCallHandler
+                    }
+                    val context = applicationContext
+                    Thread {
+                        try {
+                            SessionInstall.install(context, File(filePath))
+                            runOnUiThread { result.success(null) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("INSTALL_FAILED", e.message, null) }
+                        }
+                    }.start()
+                }
                 "installApk" -> {
                     val filePath = call.argument<String>("filePath")
                     if (filePath == null) {
