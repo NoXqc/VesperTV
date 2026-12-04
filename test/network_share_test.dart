@@ -180,4 +180,95 @@ void main() {
       expect(ok, isTrue);
     });
   }, skip: _live == null ? 'set VESPER_SMB_TEST=host:port' : false);
+
+  test('a player server that stopped answering is noticed (LOG-44HN2X)',
+      () async {
+    // tvOS took the listening socket back while the app was in the
+    // background: the next play must not hand the player that address.
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final port = server.port;
+    server.listen((req) => req.response.close());
+    expect(await NetworkShare.answers(port), isTrue);
+    await server.close(force: true);
+    expect(await NetworkShare.answers(port), isFalse);
+  });
+
+  group('the next play after the background (LOG-44HN2X)', () {
+    int portOf(String url) => Uri.parse(url).port;
+
+    Future<int> deadPort() async {
+      final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = s.port;
+      await s.close();
+      return port;
+    }
+
+    // A share nothing answers for: the app's server takes the request,
+    // knows the file and says it couldn't reach the share (502). A dead
+    // address would fail to connect instead.
+    late String file;
+    setUp(() async =>
+        file = 'smb://127.0.0.1:${await deadPort()}/rec/Alertes.mkv');
+
+    Future<void> expectServes(String url) async {
+      expect(await NetworkShare.answers(portOf(url)), isTrue);
+      final client = HttpClient();
+      try {
+        final res = await (await client.getUrl(Uri.parse(url))).close();
+        await res.drain<void>();
+        expect(res.statusCode, HttpStatus.badGateway);
+      } finally {
+        client.close(force: true);
+      }
+    }
+
+    test('a live server is used again', () async {
+      final share = NetworkShare();
+      final first = await share.playUrl(file);
+      await expectServes(first);
+      expect(portOf(await share.playUrl(file)), portOf(first));
+    });
+
+    test('tvOS took the socket back: the object still looks open', () async {
+      final share = NetworkShare();
+      await share.playUrl(file);
+      final dead = await deadPort();
+      share.debugServer = _ServerTvosTookBack(dead);
+      final next = await share.playUrl(file);
+      expect(portOf(next), isNot(dead));
+      await expectServes(next);
+    });
+
+    test('a server Dart closed (port throws) is replaced too', () async {
+      final share = NetworkShare();
+      final closed = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      await closed.close(force: true);
+      share.debugServer = closed;
+      await expectServes(await share.playUrl(file));
+    });
+
+    test('two opens at once share one new server', () async {
+      final share = NetworkShare();
+      share.debugServer = _ServerTvosTookBack(await deadPort());
+      final both =
+          await Future.wait([share.playUrl(file), share.playUrl('$file?2')]);
+      expect(portOf(both[0]), portOf(both[1]));
+      await expectServes(both[0]);
+    });
+  });
+}
+
+/// The player server as tvOS leaves it after the background: Dart still
+/// holds an open server, nothing listens on its port any more.
+class _ServerTvosTookBack implements HttpServer {
+  _ServerTvosTookBack(this.port);
+
+  @override
+  final int port;
+
+  @override
+  Future<void> close({bool force = false}) async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
