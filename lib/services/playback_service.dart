@@ -44,6 +44,7 @@ import 'watch_tracker.dart';
 import 'vod_buffering.dart';
 import 'live_backup_servers.dart';
 import 'live_stream_format.dart';
+import 'live_comeback.dart';
 import 'live_freeze_guard.dart';
 import 'live_reconnect_log.dart';
 import 'live_timeshift.dart';
@@ -2068,6 +2069,53 @@ class PlaybackService extends ChangeNotifier {
   /// naturally takes longer than that race window, which is the entire
   /// reason this is safe as a manual action when the automatic version
   /// wasn't.
+  /// When the app left the screen ([noteHidden]) and which live channel was
+  /// playing then (null: none, paused, catch-up), for [comeBack].
+  DateTime? _hiddenAt;
+  String? _liveWhenHidden;
+
+  /// The app left the screen (Android, main.dart's lifecycle listener).
+  void noteHidden() {
+    if (_hiddenAt != null) return;
+    _hiddenAt = clock();
+    final c = controller;
+    final ch = currentChannel;
+    _liveWhenHidden = c != null &&
+            ch != null &&
+            ch.isLive &&
+            catchup == null &&
+            c.value.isInitialized &&
+            c.value.isPlaying
+        ? ch.id
+        : null;
+  }
+
+  /// Back on screen: a live channel that was playing when the app left
+  /// [LiveComeback.after] or more ago reopens at live ([LiveComeback]).
+  Future<void> comeBack() async {
+    final at = _hiddenAt;
+    final liveId = _liveWhenHidden;
+    _hiddenAt = null;
+    _liveWhenHidden = null;
+    if (at == null || liveId == null) return;
+    final away = clock().difference(at);
+    final ch = currentChannel;
+    final reload = LiveComeback.reloads(
+        away: away,
+        playedLive: true,
+        sameChannel: ch != null && ch.id == liveId && catchup == null);
+    final label = LiveComeback.awayLabel(away);
+    if (!reload) {
+      debugPrint('LiveComeback: away $label, carrying on');
+      return;
+    }
+    debugPrint('LiveComeback: away $label, reloading ${ch!.name} at live');
+    // The activity's surfaces come back first (they were rebuilt on return).
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (currentChannel?.id != liveId || catchup != null) return;
+    await reloadCurrentChannel();
+  }
+
   Future<void> reloadCurrentChannel() async {
     final channel = currentChannel;
     if (channel == null ||

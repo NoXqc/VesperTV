@@ -143,3 +143,36 @@ the front and a cold start follows Open on + Resume last channel. Send log: `Ves
   version-1 users get "Update the add-on" from Open by itself.
 - Not box-tested yet: real wake behaviour per box (whether it returns to the last app or the home screen), Android 15
   overlay timing, Play Protect on the add-on update.
+
+### Add-on version 3 (2026-12-03): any launcher is the home screen + decisions in Send log
+Discord (A Swing n dingleing, LOG-8WJJ7Q, onn 4K Pro = Google TV, Android 14, Projectivy, "When the box starts or wakes
+up", add-on 2 on): after a long sleep the box woke on Projectivy and VesperTV never opened; a short sleep was fine.
+Google TV's default home can't be changed: Projectivy covers Google TV's launcher through its own accessibility
+"override", so `resolveActivity(HOME)` still names `com.google.android.apps.tv.launcherx` and version 2's
+`frontAllows(front, home)` took Projectivy (`com.spocky.projengmenu`) in front for another app. A short sleep wakes into
+the app that was on screen (VesperTV), so the add-on never had to open it.
+- `AutoStartPolicy.frontAllows(front, homes)`: `homes` = the default home + every app answering the HOME intent
+  (`queryIntentActivities`, Settings' fallback home left out), plus `KNOWN_LAUNCHERS` (Projectivy, Google TV, Android TV,
+  Fire TV, FLauncher, Wolf, ATV Launcher, Monet). Netflix / YouTube woken by their button still keep the screen.
+- Each decision (`woke up: opened VesperTV (front ...)`, `woke up: not opening, another app in front (front ...; home
+  screens ...)`, `restart: ...`) is a note: the add-on keeps the last 8 (`AutoStartStore.notes`) and sends them in every
+  STATUS (`autoStartNotes`); VesperTV's `RemoteKeysLink` keeps them, `RemoteKeys.addonNotes()`, and Send log gets an
+  **== Open by itself** section (`AutoStart.diagnostics`: choice, add-on version / on / running, Display over other apps,
+  the notes). The add-on's own logcat never reached Send log (it is another process).
+- `versionCode` 3, "1.2"; `AutoStart.addonVersion` = 3, so picking Open by itself again offers **Update the add-on**
+  (version 2 boxes on Google TV + Projectivy need it; the restart check uses the same rule).
+- Tests: AutoStartPolicyTest (+1: Projectivy over Google TV), test/auto_start_test.dart (+2 Send log, version 2 = update).
+- Same report, VesperTV side: the live channel that slept paused for hours stayed frozen when the viewer opened VesperTV
+  (`LiveComeback`, dev-notes/bugs-and-fixes.md).
+
+### Add-ons install through a session (2026-12-03, APK 1173)
+Owner's Homatics (Android 14): add-on 3 reinstalled from VesperTV could not be turned on: the old install hands the file to
+the package installer (`installApk`, ACTION_VIEW), Android records `packageSource=3` (local file) and locks the
+accessibility service as a restricted setting (`ACCESS_RESTRICTED_SETTINGS: deny`); Android TV's App info has no **Allow
+restricted settings**, so only `adb shell appops set com.nox.nox_iptv.remotebuttons ACCESS_RESTRICTED_SETTINGS allow`
+helped (the first install, by adb, was never locked). Now `RemoteKeys.installAddonFrom` (remote buttons + Sports helper)
+uses `AppUpdateService.installApkSession` -> `SessionInstall.kt` (PackageInstaller session, Android's own confirm screen
+from `SessionInstallReceiver`; Send-log tag `VesperInstall`), falling back to `installApk` if the session is refused.
+Box-checked on 1173: installer `com.nox.nox_iptv`, `packageSource=0`, no lock, the owner turned it on in Accessibility.
+VesperTV's own updates keep `installApk`. Viewers already locked: uninstall the add-on, install it again from VesperTV
+(1173+), or the adb command.

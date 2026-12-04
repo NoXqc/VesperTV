@@ -2,6 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../utils/constants.dart';
+import 'remote_buttons.dart';
 
 /// What [AutoStart.need] says a choice still needs on this box.
 enum AutoStartNeed {
@@ -47,8 +51,10 @@ class AutoStart {
   static const wake = 'wake';
   static const choices = [off, boot, wake];
 
-  /// The add-on version that opens VesperTV by itself.
-  static const addonVersion = 2;
+  /// The add-on version that opens VesperTV by itself. 3 (2026-12-03): any
+  /// launcher counts as the home screen (Projectivy over Google TV's own
+  /// launcher, LOG-8WJJ7Q) and it reports its decisions for Send log.
+  static const addonVersion = 3;
 
   static const _channel = MethodChannel('vespertv/auto_start');
 
@@ -123,5 +129,66 @@ class AutoStart {
     return device.overlaySettings
         ? AutoStartNeed.allowOverlay
         : AutoStartNeed.overlayHidden;
+  }
+
+  /// Send log's "Open by itself" lines: the choice, the add-on's state and
+  /// its last decisions (version 3+), Display over other apps.
+  static Future<String> diagnostics() async {
+    if (!supported) return '';
+    String choice;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      choice = normalize(prefs.getString(AppConstants.keyAutoStart));
+    } catch (_) {
+      choice = 'unknown';
+    }
+    return diagnosticsText(
+      choice: choice,
+      addon: await RemoteKeys.status(),
+      device: await status(),
+      notes: await RemoteKeys.addonNotes(),
+    );
+  }
+
+  @visibleForTesting
+  static String diagnosticsText({
+    required String choice,
+    required ({
+      bool installed,
+      bool enabled,
+      bool connected,
+      int version
+    })? addon,
+    required ({bool overlay, bool overlaySettings})? device,
+    required List<String> notes,
+  }) {
+    final out = StringBuffer()..writeln('== Open by itself');
+    final box = addon == null
+        ? 'unknown'
+        : !addon.installed
+            ? 'not installed'
+            : 'version ${addon.version}, '
+                '${addon.enabled ? 'on' : 'off'}, '
+                '${addon.connected ? 'running' : 'not running'}';
+    final overlay = device == null
+        ? 'unknown'
+        : device.overlay
+            ? 'allowed'
+            : device.overlaySettings
+                ? 'not allowed'
+                : 'no such page on this box';
+    out.writeln('AutoStart: choice=$choice add-on: $box; '
+        'Display over other apps: $overlay');
+    if (notes.isEmpty &&
+        addon != null &&
+        addon.installed &&
+        addon.version < addonVersion) {
+      out.writeln('AutoStart: add-on older than version $addonVersion '
+          '(no decisions reported)');
+    }
+    for (final n in notes) {
+      out.writeln('AutoStart add-on: $n');
+    }
+    return out.toString();
   }
 }

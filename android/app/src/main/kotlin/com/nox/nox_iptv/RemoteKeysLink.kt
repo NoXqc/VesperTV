@@ -55,12 +55,21 @@ object RemoteKeysLink {
     /** The add-on's accessibility service is running (it says so over the link). */
     private var connected = false
 
+    /** Open by itself's last decisions in the add-on (version 3+), for Send log. */
+    private var addonNotes: List<String> = emptyList()
+
     private val incoming = Messenger(Handler(Looper.getMainLooper()) { m ->
         when (m.what) {
             KEY -> (m.obj as? KeyEvent)?.let { event ->
                 onScreen?.get()?.dispatchKeyEvent(event)
             }
-            STATUS -> connected = m.arg1 == 1
+            STATUS -> {
+                connected = m.arg1 == 1
+                try {
+                    m.data?.getStringArrayList("autoStartNotes")?.let { addonNotes = it.toList() }
+                } catch (_: Exception) {
+                }
+            }
         }
         true
     })
@@ -189,6 +198,7 @@ object RemoteKeysLink {
                     )
                 )
             }
+            "addonNotes" -> result.success(addonNotes)
             "openSettings" -> result.success(
                 open(activity, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             )

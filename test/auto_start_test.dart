@@ -19,7 +19,9 @@ void main() {
 
   group('what a choice still needs', () {
     ({bool installed, bool connected, int version}) addon(
-            {bool installed = true, bool connected = true, int version = 2}) =>
+            {bool installed = true,
+            bool connected = true,
+            int version = AutoStart.addonVersion}) =>
         (installed: installed, connected: connected, version: version);
     const allowed = (overlay: true, overlaySettings: true);
     const refused = (overlay: false, overlaySettings: true);
@@ -30,7 +32,7 @@ void main() {
           AutoStart.need(choice: 'off', addon: null, device: refused), isNull);
     });
 
-    test('waking up needs the add-on: installed, version 2, turned on', () {
+    test('waking up needs the add-on: installed, version 3, turned on', () {
       expect(
           AutoStart.need(
               choice: 'wake',
@@ -40,6 +42,11 @@ void main() {
       expect(
           AutoStart.need(
               choice: 'wake', addon: addon(version: 1), device: allowed),
+          AutoStartNeed.updateAddon);
+      // Version 2 took Projectivy on Google TV for another app (LOG-8WJJ7Q).
+      expect(
+          AutoStart.need(
+              choice: 'wake', addon: addon(version: 2), device: allowed),
           AutoStartNeed.updateAddon);
       expect(
           AutoStart.need(
@@ -233,7 +240,7 @@ void main() {
     });
 
     testWidgets('waking up with the add-on on: done', (tester) async {
-      addon = {'installed': true, 'connected': true, 'version': 2};
+      addon = {'installed': true, 'connected': true, 'version': 3};
       await pump(tester);
       row()!.onPick('wake');
       await tester.pumpAndSettle();
@@ -241,6 +248,50 @@ void main() {
           find.text(
               'Done: VesperTV opens by itself when the box starts or wakes up.'),
           findsOneWidget);
+    });
+  });
+
+  group('Send log lines', () {
+    test('choice, add-on state and its decisions', () {
+      final text = AutoStart.diagnosticsText(
+        choice: 'wake',
+        addon: (installed: true, enabled: true, connected: true, version: 3),
+        device: (overlay: false, overlaySettings: true),
+        notes: [
+          '12-03 18:11:39 woke up: opened VesperTV (front com.spocky.projengmenu)'
+        ],
+      );
+      expect(text, contains('== Open by itself'));
+      expect(
+          text,
+          contains('AutoStart: choice=wake add-on: version 3, on, running; '
+              'Display over other apps: not allowed'));
+      expect(
+          text,
+          contains('AutoStart add-on: 12-03 18:11:39 woke up: opened VesperTV '
+              '(front com.spocky.projengmenu)'));
+    });
+
+    test('an older add-on says it reports nothing', () {
+      final text = AutoStart.diagnosticsText(
+        choice: 'wake',
+        addon: (installed: true, enabled: true, connected: true, version: 2),
+        device: null,
+        notes: const [],
+      );
+      expect(text, contains('add-on older than version 3'));
+      expect(text, contains('Display over other apps: unknown'));
+      expect(
+          AutoStart.diagnosticsText(choice: 'off', addon: (
+            installed: false,
+            enabled: false,
+            connected: false,
+            version: 0
+          ), device: (
+            overlay: true,
+            overlaySettings: true
+          ), notes: const []),
+          contains('add-on: not installed; Display over other apps: allowed'));
     });
   });
 }
