@@ -13,6 +13,7 @@ import '../services/archive_service.dart';
 import '../services/desktop_mini_player.dart';
 import '../services/device_memory_service.dart';
 import '../services/desktop_stream_setup.dart';
+import '../services/music/music_player.dart';
 import '../services/playback_service.dart';
 import '../services/trailer_service.dart';
 import '../services/youtube_streams.dart';
@@ -20,6 +21,7 @@ import '../utils/route_observer.dart';
 import 'top_notice_overlay.dart';
 import 'youtube_platform_view.dart';
 import 'detail_header.dart';
+import '../utils/app_store.dart';
 import '../utils/desktop_platform.dart';
 
 /// One opt-in preview per detail route. Never uses the main playback service,
@@ -396,6 +398,12 @@ class TrailerVideoState extends State<TrailerVideo> {
   void initState() {
     super.initState();
     _timeout = Timer(const Duration(seconds: 20), _failed);
+    // V-Musik: a trailer plays with sound, so the music pauses (owner:
+    // never both). Its player (file or YouTube's) isn't PlaybackService's
+    // and doesn't go through openDesktopStream (alpha 1195 review).
+    if (!kAppStoreBinary && MusicPlayer.supported) {
+      unawaited(MusicPlayer.instance.pauseForVideo());
+    }
     if (_youtube == null) unawaited(_initialize());
   }
 

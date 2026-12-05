@@ -95,8 +95,8 @@ abstract interface class VesperHost {
   Future<void> playChannel(Channel channel);
   Future<void> openSeries(XtreamSeries series);
 
-  /// 'tv', 'guide', 'movies', 'series', 'home', 'hub', 'sports', 'search',
-  /// 'settings'. False when that section is hidden or unavailable.
+  /// 'tv', 'guide', 'movies', 'series', 'home', 'hub', 'sports', 'music',
+  /// 'search', 'settings'. False when that section is hidden or unavailable.
   Future<bool> openSection(String section, {String? query});
 
   /// Asks on the TV (OK / Cancel); false on Cancel, Back or no answer.
@@ -1190,7 +1190,9 @@ final List<VesperTool> vesperTools = [
     name: 'open',
     description: 'Open a part of the app on the TV: tv (live channels), guide, '
         'movies, series, home, hub (Media Hub; with a query it searches the '
-        'Media Hub for that title), sports (Sports Trak), '
+        'Media Hub for that title), sports (Sports Trak), music (V-Musik, '
+        'music from YouTube Music; with a query it searches songs, artists and '
+        'albums there), '
         'search (with a query; lists every match in the playlists and the '
         'Media Hub for the viewer to pick), '
         'group (a live TV category by name, e.g. "PPV" or "Live Events", '
@@ -1208,6 +1210,7 @@ final List<VesperTool> vesperTools = [
             'home',
             'hub',
             'sports',
+            'music',
             'search',
             'group',
             'settings',
@@ -1216,7 +1219,7 @@ final List<VesperTool> vesperTools = [
         'query': {
           'type': 'string',
           'description':
-              'For search, group and hub. For search: only the title words '
+              'For search, group, hub and music. For search: only the title words '
                   '(every word must be in a title): "project x", never "project x movie".',
         },
       },
@@ -1734,7 +1737,7 @@ final List<VesperTool> vesperTools = [
         }
       } else {
         for (final p in box.playlist.profiles) {
-          for (final title in box.playlist.hiddenGroupsFor(p.id)) {
+          for (final title in box.playlist.savedHiddenGroupsFor(p.id)) {
             if (search.matches(title)) (hidden[p.id] ??= {}).add(title);
           }
         }

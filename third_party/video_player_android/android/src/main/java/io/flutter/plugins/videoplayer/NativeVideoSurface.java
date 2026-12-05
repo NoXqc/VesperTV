@@ -266,9 +266,20 @@ public final class NativeVideoSurface implements MethodChannel.MethodCallHandler
     // The same User-Agent the first play of the channel used (it was none
     // here: Android's "Dalvik/..." after a native zap, "ExoPlayer" before).
     String userAgent = call.argument("userAgent");
+    // The playlist's routing headers (WireGuard tunnel, DNS choice): HttpVideoAsset takes them
+    // out and routes the stream as the channel's first play did (it went direct without them).
+    Map<String, String> headers = new HashMap<>();
+    Object sent = call.argument("headers");
+    if (sent instanceof Map) {
+      for (Map.Entry<?, ?> e : ((Map<?, ?>) sent).entrySet()) {
+        if (e.getKey() != null && e.getValue() != null) {
+          headers.put(e.getKey().toString(), e.getValue().toString());
+        }
+      }
+    }
     VideoAsset asset = VideoAsset.fromRemoteUrl(url,
         Boolean.TRUE.equals(call.argument("hls")) ? VideoAsset.StreamingFormat.HTTP_LIVE
-            : VideoAsset.StreamingFormat.UNKNOWN, new HashMap<>(), userAgent);
+            : VideoAsset.StreamingFormat.UNKNOWN, headers, userAgent);
     PendingSwap swap = new PendingSwap(player.getExoPlayer(), result);
     pendingSwap = swap;
     swap.exo.addListener(swap);

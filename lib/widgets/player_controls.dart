@@ -43,6 +43,7 @@ import '../utils/app_store.dart';
 import '../utils/scrub_steps.dart';
 import '../utils/skip_step.dart';
 import 'skip_step_picker.dart';
+import 'sleep_timer_picker.dart';
 import 'player_pill.dart';
 import '../services/live_timeshift.dart';
 import '../utils/video_fit.dart';
@@ -844,6 +845,29 @@ class PlayerControls extends StatelessWidget {
             },
           )
         ),
+      // Sleep timer (owner, 2026-12-04): playback stops after the picked
+      // time or at the end of the programme on now; the tile counts down.
+      (
+        'sleep',
+        SleepTimerLabel(
+          builder: (context, left) => LabeledIconButton(
+            icon: left == null ? Icons.bedtime_outlined : Icons.bedtime,
+            label: tr('Sleep timer'),
+            shortLabel: sleepTimerTileLabel(left),
+            onPressed: () {
+              onActivity?.call();
+              final live = channel;
+              showSleepTimerPicker(context,
+                  programmeEnd: isLive && live != null
+                      ? context
+                          .read<EpgService>()
+                          .getCurrentProgram(live.epgId)
+                          ?.stop
+                      : null);
+            },
+          ),
+        )
+      ),
       // Live buffer (Settings > Playback) from the player: the native player
       // takes the new reserve at once, so a stalling channel can be tried
       // with a bigger one without leaving it.

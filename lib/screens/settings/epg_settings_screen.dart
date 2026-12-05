@@ -15,6 +15,8 @@ import '../../utils/xtream.dart';
 import '../../models/playlist_profile.dart';
 import 'free_guides_screen.dart';
 import '../../widgets/tv_text_field_gate.dart';
+import '../../widgets/glass_menu.dart';
+import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../catalog_sync_screen.dart';
 import 'channel_linking_screen.dart';
@@ -458,6 +460,8 @@ class _CustomEpgSectionState extends State<_CustomEpgSection> {
           ),
           const SizedBox(height: 20),
           _ExtraGuides(profile: selected),
+          const SizedBox(height: 20),
+          _GuideTimes(profile: selected),
         ],
         const SizedBox(height: 4),
         Text(
@@ -630,4 +634,114 @@ class _ExtraGuidesState extends State<_ExtraGuides> {
       ],
     );
   }
+}
+
+/// Settings > TV guide (EPG) > the playlist's guides > Guide times (owner,
+/// 2026-12-04, from Nuvio One's list: "time-shift settings for providers
+/// that are off"): each guide link of the playlist can move all its
+/// programmes from 12 hours back to 12 hours ahead, in half hours. Saved
+/// per link for the household ([StorageService.setGuideShift]); a change
+/// reads that guide again right away.
+class _GuideTimes extends StatefulWidget {
+  const _GuideTimes({required this.profile});
+
+  final PlaylistProfile profile;
+
+  @override
+  State<_GuideTimes> createState() => _GuideTimesState();
+}
+
+class _GuideTimesState extends State<_GuideTimes> {
+  static final _steps = [for (var m = -720; m <= 720; m += 30) m];
+
+  Future<void> _pick(String url, int current) async {
+    final picked = await showGlassMenu<int>(
+      context: context,
+      builder: (context) => GlassMenuDialog(
+        maxWidth: 300,
+        title: Text(tr('Guide time')),
+        children: [
+          for (final m in _steps)
+            TvDialogOption(
+              autofocus: m == current,
+              onPressed: () => Navigator.of(context).pop(m),
+              child: Row(children: [
+                Expanded(child: Text(guideShiftLabel(m))),
+                if (m == current)
+                  const Icon(Icons.check, size: 18, color: Colors.white),
+              ]),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || picked == current || !mounted) return;
+    final storage = context.read<StorageService>();
+    final manager = context.read<PlaylistManager>();
+    final epg = context.read<EpgService>();
+    await storage.setGuideShift(url, picked);
+    debugPrint('EpgService: guide shift $picked min for a guide of '
+        '${widget.profile.name}');
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Guide time saved. Updating the guide…'))));
+    if (widget.profile.enabled) {
+      unawaited(epg.loadGuides(manager.epgSources(), {url}));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = widget.profile.guideUrls.where((u) => u.isNotEmpty).toList();
+    if (urls.isEmpty) return const SizedBox.shrink();
+    final shifts = context.read<StorageService>().getGuideShifts();
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(tr('Guide times'), style: text.titleSmall),
+        const SizedBox(height: 4),
+        Text(
+          tr("If every programme of a guide starts too early or too late, move that guide's times here."),
+          style: text.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        for (final url in urls)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(_ExtraGuidesState._shortName(url),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyMedium),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.schedule, size: 18),
+                  label: Text(guideShiftLabel(shifts[url] ?? 0)),
+                  onPressed: () => _pick(url, shifts[url] ?? 0),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// "Guide's own times", "+1 h", "−30 min", "+5 h 30 min".
+String guideShiftLabel(int minutes) {
+  if (minutes == 0) return tr("Guide's own times");
+  final sign = minutes > 0 ? '+' : '−';
+  final m = minutes.abs();
+  final h = m ~/ 60;
+  final rest = m % 60;
+  final amount = h == 0
+      ? tr('{m} min', {'m': rest})
+      : rest == 0
+          ? tr('{h} h', {'h': h})
+          : tr('{h} h {m} min', {'h': h, 'm': rest});
+  return '$sign$amount';
 }

@@ -32,6 +32,9 @@ import java.io.IOException
  * picker) is the way back in there.
  */
 class BackupStore(private val activity: Activity) {
+    /** Download/VesperTV; the alpha build beside it keeps its own (Download/VesperTV Alpha). */
+    private val folder = if (AppLinks.isAlpha(activity)) "VesperTV Alpha" else FOLDER
+
     companion object {
         const val FOLDER = "VesperTV"
         const val PERMISSION_REQUEST = 4711
@@ -59,7 +62,7 @@ class BackupStore(private val activity: Activity) {
     }
 
     private fun legacyDir(): File =
-        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER)
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), folder)
 
     /** Android 9-: writing (and reading) the folder directly. Android 10:
      *  reading another install's files via `requestLegacyExternalStorage`.
@@ -103,7 +106,7 @@ class BackupStore(private val activity: Activity) {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + folder)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
@@ -132,7 +135,7 @@ class BackupStore(private val activity: Activity) {
                 MediaStore.MediaColumns.SIZE,
             )
             val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
-            val args = arrayOf("${Environment.DIRECTORY_DOWNLOADS}/$FOLDER%", "vespertv-%")
+            val args = arrayOf("${Environment.DIRECTORY_DOWNLOADS}/$folder/%", "vespertv-%")
             activity.contentResolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, projection, selection, args, null)?.use { c ->
                 while (c.moveToNext()) {
                     val name = c.getString(1) ?: continue

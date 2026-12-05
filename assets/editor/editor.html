@@ -183,6 +183,7 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
       <table><thead><tr><th>Type</th><th>Find</th><th>Replace</th><th>In</th><th>Regex</th><th>On</th><th></th></tr></thead>
       <tbody id="ruleRows"></tbody></table>
       <div class="row"><button id="addRename">+ Rename rule</button><button id="addHide">+ Hide rule</button>
+        <select id="addPreset" title="Ready-made clean-ups: they add normal rules you can check with Preview, change or delete"><option value="">+ Clean-up preset…</option></select>
         <button id="preview">Preview</button><span id="previewMsg" class="dim"></span></div>
     </div>
   </section>
@@ -315,6 +316,7 @@ async function load(id) {
   if (epoch !== loadEpoch || pl !== id) return;
   data = loaded;
   edits = Object.assign({names:{}, logos:{}, hidden:[], shown:[], fallbacks:{}, rules:[]}, data.edits);
+  renderPresets(data.presets || []);
   for (const k of ['names','logos','fallbacks']) edits[k] = edits[k] || {};
   for (const k of ['hidden','shown','rules']) edits[k] = edits[k] || [];
   sel.clear(); setDirty(false);
@@ -695,6 +697,29 @@ $('bPut').onclick = async () => {
 for (const id of ['lower', 'sep', 'cf']) $(id).onchange = () => setDirty(true);
 $('addRename').onclick = () => { edits.rules.push({type: 'replace', find: '', replace: ''}); renderRules(); setDirty(true); };
 $('addHide').onclick = () => { edits.rules.push({type: 'hide', find: ''}); renderRules(); setDirty(true); };
+// Clean-up presets (the app's NameCleanupPresets): each adds its rules once,
+// as normal regex rules the viewer can Preview, change or delete.
+let presets = [];
+function renderPresets(list) {
+  presets = list;
+  $('addPreset').innerHTML = '<option value="">+ Clean-up preset…</option>' +
+    list.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('');
+}
+function addPreset(id) {
+  const p = presets.find(x => x.id === id); if (!p) return 0;
+  let added = 0;
+  for (const r of p.rules) {
+    const field = r.field || 'name';
+    if (edits.rules.some(x => x.find === r.find && (x.field || 'name') === field && x.type === r.type)) continue;
+    edits.rules.push(Object.assign({replace: ''}, r)); added++;
+  }
+  if (added) { renderRules(); setDirty(true); }
+  return added;
+}
+$('addPreset').onchange = e => {
+  const added = addPreset(e.target.value); e.target.value = '';
+  $('previewMsg').textContent = added ? 'Preset added: press Preview to see what it changes, then Save.' : 'That preset is already in your rules.';
+};
 $('ruleRows').addEventListener('input', e => {
   const d = e.target.dataset, i = +(d.rf ?? d.rr ?? d.rx ?? d.ron ?? d.rfield ?? -1); if (i < 0) return;
   const r = edits.rules[i];

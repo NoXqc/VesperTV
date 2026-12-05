@@ -6,8 +6,31 @@ import '../models/channel.dart';
 import 'storage_service.dart';
 import 'subtitle_tracks.dart';
 
-/// Viewer-scoped VOD choices. Track IDs are session-local: store language/label.
+/// Viewer-scoped audio choices. Track IDs are session-local: store
+/// language/label. A series, a movie, and since 2026-12-04 each live channel
+/// ([keyOf]; owner, from Nuvio One's "remembered audio track for each
+/// channel": a channel with an English and a French track kept starting in
+/// the provider's first one).
 class AudioTrackPreferences {
+  /// Most live channels remembered; the oldest goes first.
+  static const maxLiveChoices = 300;
+
+  static const _livePrefix = 'live:';
+
+  /// Where [channel]'s choice is kept: its series / the movie (shared with
+  /// the subtitle memory), or `live:<channel id>` for a live channel (its
+  /// catch-up too). Null = nothing to remember.
+  static String? keyOf(Channel channel) =>
+      SubtitleTracks.seriesKeyOf(channel) ??
+      (channel.isLive ? '$_livePrefix${channel.id}' : null);
+
+  /// A track was picked on [channel] itself (not just the preferred
+  /// language).
+  static bool hasOwnChoice(StorageService storage, Channel channel) {
+    final key = keyOf(channel);
+    return key != null && _choices(storage)[key] is Map;
+  }
+
   static Map<String, dynamic> _choices(StorageService storage) {
     try {
       return Map<String, dynamic>.from(
@@ -18,10 +41,11 @@ class AudioTrackPreferences {
   }
 
   static Map<String, dynamic>? choice(StorageService storage, Channel channel) {
-    final key = SubtitleTracks.seriesKeyOf(channel);
-    if (key == null) return null;
-    final saved = _choices(storage)[key];
+    final key = keyOf(channel);
+    final saved = key == null ? null : _choices(storage)[key];
     if (saved is Map) return Map<String, dynamic>.from(saved);
+    // A live channel without its own choice: the preferred language, as
+    // before (the key used to be null for live channels).
     final lang = storage.getPreferredAudioLanguage();
     return lang.isEmpty ? null : {'lang': lang};
   }
@@ -34,10 +58,21 @@ class AudioTrackPreferences {
   /// [remember] for any player's track (Windows: media_kit's `AudioTrack`).
   static Future<void> rememberChoice(StorageService storage, Channel channel,
       {String? language, String? label}) async {
-    final key = SubtitleTracks.seriesKeyOf(channel);
+    final key = keyOf(channel);
     if (key == null) return;
     final all = _choices(storage);
+    // Last picked = last in the map: the oldest live channels go first.
+    all.remove(key);
     all[key] = {'lang': language, 'label': label};
+    final live = [
+      for (final k in all.keys)
+        if (k.startsWith(_livePrefix)) k
+    ];
+    if (live.length > maxLiveChoices) {
+      for (final k in live.take(live.length - maxLiveChoices)) {
+        all.remove(k);
+      }
+    }
     await storage.setAudioTrackChoicesJson(jsonEncode(all));
   }
 

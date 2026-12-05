@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/alpha_build.dart';
 
 /// Which releases Check for Updates offers (Settings > Check for Updates >
 /// Update channel, this device only). Since 2026-11-21 (owner, AMD's
@@ -50,6 +51,26 @@ class UpdateInfo {
   final int apkSizeBytes;
 
   /// A GitHub pre-release (Update channel: Test builds).
+  final bool testBuild;
+}
+
+/// One release in Settings > Release notes ([AppUpdateService.releaseHistory]).
+class ReleaseNote {
+  const ReleaseNote({
+    required this.version,
+    required this.notes,
+    this.published,
+    this.testBuild = false,
+  });
+
+  /// The release's tag ("1.0.74", "1.0.75-dev.1170").
+  final String version;
+
+  /// The release's Markdown body.
+  final String notes;
+  final DateTime? published;
+
+  /// A GitHub pre-release.
   final bool testBuild;
 }
 
@@ -100,6 +121,50 @@ class AppUpdateService {
   /// also reads `/releases/latest` for the test channel.
   static const _listUrl = '$_repoApi/releases?per_page=20';
 
+  /// Settings > Release notes: a few weeks of test builds and the weekly
+  /// releases between them.
+  static const _historyUrl = '$_repoApi/releases?per_page=40';
+
+  /// Settings > Release notes (Discord suggestion, 2026-12-04: "a change
+  /// log page within settings"): GitHub's releases, highest version first,
+  /// drafts never, test builds (pre-releases) only on the [UpdateChannel.test]
+  /// channel. One request each time the page opens. Throws like
+  /// [checkForUpdate] (rate limit, HTTP errors).
+  Future<List<ReleaseNote>> releaseHistory(
+      {UpdateChannel channel = UpdateChannel.stable}) async {
+    final list = await _getJson(_historyUrl);
+    return releaseNotesFrom(
+        list is List ? list.whereType<Map<String, dynamic>>().toList() : [],
+        channel);
+  }
+
+  @visibleForTesting
+  static List<ReleaseNote> releaseNotesFrom(
+      List<Map<String, dynamic>> releases, UpdateChannel channel) {
+    final notes = <ReleaseNote>[
+      for (final r in releases)
+        if (r['draft'] != true &&
+            (channel == UpdateChannel.test || r['prerelease'] != true) &&
+            ((r['tag_name'] as String?)?.trim() ?? '').isNotEmpty)
+          ReleaseNote(
+            version: (r['tag_name'] as String).trim(),
+            notes: (r['body'] as String?)?.trim() ?? '',
+            published: DateTime.tryParse(
+                    (r['published_at'] ?? r['created_at'] ?? '') as String)
+                ?.toLocal(),
+            testBuild: r['prerelease'] == true,
+          ),
+    ];
+    // By version: an older release renamed in place (1.0.72) sits lower in
+    // GitHub's list, which goes by creation.
+    notes.sort((a, b) => compareVersions(b.version, a.version));
+    return notes;
+  }
+
+  /// [version] and [installed] name the same version ("v1.0.74" = "1.0.74").
+  static bool sameVersion(String version, String installed) =>
+      compareVersions(version, installed) == 0;
+
   /// Null if already up to date, the request fails, or the release has no
   /// `.apk` asset attached (shouldn't happen for a real release, but a
   /// malformed/source-only one shouldn't crash the check).
@@ -109,6 +174,9 @@ class AppUpdateService {
   /// latest release only. Either way [shouldOffer] decides.
   Future<UpdateInfo?> checkForUpdate(
       {UpdateChannel channel = UpdateChannel.stable}) async {
+    // The alpha build installs beside VesperTV: a release's APK is the other
+    // app. New alpha builds come through the alpha group.
+    if (kAlphaBuild) return null;
     // Linux: the release has its files, but nothing here tells a Flatpak
     // from a tarball install yet. macOS takes the DMG every Sunday release
     // carries since 1.0.73 (opened in the browser, like Windows' zip).

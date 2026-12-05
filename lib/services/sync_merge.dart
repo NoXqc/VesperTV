@@ -78,6 +78,7 @@ class _SyncPlaylistRemap {
     AppConstants.keyHiddenGroups,
     AppConstants.keyShownGroups,
     AppConstants.keyHiddenChannels,
+    AppConstants.keyGroupLocks,
     AppConstants.keyPlaylistEdits,
     AppConstants.keyEpgIdOverrides,
     AppConstants.keyChannelLinks,
@@ -436,6 +437,9 @@ bool keepSyncListWhenMissing(String key, Set<String> viewerIds) {
         AppConstants.keyShownGroups,
         AppConstants.keyHiddenChannels,
         AppConstants.keyFavoritedGroups,
+        // A parent's locks must not vanish because an older version on
+        // another device left the key out (taking one off saves [] instead).
+        AppConstants.keyGroupLocks,
       ].any((prefix) => bare.startsWith('${prefix}_'));
   if (!kept) return false;
   return at < 0 ||

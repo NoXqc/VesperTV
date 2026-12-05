@@ -16,8 +16,7 @@ void main() {
         autoSync: autoSync ?? false,
       );
 
-  test('Update automatically is saved with the playlist, off by default',
-      () {
+  test('Update automatically is saved with the playlist, off by default', () {
     expect(profile().autoSync, isFalse);
     final on = PlaylistProfile.fromJson(profile(autoSync: true).toJson());
     expect(on.autoSync, isTrue);
@@ -46,5 +45,39 @@ void main() {
     prefs.setStartSection('hub');
     prefs.setHideArchive(true);
     expect(prefs.effectiveStartSection, 'tv');
+  });
+
+  // Owner, 2026-12-05: "Profiles and startup - launch on - V musik ... I'd
+  // use my VesperTV app on my phone for the music 90% of the time. And keep
+  // that setting out of the sync".
+  test('Open on V-Musik: only where V-Musik exists and shows, never synced',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService();
+    await storage.init();
+    final prefs = AppPreferences(storage);
+    await prefs.init();
+    addTearDown(() => AppPreferences.musicSupported = false);
+
+    AppPreferences.musicSupported = false;
+    expect(prefs.availableStartSections.map((s) => s.$1),
+        isNot(contains('music')));
+    prefs.setStartSection('music');
+    expect(prefs.effectiveStartSection, 'tv');
+
+    AppPreferences.musicSupported = true;
+    expect(prefs.availableStartSections.map((s) => s.$1), contains('music'));
+    expect(prefs.effectiveStartSection, 'music');
+
+    // V-Musik hidden (Settings > General > Tabs): back to TV.
+    prefs.setHideMusic(true);
+    expect(prefs.effectiveStartSection, 'tv');
+    expect(prefs.availableStartSections.map((s) => s.$1),
+        isNot(contains('music')));
+    prefs.setHideMusic(false);
+
+    // This device only: sync leaves it out (a Transfer or backup takes it).
+    final synced = storage.exportForSync();
+    expect(synced.keys, isNot(contains('vesper_start_section')));
   });
 }

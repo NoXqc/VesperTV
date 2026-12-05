@@ -359,9 +359,10 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
                       node: _tabScopes[0],
                       child: _GroupList(
                         category: 'tv',
-                        groups: playlist.tvGroups
-                            .where((g) => g.playlistId == widget.playlistId)
-                            .toList(),
+                        groups: savedHideState(
+                            playlist,
+                            playlist.tvGroups.where(
+                                (g) => g.playlistId == widget.playlistId)),
                         searchController: _searchControllers[0],
                         searchNode: _searchNodes[0],
                         playlist: playlist,
@@ -373,9 +374,10 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
                       node: _tabScopes[1],
                       child: _GroupList(
                         category: 'vod',
-                        groups: playlist.vodGroups
-                            .where((g) => g.playlistId == widget.playlistId)
-                            .toList(),
+                        groups: savedHideState(
+                            playlist,
+                            playlist.vodGroups.where(
+                                (g) => g.playlistId == widget.playlistId)),
                         searchController: _searchControllers[1],
                         searchNode: _searchNodes[1],
                         playlist: playlist,
@@ -387,9 +389,10 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
                       node: _tabScopes[2],
                       child: _GroupList(
                         category: 'series',
-                        groups: playlist.seriesGroups
-                            .where((g) => g.playlistId == widget.playlistId)
-                            .toList(),
+                        groups: savedHideState(
+                            playlist,
+                            playlist.seriesGroups.where(
+                                (g) => g.playlistId == widget.playlistId)),
                         searchController: _searchControllers[2],
                         searchNode: _searchNodes[2],
                         playlist: playlist,
@@ -466,6 +469,24 @@ class _ConfirmTab extends StatelessWidget {
 
 /// Which groups Group management lists.
 enum GroupView { all, shown, hidden }
+
+/// Group Management works on what the viewer hid: a group locked with the
+/// parental PIN (hidden everywhere until opened) shows its own hide state.
+@visibleForTesting
+List<M3uGroup> savedHideState(
+    PlaylistManager playlist, Iterable<M3uGroup> groups) {
+  return [
+    for (final g in groups)
+      g.isHidden && playlist.hasGroupLock(g.playlistId, g.title)
+          ? M3uGroup(
+              title: g.title,
+              playlistId: g.playlistId,
+              channels: g.channels,
+              isHidden:
+                  playlist.savedHiddenGroupsFor(g.playlistId).contains(g.title))
+          : g
+  ];
+}
 
 /// The titles to list: [search] matches (start of a word, see build) in
 /// [view], shown groups first, hidden after, each part in playlist order.
@@ -545,13 +566,14 @@ class _GroupListState extends State<_GroupList> {
 
   /// The tab's groups as they are now (the panel stays open while they
   /// change).
-  List<M3uGroup> _groupsNow() => switch (widget.category) {
+  List<M3uGroup> _groupsNow() => savedHideState(
+      widget.playlist,
+      switch (widget.category) {
         'vod' => widget.playlist.vodGroups,
         'series' => widget.playlist.seriesGroups,
         _ => widget.playlist.tvGroups,
       }
-          .where((g) => g.playlistId == widget.playlistId)
-          .toList();
+          .where((g) => g.playlistId == widget.playlistId));
 
   Future<void> _openRegions() async {
     await showGroupRegions(
@@ -827,6 +849,8 @@ class _GroupListState extends State<_GroupList> {
                     // A kids profile never shows an adult-named group,
                     // whatever its allowlist says (LOG-GT8TZG).
                     final locked = kidsProfile && isAdultGroupName(group.title);
+                    final pinLocked =
+                        playlist.hasGroupLock(playlistId, group.title);
                     return GlassFocusFrame(
                         key: ValueKey(group.title),
                         child: ListTile(
@@ -838,7 +862,9 @@ class _GroupListState extends State<_GroupList> {
                                   : null),
                           subtitle: locked
                               ? Text(tr('Always hidden on a Kids profile'))
-                              : null,
+                              : pinLocked
+                                  ? Text(tr('Locked with the PIN'))
+                                  : null,
                           trailing: RepaintBoundary(
                             key: ValueKey(group.isHidden),
                             child: Icon(

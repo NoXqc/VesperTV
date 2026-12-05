@@ -207,6 +207,16 @@ class GroupRegions {
     return null;
   }
 
+  /// Every code or name [keyOf] reads as a country at the start of a title
+  /// (ISO codes but TV / SD / FM, UK / LATAM..., 3-letter codes and
+  /// names), for the playlist editor's "country tag" clean-up preset
+  /// (`NameCleanupPresets`).
+  static Set<String> get countryTagWords => {
+        ..._iso2.difference(_notCountries),
+        ..._extra,
+        ..._aliases.keys,
+      };
+
   // --- tables ---------------------------------------------------------------
 
   static final Set<String> _iso2 = ('AD AE AF AG AI AL AM AO AQ AR AS AT AU '

@@ -13,6 +13,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'services/music/music_library.dart';
+import 'services/music/music_player.dart';
+import 'services/music/ytm_account.dart';
+import 'services/music/ytm_library.dart';
+import 'services/music/ytm_link.dart';
+import 'screens/music/music_now_playing.dart';
+import 'screens/music/music_screen.dart';
+import 'screens/music/music_settings_screen.dart';
 import 'screens/catalog_sync_prompt_screen.dart';
 import 'screens/catalog_sync_screen.dart';
 import 'screens/desktop_player_screen.dart';
@@ -69,12 +77,14 @@ import 'services/archive_ready_watch.dart';
 import 'services/catchup_resume.dart';
 import 'services/real_4k_channels.dart';
 import 'services/recording_service.dart';
+import 'services/sleep_timer.dart';
 import 'services/sports_channel_library.dart';
 import 'services/watch_game_offer.dart';
 import 'services/sports_channel_matcher.dart';
 import 'services/sports_service.dart';
 import 'models/channel.dart';
 import 'widgets/recording_conflict_dialog.dart';
+import 'widgets/sleep_timer_picker.dart';
 import 'widgets/tv_canvas.dart';
 import 'services/ci_tour.dart';
 import 'services/playlist_manager.dart';
@@ -117,6 +127,7 @@ import 'services/watch_tracker.dart';
 import 'services/perf_diagnostics.dart';
 import 'services/desktop_live_recovery.dart';
 import 'services/desktop_audio.dart';
+import 'services/desktop_player_control.dart';
 import 'services/desktop_back_key.dart';
 import 'services/desktop_stream_setup.dart';
 import 'services/vesper_ai/mcp_bridge.dart';
@@ -133,6 +144,10 @@ import 'screens/vesper_ai/vesper_hub.dart';
 import 'screens/vesper_ai/vesper_panel.dart';
 import 'utils/desktop_platform.dart';
 import 'services/connection_check.dart';
+import 'utils/alpha_build.dart';
+import 'services/playlist_dns.dart';
+import 'services/playlist_wireguard.dart';
+import 'widgets/wireguard_down_dialog.dart';
 
 @pragma('vm:entry-point')
 void sportsPhoneGoalMain() => sportsGoalBackgroundMain();
@@ -436,6 +451,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     unawaited(_sportsNotifications?.openPending());
     unawaited(LauncherChannels.instance.openPending());
     unawaited(SyncLinks.instance.openPending());
+    unawaited(YtmLinks.instance.openPending());
   }
 
   /// Vesper AI (Settings > Vesper AI): the remote's voice button when it is
@@ -507,8 +523,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     final left = _leftAt;
     _leftAt = null;
     if (left == null || !_ready || _profileSelection != null) return;
-    if (!_viewerProfileService.active.isLocked) return;
     final away = DateTime.now().difference(left);
+    // Groups the PIN opened lock again on the same clock as profiles
+    // (Settings > Profiles & startup > Lock profiles again).
+    if (_playlistManager.hasOpenedGroupLocks &&
+        profileRelockDue(away, _preferences.profileRelockMinutes)) {
+      _playlistManager.closeGroupLocks();
+      unawaited(_stopLockedChannel());
+    }
+    if (!_viewerProfileService.active.isLocked) return;
     if (!profileRelockDue(away, _preferences.profileRelockMinutes)) return;
     if (!_viewerProfileService.lockActive()) return;
     debugPrint("ProfileLock: back after ${away.inSeconds} s, Who's watching");
@@ -742,6 +765,47 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     if (isDesktop) windowManager.addListener(this);
     // Esc / Backspace = Back on a computer keyboard.
     if (isDesktop) DesktopBackKey.install(_navigatorKey);
+    // The player's Sleep timer: its last minute asks "Still watching?",
+    // its end stops playback ([_sleepNow]).
+    SleepTimer.instance.onExpire = _sleepNow;
+    SleepTimer.instance.warning.addListener(_onSleepWarning);
+  }
+
+  void _onSleepWarning() {
+    if (!SleepTimer.instance.warning.value) return;
+    final nav = _navigatorKey.currentState;
+    if (nav == null || !_ready || _profileSelection != null) return;
+    unawaited(SleepTimerPrompt.show(nav));
+  }
+
+  /// Groups locked again while one of their channels plays: playback ends
+  /// and the screens close, as for the sleep timer.
+  Future<void> _stopLockedChannel() async {
+    // mpv: full screen, else the guide's preview (full screen takes the
+    // preview's player and empties DesktopMiniPlayer.channel).
+    final playing = usesMediaKit
+        ? DesktopPlayerControl.current?.channel
+        : _playbackService.currentChannel;
+    if (playing == null || !_playlistManager.isChannelLocked(playing)) return;
+    debugPrint('GroupLock: the channel playing is locked again, stopping');
+    await _sleepNow();
+  }
+
+  /// The Sleep timer ran out (nobody answered "Still watching?"): full
+  /// screen and any page over the guide close, then playback stops on
+  /// both players. The TV's own screen saver and standby take it from
+  /// there; nothing starts again by itself.
+  Future<void> _sleepNow() async {
+    if (!_ready) return;
+    _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    // The full-screen player hands its channel to the guide's preview as
+    // it closes: stop after that.
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (usesMediaKit) {
+      DesktopMiniPlayer.instance.clear();
+    } else {
+      await _playbackService.stop();
+    }
   }
 
   @override
@@ -767,6 +831,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     _episodeAlerts?.dispose();
     RecordingService.instance.prepareProgramme = null;
     _goalsAlerts?.dispose();
+    SleepTimer.instance.warning.removeListener(_onSleepWarning);
+    SleepTimer.instance.onExpire = null;
     if (isDesktop) windowManager.removeListener(this);
     super.dispose();
   }
@@ -797,9 +863,27 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     return true;
   }
 
+  /// A playlist's WireGuard tunnel (PlaylistWireGuard) that doesn't answer:
+  /// play without it? (owner, 2026-12-04: ask). No tunnel = yes.
+  Future<bool> _confirmTunnel(Channel channel, int play) async {
+    if (!Platform.isAndroid) return true;
+    // [play]: this play's number (PlaybackService.play counts them before
+    // asking): a newer zap meanwhile = no question for this channel.
+    return PlaylistWireGuard.instance
+        .prepareToPlay(channel.playlistId, Uri.tryParse(channel.url),
+            wanted: () => _playbackService.playGeneration == play,
+            ask: (tunnel, reason) async {
+              final context = _navigatorKey.currentContext;
+              if (context == null) return false;
+              return showWireGuardDownDialog(context, tunnel, reason);
+            });
+  }
+
   /// A download using this account's last connection lets go first.
   Future<bool> _confirmOpen(Channel channel) async {
+    final play = _playbackService.playGeneration;
     if (!await _confirmOverRecording(channel)) return false;
+    if (!await _confirmTunnel(channel, play)) return false;
     await RecordingService.instance.yieldConnection(channel);
     return true;
   }
@@ -969,6 +1053,18 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     try {
       _storage = StorageService();
       await _storage.init();
+      // A playlist's DNS (Settings > Playlist Manager > DNS, PlaylistDns):
+      // its loads, guides and streams; every other connection unchanged.
+      // Android, Apple TV and iPhone (mpv / AetherEngine through
+      // PlaylistDnsRelay).
+      if (PlaylistDns.supported) installPlaylistDns(_storage);
+      // A playlist's WireGuard tunnel (Settings > Playlists & sources >
+      // WireGuard, PlaylistWireGuard): Android, this device only, its file
+      // outside Android's own backup (StorageService.loadWireGuard).
+      if (Platform.isAndroid) {
+        await _storage.loadWireGuard();
+        PlaylistWireGuard.instance.attach(_storage);
+      }
       if (CiTour.enabled) await CiTour.seed(_storage);
       // An update that ran with the app closed stops once the app is on
       // screen; it shares the databases and saves sync times (Settings >
@@ -1061,6 +1157,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
       _playlistManager = PlaylistManager(_storage, _catalogDb);
       desktopPlaylistOff = _playlistManager.isPlaylistOffForViewer;
+      desktopChannelLocked = _playlistManager.isChannelLocked;
+      desktopLiveAudio = (player, channel) async {
+        if (!AudioTrackPreferences.hasOwnChoice(_storage, channel)) return;
+        try {
+          await DesktopAudio.applyRemembered(_storage, channel, player,
+              isCurrent: () => desktopChannelOf(player)?.id == channel.id);
+        } catch (_) {
+          // A player closed meanwhile.
+        }
+      };
       aetherAudioLanguages = (channel) {
         final lang = AudioTrackPreferences.choice(_storage, channel)?['lang'];
         return lang is String && lang.trim().isNotEmpty
@@ -1195,8 +1301,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       });
       _sportsNotifications!.start();
       _viewerProfileService = ViewerProfileService(
-          _storage, _playlistManager, _playbackService,
-          onViewerChanged: _preferences.reloadPaletteForViewer);
+          _storage, _playlistManager, _playbackService, onViewerChanged: () {
+        _preferences.reloadPaletteForViewer();
+        // V-Musik: the new profile's own queue and settings, and its own
+        // YouTube Music sign-in (V-Musik settings).
+        if (!kAppStoreBinary && MusicPlayer.supported) {
+          unawaited(MusicPlayer.instance.switchViewer());
+          YtmAccounts.instance.viewerChanged();
+        }
+      });
       _lockLifecycle = AppLifecycleListener(
           onHide: () => _leftAt ??= DateTime.now(), onResume: _relockIfDue);
       // Apple TV: tvOS keeps the app alive, so it never launched again and
@@ -1258,6 +1371,29 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // A computer: every media_kit player closes before the window does
       // (libmpv crashed on close with players still open, Linux).
       AppExit.beforeQuit = disposeAllDesktopPlayers;
+      // V-Musik: music and video never play together (owner: music stops
+      // the live channel; a channel starting pauses the music).
+      if (!kAppStoreBinary && MusicPlayer.supported) {
+        MusicLibrary.instance = MusicLibrary(_storage);
+        // Startup > Open on can be V-Musik.
+        AppPreferences.musicSupported = true;
+        // Each profile's optional YouTube Music sign-in (V-Musik settings):
+        // its own sealed file, a like / a counted play sent to the account.
+        wireYouTubeMusicAccount(_storage.getActiveViewerId);
+        MusicPlayer.storageHook = _storage;
+        MusicPlayer.stopVideo = () async {
+          if (usesMediaKit) {
+            DesktopMiniPlayer.instance.clear();
+          } else {
+            await _playbackService.stop();
+          }
+        };
+        MusicPlayer.notice = (message) => TopNotice.show(message);
+        MusicPlayer.openNowPlaying = () {
+          final nav = _navigatorKey.currentState;
+          if (nav != null) unawaited(openNowPlayingOn(nav));
+        };
+      }
       AppExit.askFirst = () => _preferences.askBeforeExit;
       AppExit.hint = (message) => _scaffoldMessengerKey.currentState
           ?.showSnackBar(SnackBar(content: Text(message)));
@@ -1344,6 +1480,22 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         }
         ..attach();
 
+      // V-Musik > Use your phone on a TV: its page opened VesperTV here, to
+      // sign in to Google and send the sign-in to that TV over the Wi-Fi.
+      if (!kAppStoreBinary && MusicPlayer.supported) {
+        YtmLinks.instance
+          ..canOpen = (() =>
+              mounted &&
+              _ready &&
+              _profileSelection == null &&
+              _navigatorKey.currentState != null)
+          ..open = (code) async {
+            final nav = _navigatorKey.currentState;
+            if (nav != null) await openMusicLinkForTv(nav, code);
+          }
+          ..attach();
+      }
+
       // TV launcher rows (Settings > Interface > TV home screen): sent each
       // time the app goes away, since that's when the launcher shows them.
       LauncherChannels.instance
@@ -1382,6 +1534,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // already be correct, so there's no way to let the UI go up first
       // this time.
       await _playlistManager.init();
+      if (Platform.isAndroid) {
+        // A playlist added or edited: its servers' DNS; a playlist removed
+        // leaves its WireGuard tunnel.
+        _playlistManager.addListener(() {
+          PlaylistDns.instance.notePlaylists(_playlistManager.profiles);
+          unawaited(PlaylistWireGuard.instance
+              .keepPlaylists(_playlistManager.profiles.map((p) => p.id)));
+        });
+      }
       PerfDiagnostics.mark('playlistInit');
 
       // Brand-new install, nothing configured yet — ask once up front
@@ -1613,6 +1774,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         unawaited(_sportsNotifications?.openPending());
         unawaited(LauncherChannels.instance.openPending());
         unawaited(SyncLinks.instance.openPending());
+        unawaited(YtmLinks.instance.openPending());
       });
       WidgetsBinding.instance.scheduleFrame();
       // `_epgService.init()` was started during the splash (see above);
@@ -1888,6 +2050,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     // The sports home starts with its dashboard, never an unrelated stream.
     if (_preferences.sportsMode || _preferences.hideLiveTv) {
       return skipped('sports mode or Live TV hidden');
+    }
+    // Open on V-Musik: the app opened for the music, and music and live TV
+    // never play together (owner, 2026-12-05).
+    if (_preferences.effectiveStartSection == 'music') {
+      return skipped('Open on V-Musik');
     }
     if (_playbackService.isPlayingSomething) {
       return skipped('already playing');
@@ -2195,7 +2362,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                             colors: [Color(0xFFF0C75E), Color(0xFFC9781A)],
                           ).createShader(bounds),
                           child: const Text(
-                            AppConstants.appName,
+                            kAppDisplayName,
                             style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 28,
@@ -2280,7 +2447,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         if (_profileSelection != null) {
           return MaterialApp(
             key: const ValueKey('startup-profile-selector'),
-            title: AppConstants.appName,
+            title: kAppDisplayName,
             debugShowCheckedModeBanner: false,
             locale: L10n.locale,
             supportedLocales: L10n.supportedLocales,
@@ -2294,7 +2461,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         if (_relaunching) return const ColoredBox(color: Colors.black);
         return MaterialApp(
           key: const ValueKey('application'),
-          title: AppConstants.appName,
+          title: kAppDisplayName,
           debugShowCheckedModeBanner: false,
           scaffoldMessengerKey: _scaffoldMessengerKey,
           navigatorKey: _navigatorKey,
@@ -2322,6 +2489,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               'home': (_) => const HomeScreen(),
               'hub': (_) => const ArchiveScreen(),
               'sports': (_) => const SportsScreen(),
+              // Startup > Open on: V-Musik (owner, 2026-12-05).
+              if (!kAppStoreBinary && MusicPlayer.supported)
+                'music': (_) => const MusicScreen(),
             },
           ),
           // Flutter's own widget strings (text-selection menu, tooltips)

@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import 'epg_channel_info.dart';
 import 'playlist_editor_epg.dart';
 import '../utils/group_regions.dart';
+import '../utils/name_cleanup_presets.dart';
 import 'phone_pairing_service.dart' show privateLanIpv4;
 import 'playback_service.dart';
 import 'playlist_edits.dart';
@@ -158,7 +159,7 @@ class PlaylistEditorServer extends ChangeNotifier {
       ],
       'order': [
         for (final t in titles)
-          {'d': t, if (s.hiddenGroups.contains(t)) 'h': 1},
+          {'d': t, if (s.savedHiddenGroups.contains(t)) 'h': 1},
       ],
       'shown': titles,
       'regions': [
@@ -396,7 +397,7 @@ class PlaylistEditorServer extends ChangeNotifier {
           // Shown groups in their order, with hidden flags.
           'order': [
             for (final g in s.tvGroups)
-              {'d': g.title, if (s.hiddenGroups.contains(g.title)) 'h': 1},
+              {'d': g.title, if (s.savedHiddenGroups.contains(g.title)) 'h': 1},
           ],
           'shown': shown,
           // Saves Undo can take back (Groups tab).
@@ -434,7 +435,7 @@ class PlaylistEditorServer extends ChangeNotifier {
                 {
                   't': g.title,
                   'n': _playlists.liveGroupCount(to, g.title),
-                  if (t.hiddenGroups.contains(g.title)) 'h': 1,
+                  if (t.savedHiddenGroups.contains(g.title)) 'h': 1,
                 },
             ],
           };
@@ -769,6 +770,11 @@ class PlaylistEditorServer extends ChangeNotifier {
     return {
       'edits': e.toJson(),
       'gt': _groupTitlesJson(s, e),
+      // Rules & cleanup > the preset menu (NameCleanupPresets): the
+      // country ones list the tags this playlist uses.
+      'presets': NameCleanupPresets.json(
+          names: [for (final c in s.allLiveChannels) c.sourceName],
+          groups: s.sourceTvGroupTitles),
       'channels': [
         for (final c in s.allLiveChannels)
           {
@@ -779,7 +785,7 @@ class PlaylistEditorServer extends ChangeNotifier {
             if (c.sourceLogoUrl != null) 'l': c.sourceLogoUrl,
             if (s.hiddenChannels.contains(c.rawId)) 'th': 1,
             if (s.editHidden.contains(c.rawId)) 'eh': 1,
-            if (s.hiddenGroups.contains(s.liveGroupOf(c))) 'gh': 1,
+            if (s.savedHiddenGroups.contains(s.liveGroupOf(c))) 'gh': 1,
             if (_playlists.placementOf(c) case final p?) ...{
               if (p.moved != null) 'mv': p.moved,
               if (p.copies.isNotEmpty) 'cp': p.copies,
@@ -912,7 +918,7 @@ class _GroupsSnapshot {
       kind,
       kind == 'tv' ? Map.of(s.edits.groupNames) : const {},
       List.of(s.groupOrder[kind] ?? const <String>[]),
-      {...s.hiddenGroups.where(titles.contains)},
+      {...s.savedHiddenGroups.where(titles.contains)},
     );
   }
 

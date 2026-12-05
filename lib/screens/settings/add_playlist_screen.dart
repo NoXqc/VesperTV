@@ -8,6 +8,8 @@ import '../../models/playlist_profile.dart';
 import '../../services/app_preferences.dart';
 import '../../services/epg_service.dart';
 import '../../services/playlist_manager.dart';
+import '../../services/playlist_dns.dart';
+import '../../services/playlist_wireguard.dart';
 import '../../services/xtream_api_service.dart';
 import '../../utils/constants.dart';
 import '../../utils/desktop_platform.dart' show isDesktopTarget;
@@ -74,6 +76,10 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
   late TextEditingController _nameController;
   late TextEditingController _m3uController;
   late TextEditingController _epgController;
+
+  /// Android: the playlist's WireGuard tunnel from its first request
+  /// (PlaylistWireGuard); '' = none.
+  String _tunnelId = '';
   late TextEditingController _xtreamServerController;
   late TextEditingController _xtreamUsernameController;
   late TextEditingController _xtreamPasswordController;
@@ -254,6 +260,9 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
             username: existing.xtreamUsername ?? '',
             password: existing.xtreamPassword ?? '')
         : null;
+    _tunnelId = existing == null
+        ? ''
+        : PlaylistWireGuard.instance.tunnelFor(existing.id)?.id ?? '';
     _epgController = TextEditingController(
         text: existing == null
             ? (seed?.isXtream == true ? '' : (seed?.epgUrl ?? ''))
@@ -517,6 +526,29 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
     });
   }
 
+  /// The WireGuard tunnel picker (Android, once a tunnel is imported): a
+  /// provider blocked here loads through it from the first request.
+  List<Widget> _tunnelPicker() {
+    final wg = PlaylistWireGuard.instance;
+    if (!PlaylistWireGuard.supported || wg.tunnels.isEmpty) return const [];
+    return [
+      const SizedBox(height: 16),
+      DropdownButtonFormField<String>(
+        initialValue: wg.tunnelById(_tunnelId) == null ? '' : _tunnelId,
+        decoration: InputDecoration(
+          labelText: tr('WireGuard tunnel'),
+          border: const OutlineInputBorder(),
+        ),
+        items: [
+          DropdownMenuItem(value: '', child: Text(tr('No tunnel'))),
+          for (final t in wg.tunnels)
+            DropdownMenuItem(value: t.id, child: Text(t.name)),
+        ],
+        onChanged: (value) => setState(() => _tunnelId = value ?? ''),
+      ),
+    ];
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     if (_mode == 'phone') {
@@ -632,6 +664,13 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       // TiviMate does: shows and episodes load when opened instead of a
       // 1.28M-entry list stored on every update (~10 min on a Formuler).
       // The M3U is the fallback when the login doesn't work.
+      // The playlist's WireGuard tunnel (PlaylistWireGuard) before its first
+      // request: a provider blocked here loads through it.
+      if (PlaylistWireGuard.supported) {
+        await PlaylistWireGuard.instance
+            .assign(playlistId, _tunnelId.isEmpty ? null : _tunnelId);
+        PlaylistDns.instance.notePlaylists([profile]);
+      }
       final m3uProfile = profile.isXtream ? null : profile;
       final asXtream =
           m3uProfile == null ? null : await _xtreamProfileFor(m3uProfile);
@@ -1084,6 +1123,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                         _addButtonFocus.requestFocus(),
                                   ),
                                 ),
+                                ..._tunnelPicker(),
                               ] else if (_mode == 'smart' && !_smartParsed) ...[
                                 // Stage 1: paste box. Deliberately doesn't try to guess a
                                 // name/activation-date the way this doesn't apply to us at
@@ -1252,6 +1292,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                         _addButtonFocus.requestFocus(),
                                   ),
                                 ),
+                                ..._tunnelPicker(),
                                 const SizedBox(height: 4),
                                 Text(
                                   tr('Leave blank to use the panel\'s own xmltv.php. Set this if your provider\'s EPG is empty or unreliable (e.g. a third-party feed like EPGgenius) — it only fills in a channel if that feed\'s ids match this panel\'s.'),
@@ -1337,6 +1378,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                         _addButtonFocus.requestFocus(),
                                   ),
                                 ),
+                                ..._tunnelPicker(),
                                 const SizedBox(height: 4),
                                 Text(
                                   tr('Leave blank to use the panel\'s own xmltv.php. Set this if your provider\'s EPG is empty or unreliable (e.g. a third-party feed like EPGgenius) — it only fills in a channel if that feed\'s ids match this panel\'s.'),

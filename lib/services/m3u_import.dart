@@ -9,6 +9,7 @@ import '../models/channel.dart';
 import '../models/xtream_series.dart';
 import 'catalog_database.dart';
 import 'm3u_parser.dart';
+import 'playlist_dns.dart';
 
 /// An M3U list stored the way an Xtream catalog is: live channels in
 /// memory, movies and episodes in [CatalogDatabase] (episodes grouped into
@@ -32,8 +33,12 @@ class M3uImport {
       void Function(int bytes)? onProgress}) async {
     // Opened (and upgraded) here first: the isolate only joins it.
     await catalog.ping();
+    // The playlist's DNS / WireGuard tunnel for the isolate's download (its
+    // tunnel's engine starts here; one that can't fails the load).
+    final route = await PlaylistDns.instance.routeFor(playlistId);
     final job = _Job(
       url: url,
+      route: route,
       playlistId: playlistId,
       dbPath: await catalog.path,
       catalogPath: catalogPath,
@@ -87,6 +92,7 @@ class M3uImport {
       Isolate.run(() => _import(job, progress));
 
   static Future<M3uImported> _import(_Job job, SendPort progress) async {
+    PlaylistDns.installRoute(job.route);
     final token = job.token;
     if (token != null) {
       BackgroundIsolateBinaryMessenger.ensureInitialized(token);
@@ -358,9 +364,14 @@ class _Job {
     required this.favoriteSeries,
     required this.epgOverrides,
     required this.mark,
+    this.route,
   });
 
   final String url;
+
+  /// The playlist's routing ([PlaylistDns.routeFor]): `HttpOverrides.global`
+  /// is per isolate.
+  final PlaylistNetRoute? route;
   final String playlistId;
   final String dbPath;
   final String catalogPath;

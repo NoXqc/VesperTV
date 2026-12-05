@@ -39,11 +39,13 @@ import java.util.concurrent.Executors
 class LauncherChannels(activity: Activity) {
     companion object {
         private const val TAG = "VesperLauncher"
-        private const val SCHEME = "vespertv"
         private const val HOST = "launcher"
     }
 
     private val context: Context = activity.applicationContext
+
+    /** vespertv, or vespertv-alpha in the alpha build installed beside it. */
+    private val scheme = AppLinks.scheme(context)
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
@@ -58,7 +60,7 @@ class LauncherChannels(activity: Activity) {
     /** The app was opened (or brought back) from one of our cards. */
     fun onIntent(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme != SCHEME || data.host != HOST) return
+        if (data.scheme != scheme || data.host != HOST) return
         pendingLink = data.toString()
         // Once: recreating the activity must not open the card again.
         intent.data = null
@@ -355,7 +357,7 @@ class LauncherChannels(activity: Activity) {
      * tells cards apart by their link and wouldn't redraw one that kept it. Dart reads only `k`.
      */
     private fun cardLink(key: String, version: String?): Uri {
-        val builder = Uri.Builder().scheme(SCHEME).authority(HOST).path("open")
+        val builder = Uri.Builder().scheme(scheme).authority(HOST).path("open")
             .appendQueryParameter("k", key)
         if (version != null) builder.appendQueryParameter("v", version)
         val data = builder.build()

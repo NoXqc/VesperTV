@@ -1487,8 +1487,8 @@ const Map<String, String> kFr = {
   'The transfer didn\'t go through. Try again.':
       "Le transfert n'a pas fonctionné. Réessayez.",
   'Transfer complete': "Transfert terminé",
-  'VesperTV will close now. Open it again to load your playlists.':
-      "VesperTV va se fermer. Rouvrez-le pour charger vos listes.",
+  '{app} will close now. Open it again to load your playlists.':
+      "{app} va se fermer. Rouvrez-le pour charger vos listes.",
   'Enter the code shown on the other device':
       "Entrez le code affiché sur l'autre appareil",
   'Ready to copy': "Prêt à copier",
@@ -4664,6 +4664,545 @@ const Map<String, String> kFr = {
   "Video player": "Lecteur vidéo",
   "Automatic: full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode and Dolby Atmos reaches your receiver. A stream it can't open plays with mpv instead. AetherEngine: never switches to mpv (to try it out). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie.":
       "Automatique : le plein écran passe par AetherEngine, avec le lecteur vidéo d’Apple : le Dolby Vision et le HDR font basculer le téléviseur dans le bon mode, et le Dolby Atmos arrive jusqu’à votre ampli. Un flux qu’il ne peut pas ouvrir passe par mpv. AetherEngine : jamais de passage à mpv (pour l’essayer). mpv : le lecteur que VesperTV a toujours eu. L’aperçu, le mini-lecteur et le Multivue utilisent toujours mpv. S’applique à partir de la prochaine chaîne ou du prochain film.",
+  // V-Musik (2026-12-04).
+  "Play next":
+      "Lire ensuite",
+  "Add to queue":
+      "Ajouter à la file d'attente",
+  "Start radio":
+      "Lancer la radio",
+  "Remove from Liked songs":
+      "Retirer des titres aimés",
+  "Like":
+      "J'aime",
+  "Add to playlist…":
+      "Ajouter à une playlist…",
+  "Go to album":
+      "Voir l'album",
+  "Go to artist":
+      "Voir l'artiste",
+  "Remove from queue":
+      "Retirer de la file d'attente",
+  "Remove from this playlist":
+      "Retirer de cette playlist",
+  "{title} plays next":
+      "{title} sera lu ensuite",
+  "Added to the queue":
+      "Ajouté à la file d'attente",
+  "{title} radio":
+      "Radio {title}",
+  "Add to playlist":
+      "Ajouter à une playlist",
+  "New playlist…":
+      "Nouvelle playlist…",
+  "New playlist":
+      "Nouvelle playlist",
+  "Added to {name}":
+      "Ajouté à {name}",
+  "Import from Spotify":
+      "Importer depuis Spotify",
+  "A public Spotify playlist or album: its songs are found on YouTube Music and saved as your playlist.":
+      "Une playlist ou un album Spotify public : ses titres sont trouvés sur YouTube Music et enregistrés comme votre playlist.",
+  "Send the link from your phone":
+      "Envoyer le lien depuis votre téléphone",
+  "Type the link":
+      "Saisir le lien",
+  "Spotify link":
+      "Lien Spotify",
+  "Spotify playlist or album link":
+      "Lien d'une playlist ou d'un album Spotify",
+  "That isn't a Spotify playlist or album link.":
+      "Ce n'est pas un lien de playlist ou d'album Spotify.",
+  "Reading the playlist…":
+      "Lecture de la playlist…",
+  "Finding songs: {done} of {total}":
+      "Recherche des titres : {done} sur {total}",
+  "Couldn't read that Spotify link. Is the playlist public?":
+      "Impossible de lire ce lien Spotify. La playlist est-elle publique ?",
+  "{name}: {found} of {total} songs found":
+      "{name} : {found} titres trouvés sur {total}",
+  "Playing from":
+      "Lecture depuis",
+  "Shuffle":
+      "Aléatoire",
+  "Repeat":
+      "Répéter",
+  "Repeat all":
+      "Tout répéter",
+  "Repeat this song":
+      "Répéter ce titre",
+  "Now playing":
+      "En cours de lecture",
+  "Lyrics":
+      "Paroles",
+  "Up next":
+      "À suivre",
+  "Sound":
+      "Son",
+  "No lyrics for this song.":
+      "Pas de paroles pour ce titre.",
+  "Stops in {minutes} min":
+      "S'arrête dans {minutes} min",
+  "Same loudness for every song":
+      "Même volume pour tous les titres",
+  "Turns loud songs down to YouTube Music's level.":
+      "Baisse les titres trop forts au niveau de YouTube Music.",
+  "Keep playing similar songs":
+      "Continuer avec des titres similaires",
+  "When an album or playlist ends, a radio of its last song carries on.":
+      "Quand un album ou une playlist se termine, une radio de son dernier titre prend le relais.",
+  "Stops at the end of this song":
+      "S'arrête à la fin de ce titre",
+  "Stop the music":
+      "Arrêter la musique",
+  "{minutes} minutes":
+      "{minutes} minutes",
+  "End of this song":
+      "Fin de ce titre",
+  "Album":
+      "Album",
+  "Artist":
+      "Artiste",
+  "Length {time}":
+      "Durée {time}",
+  "From YouTube Music.":
+      "Depuis YouTube Music.",
+  "Liked songs":
+      "Titres aimés",
+  "{name} mix":
+      "Mix {name}",
+  "Removed from your library":
+      "Retiré de votre bibliothèque",
+  "Saved to your library":
+      "Enregistré dans votre bibliothèque",
+  "Rename playlist":
+      "Renommer la playlist",
+  "Clear history?":
+      "Effacer l'historique ?",
+  "Quick picks start over from what you play next.":
+      "Les sélections rapides repartiront de ce que vous écouterez ensuite.",
+  "Clear history":
+      "Effacer l'historique",
+  "Songs you like show here. Hold OK on a song (or press and hold it) and pick Like.":
+      "Les titres que vous aimez s'affichent ici. Maintenez OK sur un titre (ou appuyez longuement dessus) et choisissez J'aime.",
+  "Songs you play show here.":
+      "Les titres que vous écoutez s'affichent ici.",
+  "Add songs with Add to playlist… in a song's menu (hold OK on it, or press and hold it).":
+      "Ajoutez des titres avec Ajouter à une playlist… dans le menu d'un titre (maintenez OK dessus, ou appuyez longuement).",
+  "{n} song": "{n} titre",
+  "{n} songs": "{n} titres",
+  "Top songs":
+      "Titres phares",
+  "Mix":
+      "Mix",
+  "All songs":
+      "Tous les titres",
+  "Saved":
+      "Enregistré",
+  "Library":
+      "Bibliothèque",
+  "Songs, albums, artists":
+      "Titres, albums, artistes",
+  "Top results":
+      "Meilleurs résultats",
+  "Top result":
+      "Meilleur résultat",
+  "Songs":
+      "Titres",
+  "Albums":
+      "Albums",
+  "Artists":
+      "Artistes",
+  "Videos":
+      "Vidéos",
+  "Nothing found for \"{query}\".":
+      "Aucun résultat pour « {query} ».",
+  "{artist} station":
+      "Station {artist}",
+  "Starting {name}…":
+      "Lancement de {name}…",
+  "Play a few songs: your quick picks are made from what you listen to.":
+      "Écoutez quelques titres : vos sélections rapides sont faites à partir de ce que vous écoutez.",
+  "Quick picks":
+      "Sélections rapides",
+  "Based on what you play":
+      "Selon ce que vous écoutez",
+  "Listen again":
+      "À réécouter",
+  "Your stations":
+      "Vos stations",
+  "Station":
+      "Station",
+  "Forgotten favourites":
+      "Favoris oubliés",
+  "Stations of the artists you play most show here. Or pick a mood below.":
+      "Les stations des artistes que vous écoutez le plus apparaissent ici. Ou choisissez une ambiance plus bas.",
+  "Song radios":
+      "Radios de titres",
+  "From songs you played":
+      "À partir des titres écoutés",
+  "Moods & genres":
+      "Ambiances et genres",
+  "Your music":
+      "Votre musique",
+  "Your playlists":
+      "Vos playlists",
+  "Saved albums":
+      "Albums enregistrés",
+  "Saved playlists":
+      "Playlists enregistrées",
+  "YouTube Music didn't answer. Check the connection and try again.":
+      "YouTube Music n'a pas répondu. Vérifiez la connexion et réessayez.",
+  "YouTube Music didn't answer. Try again.":
+      "YouTube Music n'a pas répondu. Réessayez.",
+  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
+      "YouTube refuse de lire la musique sur cette connexion : il demande de confirmer que vous n'êtes pas un robot. Vous utilisez un VPN ? Essayez un autre serveur ou désactivez-le.",
+  "Couldn't play {title}.":
+      "Impossible de lire {title}.",
+  "3 songs in a row couldn't play, so the music is paused. Check the connection, then press Play.":
+      "Impossible de lire 3 morceaux d'affilée : la musique est en pause. Vérifiez la connexion, puis appuyez sur Lecture.",
+  "Removes the V-Musik tab (music from YouTube Music).":
+      "Retire l'onglet V-Musik (la musique de YouTube Music).",
+  "Hide V-Musik":
+      "Masquer V-Musik",
+  "Hides V-Musik (music).":
+      "Masque V-Musik (la musique).",
+  // V-Musik (2026-12-04).
+  "Spotify shows a playlist's first 100 songs: the rest weren't imported.":
+      "Spotify n'affiche que les 100 premiers titres d'une playlist : les autres n'ont pas été importés.",
+  // V-Musik (2026-12-04).
+  "About":
+      "À propos",
+  "MORE":
+      "PLUS",
+  "LESS":
+      "MOINS",
+  "For you":
+      "Pour vous",
+  "Search your library":
+      "Rechercher dans votre bibliothèque",
+  "Artists you follow":
+      "Artistes suivis",
+  // Player > Sleep timer; Settings > TV guide (EPG) > Guide times.
+  "Sleep timer": "Minuterie de veille",
+  "Timer off": "Pas de minuterie",
+  "{n} minutes": "{n} minutes",
+  "End of this programme ({time})": "Fin de cette émission ({time})",
+  "Sleep": "Veille",
+  "Sleep · {n} min": "Veille · {n} min",
+  "Still watching?": "Toujours là ?",
+  "The sleep timer stops playback in a minute.":
+      "La minuterie de veille arrête la lecture dans une minute.",
+  "Keep watching ({n} more minutes)": "Continuer ({n} minutes de plus)",
+  "Stop now": "Arrêter maintenant",
+  "Guide time": "Heure du guide",
+  "Guide times": "Heures du guide",
+  "If every programme of a guide starts too early or too late, move that guide's times here.":
+      "Si toutes les émissions d'un guide commencent trop tôt ou trop tard, décalez ici les heures de ce guide.",
+  "Guide time saved. Updating the guide…":
+      "Heure du guide enregistrée. Mise à jour du guide…",
+  "Guide's own times": "Heures du guide (sans décalage)",
+  "{h} h": "{h} h",
+  // Hold OK on a group > Lock with PIN (groups locked with the parental PIN).
+  "Lock again now": "Verrouiller de nouveau",
+  "Remove the PIN lock": "Retirer le verrou NIP",
+  "The PIN lock is off for {group}.": "Le verrou NIP est retiré pour {group}.",
+  "{group} is locked with the PIN. Its channels show again once the PIN opens it.":
+      "{group} est verrouillé avec le NIP. Ses chaînes reviennent une fois le groupe ouvert avec le NIP.",
+  "This group is locked with the PIN.": "Ce groupe est verrouillé avec le NIP.",
+  "Select the group to enter the PIN.":
+      "Sélectionnez le groupe pour entrer le NIP.",
+  "Locked with the PIN": "Verrouillé avec le NIP",
+  "This channel is in a group locked with the PIN. Open the group with the PIN to watch it.":
+      "Cette chaîne fait partie d’un groupe verrouillé avec le NIP. Ouvrez le groupe avec le NIP pour la regarder.",
+  "Groups opened with the PIN lock again at the same time.":
+      "Les groupes ouverts avec le NIP se verrouillent de nouveau au même moment.",
+  // Sports Trak > a finished game > Highlights.
+  "Highlights": "Faits saillants",
+  "Condensed game": "Match condensé",
+  "Recap": "Résumé",
+  "Goal": "But",
+  "Looking for highlights…": "Recherche des faits saillants…",
+  "No highlights yet. The leagues usually post them within a few hours after the game.":
+      "Pas encore de faits saillants. Les ligues les publient habituellement dans les heures qui suivent le match.",
+  "This video could not be opened.": "Impossible d'ouvrir cette vidéo.",
+  // Settings > Playlist Manager > a playlist > DNS.
+  "DNS": "DNS",
+  "System": "Système",
+  "DNS for this provider": "DNS pour ce fournisseur",
+  "System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel.":
+      "Système : le DNS de votre fournisseur Internet, puis Cloudflare / Google s'il ne trouve pas ce fournisseur. Cloudflare ou Google : toujours le leur, pour un fournisseur que votre fournisseur Internet bloque. Pour les listes, guides et chaînes de ce fournisseur, sur cet appareil seulement. S'applique dès la prochaine chaîne.",
+  "Logos only": "Logos seulement",
+  "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
+      "Le guide montre le logo de chaque chaîne sans son nom, en plus grand, dans une colonne plus étroite qui laisse plus de place aux émissions. Une chaîne sans logo garde son nom.",
+  // Settings > Appearance > Live TV > Channel name width; Release notes.
+  "Channel name width": "Largeur des noms de chaînes",
+  "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
+      "La largeur de la colonne des chaînes dans l'Horaire. Plus large, les noms longs tiennent ; les émissions ont moins de place.",
+  "Wide": "Large",
+  "Wider": "Plus large",
+  "Up: read all the notes": "Haut : lire toutes les notes",
+  "Release notes": "Notes de version",
+  "What changed in each version": "Ce qui a changé dans chaque version",
+  "Test build {version}": "Version de test {version}",
+  "Installed": "Installée",
+  "No release notes found.": "Aucune note de version trouvée.",
+  // WireGuard per playlist (2026-12-04).
+  "A key in the WireGuard file is not valid.":
+      "Une clé du fichier WireGuard n'est pas valide.",
+  "A playlist through a WireGuard tunnel (VPN), on this device only":
+      "Une liste à travers un tunnel WireGuard (VPN), sur cet appareil seulement",
+  "Connected: the WireGuard server answers.":
+      "Connecté : le serveur WireGuard répond.",
+  "Couldn't download the WireGuard file ({error}).":
+      "Impossible de télécharger le fichier WireGuard ({error}).",
+  "Couldn't find the WireGuard server's address.":
+      "Impossible de trouver l'adresse du serveur WireGuard.",
+  "Couldn't read this file.":
+      "Impossible de lire ce fichier.",
+  "No WireGuard tunnels on this device yet.":
+      "Aucun tunnel WireGuard sur cet appareil pour l'instant.",
+  "No playlist uses it yet":
+      "Aucune liste ne l'utilise encore",
+  "OK on a tunnel: test, rename or remove it. A playlist picks its tunnel in Settings > Playlist Manager.":
+      "OK sur un tunnel : le tester, le renommer ou le supprimer. Une liste choisit son tunnel dans Paramètres > Gestion des listes.",
+  "Pick a file":
+      "Choisir un fichier",
+  "Play without WireGuard":
+      "Lire sans WireGuard",
+  "Play without WireGuard?":
+      "Lire sans WireGuard ?",
+  "Send a playlist's lists, guides and channels through a WireGuard tunnel: the .conf file from your VPN provider or your own WireGuard server. Nothing else on this device goes through it, and no VPN permission is asked. Kept on this device only: import it on each device.":
+      "Faites passer une liste (son chargement, ses guides et ses chaînes) par un tunnel WireGuard : le fichier .conf de votre fournisseur VPN ou de votre propre serveur WireGuard. Rien d'autre sur cet appareil n'y passe, et aucune autorisation VPN n'est demandée. Gardé sur cet appareil seulement : importez-le sur chaque appareil.",
+  "Test the tunnel":
+      "Tester le tunnel",
+  "The WireGuard file has no Address.":
+      "Le fichier WireGuard n'a pas d'Address.",
+  "The WireGuard file has no AllowedIPs.":
+      "Le fichier WireGuard n'a pas d'AllowedIPs.",
+  "The WireGuard file has no [Peer] with an Endpoint.":
+      "Le fichier WireGuard n'a pas de [Peer] avec un Endpoint.",
+  "The WireGuard file's Endpoint should look like server:51820.":
+      "L'Endpoint du fichier WireGuard doit ressembler à serveur:51820.",
+  "The WireGuard server didn't answer: check the file and this device's internet.":
+      "Le serveur WireGuard n'a pas répondu : vérifiez le fichier et la connexion internet de cet appareil.",
+  "The WireGuard tunnel didn't start: {reason}":
+      "Le tunnel WireGuard n'a pas démarré : {reason}",
+  "The WireGuard tunnel stopped.":
+      "Le tunnel WireGuard s'est arrêté.",
+  "The tunnel is up, but this playlist's server didn't answer through it.":
+      "Le tunnel fonctionne, mais le serveur de cette liste n'a pas répondu à travers lui.",
+  "This is not a WireGuard file: it has no [Interface] with a PrivateKey.":
+      "Ce n'est pas un fichier WireGuard : il n'a pas de [Interface] avec une PrivateKey.",
+  "This playlist's lists, guides and channels go through the tunnel, on this device only; its DNS is the tunnel's. Applies from the next channel.":
+      "Le chargement, les guides et les chaînes de cette liste passent par le tunnel, sur cet appareil seulement ; son DNS est celui du tunnel. S'applique dès la prochaine chaîne.",
+  "Used by {names}":
+      "Utilisé par {names}",
+  "WireGuard":
+      "WireGuard",
+  "WireGuard file or a link to it":
+      "Fichier WireGuard ou un lien vers celui-ci",
+  "WireGuard isn't in this build of VesperTV.":
+      "WireGuard n'est pas inclus dans cette version de VesperTV.",
+  "WireGuard tunnel":
+      "Tunnel WireGuard",
+  "WireGuard tunnels…":
+      "Tunnels WireGuard…",
+  "Without it, this channel connects straight to the provider and your internet provider can see it. VesperTV asks again once the tunnel answers.":
+      "Sans lui, cette chaîne se connecte directement au fournisseur et votre fournisseur internet peut le voir. VesperTV redemandera quand le tunnel répondra.",
+  "Your tunnels":
+      "Vos tunnels",
+  "{name} imported. Pick it for a playlist in Playlist Manager.":
+      "{name} importé. Choisissez-le pour une liste dans Gestion des listes.",
+  "{n} playlists use it: they go back to their usual connection.":
+      "{n} listes l'utilisent : elles reprennent leur connexion habituelle.",
+  "No tunnel":
+      "Aucun tunnel",
+  "Scan this code with your phone camera on the same Wi-Fi, then paste or pick the WireGuard file there. It comes straight to this TV over your Wi-Fi, for you to check and import.":
+      "Scannez ce code avec l'appareil photo de votre téléphone, sur le même Wi-Fi, puis collez ou choisissez le fichier WireGuard. Il arrive directement sur cette TV par votre Wi-Fi, pour que vous le vérifiiez et l'importiez.",
+  // V-Musik settings: the YouTube Music account, merged bars (2026-12-05).
+  "Google didn't sign you in. Try again.":
+      "Google ne vous a pas connecté. Réessayez.",
+  "Signed in as {name}.":
+      "Connecté en tant que {name}.",
+  "This device has no Wi-Fi address, so a phone can't reach it.":
+      "Cet appareil n'a pas d'adresse Wi-Fi, un téléphone ne peut donc pas l'atteindre.",
+  "Signed out of YouTube Music on this device.":
+      "Déconnecté de YouTube Music sur cet appareil.",
+  "V-Musik settings":
+      "Paramètres V-Musik",
+  "YouTube Music account":
+      "Compte YouTube Music",
+  "Merge the bars when scrolling":
+      "Fusionner les barres au défilement",
+  "Like Square: scrolled down, the player and the tabs become one bar. Its Home button brings the tabs back; the top of the page shows both again.":
+      "Comme Square : en faisant défiler vers le bas, le lecteur et les onglets forment une seule barre. Son bouton Accueil ramène les onglets ; en haut de la page, les deux réapparaissent.",
+  "Scan this with an Android phone that has VesperTV, on the same Wi-Fi as this TV. Sign in to Google there: the sign-in comes straight here.":
+      "Scannez ce code avec un téléphone Android où VesperTV est installé, sur le même Wi-Fi que cette TV. Connectez-vous à Google là-bas : la connexion arrive directement ici.",
+  "On an iPhone, use Sign in on this TV.":
+      "Sur un iPhone, utilisez Se connecter sur cette TV.",
+  "The sign-in stays on this device, for this profile only. It never goes into sync, backups, Transfer or Send log, and never to VesperTV.":
+      "La connexion reste sur cet appareil, pour ce profil uniquement. Elle n'entre jamais dans la synchronisation, les sauvegardes, le Transfert ou Envoyer le journal, et n'est jamais envoyée à VesperTV.",
+  "Signed in to YouTube Music":
+      "Connecté à YouTube Music",
+  "Add songs played here to my YouTube history":
+      "Ajouter les titres écoutés ici à mon historique YouTube",
+  "YouTube Music's own Quick picks then learn from what you play in V-Musik.":
+      "Les Sélections rapides de YouTube Music apprennent alors de ce que vous écoutez dans V-Musik.",
+  "Sign out":
+      "Se déconnecter",
+  "Sign in on this TV":
+      "Se connecter sur cette TV",
+  "Sign in with Google":
+      "Se connecter avec Google",
+  "YouTube Music signed this device out. Sign in again to see your own music.":
+      "YouTube Music a déconnecté cet appareil. Reconnectez-vous pour voir votre propre musique.",
+  "Optional: sign in to see your own Quick picks and mixes, liked songs, playlists, albums and artists from YouTube Music.":
+      "Facultatif : connectez-vous pour voir vos propres Sélections rapides et mix, titres aimés, playlists, albums et artistes de YouTube Music.",
+  "Checking with YouTube Music…":
+      "Vérification auprès de YouTube Music…",
+  "The TV didn't take it. Open Use your phone on the TV again and scan its new QR.":
+      "La TV ne l'a pas pris en compte. Rouvrez Utiliser votre téléphone sur la TV et scannez son nouveau QR.",
+  "Couldn't reach {tv}. Is this phone on the same Wi-Fi?":
+      "Impossible de joindre {tv}. Ce téléphone est-il sur le même Wi-Fi ?",
+  "Sign in to YouTube Music for {tv}":
+      "Se connecter à YouTube Music pour {tv}",
+  "Done: {name} is signed in on {tv}.":
+      "Terminé : {name} est connecté sur {tv}.",
+  "Your Google sign-in goes straight to the TV over your Wi-Fi. This phone keeps nothing.":
+      "Votre connexion Google va directement à la TV via votre Wi-Fi. Ce téléphone ne garde rien.",
+  "This device can't show Google's sign-in page.":
+      "Cet appareil ne peut pas afficher la page de connexion de Google.",
+  "Sending to {tv}…":
+      "Envoi vers {tv}…",
+  "Link YouTube Music on {tv}":
+      "Associer YouTube Music sur {tv}",
+  "Open VesperTV on this phone and sign in with Google there. The sign-in goes straight to the TV over your Wi-Fi.":
+      "Ouvrez VesperTV sur ce téléphone et connectez-vous à Google là-bas. La connexion va directement à la TV via votre Wi-Fi.",
+  "Open VesperTV":
+      "Ouvrir VesperTV",
+  "VesperTV isn't on this phone. Install it, or use Sign in on this TV.":
+      "VesperTV n'est pas sur ce téléphone. Installez-le, ou utilisez Se connecter sur cette TV.",
+  "Your YouTube Music playlists":
+      "Vos playlists YouTube Music",
+  "Your YouTube Music albums":
+      "Vos albums YouTube Music",
+  "Artists you follow on YouTube Music":
+      "Artistes que vous suivez sur YouTube Music",
+  "YouTube Music account, bars, sound":
+      "Compte YouTube Music, barres, son",
+  // Startup > Open on: V-Musik (2026-12-05).
+  "No channel plays at start: music and live TV never play together.":
+      "Aucune chaîne ne démarre à l'ouverture : la musique et la télé en direct ne jouent jamais en même temps.",
+  // V-Musik: Import from Spotify, Open VesperTV on V-Musik (2026-12-05).
+  "Your whole library, one playlist, or through YouTube Music":
+      "Toute votre bibliothèque, une seule playlist, ou via YouTube Music",
+  "Open VesperTV on V-Musik":
+      "Ouvrir VesperTV sur V-Musik",
+  "This device only (never synced). No channel plays at start.":
+      "Cet appareil uniquement (jamais synchronisé). Aucune chaîne ne se lance au démarrage.",
+  "Importing from Spotify: {n} of {total}":
+      "Import depuis Spotify : {n} sur {total}",
+  "Your whole Spotify library":
+      "Toute votre bibliothèque Spotify",
+  "Liked Songs, every playlist, saved albums and artists, from Spotify's own data download.":
+      "Titres aimés, toutes les playlists, albums enregistrés et artistes, issus du téléchargement de données de Spotify.",
+  "One playlist or album":
+      "Une playlist ou un album",
+  "A public playlist's or album's link.":
+      "Le lien d'une playlist ou d'un album public.",
+  "Through your YouTube Music account":
+      "Via votre compte YouTube Music",
+  "A transfer service copies Spotify to YouTube Music; sign in here and it shows in Library.":
+      "Un service de transfert copie Spotify vers YouTube Music ; connectez-vous ici et tout apparaît dans la Bibliothèque.",
+  "That isn't Spotify's data download. Pick the ZIP from Spotify's email.":
+      "Ce n'est pas le téléchargement de données de Spotify. Choisissez le ZIP de l'e-mail de Spotify.",
+  "This device can't open a file picker.":
+      "Cet appareil ne peut pas ouvrir de sélecteur de fichiers.",
+  "V-Musik finds every song on YouTube Music and fills your Library: Liked Songs, playlists, saved albums and artists. Nothing is sent to VesperTV, and no Spotify sign-in is needed.":
+      "V-Musik trouve chaque titre sur YouTube Music et remplit votre Bibliothèque : titres aimés, playlists, albums enregistrés et artistes. Rien n'est envoyé à VesperTV, et aucune connexion à Spotify n'est nécessaire.",
+  "1. Ask Spotify for your data":
+      "1. Demandez vos données à Spotify",
+  "On spotify.com: Account > Privacy > Download your data. Tick Account data and ask for it. Spotify emails you a link when it's ready; it can take a few days.":
+      "Sur spotify.com : Account > Privacy > Download your data. Cochez Account data et faites la demande. Spotify vous envoie un lien par e-mail quand c'est prêt ; cela peut prendre quelques jours.",
+  "Spotify's privacy page":
+      "Page de confidentialité de Spotify",
+  "2. Bring the file here":
+      "2. Apportez le fichier ici",
+  "Scan this with your phone, on the same Wi-Fi, and pick the ZIP from Spotify's email.":
+      "Scannez ceci avec votre téléphone, sur le même Wi-Fi, et choisissez le ZIP de l'e-mail de Spotify.",
+  "The ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "Le ZIP de l'e-mail de Spotify (my_spotify_data.zip), ou les fichiers JSON qu'il contient.",
+  "Send it from my phone":
+      "L'envoyer depuis mon téléphone",
+  "Choose the file":
+      "Choisir le fichier",
+  "In the file:":
+      "Dans le fichier :",
+  "Liked Songs ({n})":
+      "Titres aimés ({n})",
+  "Playlists ({n})":
+      "Playlists ({n})",
+  "Saved albums ({n})":
+      "Albums enregistrés ({n})",
+  "Artists you follow ({n})":
+      "Artistes suivis ({n})",
+  "Start my Quick picks from what I played on Spotify":
+      "Baser mes Sélections rapides sur ce que j'ai écouté sur Spotify",
+  "Also add them to my YouTube Music account":
+      "Les ajouter aussi à mon compte YouTube Music",
+  "Liked Songs and playlists, so the YouTube Music app has them too.":
+      "Titres aimés et playlists, pour que l'application YouTube Music les ait aussi.",
+  "Each song is looked up on YouTube Music, so a big library takes a while ({n} songs). You can leave this page: it carries on while VesperTV is open.":
+      "Chaque titre est recherché sur YouTube Music, donc une grande bibliothèque prend du temps ({n} titres). Vous pouvez quitter cette page : l'import continue tant que VesperTV est ouvert.",
+  "Finding your songs on YouTube Music: {n} of {total}":
+      "Recherche de vos titres sur YouTube Music : {n} sur {total}",
+  "Finding your albums and artists: {n} of {total}":
+      "Recherche de vos albums et artistes : {n} sur {total}",
+  "Saving to your library…":
+      "Enregistrement dans votre bibliothèque…",
+  "Adding to your YouTube Music account: {n} of {total}":
+      "Ajout à votre compte YouTube Music : {n} sur {total}",
+  "You can leave this page: it carries on while VesperTV is open.":
+      "Vous pouvez quitter cette page : l'import continue tant que VesperTV est ouvert.",
+  "Stop (nothing is added)":
+      "Arrêter (rien n'est ajouté)",
+  "{found} of {total} songs found on YouTube Music.":
+      "{found} titres sur {total} trouvés sur YouTube Music.",
+  "Added: {liked} liked songs, {playlists} playlists, {saved} albums and artists.":
+      "Ajouté : {liked} titres aimés, {playlists} playlists, {saved} albums et artistes.",
+  "Your Quick picks start from what you played on Spotify.":
+      "Vos Sélections rapides se basent sur ce que vous avez écouté sur Spotify.",
+  "On your YouTube Music account: {liked} liked songs, {playlists} playlists.":
+      "Sur votre compte YouTube Music : {liked} titres aimés, {playlists} playlists.",
+  "YouTube Music stopped answering part way. Import the same file again later: only what's missing is added.":
+      "YouTube Music a cessé de répondre en cours de route. Importez de nouveau le même fichier plus tard : seul ce qui manque est ajouté.",
+  "Import another file":
+      "Importer un autre fichier",
+  "Not found on YouTube Music ({n})":
+      "Introuvables sur YouTube Music ({n})",
+  "…and {n} more.":
+      "…et {n} de plus.",
+  "1. Copy Spotify to YouTube Music":
+      "1. Copiez Spotify vers YouTube Music",
+  "A transfer service such as TuneMyMusic or Soundiiz copies your Spotify playlists and liked songs to your YouTube Music account. Do it on your phone or computer. Their free plans copy a limited number of songs.":
+      "Un service de transfert comme TuneMyMusic ou Soundiiz copie vos playlists et titres aimés Spotify vers votre compte YouTube Music. Faites-le sur votre téléphone ou ordinateur. Leurs offres gratuites copient un nombre limité de titres.",
+  "2. Sign in to YouTube Music here":
+      "2. Connectez-vous ici à YouTube Music",
+  "3. Open Library":
+      "3. Ouvrez la Bibliothèque",
+  "Your YouTube Music playlists, albums and artists show in Library, with Liked Music among the playlists.":
+      "Vos playlists, albums et artistes YouTube Music apparaissent dans la Bibliothèque, avec les titres aimés parmi les playlists.",
+  "Sending…":
+      "Envoi…",
+  "Sent. Carry on on the TV.":
+      "Envoyé. Continuez sur la TV.",
+  "It didn't arrive. Is this phone on the same Wi-Fi?":
+      "Il n'est pas arrivé. Ce téléphone est-il sur le même Wi-Fi ?",
+  "Send your Spotify data to {tv}":
+      "Envoyer vos données Spotify à {tv}",
+  "Pick the ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "Choisissez le ZIP de l'e-mail de Spotify (my_spotify_data.zip), ou les fichiers JSON qu'il contient.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

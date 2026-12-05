@@ -24,6 +24,8 @@ import '../widgets/settings_scaffold.dart';
 import '../widgets/sports_widgets.dart';
 import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
+import '../services/game_highlights.dart';
+import '../widgets/game_highlights_sheet.dart';
 
 /// "See all" beside Live now: every live game of the day as one dense row
 /// (clock + down & distance / outs, both teams, the top performers, the
@@ -837,11 +839,24 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
   final ScrollController _scroll = ScrollController();
   final List<FocusNode> _buttons = [];
   final FocusNode _closeNode = FocusNode(debugLabel: 'sports-details-close');
+  final FocusNode _highlightsNode =
+      FocusNode(debugLabel: 'sports-details-highlights');
+
+  /// A finished game's videos found (Highlights shows once there are some;
+  /// not over the player: they play full screen themselves).
+  int _highlights = 0;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    if (!widget.overStream && GameHighlights.offered(widget.game)) {
+      unawaited(GameHighlights.instance.forGame(widget.game).then((list) {
+        if (mounted && list.isNotEmpty) {
+          setState(() => _highlights = list.length);
+        }
+      }));
+    }
     if (widget.game.state == GameState.live) {
       _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
     }
@@ -855,6 +870,7 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
       n.dispose();
     }
     _closeNode.dispose();
+    _highlightsNode.dispose();
     super.dispose();
   }
 
@@ -983,6 +999,15 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
                             },
                             style: const TextStyle(
                                 color: Colors.white54, fontSize: 13)),
+                      ),
+                    if (_highlights > 0)
+                      SportsChip(
+                        focusNode: _highlightsNode,
+                        label: tr('Highlights'),
+                        icon: Icons.smart_display_outlined,
+                        selected: false,
+                        onFocus: () {},
+                        onTap: () => showGameHighlights(context, g),
                       ),
                     SportsChip(
                       focusNode: _closeNode,

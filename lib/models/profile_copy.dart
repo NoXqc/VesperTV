@@ -51,6 +51,8 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
     AppConstants.keyGuideRowDetails,
     AppConstants.keyGuideChannelNumbers,
     AppConstants.keyGuideTwoLineNames,
+    AppConstants.keyGuideLogosOnly,
+    AppConstants.keyGuideNameWidth,
     AppConstants.keyGuideCompact,
     AppConstants.keyCompactUi,
     AppConstants.keyUiSize,

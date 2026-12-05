@@ -15,6 +15,7 @@ import '../widgets/live_buffer_picker.dart';
 import '../widgets/live_source_drawer.dart';
 import '../widgets/episode_drawer.dart';
 import '../widgets/skip_step_picker.dart';
+import '../widgets/sleep_timer_picker.dart';
 import '../widgets/archive_source_drawer.dart';
 import '../widgets/channel_schedule_panel.dart';
 import '../utils/playback_modal_back_guard.dart';
@@ -208,7 +209,8 @@ class _DesktopLiveHistory {
     return [
       for (final c in [..._recent, ...?saved?.recentLiveChannels()])
         if (seen.add(c.id) &&
-            !(desktopPlaylistOff?.call(c.playlistId) ?? false))
+            !(desktopPlaylistOff?.call(c.playlistId) ?? false) &&
+            !(desktopChannelLocked?.call(c) ?? false))
           c,
     ].take(4).toList();
   }
@@ -1725,6 +1727,18 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _openedAt = DateTime.now();
     _errorCheck?.cancel();
     if (_tvError != null) setState(() => _tvError = null);
+    // A group locked with the PIN: openDesktopStream refuses it; say why,
+    // as Android's player does, instead of a black picture, and don't let
+    // the live recovery try again.
+    if (desktopChannelLocked?.call(channel) ?? false) {
+      final why = tr(
+          'This channel is in a group locked with the PIN. Open the group with the PIN to watch it.');
+      DesktopLiveRecovery.of(_player).stop();
+      unawaited(_player.stop());
+      TopNotice.show(why);
+      if (_tvRemote) setState(() => _tvError = why);
+      return;
+    }
     _matchDisplay(channel);
     try {
       final leaving = _tuliproxOpened;
@@ -1977,8 +1991,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// movie / episode the audio track picked last time or the preferred
   /// audio language (DesktopAudio.applyRemembered).
   void _applySeriesSubtitles() {
-    if (_isLive) return;
     final playing = _currentChannel;
+    // A live channel's own audio pick comes with every open
+    // (openDesktopStream's desktopLiveAudio): the guide's preview taken
+    // over by full screen never opens here.
+    if (_isLive) return;
     unawaited(DesktopAudio.applyRemembered(
             context.read<StorageService>(), playing, _player,
             isCurrent: () => mounted && _currentChannel == playing)
@@ -2759,6 +2776,18 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 onPressed:
                     context.read<AppPreferences>().toggleDataOverlayShown,
               ),
+            // Android's Sleep timer tile: playback stops after the picked
+            // time or at the end of the programme on now.
+            SleepTimerLabel(
+                builder: (context, left) => IconButton(
+                      icon: Icon(
+                          left == null ? Icons.bedtime_outlined : Icons.bedtime,
+                          color: left == null ? Colors.white : Colors.amber),
+                      tooltip: left == null
+                          ? tr('Sleep timer')
+                          : sleepTimerTileLabel(left),
+                      onPressed: _pickSleepTimer,
+                    )),
             DesktopAudioButton(
                 // A new stream is a new track list.
                 key: ValueKey('audio-${_currentChannel.id}'),
@@ -3404,7 +3433,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// Remote, "early" Up Next: the next episode 30 s before the end, like
   /// Android's PlaybackService.
   void _checkUpNext(Duration position) {
+    // One-off videos (Sports Trak's highlights): the next one only at the
+    // real end ([_onEpisodeEnded]); 30 s early would skip short clips.
     if (!mounted || !_tvRemote || _isLive) return;
+    if (_currentChannel.transientPlayback) return;
     final next = _nextEpisode;
     final id = _currentChannel.id;
     if (next == null || _upNextDismissed == id || _upNextFrom == id) return;
@@ -3515,6 +3547,17 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 tile(Icons.refresh, tr('Reload channel'), _reload,
                     shortLabel: tr('Reload'))
               ),
+            // Android's Sleep timer tile (same id): playback stops after the
+            // picked time or at the end of the programme on now.
+            (
+              'sleep',
+              SleepTimerLabel(
+                  builder: (context, left) => tile(
+                      left == null ? Icons.bedtime_outlined : Icons.bedtime,
+                      tr('Sleep timer'),
+                      _pickSleepTimer,
+                      shortLabel: sleepTimerTileLabel(left)))
+            ),
             // Settings > Playback's Live buffer from the player, like
             // Android's tile (same id): mpv takes it when the stream opens
             // (openDesktopStream), so a pick reopens the channel.
@@ -3888,6 +3931,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             label: tr('Reload'),
             semanticLabel: tr('Reload channel'),
             onTap: _reload),
+      // Android's Sleep timer tile.
+      SleepTimerLabel(
+          builder: (context, left) => PlayerPill.slot(
+              icon: left == null ? Icons.bedtime_outlined : Icons.bedtime,
+              label: sleepTimerTileLabel(left),
+              semanticLabel: tr('Sleep timer'),
+              onTap: _pickSleepTimer)),
       if (!live)
         PlayerPill.slot(
             icon: Icons.fast_forward_outlined,
@@ -3919,6 +3969,16 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           id: 'more', icon: Icons.more_horiz, label: tr('More'), slots: more),
     ];
   }
+
+  /// The Sleep timer's choices; on a live channel also the end of the
+  /// programme on now.
+  Future<void> _pickSleepTimer() => showSleepTimerPicker(context,
+      programmeEnd: _isLive && !_inCatchup
+          ? context
+              .read<EpgService>()
+              .getCurrentProgram(_currentChannel.epgId)
+              ?.stop
+          : null);
 
   /// Touch: elapsed | seek bar | length. Dragging moves the thumb; the
   /// seek happens on release (one seek, not one per finger move).

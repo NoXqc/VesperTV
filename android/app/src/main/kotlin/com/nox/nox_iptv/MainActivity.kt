@@ -78,6 +78,7 @@ class MainActivity : FlutterActivity() {
     private val voiceBridge by lazy { VoiceBridge(this) }
     private val launcherChannels by lazy { LauncherChannels(this) }
     private val syncLinks = SyncLinkBridge()
+    private val ytmLinks = YtmLinkBridge()
     private val externalPlayer by lazy { ExternalPlayerBridge(this) }
 
     /**
@@ -160,6 +161,11 @@ class MainActivity : FlutterActivity() {
         voiceBridge.onIntent(intent)
         launcherChannels.onIntent(intent)
         syncLinks.onIntent(intent)
+        ytmLinks.onIntent(intent)
+        // V-Musik's notification tapped: Dart opens what's playing.
+        if (intent.getStringExtra(MusicService.EXTRA_OPEN) == "music") {
+            MusicLink.send(mapOf("kind" to "open"))
+        }
     }
 
     override fun onResume() {
@@ -204,6 +210,10 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         ContentUpdateWork.disconnect(flutterEngine)
+        MusicLink.disconnect()
+        // The app's Dart side is gone: so are its WireGuard tunnels (the next start makes them again).
+        WireGuardEngine.channel = null
+        WireGuardEngine.stopAll()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -285,6 +295,9 @@ class MainActivity : FlutterActivity() {
 
         phonePip.connect(flutterEngine.dartExecutor.binaryMessenger)
 
+        // V-Musik's player (MusicService) and the song lookups it asks Dart for.
+        MusicLink.connect(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+
         // Vesper AI: speech recognizer, text-to-speech, assistant launch.
         voiceBridge.connect(flutterEngine.dartExecutor.binaryMessenger)
         voiceBridge.onIntent(intent)
@@ -296,6 +309,14 @@ class MainActivity : FlutterActivity() {
         // Sync > Link a device's QR scanned with this phone's camera.
         syncLinks.connect(flutterEngine.dartExecutor.binaryMessenger)
         syncLinks.onIntent(intent)
+
+        // V-Musik > YouTube Music account: a TV's "Use your phone" link, and the
+        // sign-in's own sealed file (never in a backup).
+        ytmLinks.connect(flutterEngine.dartExecutor.binaryMessenger)
+        ytmLinks.onIntent(intent)
+        SecretBox.connect(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        // Sign in on this TV: Google's page takes the remote (WebViewFocus.kt).
+        WebViewFocus.connect(this, flutterEngine.dartExecutor.binaryMessenger)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/goal_overlay_probe")
             .setMethodCallHandler(overlayProbe::handle)
@@ -317,6 +338,11 @@ class MainActivity : FlutterActivity() {
         // Media Hub usenet streams (UsenetEngine.kt, Dart UsenetStreams).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/usenet")
             .setMethodCallHandler { call, result -> UsenetEngine.handle(applicationContext, call, result) }
+        // WireGuard per playlist (WireGuardEngine.kt, Dart PlaylistWireGuard).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/wireguard").also { ch ->
+            WireGuardEngine.channel = ch
+            ch.setMethodCallHandler { call, result -> WireGuardEngine.handle(applicationContext, call, result) }
+        }
 
         // Settings > Backup & restore — see BackupStore.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BACKUP_CHANNEL)

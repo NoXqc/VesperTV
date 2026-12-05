@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../models/cyberpunk_palette.dart';
+import '../utils/app_store.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/live_group_sort.dart';
@@ -22,6 +23,7 @@ import 'playback_service.dart';
 import 'storage_service.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/subtitle_style.dart';
+import 'music/music_player.dart';
 
 /// App-wide UI/behavior preferences (theme, clock, layout mode, whether
 /// this device is allowed to play anything right now).
@@ -67,6 +69,15 @@ class AppPreferences extends ChangeNotifier {
 
   /// Long channel names wrap onto a second line in the Timeline.
   late bool guideTwoLineNames;
+
+  /// The guide shows channel logos without their names (the Timeline's
+  /// channel column narrowed to them); a channel without a logo keeps its
+  /// name.
+  late bool guideLogosOnly;
+
+  /// The Timeline's channel column: 'normal', 'wide' (1.3x) or 'wider'
+  /// (1.6x), for long channel names.
+  late String guideNameWidth;
   late bool guideCompact;
 
   /// Interface size in the TV home (per viewer): 'compact' (smaller tabs,
@@ -124,6 +135,13 @@ class AppPreferences extends ChangeNotifier {
   /// The Extras row (the Archive tab; tabs column / phone "More" page)
   /// hidden.
   late bool hideArchive;
+
+  /// V-Musik's tab hidden (per viewer, Settings > General > Tabs).
+  late bool hideMusic;
+
+  /// No V-Musik tab: hidden, or not on this device (App Store builds).
+  bool get musicTabHidden =>
+      kAppStoreBinary || hideMusic || !MusicPlayer.supported;
 
   /// The Recordings row hidden.
   late bool hideRecordings;
@@ -432,11 +450,15 @@ class AppPreferences extends ChangeNotifier {
   }
 
   /// Where the app opens after the splash (user request: "load on Sports
-  /// Trak"): `tv` (default), `movies`, `series`, `hub` (Media Hub) or
-  /// `sports`. A hidden tab falls back to a visible section. With "Resume last channel in
-  /// full screen" on and another section chosen, the channel resumes in
-  /// the background instead (main.dart `_autoResumeLastChannel`): the
-  /// chosen section wins. Device-only.
+  /// Trak"): `tv` (default), `movies`, `series`, `hub` (Media Hub),
+  /// `sports` or `music` (V-Musik, owner 2026-12-05: "I'd use my VesperTV
+  /// app on my phone for the music 90% of the time"). A hidden tab falls
+  /// back to a visible section. With "Resume last channel in full screen"
+  /// on and another section chosen, the channel resumes in the background
+  /// instead (main.dart `_autoResumeLastChannel`): the chosen section wins;
+  /// V-Musik resumes no channel at all (music and live TV never play
+  /// together). Device-only: never synced (`_syncSkipExact`), though a
+  /// Transfer or backup takes it to the new device.
   String get startSection => _storage.getStartSection() ?? 'tv';
 
   void setStartSection(String value) {
@@ -452,7 +474,19 @@ class AppPreferences extends ChangeNotifier {
     ('series', 'TV Shows'),
     ('hub', 'Media Hub'),
     ('sports', AppConstants.sportsTabName),
+    ('music', 'V-Musik'),
   ];
+
+  /// V-Musik exists in this build on this platform (set by main.dart:
+  /// never on Apple or in App Store builds).
+  static bool musicSupported = false;
+
+  /// [startSections] this device can open on (V-Musik only where it
+  /// exists and isn't hidden).
+  List<(String, String)> get availableStartSections => [
+        for (final s in startSections)
+          if (s.$1 != 'music' || (musicSupported && !hideMusic)) s
+      ];
 
   /// [startSection] unless what it names is hidden.
   String get effectiveStartSection => switch (startSection) {
@@ -462,6 +496,7 @@ class AppPreferences extends ChangeNotifier {
         'series' when hideShows => fallbackStartSection,
         'hub' when hideArchive => fallbackStartSection,
         'sports' when sportsTabHidden => fallbackStartSection,
+        'music' when !musicSupported || hideMusic => fallbackStartSection,
         final s => s,
       };
 
@@ -643,6 +678,8 @@ class AppPreferences extends ChangeNotifier {
     guideChannelNumbers = _storage.getGuideChannelNumbers();
     providerChannelNumbers = _storage.getProviderChannelNumbers();
     guideTwoLineNames = _storage.getGuideTwoLineNames();
+    guideLogosOnly = _storage.getGuideLogosOnly();
+    guideNameWidth = _storage.getGuideNameWidth();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
@@ -658,6 +695,7 @@ class AppPreferences extends ChangeNotifier {
     sportsOff = _storage.getSportsOff();
     hideWhatsNew = _storage.getHideWhatsNew();
     hideArchive = _storage.getHideArchive();
+    hideMusic = _storage.getHideMusic();
     hideRecordings = _storage.getHideRecordings();
     hideCatchupGroup = _storage.getHideCatchupGroup();
     hideHistoryGroup = _storage.getHideHistoryGroup();
@@ -727,6 +765,8 @@ class AppPreferences extends ChangeNotifier {
     guideChannelNumbers = _storage.getGuideChannelNumbers();
     providerChannelNumbers = _storage.getProviderChannelNumbers();
     guideTwoLineNames = _storage.getGuideTwoLineNames();
+    guideLogosOnly = _storage.getGuideLogosOnly();
+    guideNameWidth = _storage.getGuideNameWidth();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
@@ -740,6 +780,7 @@ class AppPreferences extends ChangeNotifier {
     hideSportsTrak = _storage.getHideSportsTrak();
     hideWhatsNew = _storage.getHideWhatsNew();
     hideArchive = _storage.getHideArchive();
+    hideMusic = _storage.getHideMusic();
     hideRecordings = _storage.getHideRecordings();
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
@@ -902,6 +943,18 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setGuideLogosOnly(bool value) {
+    guideLogosOnly = value;
+    _storage.setGuideLogosOnly(value);
+    notifyListeners();
+  }
+
+  void setGuideNameWidth(String value) {
+    guideNameWidth = value;
+    _storage.setGuideNameWidth(value);
+    notifyListeners();
+  }
+
   void setGuideRowDetails(bool value) {
     guideRowDetails = value;
     _storage.setGuideRowDetails(value);
@@ -1061,6 +1114,12 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setHideMusic(bool value) {
+    hideMusic = value;
+    _storage.setHideMusic(value);
+    notifyListeners();
+  }
+
   void setHideRecordings(bool value) {
     hideRecordings = value;
     _storage.setHideRecordings(value);
@@ -1126,6 +1185,7 @@ class AppPreferences extends ChangeNotifier {
         'hideSportsTrak': hideSportsTrak,
         'sportsMode': _storage.getSportsMode(),
         'hideArchive': hideArchive,
+        'hideMusic': hideMusic,
         if (device) 'launchWithProfiles': launchWithProfiles,
         if (device) 'startSection': _storage.getStartSection(),
       }));
@@ -1150,9 +1210,11 @@ class AppPreferences extends ChangeNotifier {
       await _storage.setSportsMode(false);
       hideArchive = true;
       await _storage.setHideArchive(true);
+      hideMusic = true;
+      await _storage.setHideMusic(true);
       if (device) {
         await _storage.setLaunchWithProfiles(false);
-        if (const {'home', 'hub', 'sports'}.contains(startSection)) {
+        if (const {'home', 'hub', 'sports', 'music'}.contains(startSection)) {
           await _storage.setStartSection('tv');
         }
       }
@@ -1186,6 +1248,8 @@ class AppPreferences extends ChangeNotifier {
     await _storage.setSportsMode(!hideSportsTrak && was('sportsMode', false));
     hideArchive = was('hideArchive', false);
     await _storage.setHideArchive(hideArchive);
+    hideMusic = was('hideMusic', false);
+    await _storage.setHideMusic(hideMusic);
     if (before.containsKey('launchWithProfiles')) {
       await _storage.setLaunchWithProfiles(was('launchWithProfiles', false));
     }

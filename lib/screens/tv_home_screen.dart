@@ -1,3 +1,5 @@
+import 'music/music_screen.dart';
+import '../services/music/music_player.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/group_multi_pick.dart';
 import '../utils/refined_finish.dart';
@@ -39,6 +41,8 @@ import '../services/desktop_mini_player.dart';
 import '../services/catchup_days.dart';
 import '../services/catchup_resume.dart';
 import '../widgets/top_notice_overlay.dart';
+import '../widgets/pin_pad.dart';
+import '../services/parental_pin.dart';
 import '../services/epg_service.dart';
 import '../services/external_player.dart';
 import '../services/recording_service.dart';
@@ -115,6 +119,7 @@ import '../utils/app_store.dart';
 import '../widgets/tv_canvas.dart';
 import '../widgets/plane_video.dart';
 import '../widgets/connection_badge.dart';
+import '../utils/alpha_build.dart';
 
 /// Directional D-pad focus movement between widgets (arrow keys via the
 /// default `FocusTraversalPolicy`) does *not* automatically scroll a newly
@@ -262,6 +267,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       case 'sports':
         if (prefs.sportsTabHidden) return false;
         unawaited(_openSports());
+        return true;
+      case 'music':
+        if (prefs.musicTabHidden) return false;
+        _openMusic(query: query);
         return true;
       case 'group':
         if (prefs.hideLiveTv || query == null) return false;
@@ -690,6 +699,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final playlist = context.read<PlaylistManager>();
     final isFavorited = playlist.isGroupFavorited(playlistId, title);
     final isPending = _pendingHideGroups.contains(_groupKey(playlistId, title));
+    final hasLock = playlist.hasGroupLock(playlistId, title);
+    final opened = hasLock && !playlist.isGroupLockedNow(playlistId, title);
 
     final choice = await showGlassMenu<String>(
       context: context,
@@ -746,6 +757,23 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onPressed: () => Navigator.of(context).pop('new_group'),
               child: Text(tr('New group…')),
             ),
+          // The parental PIN on this group (owner, 2026-12-04): its
+          // channels / titles stay out of sight until the PIN opens it.
+          if (!hasLock)
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('lock'),
+              child: Text(tr('Lock with PIN')),
+            ),
+          if (opened)
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('lock_again'),
+              child: Text(tr('Lock again now')),
+            ),
+          if (hasLock)
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('unlock'),
+              child: Text(tr('Remove the PIN lock')),
+            ),
           TvDialogOption(
             onPressed: () => Navigator.of(context).pop('settings'),
             child: Text(tr('Settings')),
@@ -771,6 +799,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       case 'move_top':
         await _moveGroupToTop(playlistId, title, category ?? 'tv');
       case 'expand':
+        // A locked category: the PIN first.
+        if (playlist.isGroupLockedNow(playlistId, title)) {
+          if (!await _askGroupPin() || !mounted) return;
+          playlist.openGroupLock(playlistId, title);
+        }
+        if (!mounted) return;
         // Flutter's default "restore previous focus on pop" doesn't land
         // back correctly here — reported directly: back from the catalog
         // landed on the tabs column instead of staying on groups. Likely
@@ -807,6 +841,101 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         await _createMyGroup();
       case 'settings':
         await _openSettings();
+      case 'lock':
+        await _lockGroup(playlistId, title, category ?? 'tv');
+      case 'lock_again':
+        playlist.closeGroupLocks();
+        await _stopLockedPlayback();
+      case 'unlock':
+        if (!await _askGroupPin() || !mounted) return;
+        await playlist.setGroupLocked(playlistId, title, false,
+            tab: category ?? 'tv');
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:
+              Text(tr('The PIN lock is off for {group}.', {'group': title})),
+          duration: const Duration(seconds: 3),
+        ));
+    }
+  }
+
+  // --- Groups locked with the parental PIN (owner, 2026-12-04) ----------
+
+  /// The parental PIN for a group lock. None set yet: locking ([create])
+  /// sets it first (the same PIN as locked profiles); opening needs none.
+  Future<bool> _askGroupPin({bool create = false}) async {
+    final pin = context.read<ParentalPin>();
+    if (!pin.isSet) {
+      if (!create) return true;
+      return setupPinFlow(context);
+    }
+    return promptForPin(context);
+  }
+
+  Future<void> _lockGroup(String playlistId, String title, String tab) async {
+    if (!await _askGroupPin(create: true) || !mounted) return;
+    await context
+        .read<PlaylistManager>()
+        .setGroupLocked(playlistId, title, true, tab: tab);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(tr(
+          '{group} is locked with the PIN. Its channels show again once the PIN opens it.',
+          {'group': title})),
+      duration: const Duration(seconds: 4),
+    ));
+    await _stopLockedPlayback();
+  }
+
+  /// [action] for [group]; locked with the PIN: the PIN first, then the
+  /// group opens for this run (a Movies / TV Shows [category] loads its
+  /// titles before [action]).
+  Future<void> _ifGroupOpen(
+      PlaylistManager playlist, M3uGroup group, VoidCallback action,
+      {String? category}) async {
+    if (!playlist.isGroupLockedNow(group.playlistId, group.title)) {
+      action();
+      return;
+    }
+    if (!await _askGroupPin() || !mounted) return;
+    playlist.openGroupLock(group.playlistId, group.title);
+    if (category != null) {
+      await playlist.ensureCategoriesLoaded(
+          group.playlistId, [group.title], category);
+      if (!mounted) return;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    action();
+  }
+
+  /// A closed lock on a group locked now, an open one on a group the PIN
+  /// opened; null without a lock.
+  IconData? _groupLockIcon(PlaylistManager playlist, M3uGroup group) {
+    if (!playlist.hasGroupLock(group.playlistId, group.title)) return null;
+    return playlist.isGroupLockedNow(group.playlistId, group.title)
+        ? Icons.lock
+        : Icons.lock_open;
+  }
+
+  /// The live group picked is locked with the PIN: what the list or the
+  /// guide shows in place of its channels.
+  Widget? _lockedGroupNotice(PlaylistManager playlist) {
+    final group = _effectiveLiveGroup(playlist);
+    if (group == null || !playlist.isGroupTitleLockedNow(group)) return null;
+    return const _LockedGroupNotice();
+  }
+
+  /// The channel playing is in a group locked now: it stops.
+  Future<void> _stopLockedPlayback() async {
+    final playlist = context.read<PlaylistManager>();
+    final playback = context.read<PlaybackService>();
+    final playing = _playingLive(playback) ?? playback.currentChannel;
+    if (playing == null || !playlist.isChannelLocked(playing)) return;
+    if (usesMediaKitTarget) {
+      DesktopMiniPlayer.instance.clear();
+    } else {
+      await playback.stop();
     }
   }
 
@@ -992,7 +1121,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final playlist = context.read<PlaylistManager>();
     final sort = context.read<AppPreferences>().liveGroupSort;
     final visible = _withoutHiddenPlaylists(
-        playlist.tvGroups.where((g) => !g.isHidden).toList(), 'tv');
+        playlist.tvGroups
+            .where((g) => !g.isHidden || playlist.listsLockedGroup(g))
+            .toList(),
+        'tv');
     final specials = {
       _favoritesGroupSentinel,
       if (_showHistoryGroup) _historyColorKey,
@@ -1229,7 +1361,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       PlaylistManager playlist, String playlistId, String type) {
     final groups = type == 'tv'
         ? _withoutHiddenPlaylists(
-            playlist.tvGroups.where((g) => !g.isHidden), 'tv')
+            playlist.tvGroups
+                .where((g) => !g.isHidden || playlist.listsLockedGroup(g)),
+            'tv')
         : _browseRailGroups(playlist);
     return groups
         .where((g) => g.playlistId == playlistId)
@@ -2546,6 +2680,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _parkedLiveChannel = null;
     // Windows / iPhone never get here: their preview is DesktopMiniPlayer.
     if (parked == null) return;
+    // Back from V-Musik with music on: the channel waits behind "Hold > to
+    // resume" (playing it would pause the music).
+    if (!kAppStoreBinary &&
+        MusicPlayer.supported &&
+        MusicPlayer.instance.playWhenReady) {
+      return;
+    }
     final playback = context.read<PlaybackService>();
     if (playback.isPlayingSomething) return;
     unawaited(playback.play(parked));
@@ -2559,6 +2700,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final parked = _parkedDesktopChannel;
     if (parked == null) return;
     _parkedDesktopChannel = null;
+    if (!kAppStoreBinary &&
+        MusicPlayer.supported &&
+        MusicPlayer.instance.playWhenReady) {
+      return;
+    }
     if (DesktopMiniPlayer.instance.channel.value == null) {
       DesktopMiniPlayer.instance.play(parked);
     }
@@ -3731,6 +3877,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       node.dispose();
     }
     _leftEdgeArmTimer?.cancel();
+    _leftHoldTimer?.cancel();
+    final leftRelease = _leftReleaseHandler;
+    if (leftRelease != null) {
+      HardwareKeyboard.instance.removeHandler(leftRelease);
+    }
     _descriptionDwellTimer?.cancel();
     _leftEdgeHintOverlay?.remove();
     _browseScrollController.dispose();
@@ -4617,8 +4768,73 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _timelineFilterButtonFocusNode.requestFocus();
       return;
     }
-    final moved = _timelineGuideKey.currentState?.moveHorizontal(-1) ?? false;
+    // The key repeating while a press on "now" is being read: a hold.
+    if (_leftHoldTimer != null) {
+      _endLeftPress(hold: true, why: 'repeat');
+      return;
+    }
+    final guide = _timelineGuideKey.currentState;
+    // On the programme airing now (owner, 2026-12-04; Zeek on Discord:
+    // "Hate pressing the left button on the guide and it takes me to a
+    // previous program"): a tap opens the groups, a hold walks back into
+    // earlier programmes (catch-up), as in TiviMate / Nuvio One.
+    if (guide != null &&
+        !_timelineFilterButtonFocusNode.hasFocus &&
+        guide.focusOnNow) {
+      _startLeftPress();
+      return;
+    }
+    final moved = guide?.moveHorizontal(-1) ?? false;
     if (!moved) _handleBrowseLeft();
+  }
+
+  /// A Left press on "now" waits this long for its release: released =
+  /// a tap (the groups), still down = a hold (earlier programmes).
+  static const _leftHoldAfter = Duration(milliseconds: 350);
+  Timer? _leftHoldTimer;
+  bool Function(KeyEvent)? _leftReleaseHandler;
+  DateTime? _leftPressAt;
+
+  void _startLeftPress() {
+    _leftPressAt = DateTime.now();
+    _leftHoldTimer =
+        Timer(_leftHoldAfter, () => _endLeftPress(hold: true, why: 'timer'));
+    bool onKey(KeyEvent event) {
+      if (event is KeyUpEvent &&
+          event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+        _endLeftPress(hold: false, why: 'key up');
+      }
+      return false;
+    }
+
+    _leftReleaseHandler = onKey;
+    HardwareKeyboard.instance.addHandler(onKey);
+  }
+
+  void _endLeftPress({required bool hold, required String why}) {
+    final timer = _leftHoldTimer;
+    if (timer == null) return;
+    timer.cancel();
+    _leftHoldTimer = null;
+    final at = _leftPressAt;
+    // Send log: how the remote's press read (Apple TV's touch surface may
+    // send its key up only at the finger's lift).
+    debugPrint('TimelineLeft: ${hold ? 'hold' : 'tap'} ($why after '
+        '${at == null ? '?' : DateTime.now().difference(at).inMilliseconds} ms)');
+    final handler = _leftReleaseHandler;
+    _leftReleaseHandler = null;
+    // Not while HardwareKeyboard is going through its handlers.
+    if (handler != null) {
+      scheduleMicrotask(() => HardwareKeyboard.instance.removeHandler(handler));
+    }
+    if (!mounted) return;
+    if (hold) {
+      final moved = _timelineGuideKey.currentState?.moveHorizontal(-1) ?? false;
+      if (!moved) _handleBrowseLeft();
+    } else {
+      _disarmLeftEdge();
+      _moveColumnFocus(-1, 2);
+    }
   }
 
   /// Timeline guide's Right: the next programme; from the search button,
@@ -4837,6 +5053,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             icon: Icons.local_movies_outlined,
             label: tr('Media Hub'),
             onTap: (_) => go(_openMediaHub)),
+      if (!prefs.musicTabHidden)
+        TvPillItem(
+            id: 'music',
+            icon: Icons.graphic_eq,
+            label: 'V-Musik',
+            onTap: (_) => go(_openMusic)),
       if (RecordingService.downloadsSupported && !prefs.hideRecordings)
         TvPillItem(
           id: 'recordings',
@@ -5361,6 +5583,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _wideBrowseCards = prefs.wideCards && !_compact;
     _compactUi = prefs.compactUi;
     _largeUi = prefs.largeUi;
+    _logosOnly = prefs.guideLogosOnly;
     _columnLineColor =
         columnLineColorOf(prefs.columnLines, Theme.of(context).colorScheme);
     // Turning the phone to portrait lands on the content page (what was
@@ -6274,6 +6497,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const ArchiveScreen()));
                 }),
+          if (!prefs.musicTabHidden)
+            PhonePillItem(
+                icon: Icons.graphic_eq, label: 'V-Musik', onTap: _openMusic),
           if (!prefs.sportsTabHidden)
             PhonePillItem(
                 icon: Icons.sports_hockey,
@@ -6374,6 +6600,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _parkLiveChannel(resumeOnReturn: true);
     Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => const ArchiveScreen()));
+  }
+
+  /// V-Musik: parks the live channel like Media Hub; back on the guide it
+  /// plays again unless music plays by then ([_resumeParkedLive]).
+  void _openMusic({String? query}) {
+    // App Store builds: V-Musik is left out of the binary.
+    if (kAppStoreBinary) return;
+    _returnToTv = true;
+    _parkLiveChannel(resumeOnReturn: true);
+    unawaited(openMusic(context, query: query));
   }
 
   /// Multiview from the tabs column or the phone's gear menu.
@@ -6509,6 +6745,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             ),
           if (!context.watch<AppPreferences>().hideArchive)
             _archiveRow(collapsed),
+          if (!context.watch<AppPreferences>().musicTabHidden)
+            _SelectableRow(
+              icon: Icons.graphic_eq,
+              label: 'V-Musik',
+              selected: false,
+              collapsed: collapsed,
+              onTap: _openMusic,
+            ),
           if (RecordingService.downloadsSupported &&
               !context.watch<AppPreferences>().hideRecordings)
             _SelectableRow(
@@ -6947,7 +7191,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   Widget _buildGroupsColumn(PlaylistManager playlist,
       {required bool collapsed}) {
-    final allGroups = playlist.tvGroups.where((g) => !g.isHidden).toList();
+    // Locked with the PIN: listed with a lock (OK asks the PIN).
+    final allGroups = playlist.tvGroups
+        .where((g) => !g.isHidden || playlist.listsLockedGroup(g))
+        .toList();
     final sort = context.watch<AppPreferences>().liveGroupSort;
     final showCounts = context.watch<AppPreferences>().showGroupCounts;
     final visible = _withoutHiddenPlaylists(allGroups, 'tv');
@@ -7128,9 +7375,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         // Keyed so a moved group keeps its row Element (and focus)
                         // when the list reorders — see _movingGroupKey.
                         key: ValueKey(_groupKey(group.playlistId, group.title)),
-                        icon: Icons.grid_view_rounded,
+                        icon: _groupLockIcon(playlist, group) ??
+                            Icons.grid_view_rounded,
                         label: group.title,
-                        count: showCounts
+                        count: showCounts &&
+                                !playlist.isGroupLockedNow(
+                                    group.playlistId, group.title)
                             ? playlist.liveGroupCountShown(
                                 group.playlistId, group.title)
                             : null,
@@ -7145,8 +7395,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             group.playlistId, group.title)),
                         liveStyleId: _liveStyleIdOf(playlist.groupColorOf(
                             group.playlistId, group.title)),
-                        onTap: () => _onGroupSelected(group.title,
-                            playlistId: group.playlistId),
+                        onTap: () => _ifGroupOpen(
+                            playlist,
+                            group,
+                            () => _onGroupSelected(group.title,
+                                playlistId: group.playlistId)),
                         onHighlight: () => _onGroupHighlighted(group.title),
                         onLongPress: () =>
                             _showGroupOptions(group.playlistId, group.title),
@@ -7232,13 +7485,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// the catalog below, at which point it shows up here too.
   List<M3uGroup> _browseRailGroups(PlaylistManager playlist,
       {bool includeHiddenPlaylists = false}) {
+    // A category locked with the PIN is listed with a lock (its titles
+    // load once the PIN opens it).
     final groups = _tab == 'Movies'
-        ? playlist.vodGroups.where((g) => !g.isHidden && g.channels.isNotEmpty)
+        ? playlist.vodGroups.where((g) =>
+            (!g.isHidden && g.channels.isNotEmpty) ||
+            playlist.listsLockedGroup(g))
         : playlist.seriesGroups.where((g) =>
-            !g.isHidden &&
-            playlist
-                .visibleSeries(playlistId: g.playlistId, categoryName: g.title)
-                .isNotEmpty);
+            (!g.isHidden &&
+                playlist
+                    .visibleSeries(
+                        playlistId: g.playlistId, categoryName: g.title)
+                    .isNotEmpty) ||
+            playlist.listsLockedGroup(g));
     return includeHiddenPlaylists
         ? groups.toList()
         : _withoutHiddenPlaylists(groups, _tabCategory);
@@ -7347,9 +7606,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           collapsed: collapsed,
           rowBuilder: (group) => _GroupRow(
             key: ValueKey(_groupKey(group.playlistId, group.title)),
-            icon: Icons.grid_view_rounded,
+            icon: _groupLockIcon(playlist, group) ?? Icons.grid_view_rounded,
             label: group.title,
-            count: showCounts
+            count: showCounts &&
+                    !playlist.isGroupLockedNow(group.playlistId, group.title)
                 ? playlist.browseGroupCount(_tab == 'Movies' ? 'vod' : 'series',
                     group.playlistId, group.title)
                 : null,
@@ -7360,11 +7620,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 playlist.isGroupFavorited(group.playlistId, group.title),
             isPendingHide: _pendingHideGroups
                 .contains(_groupKey(group.playlistId, group.title)),
-            onTap: () => context.read<AppPreferences>().expandedBrowse
-                ? _openExpandedCatalog(_tab == 'Movies' ? 'vod' : 'series',
-                    group.playlistId, group.title)
-                : _leaveWhatsNewThen(
-                    () => _scrollToBrowseGroup(group.playlistId, group.title)),
+            onTap: () => _ifGroupOpen(playlist, group, () {
+              if (context.read<AppPreferences>().expandedBrowse) {
+                _openExpandedCatalog(_tab == 'Movies' ? 'vod' : 'series',
+                    group.playlistId, group.title);
+              } else {
+                _leaveWhatsNewThen(
+                    () => _scrollToBrowseGroup(group.playlistId, group.title));
+              }
+            }, category: _tab == 'Movies' ? 'vod' : 'series'),
             onLongPress: () => _showGroupOptions(group.playlistId, group.title,
                 category: _tab == 'Movies' ? 'vod' : 'series'),
             moving: _movingGroupKey == _groupKey(group.playlistId, group.title),
@@ -7929,6 +8193,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           rowDetails: _fullVideo && prefs.guideRowDetails,
           detailsGrow: threeRowFullVideo ? _guideDetailsGrow : null,
           channels: _filteredLiveChannelsForGuide(playlist),
+          empty: _lockedGroupNotice(playlist),
           epg: epg,
           anchor: _guideAnchor,
           initialRow: _guideInitialRow,
@@ -8348,6 +8613,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         channels.map((c) => c.playlistId).toSet().length > 1;
 
     if (channels.isEmpty) {
+      final locked = _lockedGroupNotice(playlist);
+      if (locked != null) return locked;
       return Center(
         child: Text(
           _selectedGroup == _favoritesGroupSentinel
@@ -8421,6 +8688,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // key, which is the case that actually matters on real hardware.
     // Hold opens the channel menu (favourite, hide, Move Up / Down) — the
     // same one the Timeline guide's hold opens.
+    // Logos only: a logo twice as wide in the name's place and the
+    // programme on its line; no logo = the name as usual.
+    final logoOnly = _logosOnly && (channel.logoUrl?.isNotEmpty ?? false);
+    final logoWidth = logoOnly ? _liveLogoSize * 2 : _liveLogoSize;
     final row = HoldToActivate(
       onTap: () => isMoving
           ? _endChannelMove()
@@ -8443,25 +8714,40 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         onLongPress: () =>
             isMoving ? _endChannelMove() : _showChannelOptions(channel),
         leading: SizedBox(
-          width: _liveLogoSize,
+          width: logoWidth,
           height: _liveLogoSize,
           child: (channel.logoUrl != null && channel.logoUrl!.isNotEmpty)
               ? CachedNetworkImage(
                   imageUrl: channel.logoUrl!,
                   fit: BoxFit.contain,
+                  alignment: logoOnly ? Alignment.centerLeft : Alignment.center,
                   // Width only: with a height too the decode is stretched
                   // to that exact square (a wide logo came out squashed).
                   memCacheWidth:
-                      (_liveLogoSize * MediaQuery.of(context).devicePixelRatio)
+                      (logoWidth * MediaQuery.of(context).devicePixelRatio)
                           .round(),
-                  errorWidget: (_, __, ___) => const Icon(Icons.tv))
+                  // Logos only: a logo that doesn't load shows the name.
+                  errorWidget: (_, __, ___) => logoOnly
+                      ? Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(channel.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11)))
+                      : const Icon(Icons.tv))
               : const Icon(Icons.tv),
         ),
         label: channel.name,
+        // The programme takes the name's line.
+        labelBuilder: logoOnly
+            ? (style) =>
+                _CurrentProgramLine(channelId: channel.epgId, style: style)
+            : null,
         // epgId (rawId, or a manual override), not the composite `id`
         // — see
         // PlaylistManager.knownChannelIdsFor's doc comment.
-        subtitle: _CurrentProgramLine(channelId: channel.epgId),
+        subtitle:
+            logoOnly ? null : _CurrentProgramLine(channelId: channel.epgId),
         trailing: ExcludeFocus(
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -10211,6 +10497,29 @@ bool _compactUi = false;
 bool _largeUi = false;
 const double _largeUiTextScale = 1.2;
 
+/// The Timeline's channel column for Settings > Appearance > Live TV >
+/// Channel name width: [base] for 'normal', 1.3x 'wide', 1.6x 'wider', never
+/// more than 45 % of the [screen] width (and never narrower than [base]).
+@visibleForTesting
+double guideColumnWidth(double base, String nameWidth, double screen) {
+  final factor = switch (nameWidth) {
+    'wide' => 1.3,
+    'wider' => 1.6,
+    _ => 1.0,
+  };
+  if (factor == 1.0) return base;
+  return math.max(base, math.min(base * factor, screen * 0.45)).roundToDouble();
+}
+
+/// Settings > Appearance > Live TV > Logos only (per viewer; owner,
+/// 2026-12-04: "hide channel names keeping the logos only", "narrower and
+/// logo is the way"): the live list and the Timeline show each channel's
+/// logo, bigger, without its name; the Timeline's channel column narrows to
+/// the logos ([_ChannelLabel.logosOnlyColumnWidth]). A channel with no logo,
+/// or one that doesn't load, keeps its name. Set each TV home and Timeline
+/// build.
+bool _logosOnly = false;
+
 /// Settings > Appearance > Column lines (per viewer): the colour of the
 /// lines between the columns and the guide's own; null = the theme's. Set
 /// each TV home build, like [_largeUi].
@@ -11297,7 +11606,7 @@ class _TvTopBar extends StatelessWidget {
                   palette.secondary,
                 ]).createShader(bounds),
                 child: Text(
-                  AppConstants.appName,
+                  kAppDisplayName,
                   // Was bumped to 64 thinking this was the launcher banner text
                   // — it wasn't, that's a separate Android TV banner asset.
                   // Back to the original in-app header size.
@@ -11370,21 +11679,26 @@ class _TvClockTextState extends State<_TvClockText> {
 }
 
 class _CurrentProgramLine extends StatelessWidget {
-  const _CurrentProgramLine({required this.channelId});
+  const _CurrentProgramLine({required this.channelId, this.style});
   final String channelId;
+
+  /// The row's name style when the line takes the name's place (Logos
+  /// only); else the small grey subtitle.
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
     final epg = context.watch<EpgService>();
     final current = epg.getCurrentProgram(channelId);
+    final style = this.style ?? const TextStyle(fontSize: 12);
     if (current == null)
       return Text(
           epg.guideLoading ? tr('Loading guide…') : tr('No program data'),
-          style: const TextStyle(fontSize: 12));
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: style);
     return Text(current.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 12));
+        maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
   }
 }
 
@@ -11598,6 +11912,33 @@ class _GuideNowPanel extends StatelessWidget {
 /// channel's full multi-day schedule in memory, so nothing here needs to
 /// fetch anything; this only ever decides what to draw from data that's
 /// already there.
+/// In place of a locked group's channels (list and guide).
+class _LockedGroupNotice extends StatelessWidget {
+  const _LockedGroupNotice();
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock, size: 40, color: Colors.white70),
+              const SizedBox(height: 12),
+              Text(tr('This group is locked with the PIN.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text(tr('Select the group to enter the PIN.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70)),
+            ],
+          ),
+        ),
+      );
+}
+
 class _TimelineGuide extends StatefulWidget {
   const _TimelineGuide(
       {super.key,
@@ -11625,10 +11966,15 @@ class _TimelineGuide extends StatefulWidget {
       this.holdFocus,
       this.translucent = false,
       this.rowDetails = false,
-      this.detailsGrow});
+      this.detailsGrow,
+      this.empty});
 
   /// See `_TvHomeScreenState._guideHoldFocus`.
   final FocusNode? holdFocus;
+
+  /// Shown with no channel rows instead of "No channels found." (a group
+  /// locked with the PIN).
+  final Widget? empty;
 
   /// Full-video guide (Settings > Interface > Guide > Programme details in
   /// the guide): the highlight resting on a programme for 1 s opens its
@@ -12568,6 +12914,17 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   int? _focusedRowIndex;
   EpgProgram? _focusedProgram;
 
+  /// The remote is on the programme airing now (or the live slot of a row
+  /// without one) in today's guide: Left there is a tap for the groups or
+  /// a hold for earlier programmes (TvHomeScreen._handleTimelineLeft).
+  /// False on a day picked in Go to a day (Left steps as before).
+  bool get focusOnNow {
+    if (_focusedRowIndex == null || widget.anchor != null) return false;
+    final program = _focusedProgram;
+    if (program != null) return program.isNowPlaying(DateTime.now());
+    return _cursorSlot == null;
+  }
+
   void _trackFocus(int rowIndex, EpgProgram? program) {
     if (rowIndex != _wrapArmedRow) _wrapArmedRow = null;
     _focusedRowIndex = rowIndex;
@@ -13026,6 +13383,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     // Phones keep that old column: one-line names left the programmes a
     // sliver of a 390 px screen (owner's phone, +891).
     _twoLineNames = prefs.guideTwoLineNames;
+    _logosOnly = prefs.guideLogosOnly;
     _phoneColumn = !prefs.isTelevision &&
         !isDesktopTarget &&
         MediaQuery.sizeOf(context).shortestSide < 600;
@@ -13040,8 +13398,20 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
         // +20 / +24 / +32 for the wider logo box (_ChannelLabel), so names
         // keep their room.
         : (prefs.compactUi ? 210 : (prefs.largeUi ? 332 : 264));
+    // Channel name width (Discord suggestion, owner's photo 2026-12-04:
+    // "EPL | Chelsea vs Liverpool | Dec 5 @ 1..." cut even on two lines):
+    // 1.3x / 1.6x, at most 45 % of the screen so a phone keeps programmes.
+    _channelColumnWidth = guideColumnWidth(_channelColumnWidth,
+        prefs.guideNameWidth, MediaQuery.sizeOf(context).width);
+    // Logos only: the column is as wide as the number and the logo.
+    if (_logosOnly) {
+      _channelColumnWidth = _ChannelLabel.logosOnlyColumnWidth(
+          numbered:
+              !_phoneColumn && (providerNumbers || prefs.guideChannelNumbers),
+          numberDigits: numberDigits);
+    }
     if (widget.channels.isEmpty) {
-      return Center(child: Text(tr('No channels found.')));
+      return widget.empty ?? Center(child: Text(tr('No channels found.')));
     }
     final nowX = _xFor(DateTime.now()).clamp(0.0, _totalWidth);
     // Distinguishes "still fetching, give it a moment" from "this channel
@@ -14033,6 +14403,64 @@ class _ChannelLabel extends StatelessWidget {
   /// _TimelineGuideState._playlistTagFor).
   final String? playlistTag;
 
+  /// The programme titles' size (12): 14 cut most names short (owner
+  /// photo, +875).
+  static double get _fontSize => _compactUi ? 11.0 : (_largeUi ? 14.0 : 12.0);
+
+  /// The number's box: room for [numberDigits] (null = 3-4 digits).
+  static double _numberWidth(int? numberDigits) =>
+      _fontSize * math.max(2.2, 0.62 * (numberDigits ?? 0) + 0.2);
+  static double get _numberGap => _compactUi ? 6 : 10;
+
+  /// [_logosOnly]: the logo's box, two thirds of the row's height and twice
+  /// as wide (wide logos show big, a square one fills the height).
+  static Size get logoOnlyBox {
+    final h = (_TimelineGuideState._rowHeight * 0.66).roundToDouble();
+    return Size(h * 2, h);
+  }
+
+  /// [_logosOnly]: the channel column = the row's padding, the number (when
+  /// the guide shows numbers) and the logo; never narrower than the search
+  /// and Catch-up day buttons above it.
+  static double logosOnlyColumnWidth(
+      {required bool numbered, int? numberDigits}) {
+    final width = 8 +
+        (numbered ? _numberWidth(numberDigits) + _numberGap : 0) +
+        logoOnlyBox.width +
+        8;
+    return math.max(width, _TimelineGuideState._rulerHeight + 12 + 64);
+  }
+
+  /// [_logosOnly]: the logo in [logoOnlyBox]; a channel without one, or
+  /// whose logo doesn't load, shows its name there instead (two lines).
+  Widget _logoOnly(BuildContext context, double fontSize) {
+    Widget name() => Align(
+          alignment: Alignment.centerLeft,
+          child: GuideChannelName(
+              channel: channel,
+              twoLines: true,
+              style: TextStyle(color: Colors.white, fontSize: fontSize)),
+        );
+    final url = channel.logoUrl;
+    if (url == null || url.isEmpty) return name();
+    final box = logoOnlyBox;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SizedBox(
+        width: box.width,
+        height: box.height,
+        child: CachedNetworkImage(
+            imageUrl: url,
+            fit: BoxFit.contain,
+            alignment: Alignment.centerLeft,
+            // Decoded at the box's size (see the logo below).
+            memCacheWidth:
+                (box.width * MediaQuery.of(context).devicePixelRatio).round(),
+            errorWidget: (_, __, ___) => name()),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tag = playlistTag;
@@ -14044,9 +14472,7 @@ class _ChannelLabel extends StatelessWidget {
     // than tall, so they show 1.75x bigger; a square logo keeps its size.
     // Phones keep the square box in their narrow column.
     final logoWidth = _TimelineGuideState._phoneColumn ? logo : logo * 1.75;
-    // The programme titles' size (12): 14 cut most names short (owner
-    // photo, +875).
-    final fontSize = _compactUi ? 11.0 : (_largeUi ? 14.0 : 12.0);
+    final fontSize = _fontSize;
     // Phones: the name on two lines in the narrow column (before +886).
     final phone = _TimelineGuideState._phoneColumn;
     // Two lines on phones, or on TV with Long channel names on two lines
@@ -14061,8 +14487,7 @@ class _ChannelLabel extends StatelessWidget {
           children: [
             if (number case final n?)
               SizedBox(
-                width:
-                    fontSize * math.max(2.2, 0.62 * (numberDigits ?? 0) + 0.2),
+                width: _numberWidth(numberDigits),
                 child: Text(
                   '$n',
                   maxLines: 1,
@@ -14070,33 +14495,37 @@ class _ChannelLabel extends StatelessWidget {
                   style: TextStyle(color: Colors.white60, fontSize: fontSize),
                 ),
               ),
-            if (number != null) SizedBox(width: _compactUi ? 6 : 10),
-            SizedBox(
-              width: logoWidth,
-              height: logo,
-              child: (channel.logoUrl != null && channel.logoUrl!.isNotEmpty)
-                  ? CachedNetworkImage(
-                      imageUrl: channel.logoUrl!,
-                      fit: BoxFit.contain,
-                      // Decoded at the box's size, not the file's (often
-                      // 500-1000 px): full-size logos filled the weak boxes'
-                      // image cache, so rows coming into view decoded them
-                      // again (Homatics, 2026-11-12). Width only, see the
-                      // live list.
-                      memCacheWidth:
-                          (logoWidth * MediaQuery.of(context).devicePixelRatio)
-                              .round(),
-                      errorWidget: (_, __, ___) => const Icon(Icons.tv))
-                  : const Icon(Icons.tv),
-            ),
-            SizedBox(width: _compactUi || phone ? 6 : 10),
-            Expanded(
-              child: GuideChannelName(
-                channel: channel,
-                twoLines: wrap && !(_compactUi && tag != null),
-                style: TextStyle(color: Colors.white, fontSize: fontSize),
+            if (number != null) SizedBox(width: _numberGap),
+            if (_logosOnly)
+              Expanded(child: _logoOnly(context, fontSize))
+            else ...[
+              SizedBox(
+                width: logoWidth,
+                height: logo,
+                child: (channel.logoUrl != null && channel.logoUrl!.isNotEmpty)
+                    ? CachedNetworkImage(
+                        imageUrl: channel.logoUrl!,
+                        fit: BoxFit.contain,
+                        // Decoded at the box's size, not the file's (often
+                        // 500-1000 px): full-size logos filled the weak boxes'
+                        // image cache, so rows coming into view decoded them
+                        // again (Homatics, 2026-11-12). Width only, see the
+                        // live list.
+                        memCacheWidth: (logoWidth *
+                                MediaQuery.of(context).devicePixelRatio)
+                            .round(),
+                        errorWidget: (_, __, ___) => const Icon(Icons.tv))
+                    : const Icon(Icons.tv),
               ),
-            ),
+              SizedBox(width: _compactUi || phone ? 6 : 10),
+              Expanded(
+                child: GuideChannelName(
+                  channel: channel,
+                  twoLines: wrap && !(_compactUi && tag != null),
+                  style: TextStyle(color: Colors.white, fontSize: fontSize),
+                ),
+              ),
+            ],
             if (moving) const Icon(Icons.swap_vert, color: Colors.amber),
             if (selection case final sel?) _SelectionCheck(sel, channel.id),
           ],

@@ -80,6 +80,8 @@ import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/desktop_video_status.dart';
 import '../widgets/plane_video.dart';
+import '../services/game_highlights.dart';
+import '../widgets/game_highlights_sheet.dart';
 
 // Keep UI and playback routing on the same Flutter target. This also lets
 // Android widget tests on a Windows development PC exercise the TV path.
@@ -1992,6 +1994,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         _toast(tr('Recording cancelled'));
       case _AutoTeamAction(:final team):
         await _setAutoTeam(game, team);
+      case _HighlightsAction():
+        await showGameHighlights(context, game);
     }
   }
 
@@ -6279,6 +6283,8 @@ class _AutoTeamAction extends _GameAction {
   final SportsTeam? team;
 }
 
+class _HighlightsAction extends _GameAction {}
+
 class _GameDialog extends StatelessWidget {
   const _GameDialog({
     required this.game,
@@ -6447,6 +6453,16 @@ class _GameDialog extends StatelessWidget {
                 child: ListView(
                   shrinkWrap: true,
                   children: [
+                    // A finished game's videos (owner, 2026-12-04): first,
+                    // and where the remote starts.
+                    if (GameHighlights.offered(game))
+                      TvMenuTile(
+                        autofocus: true,
+                        icon: Icons.smart_display_outlined,
+                        title: tr('Highlights'),
+                        onTap: () =>
+                            Navigator.of(context).pop(_HighlightsAction()),
+                      ),
                     GameScoreAlertMenuTile(game: game),
                     GameReminderMenuTile(
                         game: game,
