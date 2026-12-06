@@ -245,7 +245,12 @@ void main() {
     // Down keeps the time: the placeholder after the guide's end, then
     // Left to the old programme off the view.
     expect(focusedTitle(), 'No program data available');
-    await key(tester, LogicalKeyboardKey.arrowLeft);
+    // On now a tap of Left opens the groups; holding it walks back
+    // (owner, 2026-12-04).
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
     expect(focusedTitle(), startsWith('Ended c9'));
     final rows = gridRows();
     expect(rows.pixels % 64, 0,

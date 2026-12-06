@@ -73,6 +73,40 @@ then `1.0.75-dev.N` (one above the hotfix, or the updater reads them as older).
 - Old pre-releases pile up on the releases page: keep the newest three; delete older ones only with the
   owner's OK (`gh release delete <tag> --cleanup-tag -y`).
 
+### 0.6 Alpha builds (beside VesperTV, for the alpha testers; since 2026-12-04)
+
+Owner, 2026-12-04: "the final product of this Alpha build should be installed beside any existing VesperTV app so
+my alpha testers can start fresh" (a dedicated alpha group, before the Discord test channel). An alpha is the same
+code with one switch:
+
+    flutter build apk --release --android-project-arg=vesperAlpha=true --dart-define=VESPER_ALPHA=true         --build-name=<next>-alpha.<N> --build-number=<N>
+
+- App id `com.nox.nox_iptv.alpha` (its own data: a fresh start, the regular app untouched), name "VesperTV Alpha",
+  the gold V on red + an ALPHA tag on the TV banner (`assets/icon/gen_alpha.py`, `vespertv_alpha_*`), link scheme
+  `vespertv-alpha` (launcher cards, sync button; `AppLinks.kt`, `kAlphaBuild` in Dart), backups in
+  Download/VesperTV Alpha. Same signing key and the shared build-number counter (unique file name
+  `VesperTV-alpha-<N>.apk`).
+- It never offers updates (`AppUpdateService.checkForUpdate`: a release's APK is the other app): a new alpha is a
+  new download from the alpha group.
+- **The alpha testers' download:** a Downloader link kept in the owner's private notes (not in the
+  repo). Each alpha goes up as `VesperTV-alpha-<N>.apk` and is copied over `VesperTV-alpha.apk`
+  (sha256 checked on the server and through the link). Only on the owner's "put it on the DL".
+- Shared with the regular app: the remote buttons add-on and the sports helper only talk to the regular app; the
+  phone-camera sync page (https://pair.vespertv.app) opens the regular app.
+- Graduating: the feature merges into main and goes out as a normal test build (installed over the regular app).
+  Nothing the testers set up in the alpha moves over (separate app, separate data).
+- **A tester's setup into the alpha** (owner, 2026-12-04: "can the main vesper transfer data to the alpha?"): yes,
+  Transfer. VesperTV: Settings > Backup & devices > Transfer to another device > Send (same Wi-Fi: 9-digit code, or
+  the encrypted upload: 16 digits); the alpha: its first screen's From another device, or the same Transfer > Receive.
+  A one-way copy (playlists, favourites, hidden groups, profiles, watch progress, settings, Media Hub if ticked) that
+  replaces the alpha's setup: do it first. Checked on the Android TV emulator with both apps on one box, direct mode.
+  Sync membership never comes along (its own file), so the two apps stay apart; don't put both in one Sync (two-way:
+  the alpha's changes would reach the real setup). Backups: the alpha lists only Download/VesperTV Alpha, but its
+  Restore > pick a file opens VesperTV's backup where the box has a file picker (not Fire TV).
+- **Everything in the alpha** (owner, same day): the alpha is built from worktree `VesperTV-claude-alpha` (branch
+  `claude/alpha`, no commits) = main + every feature worktree, merged by `tools/alpha/sync_alpha.py` there (see its
+  header): sync, `python tools/discord_help_bot/build_guide.py`, analyze (16), tests, then the build line above.
+
 ## 6. Weekly stable release (Sunday)
 Only release when the owner asks ("update the latest", "cut it", "fully release", `/cutr`). If it isn't
 Sunday, ask first: test build, hotfix, or release anyway (§0)?

@@ -120,6 +120,22 @@ class AppConstants {
   static const String keyFavoriteSeries = 'nox_favorite_series';
   static const String keyHiddenGroups = 'nox_hidden_groups';
 
+  /// Groups / categories locked with the parental PIN, per playlist
+  /// (`vesper_group_locks_<playlistId>`), for every profile (household,
+  /// synced): `PlaylistSession.groupLocks`.
+  static const String keyGroupLocks = 'vesper_group_locks';
+
+  /// Playlist id -> its DNS (`PlaylistDns`: cloudflare / google; System
+  /// isn't stored). This device only: a backup keeps it, sync doesn't.
+  static const String keyPlaylistDns = 'vesper_playlist_dns';
+
+  /// WireGuard tunnels imported on this device (`PlaylistWireGuard`: id,
+  /// name, the wg-quick file) and playlist id -> tunnel id. Never synced,
+  /// transferred or backed up: the files hold private keys (owner,
+  /// 2026-12-04: "Import on each device").
+  static const String keyWireGuardTunnels = 'vesper_wireguard_tunnels';
+  static const String keyWireGuardPlaylists = 'vesper_wireguard_playlists';
+
   /// A restricted ("kid") viewer's *shown*-groups allowlist — the inverse
   /// of [keyHiddenGroups]'s blocklist. See `ViewerProfile.isRestricted`'s
   /// doc comment for why a restricted viewer needs the opposite default
@@ -415,11 +431,30 @@ class AppConstants {
   static const String keyHideWhatsNew = 'vesper_hide_whats_new';
   static const String keyHideArchive = 'vesper_hide_archive';
   static const String keyHideRecordings = 'vesper_hide_recordings';
+
+  /// V-Musik (per viewer): its tab hidden; the library (likes, playlists,
+  /// saved albums / artists: synced); what was played and the queue
+  /// (device-only, rewritten every song).
+  static const String keyHideMusic = 'vesper_hide_music';
+  static const String keyMusicLibrary = 'vesper_music_library';
+  static const String keyMusicHistory = 'vesper_music_history';
+  static const String keyMusicQueue = 'vesper_music_queue';
+  static const String keyMusicSettings = 'vesper_music_settings';
+  static const String keyMusicLook = 'vesper_music_look';
+
+  /// V-Musik's sound (equalizer, saved presets, output device, audio
+  /// quality; MusicSound): this device's, for every profile; never synced or
+  /// transferred, kept by a backup (StorageService._transferOnlySkipPrefixes).
+  static const String keyMusicSound = 'vesper_music_sound';
   static const String keyHideCatchupGroup = 'vesper_hide_catchup_group';
   // The TV tab's History group (per viewer, like the Tabs switches).
   static const String keyHideHistoryGroup = 'vesper_hide_history_group';
   static const String keyHideMultiview = 'vesper_hide_multiview';
   static const String keyHideHome = 'vesper_hide_home';
+
+  /// Settings > Appearance > Tabs > Favourites: the opt-in tab of favourite
+  /// movies and shows (owner, 2026-12-05). Per viewer, off by default.
+  static const String keyShowFavouritesTab = 'vesper_show_favourites_tab';
 
   /// Settings > Appearance > Minimalist, and the settings it changed (as
   /// they were), put back when it's turned off. Per viewer, like the Tabs
@@ -482,6 +517,12 @@ class AppConstants {
   /// sound later (device-only; AppPreferences.audioDelayMs).
   static const String keyAudioDelayMs = 'vesper_audio_delay_ms';
 
+  /// The player's Subtitle sync per title, JSON `{title key: ms}` (positive =
+  /// subtitles later; `SubtitleDelay`, the last ~300 titles). Per viewer,
+  /// device-only like the audio delay (not transferred or synced; a backup
+  /// keeps it).
+  static const String keySubtitleDelays = 'vesper_subtitle_delays';
+
   // --- Vesper AI (lib/services/vesper_ai/) --------------------------------
 
   /// Settings > Vesper AI > Your AI: which provider answers free-form
@@ -521,9 +562,10 @@ class AppConstants {
   /// (device-only; AppPreferences.videoMediaOverlay).
   static const String keyVideoMediaOverlay = 'vesper_video_media_overlay';
 
-  /// Settings > Playback > Background video: Native video surface (beta,
-  /// device-only; AppPreferences.nativeVideoSurface). MainActivity reads it
-  /// as `flutter.vesper_native_video_surface` — keep the two in step.
+  /// Advanced > Device fixes: Native video surface (beta, device-only;
+  /// AppPreferences.nativeVideoSurface). MainActivity reads it as
+  /// `flutter.vesper_native_video_surface` — keep the two in step, default
+  /// included (unset = on for a TV box, off for a phone or tablet).
   static const String keyNativeVideoSurface = 'vesper_native_video_surface';
 
   /// Advanced > Device fixes > Draw the menus inside the app window: with the
@@ -594,6 +636,12 @@ class AppConstants {
   /// Device-only: the guide links the free guides by country made, per
   /// playlist and guide (`FreeGuideFill.remove` takes them back).
   static const String keyFreeGuideLinks = 'vesper_free_guide_links';
+
+  /// Settings > TV guide (EPG) > Guide times: minutes added to every
+  /// programme of a guide link ({url: minutes}), for a provider whose
+  /// guide is off by an hour or more. For the household (the link is the
+  /// key, two playlists sharing a guide share it), synced and transferred.
+  static const String keyGuideShifts = 'vesper_guide_shifts';
 
   /// Settings > General > Startup: Update in the background (opt-in,
   /// device-only). A due full catalog sync runs behind the app instead of
@@ -820,6 +868,16 @@ class AppConstants {
   /// viewer, off): the Timeline's channel names wrap like before the
   /// one-line column (+886).
   static const String keyGuideTwoLineNames = 'vesper_guide_two_line_names';
+
+  /// Settings > Appearance > Live TV > Logos only (per viewer, off): the
+  /// guide shows channel logos without their names, the Timeline's channel
+  /// column narrowed to them (owner, 2026-12-04).
+  static const String keyGuideLogosOnly = 'vesper_guide_logos_only';
+
+  /// Settings > Appearance > Live TV > Channel name width (per viewer,
+  /// 'normal' / 'wide' / 'wider'): the Timeline's channel column 1x / 1.3x /
+  /// 1.6x so long names fit (Discord suggestion, owner's photo 2026-12-04).
+  static const String keyGuideNameWidth = 'vesper_guide_name_width';
 
   /// Settings > Interface > Tabs > Compact UI: smaller tabs, groups and
   /// channel rows in the TV home (per viewer, like the guide layout).

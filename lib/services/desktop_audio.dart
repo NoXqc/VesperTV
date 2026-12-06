@@ -52,6 +52,10 @@ class DesktopAudio {
 
   static void forget(Player player) => _players.remove(player);
 
+  /// The stream players tracked now (Subtitle sync reaches the ones showing
+  /// a title: `desktopSubtitleDelayChanged`).
+  static List<Player> get players => _players.toList();
+
   static Future<void> applyTo(Player player) async {
     final native = player.platform;
     // AetherEngine: the delay (each new open takes it from the open itself,

@@ -11,6 +11,8 @@ import 'dart:io';
 import '../models/profile_copy.dart';
 import 'profile_photos.dart';
 import 'parental_pin.dart';
+import 'music/ytm_account.dart';
+import '../utils/app_store.dart';
 
 /// Whether a locked profile in use goes back behind its PIN after VesperTV
 /// was left for [away] ([relockMinutes] 0 = every time it is left).
@@ -179,6 +181,8 @@ class ViewerProfileService extends ChangeNotifier {
     _profiles = _profiles.where((p) => p.id != id).toList();
     await _persist();
     await _storage.deleteViewerData(id);
+    // Its YouTube Music sign-in lives in its own file (V-Musik settings).
+    if (!kAppStoreBinary) await YtmAccounts.instance.forgetViewer(id);
     await _storage.deleteCacheFile('recently_played_vp_$id');
     await photos.remove(id);
     try {

@@ -8,12 +8,15 @@ import 'package:provider/provider.dart';
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../services/addon_service.dart';
+import '../services/aether/player_engine.dart' show isAetherPlayer;
 import '../services/app_preferences.dart';
 import '../services/storage_service.dart';
 import '../services/desktop_stream_setup.dart';
+import '../services/subtitle_delay.dart';
 import '../services/subtitle_tracks.dart';
 import '../utils/subtitle_style.dart';
 import '../utils/app_store.dart';
+import 'subtitle_delay_adjuster.dart';
 import 'tv_menu_tile.dart';
 
 /// Subtitles on Windows (`DesktopPlayerScreen`'s media_kit `Player`) — the
@@ -291,6 +294,15 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
                   : tr(
                       'From your add-ons (Settings > Playlists & sources > Online subtitles)'),
               result: 'online'),
+        // mpv's sub-delay; AetherEngine has none yet.
+        if (!isAetherPlayer(_player))
+          _option(sheet,
+              selected: false,
+              icon: Icons.subtitles_outlined,
+              title: tr('Subtitle sync'),
+              subtitle: SubtitleDelay.label(SubtitleDelay.instance
+                  .of(context.read<StorageService>(), widget.channel)),
+              result: 'sync'),
         _option(sheet,
             selected: false,
             icon: Icons.format_size,
@@ -307,6 +319,9 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
       ],
     );
     if (chosen == null || chosen == 'keep' || !mounted) return;
+    if (chosen == 'sync') {
+      return showSubtitleDelayAdjuster(context, widget.channel);
+    }
     if (chosen == 'size') return _pickSize();
     if (chosen == 'style') return _pickStyle();
     if (chosen == 'preferred') return _pickPreferred();
@@ -523,5 +538,74 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
       tooltip: tr('Subtitles'),
       onPressed: _openPicker,
     );
+  }
+}
+
+/// Apple TV's options row and the iPhone pill: Subtitle sync
+/// ([showSubtitleDelayAdjuster], kept per title by [SubtitleDelay]) while a
+/// subtitle the viewer picked shows on [player], or while the title has a
+/// delay - Android's tile. Subtitles > Subtitle sync is there either way.
+/// Not on AetherEngine (no subtitle delay there yet).
+class DesktopSubtitleSyncButton extends StatefulWidget {
+  const DesktopSubtitleSyncButton(
+      {super.key,
+      required this.player,
+      required this.channel,
+      required this.tile});
+
+  final mk.Player player;
+  final Channel channel;
+
+  /// The tile, given what opens the dialog and the delay to show under it.
+  final Widget Function(VoidCallback open, String? detail) tile;
+
+  @override
+  State<DesktopSubtitleSyncButton> createState() =>
+      _DesktopSubtitleSyncButtonState();
+}
+
+class _DesktopSubtitleSyncButtonState extends State<DesktopSubtitleSyncButton> {
+  StreamSubscription<mk.Track>? _trackSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+    SubtitleDelay.instance.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(DesktopSubtitleSyncButton old) {
+    super.didUpdateWidget(old);
+    if (old.player != widget.player) _listen();
+  }
+
+  void _listen() {
+    _trackSub?.cancel();
+    _trackSub = widget.player.stream.track.listen((_) => _changed());
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _trackSub?.cancel();
+    SubtitleDelay.instance.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (isAetherPlayer(widget.player)) return const SizedBox.shrink();
+    final ms = SubtitleDelay.instance
+        .of(context.read<StorageService>(), widget.channel);
+    final id = widget.player.state.track.subtitle.id;
+    if (ms == 0 && (id == 'no' || id == 'auto')) {
+      return const SizedBox.shrink();
+    }
+    return widget.tile(() => showSubtitleDelayAdjuster(context, widget.channel),
+        SubtitleDelay.detail(ms));
   }
 }

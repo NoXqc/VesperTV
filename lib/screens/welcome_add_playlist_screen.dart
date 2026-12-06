@@ -57,9 +57,12 @@ class WelcomeAddPlaylistScreen extends StatelessWidget {
                 selected: false,
                 onTap: () => onRespond(WelcomeChoice.skip),
               );
+              // The remote starts here: nothing was focused, so a first OK
+              // on a TV box did nothing (Android TV emulator, 2026-12-04).
               final add = ModeButton(
                 label: tr('Add Playlist'),
                 selected: false,
+                autofocus: true,
                 onTap: () => onRespond(WelcomeChoice.addPlaylist),
               );
               // Sync, a transfer or a backup from a device that already has

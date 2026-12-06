@@ -18,10 +18,26 @@ import 'package:flutter/widgets.dart';
 /// handler can't keep a key from the focused widget (CLAUDE.md §10).
 /// HardwareKeyboard handlers still see the release (the player's own
 /// hold watcher ends the hold on it).
+///
+/// Some remotes repeat a held key as new presses (Android gets a press with
+/// no release between, and Flutter makes a release up before each one: a
+/// `synthesized` key-up) or as press, release, press...: a press within
+/// [repeatGap] of a release is still the same press. Each of those presses
+/// got through once the hold had acted (V-Musik's holds, owner's Fire
+/// Stick, 2026-12-05).
 class HeldKeySwallow {
   HeldKeySwallow._();
 
+  /// A release followed this soon by a press of the same key is the remote
+  /// repeating it, not the viewer pressing again (a quick double press
+  /// pauses longer between).
+  static const repeatGap = Duration(milliseconds: 90);
+
   static final _held = <LogicalKeyboardKey>{};
+
+  /// Keys released while swallowed: a press before their timer ends is
+  /// still the same press.
+  static final _released = <LogicalKeyboardKey, Timer>{};
   static bool _registered = false;
   static Timer? _safety;
 
@@ -29,29 +45,56 @@ class HeldKeySwallow {
   static void restOfPress(LogicalKeyboardKey key) {
     if (!HardwareKeyboard.instance.logicalKeysPressed.contains(key)) return;
     _held.add(key);
+    _released.remove(key)?.cancel();
     if (!_registered) {
       FocusManager.instance.addEarlyKeyEventHandler(_handle);
       _registered = true;
     }
-    // A release can be lost (focus or window change): never keep
-    // swallowing an arrow for good.
+    _keepSafety();
+  }
+
+  /// A release can be lost (focus or window change): never keep swallowing
+  /// an arrow for good. A key still sending its repeats isn't lost.
+  static void _keepSafety() {
     _safety?.cancel();
     _safety = Timer(const Duration(seconds: 5), _stop);
   }
 
   static KeyEventResult _handle(KeyEvent event) {
-    if (!_held.contains(event.logicalKey)) return KeyEventResult.ignored;
-    if (event is KeyRepeatEvent) return KeyEventResult.handled;
-    _held.remove(event.logicalKey);
+    final key = event.logicalKey;
+    if (!_held.contains(key)) return KeyEventResult.ignored;
+    if (event is KeyDownEvent && !(_released[key]?.isActive ?? false)) {
+      // A new press, not the remote's: the viewer's own.
+      _drop(key);
+      return KeyEventResult.ignored;
+    }
+    _released.remove(key)?.cancel();
+    if (event is KeyUpEvent) {
+      // The release ends the press, unless the remote presses again at once.
+      _released[key] = Timer(repeatGap, () => _drop(key));
+      // Every key let go: those timers end it, no release left to lose.
+      if (_held.every(_released.containsKey)) {
+        _safety?.cancel();
+        _safety = null;
+      }
+    } else {
+      _keepSafety();
+    }
+    return KeyEventResult.handled;
+  }
+
+  static void _drop(LogicalKeyboardKey key) {
+    _held.remove(key);
+    _released.remove(key)?.cancel();
     if (_held.isEmpty) _stop();
-    // The release ends the press; a new key-down is a new press.
-    return event is KeyUpEvent
-        ? KeyEventResult.handled
-        : KeyEventResult.ignored;
   }
 
   static void _stop() {
     _held.clear();
+    for (final timer in _released.values) {
+      timer.cancel();
+    }
+    _released.clear();
     _safety?.cancel();
     _safety = null;
     if (_registered) {

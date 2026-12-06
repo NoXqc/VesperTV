@@ -1,9 +1,11 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/playlist_profile.dart';
+import '../../services/local_playlist_files.dart';
 import '../../services/playback_service.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/viewer_profile_service.dart';
@@ -23,8 +25,11 @@ import 'add_playlist_screen.dart';
 import 'group_management_screen.dart';
 import 'hidden_channels_screen.dart';
 import 'playlist_priority_screen.dart';
+import 'wireguard_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../services/connection_check.dart';
+import '../../services/playlist_dns.dart';
+import '../../services/playlist_wireguard.dart';
 
 /// Playlist selection and management share one route. Highlighting a playlist
 /// only selects its detail pane; it does not enable it or start playback.
@@ -507,6 +512,27 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                           if (profile.maxConnections != null ||
                               profile.unlimitedConnections)
                             _ConnectionsInUseRow(profileId: profile.id),
+                        ] else if (LocalPlaylistFiles.isFilePlaylist(
+                            profile)) ...[
+                          // Its private copy's path means nothing to the
+                          // viewer (Add Playlist > File).
+                          _DetailRow(
+                              label: tr('File'),
+                              value: LocalPlaylistFiles.displayName(profile)),
+                          Text(
+                            tr('On this device only: Sync leaves it out. Update Content reads this copy again; for a newer file, choose it again.'),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.upload_file),
+                            label: Text(tr('Choose the file again')),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => AddPlaylistScreen(
+                                      editPlaylistId: profile.id)),
+                            ),
+                          ),
                         ] else
                           _DetailRow(
                               label: tr('M3U URL'),
@@ -708,12 +734,159 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                         ],
                       ),
                     ],
+                    // Which DNS finds this provider (PlaylistDns: Android,
+                    // Apple TV, iPhone): its lists, guides and streams. This
+                    // device only.
+                    if (PlaylistDns.supported) ...[
+                      const SizedBox(height: 20),
+                      SectionLabel(tr('DNS')),
+                      const SizedBox(height: 8),
+                      _PlaylistPanel(children: [
+                        _PlaylistDnsChoice(playlistId: profile.id),
+                      ]),
+                    ],
+                    // A WireGuard tunnel for this playlist (PlaylistWireGuard,
+                    // Android): this device only.
+                    if (PlaylistWireGuard.supported) ...[
+                      const SizedBox(height: 20),
+                      SectionLabel(tr('WireGuard')),
+                      const SizedBox(height: 8),
+                      _PlaylistPanel(children: [
+                        _PlaylistTunnelChoice(playlistId: profile.id),
+                      ]),
+                    ],
                   ],
                 ),
               ),
             ],
           ),
         )),
+      ],
+    );
+  }
+}
+
+/// Settings > Playlist Manager > a playlist > DNS (owner, 2026-12-04, from
+/// Nuvio One's list).
+class _PlaylistDnsChoice extends StatefulWidget {
+  const _PlaylistDnsChoice({required this.playlistId});
+
+  final String playlistId;
+
+  @override
+  State<_PlaylistDnsChoice> createState() => _PlaylistDnsChoiceState();
+}
+
+class _PlaylistDnsChoiceState extends State<_PlaylistDnsChoice> {
+  static String _label(PlaylistDnsChoice c) => switch (c) {
+        PlaylistDnsChoice.system => tr('System'),
+        PlaylistDnsChoice.cloudflare => 'Cloudflare (1.1.1.1)',
+        PlaylistDnsChoice.google => 'Google (8.8.8.8)',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final dns = PlaylistDns.instance;
+    final choice = dns.choiceFor(widget.playlistId);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<PlaylistDnsChoice>(
+          key: ValueKey('${widget.playlistId}:dns:${choice.name}'),
+          initialValue: choice,
+          decoration: InputDecoration(
+            labelText: tr('DNS for this provider'),
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            for (final c in PlaylistDnsChoice.values)
+              DropdownMenuItem(value: c, child: Text(_label(c))),
+          ],
+          onChanged: (value) async {
+            if (value == null) return;
+            await dns.setChoice(widget.playlistId, value);
+            if (mounted) setState(() {});
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            tr("System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel."),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Settings > Playlist Manager > a playlist > WireGuard (owner, 2026-12-04:
+/// "Wired guard. Per playlist."): Off or one of this device's tunnels.
+class _PlaylistTunnelChoice extends StatefulWidget {
+  const _PlaylistTunnelChoice({required this.playlistId});
+
+  final String playlistId;
+
+  @override
+  State<_PlaylistTunnelChoice> createState() => _PlaylistTunnelChoiceState();
+}
+
+class _PlaylistTunnelChoiceState extends State<_PlaylistTunnelChoice> {
+  PlaylistWireGuard get _wg => PlaylistWireGuard.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _wg.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _wg.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = _wg.tunnelFor(widget.playlistId)?.id ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<String>(
+          key: ValueKey(
+              '${widget.playlistId}:wireguard:$current:${_wg.tunnels.length}'),
+          initialValue: current,
+          decoration: InputDecoration(
+            labelText: tr('WireGuard tunnel'),
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            DropdownMenuItem(value: '', child: Text(tr('No tunnel'))),
+            for (final t in _wg.tunnels)
+              DropdownMenuItem(value: t.id, child: Text(t.name)),
+          ],
+          onChanged: (value) async {
+            if (value == null) return;
+            await _wg.assign(widget.playlistId, value.isEmpty ? null : value);
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            tr("This playlist's lists, guides and channels go through the tunnel, on this device only; its DNS is the tunnel's. Applies from the next channel."),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextButton.icon(
+          onPressed: () => WireGuardScreen.open(context),
+          icon: const Icon(Icons.vpn_lock_outlined),
+          label: Text(tr('WireGuard tunnels…')),
+        ),
       ],
     );
   }

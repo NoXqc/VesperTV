@@ -23,6 +23,13 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 /// Main tabs = Top pill and Settings > Tabs > What's New on, going between
 /// Live TV / Movies / TV Shows from the pill "eventually gets stuck": Down
 /// from the pill no longer goes into the section. Not with What's New off.
+///
+/// Kal-el23 (Discord, 2026-12-05, Shield, alpha 1198, LOG-RRYWKD + video):
+/// back on Movies / TV Shows while What's New loads again, Down did nothing
+/// and the remote jumped to the slideshow's Play once it loaded: the Play
+/// node still held the context of the slideshow built on the earlier visit
+/// (Flutter never clears it), so it looked built, and Flutter keeps a focus
+/// request on a detached node until the node is attached again.
 final _live = Channel(
     id: 'p::live.ca',
     rawId: 'live.ca',
@@ -42,9 +49,13 @@ final _show =
     XtreamSeries(seriesId: 7, playlistId: 'p', name: 'A show', categoryId: '3');
 
 class _Playlist extends PlaylistManager {
-  _Playlist(StorageService storage, {this.newShows = true})
+  _Playlist(StorageService storage,
+      {this.newShows = true, this.whatsNewDelay = Duration.zero})
       : super(storage, CatalogDatabase());
   final bool newShows;
+
+  /// How long What's New takes to load (a real provider: seconds).
+  final Duration whatsNewDelay;
   @override
   List<Channel> get channels => [_live];
   @override
@@ -67,10 +78,21 @@ class _Playlist extends PlaylistManager {
       String playlistId, Iterable<String> categoryNames, String tabCategory,
       {bool gentle = false}) async {}
   @override
-  Future<List<Channel>> whatsNewVod({int limit = 5}) async => [_movie];
+  Future<List<Channel>> whatsNewVod({int limit = 5}) async {
+    if (whatsNewDelay > Duration.zero) {
+      await Future<void>.delayed(whatsNewDelay);
+    }
+    return [_movie];
+  }
+
   @override
-  Future<List<XtreamSeries>> whatsNewSeries({int limit = 5}) async =>
-      newShows ? [_show] : const [];
+  Future<List<XtreamSeries>> whatsNewSeries({int limit = 5}) async {
+    if (whatsNewDelay > Duration.zero) {
+      await Future<void>.delayed(whatsNewDelay);
+    }
+    return newShows ? [_show] : const [];
+  }
+
   @override
   List<Channel> visibleChannels(
           {String? playlistId, String? groupTitle, required String category}) =>
@@ -105,7 +127,9 @@ void main() {
   });
 
   Future<void> pumpHome(WidgetTester tester,
-      {required bool whatsNew, bool newShows = true}) async {
+      {required bool whatsNew,
+      bool newShows = true,
+      Duration whatsNewDelay = Duration.zero}) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -121,7 +145,8 @@ void main() {
     prefs.guideFullVideo = false;
     prefs.setMainTabs('pill');
     prefs.setHideWhatsNew(!whatsNew);
-    final playlist = _Playlist(storage, newShows: newShows);
+    final playlist =
+        _Playlist(storage, newShows: newShows, whatsNewDelay: whatsNewDelay);
     final playback = PlaybackService(storage, playlist);
     final epg = EpgService(storage);
     final viewers = ViewerProfileService(storage, playlist, playback);
@@ -236,6 +261,48 @@ void main() {
     await pickTab(tester, 'TV Shows');
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedScope(), startsWith('tv-col'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      "top pill + What's New loading again: Down enters the groups and the "
+      'slideshow never takes the remote', (tester) async {
+    await pumpHome(tester,
+        whatsNew: true, whatsNewDelay: const Duration(seconds: 3));
+    Future<void> loaded() async {
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    }
+
+    // Each slideshow loads and its Play is used once.
+    for (final tab in ['Movies', 'TV Shows']) {
+      await pickTab(tester, tab);
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      await loaded();
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedScope(), 'tv-col2', reason: 'Play on $tab');
+      await upToPill(tester);
+    }
+    // Back on Movies: its slideshow loads again (Down came from Play, so
+    // the pill sends it towards the content).
+    await pickTab(tester, 'Movies');
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedScope(), 'tv-col1',
+        reason: 'Down while the slideshow loads: the groups');
+    final whatsNewRow = FocusManager.instance.primaryFocus;
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedScope(), 'tv-col1');
+    expect(FocusManager.instance.primaryFocus, isNot(whatsNewRow),
+        reason: 'Down moves along the groups');
+    final favouritesRow = FocusManager.instance.primaryFocus;
+    await loaded();
+    expect(FocusManager.instance.primaryFocus, favouritesRow,
+        reason: 'the loaded slideshow took the remote');
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(FocusManager.instance.primaryFocus, whatsNewRow);
+    // Right still goes to its Play.
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedScope(), 'tv-col2');
     expect(tester.takeException(), isNull);
   });
 }

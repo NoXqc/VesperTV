@@ -523,6 +523,94 @@ void main() {
     await disposePage(tester);
   });
 
+  // LOG-HH6T7J (onn 4K box, alpha 1198 and stable): after the big player,
+  // Later today could not be reached any more. Its remembered card was far
+  // along the row, the rows were built again from their start, and the
+  // card's node still held the context of the card it had before (Flutter's
+  // FocusAttachment.detach leaves FocusNode.context set): it looked built,
+  // so the row never jumped to it and focus stayed put while the zone moved
+  // on. The next Down / Up then skipped the row.
+  testWidgets(
+      'a remembered card far along a row is reached after the big player',
+      (tester) async {
+    final games = [
+      ...await matchedGames(),
+      for (var i = 0; i < 18; i++) _game(i, GameState.pre),
+    ];
+    final routes = _PlayerRoutes();
+    await open(tester, games: games, observer: routes);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.select); // first game: big player
+    expect(getFocus(), 'sports-mode-feed');
+    // Down past the feed's games: the cards under the small player.
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(getFocus(), 'sports-card-nhl:game100');
+    // Later today, then along it to a card far from its start.
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(getFocus(), 'sports-card-nhl:game0');
+    for (var i = 0; i < 12; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
+    expect(getFocus(), 'sports-card-nhl:game12');
+    // Up to the big player: Later today's See all, Live now, the feed.
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(getFocus(), 'sports-chip-seeall-pre');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(getFocus(), 'sports-card-nhl:game100');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(getFocus(), 'sports-mode-feed');
+    // Down again: the rows are built anew, each from its start.
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(getFocus(), 'sports-card-nhl:game100');
+    expect(find.byKey(const ValueKey('card-nhl:game12')), findsNothing);
+    // One Down = Later today, on the card it was left on.
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(getFocus(), 'sports-card-nhl:game12');
+    // Up walks back one stop at a time.
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(getFocus(), 'sports-chip-seeall-pre');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(getFocus(), 'sports-card-nhl:game100');
+    expect(playback.plays, hasLength(1));
+    expect(tester.takeException(), isNull);
+    await disposePage(tester);
+  });
+
+  testWidgets(
+      'regular Sports Trak reaches a remembered card scrolled off its row',
+      (tester) async {
+    await prefs.setSportsMode(false);
+    await open(tester);
+    await press(tester, LogicalKeyboardKey.arrowRight); // the tools row
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(getFocus(), 'sports-card-nhl:game100');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(getFocus(), 'sports-card-nhl:game0');
+    for (var i = 0; i < 12; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
+    expect(getFocus(), 'sports-card-nhl:game12');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(getFocus(), 'sports-card-nhl:game200');
+    // The row scrolled back to its start (a mouse arrow, a rebuild): the
+    // remembered card is gone from it, its node keeps the old context.
+    final row = find
+        .ancestor(
+            of: find.byKey(const ValueKey('card-nhl:game12')),
+            matching: find.byType(Scrollable))
+        .first;
+    tester.state<ScrollableState>(row).position.jumpTo(0);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('card-nhl:game12')), findsNothing);
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(getFocus(), 'sports-card-nhl:game12');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(getFocus(), 'sports-chip-seeall-pre');
+    expect(tester.takeException(), isNull);
+    await disposePage(tester);
+  });
+
   testWidgets('another feed game previews before going full screen',
       (tester) async {
     final games = await matchedGames();

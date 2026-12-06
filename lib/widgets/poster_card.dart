@@ -91,6 +91,15 @@ class PosterCard extends StatefulWidget {
   /// A wide card's width for [posterHeight]: 16:9 artwork.
   static const double wideCardWidth = posterHeight * 16 / 9;
 
+  /// Decode widths of a [width]-wide card's picture and of its title logo.
+  /// `WideCardArt` loads a wide card's backdrop and logo at these before the
+  /// card widens: the same widths find the same image-cache entries, so the
+  /// card draws them in its first wide frame.
+  static int wideArtDecodeWidth(BuildContext context, double width) =>
+      HdNetworkImage.cardDecodeWidth(context, width);
+  static int wideLogoDecodeWidth(BuildContext context, double width) =>
+      HdNetworkImage.cardDecodeWidth(context, width * 0.65);
+
   /// Wide cards (Settings > Interface > Tabs) are this much taller than
   /// the posters, and 16:9: the TV home rows and the Expand catalog grid.
   static const double wideStyleScale = 1.1;
@@ -460,7 +469,7 @@ class _PosterCardState extends State<PosterCard> {
                             // 1.10 focus zoom isn't an upscale. Also picks
                             // the TMDB rendition (w342 on a 1080p TV box)
                             // — see hdImageUrl.
-                            decodeWidth: HdNetworkImage.cardDecodeWidth(
+                            decodeWidth: PosterCard.wideArtDecodeWidth(
                                 context, cardWidth),
                             // A poster popping in instantly from the grey
                             // placeholder reads as a jarring flash,
@@ -493,8 +502,8 @@ class _PosterCardState extends State<PosterCard> {
                             kind: ImageKind.poster,
                             fit: BoxFit.contain,
                             alignment: Alignment.bottomLeft,
-                            decodeWidth: HdNetworkImage.cardDecodeWidth(
-                                context, cardWidth * 0.65),
+                            decodeWidth: PosterCard.wideLogoDecodeWidth(
+                                context, cardWidth),
                             fadeInDuration: const Duration(milliseconds: 200),
                             errorWidget: (_) => const SizedBox.shrink(),
                           ),

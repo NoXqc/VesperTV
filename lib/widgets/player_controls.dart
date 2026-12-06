@@ -18,6 +18,7 @@ import '../services/playback_service.dart';
 import '../services/playlist_manager.dart';
 import '../services/addon_service.dart';
 import '../services/storage_service.dart';
+import '../services/subtitle_delay.dart';
 import '../services/subtitle_tracks.dart';
 import '../utils/subtitle_style.dart';
 import '../services/audio_track_preferences.dart';
@@ -27,6 +28,7 @@ import '../services/vod_buffering.dart';
 import '../utils/time_format.dart';
 import '../utils/video_quality.dart';
 import 'audio_delay_adjuster.dart';
+import 'subtitle_delay_adjuster.dart';
 import 'data_pool_card.dart';
 import 'epg_guide.dart';
 import 'guide_updating_cue.dart';
@@ -43,6 +45,7 @@ import '../utils/app_store.dart';
 import '../utils/scrub_steps.dart';
 import '../utils/skip_step.dart';
 import 'skip_step_picker.dart';
+import 'sleep_timer_picker.dart';
 import 'player_pill.dart';
 import '../services/live_timeshift.dart';
 import '../utils/video_fit.dart';
@@ -554,6 +557,7 @@ class PlayerControls extends StatelessWidget {
     this.onStreamInfo,
     this.onToggleDataOverlay,
     this.dataOverlayShown = true,
+    this.onGameStats,
     this.playFocusNode,
     this.showActions = true,
     this.optionsRow = false,
@@ -700,6 +704,11 @@ class PlayerControls extends StatelessWidget {
   final VoidCallback? onToggleDataOverlay;
   final bool dataOverlayShown;
 
+  /// [touchLayout]: the pill's More > Game stats, while the live channel
+  /// shows a game Sports Trak knows (a remote has it in the options row).
+  /// Null hides it.
+  final VoidCallback? onGameStats;
+
   /// Play/Pause's node, so the caller can land the remote's focus on it
   /// when the bar opens (PlayerScreen._focusBottomBar).
   final FocusNode? playFocusNode;
@@ -827,6 +836,17 @@ class PlayerControls extends StatelessWidget {
           },
         )
       ),
+      // Subtitle sync, kept per title (Discord suggestion, owner
+      // 2026-12-05): while picked subtitles show, or the title has a delay.
+      if (channel != null)
+        (
+          'subtitle_sync',
+          _SubtitleSyncButton(
+              key: ValueKey(Object.hash('subsync', controller, channel?.id)),
+              controller: controller,
+              channel: channel!,
+              onActivity: onActivity)
+        ),
       // How far the -/+ buttons jump (Settings > Playback > Player > Skip
       // buttons) from the player (owner, 2026-11-25). Where they jump:
       // movies, episodes, catch-up and paused live TV. No "15 s" under it
@@ -844,6 +864,29 @@ class PlayerControls extends StatelessWidget {
             },
           )
         ),
+      // Sleep timer (owner, 2026-12-04): playback stops after the picked
+      // time or at the end of the programme on now; the tile counts down.
+      (
+        'sleep',
+        SleepTimerLabel(
+          builder: (context, left) => LabeledIconButton(
+            icon: left == null ? Icons.bedtime_outlined : Icons.bedtime,
+            label: tr('Sleep timer'),
+            shortLabel: sleepTimerTileLabel(left),
+            onPressed: () {
+              onActivity?.call();
+              final live = channel;
+              showSleepTimerPicker(context,
+                  programmeEnd: isLive && live != null
+                      ? context
+                          .read<EpgService>()
+                          .getCurrentProgram(live.epgId)
+                          ?.stop
+                      : null);
+            },
+          ),
+        )
+      ),
       // Live buffer (Settings > Playback) from the player: the native player
       // takes the new reserve at once, so a stalling channel can be tried
       // with a bigger one without leaving it.
@@ -1490,7 +1533,12 @@ class PlayerControls extends StatelessWidget {
         for (final (id, tile) in _actionTiles(context, playback)) id: tile,
     };
     final audio = [
-      for (final id in const ['audio', 'subtitles', 'audio_sync'])
+      for (final id in const [
+        'audio',
+        'subtitles',
+        'audio_sync',
+        'subtitle_sync'
+      ])
         if (tiles.remove(id) case final tile?) tile,
     ];
     final favourite = onToggleFavorite == null
@@ -1577,6 +1625,16 @@ class PlayerControls extends StatelessWidget {
         label: tr('Audio & subtitles'),
         slots: audio));
     if (catchup == null && info != null) first.add(info);
+    // First in More: it only shows while a game is on.
+    if (onGameStats != null) {
+      more.add(LabeledIconButton(
+          icon: Icons.scoreboard_outlined,
+          label: tr('Game stats'),
+          onPressed: () {
+            onActivity?.call();
+            onGameStats!();
+          }));
+    }
     more.addAll(tiles.values);
     if (onToggleDataOverlay != null) {
       more.add(PlayerPill.slot(
@@ -2564,6 +2622,14 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
               subtitle: tr(
                   'From your add-ons (Settings > Playlists & sources > Online subtitles)'),
               result: 'online'),
+        if (_channel case final channel?)
+          _option(sheet,
+              selected: false,
+              icon: Icons.subtitles_outlined,
+              title: tr('Subtitle sync'),
+              subtitle: SubtitleDelay.label(SubtitleDelay.instance
+                  .of(context.read<StorageService>(), channel)),
+              result: 'sync'),
         _option(sheet,
             selected: false,
             icon: Icons.format_size,
@@ -2580,6 +2646,12 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
       ],
     );
     if (chosen == null || chosen == 'keep' || !mounted) return;
+    if (chosen == 'sync') {
+      if (_channel case final channel?) {
+        return showSubtitleDelayAdjuster(context, channel);
+      }
+      return;
+    }
     if (chosen == 'size') return _pickSize();
     if (chosen == 'style') return _pickStyle();
     if (chosen == 'preferred') return _pickPreferred();
@@ -2804,6 +2876,58 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
       icon: Icons.subtitles,
       label: tr('Subtitles'),
       onPressed: _openPicker,
+    );
+  }
+}
+
+/// The Subtitle sync tile ([showSubtitleDelayAdjuster], kept per title by
+/// [SubtitleDelay]): there while subtitles the viewer picked show on this
+/// player, or while the title has a delay (so it can go back to none), with
+/// the delay under it. Subtitles > Subtitle sync is there either way.
+class _SubtitleSyncButton extends StatelessWidget {
+  const _SubtitleSyncButton({
+    super.key,
+    required this.controller,
+    required this.channel,
+    this.onActivity,
+  });
+
+  final VideoPlayerHdrController controller;
+  final Channel channel;
+  final VoidCallback? onActivity;
+
+  @override
+  Widget build(BuildContext context) {
+    StorageService? storage;
+    try {
+      storage = context.read<StorageService>();
+    } on ProviderNotFoundException {
+      storage = null;
+    }
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        SubtitleTracks.trackOn,
+        SubtitleTracks.externalFor,
+        SubtitleDelay.instance,
+      ]),
+      builder: (context, _) {
+        final ms =
+            storage == null ? 0 : SubtitleDelay.instance.of(storage, channel);
+        if (ms == 0 &&
+            !SubtitleTracks.showsSubtitles(
+                SubtitleTracks.playerIdOf(controller))) {
+          return const SizedBox.shrink();
+        }
+        return LabeledIconButton(
+          icon: Icons.subtitles_outlined,
+          label: tr('Subtitle sync'),
+          detail: SubtitleDelay.detail(ms),
+          onPressed: () {
+            onActivity?.call();
+            showSubtitleDelayAdjuster(context, channel);
+          },
+        );
+      },
     );
   }
 }

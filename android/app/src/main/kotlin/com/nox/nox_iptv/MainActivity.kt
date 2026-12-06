@@ -78,6 +78,7 @@ class MainActivity : FlutterActivity() {
     private val voiceBridge by lazy { VoiceBridge(this) }
     private val launcherChannels by lazy { LauncherChannels(this) }
     private val syncLinks = SyncLinkBridge()
+    private val ytmLinks = YtmLinkBridge()
     private val externalPlayer by lazy { ExternalPlayerBridge(this) }
 
     /**
@@ -90,11 +91,33 @@ class MainActivity : FlutterActivity() {
      * overriding only getTransparencyMode left the window opaque (+423).
      */
     override fun getBackgroundMode(): BackgroundMode {
-        val on = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            .getBoolean("flutter.vesper_native_video_surface", true)
+        val on = nativeVideoSurfaceOn()
         Log.i("VesperNativeSurface", "startup: native video surface ${if (on) "ON (transparent Flutter view)" else "off"}, " +
             "${Build.MANUFACTURER} ${Build.MODEL} SDK ${Build.VERSION.SDK_INT}")
         return if (on) BackgroundMode.transparent else super.getBackgroundMode()
+    }
+
+    /**
+     * The switch, or when it was never touched: on for a TV box, off for a phone or tablet.
+     * It is for TV boxes (washed-out HDR, green flashes under the guide); on phones the
+     * surface moved under every scrolled frame made a scrolling page jump back to the top
+     * (Sports Trak with a game in the small player, 2026-12-05; off fixed it). Dart's
+     * AppPreferences.nativeVideoSurface uses the same default (isTelevision).
+     */
+    private fun nativeVideoSurfaceOn(): Boolean =
+        getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .getBoolean("flutter.vesper_native_video_surface", isTelevisionDevice())
+
+    /** TV UI mode, or the leanback / television feature (Fire TV reports its UI mode unevenly). */
+    private fun isTelevisionDevice(): Boolean {
+        val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
+        val isTvUiMode = uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        // Leanback is what a TV launcher requires of an app, and is present on Fire TV even
+        // where the UI mode is reported inconsistently, so either signal is enough.
+        val hasLeanback =
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+                packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+        return isTvUiMode || hasLeanback
     }
 
     /**
@@ -119,7 +142,7 @@ class MainActivity : FlutterActivity() {
         // view without the native surface) crashed the Google TV Streamer's PowerVR driver
         // (glDrawArrays null pointer on the main thread, GitHub #23, LOG-FHGWYY).
         val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        val texture = prefs.getBoolean("flutter.vesper_native_video_surface", true) &&
+        val texture = nativeVideoSurfaceOn() &&
             prefs.getBoolean("flutter.vesper_ui_texture", true)
         Log.i("VesperNativeSurface", "startup: menus drawn on a ${if (texture) "TextureView" else "SurfaceView"}")
         return if (texture) RenderMode.texture else RenderMode.surface
@@ -160,6 +183,11 @@ class MainActivity : FlutterActivity() {
         voiceBridge.onIntent(intent)
         launcherChannels.onIntent(intent)
         syncLinks.onIntent(intent)
+        ytmLinks.onIntent(intent)
+        // V-Musik's notification tapped: Dart opens what's playing.
+        if (intent.getStringExtra(MusicService.EXTRA_OPEN) == "music") {
+            MusicLink.send(mapOf("kind" to "open"))
+        }
     }
 
     override fun onResume() {
@@ -204,6 +232,10 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         ContentUpdateWork.disconnect(flutterEngine)
+        MusicLink.disconnect()
+        // The app's Dart side is gone: so are its WireGuard tunnels (the next start makes them again).
+        WireGuardEngine.channel = null
+        WireGuardEngine.stopAll()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -285,6 +317,9 @@ class MainActivity : FlutterActivity() {
 
         phonePip.connect(flutterEngine.dartExecutor.binaryMessenger)
 
+        // V-Musik's player (MusicService) and the song lookups it asks Dart for.
+        MusicLink.connect(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+
         // Vesper AI: speech recognizer, text-to-speech, assistant launch.
         voiceBridge.connect(flutterEngine.dartExecutor.binaryMessenger)
         voiceBridge.onIntent(intent)
@@ -296,6 +331,14 @@ class MainActivity : FlutterActivity() {
         // Sync > Link a device's QR scanned with this phone's camera.
         syncLinks.connect(flutterEngine.dartExecutor.binaryMessenger)
         syncLinks.onIntent(intent)
+
+        // V-Musik > YouTube Music account: a TV's "Use your phone" link, and the
+        // sign-in's own sealed file (never in a backup).
+        ytmLinks.connect(flutterEngine.dartExecutor.binaryMessenger)
+        ytmLinks.onIntent(intent)
+        SecretBox.connect(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        // Sign in on this TV: Google's page takes the remote (WebViewFocus.kt).
+        WebViewFocus.connect(this, flutterEngine.dartExecutor.binaryMessenger)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/goal_overlay_probe")
             .setMethodCallHandler(overlayProbe::handle)
@@ -317,6 +360,11 @@ class MainActivity : FlutterActivity() {
         // Media Hub usenet streams (UsenetEngine.kt, Dart UsenetStreams).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/usenet")
             .setMethodCallHandler { call, result -> UsenetEngine.handle(applicationContext, call, result) }
+        // WireGuard per playlist (WireGuardEngine.kt, Dart PlaylistWireGuard).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/wireguard").also { ch ->
+            WireGuardEngine.channel = ch
+            ch.setMethodCallHandler { call, result -> WireGuardEngine.handle(applicationContext, call, result) }
+        }
 
         // Settings > Backup & restore — see BackupStore.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BACKUP_CHANNEL)
@@ -379,17 +427,25 @@ class MainActivity : FlutterActivity() {
         // Android's own UI mode can.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_CHANNEL).setMethodCallHandler { call, result ->
             if (call.method == "isTelevision") {
-                val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
-                val isTvUiMode = uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
-                // Leanback is what a TV launcher requires of an app, and is
-                // present on Fire TV even where the UI mode is reported
-                // inconsistently, so either signal is enough.
-                val hasLeanback =
-                    packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-                        packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
-                result.success(isTvUiMode || hasLeanback)
+                result.success(isTelevisionDevice())
             } else if (call.method == "sdkInt") {
                 result.success(Build.VERSION.SDK_INT)
+            } else if (call.method == "keyboardShown") {
+                // Whether the on-screen keyboard is up (TvTextFieldGate). A
+                // floating TV keyboard (Google TV's Gboard) never reports a
+                // size, and Back closes it without a word to the app, so the
+                // field stayed "typing" and Down only moved its cursor
+                // (V-Musik search, onn box, 2026-12-05). Its window's IME
+                // source still says visible / not visible (checked on the
+                // Android TV emulator). Null = can't tell (before Android 11).
+                result.success(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        window.decorView.rootWindowInsets
+                            ?.isVisible(android.view.WindowInsets.Type.ime())
+                    } else {
+                        null
+                    }
+                )
             } else if (call.method == "timeZoneId") {
                 // IANA name (Tuliprox weekly server recordings keep the
                 // device's wall-clock time across daylight saving).

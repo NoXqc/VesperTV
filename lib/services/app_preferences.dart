@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../models/cyberpunk_palette.dart';
+import '../utils/app_store.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/live_group_sort.dart';
@@ -22,6 +23,7 @@ import 'playback_service.dart';
 import 'storage_service.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/subtitle_style.dart';
+import 'music/music_player.dart';
 
 /// App-wide UI/behavior preferences (theme, clock, layout mode, whether
 /// this device is allowed to play anything right now).
@@ -67,6 +69,15 @@ class AppPreferences extends ChangeNotifier {
 
   /// Long channel names wrap onto a second line in the Timeline.
   late bool guideTwoLineNames;
+
+  /// The guide shows channel logos without their names (the Timeline's
+  /// channel column narrowed to them); a channel without a logo keeps its
+  /// name.
+  late bool guideLogosOnly;
+
+  /// The Timeline's channel column: 'normal', 'wide' (1.3x) or 'wider'
+  /// (1.6x), for long channel names.
+  late String guideNameWidth;
   late bool guideCompact;
 
   /// Interface size in the TV home (per viewer): 'compact' (smaller tabs,
@@ -125,6 +136,13 @@ class AppPreferences extends ChangeNotifier {
   /// hidden.
   late bool hideArchive;
 
+  /// V-Musik's tab hidden (per viewer, Settings > General > Tabs).
+  late bool hideMusic;
+
+  /// No V-Musik tab: hidden, or not on this device (App Store builds).
+  bool get musicTabHidden =>
+      kAppStoreBinary || hideMusic || !MusicPlayer.supported;
+
   /// The Recordings row hidden.
   late bool hideRecordings;
 
@@ -144,6 +162,16 @@ class AppPreferences extends ChangeNotifier {
   /// Home stays when it is the only page left ([homeHidden]).
   late bool hideHome;
   bool get homeHidden => hideHome && fallbackTab != 'Home';
+
+  /// Settings > Appearance > Tabs > Favourites (owner, 2026-12-05: "a
+  /// toggle to put movies and tv shows favorites to the main tab"): a tab
+  /// after TV Shows with a row of favourite movies and one of favourite
+  /// shows. Off by default, per viewer like the other Tabs switches.
+  late bool showFavouritesTab;
+
+  /// That tab's id in the TV home ([isTabHidden]). Not 'Favorites': that's
+  /// a group id (CLAUDE.md §10); its label is tr('Favourites').
+  static const favouritesTab = 'Favourites tab';
 
   /// Home's profiles strip is optional, like that viewer's other Home rows.
   bool get hideProfiles => _storage.getHideProfiles();
@@ -272,10 +300,13 @@ class AppPreferences extends ChangeNotifier {
   bool get hideMoviesShows => hideMovies && hideShows;
 
   /// Whether a content tab is hidden. Home and Settings always remain available.
+  /// The Favourites tab only shows when it's turned on, and not with both
+  /// Movies and TV Shows hidden (it would have nothing to show).
   bool isTabHidden(String tab) => switch (tab) {
         'TV' => hideLiveTv,
         'Movies' => hideMovies,
         'TV Shows' => hideShows,
+        AppPreferences.favouritesTab => !showFavouritesTab || hideMoviesShows,
         _ => false,
       };
 
@@ -345,12 +376,17 @@ class AppPreferences extends ChangeNotifier {
   /// losing HDR the way Compatibility video does (Shield user, 2026-10-23).
   bool get videoMediaOverlay => _storage.getVideoMediaOverlay();
 
-  /// Native video surface (beta, Android, on by default, device-only): the
-  /// main player in a plain SurfaceView behind a transparent Flutter view
+  /// Native video surface (beta, Android, device-only): the main player in a
+  /// plain SurfaceView behind a transparent Flutter view
   /// (`widgets/native_video_hole.dart`). Read at launch: applies after a
   /// restart. For HDR / green flicker through the platform view (Fire TV
-  /// Cube, NVIDIA Shield, 2026-10-24).
-  bool get nativeVideoSurface => _storage.getNativeVideoSurface();
+  /// Cube, NVIDIA Shield, 2026-10-24). Untouched = on for a TV box, off for a
+  /// phone or tablet: there the surface moved under each scrolled frame made
+  /// the page jump back to the top (Sports Trak with a game in the small
+  /// player, 2026-12-05). MainActivity decides the same way at launch; read
+  /// after [isTelevision] is set (main.dart).
+  bool get nativeVideoSurface =>
+      _storage.getNativeVideoSurface(onByDefault: isTelevision);
 
   void setNativeVideoSurface(bool value) {
     _storage.setNativeVideoSurface(value);
@@ -432,11 +468,15 @@ class AppPreferences extends ChangeNotifier {
   }
 
   /// Where the app opens after the splash (user request: "load on Sports
-  /// Trak"): `tv` (default), `movies`, `series`, `hub` (Media Hub) or
-  /// `sports`. A hidden tab falls back to a visible section. With "Resume last channel in
-  /// full screen" on and another section chosen, the channel resumes in
-  /// the background instead (main.dart `_autoResumeLastChannel`): the
-  /// chosen section wins. Device-only.
+  /// Trak"): `tv` (default), `movies`, `series`, `hub` (Media Hub),
+  /// `sports` or `music` (V-Musik, owner 2026-12-05: "I'd use my VesperTV
+  /// app on my phone for the music 90% of the time"). A hidden tab falls
+  /// back to a visible section. With "Resume last channel in full screen"
+  /// on and another section chosen, the channel resumes in the background
+  /// instead (main.dart `_autoResumeLastChannel`): the chosen section wins;
+  /// V-Musik resumes no channel at all (music and live TV never play
+  /// together). Device-only: never synced (`_syncSkipExact`), though a
+  /// Transfer or backup takes it to the new device.
   String get startSection => _storage.getStartSection() ?? 'tv';
 
   void setStartSection(String value) {
@@ -452,7 +492,19 @@ class AppPreferences extends ChangeNotifier {
     ('series', 'TV Shows'),
     ('hub', 'Media Hub'),
     ('sports', AppConstants.sportsTabName),
+    ('music', 'V-Musik'),
   ];
+
+  /// V-Musik exists in this build on this platform (set by main.dart:
+  /// never on Apple or in App Store builds).
+  static bool musicSupported = false;
+
+  /// [startSections] this device can open on (V-Musik only where it
+  /// exists and isn't hidden).
+  List<(String, String)> get availableStartSections => [
+        for (final s in startSections)
+          if (s.$1 != 'music' || (musicSupported && !hideMusic)) s
+      ];
 
   /// [startSection] unless what it names is hidden.
   String get effectiveStartSection => switch (startSection) {
@@ -462,6 +514,7 @@ class AppPreferences extends ChangeNotifier {
         'series' when hideShows => fallbackStartSection,
         'hub' when hideArchive => fallbackStartSection,
         'sports' when sportsTabHidden => fallbackStartSection,
+        'music' when !musicSupported || hideMusic => fallbackStartSection,
         final s => s,
       };
 
@@ -643,6 +696,8 @@ class AppPreferences extends ChangeNotifier {
     guideChannelNumbers = _storage.getGuideChannelNumbers();
     providerChannelNumbers = _storage.getProviderChannelNumbers();
     guideTwoLineNames = _storage.getGuideTwoLineNames();
+    guideLogosOnly = _storage.getGuideLogosOnly();
+    guideNameWidth = _storage.getGuideNameWidth();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
@@ -658,12 +713,14 @@ class AppPreferences extends ChangeNotifier {
     sportsOff = _storage.getSportsOff();
     hideWhatsNew = _storage.getHideWhatsNew();
     hideArchive = _storage.getHideArchive();
+    hideMusic = _storage.getHideMusic();
     hideRecordings = _storage.getHideRecordings();
     hideCatchupGroup = _storage.getHideCatchupGroup();
     hideHistoryGroup = _storage.getHideHistoryGroup();
     recentChannelsGroup = _storage.getRecentChannelsGroup();
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
+    showFavouritesTab = _storage.getShowFavouritesTab();
     videoFit = VideoFit.byName(_storage.getVideoFit());
     mixFavoritePlaylists = _storage.getMixFavoritePlaylists();
     showGroupCounts = _storage.getShowGroupCounts();
@@ -727,6 +784,8 @@ class AppPreferences extends ChangeNotifier {
     guideChannelNumbers = _storage.getGuideChannelNumbers();
     providerChannelNumbers = _storage.getProviderChannelNumbers();
     guideTwoLineNames = _storage.getGuideTwoLineNames();
+    guideLogosOnly = _storage.getGuideLogosOnly();
+    guideNameWidth = _storage.getGuideNameWidth();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
@@ -740,9 +799,11 @@ class AppPreferences extends ChangeNotifier {
     hideSportsTrak = _storage.getHideSportsTrak();
     hideWhatsNew = _storage.getHideWhatsNew();
     hideArchive = _storage.getHideArchive();
+    hideMusic = _storage.getHideMusic();
     hideRecordings = _storage.getHideRecordings();
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
+    showFavouritesTab = _storage.getShowFavouritesTab();
     hideHistoryGroup = _storage.getHideHistoryGroup();
     notifyListeners();
   }
@@ -899,6 +960,18 @@ class AppPreferences extends ChangeNotifier {
   void setGuideTwoLineNames(bool value) {
     guideTwoLineNames = value;
     _storage.setGuideTwoLineNames(value);
+    notifyListeners();
+  }
+
+  void setGuideLogosOnly(bool value) {
+    guideLogosOnly = value;
+    _storage.setGuideLogosOnly(value);
+    notifyListeners();
+  }
+
+  void setGuideNameWidth(String value) {
+    guideNameWidth = value;
+    _storage.setGuideNameWidth(value);
     notifyListeners();
   }
 
@@ -1061,6 +1134,12 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setHideMusic(bool value) {
+    hideMusic = value;
+    _storage.setHideMusic(value);
+    notifyListeners();
+  }
+
   void setHideRecordings(bool value) {
     hideRecordings = value;
     _storage.setHideRecordings(value);
@@ -1097,6 +1176,12 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setShowFavouritesTab(bool value) {
+    showFavouritesTab = value;
+    _storage.setShowFavouritesTab(value);
+    notifyListeners();
+  }
+
   /// Settings > Appearance > Minimalist (owner, 2026-11-14): a plain IPTV
   /// player like TiviMate in one switch. No Refined finish; the classic
   /// Timeline guide (preview at the top), compact; groups fold away; no
@@ -1126,6 +1211,7 @@ class AppPreferences extends ChangeNotifier {
         'hideSportsTrak': hideSportsTrak,
         'sportsMode': _storage.getSportsMode(),
         'hideArchive': hideArchive,
+        'hideMusic': hideMusic,
         if (device) 'launchWithProfiles': launchWithProfiles,
         if (device) 'startSection': _storage.getStartSection(),
       }));
@@ -1150,9 +1236,11 @@ class AppPreferences extends ChangeNotifier {
       await _storage.setSportsMode(false);
       hideArchive = true;
       await _storage.setHideArchive(true);
+      hideMusic = true;
+      await _storage.setHideMusic(true);
       if (device) {
         await _storage.setLaunchWithProfiles(false);
-        if (const {'home', 'hub', 'sports'}.contains(startSection)) {
+        if (const {'home', 'hub', 'sports', 'music'}.contains(startSection)) {
           await _storage.setStartSection('tv');
         }
       }
@@ -1186,6 +1274,8 @@ class AppPreferences extends ChangeNotifier {
     await _storage.setSportsMode(!hideSportsTrak && was('sportsMode', false));
     hideArchive = was('hideArchive', false);
     await _storage.setHideArchive(hideArchive);
+    hideMusic = was('hideMusic', false);
+    await _storage.setHideMusic(hideMusic);
     if (before.containsKey('launchWithProfiles')) {
       await _storage.setLaunchWithProfiles(was('launchWithProfiles', false));
     }

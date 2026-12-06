@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -351,12 +352,48 @@ class SubtitleTracks {
   }
 
   /// null = subtitles off.
-  static Future<void> select(int playerId, SubtitleTrack? track) =>
-      _methods.invokeMethod('selectTextTrack', {
-        'playerId': playerId,
-        'group': track?.group ?? -1,
-        'track': track?.track ?? 0,
-      });
+  static Future<void> select(int playerId, SubtitleTrack? track) async {
+    await _methods.invokeMethod('selectTextTrack', {
+      'playerId': playerId,
+      'group': track?.group ?? -1,
+      'track': track?.track ?? 0,
+    });
+    final on = {...trackOn.value};
+    if (track == null ? on.remove(playerId) : on.add(playerId)) {
+      trackOn.value = on;
+    }
+  }
+
+  /// Players showing a track of their file (closed captions too) by player
+  /// id, as picked through [select]; a downloaded file is [externalFor]. The
+  /// player's Subtitle sync button shows while one of them is on.
+  static final ValueNotifier<Set<int>> trackOn = ValueNotifier(const {});
+
+  /// Whether player [playerId] shows subtitles the viewer picked.
+  static bool showsSubtitles(int playerId) =>
+      trackOn.value.contains(playerId) || externalFor.value == playerId;
+
+  /// Android only: the vendored plugin has the channel.
+  @visibleForTesting
+  static bool Function() onAndroid = () => Platform.isAndroid;
+
+  static int? _nativeDelayMs;
+
+  /// Subtitle sync on Android's players (`SubtitleDelay`, positive = later):
+  /// the vendored `SubtitleDelay.java`, one value for every player.
+  static Future<void> setDelay(int ms) async {
+    if (!onAndroid() || _nativeDelayMs == ms) return;
+    _nativeDelayMs = ms;
+    try {
+      await _methods.invokeMethod('setSubtitleDelay', {'ms': ms});
+    } catch (e) {
+      _nativeDelayMs = null;
+      debugPrint('SubtitleTracks: subtitle delay not set: $e');
+    }
+  }
+
+  @visibleForTesting
+  static void resetDelayForTesting() => _nativeDelayMs = null;
 
   /// What a downloaded subtitle shows as in the picker, by player id.
   static final Map<int, String> externalLabel = {};

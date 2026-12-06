@@ -24,6 +24,8 @@ import '../widgets/settings_scaffold.dart';
 import '../widgets/sports_widgets.dart';
 import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
+import '../services/game_highlights.dart';
+import '../widgets/game_highlights_sheet.dart';
 
 /// "See all" beside Live now: every live game of the day as one dense row
 /// (clock + down & distance / outs, both teams, the top performers, the
@@ -810,6 +812,7 @@ class SportsGameDetailsDialog extends StatefulWidget {
     required this.matches,
     required this.hideScores,
     this.overStream = false,
+    this.fullScreen = false,
     this.service,
   });
 
@@ -821,9 +824,20 @@ class SportsGameDetailsDialog extends StatefulWidget {
   /// to the right of the panel ([leftInset]) so the picture stays visible.
   final bool overStream;
 
+  /// The player's Game stats option (Kal-el23, Discord, 2026-12-05: "have
+  /// them displayed in full screen"): the whole screen with small margins,
+  /// no band left for the side panel; see-through with [overStream]. A
+  /// computer keeps a big centred card (a 4K monitor, see [build]); a
+  /// narrow phone keeps its own layout. It may stay up while the game goes
+  /// on, so its score line follows the scores feed too ([_refreshGame]).
+  final bool fullScreen;
+
   /// Allows the shared popup's two presentation modes to be tested offline.
   final SportsService? service;
   static const double leftInset = 400;
+
+  /// [fullScreen] on a computer: at most this wide, centred.
+  static const double fullScreenMaxWidth = 1280;
 
   @override
   State<SportsGameDetailsDialog> createState() =>
@@ -837,12 +851,32 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
   final ScrollController _scroll = ScrollController();
   final List<FocusNode> _buttons = [];
   final FocusNode _closeNode = FocusNode(debugLabel: 'sports-details-close');
+  final FocusNode _highlightsNode =
+      FocusNode(debugLabel: 'sports-details-highlights');
+
+  /// A finished game's videos found (Highlights shows once there are some;
+  /// not over the player: they play full screen themselves).
+  int _highlights = 0;
+
+  /// [SportsGameDetailsDialog.game], or its newer copy from the scores feed
+  /// ([SportsGameDetailsDialog.fullScreen] only, [_refreshGame]).
+  late SportsGame _game = widget.game;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
-    if (widget.game.state == GameState.live) {
+    if (!widget.overStream && GameHighlights.offered(widget.game)) {
+      unawaited(GameHighlights.instance.forGame(widget.game).then((list) {
+        if (mounted && list.isNotEmpty) {
+          setState(() => _highlights = list.length);
+        }
+      }));
+    }
+    // Full screen: a game about to start too (the pre-game show), so the
+    // score line goes live with it.
+    if (widget.game.state == GameState.live ||
+        (widget.fullScreen && widget.game.state == GameState.pre)) {
       _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
     }
   }
@@ -855,24 +889,40 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
       n.dispose();
     }
     _closeNode.dispose();
+    _highlightsNode.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     final service = widget.service ?? SportsService.instance;
-    var s = await service.gameSummary(widget.game);
+    if (widget.fullScreen) unawaited(_refreshGame(service));
+    var s = await service.gameSummary(_game);
     // Nothing yet: one more try a second later rather than at the next
     // 30 s refresh.
     if (s == null && _summary == null && mounted) {
       await Future<void>.delayed(const Duration(seconds: 1));
       if (!mounted) return;
-      s = await service.gameSummary(widget.game);
+      s = await service.gameSummary(_game);
     }
     if (!mounted) return;
     setState(() {
       _summary = s ?? _summary;
       _loading = false;
     });
+  }
+
+  /// Full screen: the game again from the scores feed (cached about a
+  /// minute while live), so the score line and clock move with the game.
+  /// A game the feed no longer lists today keeps the copy it has.
+  Future<void> _refreshGame(SportsService service) async {
+    final key = SportsChannelPicks.eventKey(_game);
+    final games = await service.gamesForDay([_game.league], DateTime.now());
+    if (!mounted) return;
+    final fresh =
+        games.where((g) => SportsChannelPicks.eventKey(g) == key).firstOrNull;
+    if (fresh != null && !identical(fresh, _game)) {
+      setState(() => _game = fresh);
+    }
   }
 
   void _scrollBy(double dy) {
@@ -892,22 +942,32 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final narrow = size.width < 600;
-    final g = widget.game;
+    final g = _game;
     final channels = widget.matches.take(3).toList();
     final over = widget.overStream && !narrow;
+    // Full screen (the player's Game stats): no band for the side panel,
+    // small margins all round (TV overscan); a narrow phone keeps its own.
+    final full = widget.fullScreen && !narrow;
     // Landscape phone/tablet: the TV's 5% margins left the card short and
     // the safe area pushed it off the panel. Full height instead, right
     // against the side panel (its phone width, see PlayerScreen), with a
     // strip on the right to tap out of it (owner, 2026-10-18). TV unchanged.
     final phoneOver = over &&
+        !full &&
         Platform.isAndroid &&
         size.width > size.height &&
         !context.read<AppPreferences>().isTelevision;
     // Windows: a card of its own size beside the panel, not the TV's
     // "everything right of the panel" (far too big on a 4K monitor, owner
     // 2026-10-18): at most 980 wide and 88% high, centred vertically.
-    final desktopOver = over && isDesktop;
+    final desktopOver = over && !full && isDesktop;
     const desktopMaxWidth = 980.0;
+    // Full screen on a computer: centred, at most fullScreenMaxWidth wide
+    // (the whole of a 4K monitor was far too big, owner 2026-10-18).
+    final fullSide = isDesktop
+        ? ((size.width - SportsGameDetailsDialog.fullScreenMaxWidth) / 2)
+            .clamp(16.0, double.infinity)
+        : size.width * 0.03;
     final pad = MediaQuery.paddingOf(context);
     final dialog = Dialog(
       backgroundColor: over ? const Color(0x9E101014) : const Color(0xF2121216),
@@ -929,12 +989,15 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
                   pad.top + 6,
                   pad.right + 64,
                   pad.bottom + 6)
-              : over
+              : over && !full
                   ? EdgeInsets.fromLTRB(SportsGameDetailsDialog.leftInset + 16,
                       size.height * 0.05, size.width * 0.03, size.height * 0.05)
-                  : EdgeInsets.symmetric(
-                      horizontal: narrow ? 8 : size.width * 0.06,
-                      vertical: narrow ? 16 : size.height * 0.05),
+                  : full
+                      ? EdgeInsets.symmetric(
+                          horizontal: fullSide, vertical: size.height * 0.04)
+                      : EdgeInsets.symmetric(
+                          horizontal: narrow ? 8 : size.width * 0.06,
+                          vertical: narrow ? 16 : size.height * 0.05),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
@@ -983,6 +1046,15 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
                             },
                             style: const TextStyle(
                                 color: Colors.white54, fontSize: 13)),
+                      ),
+                    if (_highlights > 0)
+                      SportsChip(
+                        focusNode: _highlightsNode,
+                        label: tr('Highlights'),
+                        icon: Icons.smart_display_outlined,
+                        selected: false,
+                        onFocus: () {},
+                        onTap: () => showGameHighlights(context, g),
                       ),
                     SportsChip(
                       focusNode: _closeNode,
@@ -1043,6 +1115,35 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
     return dialog;
   }
 }
+
+/// The full-screen players' Game stats (Android's options row and phone
+/// pill, Apple TV's options row, the iPhone pill, the computers' bar):
+/// [game]'s stats over the whole picture, see-through
+/// ([SportsGameDetailsDialog.fullScreen]). The channel picked with Watch
+/// on, or null. Its first Watch button (or Close) takes the focus.
+Future<Channel?> showFullScreenGameStats(
+  BuildContext context, {
+  required SportsGame game,
+  required List<ChannelMatch> sources,
+  required bool hideScores,
+  SportsService? service,
+}) =>
+    showDialog<Channel>(
+      context: context,
+      barrierColor: Colors.transparent,
+      // Pressed on a key-down too (a computer's Enter on the bar's button):
+      // a held key's repeats must not press its first Watch button.
+      builder: (_) => SwallowHeldActivate(
+        child: SportsGameDetailsDialog(
+          game: game,
+          matches: sources,
+          hideScores: hideScores,
+          overStream: true,
+          fullScreen: true,
+          service: service,
+        ),
+      ),
+    );
 
 /// Settings > Sports Trak > Betting odds: the scoreboard's lines, away
 /// side first like the score header. Display only.

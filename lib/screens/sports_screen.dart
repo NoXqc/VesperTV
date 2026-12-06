@@ -76,10 +76,14 @@ import 'sports_live_list_screen.dart';
 import 'sports_my_teams_screen.dart';
 import 'sports_league_manager_screen.dart';
 import 'sports_standings_screen.dart';
+import 'sports_highlights_screen.dart';
 import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/desktop_video_status.dart';
 import '../widgets/plane_video.dart';
+import '../services/game_highlights.dart';
+import '../utils/app_store.dart';
+import '../widgets/game_highlights_sheet.dart';
 
 // Keep UI and playback routing on the same Flutter target. This also lets
 // Android widget tests on a Windows development PC exercise the TV path.
@@ -991,8 +995,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           : _gameKey(s.games.first);
       if (_guideLayout) {
         _focusGuide(key);
-      } else if (_modeActive) {
-        _focusModeCard(s, key);
+      } else if (_modeActive || !_cardBuilt(_cardNode(key))) {
+        // Sports Mode reveals the card in its row; a card off its lazy row
+        // (either layout) is scrolled to first.
+        _focusRowCard(s, key);
       } else {
         _cardNode(key).requestFocus();
       }
@@ -1090,7 +1096,9 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       if (!mounted) return;
       _focusZone(_firstRowZone + i, sections);
       final ctx = _cardNodes[key]?.context;
-      if (ctx != null) Scrollable.ensureVisible(ctx, alignment: 0.5);
+      if (ctx != null && ctx.mounted) {
+        Scrollable.ensureVisible(ctx, alignment: 0.5);
+      }
       _ensureRowVisible(s.id);
     });
   }
@@ -1632,6 +1640,20 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     ));
   }
 
+  /// Sports Trak > Highlights: the leagues' finished games and their
+  /// videos, the league picked above first.
+  Future<void> _openHighlights() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => SportsHighlightsScreen(
+        leagues: _leagues,
+        initialLeague: sportsLeagueById(_leagueFilter ?? ''),
+        follows: _follows,
+        hideScores: _hideScores,
+        onMenu: _openGame,
+      ),
+    ));
+  }
+
   /// Channel matches for games outside the day being shown (My Teams).
   Future<Map<String, List<ChannelMatch>>> _matchGames(
       List<SportsGame> games) async {
@@ -1919,21 +1941,39 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       )),
     );
     if (result == null || !mounted) return;
+    Future<void> watchChannel(Channel channel) async {
+      // Watching another of the listed channels makes it this game's
+      // default (owner: the card kept showing the first match) — a game
+      // pick only; team-wide picks stay a deliberate "Pick a channel".
+      // Compared with what the card shows (its list is also spread by
+      // distinctCopiesFirst), not this menu's first row: choosing a first
+      // row the card didn't show was never saved, so the card went back.
+      final shown =
+          (gameMatches ?? _matches[_gameKey(game)])?.firstOrNull?.channel.id;
+      if (channel.id != shown) {
+        await _picks.pickForGame(game, channel.id);
+        unawaited(_rematch());
+      }
+      await play(channel, game);
+    }
+
     switch (result) {
       case _WatchAction(:final channel):
-        // Watching another of the listed channels makes it this game's
-        // default (owner: the card kept showing the first match) — a game
-        // pick only; team-wide picks stay a deliberate "Pick a channel".
-        // Compared with what the card shows (its list is also spread by
-        // distinctCopiesFirst), not this menu's first row: choosing a first
-        // row the card didn't show was never saved, so the card went back.
-        final shown =
-            (gameMatches ?? _matches[_gameKey(game)])?.firstOrNull?.channel.id;
-        if (channel.id != shown) {
-          await _picks.pickForGame(game, channel.id);
-          unawaited(_rematch());
-        }
-        await play(channel, game);
+        await watchChannel(channel);
+      case _StatsAction():
+        // Watch on a channel there = that channel from the menu.
+        final channel = await showDialog<Channel>(
+          context: context,
+          builder: (_) => SwallowHeldActivate(
+            child: SportsGameDetailsDialog(
+              game: game,
+              matches: matches,
+              hideScores: _hideScores,
+              service: _service,
+            ),
+          ),
+        );
+        if (channel != null && mounted) await watchChannel(channel);
       case _PickAction():
         await _pickChannel(game, play);
       case _MultiviewAction():
@@ -1992,6 +2032,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         _toast(tr('Recording cancelled'));
       case _AutoTeamAction(:final team):
         await _setAutoTeam(game, team);
+      case _HighlightsAction():
+        await showGameHighlights(context, game);
     }
   }
 
@@ -3486,6 +3528,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         if (!prefs.hideShows)
           app('series', tr('TV Shows'), Icons.video_library_outlined,
               const TvHomeScreen(initialTab: 'TV Shows')),
+        // Settings > Appearance > Tabs > Favourites (off by default).
+        if (!prefs.isTabHidden(AppPreferences.favouritesTab))
+          app('favourites_tab', tr('Favourites'), Icons.star_outline,
+              const TvHomeScreen(initialTab: AppPreferences.favouritesTab)),
         if (!prefs.hideArchive)
           app('hub', tr('Media Hub'), Icons.explore_outlined,
               const ArchiveScreen()),
@@ -3900,6 +3946,18 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         onFocus: () => _zone = 2,
         onTap: _openMyTeams,
       ),
+      // Finished games' videos by league, day and team (owner, 2026-12-05).
+      // Never in an App Store build (the const leaves the page out).
+      if (!kAppStoreBinary)
+        SportsChip(
+          focusNode: _chipNode('highlights'),
+          label: tr('Highlights'),
+          icon: Icons.smart_display_outlined,
+          selected: false,
+          compact: true,
+          onFocus: () => _zone = 2,
+          onTap: _openHighlights,
+        ),
       // Sports networks (TSN, ESPN…) as cards (SportsChannelsScreen).
       SportsChip(
         focusNode: _chipNode('networks'),
@@ -4011,32 +4069,53 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     );
   }
 
-  void _focusModeCard(_Section section, String key, {int delta = 0}) {
+  /// A card's node keeps the context of the card it had after that card left
+  /// its lazy row (scrolled away, or every row built again after the big
+  /// player): Flutter's FocusAttachment.detach leaves FocusNode.context set.
+  /// Built = a mounted context, never just a non-null one. LOG-HH6T7J (onn
+  /// 4K box): Later today's remembered card looked built, so its row never
+  /// jumped to it and focus stayed put while the zone moved on: the next
+  /// Down / Up skipped the row, and Later today was out of reach.
+  static bool _cardBuilt(FocusNode node) => node.context?.mounted ?? false;
+
+  /// Each request to focus a card: one still waiting for its card to be
+  /// built gives way to a newer one (two quick presses on a slow box).
+  int _cardFocusSeq = 0;
+
+  /// Focuses [key]'s card in [section]'s row. A card off its lazy row is
+  /// scrolled to first and takes focus once that frame is laid out; when
+  /// the row's estimated length still kept it out, the nearest built card of
+  /// the row takes it, so a row is never passed over.
+  void _focusRowCard(_Section section, String key) {
     final index = section.games.indexWhere((game) => _gameKey(game) == key);
     if (index < 0) return;
-    final node = _cardNode(key);
-    if (node.context == null) {
-      final scroll = _rowScrolls[section.id];
-      if (scroll != null && scroll.hasClients) {
-        final mixed = _leagueFilter == null &&
-            section.games
-                .any((game) => game.league.id != section.games.first.league.id);
-        var offset = index * (_GameCard.widthOf(context) + 12);
-        if (mixed) {
-          for (var i = 0; i <= index; i++) {
-            if (i == 0 ||
-                section.games[i - 1].league.id != section.games[i].league.id) {
-              offset += 64;
-            }
-          }
-        }
-        scroll.jumpTo(offset.clamp(
-            scroll.position.minScrollExtent, scroll.position.maxScrollExtent));
+    final seq = ++_cardFocusSeq;
+    final from = FocusManager.instance.primaryFocus;
+    void focus(int tries) {
+      if (!mounted || seq != _cardFocusSeq) return;
+      // The remote went somewhere else meanwhile (a chip, the feed, the
+      // rail). A scope means the old card left the row: carry on.
+      final now = FocusManager.instance.primaryFocus;
+      if (tries > 0 && now != from && now != null && now is! FocusScopeNode) {
+        return;
       }
-    }
-    void focus() {
-      final ctx = node.context;
-      if (!mounted || ctx == null || !ctx.mounted) return;
+      var target = key;
+      if (!_cardBuilt(_cardNode(target))) {
+        if (tries < 2) {
+          // The row's length is an estimate until its cards are laid out:
+          // jump, and once more with the better estimate.
+          _jumpRowTo(section, index);
+          WidgetsBinding.instance
+            ..addPostFrameCallback((_) => focus(tries + 1))
+            ..scheduleFrame();
+          return;
+        }
+        final near = _nearestBuiltCard(section, index);
+        if (near == null) return;
+        target = near;
+      }
+      final node = _cardNode(target);
+      final ctx = node.context!;
       node.requestFocus();
       // Left/Right: scroll only as far as needed (a plain ensureVisible put
       // every card at the row's left edge: jumpy, and under the Live TV
@@ -4044,23 +4123,110 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       // its hold hint appears on focus and widens it.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !ctx.mounted) return;
-        var target = ctx;
+        var reveal = ctx;
         ctx.visitAncestorElements((e) {
-          if (e.widget.key == ValueKey('card-$key')) {
-            target = e;
+          if (e.widget.key == ValueKey('card-$target')) {
+            reveal = e;
             return false;
           }
           return true;
         });
-        _revealInRow(target);
+        _revealInRow(reveal);
       });
     }
 
-    if (node.context != null) {
-      focus();
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => focus());
+    focus(0);
+  }
+
+  /// Jumps [section]'s row to its card [index] so the lazy row builds it.
+  /// Distances are measured on a card the row has built, the nearest one:
+  /// its left edge and its width (the Hold hint under a card can be wider
+  /// than the card, a long translation or a wide font, and then every card
+  /// is wider than [_GameCard.widthOf]), plus a league divider (64) before
+  /// each league's first card when the row mixes leagues.
+  void _jumpRowTo(_Section section, int index) {
+    final positions = _rowScrolls[section.id]?.positions;
+    if (positions == null || positions.length != 1) return;
+    final position = positions.single;
+    final games = section.games;
+    final mixed = _leagueFilter == null &&
+        games.any((game) => game.league.id != games.first.league.id);
+    double divider(int i) =>
+        mixed && (i == 0 || games[i - 1].league.id != games[i].league.id)
+            ? 64
+            : 0;
+    var extent = _GameCard.widthOf(context) + 12;
+    var known = -1;
+    var left = 0.0;
+    for (var d = 0; d < games.length && known < 0; d++) {
+      for (final i in {index - d, index + d}) {
+        if (i < 0 || i >= games.length) continue;
+        final card = _cardElement(games[i]);
+        final box = card?.findRenderObject();
+        final view = card == null
+            ? null
+            : Scrollable.maybeOf(card)?.context.findRenderObject();
+        if (box is! RenderBox ||
+            view is! RenderBox ||
+            !box.attached ||
+            !view.attached ||
+            !box.hasSize) {
+          continue;
+        }
+        known = i;
+        left =
+            position.pixels + box.localToGlobal(Offset.zero, ancestor: view).dx;
+        extent = box.size.width;
+        break;
+      }
     }
+    var offset = left;
+    if (known < 0) {
+      // Nothing built to measure: from the row's start.
+      offset = index * extent;
+      for (var i = 0; i <= index; i++) {
+        offset += divider(i);
+      }
+    } else if (index > known) {
+      for (var i = known + 1; i <= index; i++) {
+        offset += extent + divider(i);
+      }
+    } else {
+      for (var i = index + 1; i <= known; i++) {
+        offset -= extent + divider(i);
+      }
+    }
+    position.jumpTo(
+        offset.clamp(position.minScrollExtent, position.maxScrollExtent));
+  }
+
+  /// [game]'s card in its row (the keyed `_GameCard`) while it is built.
+  Element? _cardElement(SportsGame game) {
+    final key = _gameKey(game);
+    final ctx = _cardNodes[key]?.context;
+    if (ctx == null || !ctx.mounted) return null;
+    Element? card;
+    ctx.visitAncestorElements((e) {
+      if (e.widget.key == ValueKey('card-$key')) {
+        card = e;
+        return false;
+      }
+      return true;
+    });
+    return card;
+  }
+
+  /// The built card of [section]'s row nearest to card [index], or null.
+  String? _nearestBuiltCard(_Section section, int index) {
+    for (var d = 1; d < section.games.length; d++) {
+      for (final i in [index - d, index + d]) {
+        if (i < 0 || i >= section.games.length) continue;
+        final key = _gameKey(section.games[i]);
+        final node = _cardNodes[key];
+        if (node != null && _cardBuilt(node)) return key;
+      }
+    }
+    return null;
   }
 
   /// Scrolls the card's row sideways just enough to show [card] with a
@@ -4122,13 +4288,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       return KeyEventResult.handled;
     }
     if (_modeActive) {
-      _focusModeCard(s, _gameKey(s.games[target]), delta: delta);
+      _focusRowCard(s, _gameKey(s.games[target]));
       return KeyEventResult.handled;
     }
     final node = _cardNode(_gameKey(s.games[target]));
     void focus() {
       final ctx = node.context;
-      if (ctx == null) return;
+      if (ctx == null || !ctx.mounted) return;
       node.requestFocus();
       // No duration = a jump (CLAUDE.md §10).
       Scrollable.ensureVisible(ctx,
@@ -4137,7 +4303,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
               : ScrollPositionAlignmentPolicy.keepVisibleAtStart);
     }
 
-    if (node.context != null) {
+    if (_cardBuilt(node)) {
       focus();
     } else {
       final c = _rowScrolls[s.id];
@@ -6250,6 +6416,9 @@ class _WatchAction extends _GameAction {
 
 class _PickAction extends _GameAction {}
 
+/// Game stats: the stats window ([SportsGameDetailsDialog]).
+class _StatsAction extends _GameAction {}
+
 class _MultiviewAction extends _GameAction {}
 
 class _ReminderAction extends _GameAction {
@@ -6278,6 +6447,8 @@ class _AutoTeamAction extends _GameAction {
   _AutoTeamAction(this.team);
   final SportsTeam? team;
 }
+
+class _HighlightsAction extends _GameAction {}
 
 class _GameDialog extends StatelessWidget {
   const _GameDialog({
@@ -6447,6 +6618,16 @@ class _GameDialog extends StatelessWidget {
                 child: ListView(
                   shrinkWrap: true,
                   children: [
+                    // A finished game's videos (owner, 2026-12-04): first,
+                    // and where the remote starts.
+                    if (GameHighlights.offered(game))
+                      TvMenuTile(
+                        autofocus: true,
+                        icon: Icons.smart_display_outlined,
+                        title: tr('Highlights'),
+                        onTap: () =>
+                            Navigator.of(context).pop(_HighlightsAction()),
+                      ),
                     GameScoreAlertMenuTile(game: game),
                     GameReminderMenuTile(
                         game: game,
@@ -6463,6 +6644,15 @@ class _GameDialog extends StatelessWidget {
                         title: tr('More sources'),
                         onTap: () =>
                             Navigator.pop(context, _MoreSourcesAction())),
+                    // The stats straight from the game (Kal-el23, Discord,
+                    // 2026-12-05). Just above Play here (without it, the
+                    // first channel or Pick the channel has the focus): the
+                    // list opens scrolled to the focused row, so this one
+                    // shows with it (at the top it was out of sight).
+                    TvMenuTile(
+                        icon: Icons.scoreboard_outlined,
+                        title: tr('Game stats'),
+                        onTap: () => Navigator.pop(context, _StatsAction())),
                     if (offerPlayHere && matches.isNotEmpty)
                       TvMenuTile(
                         autofocus: true,

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -614,6 +615,13 @@ class StorageService {
   Future<void> setSeriesSubtitlesJson(String json) =>
       _prefs.setString(_vk(AppConstants.keySeriesSubtitles), json);
 
+  /// Subtitle sync per title (`SubtitleDelay`), per viewer: [viewerId] = the
+  /// profile a pending save belongs to, else the one in use.
+  String? getSubtitleDelaysJson({String? viewerId}) =>
+      _prefs.getString(_vk(AppConstants.keySubtitleDelays, viewerId: viewerId));
+  Future<void> setSubtitleDelaysJson(String json, {String? viewerId}) => _prefs
+      .setString(_vk(AppConstants.keySubtitleDelays, viewerId: viewerId), json);
+
   String getPreferredAudioLanguage() =>
       _prefs.getString(_vk(AppConstants.keyPreferredAudioLanguage)) ?? '';
   Future<void> setPreferredAudioLanguage(String value) =>
@@ -842,6 +850,37 @@ class StorageService {
   /// again after a profile switch).
   String catchupPlacesKey() => _vk(AppConstants.keyCatchupPlaces);
 
+  /// Guide link -> minutes its programmes are moved (Settings > TV guide
+  /// (EPG) > Guide times; [AppConstants.keyGuideShifts]).
+  Map<String, int> getGuideShifts() {
+    final raw = _prefs.getString(AppConstants.keyGuideShifts);
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final map = jsonDecode(raw);
+      if (map is! Map) return const {};
+      return {
+        for (final e in map.entries)
+          if (e.key is String && e.value is num && (e.value as num) != 0)
+            e.key as String: (e.value as num).toInt(),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// 0 = the guide's own times again.
+  Future<void> setGuideShift(String url, int minutes) {
+    final all = {...getGuideShifts()};
+    if (minutes == 0) {
+      all.remove(url);
+    } else {
+      all[url] = minutes;
+    }
+    return all.isEmpty
+        ? _prefs.remove(AppConstants.keyGuideShifts)
+        : _prefs.setString(AppConstants.keyGuideShifts, jsonEncode(all));
+  }
+
   /// The guide links the free guides by country made (`FreeGuideFill`).
   String? getFreeGuideLinks() =>
       _prefs.getString(AppConstants.keyFreeGuideLinks);
@@ -999,8 +1038,10 @@ class StorageService {
   Future<void> setVideoMediaOverlay(bool value) =>
       _prefs.setBool(AppConstants.keyVideoMediaOverlay, value);
 
-  bool getNativeVideoSurface() =>
-      _prefs.getBool(AppConstants.keyNativeVideoSurface) ?? true;
+  /// The switch, or [onByDefault] when it was never touched (MainActivity
+  /// uses the same default: on for a TV box, off for a phone or tablet).
+  bool getNativeVideoSurface({bool onByDefault = true}) =>
+      _prefs.getBool(AppConstants.keyNativeVideoSurface) ?? onByDefault;
   Future<void> setNativeVideoSurface(bool value) =>
       _prefs.setBool(AppConstants.keyNativeVideoSurface, value);
 
@@ -1136,6 +1177,41 @@ class StorageService {
       _prefs.getBool(AppConstants.keyPanelZapOnMove) ?? false;
   Future<void> setPanelZapOnMove(bool value) =>
       _prefs.setBool(AppConstants.keyPanelZapOnMove, value);
+  // V-Musik (per viewer). A Kids profile starts without it (YouTube Music's
+  // explicit songs); a parent turns it on in its Tabs settings.
+  bool getHideMusic() =>
+      _prefs.getBool(_vk(AppConstants.keyHideMusic)) ??
+      getViewerProfiles().any((p) => p.id == _activeViewerId && p.isRestricted);
+  Future<void> setHideMusic(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyHideMusic), value);
+  String? getMusicLibrary() =>
+      _prefs.getString(_vk(AppConstants.keyMusicLibrary));
+  Future<void> setMusicLibrary(String json) =>
+      _prefs.setString(_vk(AppConstants.keyMusicLibrary), json);
+  String? getMusicHistory() =>
+      _prefs.getString(_vk(AppConstants.keyMusicHistory));
+  Future<void> setMusicHistory(String? json) => json == null
+      ? _prefs.remove(_vk(AppConstants.keyMusicHistory))
+      : _prefs.setString(_vk(AppConstants.keyMusicHistory), json);
+  String? getMusicQueue() => _prefs.getString(_vk(AppConstants.keyMusicQueue));
+  Future<void> setMusicQueue(String? json) => json == null
+      ? _prefs.remove(_vk(AppConstants.keyMusicQueue))
+      : _prefs.setString(_vk(AppConstants.keyMusicQueue), json);
+  String? getMusicSettings() =>
+      _prefs.getString(_vk(AppConstants.keyMusicSettings));
+  Future<void> setMusicSettings(String json) =>
+      _prefs.setString(_vk(AppConstants.keyMusicSettings), json);
+  // V-Musik's look (glass of the phone's bars, Now playing's background):
+  // per profile, synced like the app's other look settings.
+  String? getMusicLook() => _prefs.getString(_vk(AppConstants.keyMusicLook));
+  Future<void> setMusicLook(String json) =>
+      _prefs.setString(_vk(AppConstants.keyMusicLook), json);
+  // V-Musik's sound (MusicSound): this device's speakers and headphones, so
+  // one for every profile, and never synced or transferred.
+  String? getMusicSound() => _prefs.getString(AppConstants.keyMusicSound);
+  Future<void> setMusicSound(String json) =>
+      _prefs.setString(AppConstants.keyMusicSound, json);
+
   bool getHideArchive() =>
       _prefs.getBool(_vk(AppConstants.keyHideArchive)) ?? false;
   Future<void> setHideArchive(bool value) =>
@@ -1159,6 +1235,10 @@ class StorageService {
   bool getHideHome() => _prefs.getBool(_vk(AppConstants.keyHideHome)) ?? false;
   Future<void> setHideHome(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHideHome), value);
+  bool getShowFavouritesTab() =>
+      _prefs.getBool(_vk(AppConstants.keyShowFavouritesTab)) ?? false;
+  Future<void> setShowFavouritesTab(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyShowFavouritesTab), value);
   bool getMinimalist() =>
       _prefs.getBool(_vk(AppConstants.keyMinimalist)) ?? false;
   Future<void> setMinimalist(bool value) =>
@@ -1540,6 +1620,16 @@ class StorageService {
       _guideBool(AppConstants.keyGuideTwoLineNames) ?? false;
   Future<void> setGuideTwoLineNames(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyGuideTwoLineNames), value);
+  bool getGuideLogosOnly() =>
+      _guideBool(AppConstants.keyGuideLogosOnly) ?? false;
+  Future<void> setGuideLogosOnly(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyGuideLogosOnly), value);
+
+  /// 'normal', 'wide' or 'wider'.
+  String getGuideNameWidth() =>
+      _guideString(AppConstants.keyGuideNameWidth) ?? 'normal';
+  Future<void> setGuideNameWidth(String value) =>
+      _prefs.setString(_vk(AppConstants.keyGuideNameWidth), value);
   Future<void> setGuideExpanded(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyGuideExpanded), value);
   bool getExpandedBrowse() =>
@@ -1638,6 +1728,186 @@ class StorageService {
         _vkp(AppConstants.keyHiddenGroups, playlistId),
         groups.toList(),
       );
+
+  /// Groups / categories of [playlistId] locked with the parental PIN
+  /// (`PlaylistSession.groupLocks`): the same for every profile. An empty
+  /// list is kept, never removed, so taking the last lock off syncs (sync
+  /// keeps a list a device left out: `keepSyncListWhenMissing`).
+  Set<String> getGroupLocks(String playlistId) =>
+      (_prefs.getStringList('${AppConstants.keyGroupLocks}_$playlistId') ??
+              const [])
+          .toSet();
+  Future<void> setGroupLocks(String playlistId, Set<String> titles) =>
+      _prefs.setStringList(
+          '${AppConstants.keyGroupLocks}_$playlistId', titles.toList());
+
+  /// `PlaylistDns`: playlist id -> cloudflare / google.
+  Map<String, String> getPlaylistDns() {
+    final raw = _prefs.getString(AppConstants.keyPlaylistDns);
+    if (raw == null) return const {};
+    try {
+      final json = jsonDecode(raw);
+      return json is Map
+          ? {
+              for (final e in json.entries)
+                if (e.value is String) e.key.toString(): e.value as String
+            }
+          : const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> setPlaylistDns(Map<String, String> choices) =>
+      _prefs.setString(AppConstants.keyPlaylistDns, jsonEncode(choices));
+
+  /// WireGuard files hold private keys, so on Android they live in
+  /// `no_backup/wireguard.json` once [loadWireGuard] ran, never in [_prefs]:
+  /// Android's own backup (Auto Backup to the Google account, the copy to a
+  /// new phone) takes the prefs file, and `no_backup` is the one app folder
+  /// it always leaves out (owner, 2026-12-05: "Keep keys out of backups").
+  /// A new device imports the tunnel again. Transfer, sync and backup files
+  /// skip them too ([_transferSkipPrefixes]). Elsewhere (no engine there,
+  /// tests) they stay in the prefs.
+  File? _wireGuardFile;
+  Map<String, Object?> _wireGuard = const {};
+  Future<void> _wireGuardWrites = Future.value();
+
+  /// Tests: the folder Android's `getNoBackupFilesDir()` stands for.
+  @visibleForTesting
+  static Directory? debugNoBackupDir;
+
+  static const _wireGuardFileName = 'wireguard.json';
+
+  /// Reads the WireGuard file (Android; before `PlaylistWireGuard.attach`).
+  /// [migrate]: builds before 2026-12-05 kept the tunnels in the prefs; they
+  /// move to the file and leave the prefs. Without it (the closed-app
+  /// update's engine) old prefs are only read, so its loads still know which
+  /// playlists have a tunnel.
+  Future<void> loadWireGuard({bool migrate = true}) async {
+    final dir = await _noBackupDir();
+    if (dir == null) return;
+    final file = File('${dir.path}/$_wireGuardFileName');
+    Map<String, Object?>? saved;
+    try {
+      if (await file.exists()) {
+        final json = jsonDecode(await file.readAsString());
+        if (json is Map) saved = json.cast<String, Object?>();
+      }
+    } catch (e) {
+      debugPrint('WireGuard: the saved tunnels could not be read ($e)');
+    }
+    final oldTunnels = _prefs.getString(AppConstants.keyWireGuardTunnels);
+    final oldPlaylists = _prefs.getString(AppConstants.keyWireGuardPlaylists);
+    final inPrefs = oldTunnels != null || oldPlaylists != null;
+    _wireGuardFile = file;
+    if (saved == null && inPrefs) {
+      _wireGuard = {
+        'tunnels': _jsonOrNull(oldTunnels),
+        'playlists': _jsonOrNull(oldPlaylists),
+      };
+      if (!migrate) return;
+      if (!await _writeWireGuard()) return; // Kept in the prefs: try again.
+    } else {
+      _wireGuard = saved ?? const {};
+    }
+    if (migrate && inPrefs) {
+      await _prefs.remove(AppConstants.keyWireGuardTunnels);
+      await _prefs.remove(AppConstants.keyWireGuardPlaylists);
+      debugPrint('WireGuard: tunnels moved out of the backed-up settings');
+    }
+  }
+
+  /// Android's `Context.getNoBackupFilesDir()`: `no_backup` beside
+  /// `getFilesDir()` (path_provider's support folder) in the app's data
+  /// folder.
+  Future<Directory?> _noBackupDir() async {
+    if (debugNoBackupDir case final dir?) return dir;
+    if (!Platform.isAndroid) return null;
+    try {
+      final files = await getApplicationSupportDirectory();
+      final dir = Directory('${files.parent.path}/no_backup');
+      await dir.create(recursive: true);
+      return dir;
+    } catch (e) {
+      debugPrint('WireGuard: no no_backup folder ($e), tunnels stay in the '
+          'settings');
+      return null;
+    }
+  }
+
+  static Object? _jsonOrNull(String? raw) {
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Object? _wireGuardValue(String name, String prefsKey) =>
+      _wireGuardFile != null
+          ? _wireGuard[name]
+          : _jsonOrNull(_prefs.getString(prefsKey));
+
+  Future<void> _setWireGuardValue(
+      String name, String prefsKey, Object value) async {
+    if (_wireGuardFile == null) {
+      await _prefs.setString(prefsKey, jsonEncode(value));
+      return;
+    }
+    _wireGuard = {..._wireGuard, name: value};
+    await _writeWireGuard();
+  }
+
+  /// One write at a time, each with what is current when it starts: a temp
+  /// file renamed over the old one, so a cut never leaves half a file.
+  Future<bool> _writeWireGuard() {
+    final file = _wireGuardFile!;
+    final done = _wireGuardWrites.then((_) async {
+      try {
+        final temp = File('${file.path}.tmp');
+        await temp.writeAsString(jsonEncode(_wireGuard), flush: true);
+        await temp.rename(file.path);
+        return true;
+      } catch (e) {
+        debugPrint('WireGuard: the tunnels could not be saved ($e)');
+        return false;
+      }
+    });
+    _wireGuardWrites = done;
+    return done;
+  }
+
+  /// `PlaylistWireGuard`'s tunnels (id, name, wg-quick text).
+  List<Map<String, Object?>> getWireGuardTunnels() {
+    final json = _wireGuardValue('tunnels', AppConstants.keyWireGuardTunnels);
+    return json is List
+        ? [
+            for (final t in json)
+              if (t is Map) t.cast<String, Object?>()
+          ]
+        : const [];
+  }
+
+  Future<void> setWireGuardTunnels(List<Map<String, Object?>> tunnels) =>
+      _setWireGuardValue('tunnels', AppConstants.keyWireGuardTunnels, tunnels);
+
+  /// `PlaylistWireGuard`: playlist id -> tunnel id.
+  Map<String, String> getWireGuardPlaylists() {
+    final json =
+        _wireGuardValue('playlists', AppConstants.keyWireGuardPlaylists);
+    return json is Map
+        ? {
+            for (final e in json.entries)
+              if (e.value is String) e.key.toString(): e.value as String
+          }
+        : const {};
+  }
+
+  Future<void> setWireGuardPlaylists(Map<String, String> playlists) =>
+      _setWireGuardValue(
+          'playlists', AppConstants.keyWireGuardPlaylists, playlists);
 
   /// Keyed by `Channel.rawId` (not the composite `id`) — this is already
   /// namespaced per playlist and per viewer via the key suffixes, same as
@@ -2444,6 +2714,10 @@ class StorageService {
     AppConstants.keyWallpaperOnProfiles,
     // Synced only ([_syncable]): which server THIS sync lives on.
     AppConstants.keySyncHome,
+    // WireGuard files hold private keys: imported on each device, never
+    // carried anywhere (not even in a backup file).
+    AppConstants.keyWireGuardTunnels,
+    AppConstants.keyWireGuardPlaylists,
   ];
 
   static const _goalPhoneCheckpoint = 'vesper_goal_phone_checkpoint';
@@ -2463,6 +2737,18 @@ class StorageService {
     AppConstants.keyExternalPlayer,
     // Which engines this device has (iOS / tvOS 18+ only).
     AppConstants.keyPlayerEngine,
+    // V-Musik's plays and queue: rewritten with every song (a sync upload
+    // each time), and the quick picks are this device's own listening.
+    AppConstants.keyMusicHistory,
+    AppConstants.keyMusicQueue,
+    // A playlist's DNS is about this device's internet provider.
+    AppConstants.keyPlaylistDns,
+    // Subtitle sync per title, every profile's copy (like the audio delay:
+    // this device's own).
+    AppConstants.keySubtitleDelays,
+    // V-Musik's equalizer and output: tuned to this device's speakers and
+    // headphones (another device's output names mean nothing here).
+    AppConstants.keyMusicSound,
   ];
 
   static bool _transferable(String key) =>
@@ -2754,6 +3040,9 @@ class StorageService {
     AppConstants.keyShownGroups,
     AppConstants.keyHiddenChannels,
     AppConstants.keyHiddenPlaylistGroups,
+    // Re-read by PlaylistManager.applyActiveViewer (PlaylistSession
+    // ._loadViewerScopedState).
+    AppConstants.keyGroupLocks,
     AppConstants.keyPlaylistsOff,
     AppConstants.keyLastPositionPrefix,
     AppConstants.keyLastDurationPrefix,
@@ -2767,15 +3056,97 @@ class StorageService {
   ];
 
   /// Cloud sync's view of the setup (`SyncData`, cloud_sync.dart): the
-  /// [exportForTransfer] form, minus [_syncSkipExact].
-  Map<String, Object?> exportForSync() => _exportWhere(_syncable);
+  /// [exportForTransfer] form, minus [_syncSkipExact], and without the
+  /// playlists read from a file on this device
+  /// ([LocalPlaylistFiles.isDeviceOnlyEntry]: Add Playlist > File, Import
+  /// from storage). Their copy never leaves this device, so on another one
+  /// they were a broken entry (owner, 2026-12-05: "will not work with
+  /// Sync"); [applySyncChanges] keeps them here. Their per-playlist keys
+  /// (favourites...) still sync, unused elsewhere.
+  Map<String, Object?> exportForSync() {
+    final out = _exportWhere(_syncable);
+    final playlists = out[AppConstants.keyPlaylists];
+    if (playlists is Map && playlists['v'] is String) {
+      try {
+        final list = jsonDecode(playlists['v'] as String);
+        if (list is List && list.any(LocalPlaylistFiles.isDeviceOnlyEntry)) {
+          out[AppConstants.keyPlaylists] = {
+            't': 's',
+            'v': jsonEncode([
+              for (final e in list)
+                if (!LocalPlaylistFiles.isDeviceOnlyEntry(e)) e,
+            ]),
+          };
+        }
+      } on FormatException {
+        // Unreadable: sent as it is, like before.
+      }
+    }
+    return out;
+  }
+
+  /// [changed] / [removed] with this device's file playlists put back into
+  /// a playlist list another device sent: [exportForSync] never sends them,
+  /// so the merged list doesn't have them, and writing it as it is deleted
+  /// them here (a live sync's change, or one held for the next launch).
+  (Map<String, Object?>, Set<String>) _keepDeviceOnlyPlaylists(
+    Map<String, Object?> changed,
+    Set<String> removed,
+  ) {
+    const key = AppConstants.keyPlaylists;
+    if (!changed.containsKey(key) && !removed.contains(key)) {
+      return (changed, removed);
+    }
+    final mine = <Map>[];
+    try {
+      final saved = jsonDecode(_prefs.getString(key) ?? '[]');
+      if (saved is List) {
+        mine.addAll(saved.whereType<Map>().where(
+              LocalPlaylistFiles.isDeviceOnlyEntry,
+            ));
+      }
+    } on FormatException {
+      return (changed, removed);
+    }
+    if (mine.isEmpty) return (changed, removed);
+    var incoming = const <Object?>[];
+    final tagged = changed[key];
+    if (tagged is Map && tagged['t'] == 's' && tagged['v'] is String) {
+      try {
+        final list = jsonDecode(tagged['v'] as String);
+        if (list is! List) return (changed, removed);
+        incoming = list;
+      } on FormatException {
+        return (changed, removed);
+      }
+    } else if (!removed.contains(key)) {
+      return (changed, removed);
+    }
+    // This device's own entry wins over a copy of it still on the server
+    // (synced by an older build).
+    final ids = {for (final e in mine) e['id']};
+    final merged = [
+      for (final e in incoming)
+        if (!(e is Map && ids.contains(e['id']))) e,
+      ...mine,
+    ];
+    return (
+      {
+        ...changed,
+        key: {'t': 's', 'v': jsonEncode(merged)},
+      },
+      {...removed}..remove(key),
+    );
+  }
 
   /// Writes values merged in from other devices ([exportForSync] form) and
-  /// removes [removed] keys; device-only keys are never touched.
+  /// removes [removed] keys; device-only keys are never touched, nor the
+  /// playlists [exportForSync] leaves out.
   Future<void> applySyncChanges(
     Map<String, Object?> changed,
     Set<String> removed,
   ) async {
+    (changed, removed) = _keepDeviceOnlyPlaylists(changed, removed);
     final before = getViewerProfiles();
     // All at once: each write updates the in-memory copy at once and Android
     // saves the queued ones together. One at a time, each waited for its

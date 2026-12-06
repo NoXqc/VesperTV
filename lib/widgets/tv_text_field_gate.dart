@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../services/app_preferences.dart';
 import '../services/device_defaults.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/reveal_on_screen.dart';
 
 /// "Press OK to type" for a text field on a TV box (remote, no touch).
 ///
@@ -85,6 +86,25 @@ class TvTextFieldGate extends StatefulWidget {
   static bool? debugFullScreenKeyboard;
 
   static bool get _fullScreenKeyboard => debugFullScreenKeyboard ?? isAppleTv;
+
+  /// Whether Android shows the on-screen keyboard now; null = can't tell
+  /// (before Android 11, or no answer). See [_TvTextFieldGateState._onKey].
+  static Future<bool?> _keyboardShown() async {
+    final fake = debugKeyboardShown;
+    if (fake != null) return fake();
+    try {
+      return await const MethodChannel('com.nox.nox_iptv/device_type')
+          .invokeMethod<bool>('keyboardShown');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @visibleForTesting
+  static Future<bool?> Function()? debugKeyboardShown;
+
+  @visibleForTesting
+  static bool? debugFireOs;
 
   /// Closes [node]'s keyboard and leaves the field focused, read-only (a
   /// search key with nothing to move on to).
@@ -220,6 +240,18 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     }
   }
 
+  /// An arrow reached the field while typing with a keyboard that reported
+  /// no size: if Android says no keyboard is up, typing ends and the arrow
+  /// moves focus (the arrow itself already went to the field's cursor).
+  Future<void> _checkClosed(TraversalDirection arrow) async {
+    final shown = await TvTextFieldGate._keyboardShown();
+    if (shown != false || !_typing || !_canRecover) return;
+    if (!widget.focusNode.hasPrimaryFocus) return;
+    debugPrint('TextGate: keyboard closed without telling the app, '
+        'typing ended: ${arrow.name}');
+    _keyboardGone(arrow);
+  }
+
   /// Apple TV: the full-screen keyboard closed without a word to the app.
   /// Read-only again closes the input connection (EditableText), so OK
   /// reopens the keyboard as usual; [direction] then moves focus unless the
@@ -238,7 +270,11 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   /// field to field with the keyboard reopening each time (Fire Stick 4K
   /// Max, 2026-10-19). One more OK per field, never stuck.
   void _onFocus() {
-    if (widget.focusNode.hasFocus || !_typing) return;
+    if (widget.focusNode.hasFocus) {
+      _revealWhole();
+      return;
+    }
+    if (!_typing) return;
     _log('typing ended: focus left');
     _keyboardShown = false;
     setState(() => _typing = false);
@@ -251,6 +287,15 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
         widget.focusNode.requestFocus();
       }
     });
+  }
+
+  /// The field shows whole when focus comes to it, label and border too:
+  /// the remote's traversal reveals only its line of text, so a field
+  /// reached with Down stayed cut at a scrolling panel's lower edge
+  /// (Settings > Debrid accounts, owner, 2026-12-05).
+  void _revealWhole() {
+    if (!mounted || !context.read<AppPreferences>().isTelevision) return;
+    revealOnScreenSoon(context, whileFocused: widget.focusNode);
   }
 
   /// A raw handler, not a `Focus.onKeyEvent`: it runs before anything in
@@ -268,9 +313,19 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
         // Apple TV: the keyboard is gone ([TvTextFieldGate._fullScreenKeyboard]).
         // Typing ends here, before the screen's own shortcuts see this arrow
         // ([TvNavigationActivator]), and [_move] covers screens without them.
-        if (TvTextFieldGate._fullScreenKeyboard) _keyboardGone(arrow);
-        // Elsewhere IMEs may forward cursor arrows while visible (including
-        // overlay Gboard with no inset): an arrow is not evidence of dismissal.
+        if (TvTextFieldGate._fullScreenKeyboard) {
+          _keyboardGone(arrow);
+        } else if (!_keyboardShown && !_isFireOs) {
+          // Elsewhere IMEs may forward cursor arrows while visible (including
+          // overlay Gboard with no inset): an arrow is not evidence of
+          // dismissal by itself, so Android is asked. A floating keyboard
+          // that reported no size (Google TV's Gboard) closes on Back
+          // without a word to the app: typing went on and Down only moved
+          // the cursor, V-Musik's suggestions were out of reach (onn box,
+          // 2026-12-05; reproduced on the Android TV emulator). Fire OS
+          // keeps its own handling (Back drops Flutter's focus).
+          unawaited(_checkClosed(arrow));
+        }
         return false;
       }
       // Keyboard dismissed but the field kept focus (Formuler): OK raises
@@ -316,6 +371,7 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   };
 
   static bool get _isFireOs =>
+      TvTextFieldGate.debugFireOs ??
       DeviceDefaults.fingerprint.manufacturer.toLowerCase() == 'amazon';
 
   /// D-pad arrows on the field move focus, not the cursor. Once a field has

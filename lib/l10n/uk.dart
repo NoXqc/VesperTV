@@ -542,6 +542,8 @@ const Map<String, String> kUk = {
       "У цих назв немає даних для фільтрування.",
   "No titles match these filters.": "Жодна назва не відповідає цим фільтрам.",
   "{n}s": "{n}-ті",
+  "Year": "Рік",
+  "All years": "Усі роки",
   "Browse": "Огляд",
   "Playlist": "Плейлист",
   "Previous": "Попередній",
@@ -1412,8 +1414,8 @@ const Map<String, String> kUk = {
   "The transfer didn't go through. Try again.":
       "Перенесення не вдалося. Спробуйте ще раз.",
   "Transfer complete": "Перенесення завершено",
-  "VesperTV will close now. Open it again to load your playlists.":
-      "VesperTV зараз закриється. Відкрийте його знову, щоб завантажити плейлисти.",
+  "{app} will close now. Open it again to load your playlists.":
+      "{app} зараз закриється. Відкрийте його знову, щоб завантажити плейлисти.",
   "Enter the code shown on the other device":
       "Введіть код, показаний на іншому пристрої",
   "Ready to copy": "Готово до копіювання",
@@ -2107,6 +2109,50 @@ const Map<String, String> kUk = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Додайте M3U-плейлисти та джерела Media Hub з USB чи зовнішнього сховища",
   "Choose a folder": "Вибрати папку",
+  // Add Playlist > File (2026-12-05).
+  "This file is empty.": "Цей файл порожній.",
+  "This file is too big (over {mb} MB).": "Цей файл завеликий (понад {mb} МБ).",
+  "This file is one stream (HLS), not a list of channels.":
+      "Цей файл — один потік (HLS), а не список каналів.",
+  "This is not a channel playlist. Choose an M3U file.":
+      "Це не плейлист каналів. Виберіть файл M3U.",
+  "All files": "Усі файли",
+  "Send it from your phone": "Надішліть з телефона",
+  "Scan this code with your phone on the same Wi-Fi as this TV and pick the playlist file there (Downloads, Google Drive, iCloud…). It comes straight to this TV, not through the internet.":
+      "Скануйте цей код телефоном у тій самій мережі Wi-Fi, що й цей телевізор, і виберіть там файл плейлиста (Завантаження, Google Drive, iCloud…). Він надходить прямо на цей телевізор, без інтернету.",
+  "No network address found. Connect this TV to your Wi-Fi or network, then try again.":
+      "Мережеву адресу не знайдено. Підключіть цей телевізор до Wi-Fi або мережі й спробуйте ще раз.",
+  "Pick the playlist file and tap Send to TV.":
+      "Виберіть файл плейлиста й торкніться Send to TV.",
+  "Check the name here, then press Add Playlist.":
+      "Перевірте назву тут, потім натисніть Додати плейлист.",
+  "Receiving… {size}": "Отримання… {size}",
+  "Received {name}. Send another file to replace it.":
+      "Отримано {name}. Надішліть інший файл, щоб замінити його.",
+  "This device has no file picker. Send the file from your phone instead.":
+      "На цьому пристрої немає вибору файлів. Надішліть файл зі свого телефона.",
+  "Could not read this file.": "Не вдалося прочитати цей файл.",
+  "Received {name} from your phone. Check the name, then press Add Playlist.":
+      "Отримано {name} з вашого телефона. Перевірте назву, потім натисніть Додати плейлист.",
+  "Playlist file": "Файл плейлиста",
+  "Copying the file…": "Копіювання файлу…",
+  "Current file: {name}": "Поточний файл: {name}",
+  "No file chosen yet.": "Файл ще не вибрано.",
+  "Choose a file": "Вибрати файл",
+  "Choose another file": "Вибрати інший файл",
+  "The playlist stays on this device: Sync leaves it out, Transfer and backups take it along. Update Content reads this copy again; for a newer file, choose it again.":
+      "Плейлист залишається на цьому пристрої: Синхронізація його пропускає, перенесення та резервні копії забирають його з собою. Оновити вміст знову читає цю копію; для новішого файлу виберіть його ще раз.",
+  "Choose a playlist file first.": "Спершу виберіть файл плейлиста.",
+  "The file is gone. Choose it again.":
+      "Файлу вже немає. Виберіть його ще раз.",
+  "File": "Файл",
+  "On this device only: Sync leaves it out. Update Content reads this copy again; for a newer file, choose it again.":
+      "Лише на цьому пристрої: Синхронізація його пропускає. Оновити вміст знову читає цю копію; для новішого файлу виберіть його ще раз.",
+  "Choose the file again": "Вибрати файл ще раз",
+  "The playlist file is no longer on this device. Choose it again in Playlist Manager.":
+      "Файлу плейлиста вже немає на цьому пристрої. Виберіть його ще раз у Менеджері плейлистів.",
+  "Page does not open on the phone? A VPN on this TV can block it: turn the VPN off while you send the file.":
+      "Сторінка не відкривається на телефоні? VPN на цьому телевізорі може її блокувати: вимкніть VPN, поки надсилаєте файл.",
   "Import from storage?": "Імпортувати зі сховища?",
   "Import": "Імпортувати",
   "Import \"{name}\"? M3U playlists and included Media Hub sources are added without replacing your current setup.":
@@ -2206,6 +2252,8 @@ const Map<String, String> kUk = {
   "When a reminded game is about to start, a Watch game button shows in the player for 10 minutes. Press Up from the player bar to reach it, then OK to switch to the game on its best channel. Set a reminder with a hold on the game. {app} must be open. Saved for this viewer.":
       "Коли гра з нагадуванням ось-ось почнеться, у плеєрі на 10 хвилин з'являється кнопка «Дивитися гру». Натисніть «Вгору» з панелі плеєра, щоб дістатися до неї, а потім OK, щоб перемкнутися на гру на її найкращому каналі. Встановіть нагадування утриманням на грі. {app} має бути відкритий. Зберігається для цього глядача.",
   "Watch game": "Дивитися гру",
+  // The player's Game stats option and Sports Trak's game menu (2026-12-05).
+  "Game stats": "Статистика гри",
   "When the next episode starts by itself":
       "Коли наступний епізод запускається сам",
   "Play the next episode": "Відтворити наступний епізод",
@@ -2628,6 +2676,16 @@ const Map<String, String> kUk = {
   "◀ Catch-up": "◀ Архів",
   "Sound ahead of the picture? Press Right. Sound late? Press Left. Hold to go faster. OK when it matches.":
       "Звук випереджає зображення? Натисніть «Праворуч». Звук запізнюється? Натисніть «Ліворуч». Утримуйте, щоб швидше. OK, коли збігається.",
+  // Subtitle sync (player, per title).
+  "Subtitle sync": "Синхронізація субтитрів",
+  "{value} · subtitles later": "{value} · субтитри пізніше",
+  "{value} · subtitles earlier": "{value} · субтитри раніше",
+  "Subtitles too early? Press Right. Too late? Press Left. Hold to go faster. OK when they match.":
+      "Субтитри випереджають? Натисніть «Праворуч». Запізнюються? Натисніть «Ліворуч». Утримуйте, щоб швидше. OK, коли збігаються.",
+  "Saved for this channel.": "Збережено для цього каналу.",
+  "Saved for this title.": "Збережено для цієї назви.",
+  "Saved for every episode of this show.":
+      "Збережено для всіх серій цього серіалу.",
   "This removes it for every profile on this device. To hide it for this profile only, turn off Enabled instead.":
       "Це видаляє його для всіх профілів на цьому пристрої. Щоб приховати лише для цього профілю, натомість вимкніть «Увімкнено».",
   "Enabled and Show under Other are your own for each profile; sources are shared on this device.":
@@ -4473,6 +4531,751 @@ const Map<String, String> kUk = {
   "Video player": "Відеоплеєр",
   "Automatic: full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode and Dolby Atmos reaches your receiver. A stream it can't open plays with mpv instead. AetherEngine: never switches to mpv (to try it out). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie.":
       "Автоматично: повний екран грає через AetherEngine, власний відеоплеєр Apple: Dolby Vision і HDR перемикають режим телевізора, а Dolby Atmos доходить до вашого ресивера. Потік, який він не може відкрити, грає через mpv. AetherEngine: ніколи не переходить на mpv (щоб випробувати). mpv: плеєр, який VesperTV мав завжди. Попередній перегляд, мініплеєр і Мультиперегляд завжди використовують mpv. Діє з наступного каналу або фільму.",
+  // V-Musik (2026-12-04).
+  "Play next":
+      "Відтворити наступним",
+  "Add to queue":
+      "Додати до черги",
+  "Start radio":
+      "Увімкнути радіо",
+  "Remove from Liked songs":
+      "Прибрати з улюблених пісень",
+  "Like":
+      "Подобається",
+  "Add to playlist…":
+      "Додати до плейлиста…",
+  "Go to album":
+      "Перейти до альбому",
+  "Go to artist":
+      "Перейти до виконавця",
+  "Remove from queue":
+      "Прибрати з черги",
+  "Remove from this playlist":
+      "Прибрати з цього плейлиста",
+  "{title} plays next":
+      "«{title}» гратиме наступним",
+  "Added to the queue":
+      "Додано до черги",
+  "{title} radio":
+      "Радіо: {title}",
+  "Add to playlist":
+      "Додати до плейлиста",
+  "New playlist…":
+      "Новий плейлист…",
+  "New playlist":
+      "Новий плейлист",
+  "Added to {name}":
+      "Додано до: {name}",
+  "Import from Spotify":
+      "Імпорт зі Spotify",
+  "A public Spotify playlist or album: its songs are found on YouTube Music and saved as your playlist.":
+      "Публічний плейлист або альбом зі Spotify: його пісні знаходяться в YouTube Music і зберігаються як ваш плейлист.",
+  "Send the link from your phone":
+      "Надіслати посилання з телефона",
+  "Type the link":
+      "Ввести посилання",
+  "Spotify link":
+      "Посилання на Spotify",
+  "Spotify playlist or album link":
+      "Посилання на плейлист або альбом у Spotify",
+  "That isn't a Spotify playlist or album link.":
+      "Це не посилання на плейлист чи альбом у Spotify.",
+  "Reading the playlist…":
+      "Читання плейлиста…",
+  "Finding songs: {done} of {total}":
+      "Пошук пісень: {done} з {total}",
+  "Couldn't read that Spotify link. Is the playlist public?":
+      "Не вдалося прочитати це посилання Spotify. Плейлист публічний?",
+  "{name}: {found} of {total} songs found":
+      "{name}: знайдено {found} з {total} пісень",
+  "Playing from":
+      "Відтворення з",
+  "Shuffle":
+      "Перемішати",
+  "Repeat":
+      "Повтор",
+  "Repeat all":
+      "Повторювати все",
+  "Repeat this song":
+      "Повторювати цю пісню",
+  "Now playing":
+      "Зараз грає",
+  "Lyrics":
+      "Текст",
+  "Up next":
+      "Далі",
+  "Sound":
+      "Звук",
+  "No lyrics for this song.":
+      "Немає тексту для цієї пісні.",
+  "Stops in {minutes} min":
+      "Зупиниться через {minutes} хв",
+  "Same loudness for every song":
+      "Однакова гучність усіх пісень",
+  "Turns loud songs down to YouTube Music's level.":
+      "Робить гучні пісні тихішими, до рівня YouTube Music.",
+  "Keep playing similar songs":
+      "Далі грати схожі пісні",
+  "When an album or playlist ends, a radio of its last song carries on.":
+      "Коли альбом чи плейлист закінчується, далі грає радіо його останньої пісні.",
+  "Stops at the end of this song":
+      "Зупиниться в кінці цієї пісні",
+  "Stop the music":
+      "Зупинити музику",
+  "{minutes} minutes":
+      "{minutes} хвилин",
+  "End of this song":
+      "Кінець цієї пісні",
+  "Album":
+      "Альбом",
+  "Artist":
+      "Виконавець",
+  "Length {time}":
+      "Тривалість {time}",
+  "From YouTube Music.":
+      "З YouTube Music.",
+  "Liked songs":
+      "Улюблені пісні",
+  "{name} mix":
+      "Мікс: {name}",
+  "Removed from your library":
+      "Прибрано з вашої бібліотеки",
+  "Saved to your library":
+      "Збережено у вашій бібліотеці",
+  "Rename playlist":
+      "Перейменувати плейлист",
+  "Clear history?":
+      "Очистити історію?",
+  "Quick picks start over from what you play next.":
+      "Швидкий вибір почнеться знову з того, що ви слухатимете далі.",
+  "Clear history":
+      "Очистити історію",
+  "Songs you like show here. Hold OK on a song (or press and hold it) and pick Like.":
+      "Пісні, які вам подобаються, з’являються тут. Утримуйте OK на пісні (або натисніть і утримуйте її) та виберіть «Подобається».",
+  "Songs you play show here.":
+      "Пісні, які ви слухаєте, з’являються тут.",
+  "Add songs with Add to playlist… in a song's menu (hold OK on it, or press and hold it).":
+      "Додавайте пісні через «Додати до плейлиста…» в меню пісні (утримуйте на ній OK або натисніть і утримуйте).",
+  "{n} song": "{n} пісня",
+  "{n} songs": "{n} пісень",
+  "{n} songs#few": "{n} пісні",
+  "{n} songs#one": "{n} пісня",
+  "Top songs":
+      "Найкращі пісні",
+  "Mix":
+      "Мікс",
+  "All songs":
+      "Усі пісні",
+  "Saved":
+      "Збережено",
+  "Library":
+      "Бібліотека",
+  "Songs, albums, artists":
+      "Пісні, альбоми, виконавці",
+  "Top results":
+      "Найкращі результати",
+  "Top result":
+      "Найкращий результат",
+  "Songs":
+      "Пісні",
+  "Albums":
+      "Альбоми",
+  "Artists":
+      "Виконавці",
+  "Videos":
+      "Відео",
+  "Nothing found for \"{query}\".":
+      "Нічого не знайдено для «{query}».",
+  "{artist} station":
+      "Станція: {artist}",
+  "Starting {name}…":
+      "Запуск: {name}…",
+  "Play a few songs: your quick picks are made from what you listen to.":
+      "Послухайте кілька пісень: швидкий вибір складається з того, що ви слухаєте.",
+  "Quick picks":
+      "Швидкий вибір",
+  "Based on what you play":
+      "За тим, що ви слухаєте",
+  "Listen again":
+      "Послухати знову",
+  "Your stations":
+      "Ваші станції",
+  "Station":
+      "Станція",
+  "Forgotten favourites":
+      "Забуті улюблені",
+  "Stations of the artists you play most show here. Or pick a mood below.":
+      "Тут з’являються станції виконавців, яких ви слухаєте найбільше. Або виберіть настрій нижче.",
+  "Song radios":
+      "Радіо пісень",
+  "From songs you played":
+      "З пісень, які ви слухали",
+  "Moods & genres":
+      "Настрої та жанри",
+  "Your music":
+      "Ваша музика",
+  "Your playlists":
+      "Ваші плейлисти",
+  "Saved albums":
+      "Збережені альбоми",
+  "Saved playlists":
+      "Збережені плейлисти",
+  "YouTube Music didn't answer. Check the connection and try again.":
+      "YouTube Music не відповідає. Перевірте з’єднання та спробуйте ще раз.",
+  "YouTube Music didn't answer. Try again.":
+      "YouTube Music не відповідає. Спробуйте ще раз.",
+  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
+      "YouTube не відтворює музику через це з’єднання: просить підтвердити, що ви не бот. Користуєтеся VPN? Спробуйте інший сервер або вимкніть його.",
+  "Couldn't play {title}.":
+      "Не вдалося відтворити «{title}».",
+  "3 songs in a row couldn't play, so the music is paused. Check the connection, then press Play.":
+      "Не вдалося відтворити 3 пісні поспіль, тому музику призупинено. Перевірте з’єднання й натисніть «Відтворити».",
+  "Removes the V-Musik tab (music from YouTube Music).":
+      "Прибирає вкладку V-Musik (музика з YouTube Music).",
+  "Hide V-Musik":
+      "Сховати V-Musik",
+  "Hides V-Musik (music).":
+      "Ховає V-Musik (музику).",
+  // V-Musik (2026-12-04).
+  "Spotify shows a playlist's first 100 songs: the rest weren't imported.":
+      "Spotify показує лише перші 100 пісень плейлиста: решту не імпортовано.",
+  // V-Musik (2026-12-04).
+  "About":
+      "Про виконавця",
+  "MORE":
+      "БІЛЬШЕ",
+  "LESS":
+      "МЕНШЕ",
+  "For you":
+      "Для вас",
+  "Search your library":
+      "Пошук у вашій бібліотеці",
+  "Artists you follow":
+      "Виконавці, за якими ви стежите",
+  // Player > Sleep timer; Settings > TV guide (EPG) > Guide times.
+  "Sleep timer": "Таймер сну",
+  "Timer off": "Вимкнено",
+  "{n} minutes": "{n} хвилин",
+  "End of this programme ({time})": "Кінець цієї передачі ({time})",
+  "Sleep": "Сон",
+  "Sleep · {n} min": "Сон · {n} хв",
+  "Still watching?": "Ще дивитеся?",
+  "The sleep timer stops playback in a minute.":
+      "Таймер сну зупинить відтворення за хвилину.",
+  "Keep watching ({n} more minutes)": "Дивитися далі (ще {n} хвилин)",
+  "Stop now": "Зупинити зараз",
+  "Guide time": "Час програми",
+  "Guide times": "Час програм",
+  "If every programme of a guide starts too early or too late, move that guide's times here.":
+      "Якщо всі передачі програми починаються зарано або запізно, змістіть тут її час.",
+  "Guide time saved. Updating the guide…":
+      "Час програми збережено. Оновлення програми…",
+  "Guide's own times": "Власний час програми",
+  "{h} h": "{h} год",
+  // Hold OK on a group > Lock with PIN (groups locked with the parental PIN).
+  "Lock again now": "Заблокувати знову зараз",
+  "Remove the PIN lock": "Зняти блокування PIN-кодом",
+  "The PIN lock is off for {group}.": "Блокування PIN-кодом для {group} знято.",
+  "{group} is locked with the PIN. Its channels show again once the PIN opens it.":
+      "{group} заблоковано PIN-кодом. Її канали знову з’являться, коли PIN-код її відкриє.",
+  "This group is locked with the PIN.": "Цю групу заблоковано PIN-кодом.",
+  "Select the group to enter the PIN.": "Виберіть групу, щоб ввести PIN-код.",
+  "Locked with the PIN": "Заблоковано PIN-кодом",
+  "This channel is in a group locked with the PIN. Open the group with the PIN to watch it.":
+      "Цей канал належить до групи, заблокованої PIN-кодом. Відкрийте групу PIN-кодом, щоб його дивитися.",
+  "Groups opened with the PIN lock again at the same time.":
+      "Групи, відкриті PIN-кодом, блокуються знову в той самий час.",
+  // Sports Trak > a finished game > Highlights.
+  "Highlights": "Огляди",
+  "Condensed game": "Стислий матч",
+  "Recap": "Підсумок",
+  "Goal": "Гол",
+  "Looking for highlights…": "Пошук оглядів…",
+  "No highlights yet. The leagues usually post them within a few hours after the game.":
+      "Оглядів ще немає. Ліги зазвичай публікують їх протягом кількох годин після матчу.",
+  "This video could not be opened.": "Не вдалося відкрити це відео.",
+  // Settings > Playlist Manager > a playlist > DNS.
+  "DNS": "DNS",
+  "System": "Система",
+  "DNS for this provider": "DNS для цього провайдера",
+  "System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel.":
+      "Система: DNS вашого інтернет-провайдера, а коли він не знаходить цього провайдера, Cloudflare / Google. Cloudflare або Google: завжди їхній, для провайдера, якого блокує ваш інтернет-провайдер. Для списків, програм і каналів цього провайдера, лише на цьому пристрої. Діє з наступного каналу.",
+  "Logos only": "Лише логотипи",
+  "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
+      "Телегід показує логотип кожного каналу без назви, більшим, у вужчій колонці, що лишає більше місця для передач. Канал без логотипа зберігає свою назву.",
+  // Settings > Appearance > Live TV > Channel name width; Release notes.
+  "Channel name width": "Ширина назв каналів",
+  "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
+      "Наскільки широка колонка каналів на Шкалі часу. Ширша вміщує довгі назви каналів; програмам лишається менше місця.",
+  "Wide": "Широка",
+  "Wider": "Ширша",
+  "Up: read all the notes": "Вгору: прочитати всі нотатки",
+  "Release notes": "Нотатки до випуску",
+  "What changed in each version": "Що змінилося в кожній версії",
+  "Test build {version}": "Тестова збірка {version}",
+  "Installed": "Встановлено",
+  "No release notes found.": "Нотаток до випуску не знайдено.",
+  // WireGuard per playlist (2026-12-04).
+  "A key in the WireGuard file is not valid.":
+      "Ключ у файлі WireGuard недійсний.",
+  "A playlist through a WireGuard tunnel (VPN), on this device only":
+      "Плейлист через тунель WireGuard (VPN), лише на цьому пристрої",
+  "Connected: the WireGuard server answers.":
+      "Підключено: сервер WireGuard відповідає.",
+  "Couldn't download the WireGuard file ({error}).":
+      "Не вдалося завантажити файл WireGuard ({error}).",
+  "Couldn't find the WireGuard server's address.":
+      "Не вдалося знайти адресу сервера WireGuard.",
+  "Couldn't read this file.":
+      "Не вдалося прочитати цей файл.",
+  "No WireGuard tunnels on this device yet.":
+      "На цьому пристрої ще немає тунелів WireGuard.",
+  "No playlist uses it yet":
+      "Жоден плейлист його ще не використовує",
+  "OK on a tunnel: test, rename or remove it. A playlist picks its tunnel in Settings > Playlist Manager.":
+      "OK на тунелі: перевірити, перейменувати або видалити. Плейлист вибирає свій тунель у Налаштування > Менеджер плейлистів.",
+  "Pick a file":
+      "Вибрати файл",
+  "Play without WireGuard":
+      "Дивитися без WireGuard",
+  "Play without WireGuard?":
+      "Дивитися без WireGuard?",
+  "Send a playlist's lists, guides and channels through a WireGuard tunnel: the .conf file from your VPN provider or your own WireGuard server. Nothing else on this device goes through it, and no VPN permission is asked. Kept on this device only: import it on each device.":
+      "Пропускайте завантаження, телепрограми та канали плейлиста через тунель WireGuard: файл .conf від вашого VPN-провайдера або з вашого власного сервера WireGuard. Ніщо інше на цьому пристрої через нього не йде, і дозвіл VPN не потрібен. Зберігається лише на цьому пристрої: імпортуйте його на кожному пристрої.",
+  "Test the tunnel":
+      "Перевірити тунель",
+  "The WireGuard file has no Address.":
+      "У файлі WireGuard немає Address.",
+  "The WireGuard file has no AllowedIPs.":
+      "У файлі WireGuard немає AllowedIPs.",
+  "The WireGuard file has no [Peer] with an Endpoint.":
+      "У файлі WireGuard немає [Peer] з Endpoint.",
+  "The WireGuard file's Endpoint should look like server:51820.":
+      "Endpoint у файлі WireGuard має виглядати як server:51820.",
+  "The WireGuard server didn't answer: check the file and this device's internet.":
+      "Сервер WireGuard не відповів: перевірте файл та інтернет цього пристрою.",
+  "The WireGuard tunnel didn't start: {reason}":
+      "Тунель WireGuard не запустився: {reason}",
+  "The WireGuard tunnel stopped.":
+      "Тунель WireGuard зупинився.",
+  "The tunnel is up, but this playlist's server didn't answer through it.":
+      "Тунель працює, але сервер цього плейлиста не відповів через нього.",
+  "This is not a WireGuard file: it has no [Interface] with a PrivateKey.":
+      "Це не файл WireGuard: у ньому немає [Interface] з PrivateKey.",
+  "This playlist's lists, guides and channels go through the tunnel, on this device only; its DNS is the tunnel's. Applies from the next channel.":
+      "Завантаження, телепрограми та канали цього плейлиста йдуть через тунель, лише на цьому пристрої; його DNS — DNS тунелю. Діє з наступного каналу.",
+  "Used by {names}":
+      "Використовують: {names}",
+  "WireGuard":
+      "WireGuard",
+  "WireGuard file or a link to it":
+      "Файл WireGuard або посилання на нього",
+  "WireGuard isn't in this build of VesperTV.":
+      "WireGuard немає в цій збірці VesperTV.",
+  "WireGuard tunnel":
+      "Тунель WireGuard",
+  "WireGuard tunnels…":
+      "Тунелі WireGuard…",
+  "Without it, this channel connects straight to the provider and your internet provider can see it. VesperTV asks again once the tunnel answers.":
+      "Без нього цей канал підключається безпосередньо до провайдера, і ваш інтернет-провайдер може це бачити. VesperTV запитає знову, щойно тунель відповість.",
+  "Your tunnels":
+      "Ваші тунелі",
+  "{name} imported. Pick it for a playlist in Playlist Manager.":
+      "{name} імпортовано. Виберіть його для плейлиста в Менеджері плейлистів.",
+  "{n} playlists use it: they go back to their usual connection.":
+      "Його використовують плейлисти: {n}. Вони повертаються до звичайного з'єднання.",
+  "No tunnel":
+      "Без тунелю",
+  "Scan this code with your phone camera on the same Wi-Fi, then paste or pick the WireGuard file there. It comes straight to this TV over your Wi-Fi, for you to check and import.":
+      "Відскануйте цей код камерою телефона в тій самій мережі Wi-Fi, а потім вставте або виберіть там файл WireGuard. Він надійде через ваш Wi-Fi прямо на цей телевізор, щоб ви перевірили та імпортували його.",
+  // V-Musik settings: the YouTube Music account, merged bars (2026-12-05).
+  "Google didn't sign you in. Try again.":
+      "Google не виконав вхід. Спробуйте ще раз.",
+  "Signed in as {name}.":
+      "Ви увійшли як {name}.",
+  "This device has no Wi-Fi address, so a phone can't reach it.":
+      "Цей пристрій не має адреси Wi-Fi, тому телефон не може до нього підключитися.",
+  "Signed out of YouTube Music on this device.":
+      "Ви вийшли з YouTube Music на цьому пристрої.",
+  "V-Musik settings":
+      "Налаштування V-Musik",
+  "YouTube Music account":
+      "Обліковий запис YouTube Music",
+  "Merge the bars when scrolling":
+      "Об'єднувати панелі під час прокручування",
+  "Like Square: scrolled down, the player and the tabs become one bar. Its Home button brings the tabs back; the top of the page shows both again.":
+      "Як у Square: під час прокручування вниз плеєр і вкладки стають однією панеллю. Її кнопка Головна повертає вкладки; угорі сторінки знову видно обидві.",
+  "Scan this with an Android phone that has VesperTV, on the same Wi-Fi as this TV. Sign in to Google there: the sign-in comes straight here.":
+      "Скануйте це телефоном Android, на якому є VesperTV, у тій самій мережі Wi-Fi, що й цей телевізор. Увійдіть там у Google: вхід надійде прямо сюди.",
+  "On an iPhone, use Sign in on this TV.":
+      "На iPhone скористайтеся кнопкою Увійти на цьому телевізорі.",
+  "The sign-in stays on this device, for this profile only. It never goes into sync, backups, Transfer or Send log, and never to VesperTV.":
+      "Вхід залишається на цьому пристрої, лише для цього профілю. Він ніколи не потрапляє в синхронізацію, резервні копії, Перенесення чи Надіслати журнал і ніколи не надсилається до VesperTV.",
+  "Signed in to YouTube Music":
+      "Виконано вхід у YouTube Music",
+  "Add songs played here to my YouTube history":
+      "Додавати пісні, відтворені тут, до моєї історії YouTube",
+  "YouTube Music's own Quick picks then learn from what you play in V-Musik.":
+      "Тоді Швидкий вибір у YouTube Music вчиться з того, що ви слухаєте у V-Musik.",
+  "Sign out":
+      "Вийти",
+  "Sign in on this TV":
+      "Увійти на цьому телевізорі",
+  "Sign in with Google":
+      "Увійти через Google",
+  "YouTube Music signed this device out. Sign in again to see your own music.":
+      "YouTube Music завершив сеанс на цьому пристрої. Увійдіть знову, щоб бачити свою музику.",
+  "Optional: sign in to see your own Quick picks and mixes, liked songs, playlists, albums and artists from YouTube Music.":
+      "Необов'язково: увійдіть, щоб бачити власний Швидкий вибір і мікси, улюблені пісні, плейлисти, альбоми та виконавців з YouTube Music.",
+  "Checking with YouTube Music…":
+      "Перевірка в YouTube Music…",
+  "The TV didn't take it. Open Use your phone on the TV again and scan its new QR.":
+      "Телевізор не прийняв це. Знову відкрийте Використати телефон на телевізорі та скануйте його новий QR.",
+  "Couldn't reach {tv}. Is this phone on the same Wi-Fi?":
+      "Не вдалося зв'язатися з {tv}. Цей телефон у тій самій мережі Wi-Fi?",
+  "Sign in to YouTube Music for {tv}":
+      "Увійдіть у YouTube Music для {tv}",
+  "Done: {name} is signed in on {tv}.":
+      "Готово: вхід для {name} виконано на {tv}.",
+  "Your Google sign-in goes straight to the TV over your Wi-Fi. This phone keeps nothing.":
+      "Ваш вхід у Google надходить прямо на телевізор через ваш Wi-Fi. Цей телефон нічого не зберігає.",
+  "This device can't show Google's sign-in page.":
+      "Цей пристрій не може показати сторінку входу Google.",
+  "Sending to {tv}…":
+      "Надсилання на {tv}…",
+  "Link YouTube Music on {tv}":
+      "Підключіть YouTube Music на {tv}",
+  "Open VesperTV on this phone and sign in with Google there. The sign-in goes straight to the TV over your Wi-Fi.":
+      "Відкрийте VesperTV на цьому телефоні та увійдіть там у Google. Вхід надходить прямо на телевізор через ваш Wi-Fi.",
+  "Open VesperTV":
+      "Відкрити VesperTV",
+  "VesperTV isn't on this phone. Install it, or use Sign in on this TV.":
+      "VesperTV немає на цьому телефоні. Установіть його або скористайтеся кнопкою Увійти на цьому телевізорі.",
+  "Your YouTube Music playlists":
+      "Ваші плейлисти YouTube Music",
+  "Your YouTube Music albums":
+      "Ваші альбоми YouTube Music",
+  "Artists you follow on YouTube Music":
+      "Виконавці, на яких ви підписані в YouTube Music",
+  "YouTube Music account, bars, sound":
+      "Обліковий запис YouTube Music, панелі, звук",
+  // Startup > Open on: V-Musik (2026-12-05).
+  "No channel plays at start: music and live TV never play together.":
+      "Під час запуску канал не вмикається: музика й ефір ніколи не грають одночасно.",
+  // V-Musik: Import from Spotify, Open VesperTV on V-Musik (2026-12-05).
+  "Your whole library, one playlist, or through YouTube Music":
+      "Уся ваша бібліотека, один плейлист або через YouTube Music",
+  "Open VesperTV on V-Musik":
+      "Відкривати VesperTV у V-Musik",
+  "This device only (never synced). No channel plays at start.":
+      "Лише цей пристрій (ніколи не синхронізується). Під час запуску жоден канал не відтворюється.",
+  "Importing from Spotify: {n} of {total}":
+      "Імпорт зі Spotify: {n} з {total}",
+  "Your whole Spotify library":
+      "Уся ваша бібліотека Spotify",
+  "Liked Songs, every playlist, saved albums and artists, from Spotify's own data download.":
+      "Улюблені пісні, усі плейлисти, збережені альбоми та виконавці, з власного завантаження даних Spotify.",
+  "One playlist or album":
+      "Один плейлист або альбом",
+  "A public playlist's or album's link.":
+      "Посилання на публічний плейлист або альбом.",
+  "Through your YouTube Music account":
+      "Через ваш обліковий запис YouTube Music",
+  "A transfer service copies Spotify to YouTube Music; sign in here and it shows in Library.":
+      "Служба перенесення копіює Spotify до YouTube Music; увійдіть тут, і це з'явиться в Бібліотеці.",
+  "That isn't Spotify's data download. Pick the ZIP from Spotify's email.":
+      "Це не завантаження даних Spotify. Виберіть ZIP з листа від Spotify.",
+  "This device can't open a file picker.":
+      "Цей пристрій не може відкрити вибір файлу.",
+  "V-Musik finds every song on YouTube Music and fills your Library: Liked Songs, playlists, saved albums and artists. Nothing is sent to VesperTV, and no Spotify sign-in is needed.":
+      "V-Musik знаходить кожну пісню в YouTube Music і наповнює вашу Бібліотеку: улюблені пісні, плейлисти, збережені альбоми та виконавців. Нічого не надсилається до VesperTV, а входити в Spotify не потрібно.",
+  "1. Ask Spotify for your data":
+      "1. Попросіть у Spotify свої дані",
+  "On spotify.com: Account > Privacy > Download your data. Tick Account data and ask for it. Spotify emails you a link when it's ready; it can take a few days.":
+      "На spotify.com: Account > Privacy > Download your data. Позначте Account data і надішліть запит. Spotify надішле вам посилання електронною поштою, коли все буде готове; це може зайняти кілька днів.",
+  "Spotify's privacy page":
+      "Сторінка конфіденційності Spotify",
+  "2. Bring the file here":
+      "2. Принесіть файл сюди",
+  "Scan this with your phone, on the same Wi-Fi, and pick the ZIP from Spotify's email.":
+      "Відскануйте це телефоном, у тій самій мережі Wi-Fi, і виберіть ZIP з листа від Spotify.",
+  "The ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "ZIP з листа від Spotify (my_spotify_data.zip) або файли JSON усередині нього.",
+  "Send it from my phone":
+      "Надіслати з мого телефону",
+  "Choose the file":
+      "Вибрати файл",
+  "In the file:":
+      "У файлі:",
+  "Liked Songs ({n})":
+      "Улюблені пісні ({n})",
+  "Playlists ({n})":
+      "Плейлисти ({n})",
+  "Saved albums ({n})":
+      "Збережені альбоми ({n})",
+  "Artists you follow ({n})":
+      "Виконавці, на яких ви підписані ({n})",
+  "Start my Quick picks from what I played on Spotify":
+      "Побудувати мій Швидкий вибір на тому, що відтворювалося у Spotify",
+  "Also add them to my YouTube Music account":
+      "Додати їх також до мого облікового запису YouTube Music",
+  "Liked Songs and playlists, so the YouTube Music app has them too.":
+      "Улюблені пісні та плейлисти, щоб вони були й у застосунку YouTube Music.",
+  "Each song is looked up on YouTube Music, so a big library takes a while ({n} songs). You can leave this page: it carries on while VesperTV is open.":
+      "Кожна пісня шукається в YouTube Music, тому велика бібліотека потребує часу ({n} пісень). Ви можете залишити цю сторінку: імпорт триває, поки VesperTV відкритий.",
+  "Finding your songs on YouTube Music: {n} of {total}":
+      "Пошук ваших пісень у YouTube Music: {n} з {total}",
+  "Finding your albums and artists: {n} of {total}":
+      "Пошук ваших альбомів і виконавців: {n} з {total}",
+  "Saving to your library…":
+      "Збереження у вашій бібліотеці…",
+  "Adding to your YouTube Music account: {n} of {total}":
+      "Додавання до вашого облікового запису YouTube Music: {n} з {total}",
+  "You can leave this page: it carries on while VesperTV is open.":
+      "Ви можете залишити цю сторінку: імпорт триває, поки VesperTV відкритий.",
+  "Stop (nothing is added)":
+      "Стоп (нічого не буде додано)",
+  "{found} of {total} songs found on YouTube Music.":
+      "Знайдено {found} з {total} пісень у YouTube Music.",
+  "Added: {liked} liked songs, {playlists} playlists, {saved} albums and artists.":
+      "Додано: {liked} улюблених пісень, {playlists} плейлистів, {saved} альбомів і виконавців.",
+  "Your Quick picks start from what you played on Spotify.":
+      "Ваш Швидкий вибір починається з того, що ви слухали у Spotify.",
+  "On your YouTube Music account: {liked} liked songs, {playlists} playlists.":
+      "У вашому обліковому записі YouTube Music: {liked} улюблених пісень, {playlists} плейлистів.",
+  "YouTube Music stopped answering part way. Import the same file again later: only what's missing is added.":
+      "YouTube Music перестав відповідати на півдорозі. Імпортуйте той самий файл пізніше: додається лише те, чого бракує.",
+  "Import another file":
+      "Імпортувати інший файл",
+  "Not found on YouTube Music ({n})":
+      "Не знайдено в YouTube Music ({n})",
+  "…and {n} more.":
+      "…і ще {n}.",
+  "1. Copy Spotify to YouTube Music":
+      "1. Скопіюйте Spotify до YouTube Music",
+  "A transfer service such as TuneMyMusic or Soundiiz copies your Spotify playlists and liked songs to your YouTube Music account. Do it on your phone or computer. Their free plans copy a limited number of songs.":
+      "Служба перенесення, як-от TuneMyMusic або Soundiiz, копіює ваші плейлисти та улюблені пісні зі Spotify до вашого облікового запису YouTube Music. Зробіть це на телефоні або комп'ютері. Їхні безкоштовні плани копіюють обмежену кількість пісень.",
+  "2. Sign in to YouTube Music here":
+      "2. Увійдіть тут у YouTube Music",
+  "3. Open Library":
+      "3. Відкрийте Бібліотеку",
+  "Your YouTube Music playlists, albums and artists show in Library, with Liked Music among the playlists.":
+      "Ваші плейлисти, альбоми та виконавці YouTube Music з'являться в Бібліотеці, а серед плейлистів — улюблені пісні.",
+  "Sending…":
+      "Надсилання…",
+  "Sent. Carry on on the TV.":
+      "Надіслано. Продовжуйте на телевізорі.",
+  "It didn't arrive. Is this phone on the same Wi-Fi?":
+      "Не дійшло. Цей телефон у тій самій мережі Wi-Fi?",
+  "Send your Spotify data to {tv}":
+      "Надіслати ваші дані Spotify на {tv}",
+  "Pick the ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "Виберіть ZIP з листа від Spotify (my_spotify_data.zip) або файли JSON усередині нього.",
+  // Settings > Appearance > Tabs > Favourites (2026-12-05).
+  "Adds a tab with your favourite movies and shows.":
+      "Додає вкладку з улюбленими фільмами й серіалами.",
+  "Favourites tab": "Вкладка «Улюблене»",
+  // Sports Trak > Highlights page (2026-12-05).
+  "Last 3 days": "Останні 3 дні",
+  "Last 7 days": "Останні 7 днів",
+  "Last 30 days": "Останні 30 днів",
+  "This season": "Цей сезон",
+  "Team": "Команда",
+  "All teams": "Усі команди",
+  "No finished games on these days.": "Немає завершених матчів у ці дні.",
+  "1 video": "1 відео",
+  "{n} videos": "{n} відео",
+  "No videos yet": "Відео ще немає",
+  "OK: the videos": "OK: відео",
+  "OK: the videos · Hold OK: the game menu": "OK: відео · Утримувати OK: меню матчу",
+  "An AI app wants to make the V-Musik playlist \"{name}\" with {count} songs.":
+      "Застосунок ШІ хоче створити плейлист V-Musik «{name}» із {count} пісень.",
+  "An AI app wants to add {count} songs to the V-Musik playlist \"{name}\".":
+      "Застосунок ШІ хоче додати {count} пісень до плейлиста V-Musik «{name}».",
+  "Signed out by YouTube Music: sign in again":
+      "YouTube Music вийшов з вашого облікового запису: увійдіть знову",
+  "Optional: your own Quick picks, playlists and library":
+      "Необов’язково: ваш Швидкий вибір, плейлисти та бібліотека",
+  "Sound, equalizer and what plays next":
+      "Звук, еквалайзер і що грає далі",
+  "Glass, the bars and Now playing":
+      "Скло, панелі та Зараз грає",
+  "What V-Musik keeps, and cleaning up":
+      "Що зберігає V-Musik і очищення",
+  "App":
+      "Застосунок",
+  "Startup and language":
+      "Запуск і мова",
+  "Equalizer, output and quality":
+      "Еквалайзер, вивід і якість",
+  "Listening":
+      "Прослуховування",
+  "What plays when a list ends":
+      "Що грає, коли список закінчується",
+  "What VesperTV opens on":
+      "З чого починається VesperTV",
+  "V-Musik speaks VesperTV's language ({language}). Change it in VesperTV's Settings.":
+      "V-Musik використовує мову VesperTV ({language}). Змініть її в налаштуваннях VesperTV.",
+  "Glass":
+      "Скло",
+  "The mini player and the tab bar":
+      "Мініпрогравач і панель вкладок",
+  "Frost":
+      "Матовість",
+  "See-through: the page shows through, blurred. Off: solid glass, lighter on the phone.":
+      "Прозоре: сторінка видно крізь скло, розмито. Вимкнено: суцільне скло, легше для телефону.",
+  "Frost amount":
+      "Рівень матовості",
+  "Tint":
+      "Відтінок",
+  "Light along the edge":
+      "Світло по краю",
+  "A bright rim and a sheen on the glass.":
+      "Яскравий обідок і відблиск на склі.",
+  "Back to the first look":
+      "Повернути початковий вигляд",
+  "Bars":
+      "Панелі",
+  "The mini player and the tabs while scrolling":
+      "Мініпрогравач і вкладки під час прокручування",
+  "The background behind the song":
+      "Тло за піснею",
+  "Background":
+      "Тло",
+  "The cover's colours":
+      "Кольори обкладинки",
+  "Lighter":
+      "Світліше",
+  "Black":
+      "Чорний",
+  "Covers cleared. They download again when they show.":
+      "Обкладинки очищено. Вони завантажаться знову, коли знадобляться.",
+  "Clear listening history?":
+      "Очистити історію прослуховування?",
+  "Quick picks start over from what you play next. Your liked songs and playlists stay.":
+      "Швидкий вибір почнеться заново з того, що ви слухатимете далі. Улюблені пісні й плейлисти залишаться.",
+  "Listening history cleared.":
+      "Історію прослуховування очищено.",
+  "Covers":
+      "Обкладинки",
+  "Library: {liked} liked songs, {playlists} playlists":
+      "Бібліотека: {liked} улюблених пісень, {playlists} плейлистів",
+  "Listening history: {n} plays":
+      "Історія прослуховування: {n} відтворень",
+  "Queue":
+      "Черга",
+  "V-Musik downloads no songs: they play from YouTube Music.":
+      "V-Musik не завантажує пісні: вони грають з YouTube Music.",
+  "Cleaning up":
+      "Очищення",
+  "Covers and listening history":
+      "Обкладинки та історія прослуховування",
+  "Clear covers":
+      "Очистити обкладинки",
+  "They download again when they show.":
+      "Вони завантажаться знову, коли знадобляться.",
+  "Clear listening history":
+      "Очистити історію прослуховування",
+  "Quick picks start over. Your library stays.":
+      "Швидкий вибір почнеться заново. Бібліотека залишиться.",
+  "One per line: English":
+      "uk",
+  "Equalizer":
+      "Еквалайзер",
+  "Turned off":
+      "Вимкнено",
+  "Custom":
+      "Власний",
+  "Preamp":
+      "Підсил.",
+  "Reset to flat":
+      "Скинути до нуля",
+  "Save as preset":
+      "Зберегти як набір",
+  "Saved as {name}":
+      "Збережено як {name}",
+  "Delete preset":
+      "Видалити набір",
+  "Delete the preset {name}?":
+      "Видалити набір {name}?",
+  "Touch and drag the bands":
+      "Торкніться й перетягуйте смуги",
+  "Left / Right picks a band, Up / Down moves it":
+      "Вліво / вправо: вибір смуги, вгору / вниз: її рівень",
+  "Flat":
+      "Рівний",
+  "Bass boost":
+      "Посилення басів",
+  "Bass reducer":
+      "Зменшення басів",
+  "Treble boost":
+      "Посилення високих",
+  "Treble reducer":
+      "Зменшення високих",
+  "Vocal":
+      "Вокал",
+  "Spoken word":
+      "Мовлення",
+  "Loudness":
+      "Тонкомпенсація",
+  "Rock":
+      "Рок",
+  "Pop":
+      "Поп",
+  "Hip-hop":
+      "Хіп-хоп",
+  "Electronic":
+      "Електронна",
+  "Classical":
+      "Класична",
+  "Jazz":
+      "Джаз",
+  "Acoustic":
+      "Акустична",
+  "Output":
+      "Вихід",
+  "The system's choice":
+      "Вибір системи",
+  "Not connected":
+      "Не підключено",
+  "Not connected: the system's choice plays until it's back":
+      "Не підключено: до його повернення грає вибір системи",
+  "Phone speaker":
+      "Динамік телефона",
+  "Built-in speaker":
+      "Вбудований динамік",
+  "Wired headphones":
+      "Дротові навушники",
+  "Bluetooth":
+      "Bluetooth",
+  "Hearing aid":
+      "Слуховий апарат",
+  "USB audio":
+      "USB-аудіо",
+  "HDMI":
+      "HDMI",
+  "HDMI ARC (soundbar or receiver)":
+      "HDMI ARC (саундбар або ресивер)",
+  "Optical / digital out":
+      "Оптичний / цифровий вихід",
+  "Line out":
+      "Лінійний вихід",
+  "Dock":
+      "Док-станція",
+  "High":
+      "Висока",
+  "Data saver":
+      "Економія трафіку",
+  "AAC, about 130 kbit/s":
+      "AAC, близько 130 кбіт/с",
+  "HE-AAC, about 50 kbit/s: less than half the data":
+      "HE-AAC, близько 50 кбіт/с: менше половини трафіку",
+  "Sound quality":
+      "Якість звуку",
+  "Watch the video":
+      "Дивитися відео",
+  "Couldn't play the video.":
+      "Не вдалося відтворити відео.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

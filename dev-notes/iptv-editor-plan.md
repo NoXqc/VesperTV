@@ -201,3 +201,42 @@ group" disappear; also "a way to get rid of USA prefix from my groups without me
   joins) was (`carryLiveGroupRename(staysShown:)`), and so does the TV's Rename… (`carryLiveGroupState(staysShown:)`:
   a hidden group renamed into a shown one hid it); help examples Merge / Copy a group. Tests: editor_group_merge
   (+2 Undo), editor_group_rules_test (+1 Undo), group_rename_test (+5).
+
+## Favourites tab (2026-12-05, `claude/editor-favourites`)
+Discord suggestion "Favorite group channel editor" (Thefibertek): "I'd like to be able to edit my channels list and
+order in the FAVORITE group". Owner: "Through the playlist editor."
+- **A whole-viewer view**, not tied to the page's playlist picker: `orderedFavoriteLiveChannels(mixPlaylists:
+  storage.getMixFavoritePlaylists())`, i.e. exactly the TV tab's Favourites list (starred channels + every channel
+  of a starred group, hidden groups left out, Mix / Sort favourites / the saved manual order applied). The Mix
+  setting is the TV's (device-wide) and never written from the page. Every route awaits
+  `PlaylistManager.ensureLiveChannelsLoaded()` first (Xtream live lists load lazily). Per viewer like everything
+  else: the `X-Editor-Viewer` check (409) keeps another profile's favourites safe.
+- **Routes** (`playlist_editor_server.dart`): `GET /api/favorites` -> `{mix, sort, total, playlists (the viewer's
+  shown ones), items: [{id, n, l, pl, pn, g, via: star|group, group}]}`, at most `maxFavoriteRows` (3000; the rest
+  follow, like Channel order); `POST /api/favorites/order {ids}` -> `orderFavoriteLiveChannels` (all shown ids = the
+  whole order; unavailable ids keep their saved slots; sort goes back to Original); `POST /api/favorites/remove {ids}`
+  -> `setLiveFavorites(false)` for **starred** rows only (`skipped` = group-only rows, `stay` = unstarred rows still
+  listed because their group is starred too); `POST /api/favorites/group {pl, group, star}` -> `setGroupFavorited`
+  (star: true is the page's Undo, only for a group the playlist has); `POST /api/favorites/add {ids}` -> composite
+  ids of visible live channels (`visibleChannels(category: 'tv')`, `isLive`; `unknown`, `notShown` = starred but its
+  group is hidden); `GET /api/favorites/find?q=&pl=` -> up to 60 visible live channels ranked by `TitleSearch` (the
+  TV's Search matching, provider name too), `f` = starred, `gf` = listed through its starred group. Each write sets
+  `lastChange` = "Favourites" and notifies. Answers carry the new list.
+- **Two kinds of favourite.** A row there only because its group is starred is not "removed" by a star toggle
+  (`toggleFavorite` would ADD a star): the page's ✕ explains and offers to unstar the group (channels starred one by
+  one stay); a starred row whose group is starred too says "group ★ too" (taking its star leaves it listed). Search
+  offers **Star it too** for group-only rows, so a channel can stay when its group is unstarred.
+- **Mix off is one list too:** the saved manual order applies across playlists in both modes (the TV's own Move Up /
+  Down already crosses playlist runs; with Mix off it labels each run with its playlist name). So the page orders
+  one list, shows a playlist tag per row when 2+ playlists, and a saved order is exactly what the TV lists. Notes say
+  when the TV sorts A–Z / Z–A (saving switches it back to own order) and when Mix is off.
+- **Page** (`editor.html`, tab `favs`, deep link `#code&tab=favorites` ready for a TV QR): the order is a draft
+  (drag by the grip as in Channel order, ⤒ ▲ ▼, tap the number for a place, A–Z; **Save order**); ✕, unstar group
+  and Add apply at once with an **Undo** for the last one, and keep an unsaved order (rows still there keep their
+  place, new ones go last; an undone remove goes back to its place). A draft is dropped when the profile changed.
+- **TV redraw fix:** `PlaylistManager.setGroupFavorited` bumps `favoritesVersion` before the session notifies, and
+  `liveViewSignature` has a `favouriteGroups` part: a group starred / unstarred anywhere (phone, TV, a rename
+  carrying the star) redraws the TV tab; before, the unstarred group's channels stayed until another change.
+- Tests: test/playlist_editor_favorites_test.dart (9: list, order with Mix off / Mix + A–Z, remove vs group rows,
+  unstar + TV redraw, the TV's own group star, add, find, viewer 409; the two redraw tests fail without the fix),
+  test/editor_favorites.test.mjs (8). Not run in a browser or on a TV.

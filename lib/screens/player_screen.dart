@@ -14,8 +14,11 @@ import '../widgets/live_source_drawer.dart';
 import '../widgets/episode_drawer.dart';
 import '../utils/playback_modal_back_guard.dart';
 import '../services/app_preferences.dart';
+import '../services/epg_service.dart';
 import '../services/external_player.dart';
 import '../services/playback_service.dart';
+import '../services/playing_game.dart';
+import '../services/sports_channel_matcher.dart' show SportsChannelPicks;
 import '../services/held_key_swallow.dart';
 import '../services/remote_buttons.dart';
 import '../services/channel_numbers.dart';
@@ -50,6 +53,7 @@ import '../widgets/subtitle_overlay.dart';
 import '../widgets/player_side_panel.dart';
 import 'multiview_screen.dart';
 import 'search_screen.dart';
+import 'sports_live_list_screen.dart' show showFullScreenGameStats;
 import '../l10n/l10n.dart';
 import '../widgets/media_file_info_overlay.dart';
 import '../widgets/player_clock_pill.dart';
@@ -423,8 +427,8 @@ class _PlayerGlideState extends State<_PlayerGlide>
 /// D-pad navigation is a small explicit state machine rather than default
 /// focus traversal, mirroring the fix applied to [TvHomeScreen]'s columns:
 /// - **Left** (live only, no bar focused) opens [PlayerSidePanel] — Last
-///   channels / My Teams / Live now. It used to exit back to the list; the
-///   owner moved that to Back only (2026-10-14).
+///   channels / Favourites / My Teams / Live now. It used to exit back to
+///   the list; the owner moved that to Back only (2026-10-14).
 /// - **Up** first reveals the top bar (back/search/fullscreen + the
 ///   current/next EPG line for live channels); pressed again, it moves
 ///   focus onto the back button so Left/Right can reach Search too.
@@ -662,6 +666,93 @@ class _PlayerScreenState extends State<PlayerScreen>
     _zapTo(offer.channel);
   }
 
+  /// Game stats (options row; a phone's pill > More; Kal-el23, Discord,
+  /// 2026-12-05): the game Sports Trak finds on the live channel playing
+  /// ([PlayingGame], shared with the side panel's This game). Looked up 3 s
+  /// after a channel starts (a zap moves it on), and again when the bar or
+  /// the options row opens if that lookup is a minute old. No timer runs
+  /// while nothing changes.
+  String? _gameChannelId;
+  Timer? _gameLookup;
+
+  void _onGameChannel() {
+    final channel = _playback.currentChannel;
+    final id = channel != null && channel.isLive ? channel.id : null;
+    if (id == _gameChannelId) return;
+    _gameChannelId = id;
+    _gameLookup?.cancel();
+    if (id != null) _gameLookup = Timer(const Duration(seconds: 3), _checkGame);
+  }
+
+  void _onPlayingGameChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _checkGame() {
+    if (!mounted) return;
+    final channel = _playback.currentChannel;
+    final storage = context.read<StorageService>();
+    if (channel == null ||
+        !channel.isLive ||
+        _playback.catchup != null ||
+        storage.getSportsOff()) {
+      return;
+    }
+    unawaited(PlayingGame.check(channel,
+        storage: storage,
+        playlist: context.read<PlaylistManager>(),
+        epg: context.read<EpgService>()));
+  }
+
+  /// The game on [channel] when the Game stats option shows: live (not a
+  /// catch-up), Sports Trak on.
+  PlayingGame? _statsGame(Channel channel) => channel.isLive &&
+          _playback.catchup == null &&
+          !context.read<StorageService>().getSportsOff()
+      ? PlayingGame.on(channel.id)
+      : null;
+
+  /// Game stats: the game's stats over the whole picture, see-through
+  /// ([showFullScreenGameStats]). Watch on a channel there plays it, as the
+  /// side panel's This game does (another source becomes the game's pick).
+  Future<void> _openGameStats() async {
+    final channel = _playback.currentChannel;
+    if (channel == null || _sourceDrawerOpen) return;
+    final found = _statsGame(channel);
+    if (found == null) return;
+    final storage = context.read<StorageService>();
+    _sourceBackGuard.opened();
+    _hideTimer?.cancel();
+    setState(() {
+      _topVisible = false;
+      _bottomVisible = false;
+      _optionsVisible = false;
+      _moreVisible = false;
+    });
+    try {
+      final picked = await showFullScreenGameStats(context,
+          game: found.game,
+          sources: found.sources,
+          hideScores: storage.getSportsHideScores());
+      if (!mounted ||
+          picked == null ||
+          picked.id == channel.id ||
+          _playback.currentChannel?.id != channel.id) {
+        return;
+      }
+      if (picked.id != found.sources.first.channel.id) {
+        unawaited(SportsChannelPicks.load(storage)
+            .pickForGame(found.game, picked.id));
+      }
+      _zapTo(picked);
+    } finally {
+      if (mounted) {
+        _sourceBackGuard.closed();
+        _rootFocus.requestFocus();
+      }
+    }
+  }
+
   void _onOk() {
     if (_sourceDrawerOpen) return;
     final segment = _skip.visibleWith(_bottomVisible);
@@ -693,6 +784,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     });
     _resetHideTimer();
     _focusBottomBar();
+    // A game may have started since this channel was looked up.
+    _checkGame();
   }
 
   /// Remote, state C: the options row replaces the bar and the info card.
@@ -707,6 +800,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       _dataPoolVisible = false;
     });
     _resetHideTimer();
+    _checkGame();
     // Next frames: the row is ExcludeFocus'd until it's visible, then
     // land on its first tile.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -768,14 +862,19 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// instead of leaving the player (see the PopScope in [build]).
   bool _panelOpen = false;
 
+  /// It was opened on its Favourites tab (an arrow set to Favourites in
+  /// Settings > Remote).
+  bool _panelFavourites = false;
+
   /// The screen's own key-catching Focus — focus goes back here when the
   /// panel closes, so Up/Down/Left work again straight away.
   final FocusNode _rootFocus = FocusNode(debugLabel: 'player-root');
 
-  void _openPanel() {
+  void _openPanel({bool favourites = false}) {
     _hideTimer?.cancel();
     setState(() {
       _panelOpen = true;
+      _panelFavourites = favourites;
       _topVisible = false;
       _bottomVisible = false;
       _optionsVisible = false;
@@ -1124,6 +1223,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     WatchGameOffer.current.addListener(_onWatchOfferChanged);
     Tuliprox.instance.fallbackNotice.addListener(_onTuliproxFallback);
     Tuliprox.instance.eventNotice.addListener(_onTuliproxEvent);
+    PlayingGame.changes.addListener(_onPlayingGameChanged);
+    _playback.addListener(_onGameChannel);
+    _onGameChannel();
     _armWatchTimer();
     _switchButtonFocus.addListener(_onBarFocusChange);
     _scheduleChipFocus.addListener(_onBarFocusChange);
@@ -1456,6 +1558,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       final show = !(_topVisible && _bottomVisible);
       if (show) {
         _resetHideTimer();
+        // The pill's More > Game stats: a game may have started since.
+        _checkGame();
       } else {
         _hideTimer?.cancel();
       }
@@ -1740,6 +1844,10 @@ class _PlayerScreenState extends State<PlayerScreen>
     switch (action) {
       case 'panel':
         _openPanel();
+      case 'favourites':
+        // The side drawer on its Favourites tab (Thefibertek, Discord
+        // 2026-12-05: browse the favourites and what's on, no guide).
+        _openPanel(favourites: true);
       case 'last':
         _lastChannel();
       case 'bar':
@@ -2050,6 +2158,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     WatchGameOffer.current.removeListener(_onWatchOfferChanged);
     Tuliprox.instance.fallbackNotice.removeListener(_onTuliproxFallback);
     Tuliprox.instance.eventNotice.removeListener(_onTuliproxEvent);
+    PlayingGame.changes.removeListener(_onPlayingGameChanged);
+    _playback.removeListener(_onGameChannel);
+    _gameLookup?.cancel();
     _watchTimer?.cancel();
     _watchFocus.dispose();
     _fileInfoRequests.dispose();
@@ -2097,6 +2208,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     // playing, not just the episode this screen was originally opened for.
     final channel = playback.currentChannel ?? widget.channel;
     final storage = context.read<StorageService>();
+    // Options row / More > Game stats ([_openGameStats]).
+    final statsGame = _statsGame(channel);
     _skip.attach(controller, channel.id,
         enabled: storage.getSkipSegments(),
         episodeCandidate: !channel.isLive &&
@@ -2648,6 +2761,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                 : null,
                                         dataOverlayShown:
                                             prefs.dataOverlayShown,
+                                        onGameStats: _touch && statsGame != null
+                                            ? () => unawaited(_openGameStats())
+                                            : null,
                                         onOpenMultiview:
                                             _multiviewable(channel) &&
                                                     !prefs.hideMultiview
@@ -2745,6 +2861,17 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                   icon: Icons.swap_horiz,
                                                   label: tr('Sources'),
                                                   onPressed: _openLiveSources,
+                                                ),
+                                              // While the channel shows a
+                                              // game Sports Trak knows.
+                                              if (statsGame != null)
+                                                PlayerOption(
+                                                  id: 'game_stats',
+                                                  icon:
+                                                      Icons.scoreboard_outlined,
+                                                  label: tr('Game stats'),
+                                                  onPressed: () => unawaited(
+                                                      _openGameStats()),
                                                 ),
                                             ],
                                             if (prefs.dataPool)
@@ -2988,7 +3115,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                                     // reach the video's tap-to-close.
                                     onTap: () {},
                                     child: PlayerSidePanel(
-                                        current: channel, onClose: _closePanel),
+                                        current: channel,
+                                        onClose: _closePanel,
+                                        startOnFavourites: _panelFavourites),
                                   )
                                 : const SizedBox.shrink(),
                           ),

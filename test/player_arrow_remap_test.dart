@@ -12,6 +12,8 @@ import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/remote_buttons.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/subtitle_delay.dart';
+import 'package:nox_iptv/services/subtitle_tracks.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:nox_iptv/widgets/player_side_panel.dart';
 import 'package:provider/provider.dart';
@@ -123,6 +125,46 @@ void main() {
     });
   });
 
+  // Thefibertek, Discord 2026-12-05: "Press the right button and it open
+  // Favorites group"; the owner: every arrow can have it.
+  testWidgets('Right set to Favourites opens the drawer on Favourites',
+      (tester) async {
+    await open(tester, arrows: {PlayerArrow.right: 'favourites'},
+        check: (_) async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerSidePanel), findsOneWidget);
+      expect(
+          tester
+              .widget<PlayerSidePanel>(find.byType(PlayerSidePanel))
+              .startOnFavourites,
+          isTrue);
+      expect(find.text('No favourites yet.'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerSidePanel), findsNothing);
+    });
+  });
+
+  testWidgets('holding Left can open Favourites too', (tester) async {
+    await open(tester,
+        arrows: const {},
+        holds: {PlayerArrow.left: 'favourites'}, check: (_) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowLeft);
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<PlayerSidePanel>(find.byType(PlayerSidePanel))
+              .startOnFavourites,
+          isTrue);
+    });
+  });
+
   testWidgets('Left set to Nothing leaves the drawer closed', (tester) async {
     await open(tester, arrows: {PlayerArrow.left: 'none'}, check: (_) async {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
@@ -136,6 +178,12 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       expect(find.byType(PlayerSidePanel), findsOneWidget);
+      // Its own tabs, not opened on Favourites.
+      expect(
+          tester
+              .widget<PlayerSidePanel>(find.byType(PlayerSidePanel))
+              .startOnFavourites,
+          isFalse);
     });
   });
 
@@ -231,6 +279,51 @@ void main() {
           reason: 'the Audio sync tile opened its dialog');
       Navigator.of(tester.element(find.byType(Dialog))).pop();
       await tester.pumpAndSettle();
+    });
+  });
+
+  // Subtitle sync (2026-12-05): its tile is there while subtitles show or the
+  // title has a delay, and an arrow presses it like any other tile.
+  testWidgets('holding Right presses the Subtitle sync tile', (tester) async {
+    await open(tester,
+        arrows: const {},
+        holds: {PlayerArrow.right: 'opt:subtitle_sync'}, check: (_) async {
+      final tile = find.byIcon(Icons.subtitles_outlined);
+      addTearDown(() {
+        SubtitleTracks.trackOn.value = const {};
+        SubtitleDelay.instance.resetForTesting();
+      });
+      expect(tile, findsNothing, reason: 'no subtitles on, no delay');
+      // Subtitles on for this player (the test controller's id).
+      SubtitleTracks.trackOn.value = {55};
+      await tester.pump();
+      expect(tile, findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget,
+          reason: 'the Subtitle sync tile opened its dialog');
+      expect(find.text('No delay'), findsOneWidget);
+      expect(find.text('Saved for this channel.'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(find.text('-0.1 s · subtitles earlier'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(Dialog))).pop();
+      await tester.pumpAndSettle();
+      // The delay keeps the tile after the subtitles go off; none hides it.
+      SubtitleTracks.trackOn.value = const {};
+      await tester.pump();
+      expect(tile, findsOneWidget);
+      final context = tester.element(find.byType(PlayerScreen));
+      SubtitleDelay.instance.set(context.read<StorageService>(),
+          context.read<PlaybackService>().currentChannel!, 0);
+      await tester.pump();
+      expect(tile, findsNothing);
+      await SubtitleDelay.instance.flush();
     });
   });
 

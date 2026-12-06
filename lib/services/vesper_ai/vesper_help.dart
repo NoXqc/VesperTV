@@ -42,6 +42,10 @@ VesperTV tools act on the viewer's TV right now.
   what its name claims.
 - network_folder: the shared folder (SMB) for recordings and downloads:
   get / set (tested before saving) / clear; the password is never shown.
+- music: V-Musik, the music tab (YouTube Music): search, play songs /
+  albums / artists / playlists, pause / next, the queue, likes, and the
+  viewer's own playlists, including making one ("a 30-song road trip
+  playlist like Zach Bryan"). Read topic "music" first for playlists.
 - settings: read or change the app's settings (playback, startup, look and
   language, guide, tabs, Sports Trak); clear histories (searches and
   channels, Continue Watching, Media Hub, the watch list); update_guide
@@ -270,7 +274,8 @@ Edit leagues; a league that is not there cannot be asked for). Each card
 plays the channel Sports Trak matched to it, or the one the viewer (or you,
 with game_channel) picked.
 
-sports_today [league] [team] [day]: games with a ref ("g4"), start time
+sports_today [league] [team] [day] [state] [no_channel] [page]: games with a
+ref ("g4"), start time
 (the TV's local time), state, networks (the TV networks the league lists,
 e.g. "ESPN", "TNT", "NBA TV", "MSGB") and the matched channel with
 matched_by:
@@ -280,7 +285,15 @@ matched_by:
 - guide_series_guess, name_guess, team_channel_guess, network_guess: only
   the league, a team's channel or a broadcaster matched, not the game. These
   are the ones worth checking.
-No channel = nothing matched.
+No channel (no_channel: true) = nothing matched.
+Live games come first, then upcoming, then finished. state live / upcoming
+(pre) / finished (post) lists only those; no_channel true lists only the games without a
+channel; counts gives the day's totals (live, live_without_channel,
+upcoming, upcoming_without_channel, finished). 60 games per answer: when
+note_more says so, ask page 2, 3... A busy day (NCAA) has more than 60.
+Which live games have no channel: sports_today state live no_channel true
+(league "NCAA" for one league), then look for each with groups / search
+and save the sure ones with game_channel.
 Each channel also has quality (8K / 4K / FHD / HD / SD from its name or
 group; quality_measured: the TV saw it play in 4K) and the guide's
 programme: on_at_game_time for a game that has not started (what that
@@ -316,6 +329,60 @@ sports_today league "NBA" -> groups action channels group "NBA League Pass"
 -> for each game without a viewer_pick / guide / channel_name match, find
 the feed whose name or guide names both teams -> game_channel with those
 picks -> report.''',
+  'music': '''
+V-MUSIK (tool music)
+
+V-Musik is the app's music tab: songs from YouTube Music, played on this
+device (Android and computers, not Apple). Music stops the live channel; a
+channel starting pauses the music. Kids profiles get YouTube's Restricted
+Mode and no music videos.
+
+search query [kind songs / albums / artists / playlists]: refs "t3" (a
+song) and "c2" (an album, an artist or a YouTube Music playlist).
+play ref (or query = the best match):
+- a song: it plays, then a radio of songs like it;
+- an album / a playlist: in order (shuffle: true = random order);
+- an artist: their radio (their songs and similar artists');
+- ref "liked": the viewer's liked songs; a "p" ref: one of their playlists.
+show: true also opens Now playing on the TV.
+pause / resume / next / previous. now_playing: the song, playing or paused,
+where it is, and the next 10 with refs.
+queue refs / songs / query [next: true = right after this song, else at the
+end]. like [ref] (default the song playing; liked: false takes it away).
+
+The viewer's own playlists (V-Musik > Library): playlists lists them ("p"
+refs) and how many liked songs there are.
+
+create_playlist name count (1-100, default 25) songs artists [only_artists]
+[play_now]:
+- songs: YOUR picks for what the viewer described (a mood, a decade, a
+  genre, "like X"), each "Artist - Title". Pick real, well-known recordings
+  and give a few more than count: one that isn't on YouTube Music comes back
+  in not_found. Your picks go first, in your order.
+- artists: reference artists. After your songs the playlist is filled up to
+  count from their top songs and YouTube Music's radio of each (songs like
+  theirs, other artists too), one artist after the other. only_artists: true
+  = only those artists' own songs ("only Taylor Swift").
+- One of the two is enough; both is best: for "a 30-song road trip playlist
+  like Zach Bryan and Tyler Childers", pick about 20 songs yourself and pass
+  both as artists to fill the rest.
+- The same song twice is left out, also as another version of it (a
+  remaster, a live or acoustic take, a "feat." or "(Taylor's Version)" one:
+  the same title and artist).
+- refs: songs from search / now_playing go in too.
+The TV may ask the viewer to OK it. Then tell the viewer the playlist's
+name, how many songs it got and which of yours weren't found; play_now:
+true starts it.
+
+add_to_playlist ref (or name) songs / refs / artists [count]: the same,
+added at the end of one of their playlists; songs already in it are left
+out; count = how many to add (default: as many as you gave, 10 with only
+artists).
+
+Example "make me a chill evening playlist, 20 songs, Norah Jones vibes":
+create_playlist name "Chill evening" count 20 songs ["Norah Jones - Don't
+Know Why", "Norah Jones - Come Away With Me", "Bon Iver - Holocene", ...]
+artists ["Norah Jones"] -> tell the viewer what was made.''',
   'profiles': '''
 PROFILES AND PARENTAL CONTROLS (tools profiles, parental)
 
@@ -367,9 +434,9 @@ final _vesperHelpTool = VesperTool(
   name: 'vesper_help',
   description: 'The manual for VesperTV\'s tools: what they can do, their '
       'rules and limits, with examples. Topics: "overview", '
-      '"playlist_editor", "epg_matching", "sports", "profiles". Read the '
-      'topic before playlist_editor, epg_matching, game_channel, profiles '
-      'or parental.',
+      '"playlist_editor", "epg_matching", "sports", "music", "profiles". '
+      'Read the topic before playlist_editor, epg_matching, game_channel, '
+      'profiles, parental or making music playlists.',
   schema: {
     'type': 'object',
     'properties': {

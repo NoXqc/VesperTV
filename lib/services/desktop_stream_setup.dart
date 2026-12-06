@@ -17,12 +17,16 @@ import 'apple_tv_video_plane.dart';
 import 'desktop_audio.dart';
 import 'recording_service.dart';
 import 'stream_open_check.dart';
+import 'subtitle_delay.dart';
 import 'live_stream_format.dart';
 import 'live_timeshift.dart';
 import 'mpv_live_cushion.dart';
+import 'playlist_dns_relay.dart';
 import 'rebuffer_count.dart';
 import 'vod_buffering.dart';
 import 'connection_check.dart';
+import 'music/music_player.dart';
+import '../utils/app_store.dart';
 
 /// mpv's forward cache (`demuxer-max-bytes`) for the full-screen and mini
 /// players. See [newDesktopPlayer].
@@ -507,6 +511,17 @@ Future<void> setDesktopSubtitle(Player player, SubtitleTrack? track) {
 /// `PlaybackService.play` refuses it.
 bool Function(String playlistId)? desktopPlaylistOff;
 
+/// Set in main.dart to `PlaylistManager.isChannelLocked`: a channel or
+/// title of a group locked with the parental PIN never opens here until
+/// the PIN opens its group, as Android's `PlaybackService.play` refuses it.
+bool Function(Channel channel)? desktopChannelLocked;
+
+/// Set in main.dart: after mpv opens a live channel, the audio track the
+/// viewer picked on it before (`AudioTrackPreferences`, its own choice
+/// only), as Android's `PlaybackService` does for the preview and full
+/// screen. AetherEngine opens on it instead ([aetherAudioLanguages]).
+Future<void> Function(Player player, Channel channel)? desktopLiveAudio;
+
 /// Set in main.dart: the audio languages an AetherEngine open asks for first
 /// (the title's remembered track, else Settings > Playback > Audio language),
 /// so the engine opens on that track instead of switching to it after the
@@ -525,8 +540,43 @@ final _openedChannels = Expando<Channel>('desktopOpenedChannel');
 
 Channel? desktopChannelOf(Player player) => _openedChannels[player];
 
+/// Set in main.dart: the Subtitle sync delay of [channel]'s title in ms
+/// (`SubtitleDelay`; positive = subtitles later).
+int Function(Channel channel)? desktopSubtitleDelayOf;
+
+/// Subtitle sync on mpv (`sub-delay`, seconds, positive = later). mpv keeps
+/// the option from one file to the next, so every open sets its own title's
+/// (0 for a title without one).
+Future<void> _setSubtitleDelay(NativePlayer native, int ms) async {
+  try {
+    await native.setProperty('sub-delay', (ms / 1000).toStringAsFixed(3));
+  } catch (_) {
+    // A disposed player: nothing shows on it any more.
+  }
+}
+
+/// The Subtitle sync dialog changed a title's delay ([SubtitleDelay]'s
+/// listener, main.dart): every mpv player showing that title takes it at
+/// once. AetherEngine (Apple 18+ full screen) has no subtitle delay yet.
+void desktopSubtitleDelayChanged() {
+  final change = SubtitleDelay.instance.lastChange;
+  if (change == null) return;
+  for (final player in DesktopAudio.players) {
+    final native = mpvOf(player);
+    if (native == null ||
+        SubtitleDelay.keyOf(desktopChannelOf(player)) != change.key) {
+      continue;
+    }
+    unawaited(_setSubtitleDelay(native, change.ms));
+  }
+}
+
 Future<void> openDesktopStream(Player player, Channel channel,
     {Duration? start, bool play = true}) async {
+  // V-Musik: a channel / film starting pauses the music.
+  if (!kAppStoreBinary && play && MusicPlayer.supported) {
+    unawaited(MusicPlayer.instance.pauseForVideo());
+  }
   // Null: an AetherEngine player ([_openAether]).
   final native = mpvOf(player);
   _openedChannels[player] = channel;
@@ -551,6 +601,13 @@ Future<void> openDesktopStream(Player player, Channel channel,
     forgetDesktopStream(player);
     return;
   }
+  if (desktopChannelLocked?.call(channel) ?? false) {
+    debugPrint('GroupLock: ${channel.name} is in a locked group '
+        '(not opened)');
+    await player.stop();
+    forgetDesktopStream(player);
+    return;
+  }
   // A download plays from its file (the network folder's through
   // Windows' own share path); anything else from the network first asks
   // a download on the same account to give its connection back.
@@ -570,23 +627,36 @@ Future<void> openDesktopStream(Player player, Channel channel,
     _reportStreams();
   }
   final live = channel.isLive && !channel.transientPlayback;
+  final formatted = live ? LiveStreamFormat.urlFor(url) : url;
+  // A playlist with its own DNS (Settings > Playlist Manager > DNS, Apple TV
+  // / iPhone): mpv and AetherEngine look names up themselves, so the stream
+  // opens on the app's loopback relay, which reaches the provider by that
+  // DNS (PlaylistDnsRelay). Anything else opens as before.
+  final openUrl = downloaded
+      ? formatted
+      : await PlaylistDnsRelay.instance.urlFor(channel, formatted);
   if (native == null) {
-    await _openAether(player, channel, url,
+    await _openAether(player, channel, openUrl,
         live: live, start: start, play: play);
     return;
   }
+  // The title asked for (a Connection check copy plays the same title).
+  final title = _openedChannels[player];
+  await _setSubtitleDelay(
+      native, title == null ? 0 : desktopSubtitleDelayOf?.call(title) ?? 0);
   final ms = live ? VodBuffering.liveBufferMs : 0;
   await native.setProperty('cache-pause-initial', ms > 0 ? 'yes' : 'no');
   if (ms > 0) {
     await native.setProperty(
         'cache-pause-wait', (ms / 1000).toStringAsFixed(1));
   }
-  final openUrl = live ? LiveStreamFormat.urlFor(url) : url;
   // Data pool's Rebuffers: another channel / file counts from 0; a reopen of
   // the same one (recovery, a catch-up jump) carries on.
   MpvRebuffers.begin(player, channel.id);
+  // The provider's own link: a failed open asks the provider itself
+  // (through the playlist's DNS too: PlaylistDnsOverrides).
   StreamOpenCheck.noteOpened(
-      player, openUrl, channel.httpHeaders, kDesktopStreamUserAgent);
+      player, formatted, channel.httpHeaders, kDesktopStreamUserAgent);
   await player.open(
       Media(openUrl,
           start: start,
@@ -595,22 +665,23 @@ Future<void> openDesktopStream(Player player, Channel channel,
       play: play);
   MpvLiveCushion.opened(player,
       live: live, gradual: VodBuffering.liveBufferMs < 0, name: channel.name);
+  if (live) unawaited(desktopLiveAudio?.call(player, channel));
 }
 
-/// [channel] on an AetherEngine player: the same link as mpv's, the
-/// channel's own headers (a source's User-Agent wins over ours), live with
-/// the Pause & rewind window as the engine's DVR ([AetherTimeshiftMpv]),
-/// and the viewer's audio delay from the start. The engine opens HLS and
-/// MPEG-TS itself and reconnects on its own ([DesktopLiveRecovery] reopens
-/// what it gives up on).
-Future<void> _openAether(Player player, Channel channel, String url,
+/// [channel] on an AetherEngine player: the same link as mpv's ([openUrl]:
+/// the live stream format and the playlist's DNS relay already applied),
+/// the channel's own headers (a source's User-Agent wins over ours), live
+/// with the Pause & rewind window as the engine's DVR
+/// ([AetherTimeshiftMpv]), and the viewer's audio delay from the start. The
+/// engine opens HLS and MPEG-TS itself and reconnects on its own
+/// ([DesktopLiveRecovery] reopens what it gives up on).
+Future<void> _openAether(Player player, Channel channel, String openUrl,
     {required bool live, Duration? start, required bool play}) async {
   final headers = <String, String>{
     'User-Agent': kDesktopStreamUserAgent,
     ...StreamDrm.withoutDrm(channel.httpHeaders),
   };
   final minutes = LiveTimeshift.minutes;
-  final openUrl = live ? LiveStreamFormat.urlFor(url) : url;
   // Data pool's Rebuffers, as mpv's ([MpvRebuffers.begin]): the engine's own
   // count, on the Player the overlay and card look up.
   final aether = player.platform;

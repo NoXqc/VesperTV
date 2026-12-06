@@ -46,7 +46,7 @@ class SyncLinkBridge {
         fun codeOf(uri: Uri): String? {
             val web = uri.scheme == "https" && uri.host == "pair.vespertv.app" &&
                 (uri.path ?: "").trimEnd('/') == "/sync"
-            val app = uri.scheme == "vespertv" && uri.host == "sync"
+            val app = AppLinks.isOurs(uri.scheme) && uri.host == "sync"
             if (!web && !app) return null
             val raw = (if (web) uri.fragment else uri.getQueryParameter("c")) ?: return null
             val digits = raw.filter { it.isDigit() }

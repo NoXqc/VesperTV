@@ -52,6 +52,18 @@ void main() {
             (_) {});
   }
 
+  // What the engine does with Android's messages: kept in Flutter's channel
+  // buffer while no handler listens, handed over when one is set.
+  void engineSends(String method) {
+    ServicesBinding.instance.channelBuffers.push(
+        channel.name,
+        const StandardMethodCodec().encodeMethodCall(MethodCall(method)),
+        (_) {});
+  }
+
+  void lifecycle(AppLifecycleState state) =>
+      TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(state);
+
   Widget app(_Controller controller,
           {bool tv = false, GlobalKey<NavigatorState>? nav}) =>
       MaterialApp(
@@ -64,6 +76,47 @@ void main() {
               Scaffold(body: Text(pip ? 'video only' : 'controls')),
         ),
       );
+
+  // Android says "stopped" each time the app leaves the screen
+  // (MainActivity.onStop). With no full-screen player listening, Flutter kept
+  // it and gave it to the next player's handler, which paused the stream just
+  // opened: Sports Trak's small player, Home, back, full screen = paused
+  // (cillfog LOG-N4EPNR on 1170, owner LOG-UPYRTT on alpha 1198, 2026-12-05).
+  testWidgets('away with no player open: the first one then is not paused',
+      (tester) async {
+    lifecycle(AppLifecycleState.resumed);
+    lifecycle(AppLifecycleState.paused);
+    engineSends('stopped');
+    lifecycle(AppLifecycleState.resumed);
+    final controller = _Controller()..playing(true);
+    await tester.pumpWidget(app(controller));
+    await tester.pump();
+    expect(controller.pauses, 0);
+    expect(controller.value.isPlaying, true);
+    await tester.pumpWidget(const SizedBox());
+    await controller.dispose();
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('away after full screen closed: the next one is not paused',
+      (tester) async {
+    lifecycle(AppLifecycleState.resumed);
+    final first = _Controller()..playing(true);
+    await tester.pumpWidget(app(first));
+    await tester.pumpWidget(const SizedBox());
+    lifecycle(AppLifecycleState.paused);
+    engineSends('stopped');
+    lifecycle(AppLifecycleState.resumed);
+    final next = _Controller()..playing(true);
+    await tester.pumpWidget(app(next));
+    await tester.pump();
+    expect(next.pauses, 0);
+    expect(first.pauses, 0);
+    await tester.pumpWidget(const SizedBox());
+    await first.dispose();
+    await next.dispose();
+    debugDefaultTargetPlatformOverride = null;
+  });
 
   testWidgets('only initialized playing phone video arms PiP; close pauses',
       (tester) async {
@@ -82,10 +135,13 @@ void main() {
     await tester.pump();
     expect(find.text('controls'), findsOneWidget);
     expect(controller.pauses, 0);
+    // The PiP window closed: Android stops the app, then says so.
+    lifecycle(AppLifecycleState.paused);
     await native('stopped', null);
     await tester.pump();
     expect(controller.pauses, 1);
     expect(calls.last.arguments['enabled'], false);
+    lifecycle(AppLifecycleState.resumed);
     await tester.pumpWidget(const SizedBox());
     await controller.dispose();
     debugDefaultTargetPlatformOverride = null;

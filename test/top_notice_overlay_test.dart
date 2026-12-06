@@ -42,4 +42,45 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('top-notice')), findsNothing);
   });
+
+  // "Opening the usenet file…" (90 s) stayed its full time over the player
+  // and the TV home after the file opened in 2 s: taking it down did nothing
+  // (di5cord20, LOG-3D38NK, 2026-12-05).
+  testWidgets('taken down: rolls up at once, not when its time runs out',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: TopNoticeOverlay()));
+    const waiting = 'Opening the usenet file…';
+    TopNotice.show(waiting, duration: const Duration(seconds: 90));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(waiting), findsOneWidget);
+
+    TopNotice.hide(waiting);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('top-notice')), findsNothing,
+        reason: 'gone well before its 90 s');
+
+    // Taken down while still rolling in: gone too.
+    TopNotice.show(waiting, duration: const Duration(seconds: 90));
+    await tester.pump(); // built above the screen
+    TopNotice.hide(waiting);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('top-notice')), findsNothing);
+
+    // A newer message is never taken down by an older one's hide.
+    TopNotice.show(waiting, duration: const Duration(seconds: 90));
+    await tester.pump();
+    TopNotice.show('Source changed.', duration: const Duration(seconds: 5));
+    TopNotice.hide(waiting);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Source changed.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(milliseconds: 300));
+  });
 }

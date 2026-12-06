@@ -164,6 +164,10 @@ enum PlayerArrow {
   /// The choices, in order: id + English UI label.
   static const actions = <(String, String)>[
     ('panel', 'Side drawer'),
+    // The side drawer on its Favourites tab: the viewer's favourite
+    // channels and what's on, without the guide (Thefibertek, Discord
+    // 2026-12-05: "Press the right button and it open Favorites group").
+    ('favourites', 'Favourites'),
     ('last', 'Last channel'),
     ('channel_up', 'Channel up'),
     ('channel_down', 'Channel down'),
@@ -176,10 +180,15 @@ enum PlayerArrow {
     // (player_controls.dart / player_screen.dart: ids are saved, never
     // rename). A tile the channel doesn't have does nothing.
     ('opt:live_sources', 'Sources'),
+    // The game's stats full screen, while the channel shows a game Sports
+    // Trak knows (Kal-el23, Discord, 2026-12-05).
+    ('opt:game_stats', 'Game stats'),
     ('opt:episodes', 'Episodes'),
     ('opt:audio', 'Audio track'),
     ('opt:subtitles', 'Subtitles'),
     ('opt:audio_sync', 'Audio sync'),
+    // Shown while subtitles are on or the title has a delay.
+    ('opt:subtitle_sync', 'Subtitle sync'),
     ('opt:skip_step', 'Skip buttons'),
     ('opt:recall', 'Recall — go back to a recent channel'),
     ('opt:start_over', 'Watch from the start'),

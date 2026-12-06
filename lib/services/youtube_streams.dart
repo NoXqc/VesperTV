@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -25,6 +26,113 @@ class YouTubeTrailerStream {
 
   /// A small card: the single file starts at once and is plenty for it.
   Uri? get small => muxed ?? hls;
+}
+
+/// A song's sound for V-Musik ([YouTubeStreams.resolveAudio]): YouTube's
+/// audio-only HLS rendition (AAC ~128 kbit/s in 7 s `.ts` pieces).
+///
+/// Not the single audio files (itag 140 / 251) the Android and iPhone
+/// clients list: since 2025 googlevideo serves only their first ~1-2 MB
+/// without a token YouTube's own apps make (measured 2026-12-04: 206 up to
+/// byte 1,050,000, then 403), a minute of a song. The Vision Pro client's HLS
+/// pieces all answer, to the last one (trailers play the same way).
+@immutable
+class YouTubeAudioStream {
+  const YouTubeAudioStream({
+    required this.playlist,
+    required this.until,
+    this.gainDb = 0,
+    this.duration,
+    this.saverPlaylist,
+  });
+
+  /// The audio-only media playlist.
+  final Uri playlist;
+
+  /// V-Musik settings > Sound > Audio quality > Data saver: the HE-AAC
+  /// rendition (group 233, ~50 kbit/s against ~130: pieces 38 % the size,
+  /// measured 2026-12-05), when the master lists it.
+  final Uri? saverPlaylist;
+
+  /// When YouTube's links stop answering (~6 h): ask again after.
+  final DateTime until;
+
+  /// Loudness levelling: how many dB to turn this song down to YouTube's
+  /// target (-14 LKFS), never up (YouTube Music does the same).
+  final double gainDb;
+
+  final Duration? duration;
+
+  /// [gainDb] as a player volume (0-1).
+  double get volume => math.pow(10, gainDb / 20).toDouble().clamp(0.05, 1.0);
+
+  /// What to play: Data saver's rendition when asked for and listed, else
+  /// [playlist]. Picked when a song opens, so a kept lookup serves both.
+  Uri playlistFor({required bool saver}) =>
+      saver ? (saverPlaylist ?? playlist) : playlist;
+}
+
+/// The audio-only rendition of a YouTube HLS master playlist: group 234 (AAC
+/// 128k) first, then any but 233 (HE-AAC 48k), then 233. Relative links are
+/// read against [base].
+@visibleForTesting
+({Uri playlist, double? loudness})? audioRenditionOf(String master, Uri base) {
+  final renditions = <({String group, Uri uri, double? loudness})>[];
+  for (final line in const LineSplitter().convert(master)) {
+    if (!line.startsWith('#EXT-X-MEDIA:')) continue;
+    final attrs = <String, String>{
+      for (final m in RegExp(r'([A-Z0-9-]+)=("[^"]*"|[^,]*)')
+          .allMatches(line.substring('#EXT-X-MEDIA:'.length)))
+        m.group(1)!: m.group(2)!.replaceAll('"', ''),
+    };
+    if (attrs['TYPE'] != 'AUDIO') continue;
+    final raw = attrs['URI'];
+    if (raw == null || raw.isEmpty) continue;
+    final uri = base.resolve(raw);
+    if (uri.scheme != 'https') continue;
+    renditions.add((
+      group: attrs['GROUP-ID'] ?? '',
+      uri: uri,
+      loudness: double.tryParse(attrs['YT-EXT-ABSOLUTE-LOUDNESS'] ?? ''),
+    ));
+  }
+  if (renditions.isEmpty) return null;
+  int rank(String group) => switch (group) { '234' => 0, '233' => 2, _ => 1 };
+  renditions.sort((a, b) => rank(a.group).compareTo(rank(b.group)));
+  return (playlist: renditions.first.uri, loudness: renditions.first.loudness);
+}
+
+/// Data saver's rendition of a YouTube HLS master playlist: the audio-only
+/// group 233 (HE-AAC, `mp4a.40.5`, ~50 kbit/s), or null when it isn't
+/// listed (then the song plays [audioRenditionOf]'s). Every master checked on
+/// 2026-12-05 listed exactly 233 and 234.
+@visibleForTesting
+Uri? audioSaverRenditionOf(String master, Uri base) {
+  for (final line in const LineSplitter().convert(master)) {
+    if (!line.startsWith('#EXT-X-MEDIA:') ||
+        !line.contains('TYPE=AUDIO') ||
+        !line.contains('GROUP-ID="233"')) {
+      continue;
+    }
+    final raw = RegExp(r'URI="([^"]*)"').firstMatch(line)?.group(1);
+    if (raw == null || raw.isEmpty) continue;
+    final uri = base.resolve(raw);
+    if (uri.scheme == 'https') return uri;
+  }
+  return null;
+}
+
+/// How many dB to turn a song down: YouTube's target minus its measured
+/// loudness, never above 0 (quiet songs stay as they are).
+@visibleForTesting
+double loudnessGainDb(Map? audioConfig, {double? fallbackLoudness}) {
+  num? read(Object? v) => v is num ? v : num.tryParse('${v ?? ''}');
+  final loudness = read(audioConfig?['perceptualLoudnessDb']) ??
+      read(audioConfig?['trackAbsoluteLoudnessLkfs']) ??
+      fallbackLoudness;
+  if (loudness == null) return 0;
+  final target = read(audioConfig?['loudnessTargetLkfs']) ?? -14;
+  return math.min(0, target - loudness).toDouble();
 }
 
 /// Plays YouTube trailers in our own player instead of YouTube's web
@@ -168,13 +276,7 @@ class YouTubeStreams {
         stream = null;
       }
       final bot = stream == null && reasons.any(isBotCheck);
-      if (bot) {
-        _botSeen = true;
-        _botUntil = _now().add(_botPause);
-      } else if (stream != null) {
-        _botSeen = _botTold = false;
-        _botUntil = null;
-      }
+      _noteBotCheck(refused: bot, answered: stream != null);
       if (!early.isCompleted) early.complete(stream?.small);
       _early.remove(videoId);
       if (_cache.length >= 64) _cache.remove(_cache.keys.first);
@@ -215,6 +317,109 @@ class YouTubeStreams {
 
   /// A link that failed to play: ask YouTube again next time.
   void forget(String videoId) => _cache.remove(videoId);
+
+  void _noteBotCheck({required bool refused, required bool answered}) {
+    if (refused) {
+      _botSeen = true;
+      _botUntil = _now().add(_botPause);
+    } else if (answered) {
+      _botSeen = _botTold = false;
+      _botUntil = null;
+    }
+  }
+
+  final _audio = <String, YouTubeAudioStream?>{};
+  final _audioMissUntil = <String, DateTime>{};
+  final _audioPending = <String, Future<YouTubeAudioStream?>>{};
+
+  /// A song's sound (V-Musik), or null: no stream, the song needs an
+  /// account, or YouTube's bot check refused this connection ([botCheck]).
+  /// Kept until 15 minutes before YouTube's links run out; "none" 2
+  /// minutes; one lookup per song at a time.
+  Future<YouTubeAudioStream?> resolveAudio(String videoId) {
+    // App Store builds: no V-Musik, and no YouTube player API in the binary.
+    if (kAppStoreBinary) return Future.value();
+    if (!RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(videoId)) {
+      return Future.value();
+    }
+    final kept = _audio[videoId];
+    if (kept != null && kept.until.isAfter(_now())) return Future.value(kept);
+    final miss = _audioMissUntil[videoId];
+    if (miss != null && miss.isAfter(_now())) return Future.value();
+    if (botCheck) return Future.value();
+    return _audioPending.putIfAbsent(videoId, () async {
+      final watch = Stopwatch()..start();
+      var outcome = 'no answer';
+      String? reason;
+      YouTubeAudioStream? stream;
+      try {
+        final client = _clients.firstWhere((c) => c.key == 'visionos');
+        final answer = await _player(videoId, client, await _visitorId())
+            .timeout(const Duration(seconds: 8));
+        outcome = answer.status;
+        reason = answer.reason;
+        final data = answer.data;
+        final master =
+            _https((data?['streamingData'] as Map?)?['hlsManifestUrl']);
+        if (data != null && master != null) {
+          final response = await _client.get(master, headers: {
+            'user-agent': client.agent,
+          }).timeout(const Duration(seconds: 6));
+          outcome = 'master HTTP ${response.statusCode}';
+          final text =
+              response.statusCode == 200 ? utf8.decode(response.bodyBytes) : '';
+          final rendition =
+              text.isEmpty ? null : audioRenditionOf(text, master);
+          if (rendition != null) {
+            final config = (data['playerConfig'] as Map?)?['audioConfig'];
+            final lasts = int.tryParse(
+                    '${(data['streamingData'] as Map?)?['expiresInSeconds'] ?? ''}') ??
+                6 * 3600;
+            final seconds = int.tryParse(
+                '${(data['videoDetails'] as Map?)?['lengthSeconds'] ?? ''}');
+            stream = YouTubeAudioStream(
+              playlist: rendition.playlist,
+              saverPlaylist: audioSaverRenditionOf(text, master),
+              until: _now().add(Duration(seconds: math.max(600, lasts - 900))),
+              gainDb: loudnessGainDb(config is Map ? config : null,
+                  fallbackLoudness: rendition.loudness),
+              duration: seconds == null || seconds <= 0
+                  ? null
+                  : Duration(seconds: seconds),
+            );
+          } else if (response.statusCode == 200) {
+            outcome = 'no audio-only rendition';
+          }
+        }
+      } catch (e) {
+        outcome = '${e.runtimeType}';
+      }
+      final bot = stream == null && reason != null && isBotCheck(reason);
+      _noteBotCheck(refused: bot, answered: stream != null);
+      if (_audio.length >= 200) _audio.remove(_audio.keys.first);
+      if (stream == null) {
+        _audioMissUntil[videoId] = _now().add(const Duration(minutes: 2));
+      } else {
+        _audio[videoId] = stream;
+        _audioMissUntil.remove(videoId);
+      }
+      debugPrint(stream == null
+          ? 'Music: no YouTube audio for $videoId '
+              '(${watch.elapsedMilliseconds} ms; $outcome'
+              '${reason == null ? '' : '; YouTube: "$reason"'})'
+          : 'Music: YouTube audio for $videoId in '
+              '${watch.elapsedMilliseconds} ms '
+              '(gain ${stream.gainDb.toStringAsFixed(1)} dB)');
+      return stream;
+    }).whenComplete(() => _audioPending.remove(videoId));
+  }
+
+  /// A song whose links stopped working (403 after hours, a dead piece):
+  /// the next [resolveAudio] asks YouTube again.
+  void forgetAudio(String videoId) {
+    _audio.remove(videoId);
+    _audioMissUntil.remove(videoId);
+  }
 
   /// Starts the visitor id lookup early (the first trailer is then one
   /// round trip shorter).

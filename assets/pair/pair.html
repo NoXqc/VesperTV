@@ -93,6 +93,7 @@
     <form id="link-form" autocomplete="off" novalidate>
       <label for="link">Link</label>
       <textarea id="link" name="link" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="4000" placeholder="https://…/manifest.json"></textarea>
+      <input type="file" id="link-file" accept=".conf,.txt,text/plain" hidden>
       <button class="send" id="link-send" type="submit">Send to TV</button>
       <div class="msg" id="link-msg"></div>
     </form>
@@ -190,7 +191,10 @@
   // "styles" (Your live styles): a link to a style file or the style text
   // itself; sends {"mode":"styles"} with the text as it is.
   var stylesKind = parts[parts.length - 1] === "styles";
-  if (keyKind || posterKind || stylesKind) linkKind = true;
+  // "wireguard" (Settings > WireGuard): a wg-quick file's text, pasted or
+  // picked; sends {"mode":"wireguard"}. Wi-Fi only: it holds a private key.
+  var wgKind = parts[parts.length - 1] === "wireguard";
+  if (keyKind || posterKind || stylesKind || wgKind) linkKind = true;
   if (linkKind || serverKind || photoKind || smbKind) parts.pop();
   var relay = parts.length === 2 && parts[0].length >= 16 && parts[1].length >= 40;
   if (photoKind) {
@@ -254,6 +258,26 @@
       $("link").setAttribute("maxlength", "200000");
       $("link").style.minHeight = "220px";
       document.title = "VesperTV · Live style";
+    }
+    if (wgKind) {
+      relay = false;
+      $("link-view").querySelector("h1").innerHTML = "Send a WireGuard tunnel to <span>VesperTV</span>";
+      $("link-view").querySelector(".lead").textContent = "Paste the WireGuard file's text (the .conf from your VPN provider or your own server), or pick the file. It goes straight to the TV over your Wi-Fi.";
+      $("link-view").querySelector("label").textContent = "WireGuard file";
+      $("link").placeholder = "[Interface]  PrivateKey = …  Address = …  [Peer]  PublicKey = …  Endpoint = …";
+      $("link").setAttribute("inputmode", "text");
+      $("link").setAttribute("maxlength", "32000");
+      $("link").style.minHeight = "220px";
+      $("link-file").hidden = false;
+      $("link-file").onchange = function () {
+        var file = this.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () { $("link").value = String(reader.result || ""); };
+        reader.onerror = function () { show("Could not read this file.", "err"); };
+        reader.readAsText(file);
+      };
+      document.title = "VesperTV · WireGuard";
     }
   }
   if (serverKind) {
@@ -353,6 +377,11 @@
   }
 
   function collectLink() {
+    if (wgKind) {
+      var conf = $("link").value.trim();
+      if (!conf) return "Paste the file or pick it first.";
+      return { v: 1, mode: "wireguard", link: conf };
+    }
     if (stylesKind) {
       var text = $("link").value.trim();
       if (!text) return "Paste the link or the style first.";
@@ -397,7 +426,7 @@
       $("smb-view").hidden = true;
       $("photo-view").hidden = true;
       if (photoKind) $("done-hint").textContent = wallKind ? "Your wallpaper is on the TV. You can close this page." : "Your photo is on the TV. You can close this page.";
-      if (linkKind) $("done-hint").textContent = stylesKind
+      if (linkKind) $("done-hint").textContent = stylesKind || wgKind
         ? "Check it there, then press Import. You can close this page."
         : keyKind || posterKind
         ? "Check it there, then press Save. You can close this page."

@@ -43,8 +43,18 @@ lives in memory only for rate limiting.
 The same keys Transfer copies (`StorageService._transferable`): playlists, every viewer's
 favourites, hidden groups/channels, own groups, watch positions, history, Sports Trak, Media Hub
 sources/favourites/resume, settings. Device-only keys (layout, enabled playlists on this box,
-caches, PIN lockout, current viewer, backup timer) never sync. Profile photos and imported M3U
-files do not sync. **Continue Watching does sync** (since 2026-11-04): each viewer's
+caches, PIN lockout, current viewer, backup timer) never sync. Profile photos do not sync.
+**Playlists from a file stay on their device** (2026-12-05, Add Playlist > File and Import from
+storage): their copy never leaves it, so `StorageService.exportForSync` drops them from
+`nox_playlists` (`LocalPlaylistFiles.isDeviceOnlyEntry`: `localFile` true, or an `imported_playlists`
+copy that exists here; another box's copy synced by an older build has our path on Android but no
+file here and stays synced, or leaving it out would delete it on its own box). Every write of a
+synced `nox_playlists` (live, held for the launch, `applyHeld`) puts this device's own back
+(`StorageService._keepDeviceOnlyPlaylists`; its entry wins over a copy still on the server), also when
+the key is removed. Their per-playlist keys (favourites, hidden groups...) still sync, unused
+elsewhere. Transfer and backups carry the copy (`vesper_imported_playlists`). Test:
+sync_local_playlists_test (the relay case: a held rename at a Fast startup launch keeps the file
+playlist). **Continue Watching does sync** (since 2026-11-04): each viewer's
 `recently_played*` cache file travels as a `file:<name>` key, merges newest first (`mergeSync`
 `newestFirst`; Media Hub Recently watched too, by source + title) and is live (`reloadForViewer`).
 A missing file means "unknown", never "cleared" (`SyncEngine.keepWhenMissing`): Android may empty the

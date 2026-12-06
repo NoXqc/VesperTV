@@ -32,7 +32,12 @@ class XmltvParseSetup {
     this.catchupDays = const {},
     required this.noTitle,
     this.yieldEvery = 500,
+    this.shiftMinutes = 0,
   });
+
+  /// Settings > TV guide (EPG) > Guide times: minutes added to every
+  /// programme of this guide (a provider whose times are off).
+  final int shiftMinutes;
 
   /// Only these (normalized) guide ids are stored; null = all.
   final Set<String>? knownChannelIds;
@@ -145,6 +150,7 @@ Future<XmltvParseResult> parseXmltv(
   final catchupDays = setup.catchupDays;
   final maxStartMs =
       now.add(AppConstants.epgFutureWindow).millisecondsSinceEpoch;
+  final shift = Duration(minutes: setup.shiftMinutes);
 
   String? channelId;
   String? startRaw;
@@ -163,8 +169,8 @@ Future<XmltvParseResult> parseXmltv(
   void finalizeProgramme() {
     if (channelId == null || startRaw == null || stopRaw == null) return;
     try {
-      final start = parseXmltvTime(startRaw);
-      final stop = parseXmltvTime(stopRaw);
+      final start = parseXmltvTime(startRaw).add(shift);
+      final stop = parseXmltvTime(stopRaw).add(shift);
       final cleanTitle =
           title?.trim().isNotEmpty == true ? title!.trim() : setup.noTitle;
       final cleanDesc =
@@ -404,7 +410,8 @@ extension on XmltvParseSetup {
       now: now,
       catchupDays: catchupDays,
       noTitle: noTitle,
-      yieldEvery: 0);
+      yieldEvery: 0,
+      shiftMinutes: shiftMinutes);
 }
 
 Future<void> _readerMain((SendPort, XmltvParseSetup) start) async {

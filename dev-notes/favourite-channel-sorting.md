@@ -33,3 +33,7 @@ mixing-off/provider-group exclusions, cancel and viewer-switch guards.
 
 New UI strings are in EN/FR/ES/IT/EL/DE. The remote guide and generated help index
 are updated locally. Real-device appearance/navigation still needs owner testing.
+
+Since 2026-12-05 the playlist editor's Favourites tab orders the same list from a
+phone or PC (`orderFavoriteLiveChannels` with every shown id; sort back to
+Original): see iptv-editor-plan.md, "Favourites tab".

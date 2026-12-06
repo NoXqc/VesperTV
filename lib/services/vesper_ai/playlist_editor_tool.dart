@@ -596,13 +596,13 @@ Future<Map<String, Object?>> _runPlaylistEditor(
       // (or the group it joins) was shown (Discord 2026-12-03: a merge into
       // a hidden group's name hid every channel).
       final hiddenBefore = {
-        for (final s in sessions) s: {...s.hiddenGroups}
+        for (final s in sessions) s: {...s.savedHiddenGroups}
       };
       final shownBefore = {
         for (final s in sessions)
           s: {
             for (final g in s.tvGroups)
-              if (!s.hiddenGroups.contains(g.title)) g.title
+              if (!s.savedHiddenGroups.contains(g.title)) g.title
           },
       };
       for (final (group, name) in renames) {

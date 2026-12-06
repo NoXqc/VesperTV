@@ -94,6 +94,10 @@ class WatchTracker {
     await Future.wait([
       for (final login in logins) _api.scrobble(login, item, action, progress),
     ]);
-    if (action != 'start') TrackerSync.instance.invalidate();
+    if (action != 'start') {
+      TrackerSync.instance.invalidate();
+      // Continue watching on Trakt / Simkl: what the play just changed.
+      if (logins.isNotEmpty) unawaited(service.refreshTrackerContinue());
+    }
   }
 }

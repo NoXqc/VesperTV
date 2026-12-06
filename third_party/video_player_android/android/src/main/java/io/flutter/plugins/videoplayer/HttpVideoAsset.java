@@ -37,6 +37,10 @@ final class HttpVideoAsset extends VideoAsset {
   private final StreamStats stats;
   // VesperTV patch: the playlist's DRM (StreamDrm), taken out of the headers.
   @Nullable private final StreamDrm drm;
+  // VesperTV patch: the playlist's DNS (StreamDns), taken out of the headers.
+  @Nullable private final StreamDns dns;
+  // VesperTV patch: the playlist's WireGuard tunnel (StreamTunnel), taken out of the headers.
+  @Nullable private final StreamTunnel tunnel;
 
   @Nullable
   @Override
@@ -55,6 +59,8 @@ final class HttpVideoAsset extends VideoAsset {
     // Before anything uses the headers: the DRM header is ours, never sent,
     // and neither is the request-lineage tag.
     this.drm = StreamDrm.take(httpHeaders);
+    this.dns = StreamDns.take(httpHeaders);
+    this.tunnel = StreamTunnel.take(httpHeaders);
     httpHeaders.remove("X-Rq-Lineage-7Kq2Vd");
     if (drm != null) android.util.Log.i("VesperDrm", "stream DRM: " + drm);
     this.httpHeaders = httpHeaders;
@@ -109,24 +115,41 @@ final class HttpVideoAsset extends VideoAsset {
   MediaSource.Factory getMediaSourceFactory(
       Context context, DefaultHttpDataSource.Factory initialFactory) {
     unstableUpdateDataSourceFactory(initialFactory, httpHeaders, userAgent);
-    initialFactory.setTransferListener(stats);
-    DataSource.Factory http = initialFactory;
+    // The playlist's DNS (StreamDns): OkHttp with the same agent, headers and timeouts; every
+    // other stream keeps media3's default source.
+    final DataSource.Factory base;
+    if (tunnel != null) {
+      // The playlist's WireGuard tunnel (StreamTunnel): every connection through it, never direct.
+      final androidx.media3.datasource.okhttp.OkHttpDataSource.Factory ok =
+          tunnel.dataSourceFactory(userAgent, httpHeaders);
+      ok.setTransferListener(stats);
+      base = ok;
+    } else if (dns != null) {
+      final androidx.media3.datasource.okhttp.OkHttpDataSource.Factory ok =
+          dns.dataSourceFactory(userAgent, httpHeaders);
+      ok.setTransferListener(stats);
+      base = ok;
+    } else {
+      initialFactory.setTransferListener(stats);
+      base = initialFactory;
+    }
+    DataSource.Factory http = base;
     if (stats.isProgressive()) {
       // Big movie files can download over several connections (ReadAhead, off until Dart arms
       // it). Its connections come from the same factory: same headers, counted in the stats.
       if (stats.readAhead == null) {
-        stats.readAhead = new ReadAhead(initialFactory, stats.fileUri());
+        stats.readAhead = new ReadAhead(base, stats.fileUri());
       }
       final ReadAhead readAhead = stats.readAhead;
       final DataSource.Factory connection = readAhead == null
-          ? () -> new LiveReconnectDataSource(initialFactory.createDataSource(), stats)
+          ? () -> new LiveReconnectDataSource(base.createDataSource(), stats)
           : () -> new ReadAheadDataSource(
-              () -> new LiveReconnectDataSource(initialFactory.createDataSource(), stats),
+              () -> new LiveReconnectDataSource(base.createDataSource(), stats),
               readAhead);
       // MKVs whose seek index is only named by a second SeekHead (Lavf 60): one small range
       // request makes them seekable (MkvSeekHeadFix). Files only; live streams pass through.
       final DataSource.Factory network =
-          () -> new MkvSeekHeadFix(connection.createDataSource(), initialFactory);
+          () -> new MkvSeekHeadFix(connection.createDataSource(), base);
       // Live pause & rewind: off until Dart arms it for a live channel (then the player reads a
       // rolling copy that this stream's one connection fills). Same network chain underneath.
       if (stats.timeshift == null) {
@@ -141,7 +164,7 @@ final class HttpVideoAsset extends VideoAsset {
             dataSourceFactory,
             // Live MPEG-TS through a splicing server: continuous times, a new program's PIDs.
             TsSplice.wrap(MatroskaAtmos.wrap(liveCaptionExtractors()), stats));
-    if (drm != null) factory.setDrmSessionManagerProvider(drm.sessionManagers(initialFactory));
+    if (drm != null) factory.setDrmSessionManagerProvider(drm.sessionManagers(base));
     return factory;
   }
 

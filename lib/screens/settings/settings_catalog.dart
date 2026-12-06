@@ -5,7 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../services/music/music_player.dart';
+import '../music/music_settings_screen.dart';
 import '../../l10n/l10n.dart';
+import 'wireguard_screen.dart';
+import '../../services/playlist_wireguard.dart';
 import '../../models/playlist_profile.dart';
 import '../../services/aether/player_engine.dart';
 import '../../services/sports_helper.dart';
@@ -58,6 +62,7 @@ import 'my_live_styles_screen.dart';
 import 'archive_sources_screen.dart';
 import 'backup_screen.dart';
 import 'check_updates_screen.dart';
+import 'release_notes_screen.dart';
 import 'community_screen.dart';
 import 'dispatcharr_screen.dart';
 import 'tuliprox_screen.dart';
@@ -377,6 +382,16 @@ class SettingsCatalog {
                 subtitle: tr(
                     "Switch a channel's providers from the player's Sources"),
                 page: (_) => const TuliproxScreen()),
+            // WireGuard per playlist (owner, 2026-12-04): Android only, the
+            // engine is an Android program.
+            if (PlaylistWireGuard.supported)
+              SettingsLink(
+                  id: 'wireguard',
+                  icon: Icons.vpn_lock_outlined,
+                  title: tr('WireGuard'),
+                  subtitle: tr(
+                      'A playlist through a WireGuard tunnel (VPN), on this device only'),
+                  page: (_) => const WireGuardScreen()),
           ]),
         ],
       );
@@ -589,6 +604,17 @@ class SettingsCatalog {
               tr('Removes the TV Shows tab and show search results.'),
               !prefs.hideShows,
               (v) => prefs.setHideShows(!v)),
+          // Off by default (owner, 2026-12-05: "a toggle to put movies and
+          // tv shows favorites to the main tab"). With Movies and TV Shows
+          // both hidden it has nothing to show (AppPreferences.isTabHidden).
+          if (!prefs.hideMoviesShows)
+            _tab(
+                'tab_favourites',
+                Icons.star_outline,
+                tr('Favourites'),
+                tr('Adds a tab with your favourite movies and shows.'),
+                prefs.showFavouritesTab,
+                prefs.setShowFavouritesTab),
           _tab(
               'tab_whats_new',
               Icons.new_releases_outlined,
@@ -611,6 +637,23 @@ class SettingsCatalog {
               tr('Removes the Media Hub tab.'),
               !prefs.hideArchive,
               (v) => prefs.setHideArchive(!v)),
+          if (!kAppStoreBinary && MusicPlayer.supported)
+            _tab(
+                'tab_music',
+                Icons.graphic_eq,
+                'V-Musik',
+                tr('Removes the V-Musik tab (music from YouTube Music).'),
+                !prefs.hideMusic,
+                (v) => prefs.setHideMusic(!v)),
+          // V-Musik's own settings (owner, 2026-12-05: "I also don't see the
+          // settings for Musik"): the YouTube Music account, the sound.
+          if (!kAppStoreBinary && MusicPlayer.supported && !prefs.hideMusic)
+            SettingsLink(
+                id: 'music_settings',
+                icon: Icons.tune,
+                title: tr('V-Musik settings'),
+                subtitle: tr('YouTube Music account, bars, sound'),
+                page: (_) => const MusicSettingsScreen()),
           // Apple TV: the Tuliprox / Dispatcharr server's recordings, once
           // its DVR is on, and the network folder's videos once one is set
           // up.
@@ -774,13 +817,39 @@ class SettingsCatalog {
                 }
               }),
           SettingsToggle(
-              id: 'guide_two_line_names',
-              icon: Icons.wrap_text,
-              title: tr('Long channel names on two lines'),
+              id: 'guide_logos_only',
+              icon: Icons.image_outlined,
+              title: tr('Logos only'),
               help: tr(
-                  'Channel names that don\'t fit go on a second line in the guide.'),
-              value: prefs.guideTwoLineNames,
-              onChanged: prefs.setGuideTwoLineNames),
+                  "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name."),
+              value: prefs.guideLogosOnly,
+              onChanged: prefs.setGuideLogosOnly),
+          // No names to wrap with Logos only.
+          if (!prefs.guideLogosOnly)
+            SettingsToggle(
+                id: 'guide_two_line_names',
+                icon: Icons.wrap_text,
+                title: tr('Long channel names on two lines'),
+                help: tr(
+                    'Channel names that don\'t fit go on a second line in the guide.'),
+                value: prefs.guideTwoLineNames,
+                onChanged: prefs.setGuideTwoLineNames),
+          // Discord suggestion (owner's photo, 2026-12-04): long names like
+          // "EPL | Chelsea vs Liverpool | Dec 5 @ 12:30" cut on two lines.
+          if (timeline && !prefs.guideLogosOnly)
+            SettingsChoice(
+                id: 'guide_name_width',
+                icon: Icons.width_normal_outlined,
+                title: tr('Channel name width'),
+                help: tr(
+                    "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room."),
+                options: [
+                  SettingsOption('normal', tr('Normal')),
+                  SettingsOption('wide', tr('Wide')),
+                  SettingsOption('wider', tr('Wider')),
+                ],
+                selected: prefs.guideNameWidth,
+                onPick: prefs.setGuideNameWidth),
           SettingsToggle(
               id: 'keep_groups_open',
               icon: Icons.view_sidebar_outlined,
@@ -1727,8 +1796,9 @@ class SettingsCatalog {
               id: 'profile_relock',
               icon: Icons.lock_clock_outlined,
               title: tr('Lock profiles again'),
-              help: tr(
-                  'For profiles with Lock with PIN on: how long VesperTV can be left before it shows "Who is watching?" again.'),
+              // Groups opened with the PIN follow the same clock.
+              help:
+                  '${tr('For profiles with Lock with PIN on: how long VesperTV can be left before it shows "Who is watching?" again.')} ${tr('Groups opened with the PIN lock again at the same time.')}',
               options: [
                 SettingsOption('0', tr('Every time VesperTV is left')),
                 SettingsOption('1', tr('After 1 minute')),
@@ -1747,14 +1817,23 @@ class SettingsCatalog {
               help: tr(
                   '{section}. Where the app opens after starting. With "Resume last channel in full screen" on, the channel then plays in the background instead.',
                   {
-                    'section': tr(AppPreferences.startSections
-                        .firstWhere((s) => s.$1 == prefs.startSection,
-                            orElse: () => AppPreferences.startSections.first)
-                        .$2)
+                    'section': prefs.startSection == 'music'
+                        ? 'V-Musik'
+                        : tr(AppPreferences.startSections
+                            .firstWhere((s) => s.$1 == prefs.startSection,
+                                orElse: () =>
+                                    AppPreferences.startSections.first)
+                            .$2)
                   }),
               options: [
-                for (final (id, label) in AppPreferences.startSections)
-                  SettingsOption(id, tr(label)),
+                for (final (id, label) in prefs.availableStartSections)
+                  id == 'music'
+                      // A name, not translated; this device only (never
+                      // synced), like every Open on choice.
+                      ? SettingsOption(id, label,
+                          subtitle: tr(
+                              'No channel plays at start: music and live TV never play together.'))
+                      : SettingsOption(id, tr(label)),
               ],
               selected: prefs.startSection,
               onPick: prefs.setStartSection),
@@ -2254,6 +2333,15 @@ class SettingsCatalog {
                   title: tr('Check for Updates'),
                   subtitle: tr('Download and install the latest release'),
                   page: (_) => const CheckUpdatesScreen()),
+            // Discord suggestion, 2026-12-04: "a change log page within
+            // settings". Same rule: App Store builds don't read GitHub.
+            if (!appStoreBuild)
+              SettingsLink(
+                  id: 'release_notes',
+                  icon: Icons.article_outlined,
+                  title: tr('Release notes'),
+                  subtitle: tr('What changed in each version'),
+                  page: (_) => const ReleaseNotesScreen()),
           ]),
           if (_prefs.isTelevision) _remote(),
         ],

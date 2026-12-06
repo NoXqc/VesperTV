@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import 'epg_channel_info.dart';
 import 'playlist_editor_epg.dart';
 import '../utils/group_regions.dart';
+import '../utils/name_cleanup_presets.dart';
 import 'phone_pairing_service.dart' show privateLanIpv4;
 import 'playback_service.dart';
 import 'playlist_edits.dart';
@@ -21,6 +22,7 @@ import 'real_4k_channels.dart';
 import 'storage_service.dart';
 import 'stream_probe.dart';
 import 'user_groups.dart' show GroupRef;
+import '../utils/title_search.dart';
 
 /// The playlist editor's local web server (Settings > Playlist editor):
 /// a phone (QR) or a PC (typed address + 6-digit code) on the same network
@@ -158,7 +160,7 @@ class PlaylistEditorServer extends ChangeNotifier {
       ],
       'order': [
         for (final t in titles)
-          {'d': t, if (s.hiddenGroups.contains(t)) 'h': 1},
+          {'d': t, if (s.savedHiddenGroups.contains(t)) 'h': 1},
       ],
       'shown': titles,
       'regions': [
@@ -396,7 +398,7 @@ class PlaylistEditorServer extends ChangeNotifier {
           // Shown groups in their order, with hidden flags.
           'order': [
             for (final g in s.tvGroups)
-              {'d': g.title, if (s.hiddenGroups.contains(g.title)) 'h': 1},
+              {'d': g.title, if (s.savedHiddenGroups.contains(g.title)) 'h': 1},
           ],
           'shown': shown,
           // Saves Undo can take back (Groups tab).
@@ -434,7 +436,7 @@ class PlaylistEditorServer extends ChangeNotifier {
                 {
                   't': g.title,
                   'n': _playlists.liveGroupCount(to, g.title),
-                  if (t.hiddenGroups.contains(g.title)) 'h': 1,
+                  if (t.savedHiddenGroups.contains(g.title)) 'h': 1,
                 },
             ],
           };
@@ -491,6 +493,107 @@ class PlaylistEditorServer extends ChangeNotifier {
         lastChange = s.profile.name;
         notifyListeners();
         return {'ok': true};
+      // The Favourites tab (Thefibertek, Discord 2026-12-05: "edit my
+      // channels list and order in the FAVORITE group"): the viewer's
+      // favourite live channels across playlists, as the TV lists them.
+      case ('GET', '/api/favorites'):
+        await _playlists.ensureLiveChannelsLoaded();
+        return _favoritesJson();
+      case ('GET', '/api/favorites/find'):
+        return _findForFavorites(q['q'] ?? '', q['pl']);
+      case ('POST', '/api/favorites/order'):
+        // Every shown favourite's id in the new order (the first
+        // [maxFavoriteRows]; the rest follow in their order).
+        if (body is! Map) return null;
+        final ids = body['ids'];
+        if (ids is! List ||
+            ids.length > maxFavoriteRows ||
+            !ids.every((x) => x is String)) {
+          return null;
+        }
+        await _playlists.ensureLiveChannelsLoaded();
+        await _playlists.orderFavoriteLiveChannels(ids.cast<String>(),
+            mixPlaylists: _storage.getMixFavoritePlaylists());
+        _favoritesChanged();
+        return _favoritesJson();
+      case ('POST', '/api/favorites/remove'):
+        // Starred channels only: one there because its group is starred
+        // would only get a star of its own (`toggleFavorite`); the page
+        // offers to unstar the group instead.
+        if (body is! Map) return null;
+        final ids = _stringSet(body['ids']);
+        await _playlists.ensureLiveChannelsLoaded();
+        final shown = _favoriteChannels();
+        final skipped = [
+          for (final c in shown)
+            if (ids.contains(c.id) && !c.isFavorite) c.id,
+        ];
+        final starred = [
+          for (final c in shown)
+            if (ids.contains(c.id) && c.isFavorite) c,
+        ];
+        final removed = await _playlists.setLiveFavorites(starred, false);
+        if (removed > 0) _favoritesChanged();
+        final after = _favoriteChannels();
+        final listed = {for (final c in after) c.id};
+        return {
+          ..._favoritesJson(after),
+          'removed': removed,
+          'skipped': skipped,
+          // Unstarred but still listed: their group is starred too.
+          'stay': [
+            for (final c in starred)
+              if (listed.contains(c.id)) c.id,
+          ],
+        };
+      case ('POST', '/api/favorites/group'):
+        // Unstars (or, for the page's Undo, stars again) a live group of a
+        // playlist: every channel of it leaves (or joins) Favourites.
+        if (body is! Map) return null;
+        final playlistId = body['pl'], title = body['group'];
+        if (playlistId is! String || title is! String) return null;
+        final s = _session(playlistId);
+        if (s == null) return null;
+        final star = body['star'] == true;
+        if (star && !s.tvGroups.any((g) => g.title == title)) {
+          return {'error': 'That group no longer exists.'};
+        }
+        await _playlists.ensureLiveChannelsLoaded();
+        var changed = 0;
+        if (s.isGroupFavorited(title) != star) {
+          await _playlists.setGroupFavorited(playlistId, title, star);
+          changed = 1;
+          _favoritesChanged();
+        }
+        return {..._favoritesJson(), 'changed': changed};
+      case ('POST', '/api/favorites/add'):
+        // Composite ids (`playlistId::rawId`) of live channels the viewer
+        // sees, from any playlist (the tab's search).
+        if (body is! Map) return null;
+        final ids = _stringSet(body['ids']);
+        if (ids.isEmpty || ids.length > maxFavoriteRows) return null;
+        await _playlists.ensureLiveChannelsLoaded();
+        final picked = <String, Channel>{};
+        for (final c in _playlists.visibleChannels(category: 'tv')) {
+          if (c.isLive && ids.contains(c.id)) picked.putIfAbsent(c.id, () => c);
+        }
+        final added = await _playlists.setLiveFavorites(picked.values, true);
+        if (added > 0) _favoritesChanged();
+        final after = _favoriteChannels();
+        final listed = {for (final c in after) c.id};
+        return {
+          ..._favoritesJson(after),
+          'added': added,
+          'unknown': [
+            for (final id in ids)
+              if (!picked.containsKey(id)) id,
+          ],
+          // Starred, but its own group is hidden: the TV leaves it out.
+          'notShown': [
+            for (final id in picked.keys)
+              if (!listed.contains(id)) id,
+          ],
+        };
       case ('POST', '/api/place'):
         return _place(_session(q['pl']), body);
       case ('POST', '/api/unplace'):
@@ -690,6 +793,131 @@ class PlaylistEditorServer extends ChangeNotifier {
             if (x is String) x,
       };
 
+  // ------------------------------------------------------- favourites
+
+  /// Favourites the tab lists and orders at once (like Channel order's
+  /// 3000): the rest follow in their order.
+  static const maxFavoriteRows = 3000;
+
+  /// The TV's Favourites list for the viewer in use: Mix playlists in
+  /// Favourites and Sort favourites as the TV applies them (the setting is
+  /// the TV's, never written from here).
+  List<Channel> _favoriteChannels() => _playlists.orderedFavoriteLiveChannels(
+      mixPlaylists: _storage.getMixFavoritePlaylists());
+
+  void _favoritesChanged() {
+    lastChange = tr('Favourites');
+    notifyListeners();
+  }
+
+  Map<String, String> _playlistNames() =>
+      {for (final p in _playlists.profiles) p.id: p.name};
+
+  /// The tab's list: [shown] (default: [_favoriteChannels]) with the TV's
+  /// mix and sort, so the page can say why the order looks the way it does.
+  Map<String, Object?> _favoritesJson([List<Channel>? shown]) {
+    final list = shown ?? _favoriteChannels();
+    final names = _playlistNames();
+    return {
+      'mix': _storage.getMixFavoritePlaylists(),
+      'sort': _playlists.favoriteLiveSort.name,
+      'total': list.length,
+      // Where the search can add from: the playlists this viewer sees.
+      'playlists': [
+        for (final p in _playlists.shownProfiles) {'id': p.id, 'name': p.name},
+      ],
+      'items': [
+        for (final c in list.take(maxFavoriteRows)) _favoriteJson(c, names),
+      ],
+    };
+  }
+
+  /// One row. `via`: `star` (starred itself) or `group` (only there because
+  /// its group is starred); `group` names the starred group, also on a
+  /// starred row whose group is starred too (taking its star away leaves it
+  /// listed).
+  Map<String, Object?> _favoriteJson(Channel c, Map<String, String> names) {
+    final s = _playlists.editorSession(c.playlistId);
+    // The title Favourites matches starred groups by (`_favoritesOf`).
+    final own = s?.liveGroupOf(c);
+    return {
+      'id': c.id,
+      'n': c.name,
+      if (c.logoUrl case final l? when l.isNotEmpty) 'l': l,
+      'pl': c.playlistId,
+      'pn': names[c.playlistId] ?? '',
+      'g': _playlists.liveGroupOf(c),
+      'via': c.isFavorite ? 'star' : 'group',
+      if (own != null && s!.isGroupFavorited(own)) 'group': own,
+    };
+  }
+
+  /// Channel names (and the provider's, when renamed) folded once while the
+  /// editor is open, kept with each channel object as Search does: folding
+  /// every name on each letter took ~3 s for 68k channels on an Onn box
+  /// (LOG-GT8TZG), and [TitleSearch.rank]'s shared cache would be emptied
+  /// for the TV's Search. Gone with the server.
+  final _folded = Expando<(String, FoldedTitle, FoldedTitle?)>('editor names');
+
+  (FoldedTitle, FoldedTitle?) _foldedNames(Channel c) {
+    final name = c.name;
+    final hit = _folded[c];
+    if (hit != null && identical(hit.$1, name)) return (hit.$2, hit.$3);
+    final provider =
+        c.nameOverride == null ? null : TitleSearch.prepare(c.sourceName);
+    final folded = TitleSearch.prepare(name);
+    _folded[c] = (name, folded, provider);
+    return (folded, provider);
+  }
+
+  /// The tab's search: visible live channels of every playlist the viewer
+  /// sees (or of [playlistId]), best matches first (the TV's Search
+  /// matching), at most 60, each saying whether it is a favourite already:
+  /// `f` starred, `gf` listed through its starred group.
+  Future<Map<String, Object?>> _findForFavorites(
+      String query, String? playlistId) async {
+    final search = TitleSearch(query);
+    if (search.isEmpty) return {'total': 0, 'results': const []};
+    final one = playlistId != null && playlistId.isNotEmpty;
+    if (one && !_playlists.isPlaylistEnabled(playlistId)) {
+      return {'total': 0, 'results': const []};
+    }
+    await _playlists.ensureLiveChannelsLoaded();
+    final list = _playlists.visibleChannels(
+        playlistId: one ? playlistId : null, category: 'tv');
+    final hits = <(int, int, Channel)>[];
+    for (final (i, c) in list.indexed) {
+      if (!c.isLive) continue;
+      final (name, provider) = _foldedNames(c);
+      var rank = search.rankFolded(name);
+      final byProvider = provider == null ? null : search.rankFolded(provider);
+      if (byProvider != null && (rank == null || byProvider < rank)) {
+        rank = byProvider;
+      }
+      if (rank != null) hits.add((rank, i, c));
+    }
+    hits.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+    final listed = {for (final c in _favoriteChannels()) c.id};
+    final names = _playlistNames();
+    final seen = <String>{};
+    return {
+      'total': hits.length,
+      'results': [
+        for (final (_, _, c) in hits)
+          if (seen.length < 60 && seen.add(c.id))
+            {
+              'id': c.id,
+              'n': c.name,
+              if (c.logoUrl case final l? when l.isNotEmpty) 'l': l,
+              'pl': c.playlistId,
+              'pn': names[c.playlistId] ?? '',
+              'g': _playlists.liveGroupOf(c),
+              if (c.isFavorite) 'f': 1 else if (listed.contains(c.id)) 'gf': 1,
+            },
+      ],
+    };
+  }
+
   /// Move / Copy to a group. Body: `ids` (rawIds of [s]), `mode`
   /// (`move` | `copy`) and `to`: `{own: title}`, `{newOwn: name}` or
   /// `{playlist: id, group: title}`. Applied at once (not part of the
@@ -769,6 +997,11 @@ class PlaylistEditorServer extends ChangeNotifier {
     return {
       'edits': e.toJson(),
       'gt': _groupTitlesJson(s, e),
+      // Rules & cleanup > the preset menu (NameCleanupPresets): the
+      // country ones list the tags this playlist uses.
+      'presets': NameCleanupPresets.json(
+          names: [for (final c in s.allLiveChannels) c.sourceName],
+          groups: s.sourceTvGroupTitles),
       'channels': [
         for (final c in s.allLiveChannels)
           {
@@ -779,7 +1012,7 @@ class PlaylistEditorServer extends ChangeNotifier {
             if (c.sourceLogoUrl != null) 'l': c.sourceLogoUrl,
             if (s.hiddenChannels.contains(c.rawId)) 'th': 1,
             if (s.editHidden.contains(c.rawId)) 'eh': 1,
-            if (s.hiddenGroups.contains(s.liveGroupOf(c))) 'gh': 1,
+            if (s.savedHiddenGroups.contains(s.liveGroupOf(c))) 'gh': 1,
             if (_playlists.placementOf(c) case final p?) ...{
               if (p.moved != null) 'mv': p.moved,
               if (p.copies.isNotEmpty) 'cp': p.copies,
@@ -912,7 +1145,7 @@ class _GroupsSnapshot {
       kind,
       kind == 'tv' ? Map.of(s.edits.groupNames) : const {},
       List.of(s.groupOrder[kind] ?? const <String>[]),
-      {...s.hiddenGroups.where(titles.contains)},
+      {...s.savedHiddenGroups.where(titles.contains)},
     );
   }
 

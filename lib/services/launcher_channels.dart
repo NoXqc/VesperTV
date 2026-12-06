@@ -23,6 +23,7 @@ import 'sports_follows.dart';
 import 'storage_service.dart';
 import 'vesper_ai/watch_list.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
+import '../utils/alpha_build.dart';
 
 /// One card on the TV launcher: what it shows ([toMap], read by
 /// LauncherChannels.kt) and what it opens (screens/launcher_open.dart):
@@ -559,6 +560,8 @@ class LauncherChannels {
     for (var i = 0; i < played.length; i++) {
       final c = played[i];
       if (c.isLive || c.playlistId == ArchiveService.playlistId) continue;
+      // A group locked with the PIN, even opened: not on the home screen.
+      if (_playlist?.isChannelUnderLock(c) ?? false) continue;
       final isEpisode = c.rawId.startsWith('xt_ep_');
       if (isEpisode && c.seriesId != null) {
         final show = '${c.playlistId}:${c.seriesId}';
@@ -892,7 +895,7 @@ class LauncherChannels {
         if (position != null && duration != null && duration > 0)
           'progress': (position / duration).clamp(0.0, 1.0),
         'link': Uri(
-            scheme: 'vespertv',
+            scheme: kAlphaBuild ? 'vespertv-alpha' : 'vespertv',
             host: 'launcher',
             queryParameters: {'k': '${c['key']}'}).toString(),
       };
@@ -922,6 +925,9 @@ class LauncherChannels {
     return [
       for (final c in playlist
           .orderedFavoriteLiveChannels(mixPlaylists: prefs.mixFavoritePlaylists)
+          // A group locked with the PIN, even opened: not on the home
+          // screen.
+          .where((c) => !playlist.isChannelUnderLock(c))
           .take(maxFavourites))
         LauncherCard(
           key: cardKey('fav', c.id),
