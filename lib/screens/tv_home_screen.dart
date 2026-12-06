@@ -133,6 +133,14 @@ void _ensureVisible(BuildContext context) {
   Scrollable.ensureVisible(context, alignment: 0.5);
 }
 
+/// [node]'s widget is on screen now. Flutter's `FocusAttachment.detach`
+/// leaves `FocusNode.context` set after the widget is gone (a lazy list
+/// dropped it, a tab change, a carousel loading again), so a non-null
+/// context is not enough; a focus request on such a detached node is kept
+/// and runs once the node is attached again, taking the remote from
+/// wherever it went meanwhile (§10, LOG-HH6T7J, LOG-RRYWKD).
+bool _focusNodeBuilt(FocusNode node) => node.context?.mounted ?? false;
+
 /// A 10-foot, remote-friendly alternate to [HomeScreen] for TV boxes/
 /// Firesticks. Always dark (streaming-app convention, independent of the
 /// phone's light/dark setting) with a Netflix/Apple-TV-style poster-row
@@ -457,11 +465,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       final primary = FocusManager.instance.primaryFocus;
       if (primary != null &&
           primary is! FocusScopeNode &&
-          primary.context != null) {
+          _focusNodeBuilt(primary)) {
         return;
       }
       debugPrint('GuideFocus: recovery (nothing focused, depth $_focusDepth)');
-      if (_focusDepth == 1 && _firstGroupRowFocusNode.context != null) {
+      if (_focusDepth == 1 && _focusNodeBuilt(_firstGroupRowFocusNode)) {
         _firstGroupRowFocusNode.requestFocus();
       } else {
         // Never leave a scope itself as the remote's invisible selector.
@@ -3087,13 +3095,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // none of the per-group first-poster nodes below exist to focus — its
     // Play button is the deliberate landing spot instead (see
     // [_moviesWhatsNewPlayFocusNode]/[_showsWhatsNewPlayFocusNode]).
-    // Falls back to the column's own scope if the carousel is still
-    // loading/empty and has no Play button mounted.
+    // Falls back to the groups' first row if the carousel is still
+    // loading/empty and has no Play button mounted. Mounted, not just a
+    // context: the node keeps the context of the carousel built on an
+    // earlier visit, and Flutter holds a focus request on a detached node
+    // until it is attached again, so the carousel loading again took the
+    // remote out of the groups (Kal-el23, Shield, LOG-RRYWKD: Up / Down in
+    // the categories "sometimes" did nothing, then Play had the focus).
     if (_showWhatsNew) {
       final playNode = _tab == 'Movies'
           ? _moviesWhatsNewPlayFocusNode
           : _showsWhatsNewPlayFocusNode;
-      if (playNode.context != null) {
+      if (_focusNodeBuilt(playNode)) {
         playNode.requestFocus();
       } else {
         _firstGroupRowFocusNode.requestFocus();
@@ -3152,7 +3165,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           ModalRoute.of(context)?.isCurrent != true) {
         return;
       }
-      if (node.context != null && node.canRequestFocus) {
+      if (_focusNodeBuilt(node) && node.canRequestFocus) {
         node.requestFocus();
       } else if (framesLeft > 0) {
         _focusBrowseWhenBuilt(node, request: id, framesLeft: framesLeft - 1);
@@ -3454,7 +3467,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (target == 2 && _isBrowseTab(_tab)) {
       final remembered = _col2Scope.focusedChild;
       if (remembered == null ||
-          remembered.context == null ||
+          !_focusNodeBuilt(remembered) ||
           !remembered.canRequestFocus) {
         _enterBrowseColumn();
         return;
@@ -3519,7 +3532,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     final why = remembered == null
         ? 'no row left there'
-        : remembered.context == null
+        : !_focusNodeBuilt(remembered)
             ? 'its row is gone'
             : 'its row is off screen';
     final playing = context.read<PlaybackService>().liveChannel;
@@ -6893,7 +6906,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// The groups column's first row, scrolled to when it isn't built (a
   /// lazy list drops rows scrolled far away: requestFocus did nothing).
   void _focusFirstGroupRow() {
-    if (_firstGroupRowFocusNode.context != null) {
+    if (_focusNodeBuilt(_firstGroupRowFocusNode)) {
       _firstGroupRowFocusNode.requestFocus();
       return;
     }
