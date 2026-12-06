@@ -48,6 +48,7 @@ import '../utils/time_format.dart';
 import '../utils/data_overlay_options.dart';
 import '../widgets/desktop_data_pool_card.dart';
 import '../widgets/desktop_quality_badges.dart';
+import '../widgets/fitted_picture_box.dart';
 import '../widgets/desktop_subtitles.dart';
 import '../services/desktop_audio.dart';
 import '../widgets/player_bar_title.dart';
@@ -1276,20 +1277,18 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen> {
                   final box =
                       known ? fit.sizeIn(pane, rect.width / rect.height) : pane;
                   _logPictureFit(fit, rect, pane, box);
-                  return OverflowBox(
-                    maxWidth: double.infinity,
-                    maxHeight: double.infinity,
-                    child: SizedBox.fromSize(
-                      size: box,
-                      child: Video(
-                          controller: _videoController,
-                          controls: NoVideoControls,
-                          fit: known ? BoxFit.fill : BoxFit.contain,
-                          pauseUponEnteringBackgroundMode:
-                              mediaKitPausesInBackground,
-                          subtitleViewConfiguration:
-                              const SubtitleViewConfiguration(visible: false)),
-                    ),
+                  // Exactly [box], centred: the screen's own size as a
+                  // minimum stretched every mode (FittedPictureBox).
+                  return FittedPictureBox(
+                    size: box,
+                    child: Video(
+                        controller: _videoController,
+                        controls: NoVideoControls,
+                        fit: known ? BoxFit.fill : BoxFit.contain,
+                        pauseUponEnteringBackgroundMode:
+                            mediaKitPausesInBackground,
+                        subtitleViewConfiguration:
+                            const SubtitleViewConfiguration(visible: false)),
                   );
                 },
               ),
