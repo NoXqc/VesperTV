@@ -386,6 +386,17 @@ void main() {
     expect(prefs.columnLines, '');
   });
 
+  // Owner, 2026-12-05: the opt-in Favourites tab (movies + shows).
+  test('favourites_tab: off by default, turns the tab on', () async {
+    final list = await box.call('settings', {'action': 'list'});
+    expect(setting(list, 'favourites_tab')['value'], false);
+    final r = await box.call(
+        'settings', {'action': 'set', 'key': 'favourites_tab', 'value': 'on'});
+    expect(r['error'], isNull, reason: '$r');
+    expect(prefs.showFavouritesTab, isTrue);
+    expect(storage.getShowFavouritesTab(), isTrue);
+  });
+
   // Owner, 2026-12-03: phones only (FrostedTabBar.device).
   test('frosted_tab_bar: off by default, a phone only', () async {
     final list = await box.call('settings', {'action': 'list'});

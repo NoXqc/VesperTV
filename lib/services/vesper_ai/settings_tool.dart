@@ -385,7 +385,8 @@ final List<_AiSetting> _aiSettings = [
   _AiSetting('open_on', 'startup', 'Open on',
       'The part of the app it opens on after the splash.',
       choices: [
-        for (final (key, name) in AppPreferences.startSections) (key, name)
+        for (final (key, name) in AppPreferences.startSections)
+          if (key != 'music' || AppPreferences.musicSupported) (key, name)
       ],
       read: (b) => b.prefs.startSection,
       write: (b, v) async => b.prefs.setStartSection('$v'),
@@ -606,12 +607,34 @@ final List<_AiSetting> _aiSettings = [
       (b) => b.prefs.providerChannelNumbers,
       (b, on) => b.prefs.setProviderChannelNumbers(on)),
   _switch(
+      'guide_logos_only',
+      'guide',
+      'Logos only',
+      'The guide shows channel logos without their names, bigger, the '
+          "Timeline's channel column narrowed to them; a channel without a "
+          'logo keeps its name. Off by default.',
+      (b) => b.prefs.guideLogosOnly,
+      (b, on) => b.prefs.setGuideLogosOnly(on)),
+  _switch(
       'guide_two_line_names',
       'guide',
       'Long channel names on two lines',
       'Channel names that don\'t fit wrap onto a second line in the guide.',
       (b) => b.prefs.guideTwoLineNames,
       (b, on) => b.prefs.setGuideTwoLineNames(on)),
+  _AiSetting(
+      'guide_name_width',
+      'guide',
+      'Channel name width',
+      "How wide the Timeline's channel column is: wide = 1.3x, wider = 1.6x, "
+          'so long channel names fit; the programmes get less room.',
+      choices: const [
+        ('normal', 'Normal'),
+        ('wide', 'Wide'),
+        ('wider', 'Wider'),
+      ],
+      read: (b) => b.prefs.guideNameWidth,
+      write: (b, v) async => b.prefs.setGuideNameWidth('$v')),
   _switch(
       'keep_groups_open',
       'guide',
@@ -670,6 +693,14 @@ final List<_AiSetting> _aiSettings = [
   _switch('hide_tv_shows', 'tabs', 'Hide TV Shows', 'Hides the TV Shows tab.',
       (b) => b.prefs.hideShows, (b, on) => b.prefs.setHideShows(on)),
   _switch(
+      'favourites_tab',
+      'tabs',
+      'Favourites tab',
+      'A tab after TV Shows with a row of favourite movies and one of '
+          'favourite shows (this profile). Off by default.',
+      (b) => b.prefs.showFavouritesTab,
+      (b, on) => b.prefs.setShowFavouritesTab(on)),
+  _switch(
       'hide_whats_new',
       'tabs',
       "Hide What's New",
@@ -685,6 +716,8 @@ final List<_AiSetting> _aiSettings = [
       (b, on) => b.prefs.setHideSportsTrak(on)),
   _switch('hide_media_hub', 'tabs', 'Hide Media Hub', 'Hides the Media Hub.',
       (b) => b.prefs.hideArchive, (b, on) => b.prefs.setHideArchive(on)),
+  _switch('hide_music', 'tabs', 'Hide V-Musik', 'Hides V-Musik (music).',
+      (b) => b.prefs.hideMusic, (b, on) => b.prefs.setHideMusic(on)),
   _switch(
       'hide_recordings',
       'tabs',

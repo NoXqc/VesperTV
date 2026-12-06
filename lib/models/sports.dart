@@ -3,6 +3,8 @@
 /// these, not a UI change. All times are UTC; convert only for display.
 library;
 
+import 'game_highlight.dart';
+
 /// Team sports are two sides with a score. The others are "event sports":
 /// ESPN lists athletes instead of teams, so they get their own parsing and
 /// cards (see [SportsEventInfo]).
@@ -2154,7 +2156,12 @@ class SportsGameSummary {
     this.goals = const [],
     this.scoringPlays = const [],
     this.tables = const [],
+    this.videos = const [],
   });
+
+  /// ESPN's videos of the game (`espnHighlight`): Sports Trak > a finished
+  /// game > Highlights.
+  final List<GameHighlight> videos;
 
   /// Side by side: (label, away value, home value).
   final List<(String, String, String)> teamStats;

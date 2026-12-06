@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../music/music_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../models/channel.dart';
 import '../../models/viewer_profile.dart';
@@ -12,6 +13,7 @@ import '../../services/guide_key.dart';
 import '../../services/external_player.dart';
 import '../../services/parental_pin.dart';
 import '../../services/playback_service.dart';
+import '../../utils/app_store.dart';
 import '../../services/vesper_ai/vesper_ai.dart';
 import '../../services/vesper_ai/vesper_tools.dart';
 import '../../services/viewer_profile_service.dart';
@@ -95,6 +97,8 @@ class AppVesperHost implements VesperHost {
     Widget? page = switch (section) {
       'home' => const HomeScreen(),
       'hub' when !prefs.hideArchive => ArchiveScreen(initialQuery: query),
+      'music' when !kAppStoreBinary && !prefs.musicTabHidden =>
+        MusicScreen(query: query),
       'sports' when !prefs.sportsTabHidden => const SportsScreen(),
       'search' => SearchScreen(initialScope: 'TV', initialQuery: query),
       'settings' => const SettingsMenuScreen(),

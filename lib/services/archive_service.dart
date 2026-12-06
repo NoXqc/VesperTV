@@ -351,6 +351,19 @@ class ArchiveService extends ChangeNotifier {
   /// A cached catalog younger than this isn't refetched on open.
   static const _staleAfter = Duration(hours: 12);
 
+  /// Trakt / Simkl's Continue watching rows change with every play, here
+  /// or on another device: read again after 5 minutes, and at once after a
+  /// play here ([refreshTrackerContinue]). With the 12 hours of the other
+  /// rows they didn't match Trakt, and closing the app didn't help
+  /// (Critical, Discord, 2026-12-04).
+  static const _trackerContinueStaleAfter = Duration(minutes: 5);
+
+  static bool _isTrackerContinue(ArchiveSource s, ArchiveCatalog c) =>
+      s.tracker != null && c.id.endsWith('.playback');
+
+  static Duration _staleFor(ArchiveSource s, ArchiveCatalog c) =>
+      _isTrackerContinue(s, c) ? _trackerContinueStaleAfter : _staleAfter;
+
   /// Pages fetched per catalog (sources usually send 100 per page).
   static const _pagesPerCatalog = 2;
 
@@ -2618,8 +2631,31 @@ class ArchiveService extends ChangeNotifier {
     unawaited(refresh());
   }
 
+  /// A play just stopped or paused (WatchTracker told the trackers): the
+  /// trackers' Continue watching rows are read again now, so Home and the
+  /// Media Hub show what Trakt / Simkl say a moment later. A row that fails
+  /// keeps what it had.
+  Future<void> refreshTrackerContinue() async {
+    final viewer = _storage.viewerGeneration;
+    for (final type in ArchiveType.values) {
+      for (final (s, c) in _catalogs(type, filtered: false)) {
+        if (!_isTrackerContinue(s, c)) continue;
+        try {
+          final items = await _page(s, c);
+          if (_disposed || viewer != _storage.viewerGeneration) return;
+          _items[_rowKey(s, c)] = items;
+          await _cache.write(s.key, c, items);
+          _notify();
+        } catch (e) {
+          debugPrint('ArchiveRow: ${s.key} continue refresh failed: '
+              '${e.runtimeType}');
+        }
+      }
+    }
+  }
+
   /// Refetches catalogs older than [_staleAfter] (all of them with
-  /// [force]). A failing source keeps its cached rows. [manifests] (the
+  /// [force]; the trackers' Continue watching rows after 5 minutes). A failing source keeps its cached rows. [manifests] (the
   /// Refresh button) re-reads every add-on's manifest first.
   final List<String> _visibleRows = [];
   void prioritizeRow(ArchiveRow row) {
@@ -2668,7 +2704,7 @@ class ArchiveService extends ChangeNotifier {
           if (!force) {
             final at = await _cache.fetchedAt(source.key, catalog);
             if (at != null &&
-                DateTime.now().difference(at) < _staleAfter &&
+                DateTime.now().difference(at) < _staleFor(source, catalog) &&
                 (_items[key]?.isNotEmpty ?? false)) {
               continue;
             }

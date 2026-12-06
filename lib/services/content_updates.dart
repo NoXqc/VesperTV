@@ -11,6 +11,8 @@ import 'catalog_database.dart';
 import 'epg_service.dart';
 import 'playlist_manager.dart';
 import 'storage_service.dart';
+import 'playlist_dns.dart';
+import 'playlist_wireguard.dart';
 
 /// Settings > Profiles & startup > Startup > Update while VesperTV is
 /// closed (Android, opt-in, device-only). An hourly WorkManager job
@@ -315,6 +317,13 @@ void contentUpdateBackgroundMain() {
     try {
       final storage = StorageService();
       await storage.init(migrate: false);
+      // A playlist's DNS (PlaylistDns): its loads and guides here too.
+      installPlaylistDns(storage);
+      // A playlist's WireGuard tunnel (PlaylistWireGuard): this engine has
+      // no tunnel, so its loads fail here instead of going direct; the app
+      // updates it once open. The app moves old tunnels out of the prefs.
+      await storage.loadWireGuard(migrate: false);
+      PlaylistWireGuard.instance.attach(storage);
       await L10n.apply(storage.getLanguage());
       final outcome = await ContentUpdateRunner(
         storage: storage,

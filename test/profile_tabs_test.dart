@@ -116,6 +116,27 @@ void main() {
     expect(prefs.hideArchive, isTrue);
   });
 
+  // Owner, 2026-12-05: the opt-in Favourites tab (movies + shows).
+  test('the Favourites tab is off by default and stays on its profile',
+      () async {
+    final (storage, prefs) = await start({
+      AppConstants.keyViewerProfiles: profiles(['wife']),
+    });
+    expect(prefs.showFavouritesTab, isFalse);
+    expect(prefs.isTabHidden(AppPreferences.favouritesTab), isTrue);
+    prefs.setShowFavouritesTab(true);
+    expect(prefs.isTabHidden(AppPreferences.favouritesTab), isFalse);
+    await switchTo(storage, prefs, 'wife');
+    expect(prefs.showFavouritesTab, isFalse);
+    await switchTo(storage, prefs, AppConstants.mainViewerId);
+    expect(prefs.showFavouritesTab, isTrue);
+    // Never the tab the app falls back to.
+    prefs.setHideLiveTv(true);
+    prefs.setHideMovies(true);
+    prefs.setHideShows(true);
+    expect(prefs.fallbackTab, 'Home');
+  });
+
   test('a profile made after the update starts with every tab', () async {
     final (storage, prefs) = await start({
       AppConstants.keyViewerProfiles: profiles([]),

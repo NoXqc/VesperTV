@@ -20,6 +20,10 @@ One tool layer, three front ends:
   groups (list/channels/hide/show), sports_today, play_game, game_channel,
   show_message. JSON-Schema objects shared by all providers and MCP. Search
   hands out short refs (`l12`, `m3`, `s7`; games `g4`) kept in memory.
+  **Music (2026-12-05, `music_tool.dart`, V-Musik branch):** tool `music` = V-Musik search / play / buttons / queue /
+  like / the viewer's playlists + create_playlist / add_to_playlist from the AI's picks and reference artists; refs `t`
+  (songs), `c` (albums / artists / YouTube Music playlists), `p` (V-Musik playlists). Manual: vesper_help "music".
+  Details: dev-notes/v-musik.md (last section).
   **Game channels (2026-11-08, `game_channel_tool.dart`):** sports_today takes
   league/day and returns game refs, ESPN networks and `matched_by` (viewer_pick /
   guide / channel_name vs *_guess); groups action channels lists one live group
@@ -28,6 +32,13 @@ One tool layer, three front ends:
   between numbered feeds; web search, when the AI app has it, only gives the
   network). In-app BYO-key providers have no web search. Open cards pick it up
   on the next Sports Trak rematch.
+  **Every game of the day (2026-12-05, Kal-el23):** sports_today listed the first 25 games in the order they came
+  (finished ones too) and `_gameMatchList` matched channels for those 25 only: 48 live NCAA games, about half seen.
+  `sportsTodayAnswer` (testable without ESPN): live first, then upcoming, then finished (start time inside each),
+  every game matched (cap 400), `state` (live / upcoming / finished; pre / post understood), `no_channel` (only the
+  games nothing matched; listed games say `no_channel: true`), `counts` (live, live_without_channel, upcoming,
+  upcoming_without_channel, finished), 60 per answer + `page`. Manual "sports": the recipe for live games without a
+  channel. test/vesper_sports_today_test.dart (4).
   **Profiles + parental (2026-11-08, `profiles_tool.dart`):** tools `profiles`
   (list/switch/create/rename/delete) and `parental` (status/allow_groups/
   block_groups/change_pin) over `VesperProfileControl` (app: `AppVesperProfiles`

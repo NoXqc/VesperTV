@@ -33,6 +33,7 @@ class PlaylistProfile {
     this.lastWorkingServer,
     List<String>? extraEpgUrls,
     this.playlistEpgUrls,
+    this.localFile = false,
   })  : backupServers = backupServers ?? <String>[],
         extraEpgUrls = extraEpgUrls ?? <String>[];
 
@@ -181,6 +182,16 @@ class PlaylistProfile {
   /// VesperTV showed none (2026-11-22). Null = not read yet.
   final List<String>? playlistEpgUrls;
 
+  /// Read from a file copied onto this device ([m3uUrl] is that copy in the
+  /// app's `imported_playlists` folder: Add Playlist > File, Import from
+  /// storage), not from a link. Cloud sync leaves such a playlist out
+  /// (`StorageService.exportForSync`): the copy never leaves this device, so
+  /// on another one it would be a broken entry. Transfer and backups take the
+  /// copy along (`LocalPlaylistFiles`). Older builds drop the flag when they
+  /// save the list; `LocalPlaylistFiles.isFilePlaylist` also knows the copy
+  /// by its folder.
+  final bool localFile;
+
   /// This playlist's own guides: the [epgUrl] the user typed, else the
   /// ones its list names ([playlistEpgUrls]).
   List<String> get mainEpgUrls => (epgUrl?.isNotEmpty ?? false)
@@ -252,6 +263,7 @@ class PlaylistProfile {
     String? lastWorkingServer,
     List<String>? extraEpgUrls,
     List<String>? playlistEpgUrls,
+    bool? localFile,
   }) =>
       PlaylistProfile(
         id: id,
@@ -285,6 +297,7 @@ class PlaylistProfile {
         lastWorkingServer: lastWorkingServer ?? this.lastWorkingServer,
         extraEpgUrls: extraEpgUrls ?? List<String>.from(this.extraEpgUrls),
         playlistEpgUrls: playlistEpgUrls ?? this.playlistEpgUrls,
+        localFile: localFile ?? this.localFile,
       );
 
   Map<String, dynamic> toJson() => {
@@ -316,6 +329,8 @@ class PlaylistProfile {
         'lastWorkingServer': lastWorkingServer,
         if (extraEpgUrls.isNotEmpty) 'extraEpgUrls': extraEpgUrls,
         if (playlistEpgUrls != null) 'playlistEpgUrls': playlistEpgUrls,
+        // Only when set: every other playlist's JSON stays as it was.
+        if (localFile) 'localFile': true,
       };
 
   factory PlaylistProfile.fromJson(Map<String, dynamic> json) =>
@@ -361,6 +376,7 @@ class PlaylistProfile {
             ?.map((e) => e.toString())
             .where((s) => s.isNotEmpty)
             .toList(),
+        localFile: json['localFile'] == true,
       );
 
   bool get isXtream => mode == 'xtream';

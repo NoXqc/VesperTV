@@ -11,8 +11,8 @@
     "id": "a6ea5dde2f3fec75",
     "category": "Live TV",
     "title": "Watch catch-up TV",
-    "answer": "On a channel where your provider offers catch-up, open the Timeline guide and press Left to browse earlier programmes. Available replays have a gold ↺ mark. OK on a past programme starts the preview; OK again on that programme opens it full screen. Older hours without programme names appear as Catch-up HH:MM blocks and can also be played. How far back you can watch depends on your provider's retention window.",
-    "controls": "Android · Timeline · ← into the past · OK twice",
+    "answer": "On a channel where your provider offers catch-up, open the Timeline guide and hold Left on the programme on now to walk back through earlier programmes (once you're back in time, each press of Left steps one more). A quick press of Left on the programme on now opens the groups instead. Available replays have a gold ↺ mark. OK on a past programme starts the preview; OK again on that programme opens it full screen. Older hours without programme names appear as Catch-up HH:MM blocks and can also be played. How far back you can watch depends on your provider's retention window.",
+    "controls": "Android · Timeline · hold ← into the past · OK twice",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
@@ -21,6 +21,14 @@
     "title": "Carry on a catch-up programme",
     "answer": "Stop a catch-up replay part-way and VesperTV remembers where you were in that programme. The guide draws a thin light-blue line under it, as far as you watched. OK on it, or picking it in the Channel schedule, carries on from there with a short \"Resumed at 21:43\" message. Watch from the start and the previous / next programme buttons still start at the beginning. A programme watched to its last minutes, or one where the replay caught up with live, is forgotten. Each profile has its own places, kept on this device for 15 days. Android, Windows, Mac, Linux, iPhone and Apple TV.",
     "controls": "Timeline · OK on a programme you left part-way",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
+    "id": "3adc0c351dc7d2dc",
+    "category": "Live TV",
+    "title": "Back to the groups in one press",
+    "answer": "A quick press of Left on the programme on now opens the groups; holding it walks back into earlier programmes on a catch-up channel. On a programme later or earlier than now, Left steps one programme back as before.",
+    "controls": "Timeline: ← on the programme on now",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
@@ -115,8 +123,16 @@
     "id": "a35f7fab13c78eec",
     "category": "Live TV",
     "title": "Group menu",
-    "answer": "Add to Favourites, Colour… (a soft fade of one of 8 colours behind the group, red for your Sports group, say; shown while the remote is elsewhere; Live styles… opens a gallery of moving backgrounds downloaded from vespertv.app: Christmas snow, shooting stars, Hockey, Soccer, Football, Basketball, Fire, Neon and more, still while the remote is elsewhere and moving when it is on the group; Select more groups… at the bottom ticks several groups with OK, then Right and OK give them all one colour or style (Back cancels); Vesper or an AI app can do it too: \"make every sports group red\"), Hide Group, Move Up / Down, Move to Top, Rename… (live groups; giving it the name of another group of the same playlist merges the two, and Use the provider's name undoes a rename or a merge), and New group… to start your own group.",
+    "answer": "Add to Favourites, Colour… (a soft fade of one of 8 colours behind the group, red for your Sports group, say; shown while the remote is elsewhere; Live styles… opens a gallery of moving backgrounds downloaded from vespertv.app: Christmas snow, shooting stars, Hockey, Soccer, Football, Basketball, Fire, Neon and more, still while the remote is elsewhere and moving when it is on the group; Select more groups… at the bottom ticks several groups with OK, then Right and OK give them all one colour or style (Back cancels); Vesper or an AI app can do it too: \"make every sports group red\"), Hide Group, Move Up / Down, Move to Top, Rename… (live groups; giving it the name of another group of the same playlist merges the two, and Use the provider's name undoes a rename or a merge), and New group… to start your own group. Lock with PIN locks the group (below).",
     "controls": "Hold OK on a group",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
+    "id": "089c8a95c549e776",
+    "category": "Live TV",
+    "title": "Lock a group or category with the PIN",
+    "answer": "Live TV groups and Movies / TV Shows categories can each be locked with the parental PIN (the one locked and Kids profiles use; locking the first group sets one up). A locked group stays in its column with a padlock, but its channels or titles are left out of everything else: the other groups, Favourites, History, Search, Home and its rows, Multiview, Sports Trak, Vesper. A channel you moved or copied out of it stays locked too. OK on the group asks for the PIN and opens it (an open padlock) until VesperTV is left for longer than Settings > Profiles & startup > Lock profiles again, another profile is picked, or the group menu's Lock again now. Remove the PIN lock (with the PIN) takes it off. Locks are the same in every profile and follow Sync to your other devices. Channels from a locked group never go to the Android TV launcher's rows, even while open.",
+    "controls": "Hold OK on a group > Lock with PIN",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
@@ -251,7 +267,7 @@
     "id": "e9effa3eb8d88a8a",
     "category": "Live TV",
     "title": "How the list and guide look",
-    "answer": "Compact guide, Channel numbers, Your provider's channel numbers, Long channel names on two lines, Show group counts, Guide transparency, Quality on the preview, Keep groups open and Show channels while moving through groups all live here.",
+    "answer": "Compact guide, Channel numbers, Your provider's channel numbers, Logos only, Long channel names on two lines, Channel name width, Show group counts, Guide transparency, Quality on the preview, Keep groups open and Show channels while moving through groups all live here. Logos only shows each channel's logo, bigger, without its name, and narrows the guide's channel column so the programmes get more room; a channel without a logo keeps its name. Channel name width (Timeline) makes the channel column Wide or Wider so long names fit; the programmes get less room.",
     "controls": "Settings > Appearance > Live TV",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
@@ -269,6 +285,14 @@
     "title": "Add or fix a guide",
     "answer": "Each playlist can take its own guide link (XMLTV) and More guides for this playlist (up to 15) that fill the gaps in its own. An M3U playlist with no guide link uses the guides named in its first line (url-tvg), .xz files included. Update EPG Now reloads them all; a guide that fails is tried again later by itself.",
     "controls": "Settings > Playlists & sources > TV guide (EPG)",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
+    "id": "b27d90f01560b86f",
+    "category": "Live TV",
+    "title": "Fix a guide that's an hour off",
+    "answer": "If every programme of one guide starts too early or too late, press the time button beside that guide and move it from 12 hours back to 12 hours ahead, in half hours. The guide loads again right away with the new times. A guide used by two playlists shares its setting.",
+    "controls": "Settings > Playlists & sources > TV guide (EPG) > pick a playlist > Guide times",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
@@ -371,8 +395,16 @@
     "id": "e6de9b283101b4b8",
     "category": "Full screen",
     "title": "Side panel",
-    "answer": "Last channels, My Teams and Live now, without leaving the video. OK on one switches to it; Back closes the panel. Phone: swipe right to open, swipe left to close. Settings → Playback → Live TV: Keep the side panel open leaves it open after OK (OK on the channel already playing closes it), and Switch channels while moving in the side panel plays the row you stop on.",
+    "answer": "Last channels, Favourites, My Teams and Live now, without leaving the video. OK on one switches to it; Back closes the panel. Phone: swipe right to open, swipe left to close. Settings → Playback → Live TV: Keep the side panel open leaves it open after OK (OK on the channel already playing closes it), and Switch channels while moving in the side panel plays the row you stop on.",
     "controls": "← LIVE",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "07e79af62b2ddb13",
+    "category": "Full screen",
+    "title": "Favourites drawer",
+    "answer": "Set an arrow in the player (or holding one) to Favourites, for example Right in the player, and it opens the side panel straight on your favourite channels: the same channels in the same order as the TV tab's Favourites group, each with what's on now (and its playlist's name when they come from more than one). The channel playing says WATCHING and the highlight starts on it. Up / Down move, OK switches to the channel, Left / Right reach the panel's other tabs, Back closes it. The side panel opened with Left has the Favourites tab too. Out of the box no arrow opens it: Left is still the side panel and Right the last channel. TV boxes and Apple TV.",
+    "controls": "Settings › Backup & devices › Remote › an arrow = Favourites LIVE · TV",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
@@ -389,6 +421,14 @@
     "title": "Pull stats",
     "answer": "The game's box score and stats open beside the panel, over the video.",
     "controls": "Hold OK on a game in the side panel",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "c89860e8eb1a2822",
+    "category": "Full screen",
+    "title": "Game stats while you watch a game",
+    "answer": "When the channel you are watching shows a game Sports Trak knows (one of your leagues, live or starting within 30 minutes), the options row ( OK then ▼ ) has a Game stats button after Sources. It opens the game's score, box score, top performers, team stats and standings over the whole picture, see-through, and the score keeps up with the game. ▲ ▼ scroll, Watch on switches to another channel showing the game (remembered for that game), Back closes. On a phone or an iPhone it is in the pill's More, on Apple TV in the options row, on a computer a button in the player bar. Settings → Backup & devices → Remote can put it on an arrow (on a TV). It shows only while Sports Trak is on; Hide scores hides the score there too.",
+    "controls": "Options row → Game stats · phone: More → Game stats LIVE",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
@@ -411,7 +451,7 @@
     "id": "781cd08e30d0c973",
     "category": "Full screen",
     "title": "Choose what the arrows do in the player",
-    "answer": "Left, Right, Up and Down in the full-screen live player, with nothing on screen, can each do something else: side drawer, last channel, channel up / down, player bar, back to the guide, or one of the options row's buttons (Sources, Audio track, Subtitles, Audio sync, Recall, Watch from the start, Reload channel, Live buffer, Stream info, Picture, Multiview, Search). Each arrow can also get a second action when you hold it for half a second: out of the box, hold Right opens Sources (the drawer on the right) while a short Right is still the last channel. The Siri Remote on Apple TV does the same. A button the channel doesn't have (Watch from the start without catch-up) does nothing.",
+    "answer": "Left, Right, Up and Down in the full-screen live player, with nothing on screen, can each do something else: side drawer, Favourites (the side drawer on your favourite channels), last channel, channel up / down, player bar, back to the guide, or one of the options row's buttons (Sources, Audio track, Subtitles, Audio sync, Subtitle sync, Recall, Watch from the start, Reload channel, Live buffer, Stream info, Picture, Multiview, Search). Each arrow can also get a second action when you hold it for half a second: out of the box, hold Right opens Sources (the drawer on the right) while a short Right is still the last channel. The Siri Remote on Apple TV does the same. A button the channel doesn't have (Watch from the start without catch-up) does nothing.",
     "controls": "Settings › Backup & devices › Remote LIVE · TV",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
@@ -459,15 +499,31 @@
     "id": "5f71da8ddda39a6a",
     "category": "Full screen",
     "title": "More options",
-    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Audio track, Subtitles, Audio sync, linked channel, Multiview, Sources, Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player's pill.",
+    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Sleep timer, Audio track, Subtitles, Audio sync, Subtitle sync (while subtitles are on), linked channel, Multiview, Sources, Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player's pill.",
     "controls": "OK then ▼ TV",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "501346ce3ed8a71f",
+    "category": "Full screen",
+    "title": "Sleep timer",
+    "answer": "Stops playback after 15 minutes to 2 hours, or at the end of the programme on now. The tile counts down while it runs, through channel changes. A minute before the end, Still watching? asks: Keep watching adds 30 minutes, Stop now (or no answer) stops playback and leaves the guide, so the TV's own screen saver and standby can take over. Pick Timer off to cancel it.",
+    "controls": "Player options > Sleep",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "602f4bda90b74876",
+    "category": "Full screen",
+    "title": "Each channel keeps its audio",
+    "answer": "The audio track you pick on a live channel (for example French instead of English) comes back every time you watch that channel, catch-up included. Channels you never changed keep your preferred audio language (Settings > Playback > Audio & subtitles).",
+    "controls": "Player options > Audio track",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
     "id": "98912a8bd7597704",
     "category": "Full screen",
     "title": "The player's pill",
-    "answer": "On a phone or tablet the player's buttons sit in a pill at the bottom, like the tabs: Favourite, Recent (or Next episode on a series), Audio & subtitles, Info and More. Audio & subtitles and More swap the pill for their own buttons (Audio track, Subtitles, Audio sync; Start over, Reload, Skip buttons, Live buffer, Multiview...): slide it sideways when they don't all fit, and Back brings the first pill back. In catch-up the pill starts with LIVE, Previous and Next programme. Android phones, iPhone and iPad.",
+    "answer": "On a phone or tablet the player's buttons sit in a pill at the bottom, like the tabs: Favourite, Recent (or Next episode on a series), Audio & subtitles, Info and More. Audio & subtitles and More swap the pill for their own buttons (Audio track, Subtitles, Audio sync, Subtitle sync; Start over, Reload, Skip buttons, Live buffer, Multiview...): slide it sideways when they don't all fit, and Back brings the first pill back. In catch-up the pill starts with LIVE, Previous and Next programme. Android phones, iPhone and iPad.",
     "controls": "Phone: tap the picture PHONE",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
@@ -501,6 +557,14 @@
     "title": "Audio sync (audio delay)",
     "answer": "If the sound is ahead of or behind the picture, open Audio sync and press Right (sound later) or Left (sound earlier) in 25 ms steps (hold to go faster, up to 5 seconds either way); it changes as you press, so line it up by eye, then OK. Also in Settings › Playback › Audio delay. Applies to this device, every channel.",
     "controls": "Options row: Audio sync ANDROID",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "23d1c7f70685d59d",
+    "category": "Full screen",
+    "title": "Subtitle sync (subtitle delay)",
+    "answer": "If the subtitles come before or after the voices, open Subtitle sync and press Right (subtitles later) or Left (subtitles earlier) in 0.1 s steps (hold to go faster, up to 10 seconds either way); they move as you press, so line them up by eye, then OK. It is kept for that movie, for every episode of that show, or for that live channel and its catch-up; anything else starts with no delay, and Reset goes back to none. The button shows while subtitles are on or the title has a delay, and Subtitles › Subtitle sync is always there. Works with subtitles in the file, closed captions and subtitles from your add-ons; on a live channel, earlier only goes as far as the stream is buffered. Android boxes and phones (phones: Audio & subtitles in the pill), computers, iPhone and Apple TV (there with the mpv player for now: Settings › Playback › Video player).",
+    "controls": "Options row: Subtitle sync · Subtitles › Subtitle sync",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
@@ -731,7 +795,7 @@
     "id": "32c9f27f491315af",
     "category": "Movies & Shows",
     "title": "Expand catalog",
-    "answer": "The whole group as a grid, with sorting (and TMDB release-date sorting if you added a TMDB key).",
+    "answer": "The whole group as a grid, with Sort and Year at the top right (on a phone, under the group's name): Up from the top row of titles, Left / Right between them. Sort orders the titles: A to Z, rating, date added, or TMDB release date if you added a TMDB key. Year keeps one decade (the 1980s) or one year (1984); the menu lists the ones the group has, newest first, with how many titles each. It goes by the year in a title's name, else its TMDB date, and Sort still orders what it keeps. All years shows everything again. The choice stays on that group until VesperTV closes.",
     "controls": "Hold OK on a group",
     "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
   },
@@ -749,6 +813,14 @@
     "title": "Wide cards and expanded groups",
     "answer": "Wide cards shows 16:9 pictures instead of posters in the rows and Expand catalog. Open groups as expanded catalog opens a group straight into its full grid.",
     "controls": "Settings > Appearance > Movies & TV Shows",
+    "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
+  },
+  {
+    "id": "63ff9ed0f31de539",
+    "category": "Movies & Shows",
+    "title": "A Favourites tab for movies and shows",
+    "answer": "Off unless you turn it on. It adds a Favourites tab after TV Shows (the tabs on the left, the top pill, a phone's bottom tabs and the Sports Mode rail) with a row of your favourite movies and a row of your favourite shows: the titles you starred, one row per playlist (or one A–Z row with Mix playlists in Favourites). Movies and TV Shows on its left jump to their row. OK opens the movie or show page; Hold OK opens the poster's menu, where Remove from Favourites takes it off the tab at once. Favourite channels stay in Live TV's Favourites group and the player's Favourites drawer. A hidden Movies or TV Shows tab keeps its row off this tab too. Just for this profile; every device.",
+    "controls": "Settings > Appearance > Tabs > Favourites",
     "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
   },
   {
@@ -784,11 +856,35 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "73745495d3b99c6f",
+    "category": "Media Hub",
+    "title": "When your internet provider blocks a provider",
+    "answer": "Android, Apple TV and iPhone: pick Cloudflare (1.1.1.1) or Google (8.8.8.8) for that playlist and its lists, guides and channels look up the provider's name there (DNS over HTTPS) instead of your internet provider's DNS. System, the default, uses your internet provider's DNS and asks Cloudflare / Google on its own when it can't find the provider. This device only; applies from the next channel. Android's recordings and computers keep the system's DNS for now.",
+    "controls": "Settings › Playlists & sources › Playlist Manager › a playlist › DNS",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
+    "id": "5e3e834d4a853808",
+    "category": "Media Hub",
+    "title": "A playlist through a WireGuard tunnel (VPN)",
+    "answer": "Android: import the WireGuard file (.conf) your VPN provider or your own server gave you: type or paste it, give a link to it, pick it on a phone, or press From phone and send it from your phone over your Wi-Fi. Then pick that tunnel for a playlist (Playlist Manager, or Add Playlist once a tunnel is there): its lists, guides and channels go through the tunnel, nothing else on the device does, and no VPN permission is asked. If the tunnel doesn't answer when a channel starts, VesperTV asks before playing it without the tunnel. OK on a tunnel tests, renames or removes it. Kept on this device only (not synced, transferred or in backups): import it on each device. Recordings still connect directly; computers and Apple devices don't have it.",
+    "controls": "Settings › Playlists & sources › WireGuard, then Playlist Manager › a playlist › WireGuard",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "0de72513fd5c8f71",
     "category": "Media Hub",
     "title": "A Trakt or Simkl account for each profile",
     "answer": "Each profile can have its own Trakt and Simkl account. Open the profile, go to Trakt & Simkl and connect: a code shows on the screen, enter it on the Trakt or Simkl page from your phone (on a phone, Open in browser and Copy code do it on the same phone). With more than one profile, VesperTV then asks which profiles get the account. To give a profile its own: OK on the connected account › Use another account on this profile. An account another profile already has can be used without signing in again. Each profile's plays go to its own account, and its watched marks come from it. Profiles (same menu) chooses who uses an account; Disconnect removes it from every profile that uses it. A Kids profile gets none unless you add it there.",
     "controls": "Media Hub sources › Add a source › Trakt & Simkl",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
+    "id": "476f2a3e2a96f100",
+    "category": "Media Hub",
+    "title": "Pick up where Trakt says you are",
+    "answer": "The same list as Trakt's own Continue Watching: TV shows you are part-way through (even when you watched the last episode to the end) and episodes you paused, latest first, without the shows you hid or dropped on Trakt; in Movies, the films you paused. It is read again 5 minutes after the last time, and right after you stop or pause something in VesperTV, on Home too.",
+    "controls": "Media Hub › TV Shows / Movies › Continue watching on Trakt",
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
@@ -992,6 +1088,102 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "977f8a70c44171cd",
+    "category": "V-Musik",
+    "title": "V-Musik: music from YouTube Music",
+    "answer": "V-Musik plays music from YouTube Music, with no account needed (signing in is optional: V-Musik settings, below). Open it from the tabs (the side menu, the top pill or the phone's tab bar). Its own tabs: Home, New, Radio, Library and Search. Settings > General > Tabs > V-Musik hides it; a Kids profile starts without it. Not on iPhone or Apple TV.",
+    "controls": "V-Musik in the tabs (Android, computers)",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "286a69a180cdbf62",
+    "category": "V-Musik",
+    "title": "Quick picks made from what you play",
+    "answer": "Home is built from your own listening: Quick picks (songs that go with what you played lately, not ones you heard in the last two days), Listen again, Your stations (the artists you play most) and Forgotten favourites (songs you played a lot but not for three weeks), then YouTube Music's new and popular music. The mood chips at the top (Relax, Workout...) open playlists for that mood. Play a few songs and Home fills up.",
+    "controls": "Home",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "6560a31fc4b7e027",
+    "category": "V-Musik",
+    "title": "Play a song, or its menu",
+    "answer": "OK on a song plays it, followed by its radio (songs that go with it), like YouTube Music. In an album or a playlist, OK plays from that song on. Hold OK (or press and hold on a touch screen) for the song's menu: Play next, Add to queue, Start radio, Like, Add to playlist..., Go to album, Go to artist.",
+    "controls": "OK on a song · hold OK",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "ee1bcdc664b42ec4",
+    "category": "V-Musik",
+    "title": "Now playing",
+    "answer": "What plays shows at the bottom (above the tabs on a phone): Play / Pause and Next are right there; OK on the song opens Now playing. There: Like, Add to playlist and Start radio beside the title, the bar (on a remote, Left / Right skip 10 seconds while it is selected), Shuffle, Previous, Play / Pause, Next and Repeat (all / this song). Along the bottom: Lyrics (they follow the song when timed lyrics exist), Up next (the queue: OK plays a song, hold OK to remove or move it), Sound and Info. The remote's Play / Pause, Next, Previous, Fast forward and Rewind keys work in V-Musik.",
+    "controls": "The mini player · OK",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "66d2c5958c6a477a",
+    "category": "V-Musik",
+    "title": "Loudness, autoplay, stop the music",
+    "answer": "Same loudness for every song turns loud songs down to YouTube Music's level. Keep playing similar songs: when an album or playlist ends, a radio of its last song carries on. Stop the music: after 15 to 90 minutes, or at the end of this song.",
+    "controls": "Now playing > Sound",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "4f9d73393b2b4e6d",
+    "category": "V-Musik",
+    "title": "Liked songs, playlists and Import from Spotify",
+    "answer": "Library has your Liked songs, History, your playlists (New playlist; hold OK on a song > Add to playlist...) and the albums, playlists and artists you saved (Save on their page). Import from Spotify (also in V-Musik settings) has three ways: your whole Spotify library (ask Spotify for your data: Account > Privacy > Download your data > Account data; Spotify emails a ZIP; bring it here: on a phone or computer pick the file, on a TV box scan the QR code with any phone on the same Wi-Fi and pick the ZIP there): Liked Songs, every playlist, saved albums and artists, and your recent listening for the Quick picks; V-Musik finds each song on YouTube Music, a big library takes a while and carries on while VesperTV is open, and a second import only adds what's new. One playlist or album : a public link (on a TV box, send it from your phone). Through your YouTube Music account : copy Spotify to YouTube Music with a transfer service such as TuneMyMusic or Soundiiz, then sign in to YouTube Music in V-Musik settings. Each profile has its own library; history stays on the device.",
+    "controls": "Library",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "f51d53e73930d8df",
+    "category": "V-Musik",
+    "title": "V-Musik settings, in sections",
+    "answer": "V-Musik settings open on a few sections, each with its own page: YouTube Music account, Playback, Look, Import from Spotify, Storage and App. On a page, OK (or a tap) on a card opens it in place and shows its settings; again closes it. Playback : Sound: Equalizer (10 bands from 31 Hz to 16 kHz, Preamp, Reset to flat, 15 presets and your own with Save as preset; on a remote Left / Right picks a band, Up / Down moves it; it changes V-Musik's music only), Output (Automatic or a speaker, headphones, Bluetooth, HDMI: the one in use now is marked; Android and computers), Sound quality (High, or Data saver: about 50 kbit/s instead of 130, from the next song), the same loudness for every song; Listening: keep playing similar songs when an album or playlist ends. Look , on a phone: the glass of the mini player and the tab bar, with a preview at the top: Frost (see-through, blurred; off = solid glass, lighter for the phone), Frost amount, Colour (how dark the glass is), Tint (a colour mixed in) and the light along the edge, Back to the first look; Bars (merge the bars when scrolling); and on every device Now playing's background: the cover's colours, lighter, or black. Storage : what V-Musik keeps on this device (its covers, your library, the listening history, the queue; it downloads no songs), Clear covers (they download again when they show) and Clear listening history (Quick picks start over; your liked songs and playlists stay). App : Open VesperTV on V-Musik, and the language (V-Musik speaks VesperTV's).",
+    "controls": "V-Musik settings: the Settings tab (TV boxes, computers) or the round button at the top of Home (phones)",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "575e3ac9406d6b08",
+    "category": "V-Musik",
+    "title": "Your own YouTube Music: sign in (optional)",
+    "answer": "Sign in to YouTube Music to get your own Quick picks and mixes on Home, and your liked music, playlists, albums and the artists you follow in Library. A song you like in V-Musik is liked on your account too, and the songs you play go into your YouTube history so its Quick picks learn from them (a switch turns that off). On a phone or a computer: Sign in with Google. On a TV box: Use your phone shows a QR code; scan it with an Android phone that has VesperTV, on the same Wi-Fi, and sign in to Google there: the sign-in goes straight to the TV. On an iPhone, use Sign in on this TV instead. Each profile signs in on its own. The sign-in stays on that device: it never goes into sync, backups, Transfer or Send log, and never to VesperTV. Sign out forgets it. If Google signs the device out (a password change), V-Musik says so and asks you to sign in again.",
+    "controls": "V-Musik settings > YouTube Music account (or Sign in on Home / Library)",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "736be11e14e07a6c",
+    "category": "V-Musik",
+    "title": "One bar while you scroll",
+    "answer": "Off at first. On: at the top of a page the mini player sits over the tabs as usual; scroll down and they become one bar: Home, the song, Search. Home there shows the whole tab row again (without the player) until you scroll again; the top of the page shows both bars.",
+    "controls": "V-Musik settings > Merge the bars when scrolling (phones)",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "18bc71827856455b",
+    "category": "V-Musik",
+    "title": "Watch the song's video",
+    "answer": "When a song has a music video (its official video, found on YouTube Music), Now playing shows a Video button at the top, and a song's hold menu has Watch the video once V-Musik knows it. The video plays full screen with its picture and sound while the music pauses; Back (or the video's end) brings you back to Now playing and the song carries on from the same point when the video is the same length, else from where it was. On a remote: OK or Play / Pause pauses, Left / Right skip 10 seconds, Up / Down show the bar. On a phone the video turns the screen sideways. Not on Kids profiles, not on iPhone or Apple TV.",
+    "controls": "Now playing > Video · Hold OK on a song > Watch the video",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "b00f974d122300d1",
+    "category": "V-Musik",
+    "title": "One at a time",
+    "answer": "Starting music stops the live channel, and starting a channel or a movie pauses the music. Back on the guide with music playing, the channel waits behind \"Hold > to resume\". On a phone the music goes on with the screen off or another app open, with its controls in the notification and on the lock screen; swiping VesperTV away from the recent apps stops it. If YouTube asks to confirm you are not a bot (often a VPN), V-Musik can't play on that connection: try another VPN server or turn it off.",
+    "controls": "Music and live TV",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "b66cb85a930f1d27",
+    "category": "V-Musik",
+    "title": "Music with Vesper AI or an AI app",
+    "answer": "Vesper AI and AI apps connected to VesperTV can search V-Musik and play a song (then a radio of songs like it), an album, an artist's radio or one of your playlists, pause and skip, say what's playing and what comes next, add songs to the queue and like a song. They can make a playlist in your V-Musik Library: give it a name, how many songs, a description (\"chill evening\", \"90s rock\") and artists as references (\"like Zach Bryan and Tyler Childers\": their songs and songs like theirs fill it up) or as the only artists (\"only Taylor Swift\"). The AI picks songs for the description, V-Musik finds each one on YouTube Music (the ones it can't find are left out and named) and the same song never goes in twice. They can add songs to a playlist the same way. Ask on the TV first asks before music plays or a playlist is made. An AI app connected before this version needs its connector reconnected to see it. Not on iPhone or Apple TV.",
+    "controls": "Ask your AI: make me a 30-song road trip playlist like Zach Bryan · play Norah Jones · next song · what's playing?",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
     "id": "e4983d3c7375ece1",
     "category": "Sports Trak",
     "title": "No scores with a VPN",
@@ -1061,6 +1253,30 @@
     "title": "Game menu",
     "answer": "Play here, choose another channel, Record until the show ends / until I stop it (Android).",
     "controls": "Hold OK on a game",
+    "url": "https://vespertv.app/remote.html#Sports%20Trak"
+  },
+  {
+    "id": "a9f588b12d978bec",
+    "category": "Sports Trak",
+    "title": "Watch a game's highlights",
+    "answer": "Once a game is over, its menu (and its stats window, once videos are found) has Highlights: ESPN's clips and, for NHL and MLB games, the league's own condensed game, recap and every goal or play (NHL in French when the app is). OK plays one full screen and the ones after it follow at the end of each (Settings > Playback > Up Next off: one at a time); Back returns to the list. The leagues usually post them within a few hours after the game. Not in the App Store versions.",
+    "controls": "Hold OK on a finished game > Highlights",
+    "url": "https://vespertv.app/remote.html#Sports%20Trak"
+  },
+  {
+    "id": "c289d6959317f2c5",
+    "category": "Sports Trak",
+    "title": "Game stats from the game menu",
+    "answer": "Right above Play here (one ▲ from it): the game's box score, top performers, team stats, injuries and both teams' standings, as See all shows them. Watch on plays the game on that channel. While you watch a game full screen, the player's options row has Game stats too.",
+    "controls": "Hold OK on a game → Game stats",
+    "url": "https://vespertv.app/remote.html#Sports%20Trak"
+  },
+  {
+    "id": "270c4a470d92de66",
+    "category": "Sports Trak",
+    "title": "Highlights by league, day and team",
+    "answer": "Sports Trak's Highlights page lists a league's finished games: pick the league along the top, then Day (the last 3 or 7 days, or one day of the last two weeks) and Team (all teams, your My Teams first). With a team picked, Day also offers the last 30 days and the whole season. Resting on a game shows how many videos it has; OK opens them (they play as in the game menu), hold OK opens the game's menu. Hide scores hides the scores here too. Not in the App Store versions.",
+    "controls": "OK on Highlights (beside My Teams)",
     "url": "https://vespertv.app/remote.html#Sports%20Trak"
   },
   {
@@ -1528,6 +1744,22 @@
     "url": "https://vespertv.app/remote.html#Vesper%20AI"
   },
   {
+    "id": "fcfcf95a2fe74116",
+    "category": "Vesper AI",
+    "title": "Every game of the day, and the ones with no channel",
+    "answer": "An AI app sees every game of the day in your Sports Trak leagues, live games first, 60 at a time (it asks for the next page itself), with the channel Sports Trak matched or none, and how many games are live, upcoming or over and how many have no channel. Ask which live games have no channel: it lists them, can look for a channel for each in your playlists, and saves the ones it is sure of after one OK on the TV. Reconnect the connector after updating VesperTV so the AI app sees the change.",
+    "controls": "Ask your AI: which live NCAA games have no channel?",
+    "url": "https://vespertv.app/remote.html#Vesper%20AI"
+  },
+  {
+    "id": "056aedb3b2f01453",
+    "category": "Settings",
+    "title": "Add a playlist from a file",
+    "answer": "For an M3U file instead of a link. On a phone, computer or iPhone, Choose a file opens the system picker (Downloads, Google Drive, iCloud Drive…). On a TV box or Apple TV, scan the QR code with your phone on the same Wi-Fi, pick the file on the phone and tap Send to TV (an Android TV box with a file picker can use Choose a file too). The name fills in from the file: check it and press Add Playlist. VesperTV keeps its own copy, so the playlist stays on this device: Sync leaves it out, Transfer and backups take it along, and Update Content reads that copy again. For a newer file, open the playlist in Playlist Manager and choose the file again.",
+    "controls": "Settings › Playlists & sources › Playlist Manager › Add Playlist › File",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "7b2c12df5f9339e9",
     "category": "Settings",
     "title": "Move or copy channels to a group",
@@ -1549,6 +1781,14 @@
     "title": "Sort the groups on your phone",
     "answer": "On a TV box or computer, Use your phone (top right of Group Management, or under Confirm) shows a QR code. Scan it: the playlist editor opens on your phone at that playlist's Groups page. Live TV, Movies and TV Shows at the top switch between the three lists; hide, show and drag the groups, then press Save groups: Group Management on the TV changes at once. The phone stays connected until you leave Group Management. When you add an Xtream playlist, the Download content question also offers Choose on your phone: the same, before the playlist is saved, and nothing downloads until you press Confirm on the TV.",
     "controls": "Group Management → Use your phone",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
+    "id": "caab1991ace05498",
+    "category": "Settings",
+    "title": "Sort and edit Favourites on your phone",
+    "answer": "Open the editor on your phone or PC and pick Favourites: your favourite live channels for the profile in use, from every playlist, in the order the TV's Favourites shows them. Drag a channel, use the arrows or tap its number to give it a place, then press Save order: the TV shows that order at once (if Sort favourites had them A–Z, the TV goes back to your own order). ✕ takes a channel out of Favourites at once, and Undo puts it back. A channel that is only there because its whole group is starred says so, and ✕ offers to unstar that group (channels you starred one by one stay). The search under the list adds channels from any playlist; Star it too keeps a channel when you later unstar its group.",
+    "controls": "Settings → Playlists & sources → Playlist editor → Favourites",
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
@@ -1640,6 +1880,14 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "f140a8c207fc6287",
+    "category": "Settings",
+    "title": "What changed in each version",
+    "answer": "The recent updates, newest first, with the one on this device marked Installed (test builds too when your Update channel is Test builds). OK opens a version's notes; Up and Down scroll them. When an update pops up at launch, Up from its buttons scrolls its notes too.",
+    "controls": "Settings > Backup & devices > Release notes",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "3e6554cb66a382c6",
     "category": "Settings",
     "title": "Test builds",
@@ -1651,7 +1899,7 @@
     "id": "3686d09906f0f358",
     "category": "Settings",
     "title": "Startup and updates",
-    "answer": "Fast startup opens Live TV while Movies and TV Shows still load. Update in the background keeps updating while you watch, and Update while VesperTV is closed refreshes the guide and playlists with the app closed. Ask before exiting makes Back at the start ask Exit or Stay. Exit VesperTV at the bottom of the menu closes it fully; Back keeps it ready.",
+    "answer": "Open on picks where the app opens: Home, TV, Movies, TV Shows, Media Hub, Sports Trak, or V-Musik (Android and computers: no channel plays at start then). It's that device's own choice, never synced. Fast startup opens Live TV while Movies and TV Shows still load. Update in the background keeps updating while you watch, and Update while VesperTV is closed refreshes the guide and playlists with the app closed. Ask before exiting makes Back at the start ask Exit or Stay. Exit VesperTV at the bottom of the menu closes it fully; Back keeps it ready.",
     "controls": "Settings > Profiles & startup > Startup",
     "url": "https://vespertv.app/remote.html#Settings"
   },
@@ -1691,7 +1939,7 @@
     "id": "7f45c4d75b6d20c4",
     "category": "Settings",
     "title": "Remove a prefix from every group or channel name",
-    "answer": "Open the editor on your phone or PC, add a Rename rule, type the text to remove in Find (for example USA | with its spaces) and leave Replace empty. In: Name changes channel names, In: Group changes Live TV group names. Preview shows how many change; Save applies it, and it runs again on every content update. Groups that end up with the same name merge into one; a renamed group keeps its place, star, colour and hidden state. A group you rename by hand in the Groups tab keeps your name. Merging groups in the Groups tab never hides them: if a hidden group already has that name, the merged group stays shown. The Groups tab's Undo takes back changes one at a time, then your last Save groups. Vesper or an AI app can do all of it too: \"remove USA from my group names\", \"merge Documentary into Entertainment\", \"copy the Documentary channels into Entertainment\".",
+    "answer": "Open the editor on your phone or PC, add a Rename rule, type the text to remove in Find (for example USA | with its spaces) and leave Replace empty. In: Name changes channel names, In: Group changes Live TV group names. Preview shows how many change; Save applies it, and it runs again on every content update. Groups that end up with the same name merge into one; a renamed group keeps its place, star, colour and hidden state. A group you rename by hand in the Groups tab keeps your name. Merging groups in the Groups tab never hides them: if a hidden group already has that name, the merged group stays shown. The Groups tab's Undo takes back changes one at a time, then your last Save groups. Vesper or an AI app can do all of it too: \"remove USA from my group names\", \"merge Documentary into Entertainment\", \"copy the Documentary channels into Entertainment\". + Clean-up preset… adds ready-made rules: country tags from channel or group names (only the tags your playlist uses, like US: or [UK] ), quality tags (HD, FHD, 4K, HEVC…), 24/7 and decorations (★ ● ▶). They are normal rules: Preview first, change or delete them, then Save.",
     "controls": "Settings → Playlists & sources → Playlist editor → Rules & cleanup",
     "url": "https://vespertv.app/remote.html#Settings"
   },
@@ -1699,7 +1947,7 @@
     "id": "c3203008f5c8288d",
     "category": "Settings",
     "title": "Playlist editor",
-    "answer": "Opens a page on your phone or computer (scan the QR, or type the address and code) to clean up a playlist: rename channels and groups, set logos, hide lower-quality copies, add fallback channels, link many channels to one guide (Link guide…), set the channel order, test streams and hide groups by country. Changes stay through playlist updates.",
+    "answer": "Opens a page on your phone or computer (scan the QR, or type the address and code) to clean up a playlist: rename channels and groups, set logos, hide lower-quality copies, add fallback channels, link many channels to one guide (Link guide…), set the channel order, sort and edit your Favourites, test streams and hide groups by country. Changes stay through playlist updates.",
     "controls": "Settings > Playlists & sources > Playlist editor (Test flight)",
     "url": "https://vespertv.app/remote.html#Settings"
   },
@@ -1731,7 +1979,7 @@
     "id": "e376839ed32e3661",
     "category": "Sync",
     "title": "What syncs between devices",
-    "answer": "Playlists, viewer profiles, favourites and their order, hidden groups and channels, own groups, watch positions, recently played / Continue Watching lists, Sports Trak preferences, Media Hub sources/favourites/resume/history and shared settings sync. Layout, enabled playlists on this box, playlist/guide caches, current viewer, PIN lockout and backup timers stay on this device. Profile photos and imported M3U files do not sync in this first version. Continue Watching and Media Hub Recently watched merge newest first. Sync copies your setup, not channels or video files.",
+    "answer": "Playlists, viewer profiles, favourites and their order, hidden groups and channels, own groups, watch positions, recently played / Continue Watching lists, Sports Trak preferences, Media Hub sources/favourites/resume/history and shared settings sync. Layout, enabled playlists on this box, playlist/guide caches, current viewer, PIN lockout and backup timers stay on this device. Profile photos do not sync in this first version. A playlist added from a file (Add Playlist › File, Import from storage) stays on its device: Sync leaves it out, Transfer and backups take it along. Continue Watching and Media Hub Recently watched merge newest first. Sync copies your setup, not channels or video files.",
     "controls": "Settings > Backup & devices > Sync",
     "url": "https://vespertv.app/remote.html#Sync"
   },

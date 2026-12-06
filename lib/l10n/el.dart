@@ -559,6 +559,8 @@ const Map<String, String> kEl = {
   "No titles match these filters.":
       "Κανένας τίτλος δεν ταιριάζει με αυτά τα φίλτρα.",
   "{n}s": "Δεκαετία {n}",
+  "Year": "Έτος",
+  "All years": "Όλα τα έτη",
   "Browse": "Περιήγηση",
   "Playlist": "Λίστα",
   "Previous": "Προηγούμενο",
@@ -1444,8 +1446,8 @@ const Map<String, String> kEl = {
   "The transfer didn't go through. Try again.":
       "Η μεταφορά δεν ολοκληρώθηκε. Δοκιμάστε ξανά.",
   "Transfer complete": "Η μεταφορά ολοκληρώθηκε",
-  "VesperTV will close now. Open it again to load your playlists.":
-      "Το VesperTV θα κλείσει τώρα. Ανοίξτε το ξανά για να φορτώσουν οι λίστες σας.",
+  "{app} will close now. Open it again to load your playlists.":
+      "Το {app} θα κλείσει τώρα. Ανοίξτε το ξανά για να φορτώσουν οι λίστες σας.",
   "Enter the code shown on the other device":
       "Εισαγάγετε τον κωδικό που εμφανίζεται στην άλλη συσκευή",
   "Ready to copy": "Έτοιμο για αντιγραφή",
@@ -2172,6 +2174,51 @@ const Map<String, String> kEl = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Προσθήκη λιστών M3U και πηγών Media Hub από USB ή εξωτερικό μέσο",
   "Choose a folder": "Επιλογή φακέλου",
+  // Add Playlist > File (2026-12-05).
+  "This file is empty.": "Αυτό το αρχείο είναι κενό.",
+  "This file is too big (over {mb} MB).":
+      "Αυτό το αρχείο είναι πολύ μεγάλο (πάνω από {mb} MB).",
+  "This file is one stream (HLS), not a list of channels.":
+      "Αυτό το αρχείο είναι μία ροή (HLS), όχι λίστα καναλιών.",
+  "This is not a channel playlist. Choose an M3U file.":
+      "Αυτή δεν είναι λίστα καναλιών. Επιλέξτε ένα αρχείο M3U.",
+  "All files": "Όλα τα αρχεία",
+  "Send it from your phone": "Στείλτε το από το κινητό σας",
+  "Scan this code with your phone on the same Wi-Fi as this TV and pick the playlist file there (Downloads, Google Drive, iCloud…). It comes straight to this TV, not through the internet.":
+      "Σαρώστε αυτόν τον κωδικό με το κινητό σας στο ίδιο Wi-Fi με αυτή την τηλεόραση και διαλέξτε εκεί το αρχείο της λίστας (Λήψεις, Google Drive, iCloud…). Έρχεται κατευθείαν σε αυτή την τηλεόραση, όχι μέσω διαδικτύου.",
+  "No network address found. Connect this TV to your Wi-Fi or network, then try again.":
+      "Δεν βρέθηκε διεύθυνση δικτύου. Συνδέστε αυτή την τηλεόραση στο Wi-Fi ή στο δίκτυό σας και δοκιμάστε ξανά.",
+  "Pick the playlist file and tap Send to TV.":
+      "Διαλέξτε το αρχείο της λίστας και πατήστε Send to TV.",
+  "Check the name here, then press Add Playlist.":
+      "Ελέγξτε εδώ το όνομα και μετά πατήστε Προσθήκη λίστας.",
+  "Receiving… {size}": "Λήψη… {size}",
+  "Received {name}. Send another file to replace it.":
+      "Λήφθηκε το {name}. Στείλτε άλλο αρχείο για να το αντικαταστήσετε.",
+  "This device has no file picker. Send the file from your phone instead.":
+      "Αυτή η συσκευή δεν έχει επιλογέα αρχείων. Στείλτε το αρχείο από το κινητό σας.",
+  "Could not read this file.": "Δεν ήταν δυνατή η ανάγνωση αυτού του αρχείου.",
+  "Received {name} from your phone. Check the name, then press Add Playlist.":
+      "Λήφθηκε το {name} από το κινητό σας. Ελέγξτε το όνομα και μετά πατήστε Προσθήκη λίστας.",
+  "Playlist file": "Αρχείο λίστας",
+  "Copying the file…": "Αντιγραφή του αρχείου…",
+  "Current file: {name}": "Τρέχον αρχείο: {name}",
+  "No file chosen yet.": "Δεν έχει επιλεγεί αρχείο ακόμη.",
+  "Choose a file": "Επιλογή αρχείου",
+  "Choose another file": "Επιλογή άλλου αρχείου",
+  "The playlist stays on this device: Sync leaves it out, Transfer and backups take it along. Update Content reads this copy again; for a newer file, choose it again.":
+      "Η λίστα μένει σε αυτή τη συσκευή: ο Συγχρονισμός την αφήνει έξω, η Μεταφορά και τα αντίγραφα ασφαλείας την παίρνουν μαζί τους. Η Ενημέρωση περιεχομένου διαβάζει ξανά αυτό το αντίγραφο· για νεότερο αρχείο, επιλέξτε το ξανά.",
+  "Choose a playlist file first.": "Επιλέξτε πρώτα ένα αρχείο λίστας.",
+  "The file is gone. Choose it again.":
+      "Το αρχείο δεν υπάρχει πια. Επιλέξτε το ξανά.",
+  "File": "Αρχείο",
+  "On this device only: Sync leaves it out. Update Content reads this copy again; for a newer file, choose it again.":
+      "Μόνο σε αυτή τη συσκευή: ο Συγχρονισμός την αφήνει έξω. Η Ενημέρωση περιεχομένου διαβάζει ξανά αυτό το αντίγραφο· για νεότερο αρχείο, επιλέξτε το ξανά.",
+  "Choose the file again": "Επιλογή του αρχείου ξανά",
+  "The playlist file is no longer on this device. Choose it again in Playlist Manager.":
+      "Το αρχείο της λίστας δεν είναι πια σε αυτή τη συσκευή. Επιλέξτε το ξανά στη Διαχείριση λιστών.",
+  "Page does not open on the phone? A VPN on this TV can block it: turn the VPN off while you send the file.":
+      "Η σελίδα δεν ανοίγει στο κινητό; Ένα VPN σε αυτή την τηλεόραση μπορεί να τη μπλοκάρει: απενεργοποίησε το VPN όσο στέλνεις το αρχείο.",
   "Import from storage?": "Εισαγωγή από αποθηκευτικό μέσο;",
   "Import": "Εισαγωγή",
   "Import \"{name}\"? M3U playlists and included Media Hub sources are added without replacing your current setup.":
@@ -2273,6 +2320,8 @@ const Map<String, String> kEl = {
   "When a reminded game is about to start, a Watch game button shows in the player for 10 minutes. Press Up from the player bar to reach it, then OK to switch to the game on its best channel. Set a reminder with a hold on the game. {app} must be open. Saved for this viewer.":
       "Όταν ένας αγώνας με υπενθύμιση πρόκειται να ξεκινήσει, ένα κουμπί Δες τον αγώνα εμφανίζεται στο πρόγραμμα αναπαραγωγής για 10 λεπτά. Πατήστε Πάνω από τη γραμμή αναπαραγωγής για να το φτάσετε και OK για να αλλάξετε στον αγώνα στο καλύτερο κανάλι του. Ορίστε υπενθύμιση κρατώντας OK στον αγώνα. Το {app} πρέπει να είναι ανοιχτό. Αποθηκεύεται για αυτό το προφίλ.",
   "Watch game": "Δες τον αγώνα",
+  // The player's Game stats option and Sports Trak's game menu (2026-12-05).
+  "Game stats": "Στατιστικά αγώνα",
   "When the next episode starts by itself":
       "Πότε ξεκινά μόνο του το επόμενο επεισόδιο",
   "Play the next episode": "Αναπαραγωγή επόμενου επεισοδίου",
@@ -2726,6 +2775,16 @@ const Map<String, String> kEl = {
   "◀ Catch-up": "◀ Catch-up",
   "Sound ahead of the picture? Press Right. Sound late? Press Left. Hold to go faster. OK when it matches.":
       "Ο ήχος προηγείται της εικόνας; Πατήστε Δεξιά. Καθυστερεί; Πατήστε Αριστερά. Κρατήστε πατημένο για πιο γρήγορα. OK όταν ταιριάζει.",
+  // Subtitle sync (player, per title).
+  "Subtitle sync": "Συγχρονισμός υποτίτλων",
+  "{value} · subtitles later": "{value} · υπότιτλοι αργότερα",
+  "{value} · subtitles earlier": "{value} · υπότιτλοι νωρίτερα",
+  "Subtitles too early? Press Right. Too late? Press Left. Hold to go faster. OK when they match.":
+      "Οι υπότιτλοι προηγούνται; Πατήστε Δεξιά. Καθυστερούν; Πατήστε Αριστερά. Κρατήστε πατημένο για πιο γρήγορα. OK όταν ταιριάζουν.",
+  "Saved for this channel.": "Αποθηκεύτηκε για αυτό το κανάλι.",
+  "Saved for this title.": "Αποθηκεύτηκε για αυτόν τον τίτλο.",
+  "Saved for every episode of this show.":
+      "Αποθηκεύτηκε για όλα τα επεισόδια αυτής της σειράς.",
   "This removes it for every profile on this device. To hide it for this profile only, turn off Enabled instead.":
       "Αυτό την αφαιρεί για όλα τα προφίλ αυτής της συσκευής. Για να την κρύψετε μόνο σε αυτό το προφίλ, απενεργοποιήστε το Ενεργό.",
   "Enabled and Show under Other are your own for each profile; sources are shared on this device.":
@@ -4623,6 +4682,753 @@ const Map<String, String> kEl = {
       "Εμφάνιση πληροφοριών ροής",
   "Hide stream info":
       "Απόκρυψη πληροφοριών ροής",
+  // V-Musik (2026-12-04).
+  "Play next":
+      "Αναπαραγωγή μετά",
+  "Add to queue":
+      "Προσθήκη στην ουρά",
+  "Start radio":
+      "Έναρξη ραδιοφώνου",
+  "Remove from Liked songs":
+      "Αφαίρεση από τα αγαπημένα τραγούδια",
+  "Like":
+      "Μου αρέσει",
+  "Add to playlist…":
+      "Προσθήκη σε λίστα…",
+  "Go to album":
+      "Μετάβαση στο άλμπουμ",
+  "Go to artist":
+      "Μετάβαση στον καλλιτέχνη",
+  "Remove from queue":
+      "Αφαίρεση από την ουρά",
+  "Remove from this playlist":
+      "Αφαίρεση από αυτή τη λίστα",
+  "{title} plays next":
+      "Το «{title}» παίζει μετά",
+  "Added to the queue":
+      "Προστέθηκε στην ουρά",
+  "{title} radio":
+      "Ραδιόφωνο: {title}",
+  "Add to playlist":
+      "Προσθήκη σε λίστα",
+  "New playlist…":
+      "Νέα λίστα…",
+  "New playlist":
+      "Νέα λίστα",
+  "Added to {name}":
+      "Προστέθηκε: {name}",
+  "Import from Spotify":
+      "Εισαγωγή από το Spotify",
+  "A public Spotify playlist or album: its songs are found on YouTube Music and saved as your playlist.":
+      "Μια δημόσια λίστα ή ένα άλμπουμ του Spotify: τα τραγούδια βρίσκονται στο YouTube Music και αποθηκεύονται ως δική σας λίστα.",
+  "Send the link from your phone":
+      "Αποστολή του συνδέσμου από το κινητό σας",
+  "Type the link":
+      "Πληκτρολόγηση του συνδέσμου",
+  "Spotify link":
+      "Σύνδεσμος Spotify",
+  "Spotify playlist or album link":
+      "Σύνδεσμος λίστας ή άλμπουμ του Spotify",
+  "That isn't a Spotify playlist or album link.":
+      "Αυτός δεν είναι σύνδεσμος λίστας ή άλμπουμ του Spotify.",
+  "Reading the playlist…":
+      "Ανάγνωση της λίστας…",
+  "Finding songs: {done} of {total}":
+      "Αναζήτηση τραγουδιών: {done} από {total}",
+  "Couldn't read that Spotify link. Is the playlist public?":
+      "Δεν ήταν δυνατή η ανάγνωση αυτού του συνδέσμου Spotify. Είναι δημόσια η λίστα;",
+  "{name}: {found} of {total} songs found":
+      "{name}: βρέθηκαν {found} από {total} τραγούδια",
+  "Playing from":
+      "Αναπαραγωγή από",
+  "Shuffle":
+      "Τυχαία σειρά",
+  "Repeat":
+      "Επανάληψη",
+  "Repeat all":
+      "Επανάληψη όλων",
+  "Repeat this song":
+      "Επανάληψη αυτού του τραγουδιού",
+  "Now playing":
+      "Παίζει τώρα",
+  "Lyrics":
+      "Στίχοι",
+  "Up next":
+      "Επόμενα",
+  "Sound":
+      "Ήχος",
+  "No lyrics for this song.":
+      "Δεν υπάρχουν στίχοι για αυτό το τραγούδι.",
+  "Stops in {minutes} min":
+      "Σταματά σε {minutes} λεπ.",
+  "Same loudness for every song":
+      "Ίδια ένταση για κάθε τραγούδι",
+  "Turns loud songs down to YouTube Music's level.":
+      "Χαμηλώνει τα δυνατά τραγούδια στο επίπεδο του YouTube Music.",
+  "Keep playing similar songs":
+      "Συνέχεια με παρόμοια τραγούδια",
+  "When an album or playlist ends, a radio of its last song carries on.":
+      "Όταν τελειώνει ένα άλμπουμ ή μια λίστα, συνεχίζει ένα ραδιόφωνο του τελευταίου τραγουδιού.",
+  "Stops at the end of this song":
+      "Σταματά στο τέλος αυτού του τραγουδιού",
+  "Stop the music":
+      "Διακοπή της μουσικής",
+  "{minutes} minutes":
+      "{minutes} λεπτά",
+  "End of this song":
+      "Τέλος αυτού του τραγουδιού",
+  "Album":
+      "Άλμπουμ",
+  "Artist":
+      "Καλλιτέχνης",
+  "Length {time}":
+      "Διάρκεια {time}",
+  "From YouTube Music.":
+      "Από το YouTube Music.",
+  "Liked songs":
+      "Αγαπημένα τραγούδια",
+  "{name} mix":
+      "Μίξη: {name}",
+  "Removed from your library":
+      "Αφαιρέθηκε από τη βιβλιοθήκη σας",
+  "Saved to your library":
+      "Αποθηκεύτηκε στη βιβλιοθήκη σας",
+  "Rename playlist":
+      "Μετονομασία λίστας",
+  "Clear history?":
+      "Διαγραφή ιστορικού;",
+  "Quick picks start over from what you play next.":
+      "Οι γρήγορες επιλογές θα ξεκινήσουν ξανά από ό,τι ακούσετε στη συνέχεια.",
+  "Clear history":
+      "Διαγραφή ιστορικού",
+  "Songs you like show here. Hold OK on a song (or press and hold it) and pick Like.":
+      "Τα τραγούδια που σας αρέσουν εμφανίζονται εδώ. Κρατήστε πατημένο το OK σε ένα τραγούδι (ή πατήστε το παρατεταμένα) και επιλέξτε «Μου αρέσει».",
+  "Songs you play show here.":
+      "Τα τραγούδια που ακούτε εμφανίζονται εδώ.",
+  "Add songs with Add to playlist… in a song's menu (hold OK on it, or press and hold it).":
+      "Προσθέστε τραγούδια με «Προσθήκη σε λίστα…» στο μενού ενός τραγουδιού (κρατήστε πατημένο το OK ή πατήστε το παρατεταμένα).",
+  "{n} song": "{n} τραγούδι",
+  "{n} songs": "{n} τραγούδια",
+  "Top songs":
+      "Κορυφαία τραγούδια",
+  "Mix":
+      "Μίξη",
+  "All songs":
+      "Όλα τα τραγούδια",
+  "Saved":
+      "Αποθηκευμένο",
+  "Library":
+      "Βιβλιοθήκη",
+  "Songs, albums, artists":
+      "Τραγούδια, άλμπουμ, καλλιτέχνες",
+  "Top results":
+      "Κορυφαία αποτελέσματα",
+  "Top result":
+      "Κορυφαίο αποτέλεσμα",
+  "Songs":
+      "Τραγούδια",
+  "Albums":
+      "Άλμπουμ",
+  "Artists":
+      "Καλλιτέχνες",
+  "Videos":
+      "Βίντεο",
+  "Nothing found for \"{query}\".":
+      "Δεν βρέθηκε τίποτα για «{query}».",
+  "{artist} station":
+      "Σταθμός: {artist}",
+  "Starting {name}…":
+      "Έναρξη: {name}…",
+  "Play a few songs: your quick picks are made from what you listen to.":
+      "Ακούστε μερικά τραγούδια: οι γρήγορες επιλογές σας φτιάχνονται από ό,τι ακούτε.",
+  "Quick picks":
+      "Γρήγορες επιλογές",
+  "Based on what you play":
+      "Με βάση ό,τι ακούτε",
+  "Listen again":
+      "Ακούστε ξανά",
+  "Your stations":
+      "Οι σταθμοί σας",
+  "Station":
+      "Σταθμός",
+  "Forgotten favourites":
+      "Ξεχασμένα αγαπημένα",
+  "Stations of the artists you play most show here. Or pick a mood below.":
+      "Εδώ εμφανίζονται σταθμοί των καλλιτεχνών που ακούτε περισσότερο. Ή διαλέξτε μια διάθεση παρακάτω.",
+  "Song radios":
+      "Ραδιόφωνα τραγουδιών",
+  "From songs you played":
+      "Από τραγούδια που ακούσατε",
+  "Moods & genres":
+      "Διαθέσεις & είδη",
+  "Your music":
+      "Η μουσική σας",
+  "Your playlists":
+      "Οι λίστες σας",
+  "Saved albums":
+      "Αποθηκευμένα άλμπουμ",
+  "Saved playlists":
+      "Αποθηκευμένες λίστες",
+  "YouTube Music didn't answer. Check the connection and try again.":
+      "Το YouTube Music δεν απάντησε. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά.",
+  "YouTube Music didn't answer. Try again.":
+      "Το YouTube Music δεν απάντησε. Δοκιμάστε ξανά.",
+  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
+      "Το YouTube δεν παίζει μουσική σε αυτή τη σύνδεση: ζητά επιβεβαίωση ότι δεν είστε bot. Χρησιμοποιείτε VPN; Δοκιμάστε άλλον διακομιστή ή απενεργοποιήστε το.",
+  "Couldn't play {title}.":
+      "Δεν ήταν δυνατή η αναπαραγωγή του «{title}».",
+  "3 songs in a row couldn't play, so the music is paused. Check the connection, then press Play.":
+      "3 τραγούδια στη σειρά δεν ήταν δυνατό να αναπαραχθούν, οπότε η μουσική σταμάτησε προσωρινά. Ελέγξτε τη σύνδεση και πατήστε Αναπαραγωγή.",
+  "Removes the V-Musik tab (music from YouTube Music).":
+      "Αφαιρεί την καρτέλα V-Musik (μουσική από το YouTube Music).",
+  "Hide V-Musik":
+      "Απόκρυψη V-Musik",
+  "Hides V-Musik (music).":
+      "Αποκρύπτει το V-Musik (μουσική).",
+  // V-Musik (2026-12-04).
+  "Spotify shows a playlist's first 100 songs: the rest weren't imported.":
+      "Το Spotify δείχνει μόνο τα πρώτα 100 τραγούδια μιας λίστας: τα υπόλοιπα δεν εισήχθησαν.",
+  // V-Musik (2026-12-04).
+  "About":
+      "Σχετικά",
+  "MORE":
+      "ΠΕΡΙΣΣΟΤΕΡΑ",
+  "LESS":
+      "ΛΙΓΟΤΕΡΑ",
+  "For you":
+      "Για εσάς",
+  "Search your library":
+      "Αναζήτηση στη βιβλιοθήκη σας",
+  "Artists you follow":
+      "Καλλιτέχνες που ακολουθείτε",
+  // Player > Sleep timer; Settings > TV guide (EPG) > Guide times.
+  "Sleep timer": "Χρονοδιακόπτης ύπνου",
+  "Timer off": "Χωρίς χρονοδιακόπτη",
+  "{n} minutes": "{n} λεπτά",
+  "End of this programme ({time})": "Τέλος αυτής της εκπομπής ({time})",
+  "Sleep": "Ύπνος",
+  "Sleep · {n} min": "Ύπνος · {n} λεπ.",
+  "Still watching?": "Παρακολουθείτε ακόμα;",
+  "The sleep timer stops playback in a minute.":
+      "Ο χρονοδιακόπτης ύπνου σταματά την αναπαραγωγή σε ένα λεπτό.",
+  "Keep watching ({n} more minutes)": "Συνέχεια ({n} λεπτά ακόμα)",
+  "Stop now": "Διακοπή τώρα",
+  "Guide time": "Ώρα οδηγού",
+  "Guide times": "Ώρες οδηγού",
+  "If every programme of a guide starts too early or too late, move that guide's times here.":
+      "Αν όλες οι εκπομπές ενός οδηγού ξεκινούν πολύ νωρίς ή πολύ αργά, μετακινήστε εδώ τις ώρες του.",
+  "Guide time saved. Updating the guide…":
+      "Η ώρα του οδηγού αποθηκεύτηκε. Ενημέρωση οδηγού…",
+  "Guide's own times": "Αρχικές ώρες οδηγού",
+  "{h} h": "{h} ώ",
+  // Hold OK on a group > Lock with PIN (groups locked with the parental PIN).
+  "Lock again now": "Κλείδωμα ξανά τώρα",
+  "Remove the PIN lock": "Αφαίρεση κλειδώματος PIN",
+  "The PIN lock is off for {group}.":
+      "Το κλείδωμα PIN για το {group} αφαιρέθηκε.",
+  "{group} is locked with the PIN. Its channels show again once the PIN opens it.":
+      "Το {group} κλειδώθηκε με το PIN. Τα κανάλια του εμφανίζονται ξανά όταν το ανοίξει το PIN.",
+  "This group is locked with the PIN.":
+      "Αυτή η ομάδα είναι κλειδωμένη με το PIN.",
+  "Select the group to enter the PIN.":
+      "Επιλέξτε την ομάδα για να εισαγάγετε το PIN.",
+  "Locked with the PIN": "Κλειδωμένη με το PIN",
+  "This channel is in a group locked with the PIN. Open the group with the PIN to watch it.":
+      "Αυτό το κανάλι ανήκει σε ομάδα κλειδωμένη με το PIN. Ανοίξτε την ομάδα με το PIN για να το δείτε.",
+  "Groups opened with the PIN lock again at the same time.":
+      "Οι ομάδες που άνοιξαν με το PIN κλειδώνουν ξανά την ίδια στιγμή.",
+  // Sports Trak > a finished game > Highlights.
+  "Highlights": "Στιγμιότυπα",
+  "Condensed game": "Συμπυκνωμένος αγώνας",
+  "Recap": "Ανασκόπηση",
+  "Goal": "Γκολ",
+  "Looking for highlights…": "Αναζήτηση στιγμιότυπων…",
+  "No highlights yet. The leagues usually post them within a few hours after the game.":
+      "Δεν υπάρχουν ακόμα στιγμιότυπα. Οι λίγκες συνήθως τα ανεβάζουν λίγες ώρες μετά τον αγώνα.",
+  "This video could not be opened.":
+      "Δεν ήταν δυνατό να ανοίξει αυτό το βίντεο.",
+  // Settings > Playlist Manager > a playlist > DNS.
+  "DNS": "DNS",
+  "System": "Σύστημα",
+  "DNS for this provider": "DNS για αυτόν τον πάροχο",
+  "System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel.":
+      "Σύστημα: το DNS του παρόχου Internet σας, και Cloudflare / Google όταν δεν βρίσκει αυτόν τον πάροχο. Cloudflare ή Google: πάντα το δικό τους, για πάροχο που μπλοκάρει ο πάροχος Internet σας. Για τις λίστες, τους οδηγούς και τα κανάλια αυτού του παρόχου, μόνο σε αυτή τη συσκευή. Ισχύει από το επόμενο κανάλι.",
+  "Logos only": "Μόνο λογότυπα",
+  "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
+      "Ο οδηγός δείχνει το λογότυπο κάθε καναλιού χωρίς το όνομά του, μεγαλύτερο, σε μια στενότερη στήλη που αφήνει περισσότερο χώρο στα προγράμματα. Ένα κανάλι χωρίς λογότυπο κρατά το όνομά του.",
+  // Settings > Appearance > Live TV > Channel name width; Release notes.
+  "Channel name width": "Πλάτος ονομάτων καναλιών",
+  "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
+      "Πόσο φαρδιά είναι η στήλη των καναλιών στο Χρονολόγιο. Πιο φαρδιά χωράει μεγάλα ονόματα καναλιών· τα προγράμματα έχουν λιγότερο χώρο.",
+  "Wide": "Φαρδιά",
+  "Wider": "Πιο φαρδιά",
+  "Up: read all the notes": "Πάνω: διαβάστε όλες τις σημειώσεις",
+  "Release notes": "Σημειώσεις έκδοσης",
+  "What changed in each version": "Τι άλλαξε σε κάθε έκδοση",
+  "Test build {version}": "Δοκιμαστική έκδοση {version}",
+  "Installed": "Εγκατεστημένη",
+  "No release notes found.": "Δεν βρέθηκαν σημειώσεις έκδοσης.",
+  // WireGuard per playlist (2026-12-04).
+  "A key in the WireGuard file is not valid.":
+      "Ένα κλειδί στο αρχείο WireGuard δεν είναι έγκυρο.",
+  "A playlist through a WireGuard tunnel (VPN), on this device only":
+      "Μια λίστα μέσω τούνελ WireGuard (VPN), μόνο σε αυτή τη συσκευή",
+  "Connected: the WireGuard server answers.":
+      "Συνδέθηκε: ο διακομιστής WireGuard απαντά.",
+  "Couldn't download the WireGuard file ({error}).":
+      "Δεν ήταν δυνατή η λήψη του αρχείου WireGuard ({error}).",
+  "Couldn't find the WireGuard server's address.":
+      "Δεν βρέθηκε η διεύθυνση του διακομιστή WireGuard.",
+  "Couldn't read this file.":
+      "Δεν ήταν δυνατή η ανάγνωση αυτού του αρχείου.",
+  "No WireGuard tunnels on this device yet.":
+      "Δεν υπάρχουν ακόμη τούνελ WireGuard σε αυτή τη συσκευή.",
+  "No playlist uses it yet":
+      "Δεν το χρησιμοποιεί ακόμη καμία λίστα",
+  "OK on a tunnel: test, rename or remove it. A playlist picks its tunnel in Settings > Playlist Manager.":
+      "OK σε ένα τούνελ: δοκιμή, μετονομασία ή αφαίρεση. Κάθε λίστα επιλέγει το τούνελ της στις Ρυθμίσεις > Διαχείριση λιστών.",
+  "Pick a file":
+      "Επιλογή αρχείου",
+  "Play without WireGuard":
+      "Αναπαραγωγή χωρίς WireGuard",
+  "Play without WireGuard?":
+      "Αναπαραγωγή χωρίς WireGuard;",
+  "Send a playlist's lists, guides and channels through a WireGuard tunnel: the .conf file from your VPN provider or your own WireGuard server. Nothing else on this device goes through it, and no VPN permission is asked. Kept on this device only: import it on each device.":
+      "Περάστε τη φόρτωση, τους οδηγούς και τα κανάλια μιας λίστας μέσα από ένα τούνελ WireGuard: το αρχείο .conf από τον πάροχο VPN σας ή από τον δικό σας διακομιστή WireGuard. Τίποτα άλλο σε αυτή τη συσκευή δεν περνά από αυτό και δεν ζητείται άδεια VPN. Αποθηκεύεται μόνο σε αυτή τη συσκευή: εισαγάγετέ το σε κάθε συσκευή.",
+  "Test the tunnel":
+      "Δοκιμή τούνελ",
+  "The WireGuard file has no Address.":
+      "Το αρχείο WireGuard δεν έχει Address.",
+  "The WireGuard file has no AllowedIPs.":
+      "Το αρχείο WireGuard δεν έχει AllowedIPs.",
+  "The WireGuard file has no [Peer] with an Endpoint.":
+      "Το αρχείο WireGuard δεν έχει [Peer] με Endpoint.",
+  "The WireGuard file's Endpoint should look like server:51820.":
+      "Το Endpoint του αρχείου WireGuard πρέπει να μοιάζει με server:51820.",
+  "The WireGuard server didn't answer: check the file and this device's internet.":
+      "Ο διακομιστής WireGuard δεν απάντησε: ελέγξτε το αρχείο και τη σύνδεση internet αυτής της συσκευής.",
+  "The WireGuard tunnel didn't start: {reason}":
+      "Το τούνελ WireGuard δεν ξεκίνησε: {reason}",
+  "The WireGuard tunnel stopped.":
+      "Το τούνελ WireGuard σταμάτησε.",
+  "The tunnel is up, but this playlist's server didn't answer through it.":
+      "Το τούνελ λειτουργεί, αλλά ο διακομιστής αυτής της λίστας δεν απάντησε μέσα από αυτό.",
+  "This is not a WireGuard file: it has no [Interface] with a PrivateKey.":
+      "Αυτό δεν είναι αρχείο WireGuard: δεν έχει [Interface] με PrivateKey.",
+  "This playlist's lists, guides and channels go through the tunnel, on this device only; its DNS is the tunnel's. Applies from the next channel.":
+      "Η φόρτωση, οι οδηγοί και τα κανάλια αυτής της λίστας περνούν από το τούνελ, μόνο σε αυτή τη συσκευή· το DNS της είναι του τούνελ. Ισχύει από το επόμενο κανάλι.",
+  "Used by {names}":
+      "Χρησιμοποιείται από: {names}",
+  "WireGuard":
+      "WireGuard",
+  "WireGuard file or a link to it":
+      "Αρχείο WireGuard ή σύνδεσμος προς αυτό",
+  "WireGuard isn't in this build of VesperTV.":
+      "Το WireGuard δεν περιλαμβάνεται σε αυτή την έκδοση του VesperTV.",
+  "WireGuard tunnel":
+      "Τούνελ WireGuard",
+  "WireGuard tunnels…":
+      "Τούνελ WireGuard…",
+  "Without it, this channel connects straight to the provider and your internet provider can see it. VesperTV asks again once the tunnel answers.":
+      "Χωρίς αυτό, το κανάλι συνδέεται απευθείας στον πάροχο και ο πάροχος internet σας μπορεί να το δει. Το VesperTV θα ρωτήσει ξανά μόλις απαντήσει το τούνελ.",
+  "Your tunnels":
+      "Τα τούνελ σας",
+  "{name} imported. Pick it for a playlist in Playlist Manager.":
+      "Έγινε εισαγωγή του {name}. Επιλέξτε το για μια λίστα στη Διαχείριση λιστών.",
+  "{n} playlists use it: they go back to their usual connection.":
+      "Το χρησιμοποιούν {n} λίστες: επιστρέφουν στη συνηθισμένη τους σύνδεση.",
+  "No tunnel":
+      "Χωρίς τούνελ",
+  "Scan this code with your phone camera on the same Wi-Fi, then paste or pick the WireGuard file there. It comes straight to this TV over your Wi-Fi, for you to check and import.":
+      "Σαρώστε αυτόν τον κωδικό με την κάμερα του τηλεφώνου σας στο ίδιο Wi-Fi και επικολλήστε ή επιλέξτε εκεί το αρχείο WireGuard. Έρχεται απευθείας σε αυτή την τηλεόραση μέσω του Wi-Fi σας, για να το ελέγξετε και να το εισαγάγετε.",
+  // V-Musik settings: the YouTube Music account, merged bars (2026-12-05).
+  "Google didn't sign you in. Try again.":
+      "Η Google δεν σας συνέδεσε. Δοκιμάστε ξανά.",
+  "Signed in as {name}.":
+      "Συνδεθήκατε ως {name}.",
+  "This device has no Wi-Fi address, so a phone can't reach it.":
+      "Αυτή η συσκευή δεν έχει διεύθυνση Wi-Fi, οπότε ένα κινητό δεν μπορεί να τη βρει.",
+  "Signed out of YouTube Music on this device.":
+      "Αποσυνδεθήκατε από το YouTube Music σε αυτή τη συσκευή.",
+  "V-Musik settings":
+      "Ρυθμίσεις V-Musik",
+  "YouTube Music account":
+      "Λογαριασμός YouTube Music",
+  "Merge the bars when scrolling":
+      "Συγχώνευση των γραμμών κατά την κύλιση",
+  "Like Square: scrolled down, the player and the tabs become one bar. Its Home button brings the tabs back; the top of the page shows both again.":
+      "Όπως το Square: με κύλιση προς τα κάτω, το πρόγραμμα αναπαραγωγής και οι καρτέλες γίνονται μία γραμμή. Το κουμπί Αρχική της φέρνει πίσω τις καρτέλες· στην κορυφή της σελίδας εμφανίζονται ξανά και τα δύο.",
+  "Scan this with an Android phone that has VesperTV, on the same Wi-Fi as this TV. Sign in to Google there: the sign-in comes straight here.":
+      "Σαρώστε αυτό με ένα κινητό Android που έχει το VesperTV, στο ίδιο Wi-Fi με αυτή την τηλεόραση. Συνδεθείτε εκεί στη Google: η σύνδεση έρχεται απευθείας εδώ.",
+  "On an iPhone, use Sign in on this TV.":
+      "Σε iPhone, χρησιμοποιήστε το Σύνδεση σε αυτή την τηλεόραση.",
+  "The sign-in stays on this device, for this profile only. It never goes into sync, backups, Transfer or Send log, and never to VesperTV.":
+      "Η σύνδεση μένει σε αυτή τη συσκευή, μόνο για αυτό το προφίλ. Δεν μπαίνει ποτέ στον Συγχρονισμό, στα αντίγραφα ασφαλείας, στη Μεταφορά ή στην Αποστολή αρχείου καταγραφής, ούτε φτάνει ποτέ στο VesperTV.",
+  "Signed in to YouTube Music":
+      "Συνδεθήκατε στο YouTube Music",
+  "Add songs played here to my YouTube history":
+      "Προσθήκη των τραγουδιών που παίζονται εδώ στο ιστορικό μου στο YouTube",
+  "YouTube Music's own Quick picks then learn from what you play in V-Musik.":
+      "Οι Γρήγορες επιλογές του ίδιου του YouTube Music μαθαίνουν τότε από ό,τι παίζετε στο V-Musik.",
+  "Sign out":
+      "Αποσύνδεση",
+  "Sign in on this TV":
+      "Σύνδεση σε αυτή την τηλεόραση",
+  "Sign in with Google":
+      "Σύνδεση με Google",
+  "YouTube Music signed this device out. Sign in again to see your own music.":
+      "Το YouTube Music αποσύνδεσε αυτή τη συσκευή. Συνδεθείτε ξανά για να δείτε τη δική σας μουσική.",
+  "Optional: sign in to see your own Quick picks and mixes, liked songs, playlists, albums and artists from YouTube Music.":
+      "Προαιρετικά: συνδεθείτε για να δείτε τις δικές σας Γρήγορες επιλογές και μίξεις, τα αγαπημένα τραγούδια, τις λίστες αναπαραγωγής, τα άλμπουμ και τους καλλιτέχνες σας από το YouTube Music.",
+  "Checking with YouTube Music…":
+      "Έλεγχος με το YouTube Music…",
+  "The TV didn't take it. Open Use your phone on the TV again and scan its new QR.":
+      "Η τηλεόραση δεν το έλαβε. Ανοίξτε ξανά το Χρήση του κινητού σας στην τηλεόραση και σαρώστε το νέο QR της.",
+  "Couldn't reach {tv}. Is this phone on the same Wi-Fi?":
+      "Δεν ήταν δυνατή η επικοινωνία με το {tv}. Είναι αυτό το κινητό στο ίδιο Wi-Fi;",
+  "Sign in to YouTube Music for {tv}":
+      "Σύνδεση στο YouTube Music για το {tv}",
+  "Done: {name} is signed in on {tv}.":
+      "Έτοιμο: ο λογαριασμός {name} συνδέθηκε στο {tv}.",
+  "Your Google sign-in goes straight to the TV over your Wi-Fi. This phone keeps nothing.":
+      "Η σύνδεσή σας στη Google πηγαίνει απευθείας στην τηλεόραση μέσω του Wi-Fi σας. Αυτό το κινητό δεν κρατά τίποτα.",
+  "This device can't show Google's sign-in page.":
+      "Αυτή η συσκευή δεν μπορεί να εμφανίσει τη σελίδα σύνδεσης της Google.",
+  "Sending to {tv}…":
+      "Αποστολή στο {tv}…",
+  "Link YouTube Music on {tv}":
+      "Σύνδεση του YouTube Music στο {tv}",
+  "Open VesperTV on this phone and sign in with Google there. The sign-in goes straight to the TV over your Wi-Fi.":
+      "Ανοίξτε το VesperTV σε αυτό το κινητό και συνδεθείτε εκεί στη Google. Η σύνδεση πηγαίνει απευθείας στην τηλεόραση μέσω του Wi-Fi σας.",
+  "Open VesperTV":
+      "Άνοιγμα του VesperTV",
+  "VesperTV isn't on this phone. Install it, or use Sign in on this TV.":
+      "Το VesperTV δεν είναι σε αυτό το κινητό. Εγκαταστήστε το ή χρησιμοποιήστε το Σύνδεση σε αυτή την τηλεόραση.",
+  "Your YouTube Music playlists":
+      "Οι λίστες αναπαραγωγής σας στο YouTube Music",
+  "Your YouTube Music albums":
+      "Τα άλμπουμ σας στο YouTube Music",
+  "Artists you follow on YouTube Music":
+      "Καλλιτέχνες που ακολουθείτε στο YouTube Music",
+  "YouTube Music account, bars, sound":
+      "Λογαριασμός YouTube Music, γραμμές, ήχος",
+  // Startup > Open on: V-Musik (2026-12-05).
+  "No channel plays at start: music and live TV never play together.":
+      "Κανένα κανάλι δεν παίζει στην εκκίνηση: η μουσική και η ζωντανή TV δεν παίζουν ποτέ μαζί.",
+  // V-Musik: Import from Spotify, Open VesperTV on V-Musik (2026-12-05).
+  "Your whole library, one playlist, or through YouTube Music":
+      "Ολόκληρη η βιβλιοθήκη σας, μία λίστα ή μέσω του YouTube Music",
+  "Open VesperTV on V-Musik":
+      "Άνοιγμα του VesperTV στο V-Musik",
+  "This device only (never synced). No channel plays at start.":
+      "Μόνο σε αυτή τη συσκευή (δεν συγχρονίζεται ποτέ). Κανένα κανάλι δεν παίζει στην εκκίνηση.",
+  "Importing from Spotify: {n} of {total}":
+      "Εισαγωγή από το Spotify: {n} από {total}",
+  "Your whole Spotify library":
+      "Ολόκληρη η βιβλιοθήκη σας στο Spotify",
+  "Liked Songs, every playlist, saved albums and artists, from Spotify's own data download.":
+      "Αγαπημένα τραγούδια, όλες οι λίστες, αποθηκευμένα άλμπουμ και καλλιτέχνες, από τη λήψη δεδομένων του ίδιου του Spotify.",
+  "One playlist or album":
+      "Μία λίστα ή ένα άλμπουμ",
+  "A public playlist's or album's link.":
+      "Ο σύνδεσμος μιας δημόσιας λίστας ή ενός δημόσιου άλμπουμ.",
+  "Through your YouTube Music account":
+      "Μέσω του λογαριασμού σας στο YouTube Music",
+  "A transfer service copies Spotify to YouTube Music; sign in here and it shows in Library.":
+      "Μια υπηρεσία μεταφοράς αντιγράφει το Spotify στο YouTube Music· συνδεθείτε εδώ και εμφανίζεται στη Βιβλιοθήκη.",
+  "That isn't Spotify's data download. Pick the ZIP from Spotify's email.":
+      "Αυτό δεν είναι η λήψη δεδομένων του Spotify. Επιλέξτε το ZIP από το email του Spotify.",
+  "This device can't open a file picker.":
+      "Αυτή η συσκευή δεν μπορεί να ανοίξει επιλογέα αρχείων.",
+  "V-Musik finds every song on YouTube Music and fills your Library: Liked Songs, playlists, saved albums and artists. Nothing is sent to VesperTV, and no Spotify sign-in is needed.":
+      "Το V-Musik βρίσκει κάθε τραγούδι στο YouTube Music και γεμίζει τη Βιβλιοθήκη σας: αγαπημένα τραγούδια, λίστες, αποθηκευμένα άλμπουμ και καλλιτέχνες. Τίποτα δεν στέλνεται στο VesperTV και δεν χρειάζεται σύνδεση στο Spotify.",
+  "1. Ask Spotify for your data":
+      "1. Ζητήστε τα δεδομένα σας από το Spotify",
+  "On spotify.com: Account > Privacy > Download your data. Tick Account data and ask for it. Spotify emails you a link when it's ready; it can take a few days.":
+      "Στο spotify.com: Account > Privacy > Download your data. Επιλέξτε Account data και ζητήστε τα. Το Spotify σας στέλνει σύνδεσμο με email όταν είναι έτοιμα· μπορεί να χρειαστούν μερικές ημέρες.",
+  "Spotify's privacy page":
+      "Σελίδα απορρήτου του Spotify",
+  "2. Bring the file here":
+      "2. Φέρτε το αρχείο εδώ",
+  "Scan this with your phone, on the same Wi-Fi, and pick the ZIP from Spotify's email.":
+      "Σαρώστε αυτό με το τηλέφωνό σας, στο ίδιο Wi-Fi, και επιλέξτε το ZIP από το email του Spotify.",
+  "The ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "Το ZIP από το email του Spotify (my_spotify_data.zip), ή τα αρχεία JSON που περιέχει.",
+  "Send it from my phone":
+      "Αποστολή από το τηλέφωνό μου",
+  "Choose the file":
+      "Επιλογή αρχείου",
+  "In the file:":
+      "Στο αρχείο:",
+  "Liked Songs ({n})":
+      "Αγαπημένα τραγούδια ({n})",
+  "Playlists ({n})":
+      "Λίστες ({n})",
+  "Saved albums ({n})":
+      "Αποθηκευμένα άλμπουμ ({n})",
+  "Artists you follow ({n})":
+      "Καλλιτέχνες που ακολουθείτε ({n})",
+  "Start my Quick picks from what I played on Spotify":
+      "Οι Γρήγορες επιλογές μου να ξεκινούν από ό,τι άκουσα στο Spotify",
+  "Also add them to my YouTube Music account":
+      "Προσθήκη και στον λογαριασμό μου στο YouTube Music",
+  "Liked Songs and playlists, so the YouTube Music app has them too.":
+      "Αγαπημένα τραγούδια και λίστες, ώστε να τα έχει και η εφαρμογή YouTube Music.",
+  "Each song is looked up on YouTube Music, so a big library takes a while ({n} songs). You can leave this page: it carries on while VesperTV is open.":
+      "Κάθε τραγούδι αναζητείται στο YouTube Music, οπότε μια μεγάλη βιβλιοθήκη παίρνει χρόνο ({n} τραγούδια). Μπορείτε να φύγετε από αυτή τη σελίδα: συνεχίζει όσο το VesperTV είναι ανοιχτό.",
+  "Finding your songs on YouTube Music: {n} of {total}":
+      "Αναζήτηση των τραγουδιών σας στο YouTube Music: {n} από {total}",
+  "Finding your albums and artists: {n} of {total}":
+      "Αναζήτηση των άλμπουμ και των καλλιτεχνών σας: {n} από {total}",
+  "Saving to your library…":
+      "Αποθήκευση στη βιβλιοθήκη σας…",
+  "Adding to your YouTube Music account: {n} of {total}":
+      "Προσθήκη στον λογαριασμό σας στο YouTube Music: {n} από {total}",
+  "You can leave this page: it carries on while VesperTV is open.":
+      "Μπορείτε να φύγετε από αυτή τη σελίδα: συνεχίζει όσο το VesperTV είναι ανοιχτό.",
+  "Stop (nothing is added)":
+      "Διακοπή (δεν προστίθεται τίποτα)",
+  "{found} of {total} songs found on YouTube Music.":
+      "Βρέθηκαν {found} από {total} τραγούδια στο YouTube Music.",
+  "Added: {liked} liked songs, {playlists} playlists, {saved} albums and artists.":
+      "Προστέθηκαν: {liked} αγαπημένα τραγούδια, {playlists} λίστες, {saved} άλμπουμ και καλλιτέχνες.",
+  "Your Quick picks start from what you played on Spotify.":
+      "Οι Γρήγορες επιλογές σας ξεκινούν από ό,τι ακούσατε στο Spotify.",
+  "On your YouTube Music account: {liked} liked songs, {playlists} playlists.":
+      "Στον λογαριασμό σας στο YouTube Music: {liked} αγαπημένα τραγούδια, {playlists} λίστες.",
+  "YouTube Music stopped answering part way. Import the same file again later: only what's missing is added.":
+      "Το YouTube Music σταμάτησε να απαντά στη μέση. Εισαγάγετε ξανά το ίδιο αρχείο αργότερα: προστίθεται μόνο ό,τι λείπει.",
+  "Import another file":
+      "Εισαγωγή άλλου αρχείου",
+  "Not found on YouTube Music ({n})":
+      "Δεν βρέθηκαν στο YouTube Music ({n})",
+  "…and {n} more.":
+      "…και {n} ακόμη.",
+  "1. Copy Spotify to YouTube Music":
+      "1. Αντιγράψτε το Spotify στο YouTube Music",
+  "A transfer service such as TuneMyMusic or Soundiiz copies your Spotify playlists and liked songs to your YouTube Music account. Do it on your phone or computer. Their free plans copy a limited number of songs.":
+      "Μια υπηρεσία μεταφοράς όπως το TuneMyMusic ή το Soundiiz αντιγράφει τις λίστες και τα αγαπημένα τραγούδια σας από το Spotify στον λογαριασμό σας στο YouTube Music. Κάντε το από το τηλέφωνο ή τον υπολογιστή σας. Τα δωρεάν πακέτα τους αντιγράφουν περιορισμένο αριθμό τραγουδιών.",
+  "2. Sign in to YouTube Music here":
+      "2. Συνδεθείτε εδώ στο YouTube Music",
+  "3. Open Library":
+      "3. Ανοίξτε τη Βιβλιοθήκη",
+  "Your YouTube Music playlists, albums and artists show in Library, with Liked Music among the playlists.":
+      "Οι λίστες, τα άλμπουμ και οι καλλιτέχνες σας στο YouTube Music εμφανίζονται στη Βιβλιοθήκη, με τα αγαπημένα τραγούδια ανάμεσα στις λίστες.",
+  "Sending…":
+      "Αποστολή…",
+  "Sent. Carry on on the TV.":
+      "Στάλθηκε. Συνεχίστε στην τηλεόραση.",
+  "It didn't arrive. Is this phone on the same Wi-Fi?":
+      "Δεν έφτασε. Είναι αυτό το τηλέφωνο στο ίδιο Wi-Fi;",
+  "Send your Spotify data to {tv}":
+      "Αποστολή των δεδομένων σας Spotify στο {tv}",
+  "Pick the ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "Επιλέξτε το ZIP από το email του Spotify (my_spotify_data.zip), ή τα αρχεία JSON που περιέχει.",
+  // Settings > Appearance > Tabs > Favourites (2026-12-05).
+  "Adds a tab with your favourite movies and shows.":
+      "Προσθέτει μια καρτέλα με τις αγαπημένες σας ταινίες και σειρές.",
+  "Favourites tab": "Καρτέλα Αγαπημένα",
+  // Sports Trak > Highlights page (2026-12-05).
+  "Last 3 days": "Τελευταίες 3 ημέρες",
+  "Last 7 days": "Τελευταίες 7 ημέρες",
+  "Last 30 days": "Τελευταίες 30 ημέρες",
+  "This season": "Αυτή η σεζόν",
+  "Team": "Ομάδα",
+  "All teams": "Όλες οι ομάδες",
+  "No finished games on these days.": "Κανένας αγώνας δεν τελείωσε αυτές τις ημέρες.",
+  "1 video": "1 βίντεο",
+  "{n} videos": "{n} βίντεο",
+  "No videos yet": "Δεν υπάρχουν ακόμα βίντεο",
+  "OK: the videos": "OK: τα βίντεο",
+  "OK: the videos · Hold OK: the game menu": "OK: τα βίντεο · Κράτα OK: μενού αγώνα",
+  "An AI app wants to make the V-Musik playlist \"{name}\" with {count} songs.":
+      "Μια εφαρμογή AI θέλει να δημιουργήσει τη λίστα V-Musik «{name}» με {count} τραγούδια.",
+  "An AI app wants to add {count} songs to the V-Musik playlist \"{name}\".":
+      "Μια εφαρμογή AI θέλει να προσθέσει {count} τραγούδια στη λίστα V-Musik «{name}».",
+  "Signed out by YouTube Music: sign in again":
+      "Το YouTube Music σας αποσύνδεσε: συνδεθείτε ξανά",
+  "Optional: your own Quick picks, playlists and library":
+      "Προαιρετικό: οι δικές σας Γρήγορες επιλογές, λίστες και βιβλιοθήκη",
+  "Sound, equalizer and what plays next":
+      "Ήχος, ισοσταθμιστής και τι παίζει μετά",
+  "Glass, the bars and Now playing":
+      "Γυαλί, γραμμές και Παίζει τώρα",
+  "What V-Musik keeps, and cleaning up":
+      "Τι κρατά το V-Musik και καθαρισμός",
+  "App":
+      "Εφαρμογή",
+  "Startup and language":
+      "Εκκίνηση και γλώσσα",
+  "Equalizer, output and quality":
+      "Ισοσταθμιστής, έξοδος και ποιότητα",
+  "Listening":
+      "Ακρόαση",
+  "What plays when a list ends":
+      "Τι παίζει όταν τελειώνει μια λίστα",
+  "What VesperTV opens on":
+      "Με τι ανοίγει το VesperTV",
+  "V-Musik speaks VesperTV's language ({language}). Change it in VesperTV's Settings.":
+      "Το V-Musik μιλά τη γλώσσα του VesperTV ({language}). Αλλάξτε την στις Ρυθμίσεις του VesperTV.",
+  "Glass":
+      "Γυαλί",
+  "The mini player and the tab bar":
+      "Το μίνι πρόγραμμα αναπαραγωγής και η γραμμή καρτελών",
+  "Frost":
+      "Θόλωμα",
+  "See-through: the page shows through, blurred. Off: solid glass, lighter on the phone.":
+      "Διάφανο: η σελίδα φαίνεται θολή από πίσω. Ανενεργό: συμπαγές γυαλί, ελαφρύτερο για το τηλέφωνο.",
+  "Frost amount":
+      "Ένταση θολώματος",
+  "Tint":
+      "Απόχρωση",
+  "Light along the edge":
+      "Φως στο άκρο",
+  "A bright rim and a sheen on the glass.":
+      "Μια φωτεινή άκρη και μια λάμψη στο γυαλί.",
+  "Back to the first look":
+      "Επιστροφή στην αρχική εμφάνιση",
+  "Bars":
+      "Γραμμές",
+  "The mini player and the tabs while scrolling":
+      "Το μίνι πρόγραμμα αναπαραγωγής και οι καρτέλες κατά την κύλιση",
+  "The background behind the song":
+      "Το φόντο πίσω από το τραγούδι",
+  "Background":
+      "Φόντο",
+  "The cover's colours":
+      "Τα χρώματα του εξωφύλλου",
+  "Lighter":
+      "Πιο ανοιχτό",
+  "Black":
+      "Μαύρο",
+  "Covers cleared. They download again when they show.":
+      "Τα εξώφυλλα καθαρίστηκαν. Θα κατεβούν ξανά όταν εμφανιστούν.",
+  "Clear listening history?":
+      "Εκκαθάριση ιστορικού ακρόασης;",
+  "Quick picks start over from what you play next. Your liked songs and playlists stay.":
+      "Οι Γρήγορες επιλογές ξεκινούν από την αρχή με ό,τι ακούσετε στη συνέχεια. Τα αγαπημένα τραγούδια και οι λίστες μένουν.",
+  "Listening history cleared.":
+      "Το ιστορικό ακρόασης καθαρίστηκε.",
+  "Covers":
+      "Εξώφυλλα",
+  "Library: {liked} liked songs, {playlists} playlists":
+      "Βιβλιοθήκη: {liked} αγαπημένα τραγούδια, {playlists} λίστες",
+  "Listening history: {n} plays":
+      "Ιστορικό ακρόασης: {n} αναπαραγωγές",
+  "Queue":
+      "Ουρά",
+  "V-Musik downloads no songs: they play from YouTube Music.":
+      "Το V-Musik δεν κατεβάζει τραγούδια: παίζουν από το YouTube Music.",
+  "Cleaning up":
+      "Καθαρισμός",
+  "Covers and listening history":
+      "Εξώφυλλα και ιστορικό ακρόασης",
+  "Clear covers":
+      "Καθαρισμός εξωφύλλων",
+  "They download again when they show.":
+      "Θα κατεβούν ξανά όταν εμφανιστούν.",
+  "Clear listening history":
+      "Καθαρισμός ιστορικού ακρόασης",
+  "Quick picks start over. Your library stays.":
+      "Οι Γρήγορες επιλογές ξεκινούν από την αρχή. Η βιβλιοθήκη σας μένει.",
+  "One per line: English":
+      "el",
+  "Equalizer":
+      "Ισοσταθμιστής",
+  "Turned off":
+      "Απενεργοποιημένος",
+  "Custom":
+      "Προσαρμοσμένο",
+  "Preamp":
+      "Προενίσχ.",
+  "Reset to flat":
+      "Επαναφορά σε ουδέτερο",
+  "Save as preset":
+      "Αποθήκευση ως προρρύθμιση",
+  "Saved as {name}":
+      "Αποθηκεύτηκε ως {name}",
+  "Delete preset":
+      "Διαγραφή προρρύθμισης",
+  "Delete the preset {name}?":
+      "Διαγραφή της προρρύθμισης {name};",
+  "Touch and drag the bands":
+      "Αγγίξτε και σύρετε τις ζώνες",
+  "Left / Right picks a band, Up / Down moves it":
+      "Αριστερά / Δεξιά επιλέγει ζώνη, Πάνω / Κάτω τη ρυθμίζει",
+  "Flat":
+      "Ουδέτερο",
+  "Bass boost":
+      "Ενίσχυση μπάσων",
+  "Bass reducer":
+      "Μείωση μπάσων",
+  "Treble boost":
+      "Ενίσχυση πρίμων",
+  "Treble reducer":
+      "Μείωση πρίμων",
+  "Vocal":
+      "Φωνή",
+  "Spoken word":
+      "Ομιλία",
+  "Loudness":
+      "Loudness",
+  "Rock":
+      "Ροκ",
+  "Pop":
+      "Ποπ",
+  "Hip-hop":
+      "Χιπ χοπ",
+  "Electronic":
+      "Ηλεκτρονική",
+  "Classical":
+      "Κλασική",
+  "Jazz":
+      "Τζαζ",
+  "Acoustic":
+      "Ακουστική",
+  "Output":
+      "Έξοδος",
+  "The system's choice":
+      "Η επιλογή του συστήματος",
+  "Not connected":
+      "Δεν είναι συνδεδεμένο",
+  "Not connected: the system's choice plays until it's back":
+      "Δεν είναι συνδεδεμένο: παίζει η επιλογή του συστήματος μέχρι να επιστρέψει",
+  "Phone speaker":
+      "Ηχείο τηλεφώνου",
+  "Built-in speaker":
+      "Ενσωματωμένο ηχείο",
+  "Wired headphones":
+      "Ενσύρματα ακουστικά",
+  "Bluetooth":
+      "Bluetooth",
+  "Hearing aid":
+      "Ακουστικό βαρηκοΐας",
+  "USB audio":
+      "Ήχος USB",
+  "HDMI":
+      "HDMI",
+  "HDMI ARC (soundbar or receiver)":
+      "HDMI ARC (μπάρα ήχου ή ενισχυτής)",
+  "Optical / digital out":
+      "Οπτική / ψηφιακή έξοδος",
+  "Line out":
+      "Έξοδος γραμμής",
+  "Dock":
+      "Βάση",
+  "High":
+      "Υψηλή",
+  "Data saver":
+      "Εξοικονόμηση δεδομένων",
+  "AAC, about 130 kbit/s":
+      "AAC, περίπου 130 kbit/s",
+  "HE-AAC, about 50 kbit/s: less than half the data":
+      "HE-AAC, περίπου 50 kbit/s: λιγότερα από τα μισά δεδομένα",
+  "Sound quality":
+      "Ποιότητα ήχου",
+  "Watch the video":
+      "Δες το βίντεο",
+  "Couldn't play the video.":
+      "Δεν ήταν δυνατή η αναπαραγωγή του βίντεο.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

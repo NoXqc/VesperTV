@@ -17,9 +17,13 @@ the section sits in **Backup & devices** (owner: a remote is a device), not Play
 - `settings_catalog.dart` `_remote()` - the link, the four arrow choices, Reset.
 - `player_screen.dart` `_runArrow` - Left/Right (no bar focused) and Up/Down (nothing on screen) on a
   live / catch-up channel. VOD keeps Right = sources, Up/Down = bar. Choices (`PlayerArrow.actions`):
-  Side drawer, Last channel, Channel up / down, Player bar, **Back to the guide** (`back`, 2026-11-21,
-  uzumaki: Left = what Back does, `Navigator.maybePop` through the player's PopScope; then Left in the
-  guide walks to the groups and the tabs), Nothing.
+  Side drawer, **Favourites** (`favourites`, 2026-12-05, Thefibertek on Discord: "Press the right button
+  and it open Favorites group"; the side drawer opened on its Favourites tab, `PlayerSidePanel
+  .startOnFavourites`; no default changed), Last channel, Channel up / down, Player bar, **Back to the
+  guide** (`back`, 2026-11-21, uzumaki: Left = what Back does, `Navigator.maybePop` through the player's
+  PopScope; then Left in the guide walks to the groups and the tabs), the options-row tiles (`opt:<id>`,
+  below), Nothing. (RemoteAction's own `favourites` id, for learned buttons, is another list: it opens
+  the TV tab's Favourites group.)
 
 ## Rules
 - **Key interception = `FocusManager.addEarlyKeyEventHandler`.** A `HardwareKeyboard` handler can't stop
@@ -65,7 +69,17 @@ the section sits in **Backup & devices** (owner: a remote is a device), not Play
   early FocusManager handler: a HardwareKeyboard handler can't keep keys from the focused widget) takes the arrow's
   repeats + release once a hold ran, and after a non-zap press action (Back, drawer, bar, tiles; a held Up / Down
   still zaps on). 5 s safety. Test: player_arrow_remap_test "keeps the rest of its press" (hold + long press).
-- Android player only; Windows' `DesktopPlayerScreen` arrows are unchanged.
+- Android's `PlayerScreen` and, on **Apple TV** (the Siri Remote, `_tvRemote`), `DesktopPlayerScreen._runArrow` /
+  `_runArrowAction`: the same rows and choices. A computer's keyboard arrows are not remapped.
+- **Favourites drawer** (2026-12-05): `case 'favourites'` in both players' `_runArrowAction` ->
+  `_openPanel(favourites: true)` -> `PlayerSidePanel(startOnFavourites: true)`. The panel's Favourites tab
+  (`_PanelTab.favourites`, after Last channels, in every panel) lists
+  `PlaylistManager.orderedFavoriteLiveChannels(mixPlaylists:)` (the TV tab's Favourites group order; read again
+  on `favoritesVersion` and after `ensureLiveChannelsLoaded`), logo / name / what's on / playlist name when 2+
+  playlists / WATCHING; the highlight starts on the playing channel; OK plays on key down (no hold; OK on the
+  playing one just closes). Opened on Favourites, a found game doesn't take it to This game and `_lastTab`
+  (the tab Left reopens on) isn't written. Tests: player_side_panel_favourites_test (8),
+  player_arrow_remap_test (+2), remote_buttons_test (+1).
 
 - **A learned Play / Pause** (2026-12-01): with no player open it is first handed to what the remote is on (`RemoteButtonActions.sendMediaKey`, the focused node and its parents' `onKeyEvent`), so the What's New slideshow (trailer), Home (mini player / slideshow button) and Sports Trak (preview / watch) act as with the remote's own key; only when nothing takes it does it go to Home's hook / `togglePlayPause` as before. Rewind / Fast forward already worked that way.
 

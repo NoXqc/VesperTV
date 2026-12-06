@@ -8,14 +8,20 @@ import '../services/app_preferences.dart';
 import '../services/catalog_database.dart';
 import '../services/external_player.dart';
 import '../services/playlist_manager.dart';
+import '../services/search_title_groups.dart';
 import '../services/storage_service.dart';
 import '../services/tmdb_enrichment_service.dart';
 import '../utils/catalog_sort.dart';
+import '../utils/catalog_year_filter.dart';
 import '../utils/tv_theme.dart';
 import '../utils/display_title.dart';
+import '../widgets/glass_filter_chip.dart';
+import '../widgets/glass_menu.dart';
+import '../widgets/hold_to_activate.dart';
 import '../widgets/title_hold_menu.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/poster_card.dart';
+import '../widgets/tv_dialog_option.dart';
 import 'movie_detail_screen.dart';
 import 'external_player_open.dart';
 import 'series_detail_screen.dart';
@@ -59,7 +65,17 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
   /// resolved to one of those grid items rather than the AppBar. Same
   /// "explicit beats default" fix already used for this screen's own
   /// back-focus bug (`TvHomeScreen._showGroupOptions`'s `.then()`).
-  final FocusNode _backButtonFocus = FocusNode();
+  late final FocusNode _backButtonFocus = FocusNode(
+      debugLabel: 'catalog-back',
+      onKeyEvent: (node, event) => _onHeaderKey(node, event));
+
+  /// Sort and Year at the top right (a phone: a row under the title): glass
+  /// buttons opening glass menus, as in Media Hub's Expand collection (the
+  /// Sort was a Material popup). The remote walks Back, Sort and Year with
+  /// Left / Right, Down goes to the first title and Up from the grid's top
+  /// row to Sort ([_onHeaderKey], [_rowWrap]: explicit, CLAUDE.md §10).
+  final FocusNode _sortNode = FocusNode(debugLabel: 'catalog-sort');
+  final FocusNode _yearNode = FocusNode(debugLabel: 'catalog-year');
 
   /// Defaults to whatever order the provider sent (`none`) rather than
   /// forcing a sort nobody asked for — A-Z/Rating/Release Date are all
@@ -68,6 +84,20 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
   /// is kept per category and used again next time (user request,
   /// 2026-10-21: "Date added/updated" was forgotten on leaving).
   CatalogSort _sort = CatalogSort.none;
+
+  /// The Year menu's choice, a decade or one year (`catalog_year_filter
+  /// .dart`; Discord suggestion, 2026-12-05), applied before the sort. Kept
+  /// per group for the app run, like Media Hub's Expand collection filters.
+  CatalogYearFilter? _yearFilter;
+  static final Map<String, CatalogYearFilter> _lastYear = {};
+
+  String get _yearKey =>
+      '${widget.playlistId}|${widget.category}|${widget.title}';
+
+  /// The year in each loaded title's name, in the loaded list's order: read
+  /// once, when the Year menu first opens or a kept choice needs it (most
+  /// never open it, and a big category's names cost a weak box tens of ms).
+  List<int?>? _nameYears;
 
   /// Set only once real TMDB-fetched dates start arriving, so the grid
   /// doesn't re-sort to "everything with no date yet" the instant the user
@@ -118,6 +148,7 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     final saved =
         context.read<StorageService>().getCatalogSort(widget.category);
     _sort = catalogSortFrom(saved);
+    _yearFilter = _lastYear[_yearKey];
     _loadItems();
   }
 
@@ -137,27 +168,60 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
       if (!mounted) return;
       setState(() {
         _vodItems = items;
+        _nameYears = null;
         _loading = false;
       });
-      if (items.isNotEmpty) _spot.value = _Spot.vod(_sortedChannels(items)[0]);
-      _resumeTmdbSort();
     } else {
       final items = await db.getSeriesCategory(widget.playlistId, widget.title);
       if (!mounted) return;
       setState(() {
         _seriesItems = items;
+        _nameYears = null;
         _loading = false;
       });
-      if (items.isNotEmpty) {
-        _spot.value = _Spot.series(_sortedSeries(items)[0]);
-      }
-      _resumeTmdbSort();
+    }
+    _spotFirst();
+    _resumeTmdbSort();
+  }
+
+  /// The spotlight on the grid's first title (on load and after a Year
+  /// choice), or empty when the grid is.
+  void _spotFirst() {
+    if (widget.category == 'vod') {
+      final first = _shownVod().firstOrNull;
+      _spot.value = first == null ? null : _Spot.vod(first);
+    } else {
+      final first = _shownSeries().firstOrNull;
+      _spot.value = first == null ? null : _Spot.series(first);
     }
   }
+
+  /// Each loaded title's year (its name's, else TMDB's), in the loaded
+  /// list's order. The names are read once ([_nameYears]).
+  List<int?> _years() => widget.category == 'vod'
+      ? catalogYears(
+          _vodItems,
+          _nameYears ??= catalogNameYears(_vodItems, (c) => c.name),
+          (c) => c.releaseDate)
+      : catalogYears(
+          _seriesItems,
+          _nameYears ??= catalogNameYears(_seriesItems, (s) => s.name),
+          (s) => s.releaseDate);
+
+  /// What the grid shows: the Year choice's titles, in the Sort's order.
+  List<Channel> _shownVod() => _sortedChannels(_yearFilter == null
+      ? _vodItems
+      : keepCatalogYear(_vodItems, _years(), _yearFilter));
+
+  List<XtreamSeries> _shownSeries() => _sortedSeries(_yearFilter == null
+      ? _seriesItems
+      : keepCatalogYear(_seriesItems, _years(), _yearFilter));
 
   @override
   void dispose() {
     _backButtonFocus.dispose();
+    _sortNode.dispose();
+    _yearNode.dispose();
     _spot.dispose();
     for (final node in _gridNodes.values) {
       node.dispose();
@@ -168,6 +232,11 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final vod = widget.category == 'vod';
+    final shownVod = _loading || !vod ? const <Channel>[] : _shownVod();
+    final shownSeries =
+        _loading || vod ? const <XtreamSeries>[] : _shownSeries();
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     return withTvThemeIfNeeded(
         context,
         (context) => Stack(
@@ -205,9 +274,9 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
                             _loading
                                 ? widget.title
                                 : '${widget.title}   ·   ${tr('{n} titles', {
-                                        'n': widget.category == 'vod'
-                                            ? _vodItems.length
-                                            : _seriesItems.length
+                                        'n': vod
+                                            ? shownVod.length
+                                            : shownSeries.length
                                       })}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -220,42 +289,32 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
                         ),
                       ],
                     ),
-                    actions: [
-                      PopupMenuButton<CatalogSort>(
-                        // The sort in use, beside the icon: a remembered
-                        // one must not look like the provider's order.
-                        icon: _sort == CatalogSort.none
-                            ? const Icon(Icons.sort)
-                            : Row(mainAxisSize: MainAxisSize.min, children: [
-                                const Icon(Icons.sort),
-                                const SizedBox(width: 6),
-                                Text(_sortLabel(_sort),
-                                    style: const TextStyle(fontSize: 14)),
-                              ]),
-                        tooltip: tr('Sort'),
-                        initialValue: _sort,
-                        onSelected: _onSortSelected,
-                        itemBuilder: (context) => [
-                          PopupMenuItem(
-                              value: CatalogSort.none,
-                              child: Text(tr('Default'))),
-                          PopupMenuItem(
-                              value: CatalogSort.aToZ,
-                              child: Text(tr('A to Z'))),
-                          PopupMenuItem(
-                              value: CatalogSort.zToA,
-                              child: Text(tr('Z to A'))),
-                          PopupMenuItem(
-                              value: CatalogSort.rating,
-                              child: Text(tr('Rating (high to low)'))),
-                          PopupMenuItem(
-                              value: CatalogSort.addedDate,
-                              child: Text(tr('Date added/updated'))),
-                          const PopupMenuItem(
-                              value: CatalogSort.tmdb, child: Text('TMDB')),
-                        ],
-                      ),
-                    ],
+                    // Top right; a phone has no room beside the title (a
+                    // Portuguese sort name alone is ~300 px), so its
+                    // buttons get their own row under it, as in Media
+                    // Hub's Expand collection.
+                    actions: narrow
+                        ? null
+                        : [
+                            // Centred: the chips keep their own height in
+                            // the 64 px bar.
+                            Center(child: _chips(narrow: false)),
+                            const SizedBox(width: 16),
+                          ],
+                    bottom: narrow
+                        ? PreferredSize(
+                            preferredSize: const Size.fromHeight(46),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                                child: _chips(narrow: true),
+                              ),
+                            ),
+                          )
+                        : null,
                   ),
                   body: _loading
                       ? const Center(child: CircularProgressIndicator())
@@ -264,9 +323,9 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
                             if (_enrichDone != null && _enrichTotal != null)
                               _buildEnrichmentBanner(context),
                             Expanded(
-                              child: widget.category == 'vod'
-                                  ? _buildVodGrid(context)
-                                  : _buildSeriesGrid(context),
+                              child: vod
+                                  ? _buildVodGrid(context, shownVod)
+                                  : _buildSeriesGrid(context, shownSeries),
                             ),
                           ],
                         ),
@@ -297,6 +356,169 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
       _enrichmentStarted = true;
       _startEnrichment();
     }
+  }
+
+  /// Sort and Year, each showing the choice in use: a remembered sort must
+  /// not look like the provider's order. "Sort  ·  A to Z" beside the title;
+  /// a phone's row shows the choice alone ("A to Z", its icon says which),
+  /// like the old Sort button, so both fit. Long names end in "…".
+  Widget _chips({required bool narrow}) {
+    String label(String name, String? value) =>
+        value == null ? name : (narrow ? value : '$name  ·  $value');
+    final maxLabel = narrow ? 150.0 : 220.0;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      GlassFilterChip(
+        focusNode: _sortNode,
+        icon: Icons.sort,
+        label: label(
+            tr('Sort'), _sort == CatalogSort.none ? null : _sortLabel(_sort)),
+        maxLabelWidth: maxLabel,
+        selected: _sort != CatalogSort.none,
+        onSelect: _pickSort,
+        onKey: (e) => _onHeaderKey(_sortNode, e),
+      ),
+      const SizedBox(width: 6),
+      GlassFilterChip(
+        focusNode: _yearNode,
+        icon: Icons.calendar_month,
+        label: label(tr('Year'), _yearFilter?.label),
+        maxLabelWidth: maxLabel,
+        selected: _yearFilter != null,
+        onSelect: _pickYear,
+        onKey: (e) => _onHeaderKey(_yearNode, e),
+      ),
+    ]);
+  }
+
+  Future<void> _pickSort() async {
+    final picked = await showGlassMenu<CatalogSort>(
+      context: context,
+      builder: (dialogContext) => SwallowHeldActivate(
+        child: GlassMenuDialog(
+          title: Text(tr('Sort')),
+          maxWidth: 420,
+          children: [
+            for (final mode in CatalogSort.values)
+              TvDialogOption(
+                autofocus: mode == _sort,
+                onPressed: () => Navigator.of(dialogContext).pop(mode),
+                child:
+                    GlassMenuChoice(label: _sortLabel(mode), on: mode == _sort),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || picked == null || picked == _sort) return;
+    _onSortSelected(picked);
+  }
+
+  /// The Year menu: All years, then the decades and the years these titles
+  /// come from, newest first, each with its count; the one in use has the
+  /// check and the focus (one step to the next year).
+  Future<void> _pickYear() async {
+    if (_loading) return;
+    final choices = catalogYearChoices(_years());
+    final current = _yearFilter;
+    // A kept choice this category no longer has: All years takes the focus.
+    final listed = current != null &&
+        [...choices.decades, ...choices.years].any((c) => c.filter == current);
+    Widget section(String title) => Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+          child: Text(title,
+              style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white60)),
+        );
+    final picked = await showGlassMenu<({CatalogYearFilter? filter})>(
+      context: context,
+      builder: (dialogContext) {
+        Widget option(CatalogYearFilter? filter, String label, [int? count]) =>
+            TvDialogOption(
+              autofocus: filter == null ? !listed : filter == current,
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop((filter: filter)),
+              child: GlassMenuChoice(
+                  label: label,
+                  on: filter == current,
+                  detail: count == null ? null : '$count'),
+            );
+        return SwallowHeldActivate(
+          child: GlassMenuDialog(
+            title: Text(tr('Year')),
+            maxWidth: 420,
+            children: [
+              option(null, tr('All years')),
+              if (choices.decades.isNotEmpty) ...[
+                section(tr('Decade')),
+                for (final c in choices.decades)
+                  option(c.filter, c.filter.label, c.count),
+              ],
+              if (choices.years.isNotEmpty) ...[
+                section(tr('Year')),
+                for (final c in choices.years)
+                  option(c.filter, c.filter.label, c.count),
+              ] else
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(tr('These titles carry nothing to filter by.'),
+                      style: const TextStyle(color: Colors.white70)),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || picked == null || picked.filter == _yearFilter) return;
+    _setYearFilter(picked.filter);
+  }
+
+  void _setYearFilter(CatalogYearFilter? filter) {
+    if (filter == null) {
+      _lastYear.remove(_yearKey);
+    } else {
+      _lastYear[_yearKey] = filter;
+    }
+    // The grid starts over at its first title, which the spotlight shows.
+    if (_gridScroll.hasClients) _gridScroll.jumpTo(0);
+    setState(() => _yearFilter = filter);
+    _spotFirst();
+  }
+
+  /// The remote on Back, Sort and Year: Left / Right walk them, Down goes
+  /// to the grid's first title, Up stays.
+  KeyEventResult _onHeaderKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final header = [_backButtonFocus, _sortNode, _yearNode];
+    final i = header.indexOf(node);
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      if (i > 0) header[i - 1].requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      if (i >= 0 && i < header.length - 1) header[i + 1].requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      _focusFirstTitle();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) return KeyEventResult.handled;
+    return KeyEventResult.ignored;
+  }
+
+  /// The grid's first title, the grid back at the top first (an empty grid
+  /// has none: focus stays). A node whose card isn't built yet takes the
+  /// focus when the jump builds it (Flutter defers a request on a node
+  /// that isn't in the tree).
+  void _focusFirstTitle() {
+    if (!_gridScroll.hasClients) return;
+    if (_gridScroll.offset > 0) _gridScroll.jumpTo(0);
+    _gridNode(0).requestFocus();
   }
 
   /// Kicks off TMDB enrichment for exactly this category's items — see
@@ -386,10 +608,9 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     return context.read<PlaylistManager>();
   }
 
-  Widget _buildVodGrid(BuildContext context) {
+  Widget _buildVodGrid(BuildContext context, List<Channel> items) {
     final playlist = _playlist(context);
     final storage = context.read<StorageService>();
-    final items = _sortedChannels(_vodItems);
     final wide = _wide(context);
     return _posterGrid(
       items,
@@ -425,9 +646,8 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     );
   }
 
-  Widget _buildSeriesGrid(BuildContext context) {
+  Widget _buildSeriesGrid(BuildContext context, List<XtreamSeries> items) {
     final playlist = _playlist(context);
-    final items = _sortedSeries(_seriesItems);
     final wide = _wide(context);
     return _posterGrid(
       items,
@@ -534,7 +754,11 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
       List<T> items, Widget Function(T, FocusNode) posterBuilder,
       {bool wide = false}) {
     if (items.isEmpty) {
-      return Center(child: Text(tr('No items in this group.')));
+      final group = widget.category == 'vod' ? _vodItems : _seriesItems;
+      return Center(
+          child: Text(group.isEmpty
+              ? tr('No items in this group.')
+              : tr('No titles match these filters.')));
     }
     const padding = 24.0, spacing = 8.0;
     final maxExtent =
@@ -570,10 +794,16 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
   /// Right on a row's last title goes on to the next row's first, Left on
   /// a row's first back to the previous row's last (owner, 2026-11-17:
   /// Right from the end of a row went up to Sort at the top right). Right
-  /// on the very last title stays put.
+  /// on the very last title stays put. Up from the top row goes to Sort
+  /// (Media Hub's Expand collection does the same), Right from there to
+  /// Year.
   KeyEventResult _rowWrap(KeyEvent event, int i, int columns, int count) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowUp && i < columns) {
+      _sortNode.requestFocus();
+      return KeyEventResult.handled;
+    }
     final lastInRow = i % columns == columns - 1 || i == count - 1;
     if (key == LogicalKeyboardKey.arrowRight && lastInRow) {
       if (i + 1 < count) _focusTitle(i + 1, down: true);
@@ -640,14 +870,21 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
   }
 }
 
-/// What the spotlight shows for one title.
+/// What the spotlight shows for one title. Its year is the one the Year
+/// menu goes by: the name's, else TMDB's.
 class _Spot {
   const _Spot(this.title, this.backdrop, this.year, this.rating);
 
-  factory _Spot.vod(Channel c) => _Spot(cleanDisplayTitle(c.name),
-      c.anyBackdropUrl, c.releaseDate?.year, _ratingOf(c.rating));
-  factory _Spot.series(XtreamSeries s) => _Spot(cleanDisplayTitle(s.name),
-      s.anyBackdropUrl, s.releaseDate?.year, _ratingOf(s.rating));
+  factory _Spot.vod(Channel c) => _Spot(
+      cleanDisplayTitle(c.name),
+      c.anyBackdropUrl,
+      searchTitleYear(c.name) ?? c.releaseDate?.year,
+      _ratingOf(c.rating));
+  factory _Spot.series(XtreamSeries s) => _Spot(
+      cleanDisplayTitle(s.name),
+      s.anyBackdropUrl,
+      searchTitleYear(s.name) ?? s.releaseDate?.year,
+      _ratingOf(s.rating));
 
   final String title;
   final String? backdrop;

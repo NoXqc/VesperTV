@@ -30,6 +30,8 @@ import '../widgets/live_resume_hint.dart';
 import '../widgets/phone_pill_bar.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/roll_down_menu.dart';
+import '../widgets/row_side_clip.dart';
+import '../widgets/wide_card_art.dart';
 import '../widgets/tv_text_field_gate.dart';
 import '../services/app_preferences.dart';
 import '../services/storage_service.dart';
@@ -283,6 +285,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   Timer? _progressRefresh;
   Timer? _widePreviewTimer;
   (String, int, String)? _expandedCard;
+
+  /// The focused card's backdrop + logo, loaded during the rest so the card
+  /// widens with its picture already drawn ([WideCardArt]).
+  WideCardArt? _wideArt;
+  Timer? _wideArtTimer;
 
   /// One per row: bumped when that row's wide card changes, so only the
   /// row redraws. A screen setState per widen / shrink cost ~450 ms on the
@@ -549,6 +556,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     WidgetsBinding.instance.removeObserver(this);
     appRouteObserver.unsubscribe(this);
     _widePreviewTimer?.cancel();
+    _wideArtTimer?.cancel();
+    _wideArt?.release();
     _cardTrailer.dispose();
     for (final tick in _wideTicks.values) {
       tick.dispose();
@@ -606,7 +615,13 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   double get _rowHeaderHeight =>
       MediaQuery.textScalerOf(context).scale(15) * 1.3 + 20;
-  double get _rowExtent => _rowHeaderHeight + PosterCard.height + 16;
+  double get _rowExtent => _rowHeaderHeight + _cardRowHeight;
+
+  /// Room between a row's title and its cards for the focused card's zoom
+  /// (its frame and glow draw past the row: [RowSideClip]); without it the
+  /// zoomed poster covered the bottom of the title's letters.
+  static const _zoomRoom = 6.0;
+  static const _cardRowHeight = PosterCard.height + 16 + _zoomRoom;
 
   /// A hidden row is only its title line (owner, 2026-11-11: less clutter).
   double _extentOf(ArchiveRow row) =>
@@ -665,6 +680,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   bool _clearWidePreview() {
     _widePreviewTimer?.cancel();
     _widePreviewTimer = null;
+    _wideArtTimer?.cancel();
+    _wideArtTimer = null;
+    _wideArt?.release();
+    _wideArt = null;
     final before = _expandedCard;
     _expandedCard = null;
     if (before != null) _wideTicks[before.$1]?.value++;
@@ -716,18 +735,24 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       _revealFocusedAfterLayout(row, i);
       return;
     }
-    // With card trailers on, the card widens after 0.5 s like ARVIO's (its
-    // trailer then plays from 1 s); without them the 2 s rest stays.
-    _widePreviewTimer =
-        Timer(Duration(milliseconds: _cardTrailersOn ? 500 : 2000), () {
-      _widePreviewTimer = null;
+    final meta = row.items[i];
+    // The wide card's pictures load during the rest (none for a card the
+    // remote only passes over).
+    _wideArtTimer = Timer(WideCardArt.warmAfter, () {
+      _wideArtTimer = null;
+      if (!mounted || !node.hasFocus || _lastIndex[row.key] != i) return;
+      _wideArt = WideCardArt.load(context,
+          backdrop: meta.backgroundUrl!, logo: meta.logo);
+    });
+    // The card, refreshed, if it may still widen.
+    ArchiveRow? still() {
       if (!mounted ||
           !_canPreview ||
           _type != type ||
           _focusedRowKey != row.key ||
           _lastIndex[row.key] != i ||
           !node.hasFocus) {
-        return;
+        return null;
       }
       final rows = _rowsOf(context.read<ArchiveService>(), type);
       final r = rows.indexWhere((item) => item.key == row.key);
@@ -735,10 +760,39 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           i >= rows[r].items.length ||
           rows[r].items[i].id != id ||
           !(rows[r].items[i].backgroundUrl?.isNotEmpty ?? false)) {
+        return null;
+      }
+      return rows[r];
+    }
+
+    void widen() {
+      final fresh = still();
+      if (fresh == null) return;
+      _setExpanded((row.key, i, id));
+      _revealFocusedAfterLayout(fresh, i);
+    }
+
+    // With card trailers on, the card widens after 0.5 s like ARVIO's (its
+    // trailer then plays from 1 s); without them the 2 s rest stays. Either
+    // way only once its backdrop is in (LOG-Y7F953: an empty box first on a
+    // Fire Stick); one that can't load keeps the poster, unless the card's
+    // trailer needs the room.
+    _widePreviewTimer =
+        Timer(Duration(milliseconds: _cardTrailersOn ? 500 : 2000), () {
+      _widePreviewTimer = null;
+      if (still() == null) return;
+      _wideArtTimer?.cancel();
+      _wideArtTimer = null;
+      final art = _wideArt ??= WideCardArt.load(context,
+          backdrop: meta.backgroundUrl!, logo: meta.logo);
+      final loaded = art.result;
+      if (loaded != null) {
+        if (loaded || _cardTrailersOn) widen();
         return;
       }
-      _setExpanded((row.key, i, id));
-      _revealFocusedAfterLayout(rows[r], i);
+      art.ready.then((ok) {
+        if (identical(_wideArt, art) && (ok || _cardTrailersOn)) widen();
+      });
     });
   }
 
@@ -2605,17 +2659,19 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         ),
         if (row.collection != null)
           SizedBox(
-            height: PosterCard.height + 16,
+            height: _cardRowHeight,
             child: _mouseRow(
                 row,
-                arrowTop: 6,
-                ListView.builder(
+                arrowTop: _zoomRoom,
+                RowSideClip(
+                    child: ListView.builder(
                   controller: _rowScroll(row.key),
                   scrollDirection: Axis.horizontal,
-                  // Room above: the focused tile grows and its top edge was cut
-                  // by the row (owner photo, 2026-11-11).
-                  padding:
-                      const EdgeInsets.fromLTRB(_rowPadding, 6, _rowPadding, 0),
+                  // The focused tile grows past the row (its top edge was cut,
+                  // owner photo, 2026-11-11): cut at the sides only.
+                  clipBehavior: Clip.none,
+                  padding: const EdgeInsets.fromLTRB(
+                      _rowPadding, _zoomRoom, _rowPadding, 0),
                   itemExtentBuilder: _tileExtentBuilder(row),
                   scrollCacheExtent:
                       const ScrollCacheExtent.pixels(_cardExtent * 5),
@@ -2653,7 +2709,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                       },
                     ),
                   ),
-                )),
+                ))),
           )
         else if (!_rowHidden(row))
           ValueListenableBuilder<int>(
@@ -2661,14 +2717,19 @@ class _ArchiveScreenState extends State<ArchiveScreen>
               builder: (context, _, __) {
                 final wideAt = _wideIndex(row);
                 return SizedBox(
-                  height: PosterCard.height + 16,
+                  height: _cardRowHeight,
                   child: _mouseRow(
                       row,
-                      ListView.builder(
+                      arrowTop: _zoomRoom,
+                      RowSideClip(
+                          child: ListView.builder(
                         controller: _rowScroll(row.key),
                         scrollDirection: Axis.horizontal,
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: _rowPadding),
+                        // The focused card's zoom draws past the row's top and
+                        // bottom (its top edge was cut flat, LOG-Y7F953 video).
+                        clipBehavior: Clip.none,
+                        padding: const EdgeInsets.fromLTRB(
+                            _rowPadding, _zoomRoom, _rowPadding, 0),
                         // Exact slot width: [_focusCard]'s jump lands where the card
                         // really is, even far past the built ones (the TV tab's rows
                         // do the same, see `_categoryRowHeight`). Cards ~5 ahead are
@@ -2787,7 +2848,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                             ),
                           );
                         },
-                      )),
+                      ))),
                 );
               }),
       ],

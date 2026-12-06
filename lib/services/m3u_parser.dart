@@ -8,6 +8,7 @@ import '../models/catchup.dart';
 import '../models/channel.dart';
 import '../models/stream_drm.dart';
 import '../l10n/l10n.dart';
+import 'playlist_dns.dart';
 
 /// Parses M3U / M3U8 playlists into [Channel] objects.
 ///
@@ -232,11 +233,14 @@ class M3uParser {
       Set<String> favorites = const {},
       Map<String, String> epgOverrides = const {},
       void Function(int bytes)? onProgress}) async {
+    // The playlist's DNS / WireGuard tunnel for the isolate's download (its
+    // tunnel's engine starts here; one that can't fails the load).
+    final route = await PlaylistDns.instance.routeFor(playlistId);
     final progress = ReceivePort();
     progress.listen((bytes) => onProgress?.call(bytes as int));
     try {
-      return await _runInIsolate(
-          url, playlistId, saveTo, progress.sendPort, favorites, epgOverrides);
+      return await _runInIsolate(url, playlistId, saveTo, progress.sendPort,
+          favorites, epgOverrides, route);
     } catch (e) {
       throw friendlyError(e);
     } finally {
@@ -260,6 +264,10 @@ class M3uParser {
         http.ClientException() when e.message.contains('before full header') =>
           Exception(tr('The server closed the connection without answering.')),
         http.ClientException() => Exception(e.message),
+        // A playlist from a file whose copy is gone (Apple TV may empty its
+        // storage while the app is closed).
+        PathNotFoundException() => Exception(tr(
+            'The playlist file is no longer on this device. Choose it again in Playlist Manager.')),
         _ => e,
       };
 
@@ -272,8 +280,11 @@ class M3uParser {
           String? saveTo,
           SendPort progress,
           Set<String> favorites,
-          Map<String, String> epgOverrides) =>
+          Map<String, String> epgOverrides,
+          PlaylistNetRoute? route) =>
       Isolate.run(() async {
+        // HttpOverrides.global is per isolate: the playlist's routing here.
+        PlaylistDns.installRoute(route);
         var guides = const <String>[];
         ({String? path})? playerApi;
         final channels = Channel.withUniqueIds(await fetchAndParse(url,

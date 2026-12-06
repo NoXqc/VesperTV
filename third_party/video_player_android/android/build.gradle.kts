@@ -59,6 +59,10 @@ android {
         implementation("androidx.media3:media3-exoplayer-dash:${exoplayerVersion}")
         implementation("androidx.media3:media3-exoplayer-rtsp:${exoplayerVersion}")
         implementation("androidx.media3:media3-exoplayer-smoothstreaming:${exoplayerVersion}")
+        // VesperTV patch: the playlist's DNS (StreamDns): OkHttp with DNS over HTTPS, only for
+        // streams whose playlist chose Cloudflare / Google (or whose name the system couldn't find).
+        implementation("androidx.media3:media3-datasource-okhttp:${exoplayerVersion}")
+        implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
         // Software fallback decoder for AC3/E-AC3/DTS/TrueHD — see the
         // EXTENSION_RENDERER_MODE_ON setup in PlatformViewVideoPlayer.java/
         // TextureVideoPlayer.java (ON, not PREFER, so it only engages for

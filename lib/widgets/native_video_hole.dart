@@ -39,13 +39,17 @@ class NativeVideoSurface {
   static Future<void> prepareNewPlayer() =>
       _channel.invokeMethod<void>('prepareNewPlayer');
 
+  /// [headers]: the playlist's routing headers (`X-VesperTV-Tunnel`,
+  /// `X-VesperTV-DNS`, taken out by HttpVideoAsset), so a zap goes the
+  /// same way as the channel's first play.
   static Future<Map<String, Object?>?> replaceLive(int playerId, String url,
-          {required bool hls}) =>
+          {required bool hls, Map<String, String> headers = const {}}) =>
       _channel.invokeMapMethod<String, Object?>('replaceLive', {
         'playerId': playerId,
         'url': url,
         'hls': hls,
         'userAgent': AndroidVideoPlayer.defaultUserAgent,
+        'headers': headers,
       });
 
   static final _holes = <_NativeVideoHoleState>[];

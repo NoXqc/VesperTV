@@ -91,6 +91,21 @@ final RegExp _separatedYear = RegExp(r'\s*[-|]\s*((?:19|20)\d{2})\s*$');
   return (title: title, year: year);
 }
 
+/// Any 1900-2099 number: a name without one has no year to find.
+final RegExp _anyYear = RegExp(r'(?:19|20)\d{2}');
+
+/// [searchTitleParts]' year alone, cheaply enough for a whole category
+/// (Expand catalog's Year menu reads thousands of names): a bracketed year
+/// needs no title cleanup, a name without any 19xx / 20xx number has none,
+/// only the rest takes the full path.
+int? searchTitleYear(String name) {
+  if (_bracketYear.firstMatch(name) case final m?) {
+    return int.parse(m.group(1)!);
+  }
+  if (!_anyYear.hasMatch(name)) return null;
+  return searchTitleParts(name).year;
+}
+
 /// The key copies of one title share: the cleaned title, folded.
 String searchTitleKey(String name) =>
     TitleSearch.key(searchTitleParts(name).title);

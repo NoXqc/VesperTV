@@ -200,3 +200,74 @@ class _HdSwapImageState extends State<HdSwapImage> {
     );
   }
 }
+
+/// Loads an [HdNetworkImage]'s picture into memory before any widget shows
+/// it and keeps it there until [release]: a widget built later with the same
+/// url, kind and decode width finds it in the image cache and draws it in its
+/// first frame (no empty box, no fade-in). Like the widget, it asks for the
+/// TMDB rendition first and the provider's own link when that one fails.
+class HdImageHold {
+  HdImageHold._();
+
+  /// True once the picture is in memory, false when neither link loaded (or
+  /// the hold was released first).
+  late final Future<bool> loaded;
+
+  final List<(ImageStream, ImageStreamListener)> _streams = [];
+  final List<Completer<bool>> _pending = [];
+  bool _released = false;
+
+  static HdImageHold load(
+    BuildContext context, {
+    required String url,
+    required ImageKind kind,
+    required int decodeWidth,
+  }) {
+    final config = createLocalImageConfiguration(context);
+    final hold = HdImageHold._();
+    final hd = hdImageUrl(url, kind, decodeWidth);
+    hold.loaded = () async {
+      if (await hold._listen(config, hd, decodeWidth)) return true;
+      if (hd == url || hold._released) return false;
+      return hold._listen(config, url, decodeWidth);
+    }();
+    return hold;
+  }
+
+  /// The provider [HdNetworkImage]'s CachedNetworkImage builds (its
+  /// memCacheWidth wraps it in a ResizeImage), so both share one cache entry.
+  Future<bool> _listen(ImageConfiguration config, String url, int width) {
+    final done = Completer<bool>();
+    _pending.add(done);
+    final stream =
+        ResizeImage.resizeIfNeeded(width, null, CachedNetworkImageProvider(url))
+            .resolve(config);
+    final listener = ImageStreamListener(
+      (_, __) {
+        if (!done.isCompleted) done.complete(true);
+      },
+      onError: (error, _) {
+        ImageDiagnostics.failure(url, error);
+        if (!done.isCompleted) done.complete(false);
+      },
+    );
+    stream.addListener(listener);
+    _streams.add((stream, listener));
+    return done.future;
+  }
+
+  /// Lets the image cache drop the picture again (a card on screen keeps its
+  /// own hold on it).
+  void release() {
+    if (_released) return;
+    _released = true;
+    for (final (stream, listener) in _streams) {
+      stream.removeListener(listener);
+    }
+    _streams.clear();
+    for (final done in _pending) {
+      if (!done.isCompleted) done.complete(false);
+    }
+    _pending.clear();
+  }
+}

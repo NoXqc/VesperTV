@@ -49,13 +49,53 @@ final CacheManager persistentImageCacheManager = CacheManager(
       fileSystem: _PersistentFileSystem('noxplayer_posters')),
 );
 
+/// A cache of its own on the same storage as the posters (its own folder
+/// and file count), e.g. V-Musik's covers: they no longer push the posters
+/// out of [persistentImageCacheManager]'s 1500 files (or the other way
+/// round), and V-Musik settings can say how much they take and clear them
+/// ([persistentCacheBytes]).
+CacheManager persistentCacheManager(String key,
+        {required int maxFiles, required Duration stale}) =>
+    CacheManager(Config(key,
+        stalePeriod: stale,
+        maxNrOfCacheObjects: maxFiles,
+        fileSystem: _PersistentFileSystem(key)));
+
+/// What a [persistentCacheManager]'s folder holds, in bytes.
+Future<int> persistentCacheBytes(String key) async {
+  final String base;
+  try {
+    base = (await getApplicationSupportDirectory()).path;
+  } catch (_) {
+    return 0;
+  }
+  final directory = const LocalFileSystem().directory(p.join(base, key));
+  if (!await directory.exists()) return 0;
+  var total = 0;
+  await for (final entry
+      in directory.list(recursive: true, followLinks: false)) {
+    if (entry is File) {
+      try {
+        total += await entry.length();
+      } catch (_) {
+        // Removed while counting.
+      }
+    }
+  }
+  return total;
+}
+
 /// Identical to `flutter_cache_manager`'s own default `IOFileSystem`,
 /// except rooted at [getApplicationSupportDirectory] instead of
 /// [getTemporaryDirectory] — see this file's doc comment for why that's
 /// the one thing that actually needed to change.
 class _PersistentFileSystem implements FileSystem {
   _PersistentFileSystem(this._cacheKey)
-      : _fileDir = _createDirectory(_cacheKey);
+      : _fileDir = _createDirectory(_cacheKey) {
+    // A folder that can't be made (no path plugin in tests) fails each file
+    // the cache asks for; never as an error nobody listened to.
+    _fileDir.ignore();
+  }
 
   final String _cacheKey;
   final Future<Directory> _fileDir;

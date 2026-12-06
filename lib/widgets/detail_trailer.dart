@@ -13,6 +13,7 @@ import '../services/archive_service.dart';
 import '../services/desktop_mini_player.dart';
 import '../services/device_memory_service.dart';
 import '../services/desktop_stream_setup.dart';
+import '../services/music/music_player.dart';
 import '../services/playback_service.dart';
 import '../services/trailer_service.dart';
 import '../services/youtube_streams.dart';
@@ -20,6 +21,7 @@ import '../utils/route_observer.dart';
 import 'top_notice_overlay.dart';
 import 'youtube_platform_view.dart';
 import 'detail_header.dart';
+import '../utils/app_store.dart';
 import '../utils/desktop_platform.dart';
 
 /// One opt-in preview per detail route. Never uses the main playback service,
@@ -357,7 +359,9 @@ class DetailTrailerState extends State<DetailTrailer>
 /// One trailer in its own player: our player for a file (Android texture /
 /// computers' mpv), YouTube's web player for a YouTube link. Never touches
 /// the main playback service, history or resume positions. Title pages
-/// ([DetailTrailer]) and Media Hub's focused card use it.
+/// ([DetailTrailer]), Media Hub's focused card and V-Musik's full-screen
+/// music video (MusicVideoScreen, which drives it through
+/// [TrailerVideoState]'s controls) use it.
 class TrailerVideo extends StatefulWidget {
   const TrailerVideo(
       {super.key,
@@ -365,7 +369,8 @@ class TrailerVideo extends StatefulWidget {
       required this.onFinished,
       required this.onPlaying,
       this.onFailed,
-      this.youtubeBuilder});
+      this.youtubeBuilder,
+      this.fit = BoxFit.cover});
   final Uri uri;
   final VoidCallback onFinished;
   final VoidCallback onPlaying;
@@ -374,6 +379,10 @@ class TrailerVideo extends StatefulWidget {
   /// 20 s start timeout). Without it: [onFinished].
   final VoidCallback? onFailed;
   final YouTubeViewBuilder? youtubeBuilder;
+
+  /// How a file's picture fills the box: a trailer behind a page covers it;
+  /// a music video on its own shows all of it ([BoxFit.contain]).
+  final BoxFit fit;
   @override
   State<TrailerVideo> createState() => TrailerVideoState();
 }
@@ -396,6 +405,12 @@ class TrailerVideoState extends State<TrailerVideo> {
   void initState() {
     super.initState();
     _timeout = Timer(const Duration(seconds: 20), _failed);
+    // V-Musik: a trailer plays with sound, so the music pauses (owner:
+    // never both). Its player (file or YouTube's) isn't PlaybackService's
+    // and doesn't go through openDesktopStream (alpha 1195 review).
+    if (!kAppStoreBinary && MusicPlayer.supported) {
+      unawaited(MusicPlayer.instance.pauseForVideo());
+    }
     if (_youtube == null) unawaited(_initialize());
   }
 
@@ -459,6 +474,78 @@ class TrailerVideoState extends State<TrailerVideo> {
     }
   }
 
+  // Driven from outside by V-Musik's full-screen music video: play / pause,
+  // seek, and where the video is (its song carries on from there). YouTube's
+  // web player (a link, not a file) takes its own commands and doesn't say
+  // where it is.
+
+  /// Where the file is; null before it plays and in YouTube's web player.
+  Duration? get position {
+    if (!_ready) return null;
+    return _android?.value.position ?? _windows?.state.position;
+  }
+
+  /// The file's length; null while unknown and in YouTube's web player.
+  Duration? get duration {
+    if (!_ready) return null;
+    final length = _android?.value.duration ?? _windows?.state.duration;
+    return length == null || length <= Duration.zero ? null : length;
+  }
+
+  /// Whether the file plays (not paused); null in YouTube's web player.
+  bool? get playing {
+    if (!_ready) return null;
+    return _android?.value.isPlaying ?? _windows?.state.playing;
+  }
+
+  /// Play / pause (YouTube's web player: its own toggle).
+  Future<void> togglePlay() async {
+    if (_closed != null) return;
+    final android = _android, windows = _windows;
+    if (_document != null) return _web('toggle');
+    if (!_ready) return;
+    if (android != null) {
+      await (android.value.isPlaying ? android.pause() : android.play());
+    } else if (windows != null) {
+      await windows.playOrPause();
+    }
+  }
+
+  Future<void> pause() async {
+    if (_closed != null) return;
+    if (_document != null) return _web('pause');
+    if (!_ready) return;
+    await _android?.pause();
+    await _windows?.pause();
+  }
+
+  /// [delta] from here, inside the file (YouTube's web player: 10 s back or
+  /// forward, its own step).
+  Future<void> seekBy(Duration delta) async {
+    if (_closed != null) return;
+    if (_document != null) return _web(delta.isNegative ? 'back' : 'forward');
+    final at = position;
+    if (at != null) await seekTo(at + delta);
+  }
+
+  /// A place in the file (nothing in YouTube's web player).
+  Future<void> seekTo(Duration to) async {
+    if (_closed != null || !_ready) return;
+    final length = duration;
+    var target = to < Duration.zero ? Duration.zero : to;
+    if (length != null && target > length) target = length;
+    await _android?.seekTo(target);
+    await _windows?.seek(target);
+  }
+
+  Future<void> _web(String command) async {
+    try {
+      await _execute
+          ?.call(YouTubeEmbedDocument.command(command))
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {/* The web view may be closing. */}
+  }
+
   Future<void> close() =>
       _closed ??= _disposePlayers().catchError((Object _) {});
   Future<void> _disposePlayers() async {
@@ -501,11 +588,11 @@ class TrailerVideoState extends State<TrailerVideo> {
       video = mv.Video(
           controller: controller,
           controls: mv.NoVideoControls,
-          fit: BoxFit.cover);
+          fit: widget.fit);
     } else {
       final controller = _android!;
       video = FittedBox(
-          fit: BoxFit.cover,
+          fit: widget.fit,
           clipBehavior: Clip.hardEdge,
           child: SizedBox(
               width: controller.value.size.width,

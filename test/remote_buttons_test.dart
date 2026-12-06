@@ -197,6 +197,24 @@ void main() {
         {PlayerArrow.up: 'bar'});
   });
 
+  // The side drawer on its Favourites tab (owner, 2026-12-05: "all those
+  // arrows / buttons will have the option"); the defaults stay.
+  test('every arrow and hold can open Favourites, kept like the others',
+      () async {
+    expect(
+        PlayerArrow.actions.map((a) => a.$1).take(2), ['panel', 'favourites']);
+    expect(PlayerArrow.offered('favourites'), isTrue);
+    expect(buttons.arrowAction(PlayerArrow.right), 'last');
+    await buttons.setArrow(PlayerArrow.right, 'favourites');
+    await buttons.setArrowHold(PlayerArrow.left, 'favourites');
+    final json = storage.getPlayerArrows();
+    expect(RemoteButtons.decodeArrows(json), {PlayerArrow.right: 'favourites'});
+    expect(
+        RemoteButtons.decodeArrowHolds(json), {PlayerArrow.left: 'favourites'});
+    expect(buttons.arrowAction(PlayerArrow.right), 'favourites');
+    expect(buttons.arrowHold(PlayerArrow.left), 'favourites');
+  });
+
   test('button names', () {
     expect(
         RemoteButtons.describe(LogicalKeyboardKey.channelUp.keyId).$1, 'CH+');

@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -32,6 +34,7 @@ typedef EpgRow = ({
 class EpgDatabase {
   EpgDatabase({@visibleForTesting Database? database}) : _db = database;
   Database? _db;
+  String? _path;
 
   Future<Database> get _database async {
     final existing = _db;
@@ -48,12 +51,71 @@ class EpgDatabase {
       await deleteDatabase(path);
       _db = await _open(path);
     }
+    _path = path;
     return _db!;
+  }
+
+  // ---- the read connection (Android) ----------------------------------------
+
+  /// Android: the guide's reads go through a second, read-only connection.
+  /// sqflite runs one connection's calls one after another, so every guide
+  /// read waited behind the update's write batches: the next hours'
+  /// programmes took 17.6 s and Android said the database was "locked for
+  /// 10 s" (owner's Homatics, 2026-12-04, a 5-guide update). With the
+  /// write-ahead log a reader reads the last saved state while a write goes
+  /// on, and sqflite gives each connection its own worker thread (main.dart
+  /// asks for 4). Off for a database handed in (tests) and elsewhere; a
+  /// reader that won't open or fails a read hands back to the main one.
+  bool _readerOff = !_androidReader;
+  static bool get _androidReader => !kIsWeb && Platform.isAndroid;
+  Database? _reader;
+  Future<Database?>? _readerOpening;
+
+  Future<Database> get _readDb async {
+    final main = await _database;
+    if (_readerOff) return main;
+    final reader = _reader ?? await (_readerOpening ??= _openReader());
+    return reader ?? main;
+  }
+
+  Future<Database?> _openReader() async {
+    try {
+      final path = _path;
+      if (path == null) {
+        _readerOff = true;
+        return null;
+      }
+      final reader = await databaseFactory.openDatabase(path,
+          options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
+      _reader = reader;
+      debugPrint('EpgDatabase: guide reads on their own connection');
+      return reader;
+    } catch (e) {
+      _readerOff = true;
+      debugPrint('EpgDatabase: read connection unavailable: $e');
+      return null;
+    }
+  }
+
+  /// [sql] on the read connection; on any error there, once more on the
+  /// main one (and the reader is dropped for the rest of the run).
+  Future<List<Map<String, Object?>>> _read(String sql,
+      [List<Object?>? args]) async {
+    final db = await _readDb;
+    try {
+      return await db.rawQuery(sql, args);
+    } catch (e) {
+      final main = await _database;
+      if (identical(db, main)) rethrow;
+      _readerOff = true;
+      debugPrint('EpgDatabase: read connection failed ($e): main one');
+      return main.rawQuery(sql, args);
+    }
   }
 
   Future<Database> _open(String path) => openAppDatabase(
         path,
-        version: 3,
+        version: 4,
         // Write-ahead log, as CatalogDatabase: a commit appends to one file
         // instead of copying pages to a rollback journal and syncing both.
         // A provider's guide refresh (~255k programmes) took 3.5 min on a
@@ -69,15 +131,26 @@ class EpgDatabase {
         },
         // The sports index is built lazily, outside cold-start guide loading.
         // 3: stop -> (stop, start), see [createSchema] (built once).
-        onUpgrade: (db, oldVersion, newVersion) async {
-          if (oldVersion < 3) {
-            await db.execute('CREATE INDEX IF NOT EXISTS '
-                'idx_programme_stop_start ON programme(stop, start)');
-            await db.execute('DROP INDEX IF EXISTS idx_programme_stop');
-          }
-        },
+        // 4: `h`, what a row says ([rowHash]): a guide update writes only
+        // the rows that changed ([syncBatch]). Adding a column rewrites
+        // nothing; old rows have none and are written once more.
+        onUpgrade: (db, oldVersion, newVersion) =>
+            upgradeSchema(db, oldVersion),
         onCreate: (db, version) => createSchema(db),
       );
+
+  /// From [oldVersion] to the current schema.
+  @visibleForTesting
+  static Future<void> upgradeSchema(Database db, int oldVersion) async {
+    if (oldVersion < 3) {
+      await db.execute('CREATE INDEX IF NOT EXISTS '
+          'idx_programme_stop_start ON programme(stop, start)');
+      await db.execute('DROP INDEX IF EXISTS idx_programme_stop');
+    }
+    if (oldVersion < 4) {
+      await db.execute('ALTER TABLE programme ADD COLUMN h INTEGER');
+    }
+  }
 
   @visibleForTesting
   static Future<void> createSchema(Database db) async {
@@ -94,6 +167,7 @@ class EpgDatabase {
               descr TEXT,
               source_url TEXT NOT NULL,
               gen INTEGER NOT NULL,
+              h INTEGER,
               PRIMARY KEY (channel_id, start)
             ) WITHOUT ROWID
           ''');
@@ -113,14 +187,13 @@ class EpgDatabase {
   /// parameter limit.
   Future<Map<String, List<EpgRow>>> programmesFor(
       List<String> channelIds, int minStopMs) async {
-    final db = await _database;
     final result = <String, List<EpgRow>>{};
     const chunk = 500;
     for (var i = 0; i < channelIds.length; i += chunk) {
       final ids = channelIds.sublist(
           i, i + chunk > channelIds.length ? channelIds.length : i + chunk);
       final placeholders = List.filled(ids.length, '?').join(',');
-      final rows = await db.rawQuery(
+      final rows = await _read(
         'SELECT channel_id, start, stop, title, descr FROM programme '
         'WHERE channel_id IN ($placeholders) AND stop > ? '
         'ORDER BY channel_id, start',
@@ -145,7 +218,6 @@ class EpgDatabase {
   /// (a few rows per channel instead of the whole window).
   Future<Map<String, List<EpgRow>>> programmesBetween(
       int fromMs, int toMs) async {
-    final db = await _database;
     // 13-16 s on the Homatics with ~8000 channels (owner, 2026-11-19), and
     // the time was the data, not the search: so descriptions only for
     // what's on at [fromMs] (the info cards and the player bar show them;
@@ -159,7 +231,7 @@ class EpgDatabase {
     int? lastStop, lastStart;
     String? lastId;
     while (true) {
-      final rows = await db.rawQuery(
+      final rows = await _read(
         'SELECT channel_id, start, stop, title, '
         'CASE WHEN start <= ? THEN descr END AS descr FROM programme '
         'WHERE stop > ? AND stop < ? AND start < ? '
@@ -251,13 +323,14 @@ class EpgDatabase {
       final db = await _database;
       await (_sportsIndex ??= db.execute(
           'CREATE INDEX IF NOT EXISTS idx_programme_start ON programme(start)'));
+      // The reader opened before the index: it sees it on its next query.
       final rows = <EpgRow>[];
       final to = from + 6 * Duration.millisecondsPerHour;
       var start = from;
       String? channel;
       // Keyset pagination keeps each DB turn small and avoids OFFSET rescans.
       while (true) {
-        final batch = await db.rawQuery(
+        final batch = await _read(
           'SELECT channel_id, start, stop, title FROM programme '
           'INDEXED BY idx_programme_start WHERE start >= ? AND start < ? '
           '${channel == null ? '' : 'AND (start > ? OR (start = ? AND channel_id > ?)) '}'
@@ -295,9 +368,8 @@ class EpgDatabase {
   /// startup, so it never competes with the splash.
   Future<void> logStats() async {
     try {
-      final db = await _database;
       final watch = Stopwatch()..start();
-      final r = (await db.rawQuery('SELECT COUNT(*) AS n, '
+      final r = (await _read('SELECT COUNT(*) AS n, '
               'COUNT(DISTINCT channel_id) AS c, MIN(start) AS a, '
               'MAX(stop) AS b FROM programme'))
           .first;
@@ -318,8 +390,7 @@ class EpgDatabase {
   /// [minStopMs] — the "does this channel have EPG at all" answer for
   /// callers that need it for every channel at once (auto-pair).
   Future<Set<String>> channelIdsWithData(int minStopMs) async {
-    final db = await _database;
-    final rows = await db.rawQuery(
+    final rows = await _read(
         'SELECT DISTINCT channel_id FROM programme WHERE stop > ?',
         [minStopMs]);
     return {for (final r in rows) r['channel_id'] as String};
@@ -328,16 +399,14 @@ class EpgDatabase {
   /// How many programmes are on at [atMs] — one per channel with guide
   /// data then.
   Future<int> countAiringAt(int atMs) async {
-    final db = await _database;
-    final rows = await db.rawQuery(
+    final rows = await _read(
         'SELECT COUNT(*) AS n FROM programme WHERE stop > ? AND start <= ?',
         [atMs, atMs]);
     return rows.first['n'] as int? ?? 0;
   }
 
   Future<bool> isEmpty() async {
-    final db = await _database;
-    final rows = await db.rawQuery('SELECT 1 FROM programme LIMIT 1');
+    final rows = await _read('SELECT 1 FROM programme LIMIT 1');
     return rows.isEmpty;
   }
 
@@ -377,6 +446,164 @@ class EpgDatabase {
       );
     }
     await batch.commit(noResult: true);
+    _invalidateSports();
+  }
+
+  // ---- a guide update that writes only what changed ------------------------
+
+  /// What a programme row says besides its key (channel + start): its end,
+  /// title and description, as a 64-bit FNV-1a. A stored row with the same
+  /// value and source is left alone by a guide update ([syncBatch]).
+  @visibleForTesting
+  static int rowHash(int stopMs, String title, String? description) {
+    var h = -3750763034362895579; // FNV-1a 64 offset basis (as signed)
+    const prime = 1099511628211;
+    h = (h ^ (stopMs & 0xffffffff)) * prime;
+    h = (h ^ (stopMs >> 32)) * prime;
+    for (final c in title.codeUnits) {
+      h = (h ^ c) * prime;
+    }
+    h = (h ^ 0x1f) * prime;
+    if (description == null) {
+      h = (h ^ 0x1e) * prime;
+    } else {
+      for (final c in description.codeUnits) {
+        h = (h ^ c) * prime;
+      }
+    }
+    return h;
+  }
+
+  /// A stored row of this guide without a value (written before [rowHash]):
+  /// never equal to a real one, so it's written again.
+  static const _noHash = 0x7fffffffffffffff;
+
+  /// Starts one guide's update ([syncBatch] per batch of rows as they're
+  /// read, [finishSync] after the whole guide was read).
+  ///
+  /// Every update used to rewrite every row with a new generation number
+  /// and then delete the rows of older ones: ~211,000 rows for the owner's
+  /// 5 guides, 8.5 minutes on the Homatics at 0.5-2 s per 1000 rows, the
+  /// guide's own reads waiting behind it (owner, 2026-12-04: "it feels like
+  /// the app has slow down on launch", then "You can make the EPG
+  /// lighter"). Most of a guide is the same from one update to the next:
+  /// now only new and changed rows are written, and the ones the guide
+  /// stopped sending are deleted at the end.
+  ///
+  /// [keepFrom]: the oldest programme end the guide's reader keeps for a
+  /// channel (`XmltvParseSetup.minStopMsFor`). Stored rows ending before it
+  /// are left to the trim after the update ([deleteEndedBefore]: one sweep)
+  /// instead of being deleted one by one as not sent again.
+  EpgSyncRun startSync(String sourceUrl,
+          {int Function(String channelId)? keepFrom}) =>
+      EpgSyncRun._(sourceUrl, keepFrom);
+
+  /// One batch of [run]'s rows: a channel met for the first time in this
+  /// update gets its stored rows of this guide read once (start and value
+  /// only, by the table's own key), then each row is compared: same value
+  /// = nothing written; new, changed or another guide's = written.
+  Future<void> syncBatch(EpgSyncRun run, List<EpgRow> rows) =>
+      PerfDiagnostics.timed(
+          'epg sync n=${rows.length}', () => _syncBatch(run, rows));
+
+  Future<void> _syncBatch(EpgSyncRun run, List<EpgRow> rows) async {
+    if (rows.isEmpty) return;
+    final db = await _database;
+    final fresh = <String>{
+      for (final r in rows)
+        if (!run._stored.containsKey(r.channelId)) r.channelId
+    }.toList();
+    const chunk = 500;
+    for (var i = 0; i < fresh.length; i += chunk) {
+      final ids =
+          fresh.sublist(i, i + chunk > fresh.length ? fresh.length : i + chunk);
+      for (final id in ids) {
+        run._stored[id] = <int, int>{};
+      }
+      // `+source_url`: by the channels' key range, not the guide's index
+      // (which would walk every row of the guide for each batch).
+      final stored = await db.rawQuery(
+          'SELECT channel_id, start, stop, h FROM programme WHERE channel_id IN '
+          '(${List.filled(ids.length, '?').join(',')}) AND +source_url = ?',
+          [...ids, run.sourceUrl]);
+      for (final r in stored) {
+        final id = r['channel_id'] as String;
+        final keepFrom = run._keepFrom?.call(id);
+        // Gone past: the reader won't send it, the trim deletes it.
+        if (keepFrom != null && (r['stop'] as int) <= keepFrom) continue;
+        run._stored[id]![r['start'] as int] = r['h'] as int? ?? _noHash;
+      }
+    }
+    final batch = db.batch();
+    var writes = 0;
+    for (final r in rows) {
+      final h = rowHash(r.stopMs, r.title, r.description);
+      final was = run._stored[r.channelId]!.remove(r.startMs);
+      if (was == h) {
+        run.unchanged++;
+        continue;
+      }
+      batch.rawInsert(
+        'INSERT OR REPLACE INTO programme '
+        '(channel_id, start, stop, title, descr, source_url, gen, h) '
+        'VALUES (?, ?, ?, ?, ?, ?, 0, ?)',
+        [
+          r.channelId,
+          r.startMs,
+          r.stopMs,
+          r.title,
+          r.description,
+          run.sourceUrl,
+          h
+        ],
+      );
+      writes++;
+    }
+    if (writes == 0) return;
+    await batch.commit(noResult: true);
+    run.written += writes;
+    _invalidateSports();
+  }
+
+  /// After [run]'s guide was read to the end: deletes the rows it stored
+  /// before and didn't send again (rescheduled, gone past, dropped), and
+  /// every row of the channels it filled before and no longer does
+  /// (dropped from the guide, hidden, filled by an earlier guide now).
+  /// Never another guide's rows. Not called when the guide failed: its
+  /// rows stay as they were.
+  Future<void> finishSync(EpgSyncRun run) =>
+      PerfDiagnostics.timed('epg sync finish', () => _finishSync(run));
+
+  Future<void> _finishSync(EpgSyncRun run) async {
+    final db = await _database;
+    final before = await channelIdsFromSource(run.sourceUrl);
+    final batch = db.batch();
+    const chunk = 500;
+    run._stored.forEach((channel, left) {
+      final starts = left.keys.toList();
+      for (var i = 0; i < starts.length; i += chunk) {
+        final part = starts.sublist(
+            i, i + chunk > starts.length ? starts.length : i + chunk);
+        batch.rawDelete(
+            'DELETE FROM programme WHERE channel_id = ? AND start IN '
+            '(${List.filled(part.length, '?').join(',')}) AND source_url = ?',
+            [channel, ...part, run.sourceUrl]);
+      }
+    });
+    final gone = before.difference(run._stored.keys.toSet()).toList();
+    for (var i = 0; i < gone.length; i += chunk) {
+      final part =
+          gone.sublist(i, i + chunk > gone.length ? gone.length : i + chunk);
+      batch.rawDelete(
+          'DELETE FROM programme WHERE channel_id IN '
+          '(${List.filled(part.length, '?').join(',')}) AND source_url = ?',
+          [...part, run.sourceUrl]);
+    }
+    final results = await batch.commit();
+    for (final n in results) {
+      if (n is int) run.removed += n;
+    }
+    run.channelsGone = gone.length;
     _invalidateSports();
   }
 
@@ -448,6 +675,31 @@ class EpgDatabase {
     _invalidateSports();
     await db.delete('programme');
   }
+}
+
+/// One guide's update ([EpgDatabase.startSync]): its stored rows, read a
+/// channel at a time as the guide reaches it, and what the update did.
+class EpgSyncRun {
+  EpgSyncRun._(this.sourceUrl, this._keepFrom);
+
+  final String sourceUrl;
+  final int Function(String channelId)? _keepFrom;
+
+  /// Channel -> its rows of this guide not sent again yet (start -> value).
+  /// A channel in here was in this update.
+  final Map<String, Map<int, int>> _stored = {};
+
+  /// Rows written (new or changed), left as they were, deleted.
+  int written = 0;
+  int unchanged = 0;
+  int removed = 0;
+
+  /// Channels this guide filled before and no longer does.
+  int channelsGone = 0;
+
+  @override
+  String toString() => '$written written, $unchanged unchanged, $removed '
+      'removed${channelsGone == 0 ? '' : ' ($channelsGone channel(s) gone)'}';
 }
 
 /// Isolate entry point; preserve literal case-insensitive substring semantics.

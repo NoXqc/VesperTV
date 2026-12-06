@@ -41,3 +41,35 @@ are their own timers). Only printed when a 10 s window had jank.
 Leave focus where the owner put it and check a screenshot before each step: Right in the channel list opens
 full screen (`_goFullscreenIfPlaying`) and Up / Down there then zap (+847 run: wrong numbers, owner had to
 bring the box back).
+
+## Lighter guide updates + a read connection (2026-12-04, Claude, `claude/hub-wide-ready`)
+Owner (Homatics, 2 playlists, 5 guides): "it feels like the app has slow down on launch", then "You can make the EPG
+lighter". His logcat: a due guide update ~1 min after launch ran 507 s (blcktv 174,597 programmes in 216 s, Tuliprox
+36,615 in 101 s), ~66 `SlowDb: epg insert n=1000` at 0.5-2 s, "database has been locked for 0:00:10", `MainStall ...
+dbWait epg=15425ms`, `SlowDb: epg soon 17659ms`. The guide's reads waited behind the writes. Interval: "Every 3
+hours" on both devices (it syncs; the last update time and the guide itself don't: each device downloads its own).
+- **Every update rewrote every row** (`INSERT OR REPLACE` with a new `gen`, then `deleteStaleFromSource` deleted the
+  older gens): each row's delete + insert moved its entries in both indexes, on flash.
+- **Now** (`EpgDatabase.startSync` / `syncBatch` / `finishSync`, schema 4: column `h` = `rowHash` = FNV-1a 64 of
+  stop + title + description, added by `ALTER TABLE`, nothing rewritten): a channel met for the first time in the
+  update gets its stored rows of this guide read once (`channel_id IN (...) AND +source_url = ?`: the `+` keeps SQLite
+  on the table's own key instead of the guide index), each new row is compared; same value + same guide = nothing
+  written; new / changed / another guide's = `INSERT OR REPLACE` with `h`. After the whole guide was read, the rows it
+  didn't send again are deleted, and its channels it no longer fills; rows that ended before the reader's window
+  (`keepFrom` = `XmltvParseSetup.minStopMsFor`, catch-up days included) are left to the trim (`deleteEndedBefore`, one
+  sweep) instead of one delete each. Works whatever order the guide lists programmes in (a channel's rows are read
+  once, kept until the end; only what's not sent again stays in memory). A failed guide skips `finishSync` (old rows
+  stay), as before. The first update after installing writes every row once (old rows have no `h`).
+- **Read connection (Android only):** `EpgDatabase._readDb`: a second, read-only sqflite connection
+  (`singleInstance: false`) for the guide's reads (`programmesFor`, `programmesBetween`, the sports slices, counts,
+  stats); with WAL it reads the last saved state while a write runs, and sqflite gives it its own worker (main.dart:
+  4 threads; one connection's calls run one after another). Fails to open or a read fails = the main connection for
+  the rest of the run (`EpgDatabase: read connection ...` in Send log). Computers, iPhone and Apple TV keep one
+  connection.
+- Send log per guide: `EpgService: guide <host>: N programmes for ... in X s (W written, U unchanged, R removed)`.
+- PC benchmark (`test/benchmarks/epg_sync_benchmark.dart`, 208,000 rows, WAL file DB on an SSD, writes cheap there):
+  first update old 2.0 s / new 2.3 s (all written + the reads); same guide again 2.2 s / 0.55 s; window moved 3 h
+  (8 % new) 2.6 s / 1.2 s. On the box the writes were the cost: expect more than that. Not measured on a box yet.
+- Tests: test/epg_light_update_test.dart (9) + the existing guide tests (priority, filters, catch-up, hourly, free
+  guides, M3U header guides, launch slice).
+

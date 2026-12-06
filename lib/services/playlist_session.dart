@@ -55,6 +55,10 @@ class PlaylistSession {
     // A kids profile is closed from the start: before the list loads, an
     // empty "known minus allowed" set showed it every group.
     if (isRestrictedViewer()) hiddenGroups = _kidsHidden();
+    // Locked from the first moment: the startup resume reads History before
+    // the lists load (a locked channel must not come back by itself).
+    groupLocks = storage.getGroupLocks(profile.id);
+    _refreshLocks();
   }
 
   /// The viewer's own group a live channel was moved into (see
@@ -121,7 +125,28 @@ class PlaylistSession {
   int seriesCatalogDone = 0;
   int seriesCatalogTotal = 0;
 
-  Set<String> hiddenGroups = {};
+  /// What the viewer hid, as saved ([StorageService.getHiddenGroups]; a
+  /// kids profile: everything off its allowlist). Save paths use this one,
+  /// never [hiddenGroups]: a lock must not turn into a hide.
+  Set<String> _savedHidden = {};
+  Set<String> get savedHiddenGroups => _savedHidden;
+
+  /// Hidden right now: [savedHiddenGroups] plus the groups locked with the
+  /// PIN and not opened ([lockedNow]), under any title the TV shows them
+  /// by. Every list, search, row and count that leaves hidden groups out
+  /// leaves locked ones out too; only the groups columns list them, with
+  /// a lock (`PlaylistManager.listsLockedGroup`). Adding or removing
+  /// changes the saved set.
+  Set<String> get hiddenGroups => lockedNow.isEmpty
+      ? _savedHidden
+      : (_hiddenView ??= _HiddenAndLocked(this, _savedHidden));
+  set hiddenGroups(Set<String> value) {
+    _savedHidden = value;
+    _hiddenView = null;
+  }
+
+  Set<String>? _hiddenView;
+
   Set<String> favoritedGroups = {};
 
   /// Live group title -> colour id (hold OK > Colour…, `GroupColor`), the
@@ -290,10 +315,10 @@ class PlaylistSession {
     if (hidden != null && !isRestrictedViewer()) {
       final tvTitles = {for (final g in _providerTvGroups) g.title};
       hiddenGroups = {
-        ...hiddenGroups.where((t) => !tvTitles.contains(t)),
+        ..._savedHidden.where((t) => !tvTitles.contains(t)),
         ...hidden.where(tvTitles.contains),
       };
-      await storage.setHiddenGroups(profile.id, hiddenGroups);
+      await storage.setHiddenGroups(profile.id, _savedHidden);
     }
     onNotify();
   }
@@ -361,15 +386,16 @@ class PlaylistSession {
     // opposite of its allowlist: not rewritten from here (the TV offers no
     // Rename… there).
     if (!isRestrictedViewer()) {
-      final hidden = hiddenGroups.contains(from) && !staysShown;
-      if (hiddenGroups.contains(from) || hiddenGroups.contains(to)) {
-        hiddenGroups = {...hiddenGroups}..remove(from);
+      final hidden = _savedHidden.contains(from) && !staysShown;
+      if (_savedHidden.contains(from) || _savedHidden.contains(to)) {
+        final next = {..._savedHidden}..remove(from);
         if (hidden) {
-          hiddenGroups.add(to);
+          next.add(to);
         } else {
-          hiddenGroups.remove(to);
+          next.remove(to);
         }
-        await storage.setHiddenGroups(profile.id, hiddenGroups);
+        hiddenGroups = next;
+        await storage.setHiddenGroups(profile.id, _savedHidden);
       }
     }
     if (favoritedGroups.remove(from)) {
@@ -426,18 +452,18 @@ class PlaylistSession {
       await storage.setGroupOrder(profile.id, 'tv', next);
     }
     if (!isRestrictedViewer()) {
-      final hidden = {...hiddenGroups}..removeAll(moves.keys);
+      final hidden = {..._savedHidden}..removeAll(moves.keys);
       for (final e in olds.entries) {
-        if (e.value.every(hiddenGroups.contains)) {
+        if (e.value.every(_savedHidden.contains)) {
           hidden.add(e.key);
         } else {
           hidden.remove(e.key);
         }
       }
-      if (hidden.length != hiddenGroups.length ||
-          !hidden.containsAll(hiddenGroups)) {
+      if (hidden.length != _savedHidden.length ||
+          !hidden.containsAll(_savedHidden)) {
         hiddenGroups = hidden;
-        await storage.setHiddenGroups(profile.id, hiddenGroups);
+        await storage.setHiddenGroups(profile.id, _savedHidden);
       }
     }
     if (moves.keys.any(favoritedGroups.contains)) {
@@ -644,6 +670,182 @@ class PlaylistSession {
     } else {
       hiddenGroups = storage.getHiddenGroups(profile.id);
     }
+    groupLocks = storage.getGroupLocks(profile.id);
+    _refreshLocks();
+    if (groupLocks.isNotEmpty) unawaited(_readLockedShows());
+  }
+
+  // --- Groups locked with the parental PIN (owner, 2026-12-04) ----------
+  // From Nuvio One's list: "PIN on any group or category". A locked group
+  // stays in its groups column with a lock; its channels / titles are out
+  // of everything else ([hiddenGroups]) until the PIN opens it for this
+  // run. The same for every profile (one PIN for the household).
+
+  /// Locked groups and categories: a live group by its provider titles
+  /// (all of a merged group's, so an editor rename keeps the lock), a
+  /// Movies / TV Shows category by name. Synced.
+  Set<String> groupLocks = const {};
+
+  /// Locks the PIN opened in this run: closed again when VesperTV was left
+  /// long enough, on a profile switch, or with Lock now.
+  final Set<String> _openedLocks = {};
+
+  /// [groupLocks] not opened in this run.
+  Set<String> lockedNow = const {};
+
+  final _lockTitles = _LockTitles();
+  final _lockedNowTitles = _LockTitles();
+
+  void _refreshLocks() {
+    lockedNow =
+        groupLocks.isEmpty ? const {} : groupLocks.difference(_openedLocks);
+    _hiddenView = null;
+  }
+
+  /// [lockedNow] under every title it goes by: the stored ones and the
+  /// names the TV shows them by (editor renames, merges).
+  Set<String> get lockedNowTitles => _lockedNowTitles.of(lockedNow, edits);
+
+  /// [title] (as a groups column shows it) has a PIN lock, opened or not.
+  bool hasGroupLock(String title) =>
+      groupLocks.isNotEmpty &&
+      _lockTitles.of(groupLocks, edits).contains(title);
+
+  /// [title] (as a groups column shows it) is locked and not opened.
+  bool isGroupLockedNow(String title) =>
+      lockedNow.isNotEmpty && lockedNowTitles.contains(title);
+
+  /// [c] is in a locked group not opened: the provider's group (moving or
+  /// copying a channel never takes it out of a lock) or the one it shows
+  /// in; an episode, its show's TV Shows category.
+  bool isChannelLockedNow(Channel c) {
+    if (lockedNow.isEmpty) return false;
+    final titles = lockedNowTitles;
+    return titles.contains(c.group) ||
+        titles.contains(edits.groupTitle(c.group)) ||
+        titles.contains(liveGroupOf(c)) ||
+        _showLocked(c, lockedNow);
+  }
+
+  /// [c] is in a group with a PIN lock, opened in this run or not.
+  bool isChannelUnderLock(Channel c) {
+    if (groupLocks.isEmpty) return false;
+    final titles = _lockTitles.of(groupLocks, edits);
+    return titles.contains(c.group) ||
+        titles.contains(edits.groupTitle(c.group)) ||
+        titles.contains(liveGroupOf(c)) ||
+        _showLocked(c, groupLocks);
+  }
+
+  /// Locked TV Shows categories -> their shows' ids. An Xtream episode
+  /// carries its show's name as its group, not the category: it is locked
+  /// through its show (Continue Watching, History, the player).
+  Map<String, Set<int>> _lockedShows = const {};
+
+  bool _showLocked(Channel c, Set<String> categories) {
+    final show = c.seriesId;
+    if (show == null || _lockedShows.isEmpty) return false;
+    for (final e in _lockedShows.entries) {
+      if (categories.contains(e.key) && e.value.contains(show)) return true;
+    }
+    return false;
+  }
+
+  /// Reads [_lockedShows] again: the locks changed or the TV Shows
+  /// categories loaded. Shows in memory and, with the catalog in the
+  /// database, all of the category's.
+  Future<void> _readLockedShows() async {
+    final names = {
+      for (final c in seriesCategories)
+        if (groupLocks.contains(c.name)) c.name
+    };
+    final next = <String, Set<int>>{};
+    for (final name in names) {
+      final ids = <int>{
+        for (final s in seriesByCategoryName[name] ?? const <XtreamSeries>[])
+          s.seriesId
+      };
+      if (catalogInDb) {
+        try {
+          for (final s in await catalogDb.getSeriesCategory(profile.id, name)) {
+            ids.add(s.seriesId);
+          }
+        } catch (e) {
+          debugPrint('GroupLock: shows of a locked category not read: $e');
+        }
+      }
+      next[name] = ids;
+    }
+    final before = _lockedShows;
+    _lockedShows = next;
+    final changed = before.length != next.length ||
+        next.entries.any((e) =>
+            before[e.key]?.length != e.value.length ||
+            !(before[e.key]?.containsAll(e.value) ?? false));
+    if (changed) onNotify();
+  }
+
+  /// Only the provider's group of [c] (where it came from) is locked now.
+  bool isChannelNativeLockedNow(Channel c) {
+    if (lockedNow.isEmpty) return false;
+    final titles = lockedNowTitles;
+    return titles.contains(c.group) ||
+        titles.contains(edits.groupTitle(c.group));
+  }
+
+  /// The stored lock entries behind [title] as a groups column shows it.
+  Set<String> _lockEntriesOf(String title, Set<String> entries) => {
+        for (final e in entries)
+          if (e == title || edits.groupTitle(e) == title) e
+      };
+
+  /// Locks [title] ([tab] 'tv' / 'vod' / 'series') with the PIN, or takes
+  /// the lock off. A live group stores its provider titles.
+  Future<void> setGroupLocked(String title, bool locked,
+      {String tab = 'tv'}) async {
+    final next = {...groupLocks};
+    if (locked) {
+      final providers = tab != 'tv'
+          ? const <String>{}
+          : {
+              for (final t in sourceTvGroupTitles)
+                if (edits.groupTitle(t) == title) t
+            };
+      final entries = providers.isEmpty ? {title} : providers;
+      next.addAll(entries);
+      _openedLocks.removeAll(entries);
+    } else {
+      final entries = _lockEntriesOf(title, groupLocks);
+      next.removeAll(entries);
+      _openedLocks.removeAll(entries);
+    }
+    groupLocks = next;
+    await storage.setGroupLocks(profile.id, next);
+    _refreshLocks();
+    await _readLockedShows();
+    onNotify();
+  }
+
+  /// The PIN opened [title] for this run. Returns whether it was locked.
+  bool openGroupLock(String title) {
+    final entries = _lockEntriesOf(title, lockedNow);
+    if (entries.isEmpty) return false;
+    _openedLocks.addAll(entries);
+    _refreshLocks();
+    onNotify();
+    return true;
+  }
+
+  /// Whether the PIN opened a lock in this run.
+  bool get hasOpenedLocks => _openedLocks.isNotEmpty;
+
+  /// Locks every group the PIN opened in this run again (no notify).
+  /// Returns whether one was open.
+  bool closeGroupLocks() {
+    if (_openedLocks.isEmpty) return false;
+    _openedLocks.clear();
+    _refreshLocks();
+    return true;
   }
 
   /// Every group title this session currently knows about, across whichever
@@ -725,12 +927,13 @@ class PlaylistSession {
     } else {
       for (final title in titles) {
         if (hidden) {
-          hiddenGroups.add(title);
+          _savedHidden.add(title);
         } else {
-          hiddenGroups.remove(title);
+          _savedHidden.remove(title);
         }
       }
-      await storage.setHiddenGroups(profile.id, hiddenGroups);
+      _hiddenView = null;
+      await storage.setHiddenGroups(profile.id, _savedHidden);
     }
   }
 
@@ -2340,13 +2543,13 @@ class PlaylistSession {
     final shownAgain = <String>[];
     if (hidden != null && !isRestrictedViewer()) {
       for (final t in titles) {
-        if (hiddenGroups.contains(t) && !hidden.contains(t)) shownAgain.add(t);
+        if (_savedHidden.contains(t) && !hidden.contains(t)) shownAgain.add(t);
       }
       hiddenGroups = {
-        ...hiddenGroups.where((t) => !titles.contains(t)),
+        ..._savedHidden.where((t) => !titles.contains(t)),
         ...hidden.where(titles.contains),
       };
-      await storage.setHiddenGroups(profile.id, hiddenGroups);
+      await storage.setHiddenGroups(profile.id, _savedHidden);
     }
     onNotify();
     if (loadNewlyShown) {
@@ -2532,6 +2735,9 @@ class PlaylistSession {
 
   List<Channel> visibleChannels(
       {String? groupTitle, required String category}) {
+    // A group locked with the PIN: nothing, even asked for by name, until
+    // the PIN opens it (its groups column row asks).
+    if (groupTitle != null && isGroupLockedNow(groupTitle)) return const [];
     // Movies of an M3U list in the catalog database read like Xtream's;
     // its shows are [visibleSeries], its live channels the M3U path below.
     if (m3uCatalogInDb && category == 'vod') return _vodRows(groupTitle);
@@ -2614,10 +2820,12 @@ class PlaylistSession {
   /// The live channels of the hidden groups, minus channels hidden one by
   /// one and merge duplicates: Sports Trak > Find games in hidden groups.
   List<Channel> liveChannelsOfHiddenGroups() {
-    if (hiddenGroups.isEmpty) return const [];
+    if (_savedHidden.isEmpty) return const [];
     return allLiveChannels
         .where((c) =>
-            hiddenGroups.contains(liveGroupOf(c)) && !isLiveHidden(c.rawId))
+            _savedHidden.contains(liveGroupOf(c)) &&
+            !isLiveHidden(c.rawId) &&
+            !isChannelLockedNow(c))
         .toList();
   }
 
@@ -2884,6 +3092,10 @@ class PlaylistSession {
   }
 
   List<XtreamSeries> visibleSeries(String? categoryName) {
+    // A category locked with the PIN: nothing until it is opened.
+    if (categoryName != null && isGroupLockedNow(categoryName)) {
+      return const [];
+    }
     if (categoryName != null)
       return seriesByCategoryName[categoryName] ?? const [];
     return seriesByCategoryName.entries
@@ -3088,6 +3300,62 @@ bool _isAccountRejection(Object error) {
 /// hidden even when allowed: a parent pressed Show All, hid the adult group
 /// on the TV tab, and search still found the adult movies, which sit in
 /// their own Movies / TV Shows groups (Discord, LOG-GT8TZG, 2026-11-24).
+/// Lock entries (provider titles, category names) and the names the TV
+/// shows them by, kept while neither the entries nor the edits change.
+class _LockTitles {
+  Set<String>? _entries;
+  PlaylistEdits? _edits;
+  Set<String> _titles = const {};
+
+  Set<String> of(Set<String> entries, PlaylistEdits edits) {
+    if (identical(entries, _entries) && identical(edits, _edits)) {
+      return _titles;
+    }
+    _entries = entries;
+    _edits = edits;
+    return _titles = {
+      ...entries,
+      if (edits.renamesGroups)
+        for (final e in entries) edits.groupTitle(e),
+    };
+  }
+}
+
+/// [PlaylistSession.hiddenGroups] while a group is locked: the saved hidden
+/// set plus [PlaylistSession.lockedNowTitles]. Adding or removing changes
+/// the saved set (a hide), never a lock.
+class _HiddenAndLocked extends SetBase<String> {
+  _HiddenAndLocked(this._session, this._saved);
+
+  final PlaylistSession _session;
+  final Set<String> _saved;
+
+  Set<String> get _locked => _session.lockedNowTitles;
+
+  @override
+  bool contains(Object? element) =>
+      _saved.contains(element) || _locked.contains(element);
+
+  @override
+  bool add(String value) => _saved.add(value);
+
+  @override
+  bool remove(Object? value) => _saved.remove(value);
+
+  @override
+  String? lookup(Object? element) =>
+      contains(element) ? element as String : null;
+
+  @override
+  Iterator<String> get iterator => toSet().iterator;
+
+  @override
+  int get length => toSet().length;
+
+  @override
+  Set<String> toSet() => {..._saved, ..._locked};
+}
+
 class _KidsHiddenGroups extends SetBase<String> {
   _KidsHiddenGroups(this._session, Set<String> allowed)
       : _allowed = {

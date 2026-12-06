@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/archive_models.dart';
@@ -122,6 +123,7 @@ class PausedItem {
     required this.pausedAt,
     this.imdb,
     this.tmdb,
+    this.trakt,
     this.year,
     this.season,
     this.episode,
@@ -137,7 +139,30 @@ class PausedItem {
   final DateTime pausedAt;
   final String? imdb;
   final String? tmdb;
+  final String? trakt;
   final String? year;
+  final int? season;
+  final int? episode;
+}
+
+/// A show in Trakt's Up Next ([TrackerApi.fetchUpNext]): part-way through,
+/// [season] x [episode] next.
+class UpNextShow {
+  const UpNextShow({
+    required this.title,
+    this.imdb,
+    this.trakt,
+    this.year,
+    this.lastWatched,
+    this.season,
+    this.episode,
+  });
+
+  final String title;
+  final String? imdb;
+  final String? trakt;
+  final String? year;
+  final DateTime? lastWatched;
   final int? season;
   final int? episode;
 }
@@ -450,6 +475,11 @@ class TrackerApi {
       // (once per show). IMDb id needed to show and play them here.
       if (skip > 0) return const [];
       final paused = await fetchPaused(login);
+      // Trakt's shows: its own Continue Watching (Up Next) + paused ones.
+      if (login.kind == TrackerKind.trakt &&
+          catalog.type == ArchiveType.series) {
+        return _traktContinueShows(login, paused);
+      }
       final seen = <String>{};
       return [
         for (final p in paused)
@@ -504,6 +534,149 @@ class TrackerApi {
             m,
     ];
   }
+
+  /// At most this many pages of 100 of Trakt's Up Next.
+  static const _upNextPages = 10;
+
+  /// Trakt's own Continue Watching for shows (its site and apps since the
+  /// 2025-26 redesign): `/sync/progress/up_next_nitro?intent=continue`, the
+  /// shows the viewer is part-way through with their next episode, Trakt's
+  /// hidden and dropped shows left out. The row used to be only the paused
+  /// episodes (`/sync/playback`): a show whose last episode was watched to
+  /// the end never showed, so it didn't match Trakt (Critical, Discord,
+  /// 2026-12-04). Its page counts are placeholders: pages until an empty
+  /// or short one.
+  Future<List<UpNextShow>> fetchUpNext(TrackerLogin login) async {
+    final out = <UpNextShow>[];
+    final starts = <String>{};
+    for (var page = 1; page <= _upNextPages; page++) {
+      final body = await _getJson(login, '$_trakt/sync/progress/up_next_nitro',
+          {'intent': 'continue', 'page': '$page', 'limit': '100'});
+      if (body is! List || body.isEmpty) break;
+      if (!starts.add(jsonEncode(body.first))) break;
+      for (final it in body) {
+        if (it is! Map || it['show'] is! Map) continue;
+        final show = Map<String, dynamic>.from(it['show'] as Map);
+        final ids = show['ids'];
+        final title = show['title']?.toString().trim();
+        if (ids is! Map || title == null || title.isEmpty) continue;
+        final progress = it['progress'];
+        final next = progress is Map ? progress['next_episode'] : null;
+        int? n(Object? v) => v is num ? v.toInt() : int.tryParse('$v');
+        out.add(UpNextShow(
+          title: title,
+          imdb: ids['imdb']?.toString(),
+          trakt: ids['trakt']?.toString(),
+          year: show['year']?.toString(),
+          lastWatched: progress is Map
+              ? DateTime.tryParse('${progress['last_watched_at']}')
+              : null,
+          season: next is Map ? n(next['season']) : null,
+          episode: next is Map ? n(next['number']) : null,
+        ));
+      }
+      if (body.length < 100) break;
+    }
+    return out;
+  }
+
+  /// The Trakt ids of the shows the viewer hid from progress or dropped on
+  /// Trakt (`/users/hidden/progress_watched`, `/users/hidden/dropped`):
+  /// Up Next leaves them out, so a paused episode doesn't bring them back.
+  Future<Set<String>> _traktHiddenShows(TrackerLogin login) async {
+    final out = <String>{};
+    for (final path in ['progress_watched', 'dropped']) {
+      try {
+        final rows = await _traktPages(
+            login, '$_trakt/users/hidden/$path', {'type': 'show'});
+        for (final r in rows) {
+          if (r is! Map || r['season'] != null) continue;
+          final ids = r['show'] is Map ? (r['show'] as Map)['ids'] : null;
+          if (ids is Map) {
+            if (ids['trakt'] != null) out.add('trakt:${ids['trakt']}');
+            if (ids['imdb'] != null) out.add('imdb:${ids['imdb']}');
+          }
+        }
+      } catch (e) {
+        debugPrint('TraktContinue: hidden $path unavailable: $e');
+      }
+    }
+    return out;
+  }
+
+  Future<List<ArchiveMeta>> _traktContinueShows(
+      TrackerLogin login, List<PausedItem> paused) async {
+    List<UpNextShow>? upNext;
+    try {
+      upNext = await fetchUpNext(login);
+    } catch (e) {
+      if (e is TrackerAuthException && e.reason == '401') rethrow;
+      debugPrint('TraktContinue: up next unavailable ($e): paused episodes '
+          'only');
+    }
+    final inUpNext = {for (final u in upNext ?? const <UpNextShow>[]) u.imdb};
+    final pausedOnly = paused
+        .where(
+            (p) => p.type == ArchiveType.series && !inUpNext.contains(p.imdb))
+        .toList();
+    final hidden = upNext != null && pausedOnly.isNotEmpty
+        ? await _traktHiddenShows(login)
+        : const <String>{};
+    final shows = continueShows(paused, upNext, hidden: hidden);
+    debugPrint('TraktContinue: up next ${upNext?.length ?? 'failed'}, '
+        'paused episodes ${paused.where((p) => p.type == ArchiveType.series).length} '
+        '(${pausedOnly.length} of shows not in up next, ${hidden.length} '
+        'hidden ids) -> ${shows.length} shows');
+    return shows;
+  }
+
+  /// The Continue watching on Trakt row's shows: Trakt's Up Next ([upNext];
+  /// null = unavailable) and the shows of paused episodes ([paused]; a show
+  /// just started has a paused episode before any watched one), once each,
+  /// latest activity first (Up Next's last watch, the pause). With Up Next
+  /// there, a paused show the viewer hid or dropped on Trakt ([hidden]:
+  /// `trakt:` / `imdb:` ids) stays out, as on Trakt.
+  @visibleForTesting
+  static List<ArchiveMeta> continueShows(
+      List<PausedItem> paused, List<UpNextShow>? upNext,
+      {Set<String> hidden = const {}}) {
+    final latest = <String, (DateTime, ArchiveMeta)>{};
+    void add(String? imdb, String title, String? year, DateTime at) {
+      if (imdb == null || !imdb.startsWith('tt')) return;
+      final had = latest[imdb];
+      if (had != null && !at.isAfter(had.$1)) return;
+      latest[imdb] =
+          (at, had?.$2 ?? _posterMeta(imdb, ArchiveType.series, title, year));
+    }
+
+    for (final u in upNext ?? const <UpNextShow>[]) {
+      add(u.imdb, u.title, u.year, u.lastWatched ?? DateTime(2000));
+    }
+    final upNextIds = {for (final u in upNext ?? const <UpNextShow>[]) u.imdb};
+    for (final p in paused) {
+      if (p.type != ArchiveType.series) continue;
+      if (!upNextIds.contains(p.imdb) &&
+          (hidden.contains('imdb:${p.imdb}') ||
+              (p.trakt != null && hidden.contains('trakt:${p.trakt}')))) {
+        continue;
+      }
+      add(p.imdb, p.title, p.year, p.pausedAt);
+    }
+    final sorted = latest.values.toList()..sort((a, b) => b.$1.compareTo(a.$1));
+    return [for (final e in sorted) e.$2];
+  }
+
+  static ArchiveMeta _posterMeta(
+          String imdb, ArchiveType type, String title, String? year) =>
+      ArchiveMeta(
+        id: imdb,
+        type: type,
+        name: title,
+        year: year,
+        posterUrl: 'https://images.metahub.space/poster/medium/$imdb/img',
+        backgroundUrl:
+            'https://images.metahub.space/background/medium/$imdb/img',
+      );
 
   /// A tracker title as a Media Hub meta, by IMDb id (no IMDb id = left
   /// out: nothing could play or show it).
@@ -658,6 +831,7 @@ class TrackerApi {
         pausedAt: DateTime.tryParse('${p['paused_at']}') ?? DateTime(2000),
         imdb: ids['imdb']?.toString(),
         tmdb: ids['tmdb']?.toString(),
+        trakt: ids['trakt']?.toString(),
         year: owner['year']?.toString(),
         season: isEpisode ? n(episode['season']) : null,
         // Simkl's docs show both `number` and `episode`.

@@ -151,6 +151,17 @@ public class PlatformViewVideoPlayer extends VideoPlayer {
                       handler, listener, joiningMs, out);
                 }
 
+                // Subtitle sync: the stock text renderer behind SubtitleDelay.
+                @Override
+                protected void buildTextRenderers(
+                    Context rendererContext,
+                    androidx.media3.exoplayer.text.TextOutput output,
+                    android.os.Looper outputLooper, int extensionMode,
+                    java.util.ArrayList<androidx.media3.exoplayer.Renderer> out) {
+                  out.add(io.flutter.plugins.videoplayer.SubtitleDelay.create(
+                      output, outputLooper));
+                }
+
                 @Nullable
                 @Override
                 protected AudioSink buildAudioSink(

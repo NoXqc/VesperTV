@@ -8,6 +8,7 @@ import '../../services/epg_service.dart';
 import '../../services/playback_service.dart';
 import '../../services/storage_service.dart';
 import '../../l10n/l10n.dart';
+import '../../utils/alpha_build.dart';
 
 /// Replaces this device's setup ([importer] writes the new one) and closes
 /// the app — shared by Transfer (receive) and Backup & restore. Old caches
@@ -35,8 +36,10 @@ Future<void> replaceSetupAndExit(
     barrierDismissible: false,
     builder: (context) => AlertDialog(
       title: Text(title),
-      content: Text(
-          tr('VesperTV will close now. Open it again to load your playlists.')),
+      // The alpha build says its own name (it closes, not VesperTV).
+      content: Text(tr(
+          '{app} will close now. Open it again to load your playlists.',
+          {'app': kAppDisplayName})),
       actions: [
         FilledButton(
           autofocus: true,

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/game_highlight.dart';
 import '../models/sports.dart';
 import '../l10n/l10n.dart';
 import '../utils/constants.dart';
@@ -2116,6 +2117,11 @@ SportsGameSummary parseEspnSummary((String, String, String) args) {
     goals: goals,
     scoringPlays: scoringPlays,
     tables: tables,
+    videos: [
+      for (final v in (json['videos'] as List?) ?? const [])
+        if (v is Map)
+          if (espnHighlight(v) case final h?) h
+    ],
   );
 }
 

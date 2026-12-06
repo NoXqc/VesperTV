@@ -64,9 +64,16 @@ enum PairingKind {
   /// Your live styles (`MyLiveStyles`): a link to a style file or the
   /// style text itself, in [PairingResult.link] (mode 'styles', up to
   /// [stylesMaxChars]).
-  styles;
+  styles,
+
+  /// Settings > Playlists & sources > WireGuard (`PlaylistWireGuard`): a
+  /// wg-quick file's text in [PairingResult.link] (mode 'wireguard', up to
+  /// [wireguardMaxChars]). Wi-Fi only like every kind but [playlist]: the
+  /// file holds a private key and never goes through the relay.
+  wireguard;
 
   static const stylesMaxChars = 200 * 1024;
+  static const wireguardMaxChars = 32 * 1024;
 
   bool get isWifiOnly => this != playlist;
 
@@ -76,7 +83,8 @@ enum PairingKind {
       this == apiKey ||
       this == poster ||
       this == badges ||
-      this == styles;
+      this == styles ||
+      this == wireguard;
 
   /// The result `mode` this kind accepts (null = 'xtream' or 'm3u').
   String? get mode => switch (this) {
@@ -86,6 +94,7 @@ enum PairingKind {
         photo || wallpaper => 'photo',
         networkFolder => 'smb',
         styles => 'styles',
+        wireguard => 'wireguard',
       };
 }
 
@@ -162,10 +171,16 @@ class PairingResult {
       password: s('password', 200),
       m3uUrl: s('m3u', 2000),
       epgUrl: s('epg', 2000),
-      link: s('link', mode == 'styles' ? PairingKind.stylesMaxChars : 4000),
+      link: s(
+          'link',
+          switch (mode) {
+            'styles' => PairingKind.stylesMaxChars,
+            'wireguard' => PairingKind.wireguardMaxChars,
+            _ => 4000,
+          }),
       apiKey: s('key', 200),
     );
-    if (mode == 'link' || mode == 'styles') {
+    if (mode == 'link' || mode == 'styles' || mode == 'wireguard') {
       return r.link.isNotEmpty ? r : null;
     }
     if (mode == 'smb') return r.server.isNotEmpty ? r : null;
@@ -224,6 +239,7 @@ class PhonePairingSession {
         PairingKind.dispatcharr => 'dispatcharr',
         PairingKind.tuliprox => 'tuliprox',
         PairingKind.styles => 'styles',
+        PairingKind.wireguard => 'wireguard',
       };
 
   bool _accepts(PairingResult r) => kind.mode == null
@@ -332,6 +348,7 @@ class PhonePairingSession {
             PairingKind.photo || PairingKind.wallpaper => 2800000,
             // JSON escaping can grow the pasted text.
             PairingKind.styles => PairingKind.stylesMaxChars * 2,
+            PairingKind.wireguard => PairingKind.wireguardMaxChars * 2,
             _ => 16 * 1024,
           });
       final result = body == null ? null : _decodeResult(body);

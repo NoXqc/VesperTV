@@ -13,9 +13,9 @@ import '../utils/hub_title_order.dart';
 import '../utils/tv_theme.dart';
 import '../widgets/card_trailer.dart';
 import '../widgets/detail_header.dart';
+import '../widgets/glass_filter_chip.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/hold_to_activate.dart';
-import '../widgets/ink_layer.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/title_hold_menu.dart';
 import '../widgets/tv_dialog_option.dart';
@@ -245,7 +245,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
                 TvDialogOption(
                   autofocus: s == _sort,
                   onPressed: () => Navigator.of(dialogContext).pop(s),
-                  child: _MenuChoice(label: s.label, on: s == _sort),
+                  child: GlassMenuChoice(label: s.label, on: s == _sort),
                 ),
           ],
         ),
@@ -297,7 +297,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
                   autofocus: focusFirst(),
                   onPressed: () =>
                       Navigator.of(dialogContext).pop('cat:${r.key}'),
-                  child: _MenuChoice(
+                  child: GlassMenuChoice(
                       label: hubCatalogTitle(rows, r), on: _catalog == r.key),
                 ),
             ],
@@ -307,7 +307,8 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
                 TvDialogOption(
                   autofocus: focusFirst(),
                   onPressed: () => Navigator.of(dialogContext).pop('genre:$g'),
-                  child: _MenuChoice(label: hubGenreName(g), on: _genre == g),
+                  child:
+                      GlassMenuChoice(label: hubGenreName(g), on: _genre == g),
                 ),
             ],
             if (decades.isNotEmpty) ...[
@@ -316,8 +317,8 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
                 TvDialogOption(
                   autofocus: focusFirst(),
                   onPressed: () => Navigator.of(dialogContext).pop('dec:$d'),
-                  child:
-                      _MenuChoice(label: hubDecadeLabel(d), on: _decade == d),
+                  child: GlassMenuChoice(
+                      label: hubDecadeLabel(d), on: _decade == d),
                 ),
             ],
             if (!catalogs && genres.isEmpty && decades.isEmpty)
@@ -554,7 +555,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       child: Row(children: [
-        _FilterChip(
+        GlassFilterChip(
           focusNode: _sortNode,
           icon: Icons.sort,
           label: sort == HubSort.source
@@ -565,7 +566,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
           onKey: (e) => _onHeaderKey(_sortNode, e),
         ),
         const SizedBox(width: 6),
-        _FilterChip(
+        GlassFilterChip(
           focusNode: _filtersNode,
           icon: Icons.filter_list,
           label: filters == 0 ? tr('Filter') : '${tr('Filter')}  ·  $filters',
@@ -578,7 +579,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
           for (var i = 0; i < _types.length; i++)
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: _FilterChip(
+              child: GlassFilterChip(
                 focusNode: _typeNodes[i],
                 label: switch (_types[i]) {
                   null => tr('All'),
@@ -796,103 +797,6 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
       ],
     ]);
   }
-}
-
-/// One of All / Movies / TV Shows: the glass row look of the menus, gold
-/// outline when focused, filled when selected.
-class _FilterChip extends StatefulWidget {
-  const _FilterChip({
-    required this.focusNode,
-    required this.label,
-    required this.selected,
-    required this.onSelect,
-    required this.onKey,
-    this.icon,
-  });
-
-  final FocusNode focusNode;
-  final String label;
-  final IconData? icon;
-  final bool selected;
-  final VoidCallback onSelect;
-  final KeyEventResult Function(KeyEvent event) onKey;
-
-  @override
-  State<_FilterChip> createState() => _FilterChipState();
-}
-
-class _FilterChipState extends State<_FilterChip> {
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Focus(
-      focusNode: widget.focusNode,
-      onFocusChange: (f) => setState(() => _focused = f),
-      onKeyEvent: (_, e) {
-        if (e is KeyDownEvent &&
-            (e.logicalKey == LogicalKeyboardKey.select ||
-                e.logicalKey == LogicalKeyboardKey.enter ||
-                e.logicalKey == LogicalKeyboardKey.numpadEnter)) {
-          widget.onSelect();
-          return KeyEventResult.handled;
-        }
-        return widget.onKey(e);
-      },
-      child: InkLayer(
-        child: InkWell(
-          canRequestFocus: false,
-          borderRadius: BorderRadius.circular(20),
-          onTap: () {
-            widget.focusNode.requestFocus();
-            widget.onSelect();
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: GlassMenuSurface.rowDecoration(context,
-                focused: _focused, selected: widget.selected, radius: 20),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (widget.icon != null) ...[
-                Icon(widget.icon,
-                    size: 16,
-                    color: widget.selected || _focused
-                        ? Colors.white
-                        : Colors.white70),
-                const SizedBox(width: 6),
-              ],
-              Text(widget.label,
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight:
-                          widget.selected ? FontWeight.w800 : FontWeight.w500,
-                      color: widget.selected || _focused
-                          ? Colors.white
-                          : Colors.white70)),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A menu row with a check when it's the one in use.
-class _MenuChoice extends StatelessWidget {
-  const _MenuChoice({required this.label, required this.on});
-  final String label;
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        SizedBox(
-          width: 26,
-          child: on
-              ? Icon(Icons.check,
-                  size: 18, color: Theme.of(context).colorScheme.primary)
-              : null,
-        ),
-        Expanded(child: Text(label)),
-      ]);
 }
 
 /// The grid's choices for one tile / row, kept for the app run.

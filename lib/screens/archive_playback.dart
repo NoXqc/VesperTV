@@ -137,9 +137,7 @@ Future<ResolvedLink> resolveArchiveOption(
       return ResolvedLink(session.url,
           totalBytes: session.size > 0 ? session.size : null);
     } finally {
-      if (TopNotice.current.value?.text == waiting) {
-        TopNotice.current.value = null;
-      }
+      TopNotice.hide(waiting);
     }
   }
   if (_isSilo(o)) {

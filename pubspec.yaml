@@ -147,6 +147,9 @@ flutter:
     # The phone-side form for Add Playlist > "From my phone" — served by the
     # TV over Wi-Fi; the same file is deployed to the pairing relay.
     - assets/pair/pair.html
+    # Add Playlist > File on a TV: the phone picks the playlist file and
+    # sends it to the TV over Wi-Fi (PlaylistUploadServer).
+    - assets/pair/upload.html
     - assets/editor/editor.html
     - assets/vesper_ai/phone.html
 

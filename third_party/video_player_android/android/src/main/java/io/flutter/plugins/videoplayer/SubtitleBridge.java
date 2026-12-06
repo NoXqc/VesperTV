@@ -6,7 +6,8 @@
 //
 // The stock plugin exposes audio/video tracks only. This adds, beside the pigeon API:
 //  * MethodChannel "vespertv/subtitles": getTextTracks(playerId) -> list of maps,
-//    selectTextTrack(playerId, group, track) (group < 0 = subtitles off);
+//    selectTextTrack(playerId, group, track) (group < 0 = subtitles off),
+//    setSubtitleDelay(ms) (Subtitle sync, every player: SubtitleDelay);
 //  * EventChannel "vespertv/subtitles/cues": complete text/row snapshots, selected format and reset
 //    events. Flutter draws the text and briefly bridges empty CEA-608/708 updates.
 // Text tracks start disabled on every player (Multiview tiles and live channels never want them);
@@ -177,6 +178,13 @@ final class SubtitleBridge implements MethodChannel.MethodCallHandler, EventChan
 
   @Override
   public void onMethodCall(@NonNull MethodCall call, @NonNull MethodChannel.Result result) {
+    // Subtitle sync: one value for every player (SubtitleDelay), no player id.
+    if ("setSubtitleDelay".equals(call.method)) {
+      Number ms = call.argument("ms");
+      SubtitleDelay.setDelayMs(ms == null ? 0 : ms.intValue());
+      result.success(null);
+      return;
+    }
     Number idArg = call.argument("playerId");
     VideoPlayer player = idArg == null ? null : players.get(idArg.longValue());
     if (player == null) {

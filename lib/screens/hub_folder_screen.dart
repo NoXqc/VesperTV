@@ -16,6 +16,8 @@ import '../widgets/card_trailer.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/hd_network_image.dart';
 import '../widgets/poster_card.dart';
+import '../widgets/row_side_clip.dart';
+import '../widgets/wide_card_art.dart';
 import '../widgets/trimmed_logo.dart';
 import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
@@ -65,12 +67,29 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
   static const _wideSlot = PosterCard.wideCardWidth + 12 + 8;
   static const _rowPadding = 20.0;
   static const _headerHeight = 34.0;
-  static const _rowExtent = _headerHeight + PosterCard.height + 16;
+  static const _rowExtent = _headerHeight + _cardRowHeight;
+
+  /// Room between a row's title and its cards for the focused card's zoom,
+  /// which draws past the row ([RowSideClip]), as on the Media Hub tab.
+  static const _zoomRoom = 6.0;
+  static const _cardRowHeight = PosterCard.height + 16 + _zoomRoom;
 
   /// The card held for two seconds (0.5 s with card trailers): (row key,
   /// index, title id).
   (String, int, String)? _expanded;
   Timer? _wideTimer;
+
+  /// The focused card's backdrop + logo, loaded during the rest so the card
+  /// widens with its picture already drawn ([WideCardArt]).
+  WideCardArt? _wideArt;
+  Timer? _wideArtTimer;
+
+  void _dropWideArt() {
+    _wideArtTimer?.cancel();
+    _wideArtTimer = null;
+    _wideArt?.release();
+    _wideArt = null;
+  }
 
   /// One per row: bumped when that row's wide card changes, so only the
   /// row redraws (like the Media Hub tab; a page setState per widen /
@@ -112,6 +131,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
   bool _clearWide() {
     _wideTimer?.cancel();
     _wideTimer = null;
+    _dropWideArt();
     final before = _expanded;
     _expanded = null;
     if (before != null) _wideTicks[before.$1]?.value++;
@@ -120,10 +140,11 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
 
   /// Card [i] of [row] opens wide after two seconds of focus (0.5 s with
   /// card trailers, whose player starts at 1 s), when it has a backdrop and
-  /// the page is in front.
+  /// the page is in front, once that backdrop is in ([WideCardArt]).
   void _armWide(ArchiveRow row, int i) {
     _wideTimer?.cancel();
     _wideTimer = null;
+    _dropWideArt();
     final meta = row.items[i];
     if (!_wideCards || !(meta.backgroundUrl?.isNotEmpty ?? false)) {
       _cardTrailer.stop();
@@ -145,17 +166,39 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     } else {
       _cardTrailer.stop();
     }
-    _wideTimer = Timer(Duration(milliseconds: trailers ? 500 : 2000), () {
-      _wideTimer = null;
-      if (!mounted ||
-          !node.hasFocus ||
-          ModalRoute.of(context)?.isCurrent != true) {
-        return;
-      }
+    _wideArtTimer = Timer(WideCardArt.warmAfter, () {
+      _wideArtTimer = null;
+      if (!mounted || !node.hasFocus) return;
+      _wideArt = WideCardArt.load(context,
+          backdrop: meta.backgroundUrl!, logo: meta.logo);
+    });
+    bool still() =>
+        mounted && node.hasFocus && ModalRoute.of(context)?.isCurrent == true;
+    void widen() {
+      if (!still()) return;
       _setExpanded((row.key, i, meta.id));
       // The wider card stays in view.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && node.hasFocus) _reveal(row, i, wide: true);
+      });
+    }
+
+    _wideTimer = Timer(Duration(milliseconds: trailers ? 500 : 2000), () {
+      _wideTimer = null;
+      if (!still()) return;
+      _wideArtTimer?.cancel();
+      _wideArtTimer = null;
+      final art = _wideArt ??= WideCardArt.load(context,
+          backdrop: meta.backgroundUrl!, logo: meta.logo);
+      // A backdrop that can't load keeps the poster, unless the trailer
+      // needs the room.
+      final loaded = art.result;
+      if (loaded != null) {
+        if (loaded || trailers) widen();
+        return;
+      }
+      art.ready.then((ok) {
+        if (identical(_wideArt, art) && (ok || trailers)) widen();
       });
     });
   }
@@ -178,6 +221,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
   void dispose() {
     _focusTick.dispose();
     _wideTimer?.cancel();
+    _dropWideArt();
     _cardTrailer.dispose();
     for (final tick in _wideTicks.values) {
       tick.dispose();
@@ -466,11 +510,15 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
 
   Widget _cards(ArchiveService service, ArchiveRow row, int r, int? wideAt) =>
       SizedBox(
-        height: PosterCard.height + 16,
-        child: ListView.builder(
+        height: _cardRowHeight,
+        child: RowSideClip(
+            child: ListView.builder(
           controller: _rowScroll(row.key),
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: _rowPadding),
+          // The focused card's zoom draws past the row's top and bottom.
+          clipBehavior: Clip.none,
+          padding:
+              const EdgeInsets.fromLTRB(_rowPadding, _zoomRoom, _rowPadding, 0),
           // A builder even with no wide card: switching between
           // itemExtent and a builder would rebuild the cards and drop
           // the focus (same as the Media Hub tab).
@@ -514,7 +562,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
               ),
             );
           },
-        ),
+        )),
       );
 }
 

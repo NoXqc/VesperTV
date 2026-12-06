@@ -27,6 +27,12 @@ class TopNotice {
       {Duration duration = const Duration(seconds: 5)}) {
     current.value = TopNoticeMessage(++_next, text, duration);
   }
+
+  /// Takes [text] down at once when it is still the message showing (a
+  /// newer one stays): "Opening the usenet file…" once the file opened.
+  static void hide(String text) {
+    if (current.value?.text == text) current.value = null;
+  }
 }
 
 /// App-wide, like the goal card: never takes focus or touches, so the
@@ -60,7 +66,29 @@ class _TopNoticeOverlayState extends State<TopNoticeOverlay> {
 
   void _onMessage() {
     final m = TopNotice.current.value;
-    if (m == null || !mounted) return;
+    if (!mounted) return;
+    if (m == null) {
+      // Taken down ([TopNotice.hide]): it rolls up now, not when its time
+      // runs out. "Opening the usenet file…" stayed its full 90 s over the
+      // player and the TV home after the file opened in 2 s (di5cord20,
+      // LOG-3D38NK, 2026-12-05).
+      _hide?.cancel();
+      final shown = _shown;
+      if (shown == null) return;
+      if (!_visible) {
+        setState(() => _shown = null); // not down yet: never shows
+        return;
+      }
+      setState(() => _visible = false); // rolls up
+      // Then leaves the tree: AnimatedSlide's onEnd does it, but a slide-in
+      // that never got drawn has nothing to animate back.
+      _hide = Timer(_slide + const Duration(milliseconds: 40), () {
+        if (mounted && !_visible && _shown?.id == shown.id) {
+          setState(() => _shown = null);
+        }
+      });
+      return;
+    }
     _hide?.cancel();
     final rollIn = _shown == null;
     setState(() {

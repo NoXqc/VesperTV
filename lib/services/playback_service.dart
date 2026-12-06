@@ -49,6 +49,7 @@ import 'live_freeze_guard.dart';
 import 'live_reconnect_log.dart';
 import 'live_timeshift.dart';
 import '../utils/skip_step.dart';
+import 'subtitle_delay.dart';
 import 'subtitle_tracks.dart';
 import 'vod_stall_log.dart';
 import 'channel_copy_fallback.dart';
@@ -56,6 +57,8 @@ import '../l10n/l10n.dart';
 import 'silo_api.dart';
 import 'usenet_streams.dart';
 import 'connection_check.dart';
+import 'music/music_player.dart';
+import 'playlist_dns.dart';
 
 /// Keeps [channel] open on its server while the player reconnects
 /// (`Dispatcharr.holdChannel`); returns the release, or null when it
@@ -111,6 +114,68 @@ class PlaybackService extends ChangeNotifier {
     _reconnectLog.start();
     _vodStallLog.start();
     _freezeGuard.start();
+    SubtitleDelay.instance.addListener(_subtitleDelayChanged);
+  }
+
+  // Subtitle sync ([SubtitleDelay]): the playing title's own delay on the
+  // native text renderer (one value for every Android player, like the audio
+  // delay) and on the controller, for a downloaded subtitle file. Checked on
+  // every notify, so each path that changes the title or the controller (a
+  // new channel, a native live zap, a retry, Multiview's hand-back, a stop)
+  // gets it; anything else starts at no delay.
+  Channel? _subDelayChannel;
+  VideoPlayerHdrController? _subDelayController;
+  String? _subDelayViewer;
+
+  @override
+  void notifyListeners() {
+    _syncSubtitleDelay();
+    super.notifyListeners();
+  }
+
+  void _syncSubtitleDelay() {
+    final channel = currentChannel;
+    final c = controller;
+    final viewer = _storage.getActiveViewerId();
+    if (identical(channel, _subDelayChannel) &&
+        identical(c, _subDelayController) &&
+        viewer == _subDelayViewer) {
+      return;
+    }
+    _subDelayChannel = channel;
+    _subDelayController = c;
+    _subDelayViewer = viewer;
+    int ms;
+    try {
+      ms = SubtitleDelay.instance.of(_storage, channel);
+    } catch (_) {
+      ms = 0; // Storage not initialised (tests).
+    }
+    if (ms != 0 && channel != null) {
+      debugPrint('SubtitleDelay: ${SubtitleDelay.detail(ms)} for '
+          '${channel.name}');
+    }
+    _applySubtitleDelay(ms);
+  }
+
+  void _applySubtitleDelay(int ms) {
+    unawaited(SubtitleTracks.setDelay(ms));
+    final c = controller;
+    if (c == null) return;
+    try {
+      SubtitleDelay.applyToCaptions(c, ms);
+    } catch (_) {
+      // A controller disposed underneath: nothing shows on it any more.
+    }
+  }
+
+  /// The Subtitle sync dialog changed a title's delay: this one's applies.
+  void _subtitleDelayChanged() {
+    final change = SubtitleDelay.instance.lastChange;
+    if (change == null || SubtitleDelay.keyOf(currentChannel) != change.key) {
+      return;
+    }
+    _applySubtitleDelay(change.ms);
   }
 
   /// Send log lines for the native player's silent live reconnects.
@@ -231,6 +296,10 @@ class PlaybackService extends ChangeNotifier {
   /// the older one leaked with its provider connection still open. Now
   /// the older one gives up at its next await.
   int _playGen = 0;
+
+  /// The latest [play]'s number: a question asked during a play (the
+  /// WireGuard tunnel's, main.dart) checks it is still the one wanted.
+  int get playGeneration => _playGen;
   final _catchupErrors = <DateTime>[];
 
   /// Which Xtream catch-up link each playlist gets (`.m3u8` or `.ts`),
@@ -461,7 +530,15 @@ class PlaybackService extends ChangeNotifier {
   /// Most-recently-played items, newest first — the raw material for a
   /// "Continue Watching" row. Filter by id prefix (`xt_vod_`/`xt_ep_`) and
   /// [StorageService.getLastPosition] to find what's actually resumable.
-  List<Channel> get recentlyPlayed => _recentlyPlayed;
+  /// Newest first. Channels and titles of a group locked with the PIN
+  /// (`PlaylistManager.isChannelLocked`) are left out while it is locked:
+  /// History, Recall, Continue Watching, the launcher rows.
+  List<Channel> get recentlyPlayed => _playlistManager.hasGroupsLockedNow
+      ? [
+          for (final c in _recentlyPlayed)
+            if (!_playlistManager.isChannelLocked(c)) c
+        ]
+      : _recentlyPlayed;
 
   bool get isPlayingSomething => currentChannel != null;
 
@@ -526,6 +603,8 @@ class PlaybackService extends ChangeNotifier {
       if (!c.isLive || !seen.add(c.id)) continue;
       // A playlist this profile turned off (Settings > Playlist Manager).
       if (_playlistManager.isPlaylistOffForViewer(c.playlistId)) continue;
+      // A group locked with the PIN.
+      if (_playlistManager.isChannelLocked(c)) continue;
       result.add(c);
       if (result.length >= limit) break;
     }
@@ -626,6 +705,10 @@ class PlaybackService extends ChangeNotifier {
   /// Sources pick since +813 (owner photo, TVA Montreal, 2026-11-18).
   Future<void> play(Channel channel,
       {bool recordHistory = true, bool switchSource = false}) async {
+    // V-Musik: a channel / film starting pauses the music.
+    if (!kAppStoreBinary && MusicPlayer.supported) {
+      unawaited(MusicPlayer.instance.pauseForVideo());
+    }
     if (channel.url.isEmpty && resolveLive != null) {
       final resolved = await resolveLive!(channel);
       if (resolved == null || resolved.url.isEmpty) {
@@ -707,6 +790,16 @@ class PlaybackService extends ChangeNotifier {
               'This playlist is off for this profile — turn it on in Settings > Playlist Manager to watch.')
           : tr(
               'This playlist is disabled on this device — enable it in Settings > Playlist Manager to watch.');
+      notifyListeners();
+      return;
+    }
+    // A group locked with the parental PIN (hold OK on a group > Lock with
+    // PIN): opened only from its group, with the PIN.
+    if (_playlistManager.isChannelLocked(channel)) {
+      debugPrint('GroupLock: ${channel.name} is in a locked group '
+          '(not played)');
+      error = tr(
+          'This channel is in a group locked with the PIN. Open the group with the PIN to watch it.');
       notifyListeners();
       return;
     }
@@ -819,7 +912,8 @@ class PlaybackService extends ChangeNotifier {
         : _storage.getLastPosition(channel.id);
     final newController = createController(
       openUrl,
-      httpHeaders: channel.httpHeaders,
+      // The playlist's DNS (PlaylistDns) for the player (StreamDns.java).
+      httpHeaders: PlaylistDns.instance.streamHeaders(channel),
       closedCaptionFile: channel.subtitleUrl != null
           ? _loadCaptions(channel.subtitleUrl!)
           : null,
@@ -891,6 +985,8 @@ class PlaybackService extends ChangeNotifier {
       // their TMDB id (a no-op otherwise).
       if (!channel.transientPlayback) {
         unawaited(WatchTracker.instance.startedChannel(channel));
+      } else {
+        _watchOneOffQueueEnd(newController, channel);
       }
       // A Silo server's play: its heartbeat + position (a no-op otherwise).
       SiloSessions.instance.playing(channel.url, () {
@@ -1767,6 +1863,32 @@ class PlaybackService extends ChangeNotifier {
     }());
   }
 
+  /// One-off videos in a queue (Sports Trak's highlights, 2026-12-04): the
+  /// next one starts at the real end. Up Next's "30 s early" (and the
+  /// resume points) are for movies and episodes; a 30 s clip would skip.
+  void _watchOneOffQueueEnd(VideoPlayerHdrController c, Channel ch) {
+    if (!(_upNextQueue?.any((q) => q.id == ch.id) ?? false)) return;
+    late final VoidCallback listener;
+    listener = () {
+      if (controller != c || currentChannel?.id != ch.id) {
+        c.removeListener(listener);
+        return;
+      }
+      if (!c.value.isCompleted) return;
+      c.removeListener(listener);
+      final next = _nextInQueue;
+      // Settings > Playback > Up Next off: each one waits, as on computers.
+      if (next == null ||
+          _autoAdvanceDismissed ||
+          _storage.getUpNextMode() == 'off') {
+        return;
+      }
+      debugPrint('PlaybackService: one-off queue, next ${next.name}');
+      unawaited(play(next, recordHistory: false));
+    };
+    c.addListener(listener);
+  }
+
   /// A request's stream ended (the provider sends a span, or only what has
   /// aired): carry on from where it stopped, or go live once caught up.
   void _watchCatchupEnd(VideoPlayerHdrController c, CatchupSession s) {
@@ -1954,8 +2076,12 @@ class PlaybackService extends ChangeNotifier {
       // The native response waits for READY; it never creates a new player.
       // ignore: invalid_use_of_visible_for_testing_member
       final textureId = c.textureId;
+      // The playlist's WireGuard tunnel / DNS choice go with the zap (the
+      // channel has no headers of its own here): without them the new
+      // stream went direct (alpha 1195 review, W1).
       final response = await NativeVideoSurface.replaceLive(textureId, liveUrl,
-          hls: _streamUsesHls(liveUrl) || liveUrl != url);
+          hls: _streamUsesHls(liveUrl) || liveUrl != url,
+          headers: PlaylistDns.instance.streamHeaders(channel));
       if (generation != _nativeZapGeneration ||
           controller != c ||
           currentChannel?.id != channel.id) {
@@ -2164,8 +2290,8 @@ class PlaybackService extends ChangeNotifier {
     }
     // 3. Lighter streams: build the new player before dropping the old one
     // (two HD decoders run side by side).
-    final newController =
-        createController(url, httpHeaders: channel.httpHeaders);
+    final newController = createController(url,
+        httpHeaders: PlaylistDns.instance.streamHeaders(channel));
     try {
       final future =
           newController.initialize(viewType: _viewTypeFor(newController));
@@ -2299,8 +2425,8 @@ class PlaybackService extends ChangeNotifier {
       if (currentChannel?.id != channel.id) return false;
 
       final retryUrl = LiveBackupServers.swapOrigin(channel.url, server);
-      final retryController =
-          streamController(retryUrl, httpHeaders: channel.httpHeaders);
+      final retryController = streamController(retryUrl,
+          httpHeaders: PlaylistDns.instance.streamHeaders(channel));
       try {
         final future =
             retryController.initialize(viewType: _viewTypeFor(retryController));
@@ -2646,6 +2772,7 @@ class PlaybackService extends ChangeNotifier {
 
   @override
   void dispose() {
+    SubtitleDelay.instance.removeListener(_subtitleDelayChanged);
     _stopTimeshift();
     _reconnectLog.dispose();
     _vodStallLog.dispose();

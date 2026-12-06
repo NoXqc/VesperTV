@@ -13,6 +13,7 @@ import 'icloud_backups.dart';
 import 'storage_service.dart';
 import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/alpha_build.dart';
 
 /// One backup file in the backup folder.
 class BackupEntry {
@@ -92,7 +93,9 @@ class BackupService {
                   // (UIFileSharingEnabled + LSSupportsOpeningDocumentsInPlace).
                   : Platform.isIOS
                       ? 'Files > On My iPhone > VesperTV > VesperTV'
-                      : 'Download/VesperTV';
+                      : kAlphaBuild
+                          ? 'Download/VesperTV Alpha'
+                          : 'Download/VesperTV';
 
   /// The chosen backup folder's name (iPhone / iPad), or null for the
   /// usual place ([locationLabel]).

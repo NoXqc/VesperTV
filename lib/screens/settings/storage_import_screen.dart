@@ -189,7 +189,9 @@ class _StorageImportScreenState extends State<StorageImportScreen> {
             mode: 'm3u',
             m3uUrl: prepared.file.uri.toString(),
             sortOrder: order,
-            createdAt: DateTime.now()));
+            createdAt: DateTime.now(),
+            // Its copy stays on this device: Sync leaves it out.
+            localFile: true));
         addedId = id;
         await manager.loadPlaylist(id);
         if (manager.error != null) throw const FormatException('import failed');

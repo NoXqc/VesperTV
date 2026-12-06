@@ -21,6 +21,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <!-- V-Musik playing with the screen off / another app in front (MusicService.kt). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -51,10 +53,10 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
 
     <application
-        android:label="VesperTV"
+        android:label="${appLabel}"
         android:name="${applicationName}"
-        android:icon="@mipmap/vespertv_launcher"
-        android:banner="@drawable/vespertv_banner"
+        android:icon="${appIcon}"
+        android:banner="${appBanner}"
         android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/network_security_config"
         android:largeHeap="true"
@@ -102,7 +104,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:scheme="vespertv" android:host="launcher"/>
+                <data android:scheme="${linkScheme}" android:host="launcher"/>
             </intent-filter>
             <!-- Sync > Link a device's QR, scanned with a phone's camera:
                  https://pair.vespertv.app/sync#<16-digit code> opens the app
@@ -113,14 +115,23 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="https" android:host="pair.vespertv.app"
+                <data android:scheme="https" android:host="${pairHost}"
                     android:path="/sync"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="vespertv" android:host="sync"/>
+                <data android:scheme="${linkScheme}" android:host="sync"/>
+            </intent-filter>
+            <!-- V-Musik > YouTube Music account > Use your phone: the page the
+                 TV serves on the Wi-Fi opens this app on the phone with
+                 vespertv://ytm?h=&t=&k=&n= (YtmLinkBridge.kt). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="${linkScheme}" android:host="ytm"/>
             </intent-filter>
             <!-- Vesper AI as the device's assistant (opt-in, set by the user:
                  adb shell settings put secure assistant
@@ -138,6 +149,15 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Recording a live TV channel the user scheduled (DVR)"/>
+        </service>
+        <!-- V-Musik's media session: notification, lock screen, headset and Bluetooth buttons. -->
+        <service
+            android:name=".MusicService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService"/>
+            </intent-filter>
         </service>
         <!-- Synthetic 16-second capability test, not background score monitoring. -->
         <service

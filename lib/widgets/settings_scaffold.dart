@@ -14,6 +14,7 @@ import '../services/app_preferences.dart';
 import '../services/device_memory_service.dart';
 import '../services/home_wallpaper.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/reveal_on_screen.dart';
 
 /// Every Settings-family screen's background used to be whatever flat,
 /// near-black surface `ThemeData.scaffoldBackgroundColor` happened to
@@ -224,7 +225,10 @@ class SettingsScaffold extends StatelessWidget {
                     Flexible(
                       child: GlassRowScope(
                         child: CompactMenus(
-                          child: CompactMenus.listTheme(context, child: body),
+                          // Text under the last control (a note) scrolls
+                          // into view when the remote reaches that control.
+                          child: CompactMenus.listTheme(context,
+                              child: RevealListEnd(child: body)),
                         ),
                       ),
                     ),

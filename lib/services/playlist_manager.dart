@@ -582,6 +582,8 @@ class PlaylistManager extends ChangeNotifier {
     _myGroups.load(_storage.getMyGroups());
     _myGroupColors = _storage.getGroupColors(GroupColor.ownScope);
     for (final session in _sessions) {
+      // Another profile: groups the PIN opened are locked again.
+      session.closeGroupLocks();
       session.reloadViewerState();
       session.restampFavorites();
     }
@@ -1416,8 +1418,86 @@ class PlaylistManager extends ChangeNotifier {
   bool isGroupFavorited(String playlistId, String title) =>
       _sessionFor(playlistId)?.isGroupFavorited(title) ?? false;
 
+  /// Hidden right now in [playlistId]: hidden by the viewer, plus groups
+  /// locked with the PIN and not opened.
   Set<String> hiddenGroupsFor(String playlistId) =>
       _sessionFor(playlistId)?.hiddenGroups ?? {};
+
+  /// Only what the viewer hid in [playlistId] (Group Management, show
+  /// again): a locked group isn't one of them.
+  Set<String> savedHiddenGroupsFor(String playlistId) =>
+      _sessionFor(playlistId)?.savedHiddenGroups ?? {};
+
+  // --- Groups locked with the parental PIN (owner, 2026-12-04) ----------
+  // `PlaylistSession.groupLocks`. Hold OK on a group > Lock with PIN.
+
+  /// [title] of [playlistId] (as its groups column shows it) has a lock,
+  /// opened or not.
+  bool hasGroupLock(String playlistId, String title) =>
+      _sessionFor(playlistId)?.hasGroupLock(title) ?? false;
+
+  /// [title] of [playlistId] is locked and not opened in this run.
+  bool isGroupLockedNow(String playlistId, String title) =>
+      _sessionFor(playlistId)?.isGroupLockedNow(title) ?? false;
+
+  /// Some playlist shown to the viewer has a group [title] locked now (the
+  /// TV's groups column picks groups by title).
+  bool isGroupTitleLockedNow(String title) =>
+      _sessions.any((s) => _shown(s) && s.isGroupLockedNow(title));
+
+  /// A groups column lists [g] with a lock although it counts as hidden:
+  /// locked now and not hidden by the viewer.
+  bool listsLockedGroup(M3uGroup g) {
+    if (!g.isHidden) return false;
+    final s = _sessionFor(g.playlistId);
+    return s != null &&
+        s.isGroupLockedNow(g.title) &&
+        !s.savedHiddenGroups.contains(g.title);
+  }
+
+  /// Whether any group of an enabled playlist is locked now.
+  bool get hasGroupsLockedNow =>
+      _sessions.any((s) => s.lockedNow.isNotEmpty && _shown(s));
+
+  /// [c] comes from (or shows in) a group locked now: it never plays,
+  /// and History / Continue Watching leave it out.
+  bool isChannelLocked(Channel c) =>
+      _sessionFor(c.playlistId)?.isChannelLockedNow(c) ?? false;
+
+  /// [c] is in a group with a PIN lock, even one the PIN opened: the
+  /// launcher's rows (on the home screen after VesperTV is left) never
+  /// show it.
+  bool isChannelUnderLock(Channel c) =>
+      _sessionFor(c.playlistId)?.isChannelUnderLock(c) ?? false;
+
+  Future<void> setGroupLocked(String playlistId, String title, bool locked,
+          {String tab = 'tv'}) =>
+      _sessionFor(playlistId)?.setGroupLocked(title, locked, tab: tab) ??
+      Future.value();
+
+  /// After the PIN: [title] opens for this run.
+  void openGroupLock(String playlistId, String title) {
+    if (_sessionFor(playlistId)?.openGroupLock(title) ?? false) {
+      debugPrint('GroupLock: opened a group of $playlistId');
+    }
+  }
+
+  /// Whether the PIN opened a group in this run.
+  bool get hasOpenedGroupLocks => _sessions.any((s) => s.hasOpenedLocks);
+
+  /// Every group the PIN opened is locked again (VesperTV left long
+  /// enough, Lock now). Returns whether one was open.
+  bool closeGroupLocks() {
+    var any = false;
+    for (final s in _sessions) {
+      if (s.closeGroupLocks()) any = true;
+    }
+    if (any) {
+      debugPrint('GroupLock: opened groups locked again');
+      notifyListeners();
+    }
+    return any;
+  }
 
   /// Live TV only — see [AppConstants.keyHiddenChannels]'s doc comment.
   bool isChannelHidden(Channel channel) =>
@@ -2880,10 +2960,18 @@ class PlaylistManager extends ChangeNotifier {
           loadImmediately: loadImmediately) ??
       Future.value();
 
+  /// Hold OK on a group > Add to / Remove from Favourites, or the playlist
+  /// editor's Favourites tab (unstar a group from the phone). The version
+  /// moves before the session notifies, so that notify redraws the TV tab
+  /// ([liveViewSignature]) and the star-only pages: unstarring a group from
+  /// the phone left its channels in the TV's Favourites until another change.
   Future<void> setGroupFavorited(
-          String playlistId, String title, bool favorited) =>
-      _sessionFor(playlistId)?.setGroupFavorited(title, favorited) ??
-      Future.value();
+      String playlistId, String title, bool favorited) {
+    final session = _sessionFor(playlistId);
+    if (session == null) return Future.value();
+    _favoritesVersion++;
+    return session.setGroupFavorited(title, favorited);
+  }
 
   /// Hold OK on a live group > Colour… (`GroupColor`): the colour id of
   /// group [title] of [playlistId], or of the viewer's own group [title]
@@ -3221,6 +3309,10 @@ class PlaylistManager extends ChangeNotifier {
         : null;
     if (own == null && to == null) return null;
     if (_activeViewerRestricted && _nativeHidden(c)) return null;
+    // Its group is locked with the PIN: it stays there, out of sight.
+    if (_sessionFor(c.playlistId)?.isChannelNativeLockedNow(c) ?? false) {
+      return null;
+    }
     if (own != null) return own;
     if (!isPlaylistEnabled(to!.playlistId!)) return null;
     return to.playlistId == c.playlistId
@@ -3242,6 +3334,7 @@ class PlaylistManager extends ChangeNotifier {
   bool _placedVisible(Channel c) {
     final s = _sessionFor(c.playlistId);
     if (s == null || s.isLiveHidden(c.rawId)) return false;
+    if (s.isChannelNativeLockedNow(c)) return false;
     return !_activeViewerRestricted || !_nativeHidden(c);
   }
 
@@ -3563,6 +3656,13 @@ class PlaylistManager extends ChangeNotifier {
           Object.hashAllUnordered(s.hiddenChannels),
         ],
       ]),
+      // Group locks (the groups column draws a closed or open lock).
+      'locks': Object.hashAll([
+        for (final s in _enabledSessionsSortedFor('tv')) ...[
+          Object.hashAllUnordered(s.groupLocks),
+          Object.hashAllUnordered(s.lockedNow),
+        ],
+      ]),
       'edits': Object.hashAll([
         for (final s in _enabledSessionsSortedFor('tv'))
           identityHashCode(s.edits),
@@ -3572,6 +3672,13 @@ class PlaylistManager extends ChangeNotifier {
           Object.hashAllUnordered(s.mergeHidden),
       ]),
       'favourites': _favoritesVersion,
+      // Starred groups put their channels in Favourites: a star changed
+      // anywhere (the TV, the editor's Favourites tab, a group rename
+      // carrying it) redraws the list.
+      'favouriteGroups': Object.hashAll([
+        for (final s in _enabledSessionsSortedFor('tv'))
+          Object.hashAllUnordered(s.favoritedGroups),
+      ]),
       // Move Up / Down on a channel: each step must redraw the list at once
       // (owner, 2026-11-23: the moved channel only showed in its new place
       // after OK). A group's order and the Favourites order + sort.

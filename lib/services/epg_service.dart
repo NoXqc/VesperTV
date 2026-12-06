@@ -694,7 +694,7 @@ class EpgService extends ChangeNotifier {
 
   /// Refreshes every source [_sourcesProvider] currently returns, one at a
   /// time — each source only ever replaces its own rows (see
-  /// [EpgDatabase.deleteStaleFromSource]), and running them sequentially
+  /// [EpgDatabase.finishSync]), and running them sequentially
   /// keeps `isLoading`/`error` meaningful for whichever one is in flight.
   /// Skipped while another refresh is already running.
   Future<void> refreshAll() async {
@@ -957,9 +957,6 @@ class EpgService extends ChangeNotifier {
       final effectiveFilter = knownChannelIds.isEmpty
           ? null
           : knownChannelIds.map(normalizeEpgId).toSet();
-      // Unique per refresh across app restarts — see
-      // [EpgDatabase.deleteStaleFromSource].
-      final gen = DateTime.now().millisecondsSinceEpoch;
       // Progress = a chunk arriving or a batch stored ([stallGuard]): a big
       // guide on a slow box takes as long as it takes, a stalled one stops.
       var lastProgress = DateTime.now();
@@ -971,12 +968,17 @@ class EpgService extends ChangeNotifier {
         now: DateTime.now(),
         catchupDays: _catchupDays,
         noTitle: tr('No Title'),
+        shiftMinutes: _storage.getGuideShifts()[url] ?? 0,
       );
+      // Only new and changed rows are written, the ones this guide no
+      // longer sends deleted after it was read to the end
+      // ([EpgDatabase.startSync]); rows gone past are left to the trim.
+      final sync = _db.startSync(url, keepFrom: setup.minStopMsFor);
       Future<void> onRows(List<EpgRow> rows) async {
         if (shouldStop?.call() ?? false) {
           throw StateError('EPG refresh stopped');
         }
-        await _db.insertBatch(rows, url, gen);
+        await _db.syncBatch(sync, rows);
         lastProgress = DateTime.now();
       }
 
@@ -1006,10 +1008,10 @@ class EpgService extends ChangeNotifier {
       // re-send (channel dropped, programme rescheduled) — never another
       // source's, which used to wrongly wipe a manual override pointing at
       // a different playlist's feed.
-      await _db.deleteStaleFromSource(url, gen);
+      await _db.finishSync(sync);
       debugPrint('EpgService: guide $host: ${result.stored} programmes for '
           '${result.filled.length} of ${result.channels.length} channel(s) in '
-          '${_secondsSince(started)} s');
+          '${_secondsSince(started)} s ($sync)');
       return result.stored;
     } catch (e) {
       error = e.toString();

@@ -52,7 +52,7 @@ label.opt:has(input:checked){background:#d8b25a22}
 #mvModal.copy label.opt:has(input:checked){background:#6cc48a22}
 .grip{cursor:grab;color:var(--dim);font-size:18px;padding:0 4px;user-select:none;touch-action:none}.grip:hover{color:var(--gold)}
 .gdrag{opacity:.4}.gsel{border-color:#d8b25a88}
-#groupOrder .drop-before,#coList .drop-before{box-shadow:0 -3px 0 var(--gold)}#groupOrder .drop-after,#coList .drop-after{box-shadow:0 3px 0 var(--gold)}
+#groupOrder .drop-before,#coList .drop-before,#favList .drop-before{box-shadow:0 -3px 0 var(--gold)}#groupOrder .drop-after,#coList .drop-after,#favList .drop-after{box-shadow:0 3px 0 var(--gold)}
 button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
 /* Groups: Live TV / Movies / TV Shows, big enough for a thumb. */
 #gKinds button.tag{font-size:15px;padding:6px 16px;border-radius:16px;margin-right:6px}
@@ -84,6 +84,7 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
     <button data-t="howto">How to</button>
     <button data-t="channels" class="on">Channels</button>
     <button data-t="groups">Groups</button>
+    <button data-t="favs">Favourites</button>
     <button data-t="dupes">Duplicates</button>
     <button data-t="rules">Rules &amp; cleanup</button>
     <button data-t="playlists">Playlists</button>
@@ -100,6 +101,8 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
       <p>Search or filter (hidden, renamed, copies, no guide, dead...). Type over a name to rename it. Tick channels, then use the bottom bar: <b>Hide</b>, <b>Show</b>, <b>Reset name</b>, <b>Set logo</b>, <b>Link guide</b> (one guide channel, and its logo if you want, for every ticked channel: handy for many copies of the same channel), <b>Move to group</b> (the channels leave their group and show only in the one you pick), <b>Copy to group</b> (they stay where they are and also show in the one you pick) and <b>Reset group</b> (back in their own groups, copies removed). The destination can be one of your own custom groups (new or existing) or a group of any playlist; it is applied on the TV at once, without Save. <b>Fallbacks</b> on a row: channels to play, in your order, if this one fails (from any playlist).</p></div>
     <div class="card"><h3 style="margin-top:0">Groups</h3>
       <p><b>Rename</b> a group by typing its new name. <b>Merge</b>: tick two or more groups, press <b>Merge selected</b> and give the new group a name (typing the same name on several groups does the same). <b>Move</b> groups by dragging the &#8942;&#8942; handle (ticked groups move together) or with the arrows, and <b>hide</b> them with the box. Hold <b>Shift</b> and tick a second box to tick every group in between. Press <b>Save groups</b>. <b>Movies</b> and <b>TV Shows</b> at the top list those categories: hide and move them the same way (they keep their provider's names). <b>Channels…</b> on a group (or <b>Channel order…</b>, which also lists your custom groups) puts its channels in your own order: drag them or use the arrows, then <b>Save order</b>. The guide's channel numbers follow it.</p></div>
+    <div class="card"><h3 style="margin-top:0">Favourites</h3>
+      <p>Your favourite live channels (the profile in use), from every playlist, in the order the TV lists them. Drag a channel by its &#8942;&#8942; handle, use the arrows, or tap its number to give it a place, then press <b>Save order</b>. <b>&#10005;</b> takes a channel out of Favourites at once (<b>Undo</b> puts it back). A channel that is there only because its whole group is starred says so: &#10005; offers to unstar that group. Search under the list to add channels from any playlist.</p></div>
     <div class="card"><h3 style="margin-top:0">Duplicates &amp; cleanup</h3>
       <p>In <b>Rules &amp; cleanup</b>, tick <b>Hide lower-quality copies</b>: only the best copy of each channel (4K / FHD / HD) stays listed, the others become automatic fallbacks. Add rules to rename (for example remove <code>US| </code>) or hide (for example <code>PPV</code>) many channels at once; they keep working after every update. <b>Preview</b> shows the effect before saving. The <b>Duplicates</b> tab shows which copy is kept.</p></div>
     <div class="card"><h3 style="margin-top:0">Several playlists</h3>
@@ -126,6 +129,17 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
     <div id="groupOrder"></div>
     <h3 id="gProvHead">Provider groups</h3>
     <table id="gProvTable"><thead><tr><th>Provider group</th><th>Shown as</th><th>Channels</th></tr></thead><tbody id="groupRows"></tbody></table>
+  </section>
+
+  <section id="t-favs" style="display:none">
+    <div class="card dim">Your favourite live channels, as the TV lists them in TV &gt; Favourites: the profile in use, from every playlist (the playlist picker at the top doesn't apply here). Drag a channel by its &#8942;&#8942; handle, use the arrows (&#10514; = to the top) or tap its number to give it a place, then press <b>Save order</b>. <b>&#10005;</b> takes a channel out of Favourites at once. A channel marked <span class="tag g">&#9733; group</span> is there because its whole group is starred: &#10005; offers to unstar that group. Add channels with the search under the list (at once, no Save needed).</div>
+    <div class="card" id="favNote" style="display:none"></div>
+    <div class="row"><span id="favCount" class="dim grow"></span><button id="favAz" title="Sort by name, A to Z (then Save order)">A–Z</button><button class="gold" id="favSave" disabled>Save order</button></div>
+    <div id="favList" style="border:1px solid var(--line);border-radius:8px"></div>
+    <p id="favMsg" class="dim"></p>
+    <h3>Add channels</h3>
+    <div class="row"><select id="favPl" aria-label="Which playlist"><option value="">All playlists</option></select><input id="favQ" placeholder="Search channels to add" class="grow"></div>
+    <div id="favResults"></div>
   </section>
 
   <section id="t-playlists" style="display:none">
@@ -183,6 +197,7 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
       <table><thead><tr><th>Type</th><th>Find</th><th>Replace</th><th>In</th><th>Regex</th><th>On</th><th></th></tr></thead>
       <tbody id="ruleRows"></tbody></table>
       <div class="row"><button id="addRename">+ Rename rule</button><button id="addHide">+ Hide rule</button>
+        <select id="addPreset" title="Ready-made clean-ups: they add normal rules you can check with Preview, change or delete"><option value="">+ Clean-up preset…</option></select>
         <button id="preview">Preview</button><span id="previewMsg" class="dim"></span></div>
     </div>
   </section>
@@ -303,6 +318,7 @@ async function login() {
       gKind = ['vod', 'series'].includes(deepLink.kind) ? deepLink.kind : 'tv';
       showTab('groups');
     }
+    if (deepLink.tab === 'favorites') showTab('favs');
     deepLink = {};
   } catch (e) { if (e.message !== 'auth') $('loginMsg').textContent = 'Could not reach the TV: ' + e.message; }
 }
@@ -315,6 +331,7 @@ async function load(id) {
   if (epoch !== loadEpoch || pl !== id) return;
   data = loaded;
   edits = Object.assign({names:{}, logos:{}, hidden:[], shown:[], fallbacks:{}, rules:[]}, data.edits);
+  renderPresets(data.presets || []);
   for (const k of ['names','logos','fallbacks']) edits[k] = edits[k] || {};
   for (const k of ['hidden','shown','rules']) edits[k] = edits[k] || [];
   sel.clear(); setDirty(false);
@@ -461,9 +478,10 @@ $('tabs').onclick = e => { const t = e.target.dataset.t; if (t) showTab(t); };
 function showTab(t) {
   tab = t;
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === t);
-  for (const s of ['howto', 'channels', 'groups', 'dupes', 'rules', 'playlists', 'test']) $('t-' + s).style.display = s === t ? '' : 'none';
+  for (const s of ['howto', 'channels', 'groups', 'favs', 'dupes', 'rules', 'playlists', 'test']) $('t-' + s).style.display = s === t ? '' : 'none';
   if (t === 'test') checkGate();
   if (t === 'groups') loadGroups();
+  if (t === 'favs') favLoad();
   // The channel actions bar only belongs to the tabs it edits.
   $('chanBar').style.display = ['channels', 'dupes', 'rules'].includes(t) ? '' : 'none';
 }
@@ -695,6 +713,29 @@ $('bPut').onclick = async () => {
 for (const id of ['lower', 'sep', 'cf']) $(id).onchange = () => setDirty(true);
 $('addRename').onclick = () => { edits.rules.push({type: 'replace', find: '', replace: ''}); renderRules(); setDirty(true); };
 $('addHide').onclick = () => { edits.rules.push({type: 'hide', find: ''}); renderRules(); setDirty(true); };
+// Clean-up presets (the app's NameCleanupPresets): each adds its rules once,
+// as normal regex rules the viewer can Preview, change or delete.
+let presets = [];
+function renderPresets(list) {
+  presets = list;
+  $('addPreset').innerHTML = '<option value="">+ Clean-up preset…</option>' +
+    list.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('');
+}
+function addPreset(id) {
+  const p = presets.find(x => x.id === id); if (!p) return 0;
+  let added = 0;
+  for (const r of p.rules) {
+    const field = r.field || 'name';
+    if (edits.rules.some(x => x.find === r.find && (x.field || 'name') === field && x.type === r.type)) continue;
+    edits.rules.push(Object.assign({replace: ''}, r)); added++;
+  }
+  if (added) { renderRules(); setDirty(true); }
+  return added;
+}
+$('addPreset').onchange = e => {
+  const added = addPreset(e.target.value); e.target.value = '';
+  $('previewMsg').textContent = added ? 'Preset added: press Preview to see what it changes, then Save.' : 'That preset is already in your rules.';
+};
 $('ruleRows').addEventListener('input', e => {
   const d = e.target.dataset, i = +(d.rf ?? d.rr ?? d.rx ?? d.ron ?? d.rfield ?? -1); if (i < 0) return;
   const r = edits.rules[i];
@@ -718,7 +759,7 @@ $('preview').onclick = async () => {
   } catch (e) { $('previewMsg').textContent = 'Preview failed: ' + e.message; }
 };
 $('save').onclick = save;
-window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (dirty || fav.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 // Fallbacks
 let fbFor = null;
@@ -1107,6 +1148,216 @@ $('savePl').onclick = async () => {
   try { await api('/api/settings', {crossFallback: $('xfb').checked, merge: $('merge').checked}); $('plMsg').textContent = 'Saved.'; }
   catch (e) { $('plMsg').textContent = 'Could not save: ' + e.message; }
 };
+
+// Favourites (Thefibertek, Discord 2026-12-05: "edit my channels list and
+// order in the FAVORITE group"): the profile's favourite live channels from
+// every playlist, in the TV's order. The order is a draft (Save order); ✕,
+// unstar group and Add apply on the TV at once and keep an unsaved order.
+const fav = {list: [], total: 0, mix: false, sort: 'original', dirty: false, drag: null, epoch: 0,
+  undo: null, found: [], foundTotal: 0, findEpoch: 0, timer: null, viewer: ''};
+function favApply(d) {
+  fav.viewer = viewer; fav.mix = !!d.mix; fav.sort = d.sort || 'original'; fav.total = d.total || 0;
+  if (d.playlists) {
+    const keep = $('favPl').value;
+    $('favPl').innerHTML = '<option value="">All playlists</option>' + d.playlists.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+    $('favPl').value = d.playlists.some(p => p.id === keep) ? keep : '';
+  }
+  const items = d.items || [];
+  if (!fav.dirty) fav.list = items;
+  else {
+    // An unsaved order stays: rows still there keep their place, new ones go last.
+    const byId = new Map(items.map(c => [c.id, c]));
+    const kept = fav.list.filter(c => byId.has(c.id)).map(c => byId.get(c.id)), seen = new Set(kept.map(c => c.id));
+    fav.list = [...kept, ...items.filter(c => !seen.has(c.id))];
+  }
+  if (fav.found.length) {
+    const byId = new Map(fav.list.map(c => [c.id, c]));
+    for (const x of fav.found) { const c = byId.get(x.id); x.f = c && c.via === 'star' ? 1 : 0; x.gf = c && c.via === 'group' ? 1 : 0; }
+    favRenderFound();
+  }
+  favRender();
+}
+const favLogo = c => c.l ? `<img class="logo" src="${esc(c.l)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : '<span style="width:36px"></span>';
+function favRender() {
+  const many = new Set(fav.list.map(c => c.pl)).size > 1;
+  $('favList').innerHTML = fav.list.length ? fav.list.map((c, i) => {
+    const tags = (many ? `<span class="tag">${esc(c.pn)}</span>` : '') + (c.via === 'group'
+      ? `<span class="tag g" title="In Favourites because its whole group is starred">&#9733; group ${esc(c.group || c.g)}</span>`
+      : c.group ? '<span class="tag" title="Its group is starred too: without its own star it stays in Favourites">group &#9733; too</span>' : '');
+    return `<div class="row" data-favrow="${i}" style="padding:4px 8px;border-bottom:1px solid var(--line);gap:6px">
+    <span class="grip" data-favgrip="${i}" title="Drag to move" aria-hidden="true">&#8942;&#8942;</span>
+    <button class="tag" data-favpos="${i}" title="Give it a place in the list" style="min-width:2.5em">${i + 1}</button>
+    ${favLogo(c)}<span class="grow" style="min-width:110px">${esc(c.n)} ${tags}<div class="dim" style="font-size:12px">${esc(c.g)}</div></span>
+    <button data-favtop="${i}" aria-label="To the top" title="To the top">&#10514;</button><button data-favup="${i}" aria-label="Move up">&#9650;</button><button data-favdn="${i}" aria-label="Move down">&#9660;</button>
+    <button data-favrm="${i}" aria-label="${c.via === 'group' ? 'Unstar its group' : 'Take out of Favourites'}" title="${c.via === 'group' ? 'Unstar its group…' : 'Take out of Favourites'}">&#10005;</button></div>`;
+  }).join('') : '<p class="dim" style="padding:8px 10px">No favourite channels yet: add some with the search below, or on the TV (hold OK on a channel &gt; Add to Favourites).</p>';
+  $('favCount').textContent = fav.total + (fav.total === 1 ? ' favourite channel' : ' favourite channels') + (fav.dirty ? ' · order not saved' : '');
+  $('favSave').disabled = !fav.dirty;
+  const notes = [];
+  if (fav.total > fav.list.length) notes.push(`Only the first ${fav.list.length} of ${fav.total} can be ordered here; the rest follow.`);
+  if (fav.mix && fav.sort !== 'original') notes.push(`The TV sorts Favourites by name (${fav.sort === 'zToA' ? 'Z–A' : 'A–Z'}, from Sort favourites), as listed here. Saving an order switches the TV back to your own order.`);
+  if (!fav.mix && many) notes.push("Mix playlists in Favourites is off on the TV: it writes the playlist's name above each run of channels from one playlist. Your order can still mix them.");
+  $('favNote').innerHTML = notes.map(esc).join('<br>');
+  $('favNote').style.display = notes.length ? '' : 'none';
+}
+async function favLoad() {
+  // Another profile since (the editor was reopened): its own favourites.
+  if (fav.viewer && fav.viewer !== viewer) { fav.dirty = false; fav.found = []; $('favResults').innerHTML = ''; favMsg(''); }
+  if (fav.dirty) { favRender(); return; }  // keep the unsaved order
+  const epoch = ++fav.epoch;
+  $('favList').innerHTML = '<p class="dim" style="padding:8px 10px">Loading…</p>';
+  try {
+    const d = await api('/api/favorites');
+    if (epoch === fav.epoch && !fav.dirty) favApply(d);
+  } catch (e) { if (epoch === fav.epoch && e.message !== 'auth' && e.message !== 'viewer') $('favList').innerHTML = '<p class="dim" style="padding:8px 10px">Could not load: ' + esc(e.message) + '</p>'; }
+}
+function favMsg(text, undo) {
+  fav.undo = undo || null;
+  $('favMsg').innerHTML = esc(text) + (undo ? ' <button data-favundo="1">Undo</button>' : '');
+}
+function favFailed(e, prefix) { if (e.message !== 'auth' && e.message !== 'viewer') favMsg((prefix || 'Could not change it: ') + e.message); }
+// Applied on the TV at once; the answer is the new list (a list still
+// loading is older, and ignored).
+async function favCall(path, body) {
+  fav.epoch++;
+  const r = await api(path, body);
+  if (r.error) throw new Error(r.error);
+  favApply(r);
+  return r;
+}
+function favMove(from, to) {
+  if (to < 0 || to >= fav.list.length || to === from) return;
+  const [c] = fav.list.splice(from, 1); fav.list.splice(to, 0, c); fav.dirty = true; favRender();
+}
+function favPlace(i) {
+  const c = fav.list[i]; if (!c) return;
+  const v = prompt(`Place for ${c.n} (1 to ${fav.list.length}):`, String(i + 1)); if (v === null) return;
+  const n = parseInt(v, 10); if (!(n >= 1)) return;
+  favMove(i, Math.min(n, fav.list.length) - 1);
+}
+async function favGroup(plId, group, star) {
+  try {
+    await favCall('/api/favorites/group', {pl: plId, group, star});
+    favMsg(star ? `${group} is starred again: its channels are back in Favourites.` : `${group} is unstarred: its channels left Favourites.`, star ? null : {kind: 'group', pl: plId, group});
+  } catch (e) { favFailed(e); }
+}
+async function favRemove(i) {
+  const c = fav.list[i]; if (!c) return;
+  const group = c.group || c.g;
+  if (c.via === 'group') {
+    // Not starred itself: a star of its own would keep it, not remove it.
+    const n = fav.list.filter(x => x.via === 'group' && x.pl === c.pl && (x.group || x.g) === group).length;
+    if (!confirm(`${c.n} is in Favourites because its whole group ${group} is starred. Unstar ${group}? ` +
+      (n === 1 ? 'Its channel leaves' : `Its ${n} channels leave`) + ' Favourites; channels you starred yourself stay.')) return;
+    return favGroup(c.pl, group, false);
+  }
+  try {
+    const r = await favCall('/api/favorites/remove', {ids: [c.id]});
+    favMsg((r.stay || []).includes(c.id) ? `${c.n} lost its star but stays: its group ${group} is starred (✕ again to unstar the group).` : `${c.n} is out of Favourites.`,
+      {kind: 'remove', ids: [c.id], name: c.n, at: i});
+  } catch (e) { favFailed(e); }
+}
+async function favAdd(i) {
+  const c = fav.found[i]; if (!c) return;
+  try {
+    const r = await favCall('/api/favorites/add', {ids: [c.id]});
+    const at = fav.list.findIndex(x => x.id === c.id), undo = {kind: 'add', ids: [c.id], name: c.n};
+    if ((r.unknown || []).includes(c.id)) favMsg(`${c.n} is no longer in that playlist.`);
+    else if (!r.added) favMsg(`${c.n} is starred already.`);
+    else if ((r.notShown || []).includes(c.id)) favMsg(`${c.n} is starred, but its group is hidden, so the TV leaves it out of Favourites.`, undo);
+    else favMsg(at < 0 ? `${c.n} is in Favourites.` : `${c.n} is in Favourites (number ${at + 1} of ${fav.total}).`, undo);
+  } catch (e) { favFailed(e); }
+}
+async function favUndo() {
+  const u = fav.undo; if (!u) return;
+  fav.undo = null;
+  if (u.kind === 'group') return favGroup(u.pl, u.group, true);
+  try {
+    const r = await favCall(u.kind === 'add' ? '/api/favorites/remove' : '/api/favorites/add', {ids: u.ids});
+    // Back in its place in an order not saved yet.
+    const j = fav.list.findIndex(c => c.id === u.ids[0]);
+    if (u.kind === 'remove' && fav.dirty && j >= 0) favMove(j, Math.min(u.at, fav.list.length - 1));
+    favMsg(u.kind === 'remove' ? `${u.name} is back in Favourites.` : (r.stay || []).includes(u.ids[0]) ? `${u.name} lost its star again.` : `${u.name} is out of Favourites again.`);
+  } catch (e) { favFailed(e); }
+}
+$('favList').addEventListener('click', e => {
+  const d = e.target.dataset;
+  if (d.favtop !== undefined) favMove(+d.favtop, 0);
+  else if (d.favup !== undefined) favMove(+d.favup, +d.favup - 1);
+  else if (d.favdn !== undefined) favMove(+d.favdn, +d.favdn + 1);
+  else if (d.favpos !== undefined) favPlace(+d.favpos);
+  else if (d.favrm !== undefined) favRemove(+d.favrm);
+});
+$('favMsg').addEventListener('click', e => { if (e.target.dataset.favundo !== undefined) favUndo(); });
+$('favAz').onclick = () => {
+  fav.list.sort((a, b) => a.n.localeCompare(b.n, undefined, {numeric: true, sensitivity: 'base'})); fav.dirty = true; favRender();
+  favMsg('Sorted by name. Press Save order to keep it.');
+};
+$('favSave').onclick = async () => {
+  $('favSave').disabled = true; favMsg('Saving…');
+  try {
+    fav.epoch++;
+    const r = await api('/api/favorites/order', {ids: fav.list.map(c => c.id)});
+    fav.dirty = false; favApply(r);
+    favMsg('Saved: the TV shows this order now.');
+  } catch (e) { $('favSave').disabled = false; favFailed(e, 'Could not save: '); }
+};
+// Drag by the grip, as in Channel order.
+const favRowOf = el => el && el.closest ? el.closest('[data-favrow]') : null;
+function favClearMarks() { for (const r of $('favList').querySelectorAll('.drop-before,.drop-after')) r.classList.remove('drop-before', 'drop-after'); }
+$('favList').addEventListener('pointerdown', e => {
+  if (e.target.dataset.favgrip === undefined) return;
+  const row = favRowOf(e.target); if (row) row.draggable = true;
+});
+$('favList').addEventListener('dragstart', e => {
+  const row = favRowOf(e.target); if (!row || !row.draggable) { e.preventDefault(); return; }
+  fav.drag = +row.dataset.favrow; e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', fav.list[fav.drag].n); } catch (_) {}
+  row.classList.add('gdrag');
+});
+$('favList').addEventListener('dragover', e => {
+  if (fav.drag === null) return; const row = favRowOf(e.target); if (!row) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  const box = row.getBoundingClientRect(), after = e.clientY > box.top + box.height / 2;
+  favClearMarks(); row.classList.add(after ? 'drop-after' : 'drop-before');
+});
+$('favList').addEventListener('drop', e => {
+  if (fav.drag === null) return; const row = favRowOf(e.target); if (!row) return;
+  e.preventDefault();
+  const target = +row.dataset.favrow, box = row.getBoundingClientRect(), after = e.clientY > box.top + box.height / 2;
+  const from = fav.drag; fav.drag = null;
+  let to = target + (after ? 1 : 0); if (from < to) to--;
+  if (to === from) favRender(); else favMove(from, to);
+});
+$('favList').addEventListener('dragend', () => {
+  fav.drag = null; favClearMarks();
+  for (const r of $('favList').querySelectorAll('[data-favrow]')) { r.draggable = false; r.classList.remove('gdrag'); }
+});
+window.addEventListener('pointerup', () => { if (fav.drag === null) for (const r of $('favList').querySelectorAll('[draggable=true]')) r.draggable = false; });
+// Add: the TV's search over every playlist this profile sees (or one).
+function favFind() {
+  clearTimeout(fav.timer); const epoch = ++fav.findEpoch, q = $('favQ').value.trim();
+  if (q.length < 2) { fav.found = []; fav.foundTotal = 0; $('favResults').innerHTML = ''; return; }
+  fav.timer = setTimeout(async () => {
+    try {
+      const r = await api('/api/favorites/find?q=' + encodeURIComponent(q) + '&pl=' + encodeURIComponent($('favPl').value));
+      if (epoch !== fav.findEpoch) return;
+      fav.found = r.results || []; fav.foundTotal = r.total || 0; favRenderFound();
+    } catch (e) { if (epoch === fav.findEpoch && e.message !== 'auth' && e.message !== 'viewer') $('favResults').innerHTML = '<p class="dim">Search failed: ' + esc(e.message) + '</p>'; }
+  }, 300);
+}
+function favRenderFound() {
+  const rows = fav.found.map((c, i) => `<div class="row" style="padding:4px 0;border-bottom:1px solid var(--line);gap:6px">
+    ${favLogo(c)}<span class="grow" style="min-width:120px">${esc(c.n)} <span class="dim">${esc(c.g)} · ${esc(c.pn)}</span></span>
+    ${c.f ? '<span class="tag ok">&#9733; in Favourites</span>'
+      : c.gf ? `<button data-favadd="${i}" title="In Favourites through its starred group: star it too and it stays if you unstar the group">Star it too</button>`
+      : `<button class="gold" data-favadd="${i}">Add</button>`}</div>`).join('');
+  $('favResults').innerHTML = rows ? rows + (fav.foundTotal > fav.found.length ? `<p class="dim">${fav.foundTotal - fav.found.length} more: type more of the name.</p>` : '')
+    : '<p class="dim">Nothing found.</p>';
+}
+$('favQ').addEventListener('input', favFind);
+$('favPl').onchange = favFind;
+$('favResults').addEventListener('click', e => { const i = e.target.dataset.favadd; if (i !== undefined) favAdd(+i); });
 
 // Stream test
 async function checkGate() {

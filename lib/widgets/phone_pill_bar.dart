@@ -152,9 +152,14 @@ class PhonePillSlot extends StatelessWidget {
 /// where every video frame redraws the whole screen. (Phones can ask for a
 /// real frosted one: [frosted].)
 class PhonePillShell extends StatelessWidget {
-  const PhonePillShell({super.key, required this.child, this.frosted = false});
+  const PhonePillShell(
+      {super.key, required this.child, this.frosted = false, this.glass});
 
   final Widget child;
+
+  /// A page's own glass ([PillGlass], V-Musik's Look settings); null = the
+  /// app's look above ([frosted]).
+  final PillGlass? glass;
 
   /// See-through frosted glass (phones, [FrostedTabBar]): the page under the
   /// pill shows through blurred ([frostSigma]) under a lighter dark tint
@@ -172,6 +177,7 @@ class PhonePillShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (glass case final glass?) return _own(glass);
     if (frosted) {
       final shape = BorderRadius.circular(radius);
       return RepaintBoundary(
@@ -218,6 +224,105 @@ class PhonePillShell extends StatelessWidget {
         child: ClipRRect(
             borderRadius: BorderRadius.circular(radius - 1), child: child),
       );
+
+  /// [glass]: the same two looks (frosted or not), with its blur, how much
+  /// of the dark glass colour, a tint mixed in, and the light edge on or off.
+  Widget _own(PillGlass glass) {
+    final shape = BorderRadius.circular(radius);
+    final gradient = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        for (final c in glass.frost
+            ? const [Color(0x592B3039), Color(0x800D0F13)]
+            : const [Color(0x9E2B3039), Color(0xB80D0F13)])
+          glass.colourOf(c)
+      ],
+    );
+    final inside = ClipRRect(
+        borderRadius: BorderRadius.circular(radius - 1), child: child);
+    final lit = glass.edgeLight
+        ? CustomPaint(
+            painter: const _GlassSheenPainter(radius),
+            foregroundPainter: _GlassRimPainter(radius, frosted: glass.frost),
+            child: inside)
+        : inside;
+    if (glass.frost) {
+      return RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: shape,
+          child: BackdropFilter(
+            enabled: GlassBlur.backdrop && glass.blur > 0,
+            filter: ImageFilter.blur(sigmaX: glass.blur, sigmaY: glass.blur),
+            child: DecoratedBox(
+              decoration:
+                  BoxDecoration(gradient: gradient, borderRadius: shape),
+              child: lit,
+            ),
+          ),
+        ),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        gradient: gradient,
+        borderRadius: shape,
+        boxShadow: GlassBlur.shadows(const [
+          BoxShadow(color: Colors.black54, blurRadius: 14),
+        ]),
+      ),
+      child: lit,
+    );
+  }
+}
+
+/// A page's own glass for [PhonePillShell] (owner, 2026-12-05, after a music
+/// app's Glass page: V-Musik's Look settings).
+@immutable
+class PillGlass {
+  const PillGlass({
+    this.frost = true,
+    this.blur = PhonePillShell.frostSigma,
+    this.colour = 1,
+    this.tint,
+    this.edgeLight = true,
+  });
+
+  /// See-through: the page under the bar shows through blurred.
+  final bool frost;
+
+  /// How much it blurs ([frost]).
+  final double blur;
+
+  /// How much of the glass's dark colour: 1 = the app's, lower = clearer.
+  final double colour;
+
+  /// A colour mixed into the glass; null = none.
+  final Color? tint;
+
+  /// The light along the top edge and the sheen inside it.
+  final bool edgeLight;
+
+  /// One of the glass's two gradient colours with [colour] and [tint].
+  Color colourOf(Color base) {
+    final tint = this.tint;
+    final mixed = tint == null
+        ? base.withValues(alpha: 1)
+        : Color.lerp(base.withValues(alpha: 1), tint, 0.45)!;
+    return mixed.withValues(alpha: (base.a * colour).clamp(0.0, 1.0));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is PillGlass &&
+      other.frost == frost &&
+      other.blur == blur &&
+      other.colour == colour &&
+      other.tint == tint &&
+      other.edgeLight == edgeLight;
+
+  @override
+  int get hashCode => Object.hash(frost, blur, colour, tint, edgeLight);
 }
 
 /// Light falling on the top of the pill's glass (under its slots).
@@ -300,6 +405,7 @@ class PhonePillBar extends StatelessWidget {
     required this.items,
     this.padding = const EdgeInsets.fromLTRB(0, 6, 0, 8),
     this.frosted = false,
+    this.glass,
     this.bottomMinimum = 0,
   });
 
@@ -308,6 +414,9 @@ class PhonePillBar extends StatelessWidget {
 
   /// See-through frosted glass ([PhonePillShell.frosted]).
   final bool frosted;
+
+  /// A page's own glass ([PhonePillShell.glass]).
+  final PillGlass? glass;
 
   /// The least room under the pill, at the screen's bottom edge: the margin
   /// the screen's own SafeArea gave it before the page ran on under the
@@ -323,6 +432,7 @@ class PhonePillBar extends StatelessWidget {
         padding: padding,
         child: PhonePillShell(
           frosted: frosted,
+          glass: glass,
           child: Row(children: [
             for (final item in items)
               Expanded(

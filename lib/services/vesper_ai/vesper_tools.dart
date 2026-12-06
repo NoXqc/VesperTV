@@ -36,6 +36,13 @@ import '../desktop_stream_setup.dart';
 import '../device_memory_service.dart';
 import '../dispatcharr.dart';
 import '../live_sources.dart';
+import '../music/music_library.dart';
+import '../music/music_lyrics.dart' show cleanSongTitle;
+import '../music/music_models.dart';
+import '../music/music_player.dart';
+import '../music/music_search_filter.dart' show MusicKids;
+import '../music/spotify_import.dart' show bestMatch;
+import '../music/ytm_client.dart';
 import '../epg_service.dart';
 import '../guide_link_log.dart';
 import '../free_guides.dart';
@@ -74,6 +81,7 @@ part 'collections_tool.dart';
 part 'game_channel_tool.dart';
 part 'hub_rows_tool.dart';
 part 'media_hub_tool.dart';
+part 'music_tool.dart';
 part 'my_groups_tool.dart';
 part 'network_folder_tool.dart';
 part 'player_tracks.dart';
@@ -95,8 +103,8 @@ abstract interface class VesperHost {
   Future<void> playChannel(Channel channel);
   Future<void> openSeries(XtreamSeries series);
 
-  /// 'tv', 'guide', 'movies', 'series', 'home', 'hub', 'sports', 'search',
-  /// 'settings'. False when that section is hidden or unavailable.
+  /// 'tv', 'guide', 'movies', 'series', 'home', 'hub', 'sports', 'music',
+  /// 'search', 'settings'. False when that section is hidden or unavailable.
   Future<bool> openSection(String section, {String? query});
 
   /// Asks on the TV (OK / Cancel); false on Cancel, Back or no answer.
@@ -209,6 +217,9 @@ class VesperToolbox {
       HubTitle h => 'h:${h.key}',
       HubStream s => s.key,
       SportsGame g => 'g:${SportsChannelPicks.eventKey(g)}',
+      MusicTrack t => 'song:${t.videoId}',
+      MusicCollection c => 'card:${c.kind.name}:${c.id}',
+      MusicPlaylist p => 'vplaylist:${p.id}',
       _ => '$item',
     };
     final existing = _refOf[key];
@@ -222,6 +233,9 @@ class VesperToolbox {
       HubTitle _ => 'h',
       HubStream _ => 'o',
       SportsGame _ => 'g',
+      MusicTrack _ => 't',
+      MusicCollection _ => 'c',
+      MusicPlaylist _ => 'p',
       _ => 's',
     };
     final ref = '$prefix${_nextRef++}';
@@ -1113,6 +1127,7 @@ final List<VesperTool> vesperTools = [
     },
   ),
   _mediaHubTool,
+  _musicTool,
   VesperTool(
     name: 'guide',
     description:
@@ -1190,7 +1205,9 @@ final List<VesperTool> vesperTools = [
     name: 'open',
     description: 'Open a part of the app on the TV: tv (live channels), guide, '
         'movies, series, home, hub (Media Hub; with a query it searches the '
-        'Media Hub for that title), sports (Sports Trak), '
+        'Media Hub for that title), sports (Sports Trak), music (V-Musik, '
+        'music from YouTube Music; with a query it searches songs, artists and '
+        'albums there), '
         'search (with a query; lists every match in the playlists and the '
         'Media Hub for the viewer to pick), '
         'group (a live TV category by name, e.g. "PPV" or "Live Events", '
@@ -1208,6 +1225,7 @@ final List<VesperTool> vesperTools = [
             'home',
             'hub',
             'sports',
+            'music',
             'search',
             'group',
             'settings',
@@ -1216,7 +1234,7 @@ final List<VesperTool> vesperTools = [
         'query': {
           'type': 'string',
           'description':
-              'For search, group and hub. For search: only the title words '
+              'For search, group, hub and music. For search: only the title words '
                   '(every word must be in a title): "project x", never "project x movie".',
         },
       },
@@ -1734,7 +1752,7 @@ final List<VesperTool> vesperTools = [
         }
       } else {
         for (final p in box.playlist.profiles) {
-          for (final title in box.playlist.hiddenGroupsFor(p.id)) {
+          for (final title in box.playlist.savedHiddenGroupsFor(p.id)) {
             if (search.matches(title)) (hidden[p.id] ??= {}).add(title);
           }
         }
@@ -1771,9 +1789,13 @@ final List<VesperTool> vesperTools = [
     name: 'sports_today',
     description:
         'The games of a day (default today) in the viewer\'s Sports Trak '
-        'leagues, optionally one league ("NBA") or team: a game ref, status, '
+        'leagues, optionally one league ("NBA") or team: a game ref, state, '
         'start time, score, the TV networks the league lists, and the '
-        'channel Sports Trak matched (matched_by says how sure). To fix or '
+        'channel Sports Trak matched (matched_by says how sure); no_channel: '
+        'true = nothing matched. Live games come first, then upcoming, then '
+        'finished. state picks one of them; no_channel: true lists only the '
+        'games without a channel (to find and fill them); counts gives the '
+        'totals. 60 games per answer: page 2, 3... for the rest. To fix or '
         'fill a game\'s channel use game_channel; read vesper_help topic '
         '"sports" first.',
     schema: {
@@ -1783,12 +1805,25 @@ final List<VesperTool> vesperTools = [
         'league': {
           'type': 'string',
           'description': 'League name or short name ("NBA", "Premier '
-              'League").',
+              'League", "NCAA").',
         },
         'day': {
           'type': 'string',
           'description': '"today" (default), "tomorrow", "yesterday" or '
               'YYYY-MM-DD.',
+        },
+        'state': {
+          'type': 'string',
+          'enum': ['all', 'live', 'upcoming', 'finished'],
+          'description': 'Only the games in that state (default all).',
+        },
+        'no_channel': {
+          'type': 'boolean',
+          'description': 'Only the games Sports Trak found no channel for.',
+        },
+        'page': {
+          'type': 'integer',
+          'description': '1 (default) = the first 60 games, 2 = the next.',
         },
       },
     },
@@ -1797,33 +1832,7 @@ final List<VesperTool> vesperTools = [
       final day = _sportsDay(_str(args, 'day'));
       final games =
           await _todaysGames(box, team, league: _str(args, 'league'), day: day);
-      final hideScores = box.prefs.sportsHideScores;
-      final matched = await _gameMatchList(box, games);
-      return {
-        'games': [
-          for (final g in games.take(25))
-            {
-              'ref': box.refFor(g),
-              'game': g.title,
-              'league': g.league.name,
-              'state': g.state.name,
-              'start': '${_day(g.start)} ${_clock(g.start)}',
-              if (g.statusText.isNotEmpty) 'status': g.statusText,
-              if (!hideScores && g.state != GameState.pre)
-                'score':
-                    '${g.away.shortName} ${g.away.score ?? '-'}, ${g.home.shortName} ${g.home.score ?? '-'}',
-              if (g.broadcasts.isNotEmpty) 'networks': g.broadcasts,
-              if (matched[g]?.firstOrNull case final m?)
-                'channel': _gameChannel(box, g, m),
-            }
-        ],
-        if (games.length > 25)
-          'note_more': '${games.length} games in all; '
-              'ask for one league or team.',
-        if (games.isEmpty)
-          'note': 'No games that day in the viewer\'s leagues.',
-        if (hideScores) 'note_scores': 'The viewer hides scores.',
-      };
+      return sportsTodayAnswer(box, games, args);
     },
   ),
   _gameChannelTool,
@@ -1927,6 +1936,93 @@ int _stateRank(SportsGame g) => switch (g.state) {
       GameState.pre => 1,
       GameState.post => 2,
     };
+
+/// Games in one sports_today answer; the rest come with page 2, 3...
+const _sportsTodayPage = 60;
+
+/// The state sports_today was asked for, from the words a model may use;
+/// null = every state.
+GameState? _askedGameState(String said) => switch (said.toLowerCase()) {
+      'live' || 'now' || 'in_progress' || 'in progress' => GameState.live,
+      'upcoming' || 'pre' || 'scheduled' || 'later' || 'next' => GameState.pre,
+      'finished' || 'post' || 'final' || 'over' || 'ended' => GameState.post,
+      _ => null,
+    };
+
+/// sports_today's answer for the day's [games] (of the leagues / team
+/// asked). It listed the first 25 games of the day in the order they came
+/// and matched channels for those 25 only, so on a busy day finished games
+/// filled the answer and live ones were never seen: 48 live NCAA games, 25
+/// shown (Kal-el23, Discord, 2026-12-05). Now live games come first, then
+/// upcoming, then finished (by start time), every game is matched, [args]'
+/// state / no_channel filter what is listed, counts give the totals and
+/// page walks the rest, [_sportsTodayPage] at a time.
+@visibleForTesting
+Future<Map<String, Object?>> sportsTodayAnswer(VesperToolbox box,
+    List<SportsGame> games, Map<String, Object?> args) async {
+  final state = _askedGameState(_str(args, 'state'));
+  final onlyMissing = args['no_channel'] == true ||
+      '${args['no_channel']}'.toLowerCase() == 'true';
+  final page = _int(args, 'page', 1, max: 100);
+  final hideScores = box.prefs.sportsHideScores;
+  final ordered = [...games]..sort((a, b) {
+      final byState = _stateRank(a).compareTo(_stateRank(b));
+      return byState != 0 ? byState : a.start.compareTo(b.start);
+    });
+  final matched = await _gameMatchList(box, ordered);
+  bool hasChannel(SportsGame g) => matched[g]?.isNotEmpty ?? false;
+  int count(GameState s, {bool missing = false}) =>
+      ordered.where((g) => g.state == s && (!missing || !hasChannel(g))).length;
+  final listed = [
+    for (final g in ordered)
+      if ((state == null || g.state == state) &&
+          (!onlyMissing || !hasChannel(g)))
+        g
+  ];
+  final from = (page - 1) * _sportsTodayPage;
+  final shown = listed.skip(from).take(_sportsTodayPage).toList();
+  final pages = (listed.length + _sportsTodayPage - 1) ~/ _sportsTodayPage;
+  return {
+    'games': [
+      for (final g in shown)
+        {
+          'ref': box.refFor(g),
+          'game': g.title,
+          'league': g.league.name,
+          'state': g.state.name,
+          'start': '${_day(g.start)} ${_clock(g.start)}',
+          if (g.statusText.isNotEmpty) 'status': g.statusText,
+          if (!hideScores && g.state != GameState.pre)
+            'score':
+                '${g.away.shortName} ${g.away.score ?? '-'}, ${g.home.shortName} ${g.home.score ?? '-'}',
+          if (g.broadcasts.isNotEmpty) 'networks': g.broadcasts,
+          if (matched[g]?.firstOrNull case final m?)
+            'channel': _gameChannel(box, g, m)
+          else
+            'no_channel': true,
+        }
+    ],
+    if (games.isNotEmpty)
+      'counts': {
+        'live': count(GameState.live),
+        'live_without_channel': count(GameState.live, missing: true),
+        'upcoming': count(GameState.pre),
+        'upcoming_without_channel': count(GameState.pre, missing: true),
+        'finished': count(GameState.post),
+      },
+    if (from + shown.length < listed.length)
+      'note_more': '${listed.length} games match: this is page $page of '
+          '$pages. Ask page ${page + 1} for the next ones.',
+    if (games.isEmpty)
+      'note': 'No games that day in the viewer\'s leagues.'
+    else if (listed.isEmpty)
+      'note': 'No game that day matches what was asked (state / '
+          'no_channel).'
+    else if (shown.isEmpty)
+      'note': 'Past the last page ($pages).',
+    if (hideScores) 'note_scores': 'The viewer hides scores.',
+  };
+}
 
 Future<List<SportsGame>> _todaysGames(VesperToolbox box, String team,
     {String league = '', DateTime? day}) async {
@@ -2069,9 +2165,13 @@ Future<Map<SportsGame, List<ChannelMatch>>> _gameMatchList(
   final matcher = SportsChannelMatcher.shared(box.epg);
   await matcher.prepare(live, hidden: box.playlist.sportsHiddenChannels());
   final picks = SportsChannelPicks.load(box.storage);
-  final found = await matcher.matchDay(games.take(25).toList(), picks);
+  // Every game asked (was the first 25: on a busy day the games after them
+  // never had a channel); a cap far above any day's games keeps one
+  // request bounded.
+  final asked = games.take(400).toList();
+  final found = await matcher.matchDay(asked, picks);
   final out = <SportsGame, List<ChannelMatch>>{};
-  for (final g in games.take(25)) {
+  for (final g in asked) {
     final key = SportsChannelPicks.eventKey(g);
     out[g] = picks.orderMatches(found[key] ?? const [],
         countries: picks.countryPreferences);

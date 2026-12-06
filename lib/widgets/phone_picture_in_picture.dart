@@ -29,6 +29,20 @@ class _PhonePictureInPictureState extends State<PhonePictureInPicture>
     with RouteAware {
   static const _channel = MethodChannel('vespertv/phone_pip');
   static _PhonePictureInPictureState? _owner;
+  static bool _listening = false;
+
+  /// One handler for the app's life, never cleared: Android says "stopped"
+  /// every time the app leaves the screen (MainActivity.onStop). With no
+  /// handler set, Flutter kept that message and gave it to the next
+  /// player's handler, which paused the stream just opened: Sports Trak's
+  /// small player, Home, back, full screen = paused (cillfog LOG-N4EPNR,
+  /// owner LOG-UPYRTT, 2026-12-05). Now nobody listening = dropped.
+  static void _listen() {
+    if (_listening) return;
+    _listening = true;
+    _channel.setMethodCallHandler((call) async => _owner?._onNative(call));
+  }
+
   PageRoute<void>? _route;
   bool _visible = true;
   bool _active = false;
@@ -88,7 +102,7 @@ class _PhonePictureInPictureState extends State<PhonePictureInPicture>
     if (_visible && _owner != this) {
       _owner = this;
       _lastConfiguration = null;
-      _channel.setMethodCallHandler(_onNative);
+      _listen();
     }
     if (_owner != this) return;
     final value = widget.controller?.value;
@@ -120,6 +134,12 @@ class _PhonePictureInPictureState extends State<PhonePictureInPicture>
     if (call.method == 'modeChanged') {
       setState(() => _active = call.arguments == true);
     } else if (call.method == 'stopped') {
+      // Android reports the stop to Flutter's lifecycle first (FlutterActivity
+      // .onStop before MainActivity's message): one that finds the app on
+      // screen is an old one held back from before this player opened.
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        return;
+      }
       await widget.controller?.pause();
     }
   }
@@ -127,7 +147,6 @@ class _PhonePictureInPictureState extends State<PhonePictureInPicture>
   void _release() {
     if (_owner != this) return;
     _owner = null;
-    _channel.setMethodCallHandler(null);
     unawaited(_configure(false, 16 / 9));
     _lastConfiguration = null;
   }

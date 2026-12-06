@@ -7,6 +7,7 @@ import '../../services/app_update_service.dart';
 import '../../services/storage_service.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/mode_button.dart';
+import '../../widgets/release_notes_view.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../l10n/l10n.dart';
 
@@ -310,14 +311,20 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
               selected: false,
               onTap: _download,
             ),
-          // After the button, capped: long release notes used to push the button
-          // below the fold of a lazy list, out of the remote's reach (1.0.40).
+          // After the button, in a box of its own: long release notes used
+          // to push the button below the fold of a lazy list, out of the
+          // remote's reach (1.0.40); then they were cut at 12 lines. Down
+          // from the button scrolls them (2026-12-04).
           if (update.releaseNotes.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(plainReleaseNotes(update.releaseNotes),
-                maxLines: 12,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.4),
+              child: ScrollingNotes(
+                child: ReleaseNotesText(update.releaseNotes,
+                    style: Theme.of(context).textTheme.bodySmall),
+              ),
+            ),
           ],
         ];
       case _Status.downloading:
@@ -396,22 +403,4 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
       ),
     ];
   }
-}
-
-/// The GitHub release body is Markdown; the dialog shows plain text, so
-/// `## heading`, `**bold**` and backticks used to show up as-is.
-String plainReleaseNotes(String notes) {
-  final lines = <String>[];
-  for (var line in notes.replaceAll('\r', '').split('\n')) {
-    line = line
-        .replaceFirst(RegExp(r'^\s*#{1,6}\s*'), '')
-        .replaceAll('**', '')
-        .replaceAll('__', '')
-        .replaceAll('`', '')
-        .replaceFirstMapped(RegExp(r'^(\s*)[-*]\s+'), (m) => '${m[1]}• ')
-        .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]+\)'), (m) => m[1]!);
-    if (line.trim().isEmpty && (lines.isEmpty || lines.last.isEmpty)) continue;
-    lines.add(line.trim().isEmpty ? '' : line);
-  }
-  return lines.join('\n').trim();
 }

@@ -8,6 +8,8 @@ import '../../models/playlist_profile.dart';
 import '../../services/app_preferences.dart';
 import '../../services/epg_service.dart';
 import '../../services/playlist_manager.dart';
+import '../../services/playlist_dns.dart';
+import '../../services/playlist_wireguard.dart';
 import '../../services/xtream_api_service.dart';
 import '../../utils/constants.dart';
 import '../../utils/desktop_platform.dart' show isDesktopTarget;
@@ -15,8 +17,11 @@ import '../../utils/smart_add_parser.dart';
 import '../../utils/tv_theme.dart';
 import '../../utils/xtream.dart';
 import '../../services/phone_pairing_service.dart';
+import '../../services/local_playlist_files.dart';
+import '../../services/playlist_file_import.dart';
 import '../../widgets/mode_button.dart';
 import '../../widgets/phone_pair_panel.dart';
+import '../../widgets/playlist_upload_panel.dart';
 import '../../widgets/section_label.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_text_field_gate.dart';
@@ -43,7 +48,11 @@ void _ensureVisible(BuildContext context) {
 /// actually fetches.
 class AddPlaylistScreen extends StatefulWidget {
   const AddPlaylistScreen(
-      {super.key, this.editPlaylistId, this.prefill, this.autoSave = false});
+      {super.key,
+      this.editPlaylistId,
+      this.prefill,
+      this.autoSave = false,
+      this.fileImport});
 
   /// Set when opened from `PlaylistManagerScreen`'s detail panel to edit
   /// an existing playlist's login details, instead of adding a new one —
@@ -64,6 +73,9 @@ class AddPlaylistScreen extends StatefulWidget {
   /// failure leaves the form open with the error, like a manual save.
   final bool autoSave;
 
+  /// The File choice's picker and copies (tests); null = the system's.
+  final PlaylistFileImport? fileImport;
+
   @override
   State<AddPlaylistScreen> createState() => _AddPlaylistScreenState();
 }
@@ -74,6 +86,10 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
   late TextEditingController _nameController;
   late TextEditingController _m3uController;
   late TextEditingController _epgController;
+
+  /// Android: the playlist's WireGuard tunnel from its first request
+  /// (PlaylistWireGuard); '' = none.
+  String _tunnelId = '';
   late TextEditingController _xtreamServerController;
   late TextEditingController _xtreamUsernameController;
   late TextEditingController _xtreamPasswordController;
@@ -133,10 +149,35 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
   /// phone form carries the name).
   final _phoneToggleFocus = FocusNode();
 
+  /// File (owner, 2026-12-05): the playlist comes from a file copied into
+  /// the app when picked ([PlaylistFileImport]), or sent from the phone's
+  /// browser on a TV ([PlaylistUploadPanel]); saved as an M3U playlist
+  /// flagged [PlaylistProfile.localFile] that stays on this device.
+  final _modeFileFocus = FocusNode();
+  final _fileChooseFocus = FocusNode();
+  late final PlaylistFileImport _files =
+      widget.fileImport ?? PlaylistFileImport();
+
+  /// The copy waiting for Add Playlist; [_pickedKept] once a saved playlist
+  /// uses it (else leaving the screen deletes it).
+  PickedPlaylistFile? _picked;
+  bool _pickedKept = false;
+
+  /// The name the last file filled in: the next file replaces it, a name
+  /// the viewer typed stays.
+  String? _autoName;
+  bool _picking = false;
+
+  /// This Android device answered NO_PICKER: the phone upload shows.
+  bool _noPicker = false;
+  String? _fileError;
+  bool _pruned = false;
+
   FocusNode get _currentModeListFocus => switch (_mode) {
         'xtream' => _modeXtreamFocus,
         'smart' => _modeSmartFocus,
         'phone' => _modePhoneFocus,
+        'file' => _modeFileFocus,
         _ => _modeM3uFocus,
       };
 
@@ -149,6 +190,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
         'm3u' => _m3uFocus,
         'smart' => _smartParsed ? _serverFocus : _smartPasteFocus,
         'phone' => _phoneToggleFocus,
+        'file' => _files.canPick ? _fileChooseFocus : _epgFocus,
         _ => _serverFocus,
       };
 
@@ -237,9 +279,14 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
     _editingProfile = existing;
     final seed = existing ?? widget.prefill;
 
-    _mode = seed?.mode ?? 'm3u';
+    // A playlist from a file opens on File, never with its private copy's
+    // path in the M3U URL field.
+    final fromFile =
+        existing != null && LocalPlaylistFiles.isFilePlaylist(existing);
+    _mode = fromFile ? 'file' : (seed?.mode ?? 'm3u');
     _nameController = TextEditingController(text: seed?.name ?? '');
-    _m3uController = TextEditingController(text: seed?.m3uUrl ?? '');
+    _m3uController =
+        TextEditingController(text: fromFile ? '' : (seed?.m3uUrl ?? ''));
     // For an Xtream profile, epgUrl is usually just the auto-derived
     // xmltv.php link (see _save) rather than something the user actually
     // typed in — pre-filling this field with that would make a later
@@ -254,6 +301,9 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
             username: existing.xtreamUsername ?? '',
             password: existing.xtreamPassword ?? '')
         : null;
+    _tunnelId = existing == null
+        ? ''
+        : PlaylistWireGuard.instance.tunnelFor(existing.id)?.id ?? '';
     _epgController = TextEditingController(
         text: existing == null
             ? (seed?.isXtream == true ? '' : (seed?.epgUrl ?? ''))
@@ -311,6 +361,11 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
     _modeSmartFocus.dispose();
     _modePhoneFocus.dispose();
     _phoneToggleFocus.dispose();
+    _modeFileFocus.dispose();
+    _fileChooseFocus.dispose();
+    // A file picked but never added.
+    final picked = _picked;
+    if (picked != null && !_pickedKept) unawaited(_files.discard(picked));
     _modeScope.dispose();
     _fieldsScope.dispose();
     _statusScope.dispose();
@@ -392,7 +447,9 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
               _epgFocus
             ]
           : [_nameFocus],
-      'phone' => <FocusNode>[],
+      // Buttons and the phone code sit between Name and EPG: the arrows
+      // move focus like on any page (TvTextFieldGate).
+      'phone' || 'file' => <FocusNode>[],
       _ => [
           _nameFocus,
           _serverFocus,
@@ -481,6 +538,246 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
     });
   }
 
+  /// File, editing a playlist from a file: the copy it reads now (kept
+  /// unless another file is picked); null otherwise.
+  String? get _currentFileUrl {
+    final editing = _editingProfile;
+    return editing != null && LocalPlaylistFiles.isFilePlaylist(editing)
+        ? editing.m3uUrl
+        : null;
+  }
+
+  /// File: the copies no playlist uses (an earlier pick left behind when
+  /// the app closed), once per screen.
+  void _pruneFiles() {
+    if (_pruned) return;
+    _pruned = true;
+    unawaited(_files.pruneUnused(context.read<PlaylistManager>().profiles));
+  }
+
+  /// File > Choose a file: the system picker, then the copy.
+  Future<void> _pickFile() async {
+    if (_picking) return;
+    setState(() {
+      _picking = true;
+      _fileError = null;
+    });
+    String? error;
+    try {
+      final picked = await _files.pick();
+      if (picked != null) {
+        if (mounted) {
+          _applyFile(picked);
+        } else {
+          await _files.discard(picked);
+        }
+      }
+    } on PlaylistFileException catch (e) {
+      error = e.message;
+    } on PlatformException catch (e) {
+      debugPrint('AddPlaylist: file pick failed: ${e.code}');
+      if (e.code == 'NO_PICKER') {
+        _noPicker = true;
+        error = tr(
+            'This device has no file picker. Send the file from your phone instead.');
+      } else {
+        error = tr('Could not read this file.');
+      }
+    } catch (e) {
+      debugPrint('AddPlaylist: file pick failed: $e');
+      error = tr('Could not read this file.');
+    }
+    if (!mounted) return;
+    setState(() {
+      _picking = false;
+      if (error != null) _fileError = error;
+    });
+  }
+
+  /// A file picked here or sent from the phone: it fills the name (unless
+  /// the viewer typed one) and replaces the one before.
+  void _applyFile(PickedPlaylistFile picked, {bool fromPhone = false}) {
+    // A file sent from the phone while Add Playlist runs: the one being
+    // added stays.
+    if (_saving) {
+      unawaited(_files.discard(picked));
+      return;
+    }
+    _pruneFiles();
+    final old = _picked;
+    if (old != null && old.file.path != picked.file.path && !_pickedKept) {
+      unawaited(_files.discard(old));
+    }
+    final typed = _nameController.text.trim();
+    setState(() {
+      _picked = picked;
+      _pickedKept = false;
+      _fileError = null;
+      _failure = null;
+      if (typed.isEmpty || typed == _autoName) {
+        _autoName = picked.suggestedName;
+        _nameController.text = _autoName!;
+      }
+    });
+    if (fromPhone) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr(
+              'Received {name} from your phone. Check the name, then press Add Playlist.',
+              {'name': picked.name}))));
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _addButtonFocus.requestFocus();
+    });
+  }
+
+  /// The middle pane for File: name, the file (picker and/or the phone's
+  /// code), the guide link.
+  List<Widget> _fileFields(BuildContext context) {
+    final theme = Theme.of(context);
+    final tv = context.read<AppPreferences>().isTelevision;
+    final canPick = _files.canPick;
+    final picked = _picked;
+    final current = picked == null && _currentFileUrl != null
+        ? LocalPlaylistFiles.displayName(_editingProfile!)
+        : null;
+    return [
+      SectionLabel(tr('Playlist name')),
+      const SizedBox(height: 8),
+      TvTextFieldGate(
+        focusNode: _nameFocus,
+        builder: (context, readOnly) => TextField(
+          controller: _nameController,
+          focusNode: _nameFocus,
+          readOnly: readOnly,
+          decoration: InputDecoration(
+            labelText: tr('Name'),
+            hintText: tr('e.g. My Provider, or 8kStrong'),
+            border: const OutlineInputBorder(),
+          ),
+          textInputAction: TextInputAction.next,
+          onSubmitted: (_) => _firstModeFieldFocus.requestFocus(),
+        ),
+      ),
+      const SizedBox(height: 16),
+      SectionLabel(tr('Playlist file')),
+      const SizedBox(height: 8),
+      // One item whatever it says (the error too): the list items below
+      // keep their places, so the phone's code isn't started again.
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _picking
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(Icons.insert_drive_file_outlined,
+                        color: theme.colorScheme.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _picking
+                        ? tr('Copying the file…')
+                        : picked != null
+                            ? '${picked.name} · '
+                                '${PlaylistFileImport.sizeLabel(picked.size)}'
+                            : current != null
+                                ? tr('Current file: {name}', {'name': current})
+                                : tr('No file chosen yet.'),
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ),
+              ],
+            ),
+            if (_fileError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_fileError!,
+                    style: TextStyle(color: theme.colorScheme.error)),
+              ),
+          ],
+        ),
+      ),
+      if (canPick) ...[
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Builder(
+            builder: (button) => OutlinedButton.icon(
+              focusNode: _fileChooseFocus,
+              icon: const Icon(Icons.folder_open),
+              label: Text(picked == null && current == null
+                  ? tr('Choose a file')
+                  : tr('Choose another file')),
+              onPressed: _picking ? null : _pickFile,
+              onFocusChange: (f) {
+                if (f) _ensureVisible(button);
+              },
+            ),
+          ),
+        ),
+      ],
+      // TV boxes and Apple TV (often no picker), or an Android device that
+      // said it has none: the phone sends the file over the Wi-Fi.
+      if (tv || _noPicker || !canPick) ...[
+        const SizedBox(height: 20),
+        PlaylistUploadPanel(
+          key: const ValueKey('add-playlist-upload'),
+          files: _files,
+          onFile: (file) => _applyFile(file, fromPhone: true),
+        ),
+      ],
+      const SizedBox(height: 20),
+      TvTextFieldGate(
+        key: const ValueKey('add-playlist-file-epg'),
+        focusNode: _epgFocus,
+        builder: (context, readOnly) => TextField(
+          controller: _epgController,
+          focusNode: _epgFocus,
+          readOnly: readOnly,
+          decoration: InputDecoration(
+            labelText: tr('EPG (XMLTV) URL'),
+            border: const OutlineInputBorder(),
+          ),
+          keyboardType: TextInputType.url,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _addButtonFocus.requestFocus(),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        tr('The playlist stays on this device: Sync leaves it out, Transfer and backups take it along. Update Content reads this copy again; for a newer file, choose it again.'),
+        style: theme.textTheme.bodySmall,
+      ),
+    ];
+  }
+
+  /// [profile] (File) was just saved: the copy it uses stays, and the
+  /// copy an edited playlist used before goes.
+  Future<void> _fileSaved(PlaylistProfile profile) async {
+    final picked = _picked;
+    if (picked != null && profile.m3uUrl == picked.file.uri.toString()) {
+      _pickedKept = true;
+    }
+    final before = _editingProfile?.m3uUrl;
+    if (before != null && before != profile.m3uUrl) {
+      try {
+        await _files.local.delete(before);
+      } catch (e) {
+        debugPrint('AddPlaylist: old playlist copy not deleted: $e');
+      }
+    }
+  }
+
   /// "From my phone" delivered: fill the real tab's fields and switch to it,
   /// so the user reviews exactly what will be saved (nothing is added until
   /// they press Add Playlist themselves).
@@ -517,12 +814,40 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
     });
   }
 
+  /// The WireGuard tunnel picker (Android, once a tunnel is imported): a
+  /// provider blocked here loads through it from the first request.
+  List<Widget> _tunnelPicker() {
+    final wg = PlaylistWireGuard.instance;
+    if (!PlaylistWireGuard.supported || wg.tunnels.isEmpty) return const [];
+    return [
+      const SizedBox(height: 16),
+      DropdownButtonFormField<String>(
+        initialValue: wg.tunnelById(_tunnelId) == null ? '' : _tunnelId,
+        decoration: InputDecoration(
+          labelText: tr('WireGuard tunnel'),
+          border: const OutlineInputBorder(),
+        ),
+        items: [
+          DropdownMenuItem(value: '', child: Text(tr('No tunnel'))),
+          for (final t in wg.tunnels)
+            DropdownMenuItem(value: t.id, child: Text(t.name)),
+        ],
+        onChanged: (value) => setState(() => _tunnelId = value ?? ''),
+      ),
+    ];
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     if (_mode == 'phone') {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
               tr('Scan the code with your phone and send the form first.'))));
+      return;
+    }
+    if (_mode == 'file' && _picked == null && _currentFileUrl == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Choose a playlist file first.'))));
       return;
     }
     final name = _nameController.text.trim();
@@ -603,6 +928,34 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
           liveHls: _editingProfile?.liveHls ?? false,
           createdAt: _editingProfile?.createdAt ?? DateTime.now(),
         );
+      } else if (_mode == 'file') {
+        // The copy picked here, or (editing, nothing new picked) the one
+        // the playlist already reads (checked at the top).
+        final picked = _picked;
+        final keep = picked == null ? _currentFileUrl : null;
+        if (picked != null && !await picked.file.exists()) {
+          if (mounted) setState(() => _picked = null);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(tr('The file is gone. Choose it again.'))));
+          return;
+        }
+        epgUrl = _epgController.text.trim();
+        profile = PlaylistProfile(
+          id: playlistId,
+          name: name,
+          mode: 'm3u',
+          m3uUrl: picked?.file.uri.toString() ?? keep,
+          epgUrl: epgUrl,
+          enabled: _editingProfile?.enabled ?? true,
+          sortOrder: _editingProfile?.sortOrder ?? playlist.profiles.length,
+          syncFrequencyDays: _editingProfile?.syncFrequencyDays ??
+              AppConstants.defaultSyncFrequencyDays,
+          syncFrequencyHours: _editingProfile?.syncFrequencyHours,
+          autoSync: _editingProfile?.autoSync ?? false,
+          createdAt: _editingProfile?.createdAt ?? DateTime.now(),
+          localFile: true,
+        );
       } else {
         final m3uUrl = _m3uController.text.trim();
         epgUrl = _epgController.text.trim();
@@ -632,6 +985,13 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       // TiviMate does: shows and episodes load when opened instead of a
       // 1.28M-entry list stored on every update (~10 min on a Formuler).
       // The M3U is the fallback when the login doesn't work.
+      // The playlist's WireGuard tunnel (PlaylistWireGuard) before its first
+      // request: a provider blocked here loads through it.
+      if (PlaylistWireGuard.supported) {
+        await PlaylistWireGuard.instance
+            .assign(playlistId, _tunnelId.isEmpty ? null : _tunnelId);
+        PlaylistDns.instance.notePlaylists([profile]);
+      }
       final m3uProfile = profile.isXtream ? null : profile;
       final asXtream =
           m3uProfile == null ? null : await _xtreamProfileFor(m3uProfile);
@@ -646,6 +1006,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       } else {
         await playlist.updatePlaylist(profile);
       }
+      await _fileSaved(profile);
       await playlist.loadPlaylist(playlistId);
       if (asXtream != null && playlist.error != null) {
         debugPrint('AddPlaylist: Xtream login failed (${playlist.error}), '
@@ -688,6 +1049,10 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
         // be destroyed just because a credential change didn't verify.
         setState(() => _failure = playlist.error);
         if (!isEditing) await playlist.removePlaylist(playlistId);
+        // Removing the failed playlist deleted its copy: pick it again.
+        if (!isEditing && _pickedKept && mounted) {
+          setState(() => _picked = null);
+        }
         return;
       }
 
@@ -1003,6 +1368,17 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                   : const SizedBox.shrink(),
                               onTap: () => setState(() => _mode = 'phone'),
                             ),
+                            TvMenuTile(
+                              focusNode: _modeFileFocus,
+                              icon: Icons.upload_file,
+                              title: tr('File'),
+                              trailing: _mode == 'file'
+                                  ? Icon(Icons.check,
+                                      color:
+                                          Theme.of(context).colorScheme.primary)
+                                  : const SizedBox.shrink(),
+                              onTap: () => setState(() => _mode = 'file'),
+                            ),
                           ],
                         ),
                       ),
@@ -1024,6 +1400,8 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                 toggleFocusNode: _phoneToggleFocus,
                                 onResult: _applyPhoneResult,
                               )
+                            else if (_mode == 'file')
+                              ..._fileFields(context)
                             else ...[
                               SectionLabel(tr('Playlist name')),
                               const SizedBox(height: 8),
@@ -1084,6 +1462,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                         _addButtonFocus.requestFocus(),
                                   ),
                                 ),
+                                ..._tunnelPicker(),
                               ] else if (_mode == 'smart' && !_smartParsed) ...[
                                 // Stage 1: paste box. Deliberately doesn't try to guess a
                                 // name/activation-date the way this doesn't apply to us at
@@ -1252,6 +1631,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                         _addButtonFocus.requestFocus(),
                                   ),
                                 ),
+                                ..._tunnelPicker(),
                                 const SizedBox(height: 4),
                                 Text(
                                   tr('Leave blank to use the panel\'s own xmltv.php. Set this if your provider\'s EPG is empty or unreliable (e.g. a third-party feed like EPGgenius) — it only fills in a channel if that feed\'s ids match this panel\'s.'),
@@ -1337,6 +1717,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                         _addButtonFocus.requestFocus(),
                                   ),
                                 ),
+                                ..._tunnelPicker(),
                                 const SizedBox(height: 4),
                                 Text(
                                   tr('Leave blank to use the panel\'s own xmltv.php. Set this if your provider\'s EPG is empty or unreliable (e.g. a third-party feed like EPGgenius) — it only fills in a channel if that feed\'s ids match this panel\'s.'),

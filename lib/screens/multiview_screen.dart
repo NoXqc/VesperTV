@@ -48,6 +48,11 @@ import '../widgets/glass_menu.dart';
 import '../widgets/connection_badge.dart';
 import '../utils/refined_finish.dart';
 import '../services/connection_check.dart';
+import '../services/playlist_dns.dart';
+import '../services/playlist_wireguard.dart';
+import '../widgets/wireguard_down_dialog.dart';
+import '../services/music/music_player.dart';
+import '../utils/app_store.dart';
 
 /// TV-remote-first multiview grid — several live channels playing at
 /// once, one with audio focus at a time. Same idea/UX as
@@ -1858,6 +1863,12 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// touched, is the safer trade-off once multiview is already this
   /// close to the hardware's real limit.
   Future<void> _assign(int index, Channel channel, {Duration? startAt}) async {
+    // V-Musik: a screen starting pauses the music (owner: never both). The
+    // screens are this page's own players, not PlaybackService's, so they
+    // say it themselves (alpha 1195 review). Nothing playing: no-op.
+    if (!kAppStoreBinary && MusicPlayer.supported) {
+      unawaited(MusicPlayer.instance.pauseForVideo());
+    }
     final cell = _cells[index];
     // Connection check (Settings > Playback, off by default): each screen
     // holds a connection; a full account = the channel from another
@@ -1867,6 +1878,15 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             cell.controller != null ? cell.channel?.playlistId : null);
     if (!mounted) return;
     if (picked != null) channel = picked;
+    // The playlist's WireGuard tunnel (PlaylistWireGuard): running before
+    // this screen's player asks it for relays; asked before playing
+    // without it.
+    final throughTunnel = await PlaylistWireGuard.instance.prepareToPlay(
+        channel.playlistId, Uri.tryParse(channel.url),
+        wanted: () => mounted,
+        ask: (tunnel, reason) =>
+            showWireGuardDownDialog(context, tunnel, reason));
+    if (!mounted || !throughTunnel) return;
     if (cell.controller != null) {
       final old = cell.controller;
       setState(() => cell.controller = null);
@@ -1883,8 +1903,9 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     // the video decode/rendering path itself.
     final newController = streamController(
       channel.url,
-      // The playlist's headers + DRM (StreamDrm), a Dispatcharr key.
-      httpHeaders: channel.httpHeaders,
+      // The playlist's headers + DRM (StreamDrm), a Dispatcharr key, its
+      // DNS (PlaylistDns).
+      httpHeaders: PlaylistDns.instance.streamHeaders(channel),
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
       allowEncodedAudio: false,
     );
