@@ -935,6 +935,12 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   review); Recall leaves them out, mpv's run Recall list is per profile. New profile = every regular profile's off list
   together. remote.html "Different playlists for each profile" + guide.json; dev-notes/features.md (viewer profiles).
   test/playlist_profiles_test.dart (9). Shared Dart only (every platform). Not box-tested.
+- **Claude (apple session), 2026-12-02 - picture modes stretched on computers / iPhone (`claude/desktop-picture-fit`, worktree
+  `VesperTV-claude-picturefit`, from main a498c8e2, uncommitted):** found while building AetherEngine's picture: the
+  full-screen mpv player's `OverflowBox` kept its tight parent's minimum, so every picture mode's box grew back to the whole
+  screen and `BoxFit.fill` stretched the picture (likely the iPhone "too wide in every mode" report). `FittedPictureBox`
+  (`OverflowBox` min 0) in `_video`. Android and the Apple TV plane were never affected. Row in dev-notes/bugs-and-fixes.md;
+  test/fitted_picture_box_test.dart (7). Owner: "Fix the picture mode". Not tested on a computer / iPhone.
 - **Claude, 2026-12-01 - AI apps can move provider groups (`claude/mcp-group-move`, worktree `VesperTV-claude-groupmove`,
   from main ec50f0e3):** owner: "our MCP can not move providers groups ... two people tried today without success" ("Move
   all US prefixe groups to the top"); only `my_groups` (own groups) could order. Vesper / AI apps `groups` action **move**
