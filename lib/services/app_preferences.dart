@@ -236,6 +236,13 @@ class AppPreferences extends ChangeNotifier {
   bool get dataOverlayVisible =>
       dataOverlay && dataOverlayShown && dataOverlayItems.isNotEmpty;
 
+  /// Multiview's Stream info (AMD, Discord suggestion, 2026-12-06): the
+  /// ticked lines on every Multiview screen, each with its own stream's
+  /// numbers. Its own switch (Multiview's top bar, each screen's menu,
+  /// Settings), separate from the full-screen player's [dataOverlay].
+  /// Device-only, off by default.
+  late bool dataOverlayMultiview;
+
   /// Sports Trak / Settings / Search hide the background live channel's
   /// picture while open (stream and sound keep going) — see
   /// `TvHomeScreen._pushOverLiveVideo`. Off unless the user turned it on
@@ -682,6 +689,7 @@ class AppPreferences extends ChangeNotifier {
         DataOverlayOptions.transparency(_storage.getDataOverlayTransparency());
     dataOverlaySize = DataOverlayOptions.size(_storage.getDataOverlaySize());
     dataOverlayShown = _storage.getDataOverlayShown();
+    dataOverlayMultiview = _storage.getDataOverlayMultiview();
     TimeFormat.use24h = _storage.getTime24h();
   }
 
@@ -1010,6 +1018,12 @@ class AppPreferences extends ChangeNotifier {
   void toggleDataOverlayShown() {
     dataOverlayShown = !dataOverlayShown;
     _storage.setDataOverlayShown(dataOverlayShown);
+    notifyListeners();
+  }
+
+  void setDataOverlayMultiview(bool value) {
+    dataOverlayMultiview = value;
+    _storage.setDataOverlayMultiview(value);
     notifyListeners();
   }
 

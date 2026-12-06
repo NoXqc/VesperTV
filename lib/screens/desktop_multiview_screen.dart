@@ -18,6 +18,7 @@ import '../services/live_sources.dart';
 import '../services/playlist_manager.dart';
 import '../services/storage_service.dart';
 import '../widgets/auto_hide_overlay.dart';
+import '../widgets/data_pool_overlay.dart';
 import '../widgets/game_channel_chooser.dart';
 import '../l10n/l10n.dart';
 import '../services/desktop_stream_setup.dart';
@@ -45,6 +46,11 @@ import 'multiview_screen.dart'
         multiviewSlotRects,
         multiviewHeaderButtonStyle,
         showMultiviewTips,
+        MultiviewInfoLook,
+        MultiviewHeaderStrip,
+        multiviewInfoButton,
+        multiviewInfoMenuItem,
+        watchMultiviewInfo,
         MultiviewCellTile,
         MultiviewSwapModeBadge,
         MultiviewSwapModePill;
@@ -1118,9 +1124,46 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
               ),
             ),
             _fullscreenBarLayer(),
+            if (_streamInfo(index, full: true) case final info?)
+              Positioned.fill(key: const ValueKey('stream-info'), child: info),
           ],
         ),
       ),
+    );
+  }
+
+  /// Multiview's Stream info (AMD, Discord suggestion, 2026-12-06): the
+  /// Data pool overlay's lines on every screen, each with its own player's
+  /// numbers (Android: `MultiviewScreen._streamInfo`). Set in build.
+  MultiviewInfoLook? _info;
+
+  void _toggleStreamInfo() {
+    final prefs = context.read<AppPreferences?>();
+    if (prefs == null) return;
+    final on = !prefs.dataOverlayMultiview;
+    prefs.setDataOverlayMultiview(on);
+    debugPrint('DesktopMultiview: stream info ${on ? 'on' : 'off'}'
+        '${on && prefs.dataOverlayItems.isEmpty ? ' (no line ticked)' : ''}');
+  }
+
+  /// Stream info over screen [index]; null = off or nothing playing there.
+  Widget? _streamInfo(int index, {bool full = false}) {
+    final info = _info;
+    final cell = _cells[index];
+    final player = cell.player;
+    final channel = cell.channel;
+    if (info == null || player == null || channel == null) return null;
+    return MultiviewStreamInfo(
+      corner: info.corner,
+      // A full screen's bar: the box stays above it.
+      bottomInset: full && _barShown ? MultiviewStreamInfo.barLift : 0,
+      builder: (fontSize) => DesktopDataPoolOverlay(
+          player: player,
+          items: info.items,
+          transparency: info.transparency,
+          size: info.size,
+          fontSize: fontSize,
+          onDemand: !channel.isLive),
     );
   }
 
@@ -1254,6 +1297,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
               value: 'full',
               icon: full ? Icons.fullscreen_exit : Icons.fullscreen,
               label: full ? tr('Exit full screen') : tr('Full screen')),
+          multiviewInfoMenuItem(_info != null),
           RollDownMenuItem(
               value: 'reload', icon: Icons.refresh, label: tr('Reload')),
           RollDownMenuItem(
@@ -1262,6 +1306,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       );
       if (!mounted) return;
       switch (action) {
+        case 'info':
+          _toggleStreamInfo();
         case 'add':
           await (_pip ? _addPipScreen() : _tvAddScreen());
         case 'search':
@@ -1680,6 +1726,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _info = watchMultiviewInfo(context);
     return PopScope(
       // Back in Swap mode ends it first; otherwise it leaves with the
       // channel that has the sound ([_leave]).
@@ -1728,85 +1775,95 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600)),
                                 const SizedBox(width: 8),
-                                PopupMenuButton<DesktopMultiviewLayout>(
-                                  tooltip: tr('Layout'),
-                                  icon: const Icon(Icons.grid_view,
-                                      color: Colors.white),
-                                  onSelected: _setLayout,
-                                  itemBuilder: (context) => [
-                                    CheckedPopupMenuItem(
-                                      value: DesktopMultiviewLayout.dual,
-                                      checked: _layout ==
-                                          DesktopMultiviewLayout.dual,
-                                      child: Text(tr('2 channels')),
-                                    ),
-                                    CheckedPopupMenuItem(
-                                      value: DesktopMultiviewLayout.quad,
-                                      checked: _layout ==
-                                          DesktopMultiviewLayout.quad,
-                                      child: Text(tr('4 channels')),
-                                    ),
-                                    CheckedPopupMenuItem(
-                                      value: DesktopMultiviewLayout.main,
-                                      checked: _layout ==
-                                          DesktopMultiviewLayout.main,
-                                      child: Text(tr('1 + 3 screens')),
-                                    ),
-                                    CheckedPopupMenuItem(
-                                      value: DesktopMultiviewLayout.pip,
-                                      checked:
-                                          _layout == DesktopMultiviewLayout.pip,
-                                      child: Text(tr('Picture-in-picture')),
-                                    ),
-                                  ],
-                                ),
-                                if (_pip &&
-                                    _cells.any((c) => c.channel == null))
-                                  TextButton.icon(
-                                    icon: const Icon(Icons.add_box_outlined,
-                                        color: Colors.white, size: 18),
-                                    label: Text(tr('Add screen'),
-                                        style: const TextStyle(
-                                            color: Colors.white)),
-                                    onPressed: () => unawaited(_addPipScreen()),
-                                  ),
-                                if (_bigLayout)
-                                  TextButton.icon(
-                                    icon: Icon(Icons.swap_vert,
-                                        color: _swapMode
-                                            ? Colors.amber
-                                            : Colors.white),
-                                    label: Text(tr('Swap mode'),
-                                        style: TextStyle(
-                                            color: _swapMode
-                                                ? Colors.amber
-                                                : Colors.white)),
-                                    onPressed: _swapMode
-                                        ? _exitSwapMode
-                                        : _canSwap
-                                            ? _enterSwapMode
-                                            : null,
-                                  ),
-                                TextButton.icon(
-                                  icon: const Icon(Icons.bookmarks_outlined,
-                                      color: Colors.white, size: 18),
-                                  label: Text(tr('Presets'),
-                                      style:
-                                          const TextStyle(color: Colors.white)),
-                                  onPressed: () => unawaited(_openPresets()),
-                                ),
-                                const Spacer(),
-                                if (_swapMode)
-                                  const _DesktopSwapPill()
-                                else ...[
-                                  const Icon(Icons.volume_up,
-                                      color: Colors.amber, size: 16),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                      tr('= audio — click a channel to switch'),
-                                      style: const TextStyle(
-                                          color: Colors.white54, fontSize: 12)),
-                                ],
+                                // A portrait iPhone / a narrow window: the
+                                // buttons slide (Stream info overflowed).
+                                Expanded(
+                                    child: MultiviewHeaderStrip(
+                                        buttons: [
+                                      PopupMenuButton<DesktopMultiviewLayout>(
+                                        tooltip: tr('Layout'),
+                                        icon: const Icon(Icons.grid_view,
+                                            color: Colors.white),
+                                        onSelected: _setLayout,
+                                        itemBuilder: (context) => [
+                                          CheckedPopupMenuItem(
+                                            value: DesktopMultiviewLayout.dual,
+                                            checked: _layout ==
+                                                DesktopMultiviewLayout.dual,
+                                            child: Text(tr('2 channels')),
+                                          ),
+                                          CheckedPopupMenuItem(
+                                            value: DesktopMultiviewLayout.quad,
+                                            checked: _layout ==
+                                                DesktopMultiviewLayout.quad,
+                                            child: Text(tr('4 channels')),
+                                          ),
+                                          CheckedPopupMenuItem(
+                                            value: DesktopMultiviewLayout.main,
+                                            checked: _layout ==
+                                                DesktopMultiviewLayout.main,
+                                            child: Text(tr('1 + 3 screens')),
+                                          ),
+                                          CheckedPopupMenuItem(
+                                            value: DesktopMultiviewLayout.pip,
+                                            checked: _layout ==
+                                                DesktopMultiviewLayout.pip,
+                                            child:
+                                                Text(tr('Picture-in-picture')),
+                                          ),
+                                        ],
+                                      ),
+                                      if (_pip &&
+                                          _cells.any((c) => c.channel == null))
+                                        TextButton.icon(
+                                          icon: const Icon(
+                                              Icons.add_box_outlined,
+                                              color: Colors.white,
+                                              size: 18),
+                                          label: Text(tr('Add screen'),
+                                              style: const TextStyle(
+                                                  color: Colors.white)),
+                                          onPressed: () =>
+                                              unawaited(_addPipScreen()),
+                                        ),
+                                      if (_bigLayout)
+                                        TextButton.icon(
+                                          icon: Icon(Icons.swap_vert,
+                                              color: _swapMode
+                                                  ? Colors.amber
+                                                  : Colors.white),
+                                          label: Text(tr('Swap mode'),
+                                              style: TextStyle(
+                                                  color: _swapMode
+                                                      ? Colors.amber
+                                                      : Colors.white)),
+                                          onPressed: _swapMode
+                                              ? _exitSwapMode
+                                              : _canSwap
+                                                  ? _enterSwapMode
+                                                  : null,
+                                        ),
+                                      TextButton.icon(
+                                        icon: const Icon(
+                                            Icons.bookmarks_outlined,
+                                            color: Colors.white,
+                                            size: 18),
+                                        label: Text(tr('Presets'),
+                                            style: const TextStyle(
+                                                color: Colors.white)),
+                                        onPressed: () =>
+                                            unawaited(_openPresets()),
+                                      ),
+                                      if (context.read<AppPreferences?>() !=
+                                          null)
+                                        multiviewInfoButton(
+                                            on: _info != null,
+                                            onPressed: _toggleStreamInfo),
+                                    ],
+                                        trailing: _swapMode
+                                            ? const _DesktopSwapPill()
+                                            : MultiviewHeaderStrip.hint(tr(
+                                                '= audio — click a channel to switch')))),
                               ],
                             ),
                           ),
@@ -2019,74 +2076,76 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                     fontSize: 16,
                     fontWeight: FontWeight.w600)),
             const SizedBox(width: 12),
-            if (_fullscreen == null)
-              TextButton.icon(
-                style: buttonStyle,
-                onPressed: _tvNextLayout,
-                icon: Icon(
-                    _pip
-                        ? Icons.picture_in_picture_alt
-                        : _main
-                            ? Icons.view_quilt
-                            : Icons.grid_view,
-                    color: Colors.white,
-                    size: 18),
-                label: Text(
-                    _pip
-                        ? tr('Picture-in-picture')
-                        : _main
-                            ? tr('1 + 3 screens')
-                            : tr('Equal screens'),
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            if (_bigLayout && _canSwap && _fullscreen == null)
-              TextButton.icon(
-                style: buttonStyle,
-                onPressed: _enterSwapMode,
-                icon:
-                    const Icon(Icons.swap_vert, color: Colors.white, size: 18),
-                label: Text(tr('Swap mode'),
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            if (_pip &&
-                _fullscreen == null &&
-                _cells.any((c) => c.channel == null))
-              TextButton.icon(
-                style: buttonStyle,
-                onPressed: () => unawaited(_addPipScreen()),
-                icon: const Icon(Icons.add_box_outlined,
-                    color: Colors.white, size: 18),
-                label: Text(tr('Add screen'),
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            if (_slots < _cellCount && _fullscreen == null && !_bigLayout)
-              TextButton.icon(
-                style: buttonStyle,
-                onPressed: _tvAddScreen,
-                icon: const Icon(Icons.add_box_outlined,
-                    color: Colors.white, size: 18),
-                label: Text(tr('Add screen'),
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            if (_fullscreen == null)
-              TextButton.icon(
-                style: buttonStyle,
-                onPressed: () => unawaited(_openPresets()),
-                icon: const Icon(Icons.bookmarks_outlined,
-                    color: Colors.white, size: 18),
-                label: Text(tr('Presets'),
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            const Spacer(),
-            const Icon(Icons.volume_up, color: Colors.amber, size: 16),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                  tr('= audio follows the selected screen · OK for options · hold OK to enlarge'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white54, fontSize: 12)),
-            ),
+            Expanded(
+                child: MultiviewHeaderStrip(
+              buttons: [
+                if (_fullscreen == null)
+                  TextButton.icon(
+                    style: buttonStyle,
+                    onPressed: _tvNextLayout,
+                    icon: Icon(
+                        _pip
+                            ? Icons.picture_in_picture_alt
+                            : _main
+                                ? Icons.view_quilt
+                                : Icons.grid_view,
+                        color: Colors.white,
+                        size: 18),
+                    label: Text(
+                        _pip
+                            ? tr('Picture-in-picture')
+                            : _main
+                                ? tr('1 + 3 screens')
+                                : tr('Equal screens'),
+                        style: const TextStyle(color: Colors.white)),
+                  ),
+                if (_bigLayout && _canSwap && _fullscreen == null)
+                  TextButton.icon(
+                    style: buttonStyle,
+                    onPressed: _enterSwapMode,
+                    icon: const Icon(Icons.swap_vert,
+                        color: Colors.white, size: 18),
+                    label: Text(tr('Swap mode'),
+                        style: const TextStyle(color: Colors.white)),
+                  ),
+                if (_pip &&
+                    _fullscreen == null &&
+                    _cells.any((c) => c.channel == null))
+                  TextButton.icon(
+                    style: buttonStyle,
+                    onPressed: () => unawaited(_addPipScreen()),
+                    icon: const Icon(Icons.add_box_outlined,
+                        color: Colors.white, size: 18),
+                    label: Text(tr('Add screen'),
+                        style: const TextStyle(color: Colors.white)),
+                  ),
+                if (_slots < _cellCount && _fullscreen == null && !_bigLayout)
+                  TextButton.icon(
+                    style: buttonStyle,
+                    onPressed: _tvAddScreen,
+                    icon: const Icon(Icons.add_box_outlined,
+                        color: Colors.white, size: 18),
+                    label: Text(tr('Add screen'),
+                        style: const TextStyle(color: Colors.white)),
+                  ),
+                if (_fullscreen == null)
+                  TextButton.icon(
+                    style: buttonStyle,
+                    onPressed: () => unawaited(_openPresets()),
+                    icon: const Icon(Icons.bookmarks_outlined,
+                        color: Colors.white, size: 18),
+                    label: Text(tr('Presets'),
+                        style: const TextStyle(color: Colors.white)),
+                  ),
+                if (_fullscreen == null)
+                  multiviewInfoButton(
+                      on: _info != null,
+                      onPressed: _toggleStreamInfo,
+                      style: buttonStyle),
+              ],
+              trailing: MultiviewHeaderStrip.hint(tr(
+                  '= audio follows the selected screen · OK for options · hold OK to enlarge')),
+            )),
           ],
         ),
       ),
@@ -2266,6 +2325,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         badge: _swapMode && index == 0
             ? MultiviewSwapModeBadge(swaps: _swapCount)
             : null,
+        info: _streamInfo(index, full: full),
       ),
     );
   }
@@ -2313,137 +2373,142 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         clipBehavior: Clip.antiAlias,
         // The name bar fades after a few seconds (it covered the score
         // bug); it's back on a new channel, when the sound moves here, and
-        // while the mouse is over the tile (its buttons live there).
-        child: AutoHideOverlay(
-          flashKey: (cell.channel?.id, active),
-          hidden: active ? const MultiviewAudioBadge() : null,
-          video: cell.controller != null
-              // AspectRatio wraps only the video, not the frame around it
-              // — media_kit's Video widget has no fit/letterbox option of
-              // its own and otherwise just stretches to fill whatever box
-              // it's handed.
-              ? Center(
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Video(
-                        // A swap moves the controller to another screen.
-                        key: ObjectKey(cell.controller),
-                        controller: cell.controller!,
-                        controls: NoVideoControls,
-                        pauseUponEnteringBackgroundMode:
-                            mediaKitPausesInBackground),
-                  ),
-                )
-              : const ColoredBox(
-                  color: Color(0xFF1A1A1A),
-                  child: Center(
-                    child: Icon(Icons.add_circle_outline,
-                        color: Colors.white38, size: 40),
-                  ),
-                ),
-          overlay: cell.channel == null
-              ? const SizedBox.shrink()
-              : Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    // Was a 2-stop gradient fading to transparent almost
-                    // immediately — reported directly as barely visible
-                    // against a bright/busy video frame. A mid-bar stop
-                    // keeps the whole header solidly dark (not just its
-                    // very top edge) before fading out underneath it, and
-                    // the text itself now carries its own shadow as a
-                    // second, independent line of contrast — the same
-                    // "readable over anything behind it" fix already used
-                    // elsewhere in this app (e.g. PosterCard's progress
-                    // label) rather than relying on the backdrop alone.
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: const [0.0, 0.6, 1.0],
-                        colors: [
-                          Colors.black.withValues(alpha: 0.92),
-                          Colors.black.withValues(alpha: 0.92),
-                          Colors.transparent,
-                        ],
-                      ),
+        // while the mouse is over the tile (its buttons live there). One
+        // Stack with the picture first: the Stream info coming and going
+        // never moves the picture to another parent.
+        child: Stack(fit: StackFit.expand, children: [
+          AutoHideOverlay(
+            flashKey: (cell.channel?.id, active),
+            hidden: active ? const MultiviewAudioBadge() : null,
+            video: cell.controller != null
+                // AspectRatio wraps only the video, not the frame around it
+                // — media_kit's Video widget has no fit/letterbox option of
+                // its own and otherwise just stretches to fill whatever box
+                // it's handed.
+                ? Center(
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: Video(
+                          // A swap moves the controller to another screen.
+                          key: ObjectKey(cell.controller),
+                          controller: cell.controller!,
+                          controls: NoVideoControls,
+                          pauseUponEnteringBackgroundMode:
+                              mediaKitPausesInBackground),
                     ),
-                    // A remote never stops on these (they show on mouse
-                    // hover): OK on the screen opens the same actions.
-                    child: ExcludeFocus(
-                      excluding: _tv,
-                      child: Row(
-                        children: [
-                          if (active) ...[
-                            Icon(Icons.volume_up,
-                                color: Colors.amber,
-                                size: 15,
-                                shadows: GlassBlur.shadows([
-                                  const Shadow(
-                                      color: Colors.black, blurRadius: 4)
-                                ])),
-                            const SizedBox(width: 4),
+                  )
+                : const ColoredBox(
+                    color: Color(0xFF1A1A1A),
+                    child: Center(
+                      child: Icon(Icons.add_circle_outline,
+                          color: Colors.white38, size: 40),
+                    ),
+                  ),
+            overlay: cell.channel == null
+                ? const SizedBox.shrink()
+                : Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 4),
+                      // Was a 2-stop gradient fading to transparent almost
+                      // immediately — reported directly as barely visible
+                      // against a bright/busy video frame. A mid-bar stop
+                      // keeps the whole header solidly dark (not just its
+                      // very top edge) before fading out underneath it, and
+                      // the text itself now carries its own shadow as a
+                      // second, independent line of contrast — the same
+                      // "readable over anything behind it" fix already used
+                      // elsewhere in this app (e.g. PosterCard's progress
+                      // label) rather than relying on the backdrop alone.
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0.0, 0.6, 1.0],
+                          colors: [
+                            Colors.black.withValues(alpha: 0.92),
+                            Colors.black.withValues(alpha: 0.92),
+                            Colors.transparent,
                           ],
-                          Expanded(
-                            child: Text(
-                              cell.channel!.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      // A remote never stops on these (they show on mouse
+                      // hover): OK on the screen opens the same actions.
+                      child: ExcludeFocus(
+                        excluding: _tv,
+                        child: Row(
+                          children: [
+                            if (active) ...[
+                              Icon(Icons.volume_up,
+                                  color: Colors.amber,
+                                  size: 15,
                                   shadows: GlassBlur.shadows([
                                     const Shadow(
                                         color: Colors.black, blurRadius: 4)
                                   ])),
+                              const SizedBox(width: 4),
+                            ],
+                            Expanded(
+                              child: Text(
+                                cell.channel!.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    shadows: GlassBlur.shadows([
+                                      const Shadow(
+                                          color: Colors.black, blurRadius: 4)
+                                    ])),
+                              ),
                             ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.fullscreen,
-                                color: Colors.white70, size: 18),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            tooltip: tr('Full screen'),
-                            onPressed: () => _tvEnterFullscreen(index),
-                          ),
-                          const SizedBox(width: 6),
-                          IconButton(
-                            icon: const Icon(Icons.refresh,
-                                color: Colors.white70, size: 18),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            tooltip: tr('Reload'),
-                            onPressed: () => _reload(index),
-                          ),
-                          const SizedBox(width: 6),
-                          IconButton(
-                            icon: const Icon(Icons.swap_horiz,
-                                color: Colors.white70, size: 18),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            tooltip: tr('Change channel'),
-                            onPressed: () => _openPicker(index),
-                          ),
-                          const SizedBox(width: 6),
-                          IconButton(
-                            icon: const Icon(Icons.close,
-                                color: Colors.white70, size: 18),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            tooltip: tr('Remove'),
-                            onPressed: () => _clear(index),
-                          ),
-                        ],
+                            IconButton(
+                              icon: const Icon(Icons.fullscreen,
+                                  color: Colors.white70, size: 18),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              tooltip: tr('Full screen'),
+                              onPressed: () => _tvEnterFullscreen(index),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton(
+                              icon: const Icon(Icons.refresh,
+                                  color: Colors.white70, size: 18),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              tooltip: tr('Reload'),
+                              onPressed: () => _reload(index),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton(
+                              icon: const Icon(Icons.swap_horiz,
+                                  color: Colors.white70, size: 18),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              tooltip: tr('Change channel'),
+                              onPressed: () => _openPicker(index),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton(
+                              icon: const Icon(Icons.close,
+                                  color: Colors.white70, size: 18),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              tooltip: tr('Remove'),
+                              onPressed: () => _clear(index),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-        ),
+          ),
+          if (_streamInfo(index) case final info?) info,
+        ]),
       ),
     );
   }

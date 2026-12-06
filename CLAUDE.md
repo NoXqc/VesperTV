@@ -586,6 +586,17 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-12-06 - Multiview: Stream info on every screen (`claude/multiview-stream-info`, worktree
+  `VesperTV-claude-mvstats`, from main e3e15631, uncommitted):** AMD (Discord #suggestions, "Option for stream info when using
+  multiview", Planned, all builds); owner: "This is for a data pool / stream info on a multiview screen". The Data pool
+  overlay's ticked lines on each screen with that screen's own numbers (`MultiviewStreamInfo` in data_pool_overlay.dart: the
+  overlay's corner, text sized by the screen and shrunk to fit, clear of the name bar / sound badge / full-screen bar). Its own
+  switch `vesper_data_overlay_multiview` (device-only, off): Multiview header **Stream info** (Android, Apple TV, computers),
+  screen OK menu **Show / Hide stream info** (Android, Apple TV), Settings > Advanced > Data pool overlay > **Stream info in
+  Multiview**. Multiview headers now scroll as one strip (`MultiviewHeaderStrip`: the extra button overflowed the bar);
+  `MultiviewCellTile` keeps one Stack so the box never re-parents the video view. 4 strings x 8 languages; remote.html +
+  guide.json; dev-notes/features.md (Data pool overlay, last paragraph). test/multiview_stream_info_test.dart (10). Not
+  box-tested; mpv only in widget tests.
 - **Claude (android session), 2026-12-05 - text fields show whole on TV + Debrid accounts' Save (`claude/debrid-panel`, worktree
   `VesperTV-claude-debridpanel`, from main 340a4c17; merged into main 2026-12-05 with the apple session's What's New fix, owner:
   "Add/merge apple fix when done"):** owner: "The real debrid API key page also cuts the text

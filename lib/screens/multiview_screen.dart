@@ -26,6 +26,7 @@ import '../services/storage_service.dart';
 import '../services/subtitle_tracks.dart';
 import '../services/vod_buffering.dart';
 import '../widgets/auto_hide_overlay.dart';
+import '../widgets/data_pool_overlay.dart';
 import '../widgets/game_channel_chooser.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/multiview_presets_menu.dart';
@@ -305,6 +306,98 @@ ButtonStyle multiviewHeaderButtonStyle(Color accent) => ButtonStyle(
       overlayColor: WidgetStateProperty.resolveWith((states) =>
           states.contains(WidgetState.focused) ? Colors.transparent : null),
     );
+
+/// Multiview's Stream info as the screens draw it: the Data pool overlay's
+/// ticked lines, corner, transparency and size ([AppPreferences]). Null =
+/// off. Android's Multiview and the computers' / Apple TV's.
+typedef MultiviewInfoLook = ({
+  Set<String> items,
+  String corner,
+  int transparency,
+  int size,
+});
+
+/// [MultiviewInfoLook] from [context] in a `build` method (never inside a
+/// LayoutBuilder: `select` asserts there): rebuilds when the switch or a
+/// choice changes.
+MultiviewInfoLook? watchMultiviewInfo(BuildContext context) =>
+    context.select<AppPreferences?, MultiviewInfoLook?>((p) =>
+        p != null && p.dataOverlayMultiview && p.dataOverlayItems.isNotEmpty
+            ? (
+                items: p.dataOverlayItems,
+                corner: p.dataOverlayCorner,
+                transparency: p.dataOverlayTransparency,
+                size: p.dataOverlaySize,
+              )
+            : null);
+
+/// The Stream info button in Multiview's top bar (Android's, Apple TV's):
+/// amber while the screens show it.
+Widget multiviewInfoButton(
+        {required bool on,
+        required VoidCallback onPressed,
+        ButtonStyle? style}) =>
+    TextButton.icon(
+      style: style,
+      onPressed: onPressed,
+      icon: Icon(on ? Icons.analytics : Icons.analytics_outlined,
+          color: on ? Colors.amber : Colors.white, size: 18),
+      label: Text(tr('Stream info'),
+          style: TextStyle(color: on ? Colors.amber : Colors.white)),
+    );
+
+/// The Stream info row of a screen's OK menu (Android's, Apple TV's): it
+/// turns the boxes on / off on every screen, like the top bar's button.
+RollDownMenuItem<String> multiviewInfoMenuItem(bool on) => RollDownMenuItem(
+    value: 'info',
+    icon: on ? Icons.analytics : Icons.analytics_outlined,
+    label: on ? tr('Hide stream info') : tr('Show stream info'));
+
+/// Multiview's top bar after its title (Android's, the computers' / iPhone's
+/// / Apple TV's): the buttons, then [trailing] (the sound hint, Swap mode's
+/// pill) at the right end. Too narrow for all of them (a long language, a
+/// portrait iPhone, Stream info added): they scroll as one strip, the
+/// remote's focus brings a button into view, [trailing] goes last. A plain
+/// Row overflowed, and a button past the edge still took the remote, unseen.
+class MultiviewHeaderStrip extends StatelessWidget {
+  const MultiviewHeaderStrip(
+      {super.key, required this.buttons, required this.trailing});
+
+  final List<Widget> buttons;
+  final Widget trailing;
+
+  /// The sound hint: the speaker and [text].
+  static Widget hint(String text) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.volume_up, color: Colors.amber, size: 16),
+        const SizedBox(width: 4),
+        Text(text,
+            maxLines: 1,
+            style: const TextStyle(color: Colors.white54, fontSize: 12)),
+      ]);
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: box.maxWidth),
+            child: IntrinsicWidth(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(mainAxisSize: MainAxisSize.min, children: buttons),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: trailing,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}
 
 /// The "Before you start" popup on entering Multiview (one connection per
 /// screen), until "Don't show this again". Android's and Apple TV's.
@@ -1588,6 +1681,45 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     }
   }
 
+  /// Multiview's Stream info (AMD, Discord suggestion, 2026-12-06): the
+  /// Data pool overlay's lines on every screen, each with its own numbers.
+  /// Set in build ([watchMultiviewInfo]).
+  MultiviewInfoLook? _info;
+
+  void _toggleStreamInfo() {
+    final prefs = context.read<AppPreferences>();
+    final on = !prefs.dataOverlayMultiview;
+    prefs.setDataOverlayMultiview(on);
+    debugPrint('Multiview: stream info ${on ? 'on' : 'off'}'
+        '${on && prefs.dataOverlayItems.isEmpty ? ' (no line ticked)' : ''}');
+  }
+
+  /// Stream info over screen [index]; null = off, empty or loading.
+  Widget? _streamInfo(int index, {bool full = false}) {
+    final info = _info;
+    final cell = _cells[index];
+    final c = cell.controller;
+    final channel = cell.channel;
+    if (info == null ||
+        c == null ||
+        channel == null ||
+        !c.value.isInitialized) {
+      return null;
+    }
+    return MultiviewStreamInfo(
+      corner: info.corner,
+      // A full screen's bar: the box stays above it.
+      bottomInset: full && _barShown ? MultiviewStreamInfo.barLift : 0,
+      builder: (fontSize) => AndroidDataPoolOverlay(
+          controller: c,
+          items: info.items,
+          transparency: info.transparency,
+          size: info.size,
+          fontSize: fontSize,
+          onDemand: !channel.isLive),
+    );
+  }
+
   String _frameSaverLabel() => switch (_frameSaver) {
         'always' => tr('Always'),
         'off' => tr('Off'),
@@ -2112,6 +2244,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             value: 'full',
             icon: full ? Icons.fullscreen_exit : Icons.fullscreen,
             label: full ? tr('Exit full screen') : tr('Full screen')),
+        multiviewInfoMenuItem(_info != null),
         RollDownMenuItem(
             value: 'reload', icon: Icons.refresh, label: tr('Reload')),
         RollDownMenuItem(
@@ -2120,6 +2253,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     );
     if (!mounted) return;
     switch (action) {
+      case 'info':
+        _toggleStreamInfo();
       case 'add':
         await (_pip && !_portrait ? _addPipScreen() : _addScreen());
       case 'search':
@@ -2361,6 +2496,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   }
 
   Widget _buildBody() {
+    _info = watchMultiviewInfo(context);
     final size = MediaQuery.sizeOf(context);
     final portrait = size.height > size.width;
     if (portrait != _portrait) {
@@ -2415,83 +2551,89 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
                     fontSize: 16,
                     fontWeight: FontWeight.w600)),
             const SizedBox(width: 12),
-            if (!_portrait && _fullscreen == null)
-              TextButton.icon(
-                style: buttonStyle,
-                onPressed: _nextLayout,
-                icon: Icon(
-                    _pip
-                        ? Icons.picture_in_picture_alt
-                        : _main
-                            ? Icons.view_quilt
-                            : Icons.grid_view,
-                    color: Colors.white,
-                    size: 18),
-                label: Text(
-                    _pip
-                        ? tr('Picture-in-picture')
-                        : _main
-                            ? tr('1 + 3 screens')
-                            : tr('Equal screens'),
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            if (_bigLayout && _canSwap && _fullscreen == null)
-              TextButton.icon(
-                style: buttonStyle,
-                onPressed: _enterSwapMode,
-                icon:
-                    const Icon(Icons.swap_vert, color: Colors.white, size: 18),
-                label: Text(tr('Swap mode'),
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            if (_pip &&
-                !_portrait &&
-                _fullscreen == null &&
-                _cells.any((c) => c.channel == null))
-              TextButton.icon(
-                style: buttonStyle,
-                onPressed: () => unawaited(_addPipScreen()),
-                icon: const Icon(Icons.add_box_outlined,
-                    color: Colors.white, size: 18),
-                label: Text(tr('Add screen'),
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            if (_slots < _maxSlots && _fullscreen == null && !_main && !_pip)
-              TextButton.icon(
-                style: buttonStyle,
-                onPressed: _addScreen,
-                icon: const Icon(Icons.add_box_outlined,
-                    color: Colors.white, size: 18),
-                label: Text(tr('Add screen'),
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            if (_fullscreen == null)
-              TextButton.icon(
-                style: buttonStyle,
-                onPressed: () => unawaited(_openPresets()),
-                icon: const Icon(Icons.bookmarks_outlined,
-                    color: Colors.white, size: 18),
-                label: Text(tr('Presets'),
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            if (_fullscreen == null)
-              TextButton.icon(
-                style: buttonStyle,
-                onPressed: _cycleFrameSaver,
-                icon: const Icon(Icons.speed, color: Colors.white, size: 18),
-                label: Text('${tr('Frame saver')}: ${_frameSaverLabel()}',
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            const Spacer(),
-            const Icon(Icons.volume_up, color: Colors.amber, size: 16),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                  tr('= audio follows the selected screen · OK for options · hold OK to enlarge'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white54, fontSize: 12)),
-            ),
+            Expanded(
+                child: MultiviewHeaderStrip(
+              buttons: [
+                if (!_portrait && _fullscreen == null)
+                  TextButton.icon(
+                    style: buttonStyle,
+                    onPressed: _nextLayout,
+                    icon: Icon(
+                        _pip
+                            ? Icons.picture_in_picture_alt
+                            : _main
+                                ? Icons.view_quilt
+                                : Icons.grid_view,
+                        color: Colors.white,
+                        size: 18),
+                    label: Text(
+                        _pip
+                            ? tr('Picture-in-picture')
+                            : _main
+                                ? tr('1 + 3 screens')
+                                : tr('Equal screens'),
+                        style: const TextStyle(color: Colors.white)),
+                  ),
+                if (_bigLayout && _canSwap && _fullscreen == null)
+                  TextButton.icon(
+                    style: buttonStyle,
+                    onPressed: _enterSwapMode,
+                    icon: const Icon(Icons.swap_vert,
+                        color: Colors.white, size: 18),
+                    label: Text(tr('Swap mode'),
+                        style: const TextStyle(color: Colors.white)),
+                  ),
+                if (_pip &&
+                    !_portrait &&
+                    _fullscreen == null &&
+                    _cells.any((c) => c.channel == null))
+                  TextButton.icon(
+                    style: buttonStyle,
+                    onPressed: () => unawaited(_addPipScreen()),
+                    icon: const Icon(Icons.add_box_outlined,
+                        color: Colors.white, size: 18),
+                    label: Text(tr('Add screen'),
+                        style: const TextStyle(color: Colors.white)),
+                  ),
+                if (_slots < _maxSlots &&
+                    _fullscreen == null &&
+                    !_main &&
+                    !_pip)
+                  TextButton.icon(
+                    style: buttonStyle,
+                    onPressed: _addScreen,
+                    icon: const Icon(Icons.add_box_outlined,
+                        color: Colors.white, size: 18),
+                    label: Text(tr('Add screen'),
+                        style: const TextStyle(color: Colors.white)),
+                  ),
+                if (_fullscreen == null)
+                  TextButton.icon(
+                    style: buttonStyle,
+                    onPressed: () => unawaited(_openPresets()),
+                    icon: const Icon(Icons.bookmarks_outlined,
+                        color: Colors.white, size: 18),
+                    label: Text(tr('Presets'),
+                        style: const TextStyle(color: Colors.white)),
+                  ),
+                if (_fullscreen == null)
+                  TextButton.icon(
+                    style: buttonStyle,
+                    onPressed: _cycleFrameSaver,
+                    icon:
+                        const Icon(Icons.speed, color: Colors.white, size: 18),
+                    label: Text('${tr('Frame saver')}: ${_frameSaverLabel()}',
+                        style: const TextStyle(color: Colors.white)),
+                  ),
+                if (_fullscreen == null && !_portrait)
+                  multiviewInfoButton(
+                      on: _info != null,
+                      onPressed: _toggleStreamInfo,
+                      style: buttonStyle),
+              ],
+              trailing: MultiviewHeaderStrip.hint(tr(
+                  '= audio follows the selected screen · OK for options · hold OK to enlarge')),
+            )),
           ],
         ),
       ),
@@ -2716,6 +2858,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
               : _lighter.contains(cell.channel?.id)
                   ? const _LighterBadge()
                   : null,
+          info: _streamInfo(index, full: full),
         ),
       ),
     );
@@ -2908,10 +3051,14 @@ class MultiviewCellTile extends StatefulWidget {
     this.bare = false,
     this.onFocused,
     this.badge,
+    this.info,
   });
 
   /// Drawn over the video (Swap mode's flash on the big screen).
   final Widget? badge;
+
+  /// Multiview's Stream info over the picture ([MultiviewStreamInfo]).
+  final Widget? info;
 
   /// Full screen: no frame, no rounded corners.
   final bool bare;
@@ -2949,9 +3096,14 @@ class MultiviewCellTile extends StatefulWidget {
 class _MultiviewCellTileState extends State<MultiviewCellTile> {
   bool _focused = false;
 
-  Widget _withBadge(Widget tile) => widget.badge == null
-      ? tile
-      : Stack(fit: StackFit.expand, children: [tile, widget.badge!]);
+  // Always one Stack with the picture first: a badge or the Stream info
+  // coming and going never moves the picture to another parent (its video
+  // view would be made again).
+  Widget _withBadge(Widget tile) => Stack(fit: StackFit.expand, children: [
+        tile,
+        if (widget.info case final info?) info,
+        if (widget.badge case final badge?) badge,
+      ]);
 
   @override
   Widget build(BuildContext context) {
