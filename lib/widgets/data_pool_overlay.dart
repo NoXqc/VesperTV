@@ -82,10 +82,16 @@ class DataPoolOverlayPanel extends StatelessWidget {
       required this.reading,
       required this.items,
       required this.transparency,
-      this.size = 100});
+      this.size = 100,
+      this.fontSize});
 
   /// Text size in percent of the usual.
   final int size;
+
+  /// The usual text size before [size]; null = the player's (12 on phones,
+  /// 14 elsewhere). Multiview's screens pass a smaller one
+  /// ([MultiviewStreamInfo.fontSizeFor]).
+  final double? fontSize;
 
   /// Null until the first reading.
   final StreamReading? reading;
@@ -174,8 +180,9 @@ class DataPoolOverlayPanel extends StatelessWidget {
     final lines = _lines(r);
     if (lines.isEmpty) return const SizedBox.shrink();
     final scale = this.size / 100;
-    final size =
-        (MediaQuery.sizeOf(context).shortestSide < 500 ? 12.0 : 14.0) * scale;
+    final size = (fontSize ??
+            (MediaQuery.sizeOf(context).shortestSide < 500 ? 12.0 : 14.0)) *
+        scale;
     final alpha = (100 - transparency) / 100;
     // A shadow keeps the text readable over a bright picture when the box
     // is (nearly) clear.
@@ -227,6 +234,7 @@ class AndroidDataPoolOverlay extends StatefulWidget {
       required this.items,
       required this.transparency,
       this.size = 100,
+      this.fontSize,
       this.onDemand = false,
       this.fileSizeBytes});
 
@@ -234,6 +242,9 @@ class AndroidDataPoolOverlay extends StatefulWidget {
   final Set<String> items;
   final int transparency;
   final int size;
+
+  /// [DataPoolOverlayPanel.fontSize].
+  final double? fontSize;
 
   /// A movie / episode: Stream needs = the file's average when its size is
   /// known.
@@ -371,7 +382,8 @@ class _AndroidDataPoolOverlayState extends State<AndroidDataPoolOverlay> {
       reading: _reading,
       items: widget.items,
       transparency: widget.transparency,
-      size: widget.size);
+      size: widget.size,
+      fontSize: widget.fontSize);
 }
 
 /// Computers, iPhone, Apple TV: mpv's own numbers (`cache-speed` is what
@@ -384,12 +396,16 @@ class DesktopDataPoolOverlay extends StatefulWidget {
       required this.items,
       required this.transparency,
       this.size = 100,
+      this.fontSize,
       this.onDemand = false});
 
   final Player player;
   final Set<String> items;
   final int transparency;
   final int size;
+
+  /// [DataPoolOverlayPanel.fontSize].
+  final double? fontSize;
   final bool onDemand;
 
   /// One round of mpv properties into [meter], read out for the panel.
@@ -565,5 +581,78 @@ class _DesktopDataPoolOverlayState extends State<DesktopDataPoolOverlay> {
       reading: _reading,
       items: widget.items,
       transparency: widget.transparency,
-      size: widget.size);
+      size: widget.size,
+      fontSize: widget.fontSize);
+}
+
+/// Multiview's Stream info (AMD, Discord suggestion, 2026-12-06: "Option for
+/// stream info when using multiview"): the overlay's ticked lines over one
+/// screen, in the overlay's corner, with that screen's own player's numbers
+/// ([builder] gets the text size: smaller on a smaller screen). It never
+/// takes more room than the screen has (it shrinks to fit) and keeps clear
+/// of the screen's name bar at the top and the sound badge at the bottom
+/// right.
+class MultiviewStreamInfo extends StatelessWidget {
+  const MultiviewStreamInfo(
+      {super.key,
+      required this.corner,
+      required this.builder,
+      this.bottomInset = 0});
+
+  /// [DataOverlayOptions.corners].
+  final String corner;
+  final Widget Function(double fontSize) builder;
+
+  /// Extra room at the bottom: a full screen's bar.
+  final double bottomInset;
+
+  /// [bottomInset] while a full screen's bar shows (its buttons are about
+  /// this high above the bottom edge).
+  static const barLift = 96.0;
+
+  /// The text size before the viewer's Overlay size: the player's 14 on a
+  /// big screen, down to 9 on a picture-in-picture one (half steps, so a
+  /// screen sliding to its new place doesn't change it every frame).
+  static double fontSizeFor(double screenHeight) =>
+      ((screenHeight / 24).clamp(9.0, 14.0) * 2).round() / 2;
+
+  /// Room left around the box in a [corner] of a screen.
+  static EdgeInsets paddingFor(String corner, {double bottomInset = 0}) {
+    final top = DataOverlayOptions.isTop(corner);
+    final left = DataOverlayOptions.isLeft(corner);
+    return EdgeInsets.fromLTRB(
+        6, top ? 28 : 6, 6, top ? 6 : (left ? 6 : 34) + bottomInset);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        if (!box.hasBoundedWidth || !box.hasBoundedHeight) {
+          return const SizedBox.shrink();
+        }
+        final padding = paddingFor(corner, bottomInset: bottomInset);
+        final room = padding.deflateSize(box.biggest);
+        if (room.width < 40 || room.height < 16) {
+          return const SizedBox.shrink();
+        }
+        final align = DataOverlayOptions.alignmentOf(corner);
+        return IgnorePointer(
+          child: ExcludeFocus(
+            child: Padding(
+              padding: padding,
+              child: Align(
+                alignment: align,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: room.width, maxHeight: room.height),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: align,
+                    child: builder(fontSizeFor(box.maxHeight)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      });
 }

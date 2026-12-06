@@ -451,7 +451,7 @@
     "id": "310a11700a9325de",
     "category": "Full screen",
     "title": "Keep the download speed on screen",
-    "answer": "Settings › Advanced › Data pool overlay keeps a few numbers in a corner while a channel, movie or episode plays, like a game's performance overlay: Download speed (how fast your provider really sends the stream, last 5 seconds), Stream needs (the bitrate the stream plays at), Data used, Buffered and Rebuffers, and if you tick them Video, Audio, Dropped frames and Reconnects. Rebuffers counts the times the picture stopped to buffer since the channel, movie or episode started (not its first load, not a skip's short wait) and how long they lasted in all, \"2 · 3.4 s\", even while the overlay is hidden: leave a match on for 90 minutes and compare providers or sources. It starts again at 0 on another channel. Download speed turns amber when the provider keeps sending slower than the stream needs: the stream will stop to buffer, and no player can go faster than the server sends (Download the movie or episode instead). \"buffer full\" means the player is resting with enough ready. Pick the corner, the background's transparency (0 % solid, 100 % only the text) and the text size (75–200 %). While it's on, the player has a Hide overlay / Show overlay button (TV: the options row, which you can also put on a spare remote button; phones: the pill's More; computers: the bar, or the O key) that hides it without turning it off in Settings. Every device: TV boxes, phones, computers, iPhone and Apple TV (Reconnects on Android only).",
+    "answer": "Settings › Advanced › Data pool overlay keeps a few numbers in a corner while a channel, movie or episode plays, like a game's performance overlay: Download speed (how fast your provider really sends the stream, last 5 seconds), Stream needs (the bitrate the stream plays at), Data used, Buffered and Rebuffers, and if you tick them Video, Audio, Dropped frames and Reconnects. Rebuffers counts the times the picture stopped to buffer since the channel, movie or episode started (not its first load, not a skip's short wait) and how long they lasted in all, \"2 · 3.4 s\", even while the overlay is hidden: leave a match on for 90 minutes and compare providers or sources. It starts again at 0 on another channel. Download speed turns amber when the provider keeps sending slower than the stream needs: the stream will stop to buffer, and no player can go faster than the server sends (Download the movie or episode instead). \"buffer full\" means the player is resting with enough ready. Pick the corner, the background's transparency (0 % solid, 100 % only the text) and the text size (75–200 %). While it's on, the player has a Hide overlay / Show overlay button (TV: the options row, which you can also put on a spare remote button; phones: the pill's More; computers: the bar, or the O key) that hides it without turning it off in Settings. Multiview has its own switch, Stream info in Multiview (also in Multiview's header and each screen's menu): the same lines on every screen. Every device: TV boxes, phones, computers, iPhone and Apple TV (Reconnects on Android only).",
     "controls": "Settings: Data pool overlay",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
@@ -1243,7 +1243,7 @@
     "id": "386b965a76a6dd71",
     "category": "Multiview",
     "title": "Screen menu",
-    "answer": "Add screen, Change channel, Stream sources, Pause, Full screen, Reload and Remove screen. In 1 + 3 and picture-in-picture, a small screen also offers Move to the big screen, and Swap mode is in the menu or the header. The menu scrolls when needed. OK on an empty screen picks its channel.",
+    "answer": "Add screen, Change channel, Stream sources, Pause, Full screen, Show stream info, Reload and Remove screen. In 1 + 3 and picture-in-picture, a small screen also offers Move to the big screen, and Swap mode is in the menu or the header. The menu scrolls when needed. OK on an empty screen picks its channel.",
     "controls": "OK on a screen",
     "url": "https://vespertv.app/remote.html#Multiview"
   },
@@ -1267,7 +1267,7 @@
     "id": "01b3be2f69ff07db",
     "category": "Multiview",
     "title": "Header",
-    "answer": "The layout switch and Multiview's other buttons. In landscape the layout button goes Equal screens → 1 + 3 (one big screen with three small ones) → Picture-in-picture → Equal screens. On computers the Layout menu has 2 channels, 4 channels, 1 + 3 screens and Picture-in-picture. ↓ goes back to the screens.",
+    "answer": "The layout switch and Multiview's other buttons. In landscape the layout button goes Equal screens → 1 + 3 (one big screen with three small ones) → Picture-in-picture → Equal screens. On computers the Layout menu has 2 channels, 4 channels, 1 + 3 screens and Picture-in-picture. Stream info puts each screen's numbers on it (gold while on). When the buttons don't all fit, the row slides along as you move. ↓ goes back to the screens.",
     "controls": "↑ from the top row",
     "url": "https://vespertv.app/remote.html#Multiview"
   },
@@ -1301,6 +1301,14 @@
     "title": "Pick a lighter stream for one screen",
     "answer": "The same list as the player's Sources: the channel's other copies with their resolution, codec and frame rate (4K, 1080p, 720p...), Dispatcharr's streams and the same channel in your other playlists. Pick a 720p or HD copy for a screen you aren't listening to and the box has room for more screens. Only that screen changes, it keeps the channel's name and guide, and the automatic switch to a 720p copy leaves your choice alone.",
     "controls": "Multiview: OK on a screen > Stream sources",
+    "url": "https://vespertv.app/remote.html#Multiview"
+  },
+  {
+    "id": "22c9d15d14732b13",
+    "category": "Multiview",
+    "title": "Stream info on every screen",
+    "answer": "Each screen gets a small box with its own numbers: how fast that screen's provider really sends it (Download speed, amber when it can't keep up), what the stream needs, Buffered and Rebuffers, and if you tick them Video (resolution, frame rate, codec), Audio, Dropped frames and Reconnects. See which screen is the heavy one or which provider is too slow, then pick a lighter copy in Stream sources. It uses the lines, corner, transparency and size of Settings › Advanced › Data pool overlay; the text shrinks on small screens and a screen in full screen shows it at the usual size. Hide stream info (or the header button again) takes it off every screen; Settings › Advanced › Data pool overlay › Stream info in Multiview does the same. Computers: the header button. This device only; every device: TV boxes, phones, computers, iPhone and Apple TV (Reconnects on Android only).",
+    "controls": "Multiview: OK on a screen > Show stream info, or Stream info in the header",
     "url": "https://vespertv.app/remote.html#Multiview"
   },
   {

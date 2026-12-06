@@ -631,6 +631,9 @@ class AppConstants {
   static const String keyDataOverlaySize = 'vesper_data_overlay_size';
   // The player's Show / Hide overlay button (false = hidden there).
   static const String keyDataOverlayShown = 'vesper_data_overlay_shown';
+  // The same lines on every Multiview screen (Multiview's Stream info
+  // button, Settings > Advanced > Data pool overlay).
+  static const String keyDataOverlayMultiview = 'vesper_data_overlay_multiview';
   // Settings > Playback > Catch-up: carry on past the programme (off =
   // stop at its end).
   static const String keyCatchupKeepPlaying = 'vesper_catchup_keep_playing';

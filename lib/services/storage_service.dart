@@ -1073,6 +1073,12 @@ class StorageService {
   Future<void> setDataOverlayShown(bool value) =>
       _prefs.setBool(AppConstants.keyDataOverlayShown, value);
 
+  /// Multiview's Stream info: the overlay's lines on every screen.
+  bool getDataOverlayMultiview() =>
+      _prefs.getBool(AppConstants.keyDataOverlayMultiview) ?? false;
+  Future<void> setDataOverlayMultiview(bool value) =>
+      _prefs.setBool(AppConstants.keyDataOverlayMultiview, value);
+
   /// Settings > Playback > Catch-up: keep playing past the programme it was
   /// started on (off by default: it stops at the programme's end).
   bool getCatchupKeepPlaying() =>
@@ -2723,6 +2729,7 @@ class StorageService {
     AppConstants.keyDataOverlayTransparency,
     AppConstants.keyDataOverlaySize,
     AppConstants.keyDataOverlayShown,
+    AppConstants.keyDataOverlayMultiview,
     // Each box decides whether it asks its provider before a channel opens.
     AppConstants.keyConnectionCheck,
   };

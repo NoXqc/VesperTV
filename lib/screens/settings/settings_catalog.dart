@@ -2584,7 +2584,17 @@ class SettingsCatalog {
                 ].join(' '),
                 value: prefs.dataOverlay,
                 onChanged: prefs.setDataOverlay),
-            if (prefs.dataOverlay) ...[
+            // The same lines on every Multiview screen (AMD, Discord
+            // suggestion, 2026-12-06); also Multiview's Stream info button.
+            SettingsToggle(
+                id: 'data_overlay_multiview',
+                icon: Icons.grid_view,
+                title: tr('Stream info in Multiview'),
+                help: tr(
+                    "Every Multiview screen shows the lines ticked below for its own stream. Multiview's top bar and each screen's OK menu have a Stream info button that turns it on and off."),
+                value: prefs.dataOverlayMultiview,
+                onChanged: prefs.setDataOverlayMultiview),
+            if (prefs.dataOverlay || prefs.dataOverlayMultiview) ...[
               SettingsChoice(
                   id: 'data_overlay_corner',
                   icon: Icons.picture_in_picture_alt_outlined,

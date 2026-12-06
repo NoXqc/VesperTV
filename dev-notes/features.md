@@ -476,7 +476,7 @@ transparency (0 / 25 / 50 / 75 / 100 % of the black background; 100 = text with 
   properties the ticked lines need). `DataPoolOverlay.positioned` = an AnimatedPositioned the players place under
   their bars: Android `PlayerScreen._dataOverlayTop/_dataOverlayBottom` (under the touch top bar, under the clock in a
   top-right corner, above the measured bar / options row `_optionsRowKey`), `DesktopPlayerScreen._dataOverlay` (same
-  lift as the Data pool card). Not in PiP, Multiview or the guide preview.
+  lift as the Data pool card). Not in PiP or the guide preview; Multiview has its own switch (Stream info, below).
 Same day, owner: "only have it shown when it's On in the settings. Also add a size % alongside the transparency":
 **Overlay size** (75 / 100 / 125 / 150 / 200 %, `vesper_data_overlay_size`, scales text + padding) and a player
 **Hide overlay / Show overlay** button shown only while the Settings switch is on (`vesper_data_overlay_shown`, device,
@@ -505,6 +505,32 @@ its time); counted when the stall starts, its time includes a stall still going 
   reopen, a catch-up jump) carries on.
 Tests: VideoPlayerTest `rebuffersCountStallsAfterTheFirstReadyWithoutSeekWaits`, test/rebuffer_count_test.dart (8).
 Not box-tested.
+**Multiview: Stream info on every screen** (AMD, Discord #suggestions "Option for stream info when using multiview", Planned;
+owner 2026-12-06: "This is for a data pool / stream info on a multiview screen"): the overlay's ticked lines on each Multiview
+screen, with that screen's own player's numbers. Its own switch, separate from the full-screen player's: `vesper_data_overlay_multiview`
+(`AppPreferences.dataOverlayMultiview`, device-only like the other overlay keys, in `_syncSkipExact`, off), turned on / off by
+Multiview's header button **Stream info** (gold while on; Android + Apple TV headers, computers' header row; not on a portrait
+phone's header), each screen's OK menu **Show stream info / Hide stream info** (Android, Apple TV, phones' tap menu) and
+Settings > Advanced > Data pool overlay > **Stream info in Multiview** (the corner / transparency / size / lines rows show when
+either switch is on). Same lines, corner, transparency and size as the overlay.
+- `widgets/data_pool_overlay.dart` `MultiviewStreamInfo`: the box in the overlay's corner of one screen, text size from the
+  screen's height (`fontSizeFor`: height / 24 in half steps, 9-14, then the Overlay size %), shrunk to fit (`FittedBox`
+  scaleDown inside the room left), 6 px from the edges, under the name bar at the top (28 px), above the sound badge bottom
+  right (34 px), above a full screen's bar while it shows (`barLift` 96). `DataPoolOverlayPanel.fontSize` (null = the
+  player's 12 / 14) passed through `AndroidDataPoolOverlay` / `DesktopDataPoolOverlay`.
+- Android `MultiviewScreen._streamInfo` (an `AndroidDataPoolOverlay` per playing, initialized screen: StatsBridge
+  `getStats` once a second per screen, besides the 10 s Send-log poll) -> `MultiviewCellTile.info`; computers / iPhone /
+  Apple TV `DesktopMultiviewScreen._streamInfo` (`DesktopDataPoolOverlay` per screen's mpv player) -> the Apple TV tile, the
+  computers' grid cell and full tile. `MultiviewCellTile` now always wraps the picture in one Stack (picture first): a badge
+  or the box coming and going never re-parents the video view. Settings read in build (`watchMultiviewInfo`: `select`
+  asserts inside the grid's LayoutBuilder). Log `Multiview: stream info on|off` / `DesktopMultiview: ...`.
+- `MultiviewHeaderStrip` (Android, Apple TV and the computers' / iPhone's headers): the buttons and the sound hint (computers:
+  or Swap mode's pill) scroll as one strip when the bar is too narrow (the test font overflowed it by 50 px at 1280 wide with
+  Stream info added; a portrait iPhone overflowed even before; a button past the edge stayed focusable unseen); the remote's
+  focus scrolls a button into view, the hint goes last.
+- 4 strings x 8 languages; remote.html (Multiview rows + Data pool overlay row) + guide.json. test/multiview_stream_info_test.dart
+  (10: box size / place, the picture kept, Android Multiview menu on / off with the screen's player polled, Settings rows,
+  Apple TV / computers header button, portrait iPhone and narrow TV headers). Not box-tested; mpv side only in widget tests (no player there).
 
 ## Radio screen (2026-12-02, Claude, `claude/radio-screen`)
 Owner: "a *radio screen saver* for when people just listen to radio channels without image. Right now it's just the

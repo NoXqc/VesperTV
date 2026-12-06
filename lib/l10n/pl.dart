@@ -4486,6 +4486,14 @@ const Map<String, String> kPl = {
   "Video player": "Odtwarzacz wideo",
   "Automatic: full screen plays with AetherEngine, through Apple's own video player: Dolby Vision and HDR switch the TV's mode and Dolby Atmos reaches your receiver. A stream it can't open plays with mpv instead. AetherEngine: never switches to mpv (to try it out). mpv: the player VesperTV always had. The preview, the mini player and Multiview always use mpv. Applies from the next channel or movie.":
       "Automatycznie: pełny ekran gra przez AetherEngine, czyli własny odtwarzacz Apple: Dolby Vision i HDR przełączają tryb telewizora, a Dolby Atmos trafia do amplitunera. Strumień, którego nie da się w nim otworzyć, gra przez mpv. AetherEngine: nigdy nie przechodzi na mpv (do wypróbowania). mpv: odtwarzacz, który VesperTV miał zawsze. Podgląd, miniodtwarzacz i Multiview zawsze używają mpv. Działa od następnego kanału lub filmu.",
+  "Stream info in Multiview":
+      "Informacje o strumieniu w Multiview",
+  "Every Multiview screen shows the lines ticked below for its own stream. Multiview's top bar and each screen's OK menu have a Stream info button that turns it on and off.":
+      "Każdy ekran Multiview pokazuje zaznaczone poniżej wiersze dla własnego strumienia. Górny pasek Multiview i menu OK każdego ekranu mają przycisk Informacje o strumieniu, który to włącza i wyłącza.",
+  "Show stream info":
+      "Pokaż informacje o strumieniu",
+  "Hide stream info":
+      "Ukryj informacje o strumieniu",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
