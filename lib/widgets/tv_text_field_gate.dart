@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../services/app_preferences.dart';
 import '../services/device_defaults.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/reveal_on_screen.dart';
 
 /// "Press OK to type" for a text field on a TV box (remote, no touch).
 ///
@@ -238,7 +239,11 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   /// field to field with the keyboard reopening each time (Fire Stick 4K
   /// Max, 2026-10-19). One more OK per field, never stuck.
   void _onFocus() {
-    if (widget.focusNode.hasFocus || !_typing) return;
+    if (widget.focusNode.hasFocus) {
+      _revealWhole();
+      return;
+    }
+    if (!_typing) return;
     _log('typing ended: focus left');
     _keyboardShown = false;
     setState(() => _typing = false);
@@ -251,6 +256,15 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
         widget.focusNode.requestFocus();
       }
     });
+  }
+
+  /// The field shows whole when focus comes to it, label and border too:
+  /// the remote's traversal reveals only its line of text, so a field
+  /// reached with Down stayed cut at a scrolling panel's lower edge
+  /// (Settings > Debrid accounts, owner, 2026-12-05).
+  void _revealWhole() {
+    if (!mounted || !context.read<AppPreferences>().isTelevision) return;
+    revealOnScreenSoon(context, whileFocused: widget.focusNode);
   }
 
   /// A raw handler, not a `Focus.onKeyEvent`: it runs before anything in

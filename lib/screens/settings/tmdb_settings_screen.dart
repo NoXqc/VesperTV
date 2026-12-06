@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../services/phone_pairing_service.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/storage_service.dart';
+import '../../utils/reveal_on_screen.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../../l10n/l10n.dart';
@@ -66,6 +67,10 @@ class _TmdbSettingsScreenState extends State<TmdbSettingsScreen> {
     if (event.logicalKey != LogicalKeyboardKey.arrowDown) return false;
     if (FocusManager.instance.primaryFocus != _apiKeyFocus) return false;
     _saveFocus.requestFocus();
+    // A plain requestFocus scrolls nothing: Save was focused out of sight
+    // below a TV's floating panel (same as Debrid accounts, 2026-12-05).
+    final save = _saveFocus.context;
+    if (save != null) revealOnScreenSoon(save, whileFocused: _saveFocus);
     return true;
   }
 
