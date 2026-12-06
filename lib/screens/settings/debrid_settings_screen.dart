@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/l10n.dart';
 import '../../services/debrid_api.dart';
 import '../../services/storage_service.dart';
+import '../../utils/reveal_on_screen.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'archive_sources_screen.dart';
@@ -54,6 +55,9 @@ class _DebridSettingsScreenState extends State<DebridSettingsScreen> {
 
   /// Down out of a focused field — `EditableText` keeps arrow keys for
   /// itself (same fix as `TmdbSettingsScreen._handleApiKeyFieldEscapeKey`).
+  /// A plain `requestFocus` scrolls nothing: Save is brought into view here
+  /// (it stayed out of sight below the floating panel's edge, owner,
+  /// 2026-12-05); a field brings itself (`TvTextFieldGate`).
   bool _handleFieldEscapeKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -65,6 +69,8 @@ class _DebridSettingsScreenState extends State<DebridSettingsScreen> {
     }
     if (focus == _torBoxFocus) {
       _saveFocus.requestFocus();
+      final save = _saveFocus.context;
+      if (save != null) revealOnScreenSoon(save, whileFocused: _saveFocus);
       return true;
     }
     return false;
