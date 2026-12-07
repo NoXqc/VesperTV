@@ -26,7 +26,11 @@ void main() {
         playlistId: 'p',
         name: 'Channel $rawId',
         group: group,
-        url: 'http://x/$rawId.ts',
+        // A live channel's stream, or a film / episode file (a live link
+        // in a movie / series group is a live channel: M3uParser.tabOf).
+        url: M3uParser.groupCategory(group) == 'tv'
+            ? 'http://x/$rawId.ts'
+            : 'http://x/$rawId.mkv',
       );
 
   Future<PlaylistSession> session(List<Channel> channels,

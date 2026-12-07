@@ -413,8 +413,8 @@ class _Store {
   static const _batch = 4000;
 
   Future<void>? add(Channel c) {
-    final tab = M3uParser.xtreamOnDemandTab(c.url) ??
-        (_tabOfGroup[c.group] ??= M3uParser.groupCategory(c.group));
+    final tab = M3uParser.tabOf(c.url, c.name,
+        _tabOfGroup[c.group] ??= M3uParser.groupCategory(c.group));
     if (tab == 'tv') {
       live.add(c);
       return null;

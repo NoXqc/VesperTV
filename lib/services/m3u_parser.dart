@@ -33,9 +33,93 @@ class M3uParser {
   /// <id>.<ext>` and episodes as `/series/…`, whatever their group is
   /// called: LOG-ELUGMN's 1.28M-entry list had 1.08M movies and episodes in
   /// groups without "movie"/"series" in the title, all in Live TV (the
-  /// provider has 27k live channels). Any other link goes by its group.
-  static String entryCategory(String url, String group) =>
-      xtreamOnDemandTab(url) ?? groupCategory(group);
+  /// provider has 27k live channels). Any other link goes by its group,
+  /// with one exception ([tabOf]): a movie / series group name alone
+  /// doesn't take a live link out of Live TV.
+  static String entryCategory(String url, String group, [String name = '']) =>
+      tabOf(url, name, groupCategory(group));
+
+  /// [entryCategory] with the group's [groupCategory] already worked out
+  /// (lists keep it per group title). In a group named like movies or
+  /// series, an entry whose link is a live stream ([liveLink]) is a live
+  /// channel, unless the link plays a file ([onDemandLink]) or the name is
+  /// an episode ("S01E02", "1x02"); a link that says neither keeps the
+  /// group's tab (an extension-less film link stays a film). Dwayne,
+  /// Discord 2026-12-06, LOG-YJRPX8: an M3U's live groups "UK| APPLE TV+
+  /// SERIES RAW", "UK| REALITY SHOW TV RAW" were all in TV Shows, 71
+  /// "shows" of one "episode" each; iptv-org's "Movies" / "Series" groups
+  /// are live .m3u8 channels too.
+  static String tabOf(String url, String name, String groupTab) {
+    final xtream = xtreamOnDemandTab(url);
+    if (xtream != null) return xtream;
+    if (groupTab == 'tv') return 'tv';
+    if (onDemandLink(url) || _episodeName.hasMatch(name)) return groupTab;
+    return liveLink(url) ? 'tv' : groupTab;
+  }
+
+  /// A link that plays a film or an episode: its path ends in a video file
+  /// (`.mkv`, `.mp4`...; not `.ts` / `.m3u8`, which live channels use) or
+  /// names a movie / series / media-server video path. The query and
+  /// fragment don't count.
+  static bool onDemandLink(String url) {
+    final path = _pathOf(url);
+    final dot = path.lastIndexOf('.');
+    if (dot > path.lastIndexOf('/') &&
+        _fileExtensions.contains(path.substring(dot + 1))) {
+      return true;
+    }
+    for (final marker in _onDemandPaths) {
+      if (path.contains(marker)) return true;
+    }
+    return false;
+  }
+
+  /// A link that is a live stream: `.ts` / `.m3u8`, an Xtream live link
+  /// (`/live/<user>/<pass>/<id>.<ext>` or the plain `/<user>/<pass>/<id>`)
+  /// or Dispatcharr's stream proxy.
+  static bool liveLink(String url) {
+    final path = _pathOf(url);
+    if (path.endsWith('.ts') || path.endsWith('.m3u8')) return true;
+    for (final marker in _livePaths) {
+      if (path.contains(marker)) return true;
+    }
+    final scheme = path.indexOf('://');
+    final slash = path.indexOf('/', scheme < 0 ? 0 : scheme + 3);
+    if (slash < 0) return false;
+    final parts = path.substring(slash + 1).split('/');
+    return parts.length == 3 &&
+        parts[0].isNotEmpty &&
+        parts[1].isNotEmpty &&
+        _digits.hasMatch(parts[2]);
+  }
+
+  static const _livePaths = ['/live/', '/proxy/ts/', '/proxy/hls/'];
+  static final RegExp _digits = RegExp(r'^\d+$');
+
+  /// [url] in lower case without its query and fragment.
+  static String _pathOf(String url) {
+    var end = url.length;
+    final query = url.indexOf('?');
+    if (query >= 0) end = query;
+    final hash = url.indexOf('#');
+    if (hash >= 0 && hash < end) end = hash;
+    return url.substring(0, end).toLowerCase();
+  }
+
+  static const _fileExtensions = {
+    'mkv', 'mp4', 'avi', 'mov', 'm4v', 'wmv', 'flv', 'webm', 'mpg', 'mpeg', //
+    'divx', 'xvid', 'ogv', '3gp', 'vob', 'm2ts', 'mk3d', 'ogm', 'asf', 'rmvb',
+  };
+
+  /// Xtream's own movie / episode folders (also without a file extension),
+  /// Jellyfin / Emby (`/Videos/<id>/stream`) and Plex (`/library/parts/`).
+  static const _onDemandPaths = [
+    '/movie/', '/series/', '/vod/', '/videos/', '/library/parts/', //
+  ];
+
+  /// "Show S01E02", "Show.S1 E2", "Show - S01 EP02", "Show 1x02".
+  static final RegExp _episodeName = RegExp(
+      r'\b[Ss]\d{1,4}[\s._\-]*[Ee][Pp]?\s*\d{1,4}(?!\d)|\b\d{1,2}[xX]\d{1,3}\b');
 
   static String? xtreamOnDemandTab(String url) {
     for (final (marker, tab) in const [
@@ -59,7 +143,8 @@ class M3uParser {
 
   /// Also upgrades caches written before M3U playback type was stored.
   static Channel withCatalogType(Channel channel) => channel.copyWith(
-      onDemand: entryCategory(channel.url, channel.group) != 'tv');
+      onDemand:
+          entryCategory(channel.url, channel.group, channel.name) != 'tv');
 
   /// An `#EXTINF` line's title: after the first comma outside the quoted
   /// attributes. The last comma cut titles that have one ("Saturday Night
@@ -438,8 +523,8 @@ class M3uList {
     final byTitle = <String, String>{};
     for (final c in channels) {
       byGroup.putIfAbsent(c.group, () => []).add(c);
-      final tab = M3uParser.xtreamOnDemandTab(c.url) ??
-          (byTitle[c.group] ??= M3uParser.groupCategory(c.group));
+      final tab = M3uParser.tabOf(
+          c.url, c.name, byTitle[c.group] ??= M3uParser.groupCategory(c.group));
       byTab[tab]!.add(c);
       groupsOf[tab]!.putIfAbsent(c.group, () => []).add(c);
     }
@@ -551,7 +636,8 @@ class _ParseState {
             (tvgId != null && tvgId.isNotEmpty) ? tvgId : 'ch_$_autoId';
         final groupTitle = _attrs['group-title'];
         final onDemand =
-            M3uParser.entryCategory(line, groupTitle ?? '') != 'tv';
+            M3uParser.entryCategory(line, groupTitle ?? '', _pendingName!) !=
+                'tv';
         final catchup = M3uParser.catchupOf(_attrs, _headerAttrs,
             url: line, onDemand: onDemand);
         entry = Channel(
