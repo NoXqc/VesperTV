@@ -151,8 +151,8 @@ void main() {
   });
 
   testWidgets(
-      'a remote: the layout button goes equal, 1 + 3, picture in picture '
-      'and back, remembered', (tester) async {
+      'a remote: the layout button goes equal, 1 + 3, picture in picture, '
+      '9 screens and back, remembered', (tester) async {
     final storage = await pump(tester, tv: true);
     await tester.pump();
     await tester.pump(const Duration(seconds: 5));
@@ -193,7 +193,18 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    // Then 9 screens (Android's round), its notice first.
+    expect(find.text("Don't show this again"), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('9 screens'), findsOneWidget);
+    expect(storage.getMultiviewNine(), isTrue);
+    expect(storage.getMultiviewPip(), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Equal screens'), findsOneWidget);
+    expect(storage.getMultiviewNine(), isFalse);
     expect(storage.getMultiviewPip(), isFalse);
     expect(storage.getMultiviewMain(), isFalse);
     expect(find.byType(MultiviewCellTile), findsOneWidget);
@@ -221,6 +232,51 @@ void main() {
     expect(find.byType(SportsModeLivePanel), findsOneWidget);
     // Nothing plays yet: the channel goes on the big screen.
     expect(find.byType(MultiviewCellTile), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets(
+      'a remote: the layout button goes Equal -> 1 + 3 -> PiP -> 9 screens',
+      (tester) async {
+    final storage = await pump(tester, tv: true);
+    await tester.pump();
+    for (final label in [
+      'Equal screens',
+      '1 + 3 screens',
+      'Picture-in-picture'
+    ]) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text(label));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    // Android's notice when 9 screens is picked.
+    expect(find.text("Don't show this again"), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(storage.getMultiviewNine(), isTrue);
+    expect(storage.getMultiviewPip(), isFalse);
+    expect(storage.getMultiviewMain(), isFalse);
+    // One screen; Down from the header reaches it, Up from its (top) row
+    // = the header again.
+    expect(find.byType(MultiviewCellTile), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(focused(), 'desktop-multiview-cell-0');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(focused(), 'desktop-multiview-header-first');
+    expect(find.text('9 screens'), findsOneWidget);
+    expect(find.text('Add screen'), findsOneWidget);
+    // Round again: equal screens.
+    await tester.tap(find.text('9 screens'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(storage.getMultiviewNine(), isFalse);
+    expect(find.text('Equal screens'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
 

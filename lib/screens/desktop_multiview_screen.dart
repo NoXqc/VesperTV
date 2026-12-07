@@ -44,6 +44,10 @@ import 'multiview_screen.dart'
     show
         swapRotation,
         multiviewSlotRects,
+        multiviewMaxScreens,
+        multiviewLayoutScreens,
+        nineGridMove,
+        showNineScreensNotice,
         multiviewHeaderButtonStyle,
         showMultiviewTips,
         MultiviewInfoLook,
@@ -122,7 +126,27 @@ class _MultiviewCell {
 /// Swap mode rotates the playing screens through the big one (Android's,
 /// owner 2026-10-29). Remembered with the Android keys
 /// (`getMultiviewMain` / `getMultiviewQuad`).
-enum DesktopMultiviewLayout { dual, quad, main, pip }
+///
+/// [nine] = 9 screens (FK, Discord 2026-12-07): a 3x3 grid of equal
+/// screens, Android's ([multiviewSlotRects] `nine`), up to
+/// [desktopNineScreens] on this device. Remembered with `getMultiviewNine`.
+enum DesktopMultiviewLayout { dual, quad, main, pip, nine }
+
+/// The 9 screens layout's places on this device: 9 on a computer, 6 on
+/// an Apple TV, iPhone or iPad ([apple]). Each screen is its own mpv
+/// player (32 MiB read-ahead, its decoder's frames and a video texture);
+/// tvOS / iOS end an app that takes too much memory, and their hardware
+/// decoder plays about four 1080p60 streams at full speed (past that mpv
+/// decodes in software on the CPU). Not measured on a device: raise it
+/// when a box test shows more screens keep up.
+int desktopNineScreens({required bool apple}) =>
+    apple ? 6 : multiviewMaxScreens;
+
+/// Why [desktopNineScreens] gives what it gives, for the Send log.
+String desktopNineScreensWhy({required bool apple}) => apple
+    ? '6 places on Apple (memory limit per app, hardware decoder ~4 x '
+        '1080p60; not measured yet)'
+    : '9 places on a computer';
 
 /// How Multiview opens with [channels] channels handed to it (Sports Trak's
 /// Play in Multiview, the player bar's Multiview button): equal screens,
@@ -141,6 +165,11 @@ enum DesktopMultiviewLayout { dual, quad, main, pip }
     required DesktopMultiviewLayout remembered}) {
   final n = channels.clamp(0, 4);
   if (remote) {
+    if (n == 0 && remembered == DesktopMultiviewLayout.nine) {
+      // 9 screens chosen last (Android's): its first screen, Add screen
+      // for the others.
+      return (layout: remembered, slots: 1);
+    }
     return n == 0 &&
             (remembered == DesktopMultiviewLayout.main ||
                 remembered == DesktopMultiviewLayout.pip)
@@ -166,6 +195,8 @@ String _openingWhy(int channels,
         'no channel handed over, 1 + 3 chosen last',
       DesktopMultiviewLayout.pip =>
         'no channel handed over, picture in picture chosen last',
+      DesktopMultiviewLayout.nine =>
+        'no channel handed over, 9 screens chosen last',
       _ => 'no channel handed over: one screen',
     };
   }
@@ -175,9 +206,17 @@ String _openingWhy(int channels,
 }
 
 class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
-  static const _cellCount = 4;
+  /// The layout's places: [_nineCap] in 9 screens, else 4. All
+  /// [multiviewMaxScreens] cells stay allocated; cells 4-8 are empty
+  /// outside 9 screens.
+  int get _cellCount => _nine ? _nineCap : multiviewLayoutScreens;
+
+  /// 9 screens' places here ([desktopNineScreens]).
+  static int get _nineCap =>
+      desktopNineScreens(apple: isAppleTv || isIosTarget);
+
   final List<_MultiviewCell> _cells =
-      List.generate(_cellCount, (_) => _MultiviewCell());
+      List.generate(multiviewMaxScreens, (_) => _MultiviewCell());
   int _activeCell = 0;
   DesktopMultiviewLayout _layout = DesktopMultiviewLayout.quad;
 
@@ -201,8 +240,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
 
   /// One focus stop per screen, kept by place (a swap moves the players,
   /// not the stops). The first screen has focus when Multiview opens.
-  final List<FocusNode> _cellFocus = List.generate(
-      _cellCount, (i) => FocusNode(debugLabel: 'desktop-multiview-cell-$i'));
+  final List<FocusNode> _cellFocus = List.generate(multiviewMaxScreens,
+      (i) => FocusNode(debugLabel: 'desktop-multiview-cell-$i'));
   int? _focusedCell;
 
   /// A remote, not a mouse: Apple TV. Computers keep the click layout.
@@ -218,7 +257,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   int _slots = 1;
   int? _enlarged;
   int? _fullscreen;
-  List<Rect?> _rects = List.filled(4, null);
+  List<Rect?> _rects = List.filled(multiviewMaxScreens, null);
   bool _headerShown = true;
   Timer? _headerTimer;
   final _headerScope = FocusScopeNode(debugLabel: 'desktop-multiview-header');
@@ -252,6 +291,10 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   /// 1 + 3 or picture in picture: screen 1 is the big one.
   bool get _bigLayout => _main || _pip;
 
+  /// 9 screens: equal screens in a 3x3 grid, Android's. Enlarge is off
+  /// (8 small screens in a row would be too small); hold OK = full screen.
+  bool get _nine => _layout == DesktopMultiviewLayout.nine;
+
   /// The small screen being picked (Add screen): its place shows meanwhile.
   int? _pipPicking;
 
@@ -270,13 +313,16 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         ? DesktopMultiviewLayout.main
         : storage.getMultiviewPip()
             ? DesktopMultiviewLayout.pip
-            : storage.getMultiviewQuad()
-                ? DesktopMultiviewLayout.quad
-                : DesktopMultiviewLayout.dual;
+            : storage.getMultiviewNine()
+                ? DesktopMultiviewLayout.nine
+                : storage.getMultiviewQuad()
+                    ? DesktopMultiviewLayout.quad
+                    : DesktopMultiviewLayout.dual;
+    // Up to 4, as on Android (one equal screen each).
     final initial = [
       if (widget.initialChannel case final c?) c,
       ...widget.initialChannels,
-    ].take(_cellCount).toList();
+    ].take(multiviewLayoutScreens).toList();
     // From the player or Sports Trak: equal screens, one per channel
     // (Android's); else the layout chosen last.
     final remote = _tv;
@@ -287,12 +333,13 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     final given =
         (widget.initialChannel == null ? 0 : 1) + widget.initialChannels.length;
     debugPrint('DesktopMultiview: open with ${initial.length} channel(s)'
-        '${given > initial.length ? ' ($given given, first $_cellCount kept)' : ''}'
+        '${given > initial.length ? ' ($given given, first $multiviewLayoutScreens kept)' : ''}'
         ' [player ${widget.initialChannel == null ? 0 : 1}, '
         'picks ${widget.initialChannels.length}], '
         '${remote ? 'remote' : 'mouse'}, remembered ${remembered.name} -> '
         '${opening.layout.name}, ${opening.slots} screen(s): '
-        '${_openingWhy(initial.length, remote: remote, remembered: remembered)}');
+        '${_openingWhy(initial.length, remote: remote, remembered: remembered)}'
+        '${_nine ? ', ${desktopNineScreensWhy(apple: isAppleTv || isIosTarget)}' : ''}');
     if (_tv) {
       _slots = opening.slots;
       _headerScope.addListener(_onHeaderFocus);
@@ -425,26 +472,28 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   }
 
   /// Screens a preset can hold here: equal screens on a remote = the
-  /// [_slots] on show; a computer's 2 or 4 channels; 1 + 3 and picture in
+  /// [_slots] on show; a computer's 2, 4 or 9 places; 1 + 3 and picture in
   /// picture = all four places.
   int get _placesShown => _bigLayout
       ? _cellCount
       : _tv
-          ? _slots
+          ? math.min(_slots, _cellCount)
           : _layout == DesktopMultiviewLayout.dual
               ? 2
               : _cellCount;
 
   /// Header > Presets: the viewer's saved screens (`showMultiviewPresets`).
   Future<void> _openPresets() async {
-    final preset = await showMultiviewPresets(context, now: (
-      channels: [
-        for (var i = 0; i < _placesShown; i++) _cells[i].channel,
-      ],
-      main: _main,
-      pip: _pip,
-      audio: _activeCell,
-    ));
+    final preset = await showMultiviewPresets(context,
+        now: (
+          channels: [
+            for (var i = 0; i < _placesShown; i++) _cells[i].channel,
+          ],
+          main: _main,
+          pip: _pip,
+          audio: _activeCell,
+        ),
+        nine: _nine);
     if (preset == null || !mounted) {
       if (mounted && _tv) _cellFocus[_activeCell].requestFocus();
       return;
@@ -461,17 +510,25 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     tellMissingPresetChannels(context, found.missing, preset.count);
     final main = preset.main;
     final pip = preset.pip;
+    final nine = preset.nine && !main && !pip;
+    final places = nine ? _nineCap : multiviewLayoutScreens;
     final soundChannel = preset.audio < found.channels.length
         ? found.channels[preset.audio]
         : null;
     final List<Channel?> wanted = main || pip
-        ? found.channels.take(_cellCount).toList()
-        : found.channels.whereType<Channel>().take(_cellCount).toList();
+        ? found.channels.take(places).toList()
+        : found.channels.whereType<Channel>().take(places).toList();
+    if (nine && found.channels.whereType<Channel>().length > places) {
+      debugPrint('MultiviewPresets: "${preset.name}" has '
+          '${found.channels.whereType<Channel>().length} screens, the first '
+          '$places open here: '
+          '${desktopNineScreensWhy(apple: isAppleTv || isIosTarget)}');
+    }
     if (wanted.every((c) => c == null)) return;
     var sound = soundChannel == null ? -1 : wanted.indexOf(soundChannel);
     if (sound < 0) sound = wanted.indexWhere((c) => c != null);
     debugPrint('MultiviewPresets: opening "${preset.name}" '
-        '(${pip ? 'picture in picture' : main ? '1 + 3' : 'equal'}, '
+        '(${nine ? '9 screens' : pip ? 'picture in picture' : main ? '1 + 3' : 'equal'}, '
         '${wanted.whereType<Channel>().length} '
         'of ${preset.count} found)');
     final playing = <String, _MultiviewCell>{
@@ -479,7 +536,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         if (c.channel != null && c.player != null) c.channel!.id: c,
     };
     final placed = List<_MultiviewCell?>.generate(
-        _cellCount,
+        multiviewMaxScreens,
         (i) => i < wanted.length && wanted[i] != null
             ? playing.remove(wanted[i]!.id)
             : null);
@@ -487,17 +544,20 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         ? DesktopMultiviewLayout.pip
         : main
             ? DesktopMultiviewLayout.main
-            : _tv || wanted.length > 2
-                ? DesktopMultiviewLayout.quad
-                : DesktopMultiviewLayout.dual;
+            : nine
+                ? DesktopMultiviewLayout.nine
+                : _tv || wanted.length > 2
+                    ? DesktopMultiviewLayout.quad
+                    : DesktopMultiviewLayout.dual;
     setState(() {
       _swapMode = false;
       _enlarged = null;
       _fullscreen = null;
       _layout = layout;
       _pipPicking = null;
-      _slots = main || pip ? _cellCount : math.max(1, wanted.length);
-      for (var i = 0; i < _cellCount; i++) {
+      _slots =
+          main || pip ? multiviewLayoutScreens : math.max(1, wanted.length);
+      for (var i = 0; i < multiviewMaxScreens; i++) {
         _cells[i] = placed[i] ?? _MultiviewCell();
       }
       _activeCell = sound;
@@ -509,11 +569,12 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     final storage = context.read<StorageService>();
     unawaited(storage.setMultiviewMain(main && !pip));
     unawaited(storage.setMultiviewPip(pip));
-    if (!main && !pip) {
+    unawaited(storage.setMultiviewNine(nine));
+    if (!main && !pip && !nine) {
       unawaited(storage
           .setMultiviewQuad(!_tv && layout == DesktopMultiviewLayout.quad));
     }
-    for (var i = 0; i < _cellCount; i++) {
+    for (var i = 0; i < multiviewMaxScreens; i++) {
       _cells[i].player?.setVolume(i == sound ? 100 : 0);
     }
     // The screens the preset adds connect one by one (a channel it kept
@@ -524,6 +585,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
           (i, channel),
     ], what: 'preset'));
     if (_tv) _cellFocus[sound].requestFocus();
+    if (nine) unawaited(showNineScreensNotice(context));
   }
 
   void _revealHeader({bool focus = false}) {
@@ -555,13 +617,16 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     }
   }
 
-  /// Equal screens -> 1 + 3 -> picture in picture -> equal screens
-  /// (remembered). 1 + 3 and picture in picture keep the 4 places; back to
-  /// equal screens, the playing screens move to the front (nothing
-  /// reconnects).
+  /// Equal screens -> 1 + 3 -> picture in picture -> 9 screens -> equal
+  /// screens (remembered), Android's cycle. 1 + 3 and picture in picture
+  /// keep the 4 places; to equal screens or 9 screens the playing screens
+  /// move to the front (nothing reconnects). Leaving 9 screens with more
+  /// than 4 playing keeps the first 4 (the one with the sound among them).
   void _tvNextLayout() {
-    final main = !_main && !_pip;
+    final main = !_main && !_pip && !_nine;
     final pip = _main;
+    final nine = _pip;
+    final closed = _nine && !nine ? _fitFour() : 0;
     setState(() {
       _swapMode = false;
       _enlarged = null;
@@ -569,30 +634,78 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       if (main || pip) {
         _layout =
             pip ? DesktopMultiviewLayout.pip : DesktopMultiviewLayout.main;
-        _slots = _cellCount;
+        _slots = multiviewLayoutScreens;
       } else {
-        _layout = DesktopMultiviewLayout.quad;
-        final active = _cells[_activeCell];
-        final order = [
-          for (final c in _cells)
-            if (c.channel != null) c,
-          for (final c in _cells)
-            if (c.channel == null) c,
-        ];
-        for (var i = 0; i < _cellCount; i++) {
-          _cells[i] = order[i];
-        }
+        _layout =
+            nine ? DesktopMultiviewLayout.nine : DesktopMultiviewLayout.quad;
+        _compactScreens();
         _slots = math.max(1, _cells.where((c) => c.channel != null).length);
-        final a = _cells.indexOf(active);
-        _activeCell = a < 0 ? 0 : a;
       }
     });
     final storage = context.read<StorageService>();
     unawaited(storage.setMultiviewMain(main));
     unawaited(storage.setMultiviewPip(pip));
+    unawaited(storage.setMultiviewNine(nine));
     unawaited(storage.setMultiviewQuad(false));
     debugPrint('DesktopMultiview: layout '
-        '${pip ? 'picture in picture' : main ? '1 + 3' : 'equal'}');
+        '${nine ? '9 screens' : pip ? 'picture in picture' : main ? '1 + 3' : 'equal'}'
+        '${nine ? ' (${desktopNineScreensWhy(apple: isAppleTv || isIosTarget)})' : ''}'
+        '${closed == 0 ? '' : ' ($closed screen(s) closed)'}');
+    _tellClosed(closed);
+    // The remote stays on the layout button (the next press goes on round).
+    if (nine) unawaited(showNineScreensNotice(context));
+  }
+
+  /// The playing screens to the front in their order, the empty ones
+  /// after; the sound stays with its screen. Call inside setState.
+  void _compactScreens() {
+    final active = _cells[_activeCell];
+    final order = [
+      for (final c in _cells)
+        if (c.channel != null) c,
+      for (final c in _cells)
+        if (c.channel == null) c,
+    ];
+    for (var i = 0; i < multiviewMaxScreens; i++) {
+      _cells[i] = order[i];
+    }
+    final a = _cells.indexOf(active);
+    _activeCell = a < 0 || _cells[a].channel == null ? 0 : a;
+  }
+
+  /// Leaving 9 screens: at most [multiviewLayoutScreens] keep playing, the
+  /// first ones with the one with the sound among them (Android's); the
+  /// others close (their players and connections go). Moves the kept ones
+  /// to the front. Returns how many closed.
+  int _fitFour() {
+    final playing = [
+      for (var i = 0; i < multiviewMaxScreens; i++)
+        if (_cells[i].channel != null) i
+    ];
+    var closed = 0;
+    if (playing.length > multiviewLayoutScreens) {
+      final keep = playing.take(multiviewLayoutScreens).toList();
+      if (!keep.contains(_activeCell) && _cells[_activeCell].channel != null) {
+        keep[multiviewLayoutScreens - 1] = _activeCell;
+      }
+      for (final i in playing) {
+        if (keep.contains(i)) continue;
+        _cells[i].completedSubscription?.cancel();
+        DesktopLiveRecovery.disposePlayer(_cells[i].player);
+        _cells[i] = _MultiviewCell();
+        closed++;
+      }
+    }
+    _compactScreens();
+    return closed;
+  }
+
+  void _tellClosed(int closed) {
+    if (closed == 0 || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        duration: const Duration(seconds: 5),
+        content: Text(
+            tr('Only 4 screens fit this layout: the others were closed.'))));
   }
 
   /// Picture in picture's Add screen: picks a channel for the first free
@@ -666,7 +779,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   }
 
   void _tvToggleEnlarge(int index) {
-    if (_slots < 2 || _fullscreen != null || _bigLayout) return;
+    if (_slots < 2 || _fullscreen != null || _bigLayout || _nine) return;
     setState(() => _enlarged = _enlarged == index ? null : index);
   }
 
@@ -1286,7 +1399,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 value: 'swapMode',
                 icon: Icons.swap_vert,
                 label: tr('Swap mode')),
-          if (_slots >= 2 && !full && !_bigLayout)
+          if (_slots >= 2 && !full && !_bigLayout && !_nine)
             RollDownMenuItem(
                 value: 'enlarge',
                 icon: _enlarged == index ? Icons.grid_view : Icons.open_in_full,
@@ -1422,6 +1535,14 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       if (moved != null) return moved;
     }
     if (_tv &&
+        _nine &&
+        _fullscreen == null &&
+        _panelFor == null &&
+        (e is KeyDownEvent || e is KeyRepeatEvent)) {
+      final moved = _nineKey(e.logicalKey, repeat: e is KeyRepeatEvent);
+      if (moved != null) return moved;
+    }
+    if (_tv &&
         !_swapMode &&
         e is KeyDownEvent &&
         e.logicalKey == LogicalKeyboardKey.arrowUp &&
@@ -1455,6 +1576,29 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
+  }
+
+  /// 9 screens (a remote): the arrows walk the 3x3 grid by place
+  /// ([nineGridMove], Android's), not by Flutter's direction search
+  /// (unreliable across many small screens, CLAUDE.md §10). Up from the top
+  /// row = the header (a held Up's repeats never open it). Null = not an
+  /// arrow.
+  KeyEventResult? _nineKey(LogicalKeyboardKey key, {bool repeat = false}) {
+    if (key != LogicalKeyboardKey.arrowUp &&
+        key != LogicalKeyboardKey.arrowDown &&
+        key != LogicalKeyboardKey.arrowLeft &&
+        key != LogicalKeyboardKey.arrowRight) {
+      return null;
+    }
+    final i = _cellFocus.indexWhere((n) => n.hasFocus);
+    if (i < 0) return null;
+    final to = nineGridMove(i, math.min(_slots, _cellCount), key);
+    if (to != null) {
+      _cellFocus[to].requestFocus();
+    } else if (key == LogicalKeyboardKey.arrowUp && !repeat) {
+      _revealHeader(focus: true);
+    }
+    return KeyEventResult.handled;
   }
 
   /// Picture in picture: the small screens sit over the big one, so the
@@ -1504,14 +1648,28 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     final storage = context.read<StorageService>();
     final big = layout == DesktopMultiviewLayout.main ||
         layout == DesktopMultiviewLayout.pip;
+    final nine = layout == DesktopMultiviewLayout.nine;
     unawaited(storage.setMultiviewMain(layout == DesktopMultiviewLayout.main));
     unawaited(storage.setMultiviewPip(layout == DesktopMultiviewLayout.pip));
+    unawaited(storage.setMultiviewNine(nine));
     _pipPicking = null;
     if (!big) {
-      unawaited(
-          storage.setMultiviewQuad(layout == DesktopMultiviewLayout.quad));
+      if (!nine) {
+        unawaited(
+            storage.setMultiviewQuad(layout == DesktopMultiviewLayout.quad));
+      }
       _swapMode = false;
     }
+    // Out of 9 screens: the first 4 playing ones (the sound among them)
+    // move to the first places, the others close.
+    final closed = _nine && !nine ? _fitFour() : 0;
+    if (closed > 0 || nine) {
+      debugPrint('DesktopMultiview: layout ${layout.name}'
+          '${nine ? ' (${desktopNineScreensWhy(apple: isAppleTv || isIosTarget)})' : ''}'
+          '${closed == 0 ? '' : ' ($closed screen(s) closed)'}');
+    }
+    _tellClosed(closed);
+    if (nine) unawaited(showNineScreensNotice(context));
     if (layout == DesktopMultiviewLayout.dual) {
       // Actually free cells 2/3's connections/decode sessions, not just
       // hide them — leaving them playing, muted, off-screen would still
@@ -1561,7 +1719,10 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   }
 
   /// [channel] on screen [index] (its old stream closes); the new player.
-  Player _assign(int index, Channel channel) {
+  /// 9 screens: a known lighter copy of it ([_nineCopy]) unless [asPicked]
+  /// (a Stream sources pick stays as picked).
+  Player _assign(int index, Channel channel, {bool asPicked = false}) {
+    if (_nine && !asPicked) channel = _nineCopy(channel);
     final cell = _cells[index];
     cell.completedSubscription?.cancel();
     DesktopLiveRecovery.disposePlayer(cell.player);
@@ -1614,8 +1775,9 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         playing,
         source,
         (s) async => _assign(
-            index, playing.copyWith(url: s.url, httpHeaders: s.httpHeaders)),
-        playChannel: (c) async => _assign(index, c),
+            index, playing.copyWith(url: s.url, httpHeaders: s.httpHeaders),
+            asPicked: true),
+        playChannel: (c) async => _assign(index, c, asPicked: true),
         reconnect: (after, _, __) async {
           await Future<void>.delayed(after);
           if (mounted && _cells[index].channel?.id == playing.id) {
@@ -1624,6 +1786,31 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         });
     if (note != null && mounted) TopNotice.show(note);
     if (mounted) _cellFocus[index].requestFocus();
+  }
+
+  /// 9 screens: [channel], or a copy of it already measured at 360-720p
+  /// ([PlaylistManager.measuredCopiesOf]: mpv records each live stream's
+  /// size), Android's `MultiviewScreen._nineCopy`. No stream test here (a
+  /// connection per copy). Its own size known at 720p or less = itself.
+  Channel _nineCopy(Channel channel) {
+    if (!channel.isLive) return channel;
+    final pm = context.read<PlaylistManager>();
+    final own = pm.measuredOf(channel)?.height;
+    if (own != null && own <= 720) return channel;
+    final known = [
+      for (final (c, p) in pm.measuredCopiesOf(channel))
+        if (p != null &&
+            p.ok &&
+            p.height != null &&
+            p.height! >= 340 &&
+            p.height! <= 720)
+          (c, p.height!)
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    final pick = known.firstOrNull?.$1;
+    if (pick == null) return channel;
+    debugPrint('DesktopMultiview: 9 screens, ${channel.name} -> lighter copy '
+        '${pick.name} (${known.first.$2}p)');
+    return pick;
   }
 
   /// Same manual-relaunch idea as `DesktopPlayerScreen._reload`/
@@ -1811,6 +1998,11 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                                             child:
                                                 Text(tr('Picture-in-picture')),
                                           ),
+                                          CheckedPopupMenuItem(
+                                            value: DesktopMultiviewLayout.nine,
+                                            checked: _nine,
+                                            child: Text(tr('9 screens')),
+                                          ),
                                         ],
                                       ),
                                       if (_pip &&
@@ -1895,106 +2087,127 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                               // available height, i.e. 1.3x the even-split baseline —
                               // once both cells are filled they're back to equal flex
                               // (13:13) and split evenly like a normal multiview grid.
-                              child: _pip
-                                  ? _buildPipGrid()
-                                  : _layout == DesktopMultiviewLayout.main
-                                      ? Row(
-                                          children: [
-                                            Expanded(
-                                                flex: 3,
-                                                child: Padding(
-                                                    padding:
-                                                        const EdgeInsets.all(3),
-                                                    child: _DesktopSwapFlash(
-                                                        swaps: _swapCount,
-                                                        child: _buildCell(0)))),
-                                            Expanded(
-                                              child: Column(
-                                                children: [
-                                                  for (var i = 1;
-                                                      i < _cellCount;
-                                                      i++)
+                              child: _nine
+                                  ? _buildNineGrid()
+                                  : _pip
+                                      ? _buildPipGrid()
+                                      : _layout == DesktopMultiviewLayout.main
+                                          ? Row(
+                                              children: [
+                                                Expanded(
+                                                    flex: 3,
+                                                    child: Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .all(3),
+                                                        child:
+                                                            _DesktopSwapFlash(
+                                                                swaps:
+                                                                    _swapCount,
+                                                                child:
+                                                                    _buildCell(
+                                                                        0)))),
+                                                Expanded(
+                                                  child: Column(
+                                                    children: [
+                                                      for (var i = 1;
+                                                          i < _cellCount;
+                                                          i++)
+                                                        Expanded(
+                                                            child: Padding(
+                                                                padding:
+                                                                    const EdgeInsets
+                                                                        .all(3),
+                                                                child:
+                                                                    _buildCell(
+                                                                        i))),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ],
+                                            )
+                                          : _layout ==
+                                                  DesktopMultiviewLayout.dual
+                                              ? Column(
+                                                  children: [
                                                     Expanded(
+                                                        flex:
+                                                            _cells[0].channel !=
+                                                                    null
+                                                                ? 13
+                                                                : 7,
                                                         child: Padding(
                                                             padding:
                                                                 const EdgeInsets
                                                                     .all(3),
                                                             child:
-                                                                _buildCell(i))),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        )
-                                      : _layout == DesktopMultiviewLayout.dual
-                                          ? Column(
-                                              children: [
-                                                Expanded(
-                                                    flex: _cells[0].channel !=
-                                                            null
-                                                        ? 13
-                                                        : 7,
-                                                    child: Padding(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .all(3),
-                                                        child: _buildCell(0))),
-                                                Expanded(
-                                                    flex: _cells[1].channel !=
-                                                            null
-                                                        ? 13
-                                                        : 7,
-                                                    child: Padding(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .all(3),
-                                                        child: _buildCell(1))),
-                                              ],
-                                            )
-                                          : Column(
-                                              children: [
-                                                Expanded(
-                                                  child: Row(
-                                                    children: [
-                                                      Expanded(
-                                                          child: Padding(
-                                                              padding:
-                                                                  const EdgeInsets
-                                                                      .all(3),
-                                                              child: _buildCell(
-                                                                  0))),
-                                                      Expanded(
-                                                          child: Padding(
-                                                              padding:
-                                                                  const EdgeInsets
-                                                                      .all(3),
-                                                              child: _buildCell(
-                                                                  1))),
-                                                    ],
-                                                  ),
+                                                                _buildCell(0))),
+                                                    Expanded(
+                                                        flex:
+                                                            _cells[1].channel !=
+                                                                    null
+                                                                ? 13
+                                                                : 7,
+                                                        child: Padding(
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .all(3),
+                                                            child:
+                                                                _buildCell(1))),
+                                                  ],
+                                                )
+                                              : Column(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Row(
+                                                        children: [
+                                                          Expanded(
+                                                              child: Padding(
+                                                                  padding:
+                                                                      const EdgeInsets
+                                                                          .all(
+                                                                          3),
+                                                                  child:
+                                                                      _buildCell(
+                                                                          0))),
+                                                          Expanded(
+                                                              child: Padding(
+                                                                  padding:
+                                                                      const EdgeInsets
+                                                                          .all(
+                                                                          3),
+                                                                  child:
+                                                                      _buildCell(
+                                                                          1))),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    Expanded(
+                                                      child: Row(
+                                                        children: [
+                                                          Expanded(
+                                                              child: Padding(
+                                                                  padding:
+                                                                      const EdgeInsets
+                                                                          .all(
+                                                                          3),
+                                                                  child:
+                                                                      _buildCell(
+                                                                          2))),
+                                                          Expanded(
+                                                              child: Padding(
+                                                                  padding:
+                                                                      const EdgeInsets
+                                                                          .all(
+                                                                          3),
+                                                                  child:
+                                                                      _buildCell(
+                                                                          3))),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                                Expanded(
-                                                  child: Row(
-                                                    children: [
-                                                      Expanded(
-                                                          child: Padding(
-                                                              padding:
-                                                                  const EdgeInsets
-                                                                      .all(3),
-                                                              child: _buildCell(
-                                                                  2))),
-                                                      Expanded(
-                                                          child: Padding(
-                                                              padding:
-                                                                  const EdgeInsets
-                                                                      .all(3),
-                                                              child: _buildCell(
-                                                                  3))),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
                             ),
                           ),
                         ],
@@ -2024,6 +2237,26 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                         ? _DesktopSwapFlash(
                             swaps: _swapCount, child: _buildCell(0))
                         : _buildCell(i),
+                  ),
+                ),
+          ],
+        );
+      });
+
+  /// Computers / iPhone: 9 screens' places ([multiviewSlotRects] `nine`),
+  /// every place shown (an empty one: click to pick a channel).
+  Widget _buildNineGrid() => LayoutBuilder(builder: (context, box) {
+        _rects = multiviewSlotRects(box.biggest, _cellCount, nine: true);
+        return Stack(
+          children: [
+            for (var i = 0; i < _cellCount; i++)
+              if (_rects[i] != null)
+                Positioned.fromRect(
+                  key: ValueKey(i),
+                  rect: _rects[i]!,
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: _buildCell(i),
                   ),
                 ),
           ],
@@ -2084,19 +2317,23 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                     style: buttonStyle,
                     onPressed: _tvNextLayout,
                     icon: Icon(
-                        _pip
-                            ? Icons.picture_in_picture_alt
-                            : _main
-                                ? Icons.view_quilt
-                                : Icons.grid_view,
+                        _nine
+                            ? Icons.apps
+                            : _pip
+                                ? Icons.picture_in_picture_alt
+                                : _main
+                                    ? Icons.view_quilt
+                                    : Icons.grid_view,
                         color: Colors.white,
                         size: 18),
                     label: Text(
-                        _pip
-                            ? tr('Picture-in-picture')
-                            : _main
-                                ? tr('1 + 3 screens')
-                                : tr('Equal screens'),
+                        _nine
+                            ? tr('9 screens')
+                            : _pip
+                                ? tr('Picture-in-picture')
+                                : _main
+                                    ? tr('1 + 3 screens')
+                                    : tr('Equal screens'),
                         style: const TextStyle(color: Colors.white)),
                   ),
                 if (_bigLayout && _canSwap && _fullscreen == null)
@@ -2154,11 +2391,13 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       children: [
         Positioned.fill(
           child: LayoutBuilder(builder: (context, box) {
-            _rects = multiviewSlotRects(box.biggest, _slots,
+            _rects = multiviewSlotRects(
+                box.biggest, math.min(_slots, _cellCount),
                 enlarged: _enlarged,
                 fullscreen: _fullscreen,
                 main: _main,
-                pip: _pip ? _pipShown : null);
+                pip: _pip ? _pipShown : null,
+                nine: _nine);
             // The big / full-screen screen last, so it's painted on top.
             final top = _fullscreen ?? _enlarged;
             final order = [
@@ -2272,6 +2511,12 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
 
     void onHold() {
       if (cell.channel == null || _swapMode) return;
+      // 9 screens: no Enlarge (8 small screens in a row would be too
+      // small): full screen, Android's.
+      if (_nine) {
+        full ? _tvExitFullscreen() : _tvEnterFullscreen(index);
+        return;
+      }
       if (_bigLayout) {
         if (index == 0) {
           full ? _tvExitFullscreen() : _tvEnterFullscreen(index);

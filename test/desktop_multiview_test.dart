@@ -124,6 +124,11 @@ void main() {
           (layout: quad, slots: 1));
       expect(desktopMultiviewOpening(0, remote: true, remembered: main),
           (layout: main, slots: 4));
+      // 9 screens chosen last: its first screen (Add screen for more).
+      expect(
+          desktopMultiviewOpening(0,
+              remote: true, remembered: DesktopMultiviewLayout.nine),
+          (layout: DesktopMultiviewLayout.nine, slots: 1));
       // Picture in picture chosen last comes back too, with its 4 places.
       expect(
           desktopMultiviewOpening(0,
@@ -162,6 +167,46 @@ void main() {
     expect(storage.getMultiviewPip(), isFalse);
     expect(storage.getMultiviewQuad(), isTrue);
     expect(find.byIcon(Icons.add_circle_outline), findsNWidgets(4));
+  });
+
+  testWidgets('9 screens: the notice, 9 places, remembered, back to 4',
+      (tester) async {
+    final storage = await pump(tester);
+    await tester.tap(find.byIcon(Icons.grid_view));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('9 screens'));
+    await tester.pumpAndSettle();
+    // Android's notice: 9 decoders, 9 connections.
+    expect(find.text("Don't show this again"), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(storage.getMultiviewNine(), isTrue);
+    expect(storage.getMultiviewMain(), isFalse);
+    expect(storage.getMultiviewPip(), isFalse);
+    // A computer: every place of the 3x3 grid.
+    expect(find.byIcon(Icons.add_circle_outline), findsNWidgets(9));
+
+    // Opens on it again.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(Provider<StorageService>.value(
+        value: storage,
+        child: const MaterialApp(home: DesktopMultiviewScreen())));
+    await tester.pump();
+    expect(find.byIcon(Icons.add_circle_outline), findsNWidgets(9));
+
+    await tester.tap(find.byIcon(Icons.grid_view));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4 channels'));
+    await tester.pumpAndSettle();
+    expect(storage.getMultiviewNine(), isFalse);
+    expect(storage.getMultiviewQuad(), isTrue);
+    expect(find.byIcon(Icons.add_circle_outline), findsNWidgets(4));
+  });
+
+  test('9 screens: 9 places on a computer, 6 on Apple', () {
+    expect(desktopNineScreens(apple: false), 9);
+    expect(desktopNineScreens(apple: true), 6);
+    expect(desktopNineScreensWhy(apple: true), contains('6 places'));
   });
 
   test('swap rotation moves every playing screen one place', () {
