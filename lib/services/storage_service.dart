@@ -2394,6 +2394,102 @@ class StorageService {
   /// When Update Content's one-request list last failed on this playlist's
   /// server: one request per category for a week after (no wasted wait at
   /// every update). Null = never, or it worked since.
+  /// What a change of [playlistId]'s channel ids would leave behind (an M3U
+  /// playlist read through its Xtream login, XtreamSwitch: M3U ids are the
+  /// tvg-id or `ch_N`, Xtream's the EPG id or `xt_live_N`). Every profile's
+  /// per-playlist channel stores (hidden channels, editor edits, channel
+  /// order, guide links), then any other key or value naming one of its
+  /// channels as `<playlistId>::...` (favourites, own groups, Recall,
+  /// reminders, catch-up and watch positions, sports picks...). Caches that
+  /// only list titles are left out. Empty = nothing would be lost.
+  List<String> channelDataFor(String playlistId) {
+    final found = <String>{};
+    final named = '$playlistId::';
+    const perPlaylist = {
+      AppConstants.keyHiddenChannels: 'hidden channels',
+      AppConstants.keyPlaylistEdits: 'editor edits',
+      AppConstants.keyChannelOrder: 'channel order',
+      AppConstants.keyEpgIdOverrides: 'guide links',
+      AppConstants.keyChannelLinks: 'channel links',
+    };
+    const caches = [
+      AppConstants.keyWhatsNewVodIds,
+      AppConstants.keyWhatsNewSeriesIds,
+    ];
+    bool ofPlaylist(String key, String base) {
+      final own = '${base}_$playlistId';
+      return key == own ||
+          key.startsWith('$own${AppConstants.viewerKeySuffix}');
+    }
+
+    for (final key in _prefs.getKeys()) {
+      final value = _prefs.get(key);
+      if (!_holdsSomething(value)) continue;
+      final store = perPlaylist.entries
+          .where((e) => ofPlaylist(key, e.key))
+          .map((e) => e.value)
+          .firstOrNull;
+      if (store != null) {
+        found.add(store);
+      } else if (!caches.any(key.startsWith) &&
+          (key.contains(named) || _names(value, named))) {
+        final i = key.indexOf(AppConstants.viewerKeySuffix);
+        final base = i < 0 ? key : key.substring(0, i);
+        final cut = base.indexOf(named);
+        found.add(cut < 0 ? base : base.substring(0, cut));
+      }
+    }
+    return found.toList()..sort();
+  }
+
+  static bool _holdsSomething(Object? value) => switch (value) {
+        null => false,
+        String s => !const {'', '{}', '[]', 'null'}.contains(s.trim()),
+        List l => l.isNotEmpty,
+        num n => n != 0,
+        _ => true,
+      };
+
+  static bool _names(Object? value, String named) => switch (value) {
+        String s => s.contains(named),
+        List l => l.any((e) => '$e'.contains(named)),
+        _ => false,
+      };
+
+  /// [AppConstants.keyXtreamSwitchChecked] for [playlistId]: when it was
+  /// last found to have no usable Xtream login, and a hash of the link then.
+  ({DateTime at, String link})? getXtreamSwitchChecked(String playlistId) {
+    final raw = _xtreamSwitchChecked()[playlistId];
+    final parts = raw?.split('|');
+    final ms = int.tryParse(parts?.first ?? '');
+    if (parts == null || parts.length != 2 || ms == null) return null;
+    return (at: DateTime.fromMillisecondsSinceEpoch(ms), link: parts[1]);
+  }
+
+  Future<void> setXtreamSwitchChecked(String playlistId, String linkHash,
+      {DateTime? at}) {
+    final all = _xtreamSwitchChecked()
+      ..[playlistId] =
+          '${(at ?? DateTime.now()).millisecondsSinceEpoch}|$linkHash';
+    return _prefs.setString(
+        AppConstants.keyXtreamSwitchChecked, jsonEncode(all));
+  }
+
+  Map<String, String> _xtreamSwitchChecked() {
+    try {
+      final json = jsonDecode(
+          _prefs.getString(AppConstants.keyXtreamSwitchChecked) ?? '{}');
+      return json is Map
+          ? {
+              for (final e in json.entries)
+                if (e.value is String) '${e.key}': e.value as String
+            }
+          : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
   DateTime? getXtreamListFailedAt(String playlistId) {
     final raw = _prefs.getString(
       '${AppConstants.keyXtreamListFailed}_$playlistId',
@@ -2749,6 +2845,8 @@ class StorageService {
     AppConstants.keyMusicQueue,
     // A playlist's DNS is about this device's internet provider.
     AppConstants.keyPlaylistDns,
+    // Whether this device found an Xtream login behind an M3U link.
+    AppConstants.keyXtreamSwitchChecked,
     // Subtitle sync per title, every profile's copy (like the audio delay:
     // this device's own).
     AppConstants.keySubtitleDelays,

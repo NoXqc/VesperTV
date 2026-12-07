@@ -991,11 +991,20 @@ class PlaylistSession {
         _readGuidesOnce(url);
         return;
       }
+      // No copy here yet (a playlist that came through sync): an Xtream
+      // panel's get.php link goes through its Xtream login first
+      // (PlaylistManager: this session is then replaced).
+      if (await beforeM3uDownload?.call(this) ?? false) return;
       await loadFromUrl(url);
     } finally {
       _loadViewerScopedState();
     }
   }
+
+  /// Before this M3U playlist's first download on this device: true =
+  /// PlaylistManager read it another way (XtreamSwitch) and a new session
+  /// took this one's place, so nothing downloads here.
+  Future<bool> Function(PlaylistSession session)? beforeM3uDownload;
 
   // --- M3U mode -----------------------------------------------------------
 

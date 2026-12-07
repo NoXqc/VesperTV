@@ -25,6 +25,8 @@ import 'storage_service.dart';
 import 'local_playlist_files.dart';
 import 'tmdb_enrichment_service.dart';
 import 'user_groups.dart';
+import 'xtream_switch.dart';
+import '../utils/xtream.dart';
 import 'channel_copy_fallback.dart';
 import 'connection_check.dart';
 import 'playlist_edits.dart';
@@ -654,6 +656,7 @@ class PlaylistManager extends ChangeNotifier {
       onNotify: notifyListeners,
       myGroupOf: _myGroupOf,
     )
+      ..beforeM3uDownload = _startThroughXtream
       ..isOwnGroup = ((title) => _myGroups.contains(title))
       ..liveGroupsToken = _liveCountsSignature
       ..onEditsApplied = () {
@@ -713,6 +716,98 @@ class PlaylistManager extends ChangeNotifier {
     }
     if (_foregroundSession?.profile.id == profile.id) _foregroundSession = null;
     notifyListeners();
+  }
+
+  /// Playlists XtreamSwitch looked at this run: asked once, not at every
+  /// update.
+  final _xtreamAsked = <String>{};
+
+  /// A link found without a usable Xtream login is asked again after this
+  /// ([StorageService.getXtreamSwitchChecked]; a new link at once).
+  static const xtreamRecheckAfter = Duration(days: 7);
+
+  /// Why [profile] must stay an M3U, or null. Its channel ids change with
+  /// an Xtream login (M3U: tvg-id or `ch_N`; Xtream: the EPG id or
+  /// `xt_live_N`), so anything saved under them would be lost: favourites,
+  /// hidden channels, editor edits, own groups, guide links, channel order,
+  /// Recall, catch-up and watch positions ([StorageService.channelDataFor],
+  /// every profile). Automatic switches also leave File playlists alone,
+  /// and playlists with their own WireGuard tunnel or DNS choice (the
+  /// Xtream requests would be a new path for them). [userAsked]: Edit login
+  /// (Add Playlist sets the tunnel up itself), only the data counts.
+  String? xtreamSwitchBlocker(PlaylistProfile profile,
+      {bool userAsked = false}) {
+    if (!userAsked) {
+      if (profile.localFile) return 'a file playlist';
+      if (_storage.getWireGuardPlaylists().containsKey(profile.id)) {
+        return 'its WireGuard tunnel';
+      }
+      final dns = _storage.getPlaylistDns()[profile.id];
+      if (dns != null && dns != 'system') return 'its DNS choice';
+    }
+    final kept = _storage.channelDataFor(profile.id);
+    return kept.isEmpty
+        ? null
+        : 'saved under its channel ids (${kept.join(', ')})';
+  }
+
+  /// An M3U playlist that is an Xtream panel's whole-catalog `get.php`
+  /// export (or a short link to one), read through the panel's Xtream login
+  /// (XtreamSwitch) before its list downloads, as Add Playlist does when
+  /// one is saved. Playlists that came through sync, or were added before
+  /// that, stayed M3U: GitHub #38, a synced playlist whose `get.php` sent
+  /// the TV a one-entry list while TiviMate's Xtream login had everything
+  /// (owner, 2026-12-06). Owner: "make sure it won't break anything": only
+  /// when nothing would be lost ([xtreamSwitchBlocker], checked before any
+  /// request); no login / a refusal keeps the M3U and the link isn't asked
+  /// again for [xtreamRecheckAfter]. True = switched (a new session).
+  Future<bool> _switchToXtream(PlaylistSession session) async {
+    final profile = session.profile;
+    final link = profile.m3uUrl ?? '';
+    if (profile.isXtream ||
+        profile.localFile ||
+        link.isEmpty ||
+        !_xtreamAsked.add(profile.id)) {
+      return false;
+    }
+    final getPhp = XtreamHelper.fromM3uUrl(link) != null;
+    if (getPhp && !XtreamSwitch.plainExport(link)) return false;
+    final hash = XtreamSwitch.linkHash(link);
+    final checked = _storage.getXtreamSwitchChecked(profile.id);
+    if (checked != null &&
+        checked.link == hash &&
+        DateTime.now().difference(checked.at) < xtreamRecheckAfter) {
+      return false;
+    }
+    final blocker = xtreamSwitchBlocker(profile);
+    if (blocker != null) {
+      if (getPhp) {
+        debugPrint('XtreamSwitch: playlist ${_shortId(profile.id)} stays an '
+            'M3U: $blocker');
+      }
+      return false;
+    }
+    final xtream = await XtreamSwitch.profileFor(profile,
+        timeout: const Duration(seconds: 15), plainOnly: true);
+    if (xtream == null) {
+      await _storage.setXtreamSwitchChecked(profile.id, hash);
+      return false;
+    }
+    debugPrint('XtreamSwitch: playlist ${_shortId(profile.id)} now reads '
+        'through its Xtream login');
+    await switchPlaylistType(xtream);
+    return true;
+  }
+
+  static String _shortId(String id) =>
+      id.length > 4 ? '..${id.substring(id.length - 4)}' : id;
+
+  /// [PlaylistSession.beforeM3uDownload]: a switched playlist starts its new
+  /// session at once.
+  Future<bool> _startThroughXtream(PlaylistSession session) async {
+    if (!await _switchToXtream(session)) return false;
+    await _sessionFor(session.profile.id)?.restoreOrLoad();
+    return true;
   }
 
   Future<void> updatePlaylist(PlaylistProfile profile) async {
@@ -850,7 +945,14 @@ class PlaylistManager extends ChangeNotifier {
       await session.loadFromXtream();
     } else {
       final url = session.profile.m3uUrl;
-      if (url != null && url.isNotEmpty) await session.loadFromUrl(url);
+      if (url == null || url.isEmpty) {
+        // Nothing to load.
+      } else if (await _switchToXtream(session)) {
+        // Read through its Xtream login now: loaded as an Xtream playlist.
+        return loadPlaylist(playlistId);
+      } else {
+        await session.loadFromUrl(url);
+      }
     }
     _invalidateFavoriteCatalog(clear: true);
     await ensureFavoriteCatalogLoaded();
