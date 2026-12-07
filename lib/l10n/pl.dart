@@ -391,6 +391,7 @@ const Map<String, String> kPl = {
   "Networks": "Stacje",
   "Other sports channels": "Inne kanały sportowe",
   "On now": "Teraz",
+  "Programmes": "Programy",
   "No channel matches these filters.":
       "Żaden kanał nie pasuje do tych filtrów.",
   "No sports channels found in your playlists.":

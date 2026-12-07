@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/epg_program.dart';
+import '../services/epg_service.dart';
+import '../services/playlist_manager.dart';
 import '../services/programme_reminders.dart';
 import '../services/dispatcharr.dart';
 import '../services/recording_service.dart';
@@ -34,6 +37,40 @@ Future<void> showProgrammeActions(
             recordings: recordings,
             maxConnections: maxConnections,
             upcoming: upcoming));
+
+/// [showProgrammeActions] from anywhere (Search's programmes): what it needs
+/// read as the channel schedule panel reads it (the playlist's connections,
+/// the channel's programmes to come, the Dispatcharr DVR warmed for at most
+/// 0.9 s).
+Future<void> openProgrammeActions(BuildContext context,
+    {required Channel channel, required EpgProgram programme}) async {
+  final recordings = RecordingService.instance;
+  final epg = context.read<EpgService>();
+  final reminders = context.read<ProgrammeReminders>();
+  final profile = context
+      .read<PlaylistManager>()
+      .profiles
+      .where((p) => p.id == channel.playlistId)
+      .firstOrNull;
+  await recordings.init();
+  if (DispatcharrDvr.instance.needsWarm(channel)) {
+    try {
+      await DispatcharrDvr.instance
+          .warm(channel)
+          .timeout(const Duration(milliseconds: 900));
+    } catch (_) {
+      // Slow server: the menu opens without the server rows.
+    }
+  }
+  if (!context.mounted) return;
+  await showProgrammeActions(context,
+      channel: channel,
+      programme: programme,
+      reminders: reminders,
+      recordings: recordings,
+      maxConnections: profile?.maxConnections ?? 1,
+      upcoming: () => epg.upcomingPrograms(channel.epgId));
+}
 
 /// Schedules one show to come; returns what to tell the viewer (also when
 /// it couldn't: no free connection, no storage).

@@ -635,6 +635,23 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   call for remote apps (2 strings x 8). `MusicLibrary.setSavedMany` = one write (new ones on top in order, saved ones keep
   their place). vesper_help overview + topic "music"; remote.html row + guide.json. test/vesper_music_tool_test.dart (+4).
   Analyze 16. AI apps must reconnect the connector to see the new actions. Not run against the real YouTube Music API.
+- **Claude (android session), 2026-12-06 - programme search in Search (`claude/programme-search`, worktree
+  `VesperTV-claude-progsearch`, from main 2185a3fa, uncommitted):** Discord suggestion "Program search" (AlaskanAxeman: "search
+  for programs when doing a search like on Tivimate"); owner: "All three". Search has a **Programmes** row right after Live TV:
+  the guide's shows whose title holds every word typed, on now or in the next 7 days, soonest first, on the viewer's own
+  channels only (`visibleChannels('tv')` by `normalizeEpgId(epgId)`, first copy; a guide channel none of them shows is left
+  out). `EpgService.searchProgrammes`: the guide's titles once (`EpgDatabase.titlesBetween`, DISTINCT), folded off the UI
+  isolate above 2000 (`prepareProgrammeTitles`, `compute`), ranked like channel names (`rankProgrammeTitles` = TitleSearch:
+  case, Latin accents, any script; SQLite's LIKE only ignores ASCII case), the 60 best titles' airings
+  (`EpgDatabase.programmesTitled`, `title IN`, 300 max). Titles kept 10 min / until the guide updates, loaded when Search
+  opens (`warmProgrammeSearch`) and dropped when it closes (`releaseProgrammeSearch`, generation-guarded). Not the Sports Trak
+  slice scan (`programmesStartingWithTitle`: 6 slices kept, lowercase-only). Row = cards (logo, title, "On now · 21:00–22:00 ·
+  TSN" / day + time · channel); List = `SearchProgrammeTile` lines with the on-now progress; its switch says List, not Grid.
+  OK: on now = `_openChannel`, later = `openProgrammeActions` (programme_actions.dart: the channel schedule panel's
+  `showProgrammeActions` call: reminder, record, record series, the Dispatcharr DVR warmed 0.9 s); hold OK = that menu. 1
+  string x 8 ("Programmes", after "On now"). remote.html row + guide.json. Tests: programme_search_test (5, a real in-memory
+  guide), search_lists_test (+2). Analyze 16, full suite 3987. PC benchmark, 200k programmes / 40k titles: titles read +
+  folded 227 ms (while Search opens), then ~100 ms a search. Shared Dart (every platform). Not run on a box.
 - **Claude, 2026-12-06 - test build 1.0.75-dev.1213** (owner: "I want the whole Alpha to go out as a test build with all the other fixes and branches"): Android pre-release from main = every alpha source as synced for alpha 1210 (V-Musik, Live TV extras, Sports Trak highlights, DNS + WireGuard, hub-wide-ready, sports-row-skip, pip-stale-stop, top-notice-clear, favourites, editor-favourites, sub-sync, year-filter, local-file, panel-end, sports-ai-games, game-stats) through `claude/alpha-into-main` (00366798: the alpha tree on 340a4c17, minus the alpha sync tool and the alpha testers' private download link), Apple's `claude/desktop-picture-fit` (514ff66e) and `claude/multiview-stream-info`. The source worktrees still hold the same changes uncommitted: rebase or drop them before more work there. Not merged: linux-gpu, the shared-fixes LiveCopy, hub-prewarm, reddit-helper. Analyze 16, 3980 tests. Not announced (no DISCORD_TEST_WEBHOOK). Next build > 1213.
 - **Claude, 2026-12-06 - Multiview: Stream info on every screen (`claude/multiview-stream-info`, worktree
   `VesperTV-claude-mvstats`, from main e3e15631, uncommitted):** AMD (Discord #suggestions, "Option for stream info when using

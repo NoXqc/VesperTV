@@ -8,7 +8,9 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../models/epg_program.dart';
 import '../services/epg_service.dart';
+import '../services/programme_search.dart';
 import '../utils/time_format.dart';
 import 'guide_updating_cue.dart';
 import 'hold_to_activate.dart';
@@ -285,6 +287,87 @@ class SearchChannelTile extends StatelessWidget {
     if (now != null || loading == null) return line(false);
     return ValueListenableBuilder<bool>(
         valueListenable: loading, builder: (_, on, __) => line(on));
+  }
+}
+
+/// When a programme found by Search airs: "On now · 21:00–22:00", else its
+/// day and time ("Sun, Dec 6 21:00").
+String programmeWhen(EpgProgram p, {DateTime? now}) {
+  final start = p.start.toLocal();
+  if (programmeOnNow(p, now ?? DateTime.now())) {
+    return '${tr('On now')} · ${TimeFormat.hm.format(start)}–'
+        '${TimeFormat.hm.format(p.stop.toLocal())}';
+  }
+  return TimeFormat.dayTime(start);
+}
+
+/// A programme found by Search (Discord "Program search", like TiviMate's):
+/// its channel's logo, its title, when it airs (with its progress while it
+/// is on) and the channel.
+class SearchProgrammeTile extends StatelessWidget {
+  const SearchProgrammeTile({
+    super.key,
+    required this.programme,
+    required this.channel,
+    required this.focusNode,
+    required this.scale,
+    this.source,
+    required this.onTap,
+    this.onHold,
+    required this.onFocusGained,
+    this.onLeft,
+  });
+
+  final EpgProgram programme;
+  final Channel channel;
+  final FocusNode focusNode;
+  final double scale;
+  final String? source;
+  final VoidCallback onTap;
+  final VoidCallback? onHold;
+  final VoidCallback onFocusGained;
+  final VoidCallback? onLeft;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    double? progress;
+    if (programmeOnNow(programme, now)) {
+      final total = programme.stop.difference(programme.start).inSeconds;
+      if (total > 0) {
+        progress =
+            (now.difference(programme.start).inSeconds / total).clamp(0.0, 1.0);
+      }
+    }
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final logo = channel.logoUrl;
+    final logoW = 64 * scale, logoH = 40 * scale;
+    const fallback = Icon(Icons.tv, color: Colors.white54);
+    return SearchListTile(
+      focusNode: focusNode,
+      height: SearchListTile.channelHeight * scale,
+      leading: SizedBox(
+        width: logoW,
+        height: logoH,
+        child: logo == null || logo.isEmpty
+            ? fallback
+            : CachedNetworkImage(
+                imageUrl: logo,
+                fit: BoxFit.contain,
+                memCacheWidth: (logoW * dpr).round(),
+                errorWidget: (_, __, ___) => fallback,
+              ),
+      ),
+      title: programme.title,
+      trailing: source,
+      subtitle: programmeWhen(programme, now: now),
+      progress: progress,
+      detail: channel.name,
+      onTap: onTap,
+      onHold: onHold,
+      onFocusGained: onFocusGained,
+      onLeft: onLeft,
+    );
   }
 }
 

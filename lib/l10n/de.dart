@@ -387,6 +387,7 @@ const Map<String, String> kDe = {
   "Networks": "Netzwerke",
   "Other sports channels": "Weitere Sportsender",
   "On now": "Läuft jetzt",
+  "Programmes": "Sendungen",
   "No channel matches these filters.": "Kein Sender passt zu diesen Filtern.",
   "No sports channels found in your playlists.":
       "In deinen Playlists wurden keine Sportsender gefunden.",

@@ -407,6 +407,7 @@ const Map<String, String> kFr = {
   "Networks": "Réseaux",
   "Other sports channels": "Autres chaînes sportives",
   "On now": "En ce moment",
+  "Programmes": "Émissions",
   "No channel matches these filters.":
       "Aucune chaîne ne correspond à ces filtres.",
   "No sports channels found in your playlists.":
