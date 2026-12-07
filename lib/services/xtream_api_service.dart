@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 
 import '../models/catchup.dart';
 import '../models/channel.dart';
@@ -13,6 +12,7 @@ import '../models/xtream_series.dart';
 import '../models/vod_details.dart';
 import '../l10n/l10n.dart';
 import '../utils/xtream.dart';
+import 'plain_reply.dart';
 import 'playlist_user_agent.dart';
 import 'tuliprox.dart';
 import 'xtream_bulk_list.dart';
@@ -96,9 +96,8 @@ class XtreamApiService {
   }
 
   Future<dynamic> _getJson(String action, [Map<String, String>? extra]) async {
-    final response = await http
-        .get(_apiUri(action, extra), headers: _headers)
-        .timeout(const Duration(seconds: 30));
+    final response = await PlainReply.get(
+        _apiUri(action, extra), _headers, const Duration(seconds: 30));
     if (response.statusCode != 200) {
       throw Exception(tr(
           'Xtream request to {server} failed: {action} (HTTP {code})',
@@ -252,7 +251,14 @@ class XtreamApiService {
   Future<XtreamBulkList> downloadList(String action,
           {bool Function()? stop, void Function(int bytes)? progress}) =>
       XtreamBulkList.download(_apiUri(action),
-          name: action, headers: _headers, stop: stop, progress: progress);
+          name: action,
+          // A server whose compressed replies broke (PlainReply) is asked
+          // for this one uncompressed too.
+          headers: PlainReply.isPlain(_apiUri(action))
+              ? {..._headers, ...PlainReply.identity}
+              : _headers,
+          stop: stop,
+          progress: progress);
 
   /// A category's movies out of [list], as [getVodStreams] gives them.
   Future<List<Channel>> vodFromList(
@@ -312,9 +318,8 @@ class XtreamApiService {
   }
 
   Future<String> _getBody(String action, Map<String, String> extra) async {
-    final response = await http
-        .get(_apiUri(action, extra), headers: _headers)
-        .timeout(const Duration(seconds: 30));
+    final response = await PlainReply.get(
+        _apiUri(action, extra), _headers, const Duration(seconds: 30));
     if (response.statusCode != 200) {
       throw Exception(tr(
           'Xtream request to {server} failed: {action} (HTTP {code})',
