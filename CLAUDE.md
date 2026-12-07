@@ -612,6 +612,7 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude, 2026-12-07 - test build 1.0.76-dev.1231** (owner: "Deploy the vps then cut the test build"): Android pre-release from main = Apple's V-Musik server + saved line ids (`claude/test-1225`), Live pause LIVE tag only after going back (`claude/live-own-delay`), Open on leaving isn't a crash (`claude/start-guard-leave`), per-playlist User agent (`claude/playlist-user-agent`), Android TV launcher search (`claude/launcher-search`), Play on TV from a phone (`claude/play-on-tv`; its relay routes deployed on the VPS the same day, both smoke runs passed). Analyze 16, 4148 tests. Next build > 1231.
 - **Claude (android session), 2026-12-07 - Live pause: the channel's own delay is live (`claude/live-own-delay`, worktree
   `VesperTV-claude-livedelay`, from main 9a8762b3, uncommitted):** owner (Homatics, Live buffer off, "other customers" too):
   "even if I don't go backward ... I see the live golden tag ... We want to hit live to go live, but now we lose the buffer";
