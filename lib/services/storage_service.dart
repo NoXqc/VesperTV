@@ -11,6 +11,7 @@ import '../models/viewer_profile.dart';
 import '../models/profile_copy.dart';
 import 'profile_photos.dart';
 import 'local_playlist_files.dart';
+import 'playlist_user_agent.dart';
 import 'sync_profile_match.dart' show syncProfileNameKey;
 import '../utils/adult_groups.dart';
 import '../utils/app_store.dart';
@@ -379,20 +380,29 @@ class StorageService {
 
   // --- Multi-playlist list --------------------------------------------------
 
+  /// Every read and write of the list also tells [PlaylistUserAgent] each
+  /// playlist's User-Agent (its downloads and streams look it up by id).
   List<PlaylistProfile> getPlaylists() {
     final raw = _prefs.getString(AppConstants.keyPlaylists);
-    if (raw == null || raw.isEmpty) return [];
+    if (raw == null || raw.isEmpty) {
+      PlaylistUserAgent.instance.notePlaylists(const []);
+      return [];
+    }
     final decoded = jsonDecode(raw) as List<dynamic>;
-    return decoded
+    final playlists = decoded
         .map((e) => PlaylistProfile.fromJson(e as Map<String, dynamic>))
         .toList();
+    PlaylistUserAgent.instance.notePlaylists(playlists);
+    return playlists;
   }
 
-  Future<void> setPlaylists(List<PlaylistProfile> playlists) =>
-      _prefs.setString(
-        AppConstants.keyPlaylists,
-        jsonEncode(playlists.map((p) => p.toJson()).toList()),
-      );
+  Future<void> setPlaylists(List<PlaylistProfile> playlists) {
+    PlaylistUserAgent.instance.notePlaylists(playlists);
+    return _prefs.setString(
+      AppConstants.keyPlaylists,
+      jsonEncode(playlists.map((p) => p.toJson()).toList()),
+    );
+  }
 
   bool getMigratedToMultiPlaylist() =>
       _prefs.getBool(AppConstants.keyMigratedToMultiPlaylist) ?? false;

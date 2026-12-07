@@ -85,6 +85,43 @@ public final class VideoAssetTest {
     verify(mockFactory, never()).setDefaultRequestProperties(anyMap());
   }
 
+  // VesperTV: a User-Agent among the headers (a channel's own, a playlist's choice) is the
+  // stream's agent, taken out of the headers (OkHttp would send it twice; a native zap's default
+  // agent would replace it on media3's default source).
+  @Test
+  public void aUserAgentAmongTheHeadersIsTheAgent() {
+    Map<String, String> headers = new HashMap<>();
+    headers.put("user-agent", "TiviMate/5.3.3 (Android 12)");
+    headers.put("Referer", "https://example.com/");
+
+    VideoAsset asset =
+        VideoAsset.fromRemoteUrl(
+            "https://flutter.dev/video.mp4",
+            VideoAsset.StreamingFormat.UNKNOWN,
+            headers,
+            "VesperTV/1.0.76 (Linux; Android) ExoPlayerLib/1.9.2");
+
+    DefaultHttpDataSource.Factory mockFactory = mockHttpFactory();
+    ((HttpVideoAsset) asset)
+        .getMediaSourceFactory(ApplicationProvider.getApplicationContext(), mockFactory);
+
+    verify(mockFactory).setUserAgent("TiviMate/5.3.3 (Android 12)");
+    Map<String, String> rest = new HashMap<>();
+    rest.put("Referer", "https://example.com/");
+    verify(mockFactory).setDefaultRequestProperties(rest);
+  }
+
+  @Test
+  public void withoutOneTheGivenAgentStays() {
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Referer", "https://example.com/");
+    assertEquals("App/1", HttpVideoAsset.takeUserAgent(headers, "App/1"));
+    assertEquals(1, headers.size());
+    headers.put("User-Agent", "");
+    assertEquals("App/1", HttpVideoAsset.takeUserAgent(headers, "App/1"));
+    assertEquals(1, headers.size());
+  }
+
   // This tests that without using the overrides we get a working, non-mocked object.
   //
   // I guess you could also start a local HTTP server, and try fetching with it, YMMV.

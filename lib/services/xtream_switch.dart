@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/playlist_profile.dart';
 import '../utils/xtream.dart';
+import 'playlist_user_agent.dart';
 import 'xtream_api_service.dart';
 
 /// Asks a panel whether an Xtream login works (throws when it doesn't).
@@ -60,20 +61,21 @@ class XtreamSwitch {
   /// The Xtream login behind [m3uUrl]: a `get.php` export's own, else (a
   /// short link) the `get.php` its redirects lead to, when that one is a
   /// plain export. Null = none. [followRedirects] false = no request.
+  /// [userAgent]: the playlist's (`PlaylistUserAgent`).
   static Future<XtreamLogin?> loginOf(String m3uUrl,
-      {bool followRedirects = true}) async {
+      {bool followRedirects = true, String? userAgent}) async {
     final direct = XtreamHelper.fromM3uUrl(m3uUrl);
     if (direct != null || !followRedirects) return direct;
-    final target = await redirectTarget(m3uUrl);
+    final target = await redirectTarget(m3uUrl, userAgent: userAgent);
     if (target == null || !plainExport(target)) return null;
     return XtreamHelper.fromM3uUrl(target);
   }
 
   /// Where [url]'s redirects end (headers only, at most 5 hops, [within]
   /// in all); null when it doesn't redirect or can't be asked in time. Logs
-  /// no address.
+  /// no address. [userAgent]: the playlist's, else 'VesperTV'.
   static Future<String?> redirectTarget(String url,
-      {Duration within = const Duration(seconds: 8)}) async {
+      {Duration within = const Duration(seconds: 8), String? userAgent}) async {
     var uri = Uri.tryParse(url.trim());
     if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
       return null;
@@ -81,7 +83,7 @@ class XtreamSwitch {
     final until = DateTime.now().add(within);
     final client = HttpClient()
       ..connectionTimeout = within
-      ..userAgent = 'VesperTV';
+      ..userAgent = userAgent ?? 'VesperTV';
     var moved = false;
     try {
       for (var hop = 0; hop < 5; hop++) {
@@ -140,11 +142,18 @@ class XtreamSwitch {
         !plainExport(link)) {
       return null;
     }
-    final login = await loginOf(link, followRedirects: followRedirects);
+    // The playlist's User-Agent for the short link and the login (the
+    // profile may not be saved yet: Edit login).
+    final agent = PlaylistUserAgent.of(m3u);
+    final login =
+        await loginOf(link, followRedirects: followRedirects, userAgent: agent);
     if (login == null) return null;
+    final XtreamLoginCheck check = debugCheck ??
+        (server, username, password, playlistId) => _authenticate(
+            server, username, password, playlistId,
+            userAgent: agent);
     try {
-      await (debugCheck ?? _authenticate)(
-              login.server, login.username, login.password, m3u.id)
+      await check(login.server, login.username, login.password, m3u.id)
           .timeout(timeout);
     } catch (e) {
       debugPrint('XtreamSwitch: Xtream login unavailable '
@@ -167,11 +176,13 @@ class XtreamSwitch {
   }
 
   static Future<void> _authenticate(
-          String server, String username, String password, String playlistId) =>
+          String server, String username, String password, String playlistId,
+          {String? userAgent}) =>
       XtreamApiService(
               server: server,
               username: username,
               password: password,
-              playlistId: playlistId)
+              playlistId: playlistId,
+              userAgent: userAgent)
           .authenticate();
 }

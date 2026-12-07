@@ -30,7 +30,8 @@ class M3uImport {
       Set<String> favorites = const {},
       Set<String> favoriteSeries = const {},
       Map<String, String> epgOverrides = const {},
-      void Function(int bytes)? onProgress}) async {
+      void Function(int bytes)? onProgress,
+      String? userAgent}) async {
     // Opened (and upgraded) here first: the isolate only joins it.
     await catalog.ping();
     // The playlist's DNS / WireGuard tunnel for the isolate's download (its
@@ -39,6 +40,7 @@ class M3uImport {
     final job = _Job(
       url: url,
       route: route,
+      userAgent: userAgent,
       playlistId: playlistId,
       dbPath: await catalog.path,
       catalogPath: catalogPath,
@@ -111,6 +113,7 @@ class M3uImport {
       ({String? path})? playerApi;
       await M3uParser.fetchAndParse(job.url,
           playlistId: job.playlistId,
+          userAgent: job.userAgent,
           onBytes: progress.send,
           onEntry: store.add,
           onGuides: (urls) => guides = urls,
@@ -365,9 +368,13 @@ class _Job {
     required this.epgOverrides,
     required this.mark,
     this.route,
+    this.userAgent,
   });
 
   final String url;
+
+  /// The playlist's User-Agent (`PlaylistUserAgent`), null = Dart's.
+  final String? userAgent;
 
   /// The playlist's routing ([PlaylistDns.routeFor]): `HttpOverrides.global`
   /// is per isolate.

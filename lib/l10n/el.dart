@@ -4959,6 +4959,13 @@ const Map<String, String> kEl = {
   "DNS for this provider": "DNS για αυτόν τον πάροχο",
   "System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel.":
       "Σύστημα: το DNS του παρόχου Internet σας, και Cloudflare / Google όταν δεν βρίσκει αυτόν τον πάροχο. Cloudflare ή Google: πάντα το δικό τους, για πάροχο που μπλοκάρει ο πάροχος Internet σας. Για τις λίστες, τους οδηγούς και τα κανάλια αυτού του παρόχου, μόνο σε αυτή τη συσκευή. Ισχύει από το επόμενο κανάλι.",
+  // Settings > Playlist Manager > a playlist > User agent (2026-12-07).
+  "User agent": "Πράκτορας χρήστη",
+  "User agent for this provider": "Πράκτορας χρήστη για αυτόν τον πάροχο",
+  "Sends: {agent}": "Στέλνει: {agent}",
+  "Edit…": "Επεξεργασία…",
+  "What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel.":
+      "Τι δηλώνουν στον πάροχο η λίστα, ο οδηγός και τα κανάλια αυτής της λίστας. Ορισμένοι πάροχοι παίζουν, ή παίζουν χωρίς διαφημίσεις, μόνο σε εφαρμογές που γνωρίζουν. Ο δικός πράκτορας χρήστη ενός καναλιού στη λίστα εξακολουθεί να υπερισχύει. Ισχύει από το επόμενο κανάλι.",
   "Logos only": "Μόνο λογότυπα",
   "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
       "Ο οδηγός δείχνει το λογότυπο κάθε καναλιού χωρίς το όνομά του, μεγαλύτερο, σε μια στενότερη στήλη που αφήνει περισσότερο χώρο στα προγράμματα. Ένα κανάλι χωρίς λογότυπο κρατά το όνομά του.",

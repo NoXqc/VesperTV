@@ -7,6 +7,7 @@ import '../models/channel.dart';
 import '../models/epg_program.dart';
 import '../models/playlist_profile.dart';
 import 'catchup_url.dart';
+import 'playlist_user_agent.dart';
 import 'subtitle_tracks.dart';
 
 /// One catch-up playback: a live channel replayed from [requestStart]
@@ -116,8 +117,9 @@ class CatchupSession {
 
   /// The transient channel that plays [url]: a `cu_` id unique per
   /// request start (so asking again from another time is a real switch),
-  /// the live channel's EPG id (the player's guide line follows it), and
-  /// never in history/resume/tracking.
+  /// the live channel's EPG id (the player's guide line follows it), its
+  /// own User-Agent from the M3U (its playlist's choice follows the
+  /// playlist id: `PlaylistUserAgent`), and never in history/resume/tracking.
   static Channel channelFor(Channel live, DateTime start, String url) {
     final raw = '${Channel.catchupPrefix}${live.rawId}_'
         '${start.millisecondsSinceEpoch ~/ 1000}';
@@ -129,6 +131,7 @@ class CatchupSession {
       group: live.group,
       url: url,
       logoUrl: live.logoUrl,
+      httpHeaders: PlaylistUserAgent.ownAgentHeaders(live),
       epgIdOverride: live.epgId,
       transientPlayback: true,
     );

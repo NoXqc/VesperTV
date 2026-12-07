@@ -4890,6 +4890,13 @@ const Map<String, String> kDe = {
   "DNS for this provider": "DNS für diesen Anbieter",
   "System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel.":
       "System: das DNS deines Internetanbieters, dann Cloudflare / Google, wenn es diesen Anbieter nicht findet. Cloudflare oder Google: immer deren DNS, für einen Anbieter, den dein Internetanbieter sperrt. Für Listen, Programme und Sender dieses Anbieters, nur auf diesem Gerät. Gilt ab dem nächsten Sender.",
+  // Settings > Playlist Manager > a playlist > User agent (2026-12-07).
+  "User agent": "User-Agent",
+  "User agent for this provider": "User-Agent für diesen Anbieter",
+  "Sends: {agent}": "Sendet: {agent}",
+  "Edit…": "Bearbeiten…",
+  "What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel.":
+      "Wofür sich Liste, Guide und Sender dieser Playlist beim Anbieter ausgeben. Manche Anbieter spielen nur in Apps ab, die sie kennen, oder nur dort ohne Werbung. Ein eigener User-Agent eines Senders in der Playlist hat weiterhin Vorrang. Gilt ab dem nächsten Sender.",
   "Logos only": "Nur Logos",
   "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
       "Der Guide zeigt das Logo jedes Senders ohne seinen Namen, größer, in einer schmaleren Spalte, die den Sendungen mehr Platz lässt. Ein Sender ohne Logo behält seinen Namen.",

@@ -13,6 +13,7 @@ import '../models/xtream_series.dart';
 import '../models/vod_details.dart';
 import '../l10n/l10n.dart';
 import '../utils/xtream.dart';
+import 'playlist_user_agent.dart';
 import 'tuliprox.dart';
 import 'xtream_bulk_list.dart';
 
@@ -30,6 +31,7 @@ class XtreamApiService {
     required this.username,
     required this.password,
     required this.playlistId,
+    this.userAgent,
   }) : server = XtreamHelper.normalizeServer(server);
 
   final String server;
@@ -41,6 +43,18 @@ class XtreamApiService {
   /// Xtream logins' ids can never collide once merged into the same lists.
   /// See `Channel.playlistId`'s doc comment.
   final String playlistId;
+
+  /// The User-Agent every request sends; null = the playlist's own choice
+  /// (`PlaylistUserAgent`, read at each request, so a change applies at
+  /// once), else Dart's default. Given for a login not saved yet
+  /// (XtreamSwitch).
+  final String? userAgent;
+
+  Map<String, String> get _headers {
+    final agent =
+        userAgent ?? PlaylistUserAgent.instance.forPlaylist(playlistId);
+    return agent == null ? const {} : {PlaylistUserAgent.header: agent};
+  }
 
   /// From the account's own `user_info.max_connections` (a string in the
   /// API response, `"0"` conventionally meaning unlimited) — null until
@@ -83,7 +97,7 @@ class XtreamApiService {
 
   Future<dynamic> _getJson(String action, [Map<String, String>? extra]) async {
     final response = await http
-        .get(_apiUri(action, extra))
+        .get(_apiUri(action, extra), headers: _headers)
         .timeout(const Duration(seconds: 30));
     if (response.statusCode != 200) {
       throw Exception(tr(
@@ -238,7 +252,7 @@ class XtreamApiService {
   Future<XtreamBulkList> downloadList(String action,
           {bool Function()? stop, void Function(int bytes)? progress}) =>
       XtreamBulkList.download(_apiUri(action),
-          name: action, stop: stop, progress: progress);
+          name: action, headers: _headers, stop: stop, progress: progress);
 
   /// A category's movies out of [list], as [getVodStreams] gives them.
   Future<List<Channel>> vodFromList(
@@ -299,7 +313,7 @@ class XtreamApiService {
 
   Future<String> _getBody(String action, Map<String, String> extra) async {
     final response = await http
-        .get(_apiUri(action, extra))
+        .get(_apiUri(action, extra), headers: _headers)
         .timeout(const Duration(seconds: 30));
     if (response.statusCode != 200) {
       throw Exception(tr(

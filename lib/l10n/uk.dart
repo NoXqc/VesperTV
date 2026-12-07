@@ -4814,6 +4814,13 @@ const Map<String, String> kUk = {
   "DNS for this provider": "DNS для цього провайдера",
   "System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel.":
       "Система: DNS вашого інтернет-провайдера, а коли він не знаходить цього провайдера, Cloudflare / Google. Cloudflare або Google: завжди їхній, для провайдера, якого блокує ваш інтернет-провайдер. Для списків, програм і каналів цього провайдера, лише на цьому пристрої. Діє з наступного каналу.",
+  // Settings > Playlist Manager > a playlist > User agent (2026-12-07).
+  "User agent": "Агент користувача",
+  "User agent for this provider": "Агент користувача для цього провайдера",
+  "Sends: {agent}": "Надсилає: {agent}",
+  "Edit…": "Змінити…",
+  "What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel.":
+      "Ким список, гід і канали цього плейлиста представляються провайдеру. Деякі провайдери відтворюють, або відтворюють без реклами, лише в застосунках, які знають. Власний агент користувача каналу з плейлиста й надалі має перевагу. Діє з наступного каналу.",
   "Logos only": "Лише логотипи",
   "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
       "Телегід показує логотип кожного каналу без назви, більшим, у вужчій колонці, що лишає більше місця для передач. Канал без логотипа зберігає свою назву.",

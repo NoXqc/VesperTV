@@ -98,6 +98,7 @@ import '../utils/video_fit.dart';
 import 'desktop_multiview_screen.dart';
 import '../services/ci_tour.dart';
 import '../models/stream_drm.dart';
+import '../services/playlist_user_agent.dart';
 
 /// A deliberately standalone, Windows-only playback screen — see
 /// `pubspec.yaml`'s media_kit comment for why this exists at all:
@@ -1417,11 +1418,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       url: url,
       live: live,
       position: position.inMilliseconds / 1000,
-      // A source's own headers (Media Hub) win over our User-Agent.
-      headers: {
-        'User-Agent': kDesktopStreamUserAgent,
-        ...StreamDrm.withoutDrm(channel.httpHeaders),
-      },
+      // A source's own headers (Media Hub), else the playlist's User-Agent
+      // choice, win over ours.
+      headers: PlaylistUserAgent.withAgent(
+          StreamDrm.withoutDrm(
+              PlaylistUserAgent.instance.channelHeaders(channel)),
+          kDesktopStreamUserAgent),
     );
     if (!mounted) return;
     if (error == null) {

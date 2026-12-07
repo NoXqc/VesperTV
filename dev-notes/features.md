@@ -1158,6 +1158,50 @@ without it, plays don't wait: the tunnel is checked again behind them (`_recheck
 next play goes through it once it answers. Tests: playlist_wireguard_test (+6), playlist_dns_test (+3). W1 read on both
 sides, not run on a device.
 
+## Playlist User agent (2026-12-07, Claude, `claude/playlist-user-agent`)
+Discord suggestion "Custom useragent support" (MattTheTekie): "Some channels require users to set their useragent's to
+not get ads or even to play in some instances"; owner: build it. Settings > Playlist Manager > a playlist > **User
+agent** (every platform; under DNS / WireGuard): Default / TiviMate / IPTV Smarters Pro / VLC / Kodi / Custom (typed in
+a dialog: `_UserAgentDialog`, a `TvTextFieldGate` field, its submit goes to Save, never pops). The line under the menu
+shows the string sent. Not in Add Playlist (no advanced spot there); Edit login keeps the choice.
+- **Stored on the playlist**: `PlaylistProfile.userAgentPreset` (a `UserAgentPreset` name, `custom`, or null = Default)
+  + `userAgentCustom`; JSON keys only when set. It describes the provider, so it travels: sync (the playlists key is
+  one JSON string; `matchSyncPlaylists` keeps unknown fields), Transfer, backups, `XtreamSwitch` (`copyWith`). An older
+  build ignores the keys (and drops them when it saves the list); a preset name this build doesn't know is kept and acts
+  as Default. Presets are stored by name, so a later build can move a preset to a newer version string.
+- **Presets** (`UserAgentPreset`, sources checked 2026-12-07): TiviMate `TiviMate/5.3.3 (Android 12)` (5.3.3 = latest,
+  APKMirror 2026-06-23; format from real captures on whatmyuseragent.com/apps/mobile-app-tivimate and Dispatcharr's
+  preset `TiviMate/5.1.6 (Android 12)` in core/fixtures/initial_data.json); IPTV Smarters Pro `IPTVSmartersPlayer` (its
+  stream requests in a Tuliprox server log, github.com/euzu/tuliprox/issues/17; forums also quote `IPTVSmartersPro`,
+  never seen in a capture: Custom); VLC `VLC/3.0.24 LibVLC/3.0.24` (libVLC's default, vlc 3.0.x `src/libvlc.c`, 3.0.24 =
+  current on videolan.org); Kodi = a real Kodi 21.2 capture on a Fire TV Cube (whatmyuseragent.com/device/amazon/
+  fire-tv-cube-gen-3; format `CSysInfo::GetUserAgent`, xbmc/utils/SystemInfo.cpp).
+- **`PlaylistUserAgent`** (services/playlist_user_agent.dart): order **a channel's own (M3U `#EXTVLCOPT:http-user-agent`,
+  `#EXTHTTP`) > the playlist's > the app's default**. Registry by playlist id (+ server hosts for guides), filled by
+  `StorageService.getPlaylists` / `setPlaylists` (every read and write of the list, any isolate that reads it);
+  `channelHeaders(channel)` = the channel's headers + the playlist's agent when they name none (any case);
+  `withAgent(headers, default)`; `forUrl(url)` = the playlist on that host.
+- **Where it's sent**: M3U download + header guides + `M3uImport` (`userAgent` passed into the isolates); Xtream
+  player_api.php (`XtreamApiService._headers`, read per request; `XtreamBulkList`; the Connection check's status call);
+  `XtreamSwitch` (short link + login); the provider's own guide (`EpgService._refreshOne` by host: xmltv.php, url-tvg on
+  its server; free guides and other hosts keep the default). Android streams: `PlaylistDns.streamHeaders` (every
+  controller: first play, reload, backup servers, Multiview tiles), native zaps (`NativeVideoSurface.replaceLive` sends
+  the header's agent as `userAgent`), the unreadable-stream sniff; the vendored `HttpVideoAsset.takeUserAgent` makes a
+  User-Agent header the stream's agent and takes it out of the headers (OkHttp through StreamDns / StreamTunnel sent it
+  twice; DefaultHttpDataSource let the zap's default replace it). mpv / AetherEngine / iPhone PiP: `openDesktopStream`
+  puts the headers on the Media (FFmpeg's `http-header-fields` User-Agent beats mpv's `user-agent`), `StreamOpenCheck`,
+  `PlaylistDnsRelay` sessions. Recordings: live ones keep the channel's own agent (`RecordingEntry.headers`), the
+  schedule sends `userAgent` (RecorderService.kt); downloads get it in their headers (Downloader.kt, DesktopRecorder).
+  Catch-up keeps the playlist id + the channel's own agent (`CatchupSession.channelFor`). Copies from another playlist
+  (Connection check, copy fallback, mpv recovery) carry their own playlist's agent. MX Player gets it in its headers
+  (VLC / Just Player take none from an intent). Speed test's provider part, `StreamProbe` (editor stream test,
+  Multiview), Media Hub's IPTV copies, Dispatcharr's stream warm-up.
+- **Left as they are**: Tuliprox's and Dispatcharr's own APIs (`User-Agent: VesperTV`: the app's own integrations, not
+  the provider's lists or streams), channel logos (image cache), free guides.
+- Send log: `User agent: "<playlist>" = <preset or custom> · <string>` in the device lines (one per playlist with a
+  choice). 5 strings x 8 languages. remote.html row + guide.json. Tests: test/playlist_user_agent_test.dart (20),
+  playlist_manager_screen_test (+1), native VideoAssetTest (+2).
+
 ## Favourites drawer + Favourites tab (2026-12-05, Claude, `claude/favourites`)
 Discord (Thefibertek, Shield): "Press the right button and it open Favorites group" (TiviMate: a box of favourite
 channels over the video, what's on, no guide). Owner: "add a favorites drawer that would open on a live stream so a user

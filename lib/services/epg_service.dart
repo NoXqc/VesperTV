@@ -13,6 +13,7 @@ import 'perf_diagnostics.dart';
 import '../utils/constants.dart';
 import 'epg_database.dart';
 import 'epg_channel_info.dart';
+import 'playlist_user_agent.dart';
 import 'programme_search.dart';
 import 'xmltv_parser.dart';
 import 'storage_service.dart';
@@ -944,6 +945,10 @@ class EpgService extends ChangeNotifier {
     final client = http.Client();
     try {
       final request = http.Request('GET', Uri.parse(url));
+      // A provider's own guide (its xmltv.php, an M3U's url-tvg on its
+      // server) asks with the playlist's User-Agent; other guides as before.
+      final agent = PlaylistUserAgent.instance.forUrl(url);
+      if (agent != null) request.headers['User-Agent'] = agent;
       final streamedResponse =
           await client.send(request).timeout(const Duration(seconds: 30));
       if (streamedResponse.statusCode != 200) {

@@ -34,6 +34,8 @@ class PlaylistProfile {
     List<String>? extraEpgUrls,
     this.playlistEpgUrls,
     this.localFile = false,
+    this.userAgentPreset,
+    this.userAgentCustom,
   })  : backupServers = backupServers ?? <String>[],
         extraEpgUrls = extraEpgUrls ?? <String>[];
 
@@ -192,6 +194,21 @@ class PlaylistProfile {
   /// by its folder.
   final bool localFile;
 
+  /// Settings > Playlist Manager > a playlist > User agent (Discord
+  /// suggestion, 2026-12-07: some providers only play, or only play
+  /// without ads, in apps they know): what this playlist's list, Xtream,
+  /// guide and stream requests say they are (`PlaylistUserAgent`). A
+  /// `UserAgentPreset` name, `custom` (the text in [userAgentCustom]), or
+  /// null = VesperTV's own, as before. A channel's own User-Agent from the
+  /// M3U still wins. It describes the provider, so it travels with the
+  /// playlist (sync, Transfer, backups); a name this build doesn't know
+  /// (a newer build's preset) is kept and acts as the default. Older builds
+  /// ignore both fields, and drop them when they save the list.
+  final String? userAgentPreset;
+
+  /// The typed User-Agent when [userAgentPreset] is `custom`.
+  final String? userAgentCustom;
+
   /// This playlist's own guides: the [epgUrl] the user typed, else the
   /// ones its list names ([playlistEpgUrls]).
   List<String> get mainEpgUrls => (epgUrl?.isNotEmpty ?? false)
@@ -264,6 +281,10 @@ class PlaylistProfile {
     List<String>? extraEpgUrls,
     List<String>? playlistEpgUrls,
     bool? localFile,
+    String? userAgentPreset,
+    String? userAgentCustom,
+    // Back to VesperTV's own User-Agent (both fields null).
+    bool clearUserAgent = false,
   }) =>
       PlaylistProfile(
         id: id,
@@ -298,6 +319,10 @@ class PlaylistProfile {
         extraEpgUrls: extraEpgUrls ?? List<String>.from(this.extraEpgUrls),
         playlistEpgUrls: playlistEpgUrls ?? this.playlistEpgUrls,
         localFile: localFile ?? this.localFile,
+        userAgentPreset:
+            clearUserAgent ? null : (userAgentPreset ?? this.userAgentPreset),
+        userAgentCustom:
+            clearUserAgent ? null : (userAgentCustom ?? this.userAgentCustom),
       );
 
   Map<String, dynamic> toJson() => {
@@ -331,6 +356,8 @@ class PlaylistProfile {
         if (playlistEpgUrls != null) 'playlistEpgUrls': playlistEpgUrls,
         // Only when set: every other playlist's JSON stays as it was.
         if (localFile) 'localFile': true,
+        if (userAgentPreset != null) 'userAgentPreset': userAgentPreset,
+        if (userAgentCustom != null) 'userAgentCustom': userAgentCustom,
       };
 
   factory PlaylistProfile.fromJson(Map<String, dynamic> json) =>
@@ -377,7 +404,13 @@ class PlaylistProfile {
             .where((s) => s.isNotEmpty)
             .toList(),
         localFile: json['localFile'] == true,
+        userAgentPreset: _text(json['userAgentPreset']),
+        userAgentCustom: _text(json['userAgentCustom']),
       );
+
+  /// A non-empty string, else null (anything else in the JSON is ignored).
+  static String? _text(Object? value) =>
+      value is String && value.isNotEmpty ? value : null;
 
   bool get isXtream => mode == 'xtream';
 }

@@ -14,6 +14,7 @@ import '../widgets/top_notice_overlay.dart';
 import 'live_stream_format.dart';
 import 'playback_service.dart';
 import 'player_user_agent.dart';
+import 'playlist_user_agent.dart';
 import 'storage_service.dart';
 import 'tuliprox.dart';
 import 'watch_tracker.dart';
@@ -217,10 +218,15 @@ class ExternalPlayer {
   }
 
   /// The headers VesperTV's own player would send: the playlist's / app's
-  /// ([Channel.httpHeaders], DRM entry removed) and VesperTV's User-Agent
-  /// when the channel names none ([PlayerUserAgent]).
+  /// ([Channel.httpHeaders], DRM entry removed), the playlist's User-Agent
+  /// choice when the channel names none ([PlaylistUserAgent]), else
+  /// VesperTV's ([PlayerUserAgent]). MX Player sends them; VLC and Just
+  /// Player take no headers from an intent (ExternalPlayerBridge.kt).
   static Map<String, String> headersFor(Channel channel, {String? userAgent}) {
-    final headers = {...StreamDrm.withoutDrm(channel.httpHeaders)};
+    final headers = {
+      ...StreamDrm.withoutDrm(
+          PlaylistUserAgent.instance.channelHeaders(channel))
+    };
     if (!headers.keys.any((k) => k.toLowerCase() == 'user-agent')) {
       final agent = userAgent ?? PlayerUserAgent.value;
       if (agent.isNotEmpty) headers['User-Agent'] = agent;
