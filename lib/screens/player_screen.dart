@@ -25,7 +25,10 @@ import '../services/channel_numbers.dart';
 import '../services/subtitle_tracks.dart';
 import '../services/watch_game_offer.dart';
 import '../services/live_sources.dart';
+import '../services/play_on_tv/play_on_tv.dart';
+import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
+import '../widgets/play_on_tv_sheet.dart';
 import '../services/skip_segments.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
@@ -711,6 +714,23 @@ class _PlayerScreenState extends State<PlayerScreen>
           !context.read<StorageService>().getSportsOff()
       ? PlayingGame.on(channel.id)
       : null;
+
+  /// Phones: More > Play on TV. A movie / episode goes on at the same point
+  /// on the TV; once it plays there, it pauses here.
+  Future<void> _playOnTv(Channel channel) async {
+    final item =
+        PlayOnTvItems.channel(context.read<PlaylistManager>(), channel);
+    if (item == null) return;
+    final controller = _playback.controller;
+    final at = channel.isLive || controller == null
+        ? null
+        : controller.value.position.inMilliseconds;
+    final answer = await showPlayOnTvSheet(context, item, positionMs: at);
+    if (!mounted || answer?.result != PlayOnTvResult.playing) return;
+    if (_playback.controller?.value.isPlaying ?? false) {
+      await _playback.togglePlayPause();
+    }
+  }
 
   /// Game stats: the game's stats over the whole picture, see-through
   /// ([showFullScreenGameStats]). Watch on a channel there plays it, as the
@@ -2763,6 +2783,17 @@ class _PlayerScreenState extends State<PlayerScreen>
                                             prefs.dataOverlayShown,
                                         onGameStats: _touch && statsGame != null
                                             ? () => unawaited(_openGameStats())
+                                            : null,
+                                        onPlayOnTv: _touch &&
+                                                PlayOnTv.canSend &&
+                                                playback.catchup == null &&
+                                                PlayOnTvItems.channel(
+                                                        context.read<
+                                                            PlaylistManager>(),
+                                                        channel) !=
+                                                    null
+                                            ? () =>
+                                                unawaited(_playOnTv(channel))
                                             : null,
                                         onOpenMultiview:
                                             _multiviewable(channel) &&

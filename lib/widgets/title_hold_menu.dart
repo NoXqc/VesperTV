@@ -11,39 +11,48 @@ import '../models/xtream_series.dart';
 import '../screens/archive_playback.dart';
 import '../services/archive_service.dart';
 import '../services/external_player.dart';
+import '../services/play_on_tv/play_on_tv.dart';
+import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../services/storage_service.dart';
 import '../services/tracker_api.dart';
 import '../services/tracker_sync.dart';
 import 'glass_menu.dart';
 import 'hold_to_activate.dart';
+import 'play_on_tv_sheet.dart';
 import 'tv_dialog_option.dart';
 
 /// Hold OK on a movie / show poster (Movies, TV Shows, Expand catalog,
 /// Search, Media Hub): favourite plus watched / unwatched. Holding used to
 /// toggle the favourite at once, and only episodes (on the show page) could
 /// be marked watched (owner, 2026-11-13). [external]: Open in external
-/// player (a movie on Android, owner 2026-12-03).
-enum TitleHoldAction { favorite, watched, unwatched, external }
+/// player (a movie on Android, owner 2026-12-03). [playOnTv]: Play on TV
+/// (phones, 2026-12-07): handled here, the caller gets null.
+enum TitleHoldAction { favorite, watched, unwatched, external, playOnTv }
 
 /// [watched] is the movie's state; null for a show, which offers both
 /// (whether every episode is watched isn't known before loading them).
 /// [external]: offer Open in external player (the caller checked
-/// `ExternalPlayer.canOpen`).
+/// `ExternalPlayer.canOpen`). [playOnTv]: what Play on TV sends (a phone
+/// offers it first; picked, the TV list opens here and null comes back).
 Future<TitleHoldAction?> showTitleHoldMenu(
   BuildContext context, {
   required String title,
   required bool isFavorite,
   bool? watched,
   bool external = false,
-}) {
+  PlayOnTvItem? playOnTv,
+}) async {
   final show = watched == null;
-  return showGlassMenu<TitleHoldAction>(
+  final action = await showGlassMenu<TitleHoldAction>(
     context: context,
     builder: (ctx) => SwallowHeldActivate(
       child: GlassMenuDialog(
         title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
         children: [
+          if (playOnTvOption(ctx, playOnTv, TitleHoldAction.playOnTv)
+              case final option?)
+            option,
           TvDialogOption(
             autofocus: true,
             onPressed: () => Navigator.pop(ctx, TitleHoldAction.favorite),
@@ -78,6 +87,13 @@ Future<TitleHoldAction?> showTitleHoldMenu(
       ),
     ),
   );
+  if (action == TitleHoldAction.playOnTv) {
+    if (playOnTv != null && context.mounted) {
+      await showPlayOnTvSheet(context, playOnTv);
+    }
+    return null;
+  }
+  return action;
 }
 
 void _toast(BuildContext context, String text) =>
@@ -210,7 +226,8 @@ Future<void> holdHubTitleMenu(
           : null,
       // A film: its stream is picked as Play does, then handed over (a show
       // has no one stream: hold an episode on its page).
-      external: movie && ExternalPlayer.inUse(storage));
+      external: movie && ExternalPlayer.inUse(storage),
+      playOnTv: PlayOnTvItems.hub(source, meta));
   if (!context.mounted || action == null) return;
   if (action == TitleHoldAction.external) {
     await playArchiveTitle(context, source: source, meta: meta, external: true);

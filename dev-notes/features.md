@@ -1345,3 +1345,91 @@ opened its page (cold and warm), ACTION_SEARCH opened Search with the text, a st
 has no Google app for Android TV (Katniss), so its launcher's Search sends ASSIST (an app chooser) and no launcher results
 could be seen: **the real launcher row needs a real Android TV box** (Homatics: check Settings > Google Assistant >
 Searchable apps lists VesperTV). Phone emulator: no index (not a TV), provider empty, app fine.
+## Play on TV (2026-12-07, Claude, `claude/play-on-tv`)
+Owner: "Play on TV option from a phone. Using same wifi or maybe with syncd devices (since now our sync see devices
+name/Id)" -> both: the same Wi-Fi first, the sync relay when the TV isn't on that network. Discord suggestion '"Play
+on Tv" button on Phone'. A phone (Android or iPhone) picks something, Play on TV, a TV by name; VesperTV open on that
+TV plays it.
+
+**Code.** `lib/services/play_on_tv/`: `play_on_tv_protocol.dart` (wire format, sealing, keys: no Flutter),
+`play_on_tv_receiver.dart` (TV: UDP discovery answers, HTTP server, relay long-poll, trust rules),
+`play_on_tv_sender.dart` (phone: discovery, TV list, Wi-Fi then relay), `play_on_tv_resolve.dart` (finds the item in
+the TV's own playlists), `play_on_tv_items.dart` (what the phone sends for a channel / movie / episode / show / Media
+Hub title; `noteHub` remembers Media Hub titles played this run, called from `playArchiveTitle`), `play_on_tv.dart`
+(app singleton: storage, sync, lifecycle). TV side in the app: `lib/screens/play_on_tv/play_on_tv_host.dart`. Phone UI:
+`lib/widgets/play_on_tv_sheet.dart` (`showPlayOnTvSheet`, `playOnTvOption`). Relay: `tools/pair_relay/play_link.py`.
+
+**Who listens.** TV boxes (`DeviceTypeService.television`), Apple TV and computers (`PlayOnTv.canReceive`), while
+VesperTV is in front (`AppLifecycleListener` onHide / onShow in main.dart stops / starts everything). Settings > Backup
+& devices > Play on TV: on by default on TVs, off on computers (a listening app brings up the firewall question
+there); Forget allowed phones. Phones never listen (`canSend`). Idle cost: one relay long-poll (50 s) when the sync is
+on VesperTV's relay; no timers, no busy loop.
+
+**Discovery (Wi-Fi).** No mDNS / Bonjour (a new plugin would need tvOS halves, and iOS needs Apple's multicast
+entitlement for raw multicast / broadcast). A phone sends a small UDP probe (`{"vtv":"play?"}`) to port 47631 by
+broadcast and to every address of its own /24 networks (an iPhone's broadcast fails without the entitlement; the
+unicast sweep only needs the Local Network permission, NSLocalNetworkUsageDescription already in the plists). TVs answer
+only private / loopback addresses, at most 20 answers a second: id, name, kind, HTTP port, and a sync tag (HMAC of the
+TV's id with a key of its sync: a phone of the same sync recognises it, nobody else learns anything). The TV's HTTP
+server takes port 47632 when free (else any), so the address in its sync label stays right. Its sealed
+`SyncDeviceLabel` carries `r` (Play on TV id), `h` / `p` (LAN address and port) while it listens
+(`CloudSyncService.playOnTvLabel`, `refreshPlayOnTvLabel` sends it at once): a synced phone tries that address even
+when the probe got no answer (another subnet), then the relay.
+
+**Messages.** `PlayOnTvItem`: kind (live / movie / episode / show / hub), name, the phone's playlist as a hash of its
+provider account (`syncPlaylistAccount` in sync_merge.dart, the same identity `matchSyncPlaylists` uses: ids differ per
+device) + its id + name, the raw id, group, Xtream show id, show name, season / episode; Media Hub: a hash of the
+source's add-on address (an address can hold a debrid key), a trimmed meta preview, the video id. Never a stream URL:
+the TV plays from its own playlists or says it doesn't have it. `PlayOnTvMessage` adds a random id, the sender's name
+and kind, and the position (a movie / episode goes on at the same point: the TV writes it as its last position before
+playing, both players resume from it). Answers: playing / pin / missing / refused / busy / failed (+ offline /
+unreachable on the phone).
+
+**Trust.** Same sync: AES-256-GCM with keys every device of the sync derives from its secret (HKDF, `vesper-play-v1`,
+never the snapshot's own key). Not on the TV's sync: X25519 (the `cryptography` package, pure Dart): each device has a
+seed kept on the device (`play_on_tv_dev_identity`, never transferred / synced / backed up), the phone seals with the
+shared key; the TV asks once on screen "Allow <phone> to play on this TV?" (Allow focused = OK; Don't allow, Back or a
+minute = no) and remembers the phone's public key (`play_on_tv_dev_allowed`, 20 at most). A no blocks that key 10
+minutes; one question at a time, 5 per 10 minutes at most. Over the Wi-Fi every message is bound to a one-time
+challenge from `GET /vtv-play/hello` (60 s, single use, sealed with the TV's id in the AAD), so a copy can't play
+again; the TV's HTTP server only answers private addresses, 60 requests a minute per address. Through the relay the
+AAD binds the message to the TV's place and the answer to the message id; the TV also drops ids it already took.
+
+**Relay** (`play_link.py`, memory only, routes under `/api/sync/<id>/` so nginx's sync location covers them):
+`GET .../play` (the TV's long-poll, 50 s), `POST .../play/<slot>` (a phone of the sync; waits for the answer: 30 s for
+the TV to take it, then 25 s), `POST .../play/reply`. relay.py checks the sync's token and that the caller's
+X-Sync-Device is a live place on that sync; the target must be a live place (409 no-device) and polling now (409
+offline). 16 KB bodies, 120 messages an hour per sync, the per-IP sync budget, 400 TVs held at once (503 + Retry-After:
+the TV waits 60 s), 200 waiting phones. A poll never writes the sync's meta. Devices on this sync's list gets
+`"play": true` for a place polling now ("Through Sync" on the phone). Only for syncs kept on VesperTV's relay: a sync on
+a Tuliprox / Dispatcharr has Wi-Fi only. Tests: `tools/pair_relay/test_play_link.py` (8) + a Play on TV step in
+`smoke_sync.py`.
+
+**On the TV** (`PlayOnTvHost`): live / movie through `AppVesperHost.playChannel` (the AI `play` tool's path: media_kit
+on Apple TV / computers, the external player when set), an episode with its show's queue like the show page (Next
+episode), a show opens its page, Media Hub through `AppVesperHub.play` (stream picker / Auto-play as on its page).
+Found only among what the active viewer sees (`shownProfiles`, hidden groups / channels: `visibleCatalogMovie`,
+`visibleCatalogShow`). A channel in a group locked with the PIN: the TV answers `pin` at once and shows the PIN pad;
+the right PIN opens its groups for the run (`PlaylistManager.openLocksOf`) and plays. TopNotice "From <phone>: <title>",
+or "<phone> sent <title>: not on this TV".
+
+**On the phone.** Hold menus: TV home's live channel menu, movie / show posters (`showTitleHoldMenu` `playOnTv:`:
+TV home, Search, Expand catalog, Media Hub `holdHubTitleMenu`), Home's row menu (a Continue Watching card goes on where
+it was left), episodes on a show's page (hold now opens a small menu on phones: Play on TV / Mark as watched), movie
+pages (IPTV + Media Hub: a Play on TV button), the player's More (Android `PlayerControls.onPlayOnTv`, iPhone
+`DesktopPlayerScreen` pill): sends with the position and pauses the phone once the TV plays. The sheet lists the
+Wi-Fi's TVs and the sync's TVs / computers merged by id (Same Wi-Fi / Through Sync / Not open now), sends, and shows
+the answer as a snackbar; a phone not on the TV's sync sees "Press OK on <TV> to allow this phone" after 1.5 s.
+
+**Send log** `PlayOnTv:` lines: listening / stopped, no relay path (why, once), TVs found (Wi-Fi / sync / open), the
+path used and the answer, a new phone asked / allowed. No names of content, addresses, keys or ids.
+
+**Apple.** Shared Dart: iPhone sends (its player's More + the menus), Apple TV receives. Native change: only the
+NSLocalNetworkUsageDescription text in ios / tvos / macos Info.plist (no NSBonjourServices: no Bonjour). The tvOS
+receiver binds a UDP socket and an HTTP server (dart:io), like the existing Wi-Fi transfer: check on the tvOS CI build
+and the Game Room Apple TV.
+
+**Tests:** play_on_tv_protocol_test (8: format, sealing, keys, pairing, label, local addresses), play_on_tv_resolve_test
+(6: other playlist ids, name fallback, catalog ids, episodes by number, shows), play_on_tv_lan_test (5: discovery over
+loopback, unsynced phone refused until allowed, synced phone at once, a copied message refused, the relay path both
+ways with a fake relay).

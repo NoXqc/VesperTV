@@ -7,6 +7,7 @@ import '../models/xtream_series.dart';
 import '../services/app_preferences.dart';
 import '../services/catalog_database.dart';
 import '../services/external_player.dart';
+import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../services/search_title_groups.dart';
 import '../services/storage_service.dart';
@@ -709,7 +710,8 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
         title: movie.name,
         isFavorite: playlist.isChannelFavorited(movie.id),
         watched: storage.isFullyWatched(movie.id),
-        external: ExternalPlayer.instance.canOpen(movie));
+        external: ExternalPlayer.instance.canOpen(movie),
+        playOnTv: PlayOnTvItems.channel(playlist, movie));
     if (!context.mounted || action == null) return;
     if (action == TitleHoldAction.external) {
       await openInExternalPlayer(context, movie);
@@ -728,7 +730,9 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
   Future<void> _holdSeries(BuildContext context, PlaylistManager playlist,
       XtreamSeries series) async {
     final action = await showTitleHoldMenu(context,
-        title: series.name, isFavorite: playlist.isSeriesFavorited(series.id));
+        title: series.name,
+        isFavorite: playlist.isSeriesFavorited(series.id),
+        playOnTv: PlayOnTvItems.show(playlist, series));
     if (!context.mounted || action == null) return;
     if (action == TitleHoldAction.favorite) {
       _toggleSeriesFavoriteWithFeedback(playlist, series);

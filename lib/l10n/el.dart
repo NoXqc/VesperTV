@@ -5623,4 +5623,35 @@ const Map<String, String> kElStreams = {
   "Loading guide…": "Φόρτωση οδηγού…",
   "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
       "Κάθε ενημέρωση κατεβάζει και διαβάζει ξανά ολόκληρο τον οδηγό, οπότε η ωριαία ενημέρωση επιβαρύνει περισσότερο τη συσκευή. Σε αργή συσκευή, επιλέξτε 3 ώρες ή περισσότερο. Όταν το VesperTV είναι κλειστό, ο οδηγός ενημερώνεται το πολύ κάθε 3 ώρες.",
+  // Play on TV (2026-12-07).
+  "Play on TV": "Αναπαραγωγή στην τηλεόραση",
+  "Looking for TVs…": "Αναζήτηση τηλεοράσεων…",
+  "No TV found. Open VesperTV on your TV, on the same Wi-Fi or linked with Sync.":
+      "Δεν βρέθηκε τηλεόραση. Ανοίξτε το VesperTV στην τηλεόρασή σας, στο ίδιο Wi-Fi ή συνδεδεμένη με Συγχρονισμό.",
+  "Same Wi-Fi": "Ίδιο Wi-Fi",
+  "Through Sync": "Μέσω Συγχρονισμού",
+  "Not open now": "Δεν είναι ανοιχτό τώρα",
+  "Playing on {tv}": "Αναπαραγωγή στο {tv}",
+  "VesperTV isn't open on {tv}": "Το VesperTV δεν είναι ανοιχτό στο {tv}",
+  "{tv} doesn't have this": "Το {tv} δεν το έχει",
+  "{tv} asks for the PIN": "Το {tv} ζητά το PIN",
+  "{tv} said no": "Το {tv} είπε όχι",
+  "Press OK on {tv} to allow this phone":
+      "Πατήστε OK στο {tv} για να επιτρέψετε αυτό το κινητό",
+  "Couldn't reach {tv}": "Δεν ήταν δυνατή η σύνδεση με το {tv}",
+  "Couldn't play on {tv}": "Δεν ήταν δυνατή η αναπαραγωγή στο {tv}",
+  "Allow {phone} to play on this TV?":
+      "Να επιτραπεί στο {phone} η αναπαραγωγή σε αυτή την τηλεόραση;",
+  "Allow": "Να επιτρέπεται",
+  "Don't allow": "Να μην επιτρέπεται",
+  "From {phone}: {title}": "Από {phone}: {title}",
+  "{phone} sent {title}: not on this TV":
+      "Το {phone} έστειλε {title}: δεν υπάρχει σε αυτή την τηλεόραση",
+  "Phones can send what to play here":
+      "Τα κινητά μπορούν να στείλουν τι θα παίξει εδώ",
+  "A phone with VesperTV on the same Wi-Fi asks once: OK on this screen allows it. Your devices linked with Sync work from anywhere. Only while VesperTV is open.":
+      "Ένα κινητό με VesperTV στο ίδιο Wi-Fi ρωτά μία φορά: το OK σε αυτή την οθόνη το επιτρέπει. Οι συσκευές σας που είναι συνδεδεμένες με Συγχρονισμό λειτουργούν από παντού. Μόνο όσο το VesperTV είναι ανοιχτό.",
+  "Forget allowed phones": "Ξεχάστε τα επιτρεπόμενα κινητά",
+  "Each phone asks again next time":
+      "Κάθε κινητό θα ρωτήσει ξανά την επόμενη φορά",
 };

@@ -33,7 +33,9 @@ import '../services/home_wallpaper.dart';
 import '../services/logo_colors.dart';
 import '../services/multiview_sports.dart';
 import '../services/playback_service.dart';
+import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
+import '../widgets/play_on_tv_sheet.dart';
 import '../services/recording_service.dart';
 import '../services/remote_buttons.dart';
 import '../services/storage_service.dart';
@@ -1840,6 +1842,10 @@ class _HomeScreenState extends State<HomeScreen> {
     // A channel card (not a game's) or a Continue Watching movie / episode:
     // Open in external player (Android).
     final channel = item?.game == null ? (item?.resume ?? item?.preview) : null;
+    // Phones: the card's channel / movie / episode on a TV (Play on TV).
+    final tvItem = channel == null
+        ? null
+        : PlayOnTvItems.channel(context.read<PlaylistManager>(), channel);
     final choice = await showGlassMenu<String>(
       context: context,
       builder: (context) => GlassMenuDialog(
@@ -1877,6 +1883,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: () => Navigator.of(context).pop('remove'),
               child: Text(tr(item!.removeLabel)),
             ),
+          if (playOnTvOption(context, tvItem, 'tv') case final option?) option,
           if (externalPlayerOption(context, channel, 'external')
               case final option?)
             option,
@@ -1919,6 +1926,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (choice == 'external' && channel != null) {
       _miniTimer?.cancel();
       await openInExternalPlayer(context, channel);
+      return;
+    }
+    if (choice == 'tv' && tvItem != null && channel != null) {
+      // A Continue Watching card goes on where it was left.
+      final at = channel.isLive ? 0 : storage.getLastPosition(channel.id);
+      await showPlayOnTvSheet(context, tvItem, positionMs: at > 0 ? at : null);
       return;
     }
     if (choice == 'expand') {

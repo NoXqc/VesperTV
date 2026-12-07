@@ -30,6 +30,19 @@ Server half of Add Playlist > **From my phone** when the phone is *not* on the T
   Reset (`X-Sync-Revoke: 1`) overwrites the old encrypted snapshot, drops its slots and leaves
   only an opaque reset marker for 30 days. Later PUTs on the old id return 410; GETs do not
   extend the marker's expiry. The relay never decrypts the snapshot or marker.
+- **Play on TV** (`play_link.py`, 2026-12-07, `lib/services/play_on_tv/`): a phone on a sync asks one of the sync's
+  TVs to play something when they aren't on the same Wi-Fi. While VesperTV is open on a TV of the sync, it holds one
+  long-poll for its own place: `GET /api/sync/<id>/play` (50 s; 200 `{"id","from","b"}` or 204). A phone of the same
+  sync posts the sealed message to `POST /api/sync/<id>/play/<slot>` and waits for the answer (30 s for the TV to take
+  it, then 25 s): 200 + the TV's sealed answer, 409 `X-Play-Error: offline` (not open there) or `no-device` (not a live
+  place of this sync), 504 `no-answer`. The TV answers with `POST /api/sync/<id>/play/reply` `{"id","b"}`. Every call
+  needs the sync's `X-Vault-Token` and the caller's own `X-Sync-Device` holding a live place (403 `not-on-sync`); 410
+  after a reset. Memory only (nothing on disk, a poll never touches the sync's meta), keyed by a hash of the sync id +
+  place; message and answer are sealed on the devices (AES-GCM, a key every device of the sync derives from its
+  secret): the relay can't read them. Caps: 16 KB bodies, 120 messages an hour per sync, the per-IP sync budget, 400
+  TVs held open at once (503 + `Retry-After: 60`), 200 waiting phones, 5 queued per TV. `GET /api/sync/<id>/devices`
+  adds `"play": true` for a place polling now. Same nginx `/api/sync/` location (its 60 s read timeout covers the 50 s
+  poll and the phone's 55 s wait). Tests: `test_play_link.py`; `smoke_sync.py` sends one fixture message through.
 - **Send log** (`POST /api/log`, Settings > Device & data, `lib/services/app_log.dart`): the app
   sends its redacted log as text with an `X-Log-Code` (`LOG-XXXXXX`); the relay posts it as a
   file to the owner's private Discord channel and keeps nothing. 1 MB cap, 5 an hour per IP (+
@@ -68,7 +81,9 @@ fixture tokens and a patched clock. Covers 90-day expiry/pruning, daily touch (i
 304), the exact 4 MB cap, 429 per IP/hour, 412/403/304, fourth-device GET/PUT refusal,
 leave and 30-day slot expiry, reset wipe/410/fixed marker expiry, hashed device metadata,
 single-use links versus multi-read Transfer, device-header enforcement and shared disk cap.
-All expiry checks use a patched clock. The smoke runs only against a disposable local relay.
+`test_play_link.py` (Play on TV): a message to a polling TV and its answer back, offline / no-answer / no-device,
+only live places with the sync's token, size and per-sync limits, a reset sync, the devices list's `play` flag, and
+nothing written to disk. All expiry checks use a patched clock. The smoke runs only against a disposable local relay.
 
 ## Device-limit / reset-wipe redeploy (pending owner approval)
 
@@ -119,6 +134,32 @@ All device ids and tokens are random fixtures and are never printed. The public 
 verifies the nginx body limit/proxy route and new `/device` endpoint. It sends no logs, calls
 no Discord API and touches no existing user blob. Record approved rollout/smoke results
 in root `HANDOFF.md` and lasting server changes in the owner's private VPS notes.
+
+## Play on TV redeploy (pending owner approval, 2026-12-07)
+
+**Not deployed.** Same rules as above: the owner approves the exact commands first; private details from the owner's
+VPS notes. Files: `relay.py` (routes + the devices list's `play` flag), the new `play_link.py` (next to `relay.py`, it
+is imported), and the updated `smoke_sync.py`. No nginx, unit or env change.
+
+```sh
+set -eu
+: "${PAIR_RELAY_STAGED:?reviewed staged relay.py path}"
+: "${PAIR_PLAY_STAGED:?reviewed staged play_link.py path}"
+: "${PAIR_SMOKE_STAGED:?reviewed staged smoke_sync.py path}"
+python3 -m py_compile "$PAIR_RELAY_STAGED" "$PAIR_PLAY_STAGED" "$PAIR_SMOKE_STAGED"
+nginx -t
+cp /opt/pair-relay/relay.py /opt/pair-relay/relay.py.bak.$(date +%Y%m%d-%H%M%S)
+cp "$PAIR_PLAY_STAGED" /opt/pair-relay/play_link.py
+cp "$PAIR_RELAY_STAGED" /opt/pair-relay/relay.py
+systemctl restart pair-relay
+systemctl is-active pair-relay
+python3 "$PAIR_SMOKE_STAGED" http://127.0.0.1:8930
+python3 "$PAIR_SMOKE_STAGED" https://pair.vespertv.app
+```
+
+Restart only pair-relay. Rollback: the timestamped `relay.py.bak.*` back in place (the old relay ignores
+`play_link.py`). Watch `journalctl -u pair-relay` and the service's memory after a day: every open TV on a sync holds
+one thread for its poll (`MAX_POLLERS` 400 caps it).
 
 ## Fresh install (VPS)
 

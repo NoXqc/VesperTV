@@ -10,11 +10,13 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/playlist_profile.dart';
 import 'cloud_sync.dart';
-import 'cloud_transfer.dart' show CloudTransfer;
+import 'cloud_transfer.dart' show CloudTransfer, VaultKeys;
 import 'device_memory_service.dart' show DeviceTypeService;
 import 'device_transfer.dart' show TransferException;
 import 'dispatcharr.dart' show Dispatcharr;
 import 'perf_diagnostics.dart';
+import 'play_on_tv/play_on_tv_protocol.dart'
+    show PlayOnTvSyncAccess, PlayOnTvSyncKeys;
 import '../utils/constants.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 import 'storage_service.dart';
@@ -205,10 +207,73 @@ class CloudSyncService extends ChangeNotifier {
   @visibleForTesting
   static Future<SyncDeviceLabel> Function() describe = describeSyncDevice;
 
-  Future<String?>? _label;
-  Future<String?> _deviceLabel() => _label ??= describe()
-      .then<String?>((l) => l.encode())
-      .catchError((Object _) => null);
+  Future<SyncDeviceLabel?>? _label;
+  Future<String?> _deviceLabel() async {
+    final base = await (_label ??= describe()
+        .then<SyncDeviceLabel?>((l) => l)
+        .catchError((Object _) => null));
+    if (base == null) return null;
+    final play = playOnTvLabel?.call();
+    return (play == null
+            ? base
+            : base.withPlayOnTv(
+                playId: play.id, lanHost: play.host, lanPort: play.port))
+        .encode();
+  }
+
+  /// Play on TV's part of this device's label while it listens (its id and
+  /// Wi-Fi address), set by PlayOnTv; null = nothing to add.
+  static ({String id, String? host, int? port})? Function()? playOnTvLabel;
+
+  /// This device's name as Devices on this sync shows it (Play on TV's
+  /// notices); null until known.
+  Future<String?> deviceName() async {
+    final base = await (_label ??= describe()
+        .then<SyncDeviceLabel?>((l) => l)
+        .catchError((Object _) => null));
+    return base?.name;
+  }
+
+  /// Play on TV started or stopped listening: when this device's label
+  /// changed (its Wi-Fi address), one light sync takes it to the relay now
+  /// instead of at the next 5-minute sync (a 304 when nothing else changed).
+  Future<void> refreshPlayOnTvLabel() async {
+    if (_status != SyncStatus.on || _syncing) return;
+    final engine = _engine;
+    final label = await _deviceLabel();
+    if (engine == null || label == null || engine.deviceLabel == label) return;
+    try {
+      await syncNow(pushLocal: false);
+    } catch (e) {
+      debugPrint('Sync: label update failed ($e)');
+    }
+  }
+
+  ({List<int> secret, PlayOnTvSyncKeys keys, VaultKeys vault})? _playKeys;
+
+  /// Play on TV: this device's place on its sync (null = not syncing), with
+  /// the keys every device of the sync derives from its secret. The relay
+  /// path only when the sync lives on VesperTV's relay.
+  Future<PlayOnTvSyncAccess?> playOnTvAccess() async {
+    if (_status != SyncStatus.on) return null;
+    final state = await (await _ensureEngine()).store.load();
+    final deviceId = state?.deviceId;
+    if (state == null || deviceId == null) return null;
+    var cached = _playKeys;
+    if (cached == null || !listEquals(cached.secret, state.secret)) {
+      cached = _playKeys = (
+        secret: List<int>.of(state.secret),
+        keys: await PlayOnTvSyncKeys.fromSecret(state.secret),
+        vault: await VaultKeys.fromMaster(state.secret),
+      );
+    }
+    return PlayOnTvSyncAccess(
+        syncId: cached.vault.id,
+        token: cached.vault.token,
+        deviceId: deviceId,
+        keys: cached.keys,
+        relayRoot: state.server == null ? SyncServer.relayRoot : null);
+  }
 
   Future<SyncEngine> _ensureEngine() async {
     final existing = _engine;

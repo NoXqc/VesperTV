@@ -14,7 +14,10 @@ import '../models/channel.dart';
 import '../models/vod_details.dart';
 import '../services/desktop_mini_player.dart';
 import '../services/playback_service.dart';
+import '../services/play_on_tv/play_on_tv.dart';
+import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
+import '../widgets/play_on_tv_sheet.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
 import '../services/tracker_api.dart';
@@ -88,6 +91,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   final _watchListNode = FocusNode(debugLabel: 'movie-watch-list');
   final _downloadNode = FocusNode(debugLabel: 'movie-download');
   final _externalNode = FocusNode(debugLabel: 'movie-external');
+  final _playOnTvNode = FocusNode(debugLabel: 'movie-play-on-tv');
   final _castPortraitNode = FocusNode(debugLabel: 'movie-cast-portraits');
   bool get _canCast =>
       (context.read<StorageService>().getTmdbApiKey() ?? '').trim().isNotEmpty;
@@ -156,6 +160,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _watchListNode,
       _downloadNode,
       _externalNode,
+      _playOnTvNode,
       _castPortraitNode
     ]) {
       n.dispose();
@@ -605,6 +610,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     // Android with a Player app set up (the player's tile rule); the names
     // are in the header line and the photos below (Down), so no Cast button.
     final external = ExternalPlayer.showsPlayerButton(current, storage);
+    // Phones: this movie on a TV, at the same point.
+    final tvItem = PlayOnTv.canSend
+        ? PlayOnTvItems.channel(context.read<PlaylistManager>(), current)
+        : null;
     final nodes = <FocusNode>[
       _playNode,
       _trailerNode,
@@ -687,6 +696,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             label: tr('Play in external player'),
             scale: s,
             onPressed: _playExternal,
+            onFocused: _revealTop,
+          ),
+        if (tvItem != null)
+          DetailPillButton(
+            focusNode: _playOnTvNode,
+            icon: Icons.cast,
+            label: tr('Play on TV'),
+            scale: s,
+            onPressed: () => unawaited(showPlayOnTvSheet(context, tvItem,
+                positionMs: resume ? positionMs : null)),
             onFocused: _revealTop,
           ),
       ],

@@ -1017,6 +1017,22 @@ class StorageService {
   Future<void> setAiLinkEnabled(bool value) =>
       _prefs.setBool(AppConstants.keyAiLinkEnabled, value);
 
+  /// Play on TV's receiver switch; null = never set (the device's default).
+  bool? getPlayOnTvOn() => _prefs.getBool(AppConstants.keyPlayOnTvOn);
+  Future<void> setPlayOnTvOn(bool value) =>
+      _prefs.setBool(AppConstants.keyPlayOnTvOn, value);
+
+  String? getPlayOnTvIdentity() =>
+      _prefs.getString(AppConstants.keyPlayOnTvIdentity);
+  Future<void> setPlayOnTvIdentity(String json) =>
+      _prefs.setString(AppConstants.keyPlayOnTvIdentity, json);
+
+  String? getPlayOnTvAllowed() =>
+      _prefs.getString(AppConstants.keyPlayOnTvAllowed);
+  Future<void> setPlayOnTvAllowed(String? json) => json == null
+      ? _prefs.remove(AppConstants.keyPlayOnTvAllowed)
+      : _prefs.setString(AppConstants.keyPlayOnTvAllowed, json);
+
   /// See [AppConstants.keyAiEditorUndo].
   String? getAiEditorUndo() =>
       _prefs.getString(_vk(AppConstants.keyAiEditorUndo));
@@ -2858,6 +2874,8 @@ class StorageService {
     AppConstants.keyMatchScoreAlerts,
     _goalPhoneCheckpoint,
     AppConstants.keyAiDevicePrefix,
+    // Play on TV's keys and allowed phones: this device's own.
+    AppConstants.keyPlayOnTvPrefix,
     AppConstants.keySportsDbRounds,
     AppConstants.keyNextEpisodes,
     // Rewritten every 15 s while catch-up plays (CatchupResume).

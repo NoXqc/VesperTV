@@ -167,7 +167,12 @@ String syncDeviceSlot(String deviceId) =>
 /// the place without being able to read it.
 class SyncDeviceLabel {
   const SyncDeviceLabel(
-      {required this.name, this.kind = 'other', this.app = ''});
+      {required this.name,
+      this.kind = 'other',
+      this.app = '',
+      this.playId,
+      this.lanHost,
+      this.lanPort});
 
   /// "onn 4K Pro Streaming Device", "Apple TV", "Windows · DESKTOP-1".
   final String name;
@@ -178,10 +183,32 @@ class SyncDeviceLabel {
   /// VesperTV's version on it ("1.0.74").
   final String app;
 
+  /// Play on TV (play_on_tv_protocol.dart), while it listens: its Play on
+  /// TV id and where its Wi-Fi server was last ("192.168.1.20", 47632), so
+  /// a phone of the sync on the same Wi-Fi goes straight there. Sealed like
+  /// the rest: the relay never reads the address.
+  final String? playId;
+  final String? lanHost;
+  final int? lanPort;
+
+  /// This label with Play on TV's part ([playId] null = none).
+  SyncDeviceLabel withPlayOnTv(
+          {String? playId, String? lanHost, int? lanPort}) =>
+      SyncDeviceLabel(
+          name: name,
+          kind: kind,
+          app: app,
+          playId: playId,
+          lanHost: playId == null ? null : lanHost,
+          lanPort: playId == null ? null : lanPort);
+
   String encode() => jsonEncode({
         'n': name.length > 60 ? name.substring(0, 60) : name,
         'k': kind,
         if (app.isNotEmpty) 'a': app,
+        if (playId != null) 'r': playId,
+        if (playId != null && lanHost != null) 'h': lanHost,
+        if (playId != null && lanPort != null) 'p': lanPort,
       });
 
   static SyncDeviceLabel? decode(String text) {
@@ -191,7 +218,10 @@ class SyncDeviceLabel {
       return SyncDeviceLabel(
           name: m['n'] as String,
           kind: m['k'] is String ? m['k'] as String : 'other',
-          app: m['a'] is String ? m['a'] as String : '');
+          app: m['a'] is String ? m['a'] as String : '',
+          playId: m['r'] is String ? m['r'] as String : null,
+          lanHost: m['h'] is String ? m['h'] as String : null,
+          lanPort: m['p'] is num ? (m['p'] as num).toInt() : null);
     } catch (_) {
       return null;
     }
@@ -201,7 +231,11 @@ class SyncDeviceLabel {
 /// One place on the sync as the relay lists it.
 class SyncDeviceSlot {
   const SyncDeviceSlot(
-      {required this.id, required this.seen, this.you = false, this.label});
+      {required this.id,
+      required this.seen,
+      this.you = false,
+      this.label,
+      this.playOnline = false});
 
   /// [syncDeviceSlot] of the device's id.
   final String id;
@@ -214,6 +248,10 @@ class SyncDeviceSlot {
 
   /// Null: a device that sends no name yet (1.0.73 and older).
   final SyncDeviceLabel? label;
+
+  /// Play on TV: VesperTV is open there and takes messages through the
+  /// relay now (its long-poll, tools/pair_relay/play_link.py).
+  final bool playOnline;
 }
 
 /// Devices on this sync: the places in use, most recently seen first.
@@ -538,6 +576,7 @@ class SyncClient {
           seen: DateTime.fromMillisecondsSinceEpoch(
               ((d['seen'] as num) * 1000).round()),
           you: d['you'] == true,
+          playOnline: d['play'] == true,
           label: d['label'] is String
               ? await _openLabel(d['label'] as String)
               : null));

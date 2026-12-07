@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../widgets/archive_discovery_panel.dart';
 import '../widgets/detail_trailer.dart';
 import '../services/app_preferences.dart';
@@ -11,6 +13,9 @@ import 'package:provider/provider.dart';
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import '../services/archive_service.dart';
+import '../services/play_on_tv/play_on_tv.dart';
+import '../services/play_on_tv/play_on_tv_items.dart';
+import '../widgets/play_on_tv_sheet.dart';
 import '../services/storage_service.dart';
 import '../services/tracker_sync.dart';
 import '../services/external_player.dart';
@@ -56,6 +61,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
   final _restartNode = FocusNode(debugLabel: 'archive-restart');
   final _discoveryNode = FocusNode(debugLabel: 'archive-discovery');
   final _externalNode = FocusNode(debugLabel: 'archive-external');
+  final _playOnTvNode = FocusNode(debugLabel: 'archive-play-on-tv');
   final _watchListNode = FocusNode(debugLabel: 'archive-watch-list');
   final _downloadNode = FocusNode(debugLabel: 'archive-download');
   final _pageScroll = ScrollController();
@@ -98,6 +104,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     _playNode.dispose();
     _restartNode.dispose();
     _externalNode.dispose();
+    _playOnTvNode.dispose();
     _watchListNode.dispose();
     _downloadNode.dispose();
     _discoveryNode.dispose();
@@ -341,6 +348,17 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
                 label: tr('Play in external player'),
                 scale: 1,
                 onPressed: () => _play(restart: watched, external: true),
+              ),
+            // Phones: this movie on a TV, at the same point.
+            if (PlayOnTv.canSend)
+              DetailPillButton(
+                focusNode: _playOnTvNode,
+                icon: Icons.cast,
+                label: tr('Play on TV'),
+                scale: 1,
+                onPressed: () => unawaited(showPlayOnTvSheet(
+                    context, PlayOnTvItems.hub(widget.source, meta),
+                    positionMs: resume ? positionMs : null)),
               ),
           ]),
         ),

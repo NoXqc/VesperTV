@@ -5493,4 +5493,34 @@ const Map<String, String> kPlStreams = {
   "Loading guide…": "Wczytywanie przewodnika…",
   "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
       "Każda aktualizacja pobiera i wczytuje cały przewodnik od nowa, więc co godzinę bardziej obciąża urządzenie. Na wolnym urządzeniu wybierz 3 godziny lub więcej. Gdy VesperTV jest zamknięty, przewodnik aktualizuje się najwyżej co 3 godziny.",
+  // Play on TV (2026-12-07).
+  "Play on TV": "Odtwórz na telewizorze",
+  "Looking for TVs…": "Szukanie telewizorów…",
+  "No TV found. Open VesperTV on your TV, on the same Wi-Fi or linked with Sync.":
+      "Nie znaleziono telewizora. Otwórz VesperTV na telewizorze, w tej samej sieci Wi-Fi lub połączonym przez Synchronizację.",
+  "Same Wi-Fi": "Ta sama sieć Wi-Fi",
+  "Through Sync": "Przez Synchronizację",
+  "Not open now": "Teraz nie jest otwarty",
+  "Playing on {tv}": "Odtwarzanie na: {tv}",
+  "VesperTV isn't open on {tv}": "VesperTV nie jest otwarty na: {tv}",
+  "{tv} doesn't have this": "{tv} tego nie ma",
+  "{tv} asks for the PIN": "{tv} prosi o PIN",
+  "{tv} said no": "{tv} odmówił",
+  "Press OK on {tv} to allow this phone":
+      "Naciśnij OK na: {tv}, aby zezwolić temu telefonowi",
+  "Couldn't reach {tv}": "Nie można połączyć z: {tv}",
+  "Couldn't play on {tv}": "Nie można odtworzyć na: {tv}",
+  "Allow {phone} to play on this TV?":
+      "Zezwolić telefonowi {phone} na odtwarzanie na tym telewizorze?",
+  "Allow": "Zezwól",
+  "Don't allow": "Nie zezwalaj",
+  "From {phone}: {title}": "Od {phone}: {title}",
+  "{phone} sent {title}: not on this TV":
+      "{phone} wysłał: {title} – brak na tym telewizorze",
+  "Phones can send what to play here": "Telefony mogą wysyłać, co tu odtworzyć",
+  "A phone with VesperTV on the same Wi-Fi asks once: OK on this screen allows it. Your devices linked with Sync work from anywhere. Only while VesperTV is open.":
+      "Telefon z VesperTV w tej samej sieci Wi-Fi pyta raz: OK na tym ekranie zezwala. Twoje urządzenia połączone przez Synchronizację działają z każdego miejsca. Tylko gdy VesperTV jest otwarty.",
+  "Forget allowed phones": "Zapomnij dozwolone telefony",
+  "Each phone asks again next time":
+      "Każdy telefon zapyta ponownie następnym razem",
 };

@@ -26,6 +26,7 @@ import '../../services/external_player.dart';
 import '../../services/launcher_channels.dart';
 import '../../services/launcher_search.dart';
 import '../../services/playback_service.dart';
+import '../../services/play_on_tv/play_on_tv.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/recording_service.dart';
 import '../../services/tuliprox.dart';
@@ -2363,9 +2364,42 @@ class SettingsCatalog {
                   subtitle: tr('What changed in each version'),
                   page: (_) => const ReleaseNotesScreen()),
           ]),
+          if (PlayOnTv.canReceive) _playOnTv(),
           if (_prefs.isTelevision) _remote(),
         ],
       );
+
+  /// Play on TV (2026-12-07): phones send what to play to this TV / computer
+  /// while VesperTV is open here (services/play_on_tv/).
+  SettingsSection _playOnTv() {
+    final play = PlayOnTv.instance;
+    final allowed = play.allowed;
+    return SettingsSection(title: tr('Play on TV'), [
+      SettingsToggle(
+          id: 'play_on_tv',
+          icon: Icons.cast,
+          title: tr('Play on TV'),
+          subtitle: tr('Phones can send what to play here'),
+          help: tr(
+              'A phone with VesperTV on the same Wi-Fi asks once: OK on this screen allows it. Your devices linked with Sync work from anywhere. Only while VesperTV is open.'),
+          value: play.enabled,
+          onChanged: (v) async {
+            await play.setEnabled(v);
+            refresh();
+          }),
+      if (allowed.isNotEmpty)
+        SettingsAction(
+            id: 'play_on_tv_forget',
+            icon: Icons.phonelink_erase,
+            title: tr('Forget allowed phones'),
+            subtitle: tr('Each phone asks again next time'),
+            value: '${allowed.length}',
+            run: (c) async {
+              await play.forgetAllowed();
+              refresh();
+            }),
+    ]);
+  }
 
   /// A TV box's remote (owner, 2026-11-11: a remote is a device): its spare
   /// buttons and the full-screen player's arrows ([RemoteButtons]).

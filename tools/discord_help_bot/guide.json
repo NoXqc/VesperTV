@@ -2056,6 +2056,22 @@
     "url": "https://vespertv.app/remote.html#Sync"
   },
   {
+    "id": "47843da3482c8a18",
+    "category": "Sync",
+    "title": "Play on TV from your phone",
+    "answer": "Pick something on your phone, choose Play on TV, then pick the TV. VesperTV must be open on that TV (Android TV box, Apple TV, or a computer with Play on TV turned on). TVs on the same Wi-Fi show as Same Wi-Fi; your other devices linked with Sync show as Through Sync and work from anywhere (sync kept on VesperTV's server). From the player, a movie or episode goes on at the same point on the TV and pauses on the phone. The TV plays it from its own playlists, so its profile, history and parental PIN rules apply: a group locked with the PIN asks for it on the TV. If the TV doesn't have the channel or title, both screens say so. A phone that isn't on the TV's sync asks once: the TV shows Allow (phone) to play on this TV?, and OK remembers it. Messages are sealed; our server can't read them.",
+    "controls": "Phone: hold a channel, movie, episode or Media Hub title > Play on TV · player More > Play on TV PHONES · IPHONE",
+    "url": "https://vespertv.app/remote.html#Sync"
+  },
+  {
+    "id": "64e150edfad0f0f7",
+    "category": "Sync",
+    "title": "Let phones play on this TV",
+    "answer": "On by default on TV boxes and Apple TV, off on computers (turning it on may bring up the firewall's question). It only listens while VesperTV is open on the screen. Forget allowed phones makes every phone that isn't on your sync ask again.",
+    "controls": "Settings > Backup & devices > Play on TV",
+    "url": "https://vespertv.app/remote.html#Sync"
+  },
+  {
     "id": "8b2b16db2844665d",
     "category": "Sync",
     "title": "Sync now and last sync time",

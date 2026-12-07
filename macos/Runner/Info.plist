@@ -25,7 +25,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>VesperTV uses your local network to transfer your setup to another device and to receive playlists sent from your phone.</string>
+	<string>VesperTV uses your local network to transfer your setup to another device, to receive playlists sent from your phone, and to play what a phone sends with Play on TV.</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>

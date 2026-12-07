@@ -5660,4 +5660,35 @@ const Map<String, String> kPtStreams = {
   "Loading guide…": "A carregar o guia…",
   "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
       "Cada atualização transfere e lê de novo todo o guia, por isso de hora a hora a box trabalha mais. Numa box lenta, escolhe 3 horas ou mais. Com o VesperTV fechado, o guia atualiza-se no máximo de 3 em 3 horas.",
+  // Play on TV (2026-12-07).
+  "Play on TV": "Reproduzir na TV",
+  "Looking for TVs…": "A procurar TVs…",
+  "No TV found. Open VesperTV on your TV, on the same Wi-Fi or linked with Sync.":
+      "Nenhuma TV encontrada. Abre o VesperTV na tua TV, na mesma rede Wi-Fi ou ligada com Sincronização.",
+  "Same Wi-Fi": "Mesmo Wi-Fi",
+  "Through Sync": "Por Sincronização",
+  "Not open now": "Não aberto agora",
+  "Playing on {tv}": "A reproduzir em {tv}",
+  "VesperTV isn't open on {tv}": "O VesperTV não está aberto em {tv}",
+  "{tv} doesn't have this": "{tv} não tem isto",
+  "{tv} asks for the PIN": "{tv} pede o PIN",
+  "{tv} said no": "{tv} disse que não",
+  "Press OK on {tv} to allow this phone":
+      "Prime OK em {tv} para permitir este telemóvel",
+  "Couldn't reach {tv}": "Não foi possível contactar {tv}",
+  "Couldn't play on {tv}": "Não foi possível reproduzir em {tv}",
+  "Allow {phone} to play on this TV?":
+      "Permitir que {phone} reproduza nesta TV?",
+  "Allow": "Permitir",
+  "Don't allow": "Não permitir",
+  "From {phone}: {title}": "De {phone}: {title}",
+  "{phone} sent {title}: not on this TV":
+      "{phone} enviou {title}: não está nesta TV",
+  "Phones can send what to play here":
+      "Os telemóveis podem enviar o que reproduzir aqui",
+  "A phone with VesperTV on the same Wi-Fi asks once: OK on this screen allows it. Your devices linked with Sync work from anywhere. Only while VesperTV is open.":
+      "Um telemóvel com o VesperTV na mesma rede Wi-Fi pergunta uma só vez: OK neste ecrã permite. Os teus dispositivos ligados com Sincronização funcionam de qualquer lado. Só enquanto o VesperTV está aberto.",
+  "Forget allowed phones": "Esquecer telemóveis permitidos",
+  "Each phone asks again next time":
+      "Cada telemóvel volta a perguntar da próxima vez",
 };

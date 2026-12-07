@@ -53,7 +53,9 @@ import 'external_player_open.dart';
 import '../services/playback_service.dart';
 import '../services/guide_key.dart';
 import '../services/profile_gate.dart';
+import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
+import '../widgets/play_on_tv_sheet.dart';
 import '../services/user_groups.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
@@ -1675,6 +1677,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onPressed: () => Navigator.of(context).pop('startOver'),
               child: twoLines(tr('Watch from the start'), onAir.title),
             ),
+          // Phones: this channel on a TV (Play on TV).
+          if (playOnTvOption(
+                  context, PlayOnTvItems.channel(playlist, channel), 'tv')
+              case final option?)
+            option,
           // Android: this channel in the viewer's other player app.
           if (externalPlayerOption(context, channel, 'external')
               case final option?)
@@ -1809,6 +1816,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     switch (choice) {
       case 'external':
         await openInExternalPlayer(context, channel);
+      case 'tv':
+        if (PlayOnTvItems.channel(playlist, channel) case final item?) {
+          await showPlayOnTvSheet(context, item);
+        }
       case 'sortFavorites':
         await _sortFavoriteChannels(menuViewer);
       case 'settings':
@@ -8822,7 +8833,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         title: movie.name,
         isFavorite: movie.isFavorite,
         watched: watched,
-        external: ExternalPlayer.instance.canOpen(movie));
+        external: ExternalPlayer.instance.canOpen(movie),
+        playOnTv:
+            PlayOnTvItems.channel(context.read<PlaylistManager>(), movie));
     if (!mounted || action == null) return;
     if (action == TitleHoldAction.external) {
       await openInExternalPlayer(context, movie);
@@ -8847,10 +8860,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       series.isFavorite =
           context.read<PlaylistManager>().isSeriesFavorited(series.id);
     }
+    final playlist = context.read<PlaylistManager>();
     final action = await showTitleHoldMenu(context,
         title: series.name,
         isFavorite: series.isFavorite,
-        external: resume != null && ExternalPlayer.instance.canOpen(resume));
+        external: resume != null && ExternalPlayer.instance.canOpen(resume),
+        // A Continue Watching card: its episode, where it was left.
+        playOnTv:
+            (resume == null ? null : PlayOnTvItems.channel(playlist, resume)) ??
+                PlayOnTvItems.show(playlist, series));
     if (!mounted || action == null) return;
     if (action == TitleHoldAction.external && resume != null) {
       await openInExternalPlayer(context, resume);

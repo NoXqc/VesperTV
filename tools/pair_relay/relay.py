@@ -87,6 +87,13 @@ PAIR_LOG_WEBHOOK (the Discord webhook URL) and PAIR_LOG_READ_KEY are
 secrets: they live only in /etc/pair-relay.env on the VPS (the key also in
 the repo's VESPER_LOG_READ_KEY Actions secret), never in the repo.
 
+**Play on TV** (play_link.py): a phone of a sync asks one of the sync's
+TVs to play something through a long-poll; messages are sealed on the
+devices and kept in memory only (at most 30 s).
+
+    GET  /api/sync/<id>/play, POST /api/sync/<id>/play/<slot>,
+    POST /api/sync/<id>/play/reply   (see play_link.py)
+
 **Vesper AI link** (ai_link.py): an AI app's MCP requests and the phone
 page reach the viewer's TV through a long-poll; nothing is stored.
 
@@ -109,6 +116,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import ai_link
+import play_link
 
 HOST = os.environ.get("PAIR_HOST", "127.0.0.1")
 PORT = int(os.environ.get("PAIR_PORT", "8930"))
@@ -161,6 +169,10 @@ DEVICE_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 SYNC_DEVICE_RE = re.compile(r"^/api/sync/([A-Za-z0-9_-]{22,64})/device$")
 SYNC_DEVICES_RE = re.compile(
     r"^/api/sync/([A-Za-z0-9_-]{22,64})/devices(?:/([0-9a-f]{32}))?$")
+# Play on TV (play_link.py): the TV's poll, a phone's message to a place,
+# the TV's answer.
+SYNC_PLAY_RE = re.compile(
+    r"^/api/sync/([A-Za-z0-9_-]{22,64})/play(?:/([0-9a-f]{32}|reply))?$")
 # Test builds +609/+610 send no device id; turn on once those are gone.
 REQUIRE_DEVICE = os.environ.get("PAIR_SYNC_REQUIRE_DEVICE", "") == "1"
 VERSION_RE = re.compile(r'^(?:W/)?"?(\d{1,12})"?$')
@@ -450,6 +462,14 @@ class Handler(BaseHTTPRequestHandler):
             if not self._app_ok() or not self._sync_rate_ok():
                 return
             return self._sync_devices(ds.group(1))
+        sp = SYNC_PLAY_RE.match(path)
+        if sp and not sp.group(2):
+            if not self._app_ok() or not self._sync_rate_ok():
+                return
+            access = self._play_access(sp.group(1))
+            if access is None:
+                return
+            return play_link.poll(self, sp.group(1), access[0])
         m = ID_RE.match(path)
         if not m:
             return self._send(404)
@@ -512,6 +532,24 @@ class Handler(BaseHTTPRequestHandler):
             if not self._app_ok():
                 return
             return ai_link.reply(self)
+        sp = SYNC_PLAY_RE.match(path)
+        if sp and sp.group(2):
+            if not self._app_ok() or not self._sync_rate_ok():
+                return
+            access = self._play_access(sp.group(1))
+            if access is None:
+                return
+            me, live = access
+            if sp.group(2) == "reply":
+                return play_link.reply(self, sp.group(1), me)
+            if sp.group(2) not in live:
+                self.send_response(409)
+                self.send_header(play_link.PLAY_ERROR, "no-device")
+                self.send_header("Content-Length", "0")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
+            return play_link.send(self, sp.group(1), me, sp.group(2))
         if path != "/api/log":
             return self._send(405)
         if not self._app_ok():
@@ -872,6 +910,32 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return m
 
+    def _play_access(self, sid):
+        """Play on TV: (the caller's place, the sync's live places) when the
+        token is the sync's and the caller's X-Sync-Device holds a live place
+        on it; else None (response sent). Never writes the meta: a poll is
+        not a check-in."""
+        device = self.headers.get(DEVICE_HEADER, "")
+        if not DEVICE_RE.match(device):
+            self._send(400)
+            return None
+        with _vault_lock:
+            m = self._sync_token_meta(_sync_key(sid))
+            if m is None:
+                return None
+            now = int(time.time())
+            live = {h for h, t in (m.get("dev") or {}).items()
+                    if now - t < SYNC_DEVICE_IDLE}
+        me = _device_hash(device)
+        if me not in live:
+            self.send_response(403)
+            self.send_header(play_link.PLAY_ERROR, "not-on-sync")
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return None
+        return me, live
+
     def _sync_devices(self, sid):
         """Devices on this sync: the live slots (no names: those are in
         the encrypted snapshot)."""
@@ -882,7 +946,8 @@ class Handler(BaseHTTPRequestHandler):
             if m is None:
                 return
             body = json.dumps(
-                _sync_devices_reply(m, mine, int(time.time()))).encode("utf-8")
+                _sync_devices_reply(m, mine, int(time.time()),
+                                    sid=sid)).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -918,7 +983,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(204)
 
 
-def _sync_devices_reply(m, mine, now):
+def _sync_devices_reply(m, mine, now, sid=None):
     live = {h: t for h, t in (m.get("dev") or {}).items()
             if now - t < SYNC_DEVICE_IDLE}
     labels = m.get("lbl") or {}
@@ -927,6 +992,9 @@ def _sync_devices_reply(m, mine, now):
         e = {"id": h, "seen": t, "you": h == mine}
         if h in labels:
             e["label"] = labels[h]
+        # Play on TV: VesperTV is open there and takes messages now.
+        if sid is not None and play_link.online(sid, h):
+            e["play"] = True
         return e
 
     return {

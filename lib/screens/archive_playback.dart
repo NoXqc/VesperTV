@@ -13,6 +13,7 @@ import '../models/channel.dart';
 import '../models/series_details.dart';
 import '../models/xtream_series.dart';
 import '../services/archive_service.dart';
+import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/episode_alerts.dart';
 import '../services/missing_episodes.dart';
 import '../services/archive_playback_sources.dart';
@@ -234,6 +235,10 @@ Future<void> playArchiveTitle(
       service
           .channelFor(source, meta, const ArchiveStream(), episode: episode)
           .id);
+  // Play on TV from the player names the title (and the queued episodes)
+  // from this note.
+  PlayOnTvItems.noteHub(source, meta,
+      episode: episode, channelId: resumeSource.channelId, queue: videosById);
   final session = service.searchStreams(source, meta, episode: episode);
   ArchiveResumeChoice? savedChoice;
   final notice = ValueNotifier<String?>(null);
@@ -732,6 +737,10 @@ Future<void> openArchiveSeries(
             loadEpisodes: load,
             playEpisode: play,
             playEpisodeExternally: playExternally,
+            playOnTvItem: (episode) => switch (videosById[episode.id]) {
+              final v? => PlayOnTvItems.hub(source, meta, episode: v),
+              null => null,
+            },
             downloadEpisodes: (context, episodes) => archiveDownloadItems(
                 context,
                 source: source,
