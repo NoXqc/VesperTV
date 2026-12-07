@@ -2753,6 +2753,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _disarmLeftEdge();
       return;
     }
+    // What's New's slideshow: Left from Play goes straight back to the
+    // groups, as Right from the groups goes straight to Play. The press-twice
+    // edge below is for poster rows (a long row scrolls by); on the
+    // slideshow the first Left looked dead and the remote stayed on Play.
+    if (_showWhatsNew) {
+      _disarmLeftEdge();
+      debugPrint("BrowseFocus: Left on What's New -> the groups");
+      _moveColumnFocus(-1, 2);
+      return;
+    }
     if (_leftEdgeArmed) {
       _disarmLeftEdge();
       _moveColumnFocus(-1, 2);
@@ -2789,11 +2799,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final topLeft = overlayRectOf(focused, renderObject).topLeft;
     final size = renderObject.size;
     final overlay = Overlay.of(context, rootOverlay: true);
-    _leftEdgeHintOverlay = OverlayEntry(
-      builder: (context) => Positioned(
-        left: topLeft.dx,
+    _leftEdgeHintOverlay = OverlayEntry(builder: (context) {
+      // Centred under the poster, wider than a narrow one ("Double << for
+      // groups" overflowed a poster's width), kept on the screen, and
+      // shrunk to fit if it still doesn't.
+      final screen = MediaQuery.sizeOf(context).width;
+      final width = math.min(math.max(size.width, 240.0), screen - 16);
+      final left = (topLeft.dx + size.width / 2 - width / 2)
+          .clamp(8.0, math.max(8.0, screen - width - 8))
+          .toDouble();
+      return Positioned(
+        left: left,
         top: topLeft.dy + size.height + 6,
-        width: size.width,
+        width: width,
         child: IgnorePointer(
           child: Center(
             child: Container(
@@ -2804,27 +2822,30 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 border: Border.all(
                     color: Theme.of(context).colorScheme.primary, width: 1.5),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(tr('Double'),
-                      style:
-                          const TextStyle(color: Colors.white, fontSize: 12)),
-                  const Icon(Icons.keyboard_arrow_left,
-                      color: Colors.white, size: 16),
-                  const Icon(Icons.keyboard_arrow_left,
-                      color: Colors.white, size: 16),
-                  const SizedBox(width: 4),
-                  Text(tr('for groups'),
-                      style:
-                          const TextStyle(color: Colors.white, fontSize: 12)),
-                ],
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(tr('Double'),
+                        style:
+                            const TextStyle(color: Colors.white, fontSize: 12)),
+                    const Icon(Icons.keyboard_arrow_left,
+                        color: Colors.white, size: 16),
+                    const Icon(Icons.keyboard_arrow_left,
+                        color: Colors.white, size: 16),
+                    const SizedBox(width: 4),
+                    Text(tr('for groups'),
+                        style:
+                            const TextStyle(color: Colors.white, fontSize: 12)),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    });
     overlay.insert(_leftEdgeHintOverlay!);
   }
 
@@ -3276,8 +3297,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           : _showsWhatsNewPlayFocusNode;
       if (_focusNodeBuilt(playNode)) {
         playNode.requestFocus();
+      } else if (_col1Scope.hasFocus) {
+        // Still loading: Right from a category stays on it (it jumped to
+        // the groups' first row).
+        debugPrint("BrowseFocus: Right while What's New loads: stays");
       } else {
-        _firstGroupRowFocusNode.requestFocus();
+        _focusFirstGroupRow();
       }
       return;
     }
@@ -3285,7 +3310,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (_tab == _favouritesTab) {
       final firstRow = _browseRowKeys.firstOrNull;
       if (firstRow == null) {
-        _firstGroupRowFocusNode.requestFocus();
+        _focusFirstGroupRow();
         return;
       }
       _scrollBrowseToTop();
@@ -3317,7 +3342,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     groups.first.playlistId, groups.first.title)
                 : null;
     if (targetNode == null) {
-      _firstGroupRowFocusNode.requestFocus();
+      _focusFirstGroupRow();
       return;
     }
     // The target row's PosterCard (and its focusNode) only exists once
@@ -3336,8 +3361,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   /// A jump only schedules layout; an off-screen poster has no focus context
   /// until the next frame. Invalidate retries on later navigation.
+  /// [fallbackToGroups] false = a node that never builds leaves the remote
+  /// where it is (an Up / Down between rows), instead of the groups' first
+  /// row.
   void _focusBrowseWhenBuilt(FocusNode node,
-      {int? request, int framesLeft = 4}) {
+      {int? request, int framesLeft = 4, bool fallbackToGroups = true}) {
     final id = request ?? ++_browseFocusRequest;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
@@ -3348,9 +3376,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       if (_focusNodeBuilt(node) && node.canRequestFocus) {
         node.requestFocus();
       } else if (framesLeft > 0) {
-        _focusBrowseWhenBuilt(node, request: id, framesLeft: framesLeft - 1);
-      } else {
-        _firstGroupRowFocusNode.requestFocus();
+        _focusBrowseWhenBuilt(node,
+            request: id,
+            framesLeft: framesLeft - 1,
+            fallbackToGroups: fallbackToGroups);
+      } else if (fallbackToGroups) {
+        _focusFirstGroupRow();
       }
     });
     WidgetsBinding.instance.scheduleFrame();
@@ -3532,6 +3563,36 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// node actually takes focus, same as it already does for every other
   /// way of landing on a row.
   void _moveBrowseRowFocus(int delta) {
+    // What's New's slideshow replaces the rows. [_focusedBrowseRowIndex]
+    // and [_browseRowKeys] still describe the rows shown last, so Up / Down
+    // on the slideshow used to aim at a row that isn't built: the press did
+    // nothing, and Flutter kept the request to land it later (Kal-el23,
+    // Shield, test build 1213, LOG-DP9SR9: "just can't move have to close
+    // the app"). Up = the pill. Down = the categories, on the row under
+    // What's New: 1215 made it do nothing, and his next log was ~40 Downs in
+    // a row between the slideshow and the pill (LOG-CSEETN, "Still
+    // happening"); only Left led on, and nothing said so.
+    if (_showWhatsNew) {
+      if (delta < 0) {
+        final toPill = _topPill;
+        debugPrint("BrowseFocus: Up on What's New"
+            "${toPill ? ' -> the pill' : ': nothing there'}");
+        if (toPill) _focusPill();
+        return;
+      }
+      debugPrint("BrowseFocus: Down on What's New -> the groups");
+      _disarmLeftEdge();
+      _moveColumnFocus(-1, 2);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final onWhatsNew = FocusManager.instance.primaryFocus;
+        if (!mounted || !identical(onWhatsNew, _firstGroupRowFocusNode)) {
+          return;
+        }
+        onWhatsNew!.focusInDirection(TraversalDirection.down);
+      });
+      WidgetsBinding.instance.scheduleFrame();
+      return;
+    }
     final current = _focusedBrowseRowIndex ?? 0;
     final target = current + delta;
     if (target < 0 && _topPill) {
@@ -3540,11 +3601,22 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     if (target < 0 || target >= _browseRowKeys.length) return;
     final key = _browseRowKeys[target];
-    if (key == null) {
-      _continueWatchingFirstFocusNode.requestFocus();
-    } else {
-      _firstPosterFocusNodeForGroup(key.playlistId, key.title).requestFocus();
+    final node = key == null
+        ? _continueWatchingFirstFocusNode
+        : _firstPosterFocusNodeForGroup(key.playlistId, key.title);
+    if (_focusNodeBuilt(node)) {
+      node.requestFocus();
+      return;
     }
+    // The lazy list dropped that row (or never built it): bring it into
+    // view, then focus it once it's there. A plain requestFocus on an
+    // unbuilt node does nothing now and moves the remote later, whenever
+    // the row happens to build.
+    debugPrint('BrowseFocus: row $target not built, scrolling to it');
+    if (_browseScrollController.hasClients) {
+      _browseScrollController.jumpTo(target * _categoryRowHeight);
+    }
+    _focusBrowseWhenBuilt(node, fallbackToGroups: false);
   }
 
   /// A Sports Mode destination returns to its home at the navigation edge.
@@ -3904,6 +3976,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     GuideKey.unregister(this);
     ChannelNumberKeys.instance.unregister(this);
     HardwareKeyboard.instance.removeHandler(_noteKey);
+    for (final t in _keyTraceTimers) {
+      t.cancel();
+    }
+    _keyTraceTimers.clear();
     _focusPreviewTimer?.cancel();
     _groupFollowTimer?.cancel();
     _focusPreviewHistory?.cancel();
@@ -4721,11 +4797,110 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Runs before the focus system moves the cursor, so a highlight that a
   /// key caused sees that key here already.
   bool _noteKey(KeyEvent event) {
+    _traceKey(event);
     if (event is KeyUpEvent) return false;
     final now = DateTime.now();
     _lastKeyAt = now;
     if (_navKeys.contains(event.logicalKey)) _lastNavKeyAt = now;
     return false;
+  }
+
+  /// Movies / TV Shows / Favourites: each remote press and where it left
+  /// the focus 300 ms later (Send log `KeyTrace:`). Kal-el23's Shield got
+  /// stuck there on test build 1213 (LOG-DP9SR9) and again on 1215, with
+  /// nothing in the log to say where the remote was. At most
+  /// [_keyTraceCap] lines a run.
+  int _keyTraces = 0;
+  static const _keyTraceCap = 400;
+
+  /// The traces still waiting their 300 ms (cancelled with the screen).
+  final _keyTraceTimers = <Timer>{};
+
+  static final _traceKeyNames = {
+    LogicalKeyboardKey.arrowUp: 'Up',
+    LogicalKeyboardKey.arrowDown: 'Down',
+    LogicalKeyboardKey.arrowLeft: 'Left',
+    LogicalKeyboardKey.arrowRight: 'Right',
+    LogicalKeyboardKey.select: 'OK',
+    LogicalKeyboardKey.enter: 'OK',
+    LogicalKeyboardKey.numpadEnter: 'OK',
+    LogicalKeyboardKey.gameButtonA: 'OK',
+    LogicalKeyboardKey.goBack: 'Back',
+    LogicalKeyboardKey.escape: 'Back',
+    LogicalKeyboardKey.browserBack: 'Back',
+  };
+
+  void _traceKey(KeyEvent event) {
+    if (event is! KeyDownEvent || _keyTraces >= _keyTraceCap) return;
+    if (!mounted || _compact || !_isBrowseTab(_tab)) return;
+    final name = _traceKeyNames[event.logicalKey];
+    if (name == null) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _keyTraces++;
+    final before = _focusTag(FocusManager.instance.primaryFocus);
+    final state = '$_tab d$_focusDepth${_showWhatsNew ? ' wn' : ''}'
+        '${_topPill ? ' pill' : ''}';
+    late final Timer timer;
+    timer = Timer(const Duration(milliseconds: 300), () {
+      _keyTraceTimers.remove(timer);
+      if (!mounted) return;
+      final after = _focusTag(FocusManager.instance.primaryFocus);
+      debugPrint('KeyTrace: $name [$state] $before -> '
+          '${after == before ? 'same' : after}');
+    });
+    _keyTraceTimers.add(timer);
+  }
+
+  /// [n] for the key trace: a named node, else its column; its place on
+  /// the screen; "unbuilt" when its widget is gone (a request on such a
+  /// node lands later, CLAUDE.md §10).
+  String _focusTag(FocusNode? n) {
+    if (n == null) return 'none';
+    String name;
+    if (identical(n, _moviesWhatsNewPlayFocusNode) ||
+        identical(n, _showsWhatsNewPlayFocusNode)) {
+      name = 'wnPlay';
+    } else if (identical(n, _firstGroupRowFocusNode)) {
+      name = 'group0';
+    } else if (identical(n, _groupSortFocusNode)) {
+      name = 'sort';
+    } else if (identical(n, _playlistsRowFocusNode)) {
+      name = 'playlists';
+    } else if (identical(n, _continueWatchingFirstFocusNode)) {
+      name = 'cw0';
+    } else if (identical(n, _col0Scope)) {
+      name = 'tabsScope';
+    } else if (identical(n, _col1Scope)) {
+      name = 'groupsScope';
+    } else if (identical(n, _col2Scope)) {
+      name = 'contentScope';
+    } else {
+      final tab = _tabFocusNodes.entries
+          .where((e) => identical(e.value, n))
+          .map((e) => e.key)
+          .firstOrNull;
+      if (tab != null) {
+        name = 'tab:$tab';
+      } else {
+        final up = n.ancestors;
+        name = up.contains(_col0Scope)
+            ? 'tabs'
+            : up.contains(_col1Scope)
+                ? 'groups'
+                : up.contains(_col2Scope)
+                    ? 'content'
+                    : n is FocusScopeNode
+                        ? 'scope'
+                        : 'other';
+      }
+    }
+    if (!_focusNodeBuilt(n)) return '$name(unbuilt)';
+    try {
+      final r = n.rect;
+      return '$name@${r.left.round()},${r.top.round()}';
+    } catch (_) {
+      return name;
+    }
   }
 
   /// The live list / Timeline guide highlighted [channel] ([highlighted]

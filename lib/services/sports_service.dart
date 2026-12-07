@@ -1703,9 +1703,9 @@ SportsOdds? sportsOddsOf(Object? raw) {
 const _skippedLeaderStats = {'RAT', 'MLB'};
 
 SportsLeader? _leaderOf(Map category, {String? teamId}) {
-  final first = (category['leaders'] as List?)?.firstOrNull as Map?;
-  final athlete = first?['athlete'] as Map?;
-  if (first == null || athlete == null) return null;
+  final first = _leaderCategories(category['leaders']).firstOrNull;
+  final athlete = first is Map ? first['athlete'] : null;
+  if (first is! Map || athlete is! Map) return null;
   final name = (athlete['shortName'] ?? athlete['displayName'])?.toString();
   final value = first['displayValue']?.toString();
   if (name == null || value == null || value.isEmpty) return null;
@@ -1725,26 +1725,40 @@ SportsLeader? _leaderOf(Map category, {String? teamId}) {
   );
 }
 
+/// Leader categories as a list. The scoreboard sends a list; a team
+/// schedule gives a finished game's competitor ONE category as an object
+/// (`{name: rating, leaders: [...]}`). The old `as List` threw there, and
+/// the event loop's catch dropped every finished game from team schedules:
+/// Highlights with a team said "No finished games" (owner, 2026-12-06),
+/// My Teams had no results.
+List _leaderCategories(Object? raw) =>
+    raw is List ? raw : (raw is Map ? [raw] : const []);
+
 /// Football puts one leader per stat on the competition; hockey/basketball/
 /// baseball give each team its own — merged here to the better of the two
-/// per stat, in ESPN's order.
+/// per stat, in ESPN's order. Anything shaped otherwise is skipped, never
+/// thrown: a leader is never worth losing the game.
 List<SportsLeader> _scoreboardLeaders(
     Map<String, dynamic> comp, List competitors) {
   final out = <SportsLeader>[];
-  for (final c in (comp['leaders'] as List?) ?? const []) {
-    final l = _leaderOf(c as Map);
+  for (final c in _leaderCategories(comp['leaders'])) {
+    if (c is! Map) continue;
+    final l = _leaderOf(c);
     if (l != null && !_skippedLeaderStats.contains(l.stat)) out.add(l);
   }
   if (out.isNotEmpty) return out;
   final byStat = <String, (SportsLeader, double)>{};
   final order = <String>[];
   for (final t in competitors) {
-    final teamId = (((t as Map)['team'] as Map?)?['id'] ?? t['id'])?.toString();
-    for (final c in (t['leaders'] as List?) ?? const []) {
-      final l = _leaderOf(c as Map, teamId: teamId);
+    if (t is! Map) continue;
+    final teamId = ((t['team'] as Map?)?['id'] ?? t['id'])?.toString();
+    for (final c in _leaderCategories(t['leaders'])) {
+      if (c is! Map) continue;
+      final l = _leaderOf(c, teamId: teamId);
       if (l == null || _skippedLeaderStats.contains(l.stat)) continue;
+      final first = _leaderCategories(c['leaders']).firstOrNull;
       final v =
-          ((c['leaders'] as List).first['value'] as num?)?.toDouble() ?? 0;
+          (first is Map ? (first['value'] as num?)?.toDouble() : null) ?? 0;
       final had = byStat[l.stat];
       if (had == null) order.add(l.stat);
       if (had == null || v > had.$2) byStat[l.stat] = (l, v);
