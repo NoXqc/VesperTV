@@ -290,6 +290,23 @@ class AppConstants {
   /// `SavedLiveChannels`.
   static const String keySavedLiveKeys = 'vesper_saved_live_keys';
 
+  /// Per viewer: the identity of each M3U line id (`ch_<n>`) that a channel
+  /// order, a hidden channel or the editor layer names, so it follows its
+  /// channel when the provider's lines move (`PlaylistManager
+  /// ._checkSavedLive`). Apart from [keySavedLiveKeys], which builds before
+  /// it prune to Favourites / own groups. Synced with what it describes.
+  static const String keySavedLineKeys = 'vesper_saved_line_keys';
+
+  /// Device-only, per playlist: how many times this device downloaded its
+  /// live list. With [keySavedLiveGen] it tells a list this device just
+  /// downloaded from a cache restore or a sync's re-check: only the first
+  /// may move a saved line id (`PlaylistManager._checkSavedLive`).
+  static const String keyLiveListGen = 'vesper_live_list_gen';
+
+  /// Device-only, per playlist and viewer: the [keyLiveListGen] this
+  /// viewer's saved channels were last checked on.
+  static const String keySavedLiveGen = 'vesper_saved_live_gen';
+
   /// The viewer's own live groups, across every playlist (see
   /// `UserGroups` for the JSON). Per viewer, not per playlist.
   static const String keyMyGroups = 'nox_my_groups';

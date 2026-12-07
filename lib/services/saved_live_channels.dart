@@ -15,7 +15,9 @@ import '../models/channel.dart';
 /// So each saved channel's identity ([SavedLiveKey]: stream, name, group)
 /// is kept beside its id, and after a live list load a saved id the list
 /// no longer has is looked up by it ([rescue]). Nothing is dropped when no
-/// match is found: the provider may bring the channel back.
+/// match is found: the provider may bring the channel back. An M3U line id
+/// still in the list can name another channel ([SavedLiveKey.isLineId]):
+/// it is looked up the same way (MattTheTekie, 2026-12-06).
 class SavedLiveKey {
   const SavedLiveKey(this.stream, this.name, this.group);
 
@@ -57,6 +59,67 @@ class SavedLiveKey {
     return '';
   }
 
+  /// An M3U line's id ([Channel.rawId] `ch_<n>`: the line's place among the
+  /// file's entries, for a line without a tvg-id). The one id another
+  /// channel takes over: a line added or removed above hands it to the
+  /// channel one line up or down. MattTheTekie (Discord, 2026-12-06,
+  /// LOG-5KKYAS) sorted his Japanese group A-Z; the provider's next file
+  /// moved its lines and the saved order landed on other channels.
+  static bool isLineId(String rawId) {
+    if (rawId.length < 4 || !rawId.startsWith('ch_')) return false;
+    for (var i = 3; i < rawId.length; i++) {
+      final u = rawId.codeUnitAt(i);
+      if (u < 0x30 || u > 0x39) return false;
+    }
+    return true;
+  }
+
+  /// Where what was saved on a line waits when its channel is gone and
+  /// another one took the line (`PlaylistManager._checkSavedLive`): an id
+  /// no channel has, followed like a line id and found again when the
+  /// channel is back.
+  static String parkedId(SavedLiveKey k) =>
+      'gone:${k.stream}:${SavedLiveChannels._norm(k.name)}';
+
+  static bool isParkedId(String rawId) => rawId.startsWith('gone:');
+
+  /// A rawId whose saved state must follow its channel: a line id or a
+  /// parked one.
+  static bool isFollowedId(String rawId) =>
+      isLineId(rawId) || isParkedId(rawId);
+
+  /// [c] has this key's name.
+  bool sameName(Channel c) =>
+      SavedLiveChannels._norm(c.sourceName) == SavedLiveChannels._norm(name);
+
+  /// [c] has this key's name but another stream (both known): the same
+  /// channel renumbered, or a same-named copy that moved onto the line.
+  bool sameNameOtherStream(Channel c) {
+    if (stream.isEmpty || !sameName(c)) return false;
+    final s = streamKeyOf(c);
+    return s.isNotEmpty && s != stream;
+  }
+
+  /// [c] may be another channel than the one this key names: another name,
+  /// and no stream both share to say it is the same channel renamed.
+  bool mayNotBe(Channel c) {
+    if (SavedLiveChannels._norm(c.sourceName) ==
+        SavedLiveChannels._norm(name)) {
+      return false;
+    }
+    final s = streamKeyOf(c);
+    return stream.isEmpty || s.isEmpty || s != stream;
+  }
+
+  /// [c] is surely another channel: another name and another stream.
+  bool clearlyNot(Channel c) {
+    if (stream.isEmpty) return false;
+    final s = streamKeyOf(c);
+    return s.isNotEmpty &&
+        s != stream &&
+        SavedLiveChannels._norm(c.sourceName) != SavedLiveChannels._norm(name);
+  }
+
   @override
   bool operator ==(Object other) =>
       other is SavedLiveKey &&
@@ -90,6 +153,52 @@ class SavedLiveChannels {
       });
 
   static String _norm(String name) => name.trim().toLowerCase();
+
+  /// [list] with the ids in [moves] replaced, all at once (two ids trading
+  /// places both land right); an id moved onto one the list still has
+  /// unmoved keeps that one's place. The same list when nothing moves.
+  static List<String> followList(List<String> list, Map<String, String> moves) {
+    if (moves.isEmpty || !list.any(moves.containsKey)) return list;
+    final staying = {
+      for (final id in list)
+        if (!moves.containsKey(id)) id
+    };
+    final seen = <String>{};
+    final out = <String>[];
+    for (final id in list) {
+      final to = moves[id];
+      if (to == null) {
+        if (seen.add(id)) out.add(id);
+      } else if (!staying.contains(to) && seen.add(to)) {
+        out.add(to);
+      }
+    }
+    return out;
+  }
+
+  /// [map] with its keys in [moves] replaced, all at once; a key moved onto
+  /// one the map still has unmoved leaves that one's value. The same map
+  /// when nothing moves.
+  static Map<String, V> followKeys<V>(
+      Map<String, V> map, Map<String, String> moves) {
+    if (moves.isEmpty || !map.keys.any(moves.containsKey)) return map;
+    final out = <String, V>{
+      for (final e in map.entries)
+        if (!moves.containsKey(e.key)) e.key: e.value,
+    };
+    for (final e in map.entries) {
+      final to = moves[e.key];
+      if (to != null) out.putIfAbsent(to, () => e.value);
+    }
+    return out;
+  }
+
+  /// [set] with the ids in [moves] replaced. The same set when nothing
+  /// moves.
+  static Set<String> followSet(Set<String> set, Map<String, String> moves) =>
+      moves.isEmpty || !set.any(moves.containsKey)
+          ? set
+          : {for (final id in set) moves[id] ?? id};
 
   /// Saved ids [live] (one playlist's live channels) no longer has, matched
   /// to the channel that took their place: old id -> that channel. Tried in

@@ -2299,6 +2299,28 @@ class StorageService {
   Future<void> setSavedLiveKeys(String json, String viewerId) => _prefs
       .setString(_vk(AppConstants.keySavedLiveKeys, viewerId: viewerId), json);
 
+  /// See [AppConstants.keyLiveListGen].
+  int getLiveListGen(String playlistId) =>
+      _prefs.getInt('${AppConstants.keyLiveListGen}_$playlistId') ?? 0;
+  Future<void> bumpLiveListGen(String playlistId) => _prefs.setInt(
+      '${AppConstants.keyLiveListGen}_$playlistId',
+      getLiveListGen(playlistId) + 1);
+
+  /// See [AppConstants.keySavedLiveGen]; null = never checked here.
+  int? getSavedLiveGen(String viewerId, String playlistId) => _prefs.getInt(
+      _vk('${AppConstants.keySavedLiveGen}_$playlistId', viewerId: viewerId));
+  Future<void> setSavedLiveGen(String viewerId, String playlistId, int gen) =>
+      _prefs.setInt(
+          _vk('${AppConstants.keySavedLiveGen}_$playlistId',
+              viewerId: viewerId),
+          gen);
+
+  /// See [AppConstants.keySavedLineKeys] (per viewer).
+  String? getSavedLineKeys(String viewerId) =>
+      _prefs.getString(_vk(AppConstants.keySavedLineKeys, viewerId: viewerId));
+  Future<void> setSavedLineKeys(String json, String viewerId) => _prefs
+      .setString(_vk(AppConstants.keySavedLineKeys, viewerId: viewerId), json);
+
   /// Live Favourites order across playlists (per viewer).
   List<String> getFavoriteLiveOrder() =>
       _prefs.getStringList(_vk(AppConstants.keyFavoriteLiveOrder)) ?? [];
@@ -2724,6 +2746,10 @@ class StorageService {
     // carried anywhere (not even in a backup file).
     AppConstants.keyWireGuardTunnels,
     AppConstants.keyWireGuardPlaylists,
+    // Which of this device's own downloads saved channels were checked on:
+    // another device's counts mean nothing here.
+    AppConstants.keyLiveListGen,
+    AppConstants.keySavedLiveGen,
   ];
 
   static const _goalPhoneCheckpoint = 'vesper_goal_phone_checkpoint';
@@ -3043,6 +3069,11 @@ class StorageService {
     AppConstants.keyFavoriteLiveOrder,
     AppConstants.keyFavoriteLiveSort,
     AppConstants.keyMyGroups,
+    // Saved channels' identities arrive with the ids they describe
+    // (favourites, own groups, hides are written live too); read from
+    // storage on every check.
+    AppConstants.keySavedLiveKeys,
+    AppConstants.keySavedLineKeys,
     AppConstants.keyHiddenGroups,
     AppConstants.keyShownGroups,
     AppConstants.keyHiddenChannels,

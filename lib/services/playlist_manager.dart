@@ -581,11 +581,21 @@ class PlaylistManager extends ChangeNotifier {
     _favoriteSeriesIds = _storage.getFavoriteSeries();
     _myGroups.load(_storage.getMyGroups());
     _myGroupColors = _storage.getGroupColors(GroupColor.ownScope);
+    _reloadingViewer = true;
+    try {
+      for (final session in _sessions) {
+        // Another profile: groups the PIN opened are locked again.
+        session.closeGroupLocks();
+        session.reloadViewerState();
+        session.restampFavorites();
+      }
+    } finally {
+      _reloadingViewer = false;
+    }
+    // Checked once every playlist holds the new profile's order, hides and
+    // editor layer (a check follows ids into other playlists' backups).
     for (final session in _sessions) {
-      // Another profile: groups the PIN opened are locked again.
-      session.closeGroupLocks();
-      session.reloadViewerState();
-      session.restampFavorites();
+      _checkSavedLive(session);
     }
     unawaited(ensureFavoriteCatalogLoaded());
     notifyListeners();
@@ -1516,12 +1526,14 @@ class PlaylistManager extends ChangeNotifier {
       changed +=
           await _sessionFor(e.key)?.setChannelsHidden(e.value, hidden) ?? 0;
     }
+    if (changed > 0) _recordTouched([for (final c in channels) c.id]);
     return changed;
   }
 
-  Future<void> toggleChannelHidden(Channel channel) =>
-      _sessionFor(channel.playlistId)?.toggleChannelHidden(channel.rawId) ??
-      Future.value();
+  Future<void> toggleChannelHidden(Channel channel) async {
+    await _sessionFor(channel.playlistId)?.toggleChannelHidden(channel.rawId);
+    _recordTouched([channel.id]);
+  }
 
   /// [epgId] null clears a channel's manual EPG assignment — see
   /// [Channel.epgIdOverride]'s doc comment.
@@ -3075,7 +3087,10 @@ class PlaylistManager extends ChangeNotifier {
     if (_myGroups.contains(group)) {
       final to = _myGroups.moveChannel(group, channel.id, delta,
           visibleChannels(groupTitle: group, category: 'tv'));
-      if (to != null) await _saveMyGroups();
+      if (to != null) {
+        await _saveMyGroups();
+        _recordTouched(_myGroups.order[group] ?? const []);
+      }
       return to;
     }
     if (_placedGroupOf(channel, group) case final ref?) {
@@ -3085,11 +3100,21 @@ class PlaylistManager extends ChangeNotifier {
           delta,
           visibleChannels(
               playlistId: ref.playlistId, groupTitle: group, category: 'tv'));
-      if (to != null) await _saveMyGroups();
+      if (to != null) {
+        await _saveMyGroups();
+        _recordTouched(_myGroups.porder[ref.encode()] ?? const []);
+      }
       return to;
     }
-    return _sessionFor(channel.playlistId)
-        ?.moveChannel(group, channel.rawId, delta);
+    final session = _sessionFor(channel.playlistId);
+    final to = await session?.moveChannel(group, channel.rawId, delta);
+    if (to != null && session != null) {
+      _recordTouched([
+        for (final raw in session.channelOrder[group] ?? const <String>[])
+          '${channel.playlistId}::$raw'
+      ]);
+    }
+    return to;
   }
 
   /// The playlist editor's channel order for [group] (clayts450, Discord
@@ -3119,6 +3144,7 @@ class PlaylistManager extends ChangeNotifier {
       if (shown.isEmpty) return false;
       _myGroups.order[group] = full(shown);
       await _saveMyGroups();
+      _recordTouched(_myGroups.order[group]!);
       return true;
     }
     final shown = visibleChannels(
@@ -3129,6 +3155,7 @@ class PlaylistManager extends ChangeNotifier {
       if (ref != null && ref.playlistId == playlistId) {
         _myGroups.porder[ref.encode()] = full(shown);
         await _saveMyGroups();
+        _recordTouched(_myGroups.porder[ref.encode()]!);
         return true;
       }
     }
@@ -3138,6 +3165,10 @@ class PlaylistManager extends ChangeNotifier {
       for (final id in full(shown))
         for (final c in shown)
           if (c.id == id && c.playlistId == playlistId) c.rawId,
+    ]);
+    _recordTouched([
+      for (final raw in session.channelOrder[group] ?? const <String>[])
+        '$playlistId::$raw'
     ]);
     return true;
   }
@@ -3170,126 +3201,392 @@ class PlaylistManager extends ChangeNotifier {
   /// Per playlist: the live list [_checkSavedLive] last went through.
   final Map<String, int> _savedLiveChecked = {};
 
+  /// Set while [applyActiveViewer] reloads every playlist's state: a check
+  /// then would read a playlist still holding the previous profile's
+  /// editor layer (and save it under the new one). Each is checked after.
+  bool _reloadingViewer = false;
+
   /// After each live list load (and a viewer switch, via `applyEdits`):
   /// records the identity of every saved live channel the list has, and
   /// hands a saved id the list no longer has to the channel that took its
   /// place, in Favourites, their order and own groups. Once per list.
+  ///
+  /// An M3U line without a tvg-id is known by its place in the file
+  /// (`ch_<n>`), so a line added above hands its id to another channel:
+  /// MattTheTekie (Discord, 2026-12-06, LOG-5KKYAS) sorted his Japanese
+  /// group A-Z and the next file put the order on other channels. So for a
+  /// line id ([SavedLiveKey.isLineId]), and only on a list this device
+  /// downloaded since this profile's last check ([StorageService
+  /// .getLiveListGen]; never a cache restore or a sync's re-check, where
+  /// another device's file version may differ):
+  /// - one still in the list with maybe another channel on it, or a
+  ///   same-named copy moved onto it, is looked for like a missing one;
+  /// - one whose channel is gone while another took its line is parked
+  ///   ([SavedLiveKey.parkedId]) until the channel is back;
+  /// - all moves land at once, in Favourites, own groups and what the TV
+  ///   and the editor keep by line id ([PlaylistSession.followIds]: channel
+  ///   order, hidden channels, names, logos, hides, backups).
+  /// Line ids keep their identity in their own key ([StorageService
+  /// .getSavedLineKeys]): builds before this rewrite `vesper_saved_live_keys`
+  /// from their own file, so it only counts when it agrees with the line.
   /// Send log: `SavedLive:`.
   void _checkSavedLive(PlaylistSession s) {
+    if (_reloadingViewer) return;
     final live = s.allLiveChannels;
     // Mid viewer switch: [applyActiveViewer] checks again.
     if (live.isEmpty || _favoritesViewer != _storage.getActiveViewerId()) {
       return;
     }
+    // A load applies the editor layer once before the playlist's own order,
+    // hides and edits are read: the check after they load is the real one.
+    if (!s.viewerStateLoaded) return;
     final mark = identityHashCode(live);
-    if (_savedLiveChecked[s.profile.id] == mark) return;
+    if (_savedLiveChecked[s.profile.id] == mark) {
+      // The same list after a save: what it touched takes its identity from
+      // the list the viewer saw.
+      _recordTouched(s.takeTouched());
+      return;
+    }
     _savedLiveChecked[s.profile.id] = mark;
-    final prefix = '${s.profile.id}::';
+    final viewer = _favoritesViewer;
+    final pid = s.profile.id;
+    final gen = _storage.getLiveListGen(pid);
+    final checked = _storage.getSavedLiveGen(viewer, pid);
+    final prefix = '$pid::';
+    bool followed(String id) =>
+        SavedLiveKey.isFollowedId(id.substring(prefix.length));
     final saved = {
       for (final id in _favoriteIds)
         if (id.startsWith(prefix)) id,
       for (final id in _myGroups.channelIds)
         if (id.startsWith(prefix)) id,
     };
-    final viewer = _favoritesViewer;
+    final lines = {
+      ..._savedLines(s),
+      for (final id in saved)
+        if (followed(id)) id,
+    };
     final keys = SavedLiveChannels.decode(_storage.getSavedLiveKeys(viewer));
-    if (saved.isEmpty && !keys.keys.any((id) => id.startsWith(prefix))) {
+    final lineKeys =
+        SavedLiveChannels.decode(_storage.getSavedLineKeys(viewer));
+    // This profile's first check here. A list this device downloaded on
+    // this build (only downloads count [gen] up) is its own: it decides.
+    // Not yet, with line identities already here (synced from a device on
+    // this build, maybe made on another file version): the copy saved
+    // before the update must not move them, the first download decides.
+    // Neither: this list is the baseline.
+    final fresh = checked == null
+        ? gen > 0 || !lineKeys.keys.any((id) => id.startsWith(prefix))
+        : checked != gen;
+    if (saved.isEmpty &&
+        lines.isEmpty &&
+        !keys.keys.any((id) => id.startsWith(prefix)) &&
+        !lineKeys.keys.any((id) => id.startsWith(prefix))) {
+      unawaited(_storage.setSavedLiveGen(viewer, pid, gen));
       return;
     }
-    var keysChanged = false;
-    final here = <String>{};
-    for (final c in live) {
-      if (!saved.contains(c.id)) continue;
-      here.add(c.id);
-      final k = SavedLiveKey.of(c);
-      if (keys[c.id] != k) {
-        keys[c.id] = k;
+    var keysChanged = false, lineKeysChanged = false;
+    void record(String id, SavedLiveKey k) {
+      if (saved.contains(id) && keys[id] != k) {
+        keys[id] = k;
         keysChanged = true;
       }
+      if (lines.contains(id) && lineKeys[id] != k) {
+        lineKeys[id] = k;
+        lineKeysChanged = true;
+      }
     }
+
+    final here = <String>{};
+    // Saved line ids with maybe another channel on their line now.
+    final reused = <String, SavedLiveKey>{};
+    final onLine = <String, Channel>{};
+    // Same name, another stream: renumbered, or a same-named copy moved in.
+    final copies = <String, SavedLiveKey>{};
+    for (final c in live) {
+      final inSaved = saved.contains(c.id);
+      if (!inSaved && !lines.contains(c.id)) continue;
+      here.add(c.id);
+      final k = SavedLiveKey.of(c);
+      if (!SavedLiveKey.isLineId(c.rawId)) {
+        // An EPG / stream id: as before, its identity follows its channel.
+        record(c.id, k);
+        continue;
+      }
+      final legacy = inSaved ? keys[c.id] : null;
+      final old = lineKeys[c.id] ??
+          (legacy != null && !legacy.mayNotBe(c) ? legacy : null);
+      if (old == null) {
+        // Never seen here: this device's own new list names it (a synced id
+        // whose identity hasn't come yet waits).
+        if (fresh) record(c.id, k);
+        continue;
+      }
+      if (old == k) {
+        record(c.id, k);
+        continue;
+      }
+      onLine[c.id] = c;
+      if (old.mayNotBe(c)) {
+        reused[c.id] = old;
+      } else if (old.sameNameOtherStream(c)) {
+        copies[c.id] = old;
+      } else if (fresh) {
+        record(c.id, k); // the same channel: renamed with its stream, regrouped
+      }
+    }
+    if (!fresh) {
+      reused.clear();
+      copies.clear();
+    }
+    if (copies.isNotEmpty) {
+      // A copy of the same name now carrying the saved stream, alone: it is
+      // the saved one, moved a line. None (or several): renumbered in place.
+      final want = {for (final k in copies.values) k.stream};
+      final byStream = <String, List<Channel>>{};
+      for (final c in live) {
+        final stream = SavedLiveKey.streamKeyOf(c);
+        if (want.contains(stream)) (byStream[stream] ??= []).add(c);
+      }
+      for (final e in copies.entries) {
+        final c = onLine[e.key]!;
+        final copy = [
+          for (final o in byStream[e.value.stream] ?? const <Channel>[])
+            if (o.id != c.id && e.value.sameName(o)) o
+        ];
+        if (copy.length == 1) {
+          reused[e.key] = e.value;
+        } else {
+          record(e.key, SavedLiveKey.of(c));
+        }
+      }
+    }
+    final everything = {...saved, ...lines};
     // Starred movies / shows of this playlist are never in the live list,
-    // and never keyed.
-    final missing = {
-      for (final id in saved)
-        if (!here.contains(id) && keys[id] != null) id: keys[id]!,
+    // and never keyed. A missing line id moves only on a new list.
+    final missing = <String, SavedLiveKey>{};
+    for (final id in everything) {
+      if (here.contains(id)) continue;
+      final line = followed(id);
+      if (line && !fresh) continue;
+      final k = line ? (lineKeys[id] ?? keys[id]) : keys[id];
+      if (k != null) missing[id] = k;
+    }
+    final found = SavedLiveChannels.rescue({...missing, ...reused}, live);
+    final moves = <String, String>{
+      for (final e in found.entries)
+        if (e.value.id != e.key) e.key: e.value.id,
     };
-    final found = SavedLiveChannels.rescue(missing, live);
+    final parked = <String, SavedLiveKey>{};
+    for (final e in reused.entries) {
+      if (moves.containsKey(e.key)) continue;
+      final c = onLine[e.key]!;
+      if (!found.containsKey(e.key) && e.value.clearlyNot(c)) {
+        // Its channel is gone and another took the line: what was saved on
+        // it waits under a parked id, so the line's channel gets none of it.
+        moves[e.key] = '$prefix${SavedLiveKey.parkedId(e.value)}';
+        parked[e.key] = e.value;
+        continue;
+      }
+      // Found on its own line, or nothing says the line's channel is
+      // another (no stream to tell): the same channel, renamed.
+      record(e.key, SavedLiveKey.of(c));
+    }
     final order = List.of(_storage.getFavoriteLiveOrder());
     var favoritesChanged = false, orderChanged = false;
-    for (final e in found.entries) {
-      final from = e.key, to = e.value.id;
-      if (_favoriteIds.remove(from)) {
-        _favoriteIds.add(to);
+    if (moves.isNotEmpty) {
+      if (moves.keys.any(_favoriteIds.contains)) {
+        final next = {...SavedLiveChannels.followSet(_favoriteIds, moves)};
+        _favoriteIds
+          ..clear()
+          ..addAll(next);
         favoritesChanged = true;
       }
-      _myGroups.renameId(from, to);
-      final at = order.indexOf(from);
-      if (at >= 0) {
-        if (order.contains(to)) {
-          order.removeAt(at);
-        } else {
-          order[at] = to;
-        }
+      final nextOrder = SavedLiveChannels.followList(order, moves);
+      if (!identical(nextOrder, order)) {
+        order
+          ..clear()
+          ..addAll(nextOrder);
         orderChanged = true;
       }
-      keys.remove(from);
-      keys[to] = SavedLiveKey.of(e.value);
-      keysChanged = true;
+      _myGroups.renameIds(moves);
+      // Two passes: a moved id may be another one's new id (lines shifted).
+      for (final from in moves.keys) {
+        if (keys.remove(from) != null) keysChanged = true;
+        if (lineKeys.remove(from) != null) lineKeysChanged = true;
+      }
+      for (final e in moves.entries) {
+        final k = parked[e.key] ?? SavedLiveKey.of(found[e.key]!);
+        if (saved.contains(e.key)) {
+          keys[e.value] = k;
+          keysChanged = true;
+        }
+        if (lines.contains(e.key) && followed(e.value)) {
+          lineKeys[e.value] = k;
+          lineKeysChanged = true;
+        }
+      }
     }
-    // Unstarred, or out of every group: forget it.
-    final kept = {
-      ...saved.difference(found.keys.toSet()),
-      for (final c in found.values) c.id,
-    };
-    final before = keys.length;
-    keys.removeWhere((id, _) => id.startsWith(prefix) && !kept.contains(id));
-    if (keys.length != before) keysChanged = true;
+    if (fresh) {
+      // Unstarred, out of every group, no longer ordered / hidden / edited:
+      // forget it (only here: an identity a sync brings before its ids
+      // must wait for them).
+      Set<String> after(Set<String> ids) =>
+          {for (final id in ids) moves[id] ?? id};
+      int prune(Map<String, SavedLiveKey> m, Set<String> keep) {
+        final before = m.length;
+        m.removeWhere((id, _) => id.startsWith(prefix) && !keep.contains(id));
+        return before - m.length;
+      }
+
+      if (prune(keys, after(saved)) > 0) keysChanged = true;
+      if (prune(lineKeys, after(lines)) > 0) lineKeysChanged = true;
+    }
     final lost = [
       for (final e in missing.entries)
-        if (!found.containsKey(e.key)) e.value.name
+        if (!found.containsKey(e.key) &&
+            !SavedLiveKey.isParkedId(e.key.substring(prefix.length)))
+          e.value.name
     ];
-    // other = not in the live list and never keyed: starred movies / shows,
-    // or a channel lost before this build.
-    if (saved.isNotEmpty) {
-      debugPrint('SavedLive: playlist=${s.profile.id} saved=${saved.length} '
-          'here=${here.length} missing=${missing.length} '
-          'moved=${found.length} '
-          'other=${saved.length - here.length - missing.length}'
-          '${lost.isEmpty ? '' : ' lost=${lost.take(5).join(' | ')}'}');
+    // Into the prefs cache at once (the session's followIds below applies
+    // the editor layer again, which checks again; a second playlist's check
+    // in the same pass reads the Favourites order this one wrote).
+    if (keysChanged) {
+      unawaited(
+          _storage.setSavedLiveKeys(SavedLiveChannels.encode(keys), viewer));
     }
-    if (found.isNotEmpty) {
+    if (lineKeysChanged) {
+      unawaited(_storage.setSavedLineKeys(
+          SavedLiveChannels.encode(lineKeys), viewer));
+    }
+    unawaited(_storage.setSavedLiveGen(viewer, pid, gen));
+    var followedIds = (order: 0, hidden: 0, edits: 0);
+    if (moves.isNotEmpty) {
+      if (_storage.getActiveViewerId() == viewer) {
+        if (favoritesChanged) unawaited(_storage.setFavorites(_favoriteIds));
+        if (orderChanged) {
+          unawaited(_storage.setFavoriteLiveOrder(order, viewerId: viewer));
+        }
+        unawaited(_storage.setMyGroups(_myGroups.toJson()));
+      }
+      followedIds = s.followIds(raw: {
+        for (final e in moves.entries)
+          e.key.substring(prefix.length): e.value.substring(prefix.length),
+      }, ids: moves);
+      for (final other in _sessions) {
+        if (!identical(other, s)) other.followIds(ids: moves);
+      }
       s.restampFavorites();
       notifyListeners();
     }
-    unawaited(() async {
-      if (keysChanged) {
-        await _storage.setSavedLiveKeys(SavedLiveChannels.encode(keys), viewer);
+    // other = not in the live list and never keyed: starred movies / shows,
+    // a channel lost before this build, or a line id waiting for a new list.
+    if (everything.isNotEmpty) {
+      final f = followedIds;
+      debugPrint('SavedLive: playlist=$pid ${fresh ? 'new list' : 'same list'} '
+          'saved=${saved.length} lines=${lines.length} here=${here.length} '
+          'missing=${missing.length} reused=${reused.length} '
+          'moved=${moves.length - parked.length} parked=${parked.length}'
+          '${f.order + f.hidden + f.edits == 0 ? '' : ' followed=order ${f.order}/hidden ${f.hidden}/edits ${f.edits}'} '
+          'other=${everything.length - here.length - missing.length}'
+          '${lost.isEmpty ? '' : ' lost=${lost.take(5).join(' | ')}'}');
+    }
+  }
+
+  /// [s]'s followed ids ([SavedLiveKey.isFollowedId]: line or parked) that
+  /// saved state names besides Favourites and own groups: its channel
+  /// order, hidden channels and editor layer ([PlaylistSession
+  /// .lineIdsInUse]), backups in any playlist (read from storage for one
+  /// whose state isn't loaded: starting up, or turned off), and the orders
+  /// [UserGroups] keeps. Composite ids.
+  Set<String> _savedLines(PlaylistSession s) {
+    final prefix = '${s.profile.id}::';
+    bool mine(String id) =>
+        id.startsWith(prefix) &&
+        SavedLiveKey.isFollowedId(id.substring(prefix.length));
+    return {
+      for (final raw in s.lineIdsInUse()) '$prefix$raw',
+      for (final other in _sessions)
+        for (final list in (other.viewerStateLoaded
+                ? other.edits
+                : PlaylistEdits.decode(
+                    _storage.getPlaylistEditsJson(other.profile.id)))
+            .fallbacks
+            .values)
+          for (final id in list)
+            if (mine(id)) id,
+      for (final list in [
+        ..._myGroups.order.values,
+        ..._myGroups.porder.values
+      ])
+        for (final id in list)
+          if (mine(id)) id,
+    };
+  }
+
+  /// A save on the list on screen (an order, a hide, an editor change, a
+  /// backup naming another playlist's channel): the line ids it touched
+  /// take the identity of the channel on their line now, the one the
+  /// viewer saw when saving, even over an identity kept before. Nothing
+  /// else takes a new identity here (a synced id's comes with it).
+  void _recordTouched(Iterable<String> ids) {
+    if (_favoritesViewer != _storage.getActiveViewerId()) return;
+    final byPlaylist = <String, Set<String>>{};
+    for (final id in ids) {
+      final at = id.indexOf('::');
+      if (at < 0 || !SavedLiveKey.isLineId(id.substring(at + 2))) continue;
+      (byPlaylist[id.substring(0, at)] ??= {}).add(id);
+    }
+    if (byPlaylist.isEmpty) return;
+    final viewer = _favoritesViewer;
+    final lineKeys =
+        SavedLiveChannels.decode(_storage.getSavedLineKeys(viewer));
+    var changed = false;
+    for (final e in byPlaylist.entries) {
+      final s = _sessionFor(e.key);
+      if (s == null) continue;
+      for (final c in s.allLiveChannels) {
+        if (!e.value.contains(c.id)) continue;
+        final k = SavedLiveKey.of(c);
+        if (lineKeys[c.id] == k) continue;
+        lineKeys[c.id] = k;
+        changed = true;
       }
-      if (found.isEmpty || _storage.getActiveViewerId() != viewer) return;
-      if (favoritesChanged) await _storage.setFavorites(_favoriteIds);
-      if (orderChanged) {
-        await _storage.setFavoriteLiveOrder(order, viewerId: viewer);
-      }
-      await _storage.setMyGroups(_myGroups.toJson());
-    }());
+    }
+    if (changed) {
+      unawaited(_storage.setSavedLineKeys(
+          SavedLiveChannels.encode(lineKeys), viewer));
+    }
   }
 
   /// Records [channels]' identities as they are saved (starred, put in a
-  /// group), so a new id at the next list load already finds them.
+  /// group), so a new id at the next list load already finds them. A line
+  /// id's goes into its own key too ([_checkSavedLive] decides with it).
   void _rememberSavedLive(Iterable<Channel> channels) {
     final viewer = _favoritesViewer;
     final keys = SavedLiveChannels.decode(_storage.getSavedLiveKeys(viewer));
-    var changed = false;
+    final lineKeys =
+        SavedLiveChannels.decode(_storage.getSavedLineKeys(viewer));
+    var changed = false, lineChanged = false;
     for (final c in channels) {
       if (!c.isLive || _sessionFor(c.playlistId) == null) continue;
       final k = SavedLiveKey.of(c);
-      if (keys[c.id] == k) continue;
-      keys[c.id] = k;
-      changed = true;
+      if (keys[c.id] != k) {
+        keys[c.id] = k;
+        changed = true;
+      }
+      if (SavedLiveKey.isLineId(c.rawId) && lineKeys[c.id] != k) {
+        lineKeys[c.id] = k;
+        lineChanged = true;
+      }
     }
     if (changed) {
       unawaited(
           _storage.setSavedLiveKeys(SavedLiveChannels.encode(keys), viewer));
+    }
+    if (lineChanged) {
+      unawaited(_storage.setSavedLineKeys(
+          SavedLiveChannels.encode(lineKeys), viewer));
     }
   }
 
