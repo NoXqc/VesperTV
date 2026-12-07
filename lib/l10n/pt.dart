@@ -5562,57 +5562,7 @@ const Map<String, String> kPt = {
   "Search from the TV home screen": "Pesquisar a partir do ecrã inicial da TV",
   "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
       "A pesquisa da TV encontra os seus canais, filmes e séries e abre-os no VesperTV. Canais e grupos ocultos, grupos bloqueados com o PIN e grupos para adultos nunca aparecem lá. Só ecrãs iniciais Android TV: a pesquisa do Google TV e do Fire TV só mostra as apps dos seus parceiros.",
-};
-
-/// The texts that name debrid, torrent, usenet or Stremio-style add-on
-/// services: never in an App Store build (`kAppStoreBinary`, lib/l10n/l10n.dart;
-/// App Review 2.5.19, 2026-12-03).
-const Map<String, String> kPtStreams = {
-  "Catalogs from Cinemeta": "Catálogos do Cinemeta",
-  "Posters and episode details may still use Cinemeta when this is off.":
-      "Os pósteres e os detalhes dos episódios podem continuar a usar o Cinemeta quando isto está desativado.",
-  'The Media Hub tab shows films and series from sources you add here. Any source that follows the catalog/stream add-on format works; a source that only offers streams by IMDb id gets its posters and episodes from Cinemeta. Only direct video links are played; torrent links are ignored.':
-      'O separador Media Hub mostra filmes e séries das fontes que adicionas aqui. Funciona qualquer fonte que siga o formato de extensões de catálogo/stream; uma fonte que só oferece streams por ID IMDb recebe os seus pósteres e episódios do Cinemeta. Só são reproduzidas ligações de vídeo diretas; as ligações torrent são ignoradas.',
-  "Debrid accounts": "Contas Debrid",
-  "To watch with your Real-Debrid or TorBox account, add a Media Hub source that uses it, such as Torrentio or AIOStreams set up with your debrid key. Its movies and shows then appear in the Media Hub.":
-      "Para ver com a tua conta Real-Debrid ou TorBox, adiciona uma fonte do Media Hub que a use, como o Torrentio ou o AIOStreams configurado com a tua chave debrid. Os seus filmes e séries aparecem depois no Media Hub.",
-  "Optional. Some debrid sources answer Play with a short \"being downloaded\" video while your account fetches the title. With your key here, VesperTV asks your account directly and puts a \"Ready\" tag on the poster as soon as the title is there. Without a key it still works: VesperTV asks the source again every minute.":
-      "Opcional. Algumas fontes debrid respondem a Reproduzir com um curto vídeo «a ser transferido» enquanto a tua conta obtém o título. Com a tua chave aqui, o VesperTV pergunta diretamente à tua conta e coloca uma etiqueta «Pronto» no póster assim que o título lá está. Sem chave também funciona: o VesperTV volta a perguntar à fonte a cada minuto.",
-  "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (API key). Kept in VesperTV and only used to read your downloads list.":
-      "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (chave da API). Guardada no VesperTV e usada apenas para ler a tua lista de transferências.",
-  "Real-Debrid API token": "Token da API do Real-Debrid",
-  "TorBox API key": "Chave da API do TorBox",
-  "Check your source or debrid account (plan limits, active downloads), or pick another stream.":
-      "Verifica a tua fonte ou conta debrid (limites do plano, transferências ativas), ou escolhe outra stream.",
-  "Import from Stremio": "Importar do Stremio",
-  "Couldn't reach Stremio. Check your internet connection.":
-      "Não foi possível contactar o Stremio. Verifica a tua ligação à Internet.",
-  "Couldn't read your Stremio add-ons. Try again.":
-      "Não foi possível ler as tuas extensões do Stremio. Tenta novamente.",
-  "Copy the add-ons from your Stremio account. Nothing is changed on your Stremio account.":
-      "Copia as extensões da tua conta Stremio. Nada é alterado na tua conta Stremio.",
-  "Then sign in to Stremio there. This page continues on its own.":
-      "Depois inicia sessão no Stremio aí. Esta página continua sozinha.",
-  "Your Stremio account has no add-ons VesperTV can copy.":
-      "A tua conta Stremio não tem extensões que o VesperTV possa copiar.",
-  "Your Stremio add-ons. Untick any you don't want.":
-      "As tuas extensões do Stremio. Desmarca as que não quiseres.",
-  "Show Cinemeta catalog": "Mostrar o catálogo Cinemeta",
-  "Show the default Popular, New and Featured rows and Cinemeta search results. Turn off to browse only your own catalogs. Posters and episode details may still use Cinemeta.":
-      "Mostra as linhas predefinidas Populares, Novos e Em destaque e os resultados de pesquisa do Cinemeta. Desativa para navegar apenas nos teus próprios catálogos. Os pósteres e os detalhes dos episódios podem continuar a usar o Cinemeta.",
-  "A link, Stremio, a media server or Trakt / Simkl":
-      "Uma ligação, o Stremio, um servidor multimédia ou o Trakt / Simkl",
-  "By luckynumb3rs (stremio-perfect-setup). Its tiles show once your AIOMetadata has the same catalogs.":
-      "Por luckynumb3rs (stremio-perfect-setup). Os seus mosaicos aparecem quando o teu AIOMetadata tiver os mesmos catálogos.",
-  "Torrents only": "Só torrents",
-  "Only torrent links were found, and {app} can't play torrents. Turn on a debrid service (Real-Debrid, TorBox…) in the add-on's settings so it sends direct links.":
-      "Só foram encontradas ligações torrent, e o {app} não reproduz torrents. Ativa um serviço debrid (Real-Debrid, TorBox…) nas definições da extensão para que envie ligações diretas.",
-  "Usenet only": "Só usenet",
-  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
-      "Só foram encontradas transmissões usenet, e por agora a {app} só reproduz usenet no Android. Aqui, configure o suplemento com um serviço usenet que envie ligações (TorBox, Easynews, NzbDAV…).",
-  "Opening the usenet file…": "A abrir o ficheiro usenet…",
-  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
-      "Os novos lançamentos digitais de filmes e séries no Media Hub, com qualquer extra que reproduza títulos do IMDb. Funciona com ou sem o catálogo Cinemeta.",
+  // Moved out of the Streams map (2026-12-07): App Store builds never read it.
   // Dispatcharr DVR (2026-12-03)
   "Dispatcharr records it, even with this box off.":
       "O Dispatcharr grava-o, mesmo com esta box desligada.",
@@ -5691,4 +5641,55 @@ const Map<String, String> kPtStreams = {
   "Forget allowed phones": "Esquecer telemóveis permitidos",
   "Each phone asks again next time":
       "Cada telemóvel volta a perguntar da próxima vez",
+};
+
+/// The texts that name debrid, torrent, usenet or Stremio-style add-on
+/// services: never in an App Store build (`kAppStoreBinary`, lib/l10n/l10n.dart;
+/// App Review 2.5.19, 2026-12-03).
+const Map<String, String> kPtStreams = {
+  "Catalogs from Cinemeta": "Catálogos do Cinemeta",
+  "Posters and episode details may still use Cinemeta when this is off.":
+      "Os pósteres e os detalhes dos episódios podem continuar a usar o Cinemeta quando isto está desativado.",
+  'The Media Hub tab shows films and series from sources you add here. Any source that follows the catalog/stream add-on format works; a source that only offers streams by IMDb id gets its posters and episodes from Cinemeta. Only direct video links are played; torrent links are ignored.':
+      'O separador Media Hub mostra filmes e séries das fontes que adicionas aqui. Funciona qualquer fonte que siga o formato de extensões de catálogo/stream; uma fonte que só oferece streams por ID IMDb recebe os seus pósteres e episódios do Cinemeta. Só são reproduzidas ligações de vídeo diretas; as ligações torrent são ignoradas.',
+  "Debrid accounts": "Contas Debrid",
+  "To watch with your Real-Debrid or TorBox account, add a Media Hub source that uses it, such as Torrentio or AIOStreams set up with your debrid key. Its movies and shows then appear in the Media Hub.":
+      "Para ver com a tua conta Real-Debrid ou TorBox, adiciona uma fonte do Media Hub que a use, como o Torrentio ou o AIOStreams configurado com a tua chave debrid. Os seus filmes e séries aparecem depois no Media Hub.",
+  "Optional. Some debrid sources answer Play with a short \"being downloaded\" video while your account fetches the title. With your key here, VesperTV asks your account directly and puts a \"Ready\" tag on the poster as soon as the title is there. Without a key it still works: VesperTV asks the source again every minute.":
+      "Opcional. Algumas fontes debrid respondem a Reproduzir com um curto vídeo «a ser transferido» enquanto a tua conta obtém o título. Com a tua chave aqui, o VesperTV pergunta diretamente à tua conta e coloca uma etiqueta «Pronto» no póster assim que o título lá está. Sem chave também funciona: o VesperTV volta a perguntar à fonte a cada minuto.",
+  "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (API key). Kept in VesperTV and only used to read your downloads list.":
+      "Real-Debrid: real-debrid.com/apitoken. TorBox: torbox.app/settings (chave da API). Guardada no VesperTV e usada apenas para ler a tua lista de transferências.",
+  "Real-Debrid API token": "Token da API do Real-Debrid",
+  "TorBox API key": "Chave da API do TorBox",
+  "Check your source or debrid account (plan limits, active downloads), or pick another stream.":
+      "Verifica a tua fonte ou conta debrid (limites do plano, transferências ativas), ou escolhe outra stream.",
+  "Import from Stremio": "Importar do Stremio",
+  "Couldn't reach Stremio. Check your internet connection.":
+      "Não foi possível contactar o Stremio. Verifica a tua ligação à Internet.",
+  "Couldn't read your Stremio add-ons. Try again.":
+      "Não foi possível ler as tuas extensões do Stremio. Tenta novamente.",
+  "Copy the add-ons from your Stremio account. Nothing is changed on your Stremio account.":
+      "Copia as extensões da tua conta Stremio. Nada é alterado na tua conta Stremio.",
+  "Then sign in to Stremio there. This page continues on its own.":
+      "Depois inicia sessão no Stremio aí. Esta página continua sozinha.",
+  "Your Stremio account has no add-ons VesperTV can copy.":
+      "A tua conta Stremio não tem extensões que o VesperTV possa copiar.",
+  "Your Stremio add-ons. Untick any you don't want.":
+      "As tuas extensões do Stremio. Desmarca as que não quiseres.",
+  "Show Cinemeta catalog": "Mostrar o catálogo Cinemeta",
+  "Show the default Popular, New and Featured rows and Cinemeta search results. Turn off to browse only your own catalogs. Posters and episode details may still use Cinemeta.":
+      "Mostra as linhas predefinidas Populares, Novos e Em destaque e os resultados de pesquisa do Cinemeta. Desativa para navegar apenas nos teus próprios catálogos. Os pósteres e os detalhes dos episódios podem continuar a usar o Cinemeta.",
+  "A link, Stremio, a media server or Trakt / Simkl":
+      "Uma ligação, o Stremio, um servidor multimédia ou o Trakt / Simkl",
+  "By luckynumb3rs (stremio-perfect-setup). Its tiles show once your AIOMetadata has the same catalogs.":
+      "Por luckynumb3rs (stremio-perfect-setup). Os seus mosaicos aparecem quando o teu AIOMetadata tiver os mesmos catálogos.",
+  "Torrents only": "Só torrents",
+  "Only torrent links were found, and {app} can't play torrents. Turn on a debrid service (Real-Debrid, TorBox…) in the add-on's settings so it sends direct links.":
+      "Só foram encontradas ligações torrent, e o {app} não reproduz torrents. Ativa um serviço debrid (Real-Debrid, TorBox…) nas definições da extensão para que envie ligações diretas.",
+  "Usenet only": "Só usenet",
+  "Only usenet streams were found, and {app} plays usenet on Android only for now. Here, set the add-on to a usenet service that sends links (TorBox, Easynews, NzbDAV…).":
+      "Só foram encontradas transmissões usenet, e por agora a {app} só reproduz usenet no Android. Aqui, configure o suplemento com um serviço usenet que envie ligações (TorBox, Easynews, NzbDAV…).",
+  "Opening the usenet file…": "A abrir o ficheiro usenet…",
+  "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
+      "Os novos lançamentos digitais de filmes e séries no Media Hub, com qualquer extra que reproduza títulos do IMDb. Funciona com ou sem o catálogo Cinemeta.",
 };
