@@ -1685,7 +1685,7 @@ class SyncEngine {
       // ([rebaseHeldEdit]).
       final v = syncValuesEqual(local[e.key], e.value)
           ? base[e.key]
-          : rebaseHeldEdit(e.value, local[e.key], base[e.key]);
+          : rebaseHeldEdit(e.value, local[e.key], base[e.key], key: e.key);
       if (v == null) {
         out.remove(e.key);
       } else {

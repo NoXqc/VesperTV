@@ -267,7 +267,9 @@ class _SyncPlaylistRemap {
       };
     }
     if (bare == AppConstants.keySeriesSubtitles ||
-        bare == AppConstants.keyAudioTrackChoices) {
+        bare == AppConstants.keyAudioTrackChoices ||
+        bare == AppConstants.keySavedLiveKeys ||
+        bare == AppConstants.keySavedLineKeys) {
       return _mapKeys(data);
     }
     if (bare == AppConstants.keyMyGroups) {
@@ -538,14 +540,38 @@ SyncSnapshot mergeSync({
 /// starred channel on a just-linked TV emptied a viewer's favourites on
 /// all his devices (LOG-CGEYUG, Kal-el23). A new own group there replaced
 /// the other TV's groups the same way (2026-11-20).
-Object? rebaseHeldEdit(Object? held, Object? local, Object? merged) {
+Object? rebaseHeldEdit(Object? held, Object? local, Object? merged,
+    {String? key}) {
   final lists = (_stringList(local) != null && _stringList(merged) != null) ||
       (_idList(local) != null && _idList(merged) != null);
   if (lists) return _both(held, local, merged, true);
   final lo = _jsonObject(local), mo = _jsonObject(merged);
   if (lo == null || mo == null) return local;
-  return _tag(
-      's', jsonEncode(_rebaseObject(_jsonObject(held) ?? const {}, lo, mo)));
+  final h = _jsonObject(held) ?? const {};
+  final bare = key?.split(AppConstants.viewerKeySuffix).first;
+  if (bare == AppConstants.keySavedLiveKeys ||
+      bare == AppConstants.keySavedLineKeys) {
+    // A saved channel's identity is one value ([stream, name, group]):
+    // merged as a string set, two edits made a 5-entry list nobody reads.
+    return _tag('s', jsonEncode(_rebaseEntries(h, lo, mo)));
+  }
+  return _tag('s', jsonEncode(_rebaseObject(h, lo, mo)));
+}
+
+/// [_rebaseObject] with every entry whole: the entries the edit added,
+/// changed or removed since [h] go on top of [m] as they are.
+Map<String, Object?> _rebaseEntries(Map h, Map l, Map m) {
+  final out = <String, Object?>{for (final e in m.entries) '${e.key}': e.value};
+  for (final key in {...h.keys, ...l.keys}) {
+    final inH = h.containsKey(key), inL = l.containsKey(key);
+    if (inH == inL && syncValuesEqual(h[key], l[key])) continue;
+    if (inL) {
+      out['$key'] = l[key];
+    } else {
+      out.remove('$key');
+    }
+  }
+  return out;
 }
 
 /// A tagged string holding a JSON object, decoded; else null.

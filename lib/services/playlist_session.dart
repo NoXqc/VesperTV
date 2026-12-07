@@ -29,6 +29,7 @@ import 'xtream_bulk_list.dart';
 import '../l10n/l10n.dart';
 import 'perf_diagnostics.dart';
 import 'playlist_edits.dart';
+import 'saved_live_channels.dart';
 import 'tuliprox.dart';
 
 /// One playlist's own load/cache state — extracted from what used to be
@@ -176,6 +177,30 @@ class PlaylistSession {
   /// Playlist editor layer (renames, logos, rules, Collapse copies), see
   /// [PlaylistEdits]. Per viewer, reloaded with [hiddenChannels].
   PlaylistEdits edits = PlaylistEdits();
+
+  /// The viewer's own saved state (channel order, hides, editor layer) is
+  /// loaded. A load applies the editor layer once before that state is
+  /// read, so `PlaylistManager._checkSavedLive` waits for it: checked then,
+  /// the order, hides and edits looked unsaved and their line ids'
+  /// identities were dropped (review of MattTheTekie's fix, 2026-12-06).
+  bool viewerStateLoaded = false;
+
+  /// The editor layer's ids as last loaded / saved: [saveEdits] compares
+  /// with it (the layer is often changed in place before it is saved).
+  _EditsIds _editsSeen = _EditsIds.of(PlaylistEdits());
+
+  /// Composite ids the saves since the last look touched ([takeTouched]).
+  final Set<String> _touched = {};
+
+  /// What the editor saves since the last call touched: rawIds (with this
+  /// playlist's prefix) whose name, logo, hide, always-shown or backups
+  /// changed, and the channels newly named as a backup. `PlaylistManager`
+  /// gives those line ids the identity of the channel the viewer saw.
+  Set<String> takeTouched() {
+    final out = {..._touched};
+    _touched.clear();
+    return out;
+  }
 
   /// Live rawIds the editor hides, recomputed by [applyEdits] on every
   /// load. Kept apart from [hiddenChannels] (the TV's own Hide channel).
@@ -496,10 +521,119 @@ class PlaylistSession {
   }
 
   Future<void> saveEdits(PlaylistEdits next) async {
+    _touched.addAll(_editsSeen.touched(next, '${profile.id}::'));
+    _editsSeen = _EditsIds.of(next);
     edits = next;
     applyEdits();
     await storage.setPlaylistEditsJson(profile.id, next.encode());
     onNotify();
+  }
+
+  /// The M3U line ids ([SavedLiveKey.isLineId]) this playlist's own saved
+  /// state names: its channel order, hidden channels, and the editor's
+  /// names, logos, hides, always-shown and backups. What must follow its
+  /// channel when the provider's lines move (`PlaylistManager
+  /// ._checkSavedLive`).
+  Iterable<String> lineIdsInUse() sync* {
+    for (final ids in channelOrder.values) {
+      for (final id in ids) {
+        if (SavedLiveKey.isFollowedId(id)) yield id;
+      }
+    }
+    final e = edits;
+    for (final ids in [
+      hiddenChannels,
+      e.names.keys,
+      e.logos.keys,
+      e.hidden,
+      e.shown,
+      e.fallbacks.keys,
+    ]) {
+      for (final id in ids) {
+        if (SavedLiveKey.isFollowedId(id)) yield id;
+      }
+    }
+  }
+
+  /// The provider's lines moved (`PlaylistManager._checkSavedLive`): what
+  /// this playlist keeps by those ids follows its channel, all at once (two
+  /// lines trading places both land right). [raw] = this playlist's old
+  /// rawId -> new rawId; [ids] = composite ids (any playlist's), for the
+  /// channels the editor's backups name. Returns how many entries moved,
+  /// per store, for the Send log.
+  ({int order, int hidden, int edits}) followIds(
+      {Map<String, String> raw = const {},
+      Map<String, String> ids = const {}}) {
+    if (!viewerStateLoaded) {
+      // Still starting, or turned off: its stored layer's backups follow;
+      // the rest loads from there later (its own ids never move here).
+      if (ids.isEmpty) return (order: 0, hidden: 0, edits: 0);
+      final stored =
+          PlaylistEdits.decode(storage.getPlaylistEditsJson(profile.id));
+      var changed = 0;
+      for (final f in stored.fallbacks.entries.toList()) {
+        final list = SavedLiveChannels.followList(f.value, ids);
+        if (identical(list, f.value)) continue;
+        stored.fallbacks[f.key] = list;
+        changed++;
+      }
+      if (changed > 0) {
+        unawaited(storage.setPlaylistEditsJson(profile.id, stored.encode()));
+      }
+      return (order: 0, hidden: 0, edits: changed);
+    }
+    var ordered = 0, hid = 0, edited = 0;
+    if (raw.isNotEmpty) {
+      final next = <String, List<String>>{};
+      for (final e in channelOrder.entries) {
+        ordered += e.value.where(raw.containsKey).length;
+        next[e.key] = SavedLiveChannels.followList(e.value, raw);
+      }
+      if (ordered > 0) {
+        channelOrder = next;
+        channelOrderVersion++;
+        unawaited(storage.setChannelOrder(profile.id, channelOrder));
+      }
+      hid = hiddenChannels.where(raw.containsKey).length;
+      if (hid > 0) {
+        hiddenChannels = SavedLiveChannels.followSet(hiddenChannels, raw);
+        unawaited(storage.setHiddenChannels(profile.id, hiddenChannels));
+      }
+    }
+    final e = edits;
+    int moved(Iterable<String> keys) => keys.where(raw.containsKey).length;
+    edited = moved(e.names.keys) +
+        moved(e.logos.keys) +
+        moved(e.hidden) +
+        moved(e.shown) +
+        moved(e.probes.keys) +
+        moved(e.fallbacks.keys);
+    final fallbacks = <String, List<String>>{};
+    for (final f in SavedLiveChannels.followKeys(e.fallbacks, raw).entries) {
+      final list = SavedLiveChannels.followList(f.value, ids);
+      if (!identical(list, f.value)) edited++;
+      fallbacks[f.key] = list;
+    }
+    if (edited > 0) {
+      edits = PlaylistEdits(
+        names: SavedLiveChannels.followKeys(e.names, raw),
+        logos: SavedLiveChannels.followKeys(e.logos, raw),
+        hidden: SavedLiveChannels.followSet(e.hidden, raw),
+        shown: SavedLiveChannels.followSet(e.shown, raw),
+        fallbacks: fallbacks,
+        rules: e.rules,
+        probes: SavedLiveChannels.followKeys(e.probes, raw),
+        groupNames: e.groupNames,
+        hideLowerCopies: e.hideLowerCopies,
+        hideSeparators: e.hideSeparators,
+      );
+      // Moved, not changed by the viewer: never a touched id.
+      _editsSeen = _EditsIds.of(edits);
+      unawaited(storage.setPlaylistEditsJson(profile.id, edits.encode()));
+      // Names, logos and the editor's hides on the channels they belong to.
+      applyEdits();
+    }
+    return (order: ordered, hidden: hid, edits: edited);
   }
 
   /// See [AppConstants.keyEpgIdOverrides]'s doc comment. Keyed by
@@ -664,6 +798,8 @@ class PlaylistSession {
     channelOrderVersion++;
     hiddenChannels = storage.getHiddenChannels(profile.id);
     edits = PlaylistEdits.decode(storage.getPlaylistEditsJson(profile.id));
+    _editsSeen = _EditsIds.of(edits);
+    viewerStateLoaded = true;
     applyEdits();
     if (isRestrictedViewer()) {
       hiddenGroups = _kidsHidden();
@@ -1267,6 +1403,8 @@ class PlaylistSession {
         _useM3uList(parsed!);
         m3uCatalogInDb = false;
       }
+      // A list this device downloaded: saved line ids may move on it.
+      unawaited(storage.bumpLiveListGen(profile.id));
       applyEdits();
       lastLoadSummary = counts;
       lastLoaded = DateTime.now();
@@ -1596,6 +1734,7 @@ class PlaylistSession {
       liveCategories = categories;
       liveChannels = unique;
       liveListFetchedAt = DateTime.now();
+      unawaited(storage.bumpLiveListGen(profile.id));
       applyEdits();
       _loadViewerScopedState();
       debugPrint('LiveRefresh: playlist=${profile.id} n=${unique.length} '
@@ -1771,6 +1910,7 @@ class PlaylistSession {
       }
       liveChannels = loadedLive;
       liveListFetchedAt = DateTime.now();
+      unawaited(storage.bumpLiveListGen(profile.id));
       applyEdits();
       await storage.writeCacheFile(
         _cacheName(AppConstants.cacheFileLiveChannels),
@@ -3180,6 +3320,53 @@ class PlaylistSession {
 
 // Top-level — required by `compute`, which runs this on a separate isolate
 // with no access to instance state.
+/// The ids the editor layer names, as last loaded / saved (copies: the
+/// layer is often changed in place before [PlaylistSession.saveEdits]).
+class _EditsIds {
+  _EditsIds.of(PlaylistEdits e)
+      : names = Map.of(e.names),
+        logos = Map.of(e.logos),
+        hidden = Set.of(e.hidden),
+        shown = Set.of(e.shown),
+        fallbacks = {
+          for (final f in e.fallbacks.entries) f.key: List.of(f.value)
+        };
+
+  final Map<String, String> names, logos;
+  final Set<String> hidden, shown;
+  final Map<String, List<String>> fallbacks;
+
+  /// What [next] changes from these, as composite ids: rawIds (with
+  /// [prefix]) whose name, logo, hide, always-shown or backups changed, and
+  /// the channels newly named as a backup (any playlist's).
+  Set<String> touched(PlaylistEdits next, String prefix) {
+    final raw = <String>{};
+    for (final pair in [(names, next.names), (logos, next.logos)]) {
+      for (final k in {...pair.$1.keys, ...pair.$2.keys}) {
+        if (pair.$1[k] != pair.$2[k]) raw.add(k);
+      }
+    }
+    for (final pair in [(hidden, next.hidden), (shown, next.shown)]) {
+      raw
+        ..addAll(pair.$1.difference(pair.$2))
+        ..addAll(pair.$2.difference(pair.$1));
+    }
+    final ids = <String>{};
+    for (final k in {...fallbacks.keys, ...next.fallbacks.keys}) {
+      final a = fallbacks[k] ?? const <String>[];
+      final b = next.fallbacks[k] ?? const <String>[];
+      if (a.length != b.length ||
+          [for (var i = 0; i < a.length; i++) a[i] != b[i]].any((x) => x)) {
+        raw.add(k);
+      }
+      for (final id in b) {
+        if (!a.contains(id)) ids.add(id);
+      }
+    }
+    return {for (final r in raw) '$prefix$r', ...ids};
+  }
+}
+
 class _XtreamCategoriesRaw {
   const _XtreamCategoriesRaw({
     required this.liveCatRaw,

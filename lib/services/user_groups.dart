@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../models/channel.dart';
+import 'saved_live_channels.dart';
 
 /// The viewer's own live groups (owner, 2026-10-21): made from hold OK on
 /// a channel → Move to group… or on a group → New group…. Not tied to a
@@ -254,6 +255,36 @@ class UserGroups {
         ids.removeAt(at);
       } else {
         ids[at] = to;
+      }
+    }
+  }
+
+  /// [renameId] for many ids at once (old -> new): two channels trading
+  /// places (an M3U's lines swapped) both land right, where one by one the
+  /// first move would merge them. What a new id already has unmoved wins.
+  void renameIds(Map<String, String> ids) {
+    if (ids.isEmpty) return;
+    moves = SavedLiveChannels.followKeys(moves, ids);
+    pmoves = SavedLiveChannels.followKeys(pmoves, ids);
+    if (copies.keys.any(ids.containsKey)) {
+      final out = <String, List<String>>{
+        for (final e in copies.entries)
+          if (!ids.containsKey(e.key)) e.key: e.value,
+      };
+      for (final e in copies.entries) {
+        final to = ids[e.key];
+        if (to == null) continue;
+        final list = out[to] = [...?out[to]];
+        for (final r in e.value) {
+          if (!list.contains(r)) list.add(r);
+        }
+      }
+      copies = out;
+    }
+    for (final orders in [order, porder]) {
+      for (final e in orders.entries.toList()) {
+        final next = SavedLiveChannels.followList(e.value, ids);
+        if (!identical(next, e.value)) orders[e.key] = next;
       }
     }
   }
