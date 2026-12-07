@@ -103,6 +103,8 @@ import 'desktop_multiview_screen.dart';
 import '../services/ci_tour.dart';
 import '../models/stream_drm.dart';
 import '../services/playlist_user_agent.dart';
+import '../services/playback_speed.dart';
+import '../widgets/speed_picker.dart';
 
 /// A deliberately standalone, Windows-only playback screen — see
 /// `pubspec.yaml`'s media_kit comment for why this exists at all:
@@ -357,6 +359,49 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// Playing a catch-up programme of [_currentChannel] (still the live
   /// channel, so history / favourites / rows stay on it).
   bool get _inCatchup => _catchupPlayer?.active ?? false;
+
+  /// This screen's player follows the viewer's playback speed
+  /// ([PlaybackSpeed], Android's rules): every open on it asks for the
+  /// title's speed (`openDesktopStream`). The guide's preview, Multiview and
+  /// trailers stay at 1x.
+  void _followSpeed() => followPlaybackSpeed(_player, queue: () => _queue);
+
+  /// What the speed belongs to: the catch-up programme playing, else the
+  /// title. Live TV never has one.
+  Channel? get _speedChannel =>
+      _inCatchup ? _catchupPlayer?.session?.channel : _currentChannel;
+
+  bool get _speedOffered => PlaybackSpeed.offeredFor(_speedChannel);
+
+  double get _speed => PlaybackSpeed.instance.speedFor(_speedChannel);
+
+  /// The options row's / pill's / bar's Speed (Android's tile `speed`):
+  /// movies, episodes, recordings, downloads and catch-up. mpv's `speed`
+  /// (pitch kept) or AetherEngine's rate, at once.
+  Future<void> _pickSpeed() async {
+    final channel = _speedChannel;
+    if (channel == null || !PlaybackSpeed.offeredFor(channel)) return;
+    final picked = await showSpeedPicker(context, _speed);
+    if (picked == null || !mounted || _speedChannel?.id != channel.id) return;
+    PlaybackSpeed.instance.pick(channel, picked);
+    debugPrint('Speed: ${PlaybackSpeed.label(picked)} picked'
+        '${isAetherPlayer(_player) ? ' (AetherEngine)' : ''}');
+    await setDesktopPlaybackSpeed(_player, picked);
+    if (mounted) setState(() {});
+  }
+
+  /// "1.5x" beside the badges while the speed isn't 1x.
+  Widget _speedTag() => ListenableBuilder(
+        listenable: PlaybackSpeed.instance,
+        builder: (context, _) {
+          final speed = _speed;
+          if (speed == PlaybackSpeed.normal) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: GoldTag(label: PlaybackSpeed.label(speed)),
+          );
+        },
+      );
 
   /// When the live channel was paused: Play after more than 90 s resumes
   /// from there as catch-up (timeshift, like Android).
@@ -1171,6 +1216,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
     if (taken != null && !aetherInstead) {
       _player = taken;
+      _followSpeed();
       _videoController = widget.existingController!;
       // Ours now: DesktopMiniPlayer.take emptied the holder, so dispose
       // tears it down unless Back hands it back. (It was skipped for a
@@ -1191,6 +1237,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       // iPhone / iPad / Apple TV on 18+: AetherEngine when the viewer's
       // Settings > Playback > Video player allows it (PlayerEngine).
       _player = newDesktopPlayer(bigCache: true, aetherFor: _currentChannel);
+      _followSpeed();
       // Best-effort mpv/ffmpeg-level reconnect tuning for a live,
       // non-seekable TS stream — reconnect_streamed=1 is necessary for
       // mpv to even attempt recovering a genuinely dropped/reset read
@@ -1395,6 +1442,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       _player = created;
       _videoController = desktopVideoController(created, tag: 'full screen');
     });
+    _followSpeed();
     unawaited(_player
         .setVolume(storage.getDesktopMuted() ? 0 : storage.getDesktopVolume()));
     _timeshift.state.addListener(_onTimeshiftChanged);
@@ -1968,6 +2016,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _aetherFailures?.cancel();
     _aetherInfoOff?.call();
     _catchupPlayer?.dispose();
+    // The preview took the player: back to 1x there. A show keeps its
+    // speed for its next episode; anything else starts again at 1x.
+    if (_handedOffToMiniPlayer) stopFollowingPlaybackSpeed(_player);
+    PlaybackSpeed.instance.closed();
     _segments.dispose();
     DesktopPlayerControl.unregister(_control);
     WatchGameOffer.current.removeListener(_onWatchOfferChanged);
@@ -2311,6 +2363,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         return;
       case 'search':
         _openTvSearch();
+        return;
+      case 'speed' when _speedOffered:
+        unawaited(_pickSpeed());
         return;
     }
     _openTvOptions();
@@ -2923,6 +2978,16 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                           : sleepTimerTileLabel(left),
                       onPressed: _pickSleepTimer,
                     )),
+            // Android's Speed tile: what isn't live.
+            if (_speedOffered)
+              IconButton(
+                icon: Icon(Icons.slow_motion_video,
+                    color: _speed == PlaybackSpeed.normal
+                        ? Colors.white
+                        : Colors.amber),
+                tooltip: '${tr('Speed')} · ${PlaybackSpeed.label(_speed)}',
+                onPressed: _pickSpeed,
+              ),
             DesktopAudioButton(
                 // A new stream is a new track list.
                 key: ValueKey('audio-${_currentChannel.id}'),
@@ -3016,9 +3081,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       ),
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: DesktopQualityBadges(
-                            key: ValueKey('badges-${_currentChannel.id}'),
-                            player: _player),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          DesktopQualityBadges(
+                              key: ValueKey('badges-${_currentChannel.id}'),
+                              player: _player),
+                          _speedTag(),
+                        ]),
                       ),
                       if (_isLive &&
                           playlist
@@ -3150,6 +3218,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               key: ValueKey('tv-badges-${_currentChannel.id}'),
               player: _player,
               gold: true),
+          _speedTag(),
         ],
         // Up from the buttons: Left / Right go back in time, OK plays
         // there (what's kept, then catch-up), Back cancels.
@@ -3295,6 +3364,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               DesktopQualityBadges(
                   key: ValueKey('tv-badges-${_currentChannel.id}'),
                   player: _player),
+              _speedTag(),
               const SizedBox(width: 8),
               Flexible(
                 child: StreamBuilder<Duration>(
@@ -3759,6 +3829,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                   if (mounted) setState(() {});
                 }, shortLabel: tr('Skip'))
               ),
+            // Android's Speed tile (same id): what isn't live.
+            if (_speedOffered)
+              (
+                'speed',
+                tile(Icons.slow_motion_video, tr('Speed'), _pickSpeed,
+                    detail: PlaybackSpeed.label(_speed))
+              ),
             if (linked != null)
               (
                 'linked',
@@ -3813,6 +3890,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       children: [
         DesktopQualityBadges(
             key: ValueKey('badges-${_currentChannel.id}'), player: _player),
+        _speedTag(),
         if (playlistName.isNotEmpty) GoldTag(label: playlistName),
         if (_liveShift) _timeshiftTag(),
         // Its Align would take a whole line of the Wrap.
@@ -4127,6 +4205,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               await showSkipStepPicker(context);
               if (mounted) setState(() {});
             }),
+      if (_speedOffered)
+        PlayerPill.slot(
+            icon: Icons.slow_motion_video,
+            label: tr('Speed'),
+            detail: PlaybackSpeed.label(_speed),
+            onTap: _pickSpeed),
       if (linked != null)
         PlayerPill.slot(
             icon: Icons.swap_horiz,
