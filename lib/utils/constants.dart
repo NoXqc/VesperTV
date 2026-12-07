@@ -369,6 +369,11 @@ class AppConstants {
   /// that playlist's server (`PlaylistSession._downloadList`). Device-only.
   static const String keyXtreamListFailed = 'vesper_xtream_list_failed';
 
+  /// XtreamSwitch's last look at each M3U playlist's link (no Xtream login
+  /// behind it, or the login refused): playlist id -> "<ms>|<link hash>".
+  /// This device only; never the link itself (it holds the login).
+  static const String keyXtreamSwitchChecked = 'vesper_xtream_switch_checked';
+
   /// LEGACY global scalar — "how often" for the above. Per-playlist now,
   /// as `PlaylistProfile.syncFrequencyDays`; this bare key is only read
   /// once, during migration. The default remains days for old profiles;

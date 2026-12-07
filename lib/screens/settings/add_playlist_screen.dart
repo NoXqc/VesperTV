@@ -10,7 +10,7 @@ import '../../services/epg_service.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/playlist_dns.dart';
 import '../../services/playlist_wireguard.dart';
-import '../../services/xtream_api_service.dart';
+import '../../services/xtream_switch.dart';
 import '../../utils/constants.dart';
 import '../../utils/desktop_platform.dart' show isDesktopTarget;
 import '../../utils/smart_add_parser.dart';
@@ -1103,37 +1103,23 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
 
   /// [m3u] as an Xtream playlist when its link is an Xtream panel's
   /// `get.php` export and that login answers (checked here so a panel
-  /// with its API off never loses an already-loaded M3U). Same id,
-  /// settings and M3U link (kept for the fallback); the EPG field, or the
-  /// panel's own xmltv.php when it's blank.
+  /// with its API off never loses an already-loaded M3U): XtreamSwitch.
+  /// Edit login on an M3U playlist that already has favourites, hidden
+  /// channels, edits... keeps the M3U: its channel ids change with an
+  /// Xtream login and all of that would be lost (owner, 2026-12-06: "make
+  /// sure it won't break anything"; `PlaylistManager.xtreamSwitchBlocker`).
   Future<PlaylistProfile?> _xtreamProfileFor(PlaylistProfile m3u) async {
-    final login = XtreamHelper.fromM3uUrl(m3u.m3uUrl ?? '');
-    if (login == null) return null;
-    try {
-      await XtreamApiService(
-              server: login.server,
-              username: login.username,
-              password: login.password,
-              playlistId: m3u.id)
-          .authenticate()
-          .timeout(const Duration(seconds: 20));
-    } catch (e) {
-      debugPrint('AddPlaylist: get.php link, Xtream login unavailable: $e');
-      return null;
+    final before = _editingProfile;
+    if (before != null && !before.isXtream) {
+      final blocker = context
+          .read<PlaylistManager>()
+          .xtreamSwitchBlocker(m3u, userAsked: true);
+      if (blocker != null) {
+        debugPrint('XtreamSwitch: Edit login keeps the M3U: $blocker');
+        return null;
+      }
     }
-    final epg = m3u.epgUrl ?? '';
-    return m3u.copyWith(
-      mode: 'xtream',
-      xtreamServer: login.server,
-      xtreamUsername: login.username,
-      xtreamPassword: login.password,
-      epgUrl: epg.isNotEmpty
-          ? epg
-          : XtreamHelper.buildEpgUrl(
-              server: login.server,
-              username: login.username,
-              password: login.password),
-    );
+    return XtreamSwitch.profileFor(m3u);
   }
 
   /// Asks "download everything, or choose groups first?" — and, crucially,
