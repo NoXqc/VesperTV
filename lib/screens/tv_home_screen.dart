@@ -3,6 +3,7 @@ import '../services/music/music_catalog.dart';
 import '../services/music/music_player.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/group_multi_pick.dart';
+import '../utils/name_order.dart';
 import '../utils/refined_finish.dart';
 import 'dart:async';
 import 'dart:io';
@@ -4256,12 +4257,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   bool get _mixFavorites => context.read<AppPreferences>().mixFavoritePlaylists;
-
-  static List<T> _sortedByName<T>(
-          Iterable<T> items, String Function(T) nameOf) =>
-      items.toList()
-        ..sort((a, b) =>
-            nameOf(a).toLowerCase().compareTo(nameOf(b).toLowerCase()));
 
   /// [_currentLiveChannels], narrowed by [_timelineFilterQuery] — applied
   /// only at the Timeline guide's own `channels:` argument, never inside
@@ -9294,7 +9289,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final chunks = <List<T>>[];
     if (_mixFavorites) {
       // One A-Z row across playlists (Settings > General > Favourites).
-      if (items.isNotEmpty) chunks.add(_sortedByName(items, nameOf));
+      if (items.isNotEmpty) chunks.add(sortedByName(items, nameOf));
     } else {
       for (final item in items) {
         if (chunks.isEmpty ||
