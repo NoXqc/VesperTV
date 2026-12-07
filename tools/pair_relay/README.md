@@ -135,9 +135,9 @@ verifies the nginx body limit/proxy route and new `/device` endpoint. It sends n
 no Discord API and touches no existing user blob. Record approved rollout/smoke results
 in root `HANDOFF.md` and lasting server changes in the owner's private VPS notes.
 
-## Play on TV redeploy (pending owner approval, 2026-12-07)
+## Play on TV redeploy (deployed 2026-12-07, owner: "Deploy the vps")
 
-**Not deployed.** Same rules as above: the owner approves the exact commands first; private details from the owner's
+**Deployed 2026-12-07** (both smoke runs passed, local and public). Same rules as above for any redeploy: the owner approves the exact commands first; private details from the owner's
 VPS notes. Files: `relay.py` (routes + the devices list's `play` flag), the new `play_link.py` (next to `relay.py`, it
 is imported), and the updated `smoke_sync.py`. No nginx, unit or env change.
 
