@@ -195,7 +195,8 @@ class TimeshiftCue extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final back = target > from;
-    final live = target <= TimeshiftState.liveEdge;
+    // Only a move ahead lands at live (a small skip back stays back).
+    final live = !back && target <= TimeshiftState.liveEdge;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
       decoration: BoxDecoration(

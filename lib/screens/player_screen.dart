@@ -2957,9 +2957,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                                     : Center(
                                         child: TimeshiftCue(
                                           target: target,
-                                          from: playback
-                                                  .timeshift.value?.behind ??
-                                              Duration.zero,
+                                          from:
+                                              playback.timeshift.value?.away ??
+                                                  Duration.zero,
                                         ),
                                       ),
                               ),

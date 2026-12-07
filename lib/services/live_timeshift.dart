@@ -15,6 +15,8 @@ class TimeshiftState {
     this.window = Duration.zero,
     this.memoryOnly = false,
     this.note,
+    this.ownDelay = Duration.zero,
+    this.wentBack,
   });
 
   factory TimeshiftState.fromMap(Map<Object?, Object?> m) {
@@ -45,8 +47,54 @@ class TimeshiftState {
   final bool memoryOnly;
   final String? note;
 
-  /// Behind by no more than the player's normal start buffer: "live".
-  bool get atLive => behind <= liveEdge;
+  /// How far behind the newest data the channel plays on its own, with no
+  /// pause or skip back: the provider's start-up burst (often the first
+  /// 10-15 s at once), stalls, Live buffer > Gradual's cushion. That is
+  /// "live" for the viewer: the same delay a channel always had, which the
+  /// copy only makes measurable. Owner, 2026-12-07: "even if I don't go
+  /// backward ... I see the live golden tag ... We want to hit live to go
+  /// live, but now we lose the buffer" (Live buffer off, other viewers too).
+  /// Followed by [PlaybackService] while the viewer is at live; 0 elsewhere
+  /// (Multiview).
+  final Duration ownDelay;
+
+  /// The viewer went back on purpose (a skip or a scrub back, a real pause)
+  /// and hasn't come back to live: the only time LIVE and the "−1:23" tag
+  /// show (owner: "Live now should only appear when we purposely hit
+  /// rewind/-10/seek backward"). Null = not followed (Multiview's screen):
+  /// the old rule, within [liveEdge] of the newest data.
+  final bool? wentBack;
+
+  /// This state as [PlaybackService] follows it.
+  TimeshiftState tracked(Duration ownDelay, {required bool wentBack}) =>
+      TimeshiftState(
+        on: on,
+        behind: behind,
+        available: available,
+        window: window,
+        memoryOnly: memoryOnly,
+        note: note,
+        ownDelay: ownDelay,
+        wentBack: wentBack,
+      );
+
+  /// How far behind the viewer's live (the channel's own delay) the picture
+  /// is: what a pause or a skip back added. The bar's "−1:23" and LIVE go by
+  /// this.
+  Duration get away {
+    final d = behind - ownDelay;
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  /// How far back from the viewer's live the copy goes.
+  Duration get reach {
+    final d = available - ownDelay;
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  /// "Live": the viewer hasn't gone back on purpose ([wentBack]); not
+  /// followed, within [liveEdge] of the newest data.
+  bool get atLive => wentBack == null ? away <= liveEdge : !wentBack!;
 
   static Duration get liveEdge => Duration(
       milliseconds: 6000 +
@@ -58,11 +106,13 @@ class TimeshiftState {
       other.on == on &&
       other.behind.inSeconds == behind.inSeconds &&
       other.available.inSeconds == available.inSeconds &&
+      other.ownDelay.inSeconds == ownDelay.inSeconds &&
+      other.wentBack == wentBack &&
       other.memoryOnly == memoryOnly;
 
   @override
-  int get hashCode =>
-      Object.hash(on, behind.inSeconds, available.inSeconds, memoryOnly);
+  int get hashCode => Object.hash(on, behind.inSeconds, available.inSeconds,
+      ownDelay.inSeconds, wentBack, memoryOnly);
 }
 
 /// Live pause & rewind (Android; owner + cillfog on Discord, 2026-11-25):

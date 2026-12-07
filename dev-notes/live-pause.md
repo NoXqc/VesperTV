@@ -63,10 +63,40 @@ like -30/+30 or -15/+15 it could also apply to our normal -/+10 skip button".
   ladder never below it), desktop -/+ buttons and arrows. `SkipIcon`: Material replay_5/10/30 /
   forward_5/10/30, else the round arrow with the number (15, 60).
 
+### The channel's own delay is live (2026-12-07, `claude/live-own-delay`)
+
+Owner (Homatics, Live buffer off, other viewers too): "even if I don't go backward ... I see the live
+golden tag ... We want to hit live to go live, but now we lose the buffer". Zeek (Discord): after the
+gold LIVE "it'll start stuttering/pausing for like half a sec ... constantly". `behind` = the newest
+part in the copy minus the picture, so it holds everything the player has ahead: a provider's
+start-up burst (the player reads the copy from its first byte), each stall, Live buffer > Gradual's
+96 % speed cushion. `atLive` allowed 6 s (+ a fixed Live buffer, nothing for Gradual), so a normal
+channel crossed it with no pause or skip; LIVE then jumped to 1 s behind the newest part and every
+gap of a bursting provider (3-9 s measured) froze the picture. The same delay always existed before
+Live pause: the copy only makes it measurable.
+- `TimeshiftState.ownDelay` = the channel's own delay; `away` = `behind - ownDelay`; `atLive` =
+  `away <= liveEdge`; `reach` = `available - ownDelay`. The bar's tag, LIVE, the timeline and the skip
+  target (`timeshiftTarget`, `TimeshiftCue`) count from the viewer's live (`away`).
+- `PlaybackService`: the most `behind` of the last 30 polls while the viewer is at live
+  (`_timeshiftRecent`), frozen while away. Owner: "Live now should only appear when we purposely hit
+  rewind/-10/seek backward or we are in catch-up": `TimeshiftState.wentBack` (= `_timeshiftAway`)
+  makes `atLive` false, nothing else. A skip / scrub back sets it until LIVE or a move ahead to live,
+  however small (a −5 lands 5 s back and shows "−0:05": only a move AHEAD within `liveEdge` snaps to
+  live, in `_timeshiftLand`, `TimeshiftCue` and the tag). A pause sets it too
+  (`_timeshiftAwayByPause`): playing within `liveEdge` of the viewer's live again, those seconds join
+  the delay instead. `wentBack` null (Multiview's own state) = the old 6 s rule.
+- LIVE (`timeshiftToLive`, a skip / scrub to live) = `_jumpToOwnLive`: lands at the own delay, at most
+  `ownDelayMax` 15 s (a delay piled up by stalls doesn't stay); under 3 s the copy's live edge as
+  before (native snaps within 3 s anyway); then the delay is learned again from where it landed.
+- Multiview's full-screen screen keeps its own state (no own delay): unchanged.
+- Computers / iPhone / Apple TV already did the same with mpv's read-ahead (`DesktopTimeshift._slack`).
+
 ## Send log lines
 
-`Timeshift: on, 30 min kept` / `Timeshift: off (<reason>)` / `Timeshift: jump -30 s -> 42 s behind
-live` / `Timeshift: back to live` / `Timeshift: <note>` (memory only, storage full, cache cleared,
+`Timeshift: on, 30 min kept` / `Timeshift: off (<reason>)` / `Timeshift: the channel plays N s behind
+the newest part received (its own delay, shown as live)` (once, 10 s in) / `Timeshift: jump -30 s ->
+42 s behind the newest part` / `Timeshift: back to live, N s behind the newest part (the channel's own
+delay)` / `Timeshift: <note>` (memory only, storage full, cache cleared,
 reopen failed) / `Timeshift: N s back is past the copy (M s), catch-up`. Native logcat tag
 `VesperTimeshift` (took over the live connection, jump, reopening, paused past the window).
 
