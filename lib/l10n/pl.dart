@@ -5395,6 +5395,17 @@ const Map<String, String> kPl = {
   "Search from the TV home screen": "Szukaj z ekranu głównego TV",
   "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
       "Wyszukiwarka telewizora znajduje Twoje kanały, filmy i seriale i otwiera je w VesperTV. Ukryte kanały i grupy, grupy zablokowane PIN-em i grupy dla dorosłych nigdy się tam nie pojawiają. Tylko ekrany główne Android TV: wyszukiwarka Google TV i Fire TV pokazuje tylko aplikacje ich partnerów.",
+  // Multiview 9 screens (2026-12-07).
+  "9 screens":
+      "9 ekranów",
+  "9 screens means 9 video decoders and 9 connections to your providers at once: your playlists must allow that many (see Max connections in Playlist Manager).\n\nChannels in 720p or 1080p work best. A weaker box may not keep up: screens can stutter, and some take a moment to reconnect.":
+      "9 ekranów to 9 dekoderów wideo i 9 połączeń z dostawcami naraz: twoje playlisty muszą na tyle pozwalać (zobacz Maks. połączeń w Menedżerze playlist).\n\nNajlepiej działają kanały 720p lub 1080p. Słabsze urządzenie może nie nadążać: ekrany mogą się zacinać, a niektóre chwilę łączą się ponownie.",
+  "No video decoder left for this screen. Close a screen, or pick a 720p channel.":
+      "Brak wolnego dekodera wideo dla tego ekranu. Zamknij jeden ekran lub wybierz kanał 720p.",
+  "This screen couldn't play. Press OK for Reload or Change channel.":
+      "Ten ekran nie mógł odtworzyć. Naciśnij OK, aby Odświeżyć lub Zmienić kanał.",
+  "Only 4 screens fit this layout: the others were closed.":
+      "W tym układzie mieszczą się tylko 4 ekrany: pozostałe zostały zamknięte.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

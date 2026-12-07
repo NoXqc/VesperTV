@@ -431,6 +431,13 @@ class AppConstants {
   /// Multiview's picture in picture layout (remembered like 1 + 3).
   static const String keyMultiviewPip = 'vesper_multiview_pip';
 
+  /// Multiview's 9 screens (3x3) layout (remembered like 1 + 3).
+  static const String keyMultiviewNine = 'vesper_multiview_nine';
+
+  /// The 9 screens notice's "Don't show this again".
+  static const String keyMultiviewNineTipHidden =
+      'vesper_multiview_nine_tip_hidden';
+
   /// Multiview presets (per viewer, JSON: `MultiviewPresets.encode`).
   static const String keyMultiviewPresets = 'vesper_multiview_presets';
   static const String keyResumeLastChannelAtStartup =

@@ -168,6 +168,34 @@ class _MultiviewCell {
   final FocusNode focusNode = FocusNode(debugLabel: 'multiview-cell');
 }
 
+/// The most screens Multiview shows at once: the 9 screens layout's 3x3
+/// grid. Equal, 1 + 3 and picture in picture use the first 4.
+const multiviewMaxScreens = 9;
+
+/// The equal / 1 + 3 / picture in picture layouts' screens.
+const multiviewLayoutScreens = 4;
+
+/// Where 3x3 cell [index] moves with an arrow among the [shown] screens of
+/// the 9 screens layout (cells 0 .. shown-1 in reading order). Null = no
+/// screen that way (Up from the top row: the header). Down from a column
+/// the next row doesn't reach goes to that row's last screen.
+int? nineGridMove(int index, int shown, LogicalKeyboardKey key) {
+  if (index < 0 || index >= shown) return null;
+  final col = index % 3, row = index ~/ 3;
+  if (key == LogicalKeyboardKey.arrowLeft) {
+    return col > 0 ? index - 1 : null;
+  }
+  if (key == LogicalKeyboardKey.arrowRight) {
+    return col < 2 && index + 1 < shown ? index + 1 : null;
+  }
+  if (key == LogicalKeyboardKey.arrowUp) return row > 0 ? index - 3 : null;
+  if (key == LogicalKeyboardKey.arrowDown) {
+    if ((row + 1) * 3 >= shown) return null;
+    return math.min(index + 3, shown - 1);
+  }
+  return null;
+}
+
 /// 2 stacked screens (default) or a 2x2 grid of 4. The 4-screen grid was
 /// removed once because cells kept freezing; that was traced (2026-10) to
 /// provider accounts with fewer connections than open screens (they kick
@@ -198,14 +226,22 @@ class _MultiviewCell {
 /// its right edge, over it: the first at the bottom, the next ones above.
 /// Only the listed ones get a place (no empty boxes over the picture).
 /// Shared with the Apple TV Multiview (DesktopMultiviewScreen on a remote).
+///
+/// [nine] = 9 screens (FK, Discord 2026-12-07: another app ran 9 at once):
+/// a fixed 3x3 grid of 16:9 places, cells 0 .. [slots]-1 in reading order
+/// (left to right, then the next row). Opt-in: 9 decoders and 9 provider
+/// connections ([showNineScreensNotice]).
+///
+/// The list always has [multiviewMaxScreens] entries.
 List<Rect?> multiviewSlotRects(Size area, int slots,
     {int? enlarged,
     int? fullscreen,
     bool portrait = false,
     bool main = false,
-    List<int>? pip}) {
+    List<int>? pip,
+    bool nine = false}) {
   const m = 12.0, g = 10.0;
-  final out = List<Rect?>.filled(4, null);
+  final out = List<Rect?>.filled(multiviewMaxScreens, null);
   final w0 = area.width, h0 = area.height;
   if (fullscreen != null) {
     out[fullscreen] = Offset.zero & area;
@@ -234,6 +270,18 @@ List<Rect?> multiviewSlotRects(Size area, int slots,
       if (i < 1 || i > 3) continue;
       out[i] = Rect.fromLTWH(w0 - 2 * m - w, top, w, h);
       top -= h + g;
+    }
+    return out;
+  }
+  if (nine) {
+    const seam = 6.0;
+    final w = math.min((w0 - 2 * m - 2 * seam) / 3,
+        ((h0 - 2 * m - 2 * seam) / 3) * 16 / 9);
+    final h = w * 9 / 16;
+    final left = (w0 - (3 * w + 2 * seam)) / 2;
+    final top = (h0 - (3 * h + 2 * seam)) / 2;
+    for (var i = 0; i < slots.clamp(0, 9); i++) {
+      out[i] = at(left + (i % 3) * (w + seam), top + (i ~/ 3) * (h + seam), w);
     }
     return out;
   }
@@ -460,6 +508,122 @@ Future<void> showMultiviewTips(BuildContext context) async {
     ),
   );
   if (dontShow) await storage.setMultiviewHideTips(true);
+}
+
+/// The 9 screens notice (FK's 9-up suggestion, 2026-12-07; the owner
+/// doubted more than 4 could play): shown when the layout is picked, until
+/// "Don't show this again". 9 decoders, 9 connections, 720p / 1080p, weak
+/// boxes. Android's Multiview and the computers' / Apple TV's.
+Future<void> showNineScreensNotice(BuildContext context) async {
+  final storage = context.read<StorageService>();
+  if (storage.getMultiviewNineTipHidden()) return;
+  var dontShow = false;
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialogState) => AlertDialog(
+        scrollable: true,
+        backgroundColor: const Color(0xFF1A1A1A),
+        title: Row(
+          children: [
+            const Icon(Icons.apps, color: Colors.amber),
+            const SizedBox(width: 8),
+            Text(tr('9 screens'), style: const TextStyle(color: Colors.white)),
+          ],
+        ),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('9 screens means 9 video decoders and 9 connections to your providers at once: your playlists must allow that many (see Max connections in Playlist Manager).\n\nChannels in 720p or 1080p work best. A weaker box may not keep up: screens can stutter, and some take a moment to reconnect.'),
+                style: const TextStyle(color: Colors.white70, fontSize: 14),
+              ),
+              const SizedBox(height: 12),
+              GlassFocusFrame(
+                  child: CheckboxListTile(
+                value: dontShow,
+                onChanged: (v) => setDialogState(() => dontShow = v ?? false),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Don\'t show this again'),
+                    style: const TextStyle(color: Colors.white)),
+              )),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(tr('OK')),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (dontShow) await storage.setMultiviewNineTipHidden(true);
+}
+
+/// A player error that means the box had no video decoder for one more
+/// screen: media3 gives up with ERROR_CODE_DECODER_INIT_FAILED (every
+/// decoder it tried, hardware then software with decoder fallback on,
+/// refused to start: `MediaCodecRenderer.DecoderInitializationException`),
+/// or MediaCodec's "insufficient resource" / "reclaimed" codes. Vendored
+/// player: each screen retries in place 3 times, then reports it
+/// (`ExoPlayerEventListener.allowRetry`).
+bool isDecoderShortageError(String raw) {
+  final lower = raw.toLowerCase();
+  return lower.contains('error_code_decoder_init_failed') ||
+      lower.contains('error_code_decoder_query_failed') ||
+      lower.contains('decoderinitializationexception') ||
+      lower.contains('insufficient resource') ||
+      lower.contains('error_insufficient_resource') ||
+      lower.contains('resources_reclaimed') ||
+      lower.contains('reclaimed');
+}
+
+/// What a screen that couldn't play says on itself ([isDecoderShortageError]
+/// or any other error): the other screens keep playing.
+String multiviewTileErrorText(String raw) => isDecoderShortageError(raw)
+    ? tr('No video decoder left for this screen. Close a screen, or pick a 720p channel.')
+    : tr('This screen couldn\'t play. Press OK for Reload or Change channel.');
+
+/// A screen's message in place of its picture ([multiviewTileErrorText]).
+class MultiviewTileError extends StatelessWidget {
+  const MultiviewTileError(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: const Color(0xFF1A1A1A),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline,
+                        color: Colors.amber, size: 28),
+                    const SizedBox(height: 6),
+                    Text(message,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 14, height: 1.3)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _MultiviewScreenState extends State<MultiviewScreen> {

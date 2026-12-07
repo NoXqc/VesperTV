@@ -5457,6 +5457,17 @@ const Map<String, String> kDe = {
   "Search from the TV home screen": "Über den TV-Startbildschirm suchen",
   "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
       "Die Suche des Fernsehers findet deine Sender, Filme und Serien und öffnet sie in VesperTV. Ausgeblendete Sender und Gruppen, mit der PIN gesperrte Gruppen und Erwachsenengruppen erscheinen dort nie. Nur Android-TV-Startbildschirme: Die Suche von Google TV und Fire TV zeigt nur Apps ihrer Partner.",
+  // Multiview 9 screens (2026-12-07).
+  "9 screens":
+      "9 Bildschirme",
+  "9 screens means 9 video decoders and 9 connections to your providers at once: your playlists must allow that many (see Max connections in Playlist Manager).\n\nChannels in 720p or 1080p work best. A weaker box may not keep up: screens can stutter, and some take a moment to reconnect.":
+      "9 Bildschirme bedeuten 9 Video-Decoder und 9 Verbindungen zu deinen Anbietern gleichzeitig: Deine Playlists müssen so viele erlauben (siehe Max. Verbindungen in der Playlist-Verwaltung).\n\nSender in 720p oder 1080p laufen am besten. Eine schwächere Box kommt vielleicht nicht mit: Bildschirme können ruckeln, und manche brauchen einen Moment zum Neuverbinden.",
+  "No video decoder left for this screen. Close a screen, or pick a 720p channel.":
+      "Kein Video-Decoder mehr frei für diesen Bildschirm. Schließe einen Bildschirm oder wähle einen 720p-Sender.",
+  "This screen couldn't play. Press OK for Reload or Change channel.":
+      "Dieser Bildschirm konnte nicht abspielen. Drücke OK für Neu laden oder Sender wechseln.",
+  "Only 4 screens fit this layout: the others were closed.":
+      "In dieses Layout passen nur 4 Bildschirme: Die anderen wurden geschlossen.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

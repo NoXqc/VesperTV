@@ -1558,6 +1558,18 @@ class StorageService {
   Future<void> setMultiviewPip(bool value) =>
       _prefs.setBool(AppConstants.keyMultiviewPip, value);
 
+  /// The 9 screens (3x3) layout.
+  bool getMultiviewNine() =>
+      _prefs.getBool(AppConstants.keyMultiviewNine) ?? false;
+  Future<void> setMultiviewNine(bool value) =>
+      _prefs.setBool(AppConstants.keyMultiviewNine, value);
+
+  /// The 9 screens notice was turned off ("Don't show this again").
+  bool getMultiviewNineTipHidden() =>
+      _prefs.getBool(AppConstants.keyMultiviewNineTipHidden) ?? false;
+  Future<void> setMultiviewNineTipHidden(bool value) =>
+      _prefs.setBool(AppConstants.keyMultiviewNineTipHidden, value);
+
   /// Multiview presets (per viewer): `MultiviewPresets.encode`'s JSON.
   String? getMultiviewPresets() =>
       _prefs.getString(_vk(AppConstants.keyMultiviewPresets));

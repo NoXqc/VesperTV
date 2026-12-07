@@ -44,6 +44,7 @@ class MultiviewPreset {
     required this.screens,
     this.audio = 0,
     this.pip = false,
+    this.nine = false,
   });
 
   /// Stable, for Rename / Replace / Delete.
@@ -56,6 +57,11 @@ class MultiviewPreset {
   /// Picture in picture: screen 1 full, the others small over it. Kept in
   /// places like [main] (screen 1 = the big one).
   final bool pip;
+
+  /// The 9 screens (3x3) layout: equal screens, up to 9 ([screens] has no
+  /// gaps, like equal screens). Older apps leave it out and open the first
+  /// 4 as equal screens.
+  final bool nine;
 
   /// In screen order. Equal screens: the playing ones, no gaps. 1 + 3: the
   /// four places, null = an empty place.
@@ -71,6 +77,7 @@ class MultiviewPreset {
       name: name ?? this.name,
       main: main,
       pip: pip,
+      nine: nine,
       screens: screens,
       audio: audio);
 
@@ -80,6 +87,7 @@ class MultiviewPreset {
         'main': main,
         // Older apps leave it out: equal screens there.
         if (pip) 'pip': true,
+        if (nine) 'nine': true,
         'audio': audio,
         'screens': [for (final s in screens) s?.toJson()],
       };
@@ -89,8 +97,10 @@ class MultiviewPreset {
     final id = json['id'];
     final rawScreens = json['screens'];
     if (id is! String || rawScreens is! List) return null;
+    final nine = json['nine'] == true;
     final screens = [
-      for (final s in rawScreens.take(MultiviewPresets.screens))
+      for (final s in rawScreens
+          .take(nine ? MultiviewPresets.nineScreens : MultiviewPresets.screens))
         MultiviewPresetScreen.fromJson(s),
     ];
     if (screens.every((s) => s == null)) return null;
@@ -102,7 +112,8 @@ class MultiviewPreset {
           ? name
           : MultiviewPresets.autoName([for (final s in screens) s?.name]),
       main: json['main'] == true,
-      pip: json['pip'] == true,
+      pip: json['pip'] == true && !nine,
+      nine: nine,
       screens: screens,
       audio: audio is int && audio >= 0 && audio < screens.length ? audio : 0,
     );
@@ -122,6 +133,9 @@ class MultiviewPresets {
 
   /// Screens in a preset (Multiview's own limit).
   static const screens = 4;
+
+  /// Screens in a 9 screens preset ([MultiviewPreset.nine]).
+  static const nineScreens = 9;
 
   static List<MultiviewPreset> read(StorageService storage) =>
       decode(storage.getMultiviewPresets());
@@ -172,11 +186,17 @@ class MultiviewPresets {
     required bool main,
     required int audio,
     bool pip = false,
+    bool nine = false,
     String? id,
     String? name,
   }) {
+    if (nine) {
+      main = false;
+      pip = false;
+    }
     final kept = [
-      for (final c in channels.take(screens)) c != null && c.isLive ? c : null,
+      for (final c in channels.take(nine ? nineScreens : screens))
+        c != null && c.isLive ? c : null,
     ];
     if (kept.every((c) => c == null)) return null;
     final List<Channel?> placed;
@@ -198,6 +218,7 @@ class MultiviewPresets {
       name: name ?? autoName([for (final c in placed) c?.name]),
       main: main && !pip,
       pip: pip,
+      nine: nine,
       screens: [
         for (final c in placed)
           c == null ? null : MultiviewPresetScreen(id: c.id, name: c.name),
