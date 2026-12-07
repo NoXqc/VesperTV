@@ -21,6 +21,7 @@ import '../widgets/programme_actions.dart';
 import '../services/external_player.dart';
 import 'external_player_open.dart';
 import '../services/playback_service.dart';
+import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../services/search_title_groups.dart';
 import '../services/storage_service.dart';
@@ -665,7 +666,8 @@ class _SearchScreenState extends State<SearchScreen> {
         title: movie.name,
         isFavorite: playlist.isChannelFavorited(movie.id),
         watched: context.read<StorageService>().isFullyWatched(movie.id),
-        external: ExternalPlayer.instance.canOpen(movie));
+        external: ExternalPlayer.instance.canOpen(movie),
+        playOnTv: PlayOnTvItems.channel(playlist, movie));
     if (!mounted || action == null) return;
     if (action == TitleHoldAction.external) {
       await openInExternalPlayer(context, movie);
@@ -682,10 +684,11 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _holdSeries(XtreamSeries series) async {
+    final playlist = context.read<PlaylistManager>();
     final action = await showTitleHoldMenu(context,
         title: series.name,
-        isFavorite:
-            context.read<PlaylistManager>().isSeriesFavorited(series.id));
+        isFavorite: playlist.isSeriesFavorited(series.id),
+        playOnTv: PlayOnTvItems.show(playlist, series));
     if (!mounted || action == null) return;
     if (action == TitleHoldAction.favorite) {
       _toggleSeriesFavorite(series);

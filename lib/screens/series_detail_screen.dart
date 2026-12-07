@@ -22,7 +22,10 @@ import '../services/desktop_mini_player.dart';
 import '../services/episode_alert_lookup.dart';
 import '../services/episode_alerts.dart';
 import '../services/playback_service.dart';
+import '../services/play_on_tv/play_on_tv.dart';
+import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
+import '../widgets/play_on_tv_sheet.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
 import '../services/tracker_api.dart';
@@ -86,7 +89,13 @@ class SeriesDetailScreen extends StatefulWidget {
     this.followTarget,
     this.watchListItem,
     this.downloadEpisodes,
+    this.playOnTvItem,
   });
+
+  /// What Play on TV sends for an episode of a Media Hub show (its source,
+  /// meta and video); IPTV shows build theirs from [series]. Null with
+  /// [loadEpisodes] set = not offered.
+  final PlayOnTvItem? Function(Channel episode)? playOnTvItem;
 
   /// Media Hub shows: makes the download items for these episodes (their
   /// streams are only known once picked). IPTV episodes have their links.
@@ -534,26 +543,40 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     ));
   }
 
+  /// What Play on TV sends for [episode] (phones only; null = not offered).
+  PlayOnTvItem? _playOnTvItem(Channel episode) {
+    if (!PlayOnTv.canSend) return null;
+    final custom = widget.playOnTvItem;
+    if (custom != null) return custom(episode);
+    if (widget.loadEpisodes != null) return null;
+    return PlayOnTvItems.channel(context.read<PlaylistManager>(), episode,
+        season: _seasonOfEpisode[episode.id] ?? 0,
+        episode: _episodeNumber(episode),
+        show: widget.series);
+  }
+
   /// Hold on an episode: mark it watched (position = duration, so every
   /// progress bar, "Watched" label and Next Up treat it as finished) or,
   /// when it already is, back to unwatched. With no duration known yet
   /// (never played, no provider runtime) a 1 ms stand-in still reads as
   /// 100%; the player overwrites it with the real one on the next play.
   /// Hold OK on an episode: watched / unwatched at once; on Android, for a
-  /// stream another app can open (provider episodes), a menu with that and
-  /// Open in external player (owner, 2026-12-03: "per stream").
+  /// stream another app can open (provider episodes), or on a phone (Play
+  /// on TV, 2026-12-07), a menu with those and Open in external player
+  /// (owner, 2026-12-03: "per stream").
   Future<void> _holdEpisode(Channel episode) async {
     // Only while the external player is set up (Settings > Playback >
-    // Player): otherwise hold OK stays the one-press watched toggle. A
-    // Media Hub episode has no link before its stream is picked: its page
-    // hands that over ([SeriesDetailScreen.playEpisodeExternally]).
+    // Player) or on a phone (Play on TV): otherwise hold OK stays the
+    // one-press watched toggle. A Media Hub episode has no link before its
+    // stream is picked: its page hands that over
+    // ([SeriesDetailScreen.playEpisodeExternally]).
     final pickFirst = widget.playEpisodeExternally;
-    final offered = pickFirst != null
-        ? ExternalPlayer.onAndroid()
-        : ExternalPlayer.instance.canOpen(episode);
-    if (!offered || !ExternalPlayer.inUse(context.read<StorageService>())) {
-      return _toggleWatched(episode);
-    }
+    final offered = (pickFirst != null
+            ? ExternalPlayer.onAndroid()
+            : ExternalPlayer.instance.canOpen(episode)) &&
+        ExternalPlayer.inUse(context.read<StorageService>());
+    final tvItem = _playOnTvItem(episode);
+    if (!offered && tvItem == null) return _toggleWatched(episode);
     final watched = context.read<StorageService>().isFullyWatched(episode.id);
     final choice = await showGlassMenu<String>(
         context: context,
@@ -564,17 +587,20 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                     if (_episodeTitle(episode) case final t?) t,
                   ].join(' · ')),
                   children: [
+                    if (playOnTvOption(ctx, tvItem, 'tv') case final option?)
+                      option,
                     TvDialogOption(
                         autofocus: true,
                         onPressed: () => Navigator.pop(ctx, 'watched'),
                         child: Text(watched
                             ? tr('Mark as unwatched')
                             : tr('Mark as watched'))),
-                    if (pickFirst != null)
+                    if (offered && pickFirst != null)
                       TvDialogOption(
                           onPressed: () => Navigator.pop(ctx, 'external'),
                           child: Text(tr('Open in external player')))
-                    else if (externalPlayerOption(ctx, episode, 'external')
+                    else if (externalPlayerOption(
+                            ctx, offered ? episode : null, 'external')
                         case final option?)
                       option,
                     TvDialogOption(
@@ -584,6 +610,16 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
             ));
     if (!mounted) return;
     if (choice == 'watched') return _toggleWatched(episode);
+    if (choice == 'tv' && tvItem != null) {
+      final storage = context.read<StorageService>();
+      // A started episode goes on where it was left here.
+      final at = storage.isFullyWatched(episode.id)
+          ? null
+          : storage.getLastPosition(episode.id);
+      await showPlayOnTvSheet(context, tvItem,
+          positionMs: at == null || at <= 0 ? null : at);
+      return;
+    }
     if (choice != 'external') return;
     if (pickFirst != null) {
       if (_startingId != null) return;

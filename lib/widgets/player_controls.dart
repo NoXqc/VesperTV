@@ -558,6 +558,7 @@ class PlayerControls extends StatelessWidget {
     this.onToggleDataOverlay,
     this.dataOverlayShown = true,
     this.onGameStats,
+    this.onPlayOnTv,
     this.playFocusNode,
     this.showActions = true,
     this.optionsRow = false,
@@ -708,6 +709,10 @@ class PlayerControls extends StatelessWidget {
   /// shows a game Sports Trak knows (a remote has it in the options row).
   /// Null hides it.
   final VoidCallback? onGameStats;
+
+  /// [touchLayout]: the pill's More > Play on TV (a phone sends what plays
+  /// to a TV, at the same point). Null hides it.
+  final VoidCallback? onPlayOnTv;
 
   /// Play/Pause's node, so the caller can land the remote's focus on it
   /// when the bar opens (PlayerScreen._focusBottomBar).
@@ -1633,6 +1638,15 @@ class PlayerControls extends StatelessWidget {
           onPressed: () {
             onActivity?.call();
             onGameStats!();
+          }));
+    }
+    if (onPlayOnTv != null) {
+      more.add(PlayerPill.slot(
+          icon: Icons.cast,
+          label: tr('Play on TV'),
+          onTap: () {
+            onActivity?.call();
+            onPlayOnTv!();
           }));
     }
     more.addAll(tiles.values);

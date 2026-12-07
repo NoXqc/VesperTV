@@ -29,7 +29,10 @@ import '../services/sports_channel_matcher.dart' show SportsChannelPicks;
 import '../services/remote_buttons.dart';
 import '../services/channel_numbers.dart';
 import '../services/playlist_edits.dart' show ProbeResult;
+import '../services/play_on_tv/play_on_tv.dart';
+import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
+import '../widgets/play_on_tv_sheet.dart';
 import '../services/real_4k_channels.dart';
 import '../services/storage_service.dart';
 import '../services/app_log.dart';
@@ -2379,6 +2382,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// screen. This player lets go of the stream first (one provider
   /// connection per screen, CLAUDE.md), and plays the screen that has the
   /// sound when Multiview closes.
+  /// iPhone: More > Play on TV. A movie / episode goes on at the same point
+  /// on the TV; once it plays there, it pauses here.
+  Future<void> _playOnTv(PlayOnTvItem item) async {
+    final at = _isLive ? null : _player.state.position.inMilliseconds;
+    final answer = await showPlayOnTvSheet(context, item, positionMs: at);
+    if (!mounted || answer?.result != PlayOnTvResult.playing) return;
+    if (_player.state.playing) await _player.pause();
+  }
+
   Future<void> _openMultiview() async {
     if (!_isLive || _inCatchup) return;
     final channel = _currentChannel;
@@ -4034,6 +4046,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             selected: _dataPoolOpen,
             onTap: _toggleDataPool),
     ];
+    final tvItem = PlayOnTv.canSend && !_inCatchup
+        ? PlayOnTvItems.channel(playlist, _currentChannel)
+        : null;
     final more = <Widget>[
       // First in More, like Android's pill: only while a game is on.
       if (_statsGame != null)
@@ -4041,6 +4056,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             icon: Icons.scoreboard_outlined,
             label: tr('Game stats'),
             onTap: () => unawaited(_openGameStats())),
+      // iPhone: what plays here, on a TV at the same point (Android's
+      // pill has the same slot).
+      if (tvItem != null)
+        PlayerPill.slot(
+            icon: Icons.cast,
+            label: tr('Play on TV'),
+            onTap: () => unawaited(_playOnTv(tvItem))),
       if (prefs.dataOverlay)
         PlayerPill.slot(
             icon: Icons.speed,

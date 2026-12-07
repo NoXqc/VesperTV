@@ -135,6 +135,8 @@ import 'services/desktop_back_key.dart';
 import 'services/desktop_stream_setup.dart';
 import 'services/subtitle_delay.dart';
 import 'services/vesper_ai/mcp_bridge.dart';
+import 'services/play_on_tv/play_on_tv.dart';
+import 'screens/play_on_tv/play_on_tv_host.dart';
 import 'services/hub_remote.dart';
 import 'services/vesper_ai/vesper_ai.dart';
 import 'services/vesper_ai/vesper_tools.dart';
@@ -334,6 +336,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   late final CloudSyncService _cloudSync;
   AppLifecycleListener? _syncLifecycle;
   AppLifecycleListener? _vesperLifecycle;
+  AppLifecycleListener? _playOnTvLifecycle;
   AppLifecycleListener? _launcherLifecycle;
   AppLifecycleListener? _comebackLifecycle;
   bool _ready = false;
@@ -834,6 +837,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     _lockLifecycle?.dispose();
     _relaunchLifecycle?.dispose();
     _vesperLifecycle?.dispose();
+    _playOnTvLifecycle?.dispose();
+    PlayOnTv.instance.pause();
     _launcherLifecycle?.dispose();
     _comebackLifecycle?.dispose();
     McpBridge.instance.stop();
@@ -1489,6 +1494,31 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _vesperLifecycle = AppLifecycleListener(
         onHide: McpBridge.instance.pause,
         onShow: McpBridge.instance.resume,
+      );
+
+      // Play on TV (services/play_on_tv/): a TV / computer listens for
+      // phones while VesperTV is in front; a phone sends from its menus.
+      final playOnTvHost = PlayOnTvHost(
+        navigatorKey: _navigatorKey,
+        playlist: _playlistManager,
+        playback: _playbackService,
+        archive: _archiveService,
+        storage: _storage,
+        pin: _parentalPin,
+        host: AppVesperHost(
+            navigatorKey: _navigatorKey,
+            playback: _playbackService,
+            prefs: _preferences),
+        hub:
+            AppVesperHub(navigatorKey: _navigatorKey, archive: _archiveService),
+      );
+      PlayOnTv.instance
+        ..handler = playOnTvHost.handle
+        ..askAllow = playOnTvHost.askAllow
+        ..attach(_storage, _cloudSync);
+      _playOnTvLifecycle = AppLifecycleListener(
+        onHide: PlayOnTv.instance.pause,
+        onShow: PlayOnTv.instance.resume,
       );
 
       // Sync > Link a device's QR scanned with this phone's camera: Sync

@@ -4,10 +4,12 @@ Creates a random test-only blob, checks conditional requests, then deletes it.
 No user data, sync secrets or ids are printed. Never run against production
 without the owner's approval. Usage: python smoke_sync.py BASE_URL
 """
+import base64
 import hashlib
 import json
 import secrets
 import sys
+import threading
 import urllib.error
 import urllib.request
 
@@ -75,6 +77,7 @@ def smoke(base):
         status, headers, _ = request("GET", **{"X-Sync-Device": extra})
         if status != 403 or headers.get("X-Sync-Error") != "device-removed":
             raise RuntimeError("removed test device was not refused")
+        smoke_play(request, tv=device, phone=others[1])
         marker = b"\x01" + secrets.token_bytes(63)
         if request("PUT", marker, **{"If-Match": '"2"', "X-Sync-Revoke": "1"})[0] != 204:
             raise RuntimeError("test reset marker was not accepted")
@@ -87,7 +90,52 @@ def smoke(base):
             raise RuntimeError("test blob cleanup failed")
     if request("GET")[0] != 404:
         raise RuntimeError("deleted test blob did not return 404")
-    print("Sync smoke passed: >8 KB, 304/412, device limit/leave, devices list/remove, reset/410, cleanup/404.")
+    print("Sync smoke passed: >8 KB, 304/412, device limit/leave, devices list/remove, "
+          "Play on TV poll/send/answer, reset/410, cleanup/404.")
+
+
+def smoke_play(request, *, tv, phone):
+    """Play on TV: one opaque message from the phone's place to the TV's
+    long-poll and its answer back (play_link.py). Fixture bytes only."""
+    tv_slot = hashlib.sha256(tv.encode("ascii")).hexdigest()[:32]
+    status, headers, _ = request("POST", b"offline fixture", suffix="/play/" + tv_slot,
+                                 **{"X-Sync-Device": phone})
+    if status != 409 or headers.get("X-Play-Error") != "offline":
+        raise RuntimeError(f"Play on TV: a TV not polling should be offline, got {status}")
+    got = {}
+    poll = threading.Thread(target=lambda: got.setdefault(
+        "poll", request("GET", suffix="/play", **{"X-Sync-Device": tv})))
+    poll.start()
+    sent = {}
+    message = b"" + secrets.token_bytes(31)
+    answer = b"" + secrets.token_bytes(15)
+
+    def phone_send():
+        # The poll must be held open first: retry while "offline".
+        for _ in range(20):
+            result = request("POST", message, suffix="/play/" + tv_slot,
+                             **{"X-Sync-Device": phone})
+            if result[0] != 409:
+                break
+            threading.Event().wait(0.5)
+        sent["send"] = result
+
+    sender = threading.Thread(target=phone_send)
+    sender.start()
+    poll.join(70)
+    status, _, body = got.get("poll", (0, None, b""))
+    if status != 200:
+        raise RuntimeError(f"Play on TV: the poll got {status}, not the message")
+    item = json.loads(body)
+    if base64.urlsafe_b64decode(item["b"] + "=" * (-len(item["b"]) % 4)) != message:
+        raise RuntimeError("Play on TV: the TV got other bytes")
+    reply = json.dumps({"id": item["id"],
+                        "b": base64.urlsafe_b64encode(answer).decode()}).encode()
+    if request("POST", reply, suffix="/play/reply", **{"X-Sync-Device": tv})[0] != 204:
+        raise RuntimeError("Play on TV: the answer was refused")
+    sender.join(40)
+    if sent.get("send", (0, None, b""))[0] != 200 or sent["send"][2] != answer:
+        raise RuntimeError("Play on TV: the phone did not get the answer")
 
 
 if __name__ == "__main__":

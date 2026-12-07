@@ -836,6 +836,22 @@ class PlaylistSession {
     return true;
   }
 
+  /// After the PIN (Play on TV): every lock keeping [c] out
+  /// ([isChannelLockedNow]) opens for this run. Returns whether one did.
+  bool openLocksOf(Channel c) {
+    var any = false;
+    for (final title in {c.group, edits.groupTitle(c.group), liveGroupOf(c)}) {
+      if (openGroupLock(title)) any = true;
+    }
+    final show = c.seriesId;
+    if (show != null) {
+      for (final e in _lockedShows.entries.toList()) {
+        if (e.value.contains(show) && openGroupLock(e.key)) any = true;
+      }
+    }
+    return any;
+  }
+
   /// Whether the PIN opened a lock in this run.
   bool get hasOpenedLocks => _openedLocks.isNotEmpty;
 

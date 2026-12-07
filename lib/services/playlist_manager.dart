@@ -2287,6 +2287,42 @@ class PlaylistManager extends ChangeNotifier {
         .toList();
   }
 
+  /// Play on TV: the movie with composite [id] from the catalog, when the
+  /// active viewer may see it (its playlist shown to them, its category and
+  /// the title not hidden); else null.
+  Future<Channel?> visibleCatalogMovie(String id) async {
+    final shown = {for (final p in shownProfiles) p.id};
+    for (final c in await _catalogDb.getVodByIds([id])) {
+      if (shown.contains(c.playlistId) &&
+          !_isHiddenForActiveViewer(c.playlistId, c.group) &&
+          !isChannelHidden(c)) {
+        return c;
+      }
+    }
+    return null;
+  }
+
+  /// Play on TV: the show with composite [id] ([XtreamSeries.id]), like
+  /// [visibleCatalogMovie].
+  Future<XtreamSeries?> visibleCatalogShow(String id) async {
+    final shown = {for (final p in shownProfiles) p.id};
+    for (final s in await _catalogDb.getSeriesByIds([id])) {
+      if (shown.contains(s.playlistId) &&
+          !_isHiddenForActiveViewer(s.playlistId, s.categoryId)) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  /// After the PIN (Play on TV): every group lock keeping [c] out opens
+  /// for this run, as opening its group with the PIN does.
+  void openLocksOf(Channel c) {
+    if (_sessionFor(c.playlistId)?.openLocksOf(c) ?? false) {
+      debugPrint('GroupLock: opened the groups of a channel sent from a phone');
+    }
+  }
+
   /// Every id this one playlist could plausibly have EPG data for — feeds
   /// `EpgService`'s per-playlist `knownChannelIds` filter (see that
   /// class's doc comment on why an unfiltered multi-provider EPG source

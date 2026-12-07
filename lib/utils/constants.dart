@@ -552,6 +552,19 @@ class AppConstants {
   static const String keyAiPhoneToken = 'vesper_ai_dev_phone_token';
   static const String keyAiShortcut = 'vesper_ai_dev_shortcut';
 
+  /// Play on TV (services/play_on_tv/): this device's keys, never
+  /// transferred, synced or backed up (StorageService._transferSkipPrefixes).
+  static const String keyPlayOnTvPrefix = 'play_on_tv_dev_';
+
+  /// The receiver switch (null = the device's default: on for TVs).
+  static const String keyPlayOnTvOn = 'play_on_tv_dev_on';
+
+  /// {"id", "seed"}: this device's Play on TV id and X25519 seed.
+  static const String keyPlayOnTvIdentity = 'play_on_tv_dev_identity';
+
+  /// The phones the viewer allowed on this TV (PlayOnTvAllowed list).
+  static const String keyPlayOnTvAllowed = 'play_on_tv_dev_allowed';
+
   /// What AI apps / Vesper changed in the playlist editor, for undo
   /// (`AiEditLog`, per viewer). Device-only: the edits themselves sync.
   static const String keyAiEditorUndo = 'vesper_ai_dev_editor_undo';

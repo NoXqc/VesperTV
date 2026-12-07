@@ -40,6 +40,15 @@ Map<String, Object?> matchSyncPlaylists(
       : _SyncPlaylistRemap(ids).rewrite(local, definitions);
 }
 
+/// The provider account a playlist definition ([PlaylistProfile.toJson])
+/// stands for, the way [matchSyncPlaylists] matches them across devices:
+/// "mode|server or M3U URL|user", or null. Play on TV hashes it to find
+/// the same playlist on the TV under another id.
+String? syncPlaylistAccount(Map<String, Object?> p) {
+  final account = _syncPlaylistAccount(p);
+  return account == null ? null : '${account.$1}|${account.$2}|${account.$3}';
+}
+
 (String, String, String)? _syncPlaylistAccount(Map<String, Object?> p) {
   final mode = p['mode'];
   final raw = mode == 'xtream' ? p['xtreamServer'] : p['m3uUrl'];

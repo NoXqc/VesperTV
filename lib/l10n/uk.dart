@@ -5391,4 +5391,35 @@ const Map<String, String> kUkStreams = {
   "Loading guide…": "Завантаження телегіду…",
   "Each update downloads and reads the whole guide again, so every hour uses more of the box. On a slow box, pick 3 hours or more. While VesperTV is closed, the guide updates every 3 hours at most.":
       "Кожне оновлення заново завантажує й читає весь телегід, тож щогодини пристрій працює більше. На повільному пристрої виберіть 3 години або більше. Коли VesperTV закрито, телегід оновлюється не частіше ніж раз на 3 години.",
+  // Play on TV (2026-12-07).
+  "Play on TV": "Відтворити на телевізорі",
+  "Looking for TVs…": "Пошук телевізорів…",
+  "No TV found. Open VesperTV on your TV, on the same Wi-Fi or linked with Sync.":
+      "Телевізор не знайдено. Відкрийте VesperTV на телевізорі, у тій самій мережі Wi-Fi або зв'язаному через Синхронізацію.",
+  "Same Wi-Fi": "Та сама мережа Wi-Fi",
+  "Through Sync": "Через Синхронізацію",
+  "Not open now": "Зараз не відкрито",
+  "Playing on {tv}": "Відтворюється на {tv}",
+  "VesperTV isn't open on {tv}": "VesperTV не відкрито на {tv}",
+  "{tv} doesn't have this": "На {tv} цього немає",
+  "{tv} asks for the PIN": "{tv} просить PIN",
+  "{tv} said no": "{tv} відмовив",
+  "Press OK on {tv} to allow this phone":
+      "Натисніть OK на {tv}, щоб дозволити цей телефон",
+  "Couldn't reach {tv}": "Не вдалося зв'язатися з {tv}",
+  "Couldn't play on {tv}": "Не вдалося відтворити на {tv}",
+  "Allow {phone} to play on this TV?":
+      "Дозволити {phone} відтворювати на цьому телевізорі?",
+  "Allow": "Дозволити",
+  "Don't allow": "Не дозволяти",
+  "From {phone}: {title}": "Від {phone}: {title}",
+  "{phone} sent {title}: not on this TV":
+      "{phone} надіслав {title}: немає на цьому телевізорі",
+  "Phones can send what to play here":
+      "Телефони можуть надсилати, що тут відтворити",
+  "A phone with VesperTV on the same Wi-Fi asks once: OK on this screen allows it. Your devices linked with Sync work from anywhere. Only while VesperTV is open.":
+      "Телефон із VesperTV у тій самій мережі Wi-Fi питає один раз: OK на цьому екрані дозволяє. Ваші пристрої, зв'язані через Синхронізацію, працюють звідусіль. Лише поки VesperTV відкрито.",
+  "Forget allowed phones": "Забути дозволені телефони",
+  "Each phone asks again next time":
+      "Кожен телефон спитає знову наступного разу",
 };
