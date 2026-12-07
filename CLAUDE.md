@@ -347,7 +347,9 @@ off a timed cue that now starts after the position (CEA-608 keeps its text). `Su
   use group-title classification but ordinary tvg-id/ch_N identifiers: those IDs alone
   look live. `onDemand` stores catalog type without renaming IDs; parser, legacy M3U
   cache restore and recent-history restore apply the same group rule. Xtream live groups
-  are never reclassified by their names. Never infer VOD from controller duration.
+  are never reclassified by their names. Since 2026-12-06 (`M3uParser.tabOf`) a live link (.ts / .m3u8, `/live/`,
+  Xtream's `/user/pass/<id>`) in a movie / series group stays in Live TV unless it plays a file or
+  the name is an episode (LOG-YJRPX8). Never infer VOD from controller duration.
 - **Cold-start splash is deliberately slow (~20-25s with a big second playlist).** Entering the UI
   early lets remote input crash weak boxes. Do not cap/shorten it (`_bootstrap` in main.dart).
   The time is the catalog pre-load + `_waitForCategoriesToSettle`, not a timer (floor 2.6 s).
@@ -607,6 +609,14 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (apple session), 2026-12-06 - M3U live groups named like series / movies stay in Live TV (`claude/m3u-live-groups`,
+  worktree `VesperTV-claude-m3ulive`, from main 2185a3fa, uncommitted):** Dwayne (Discord, LOG-YJRPX8, Google TV Streamer,
+  1213, M3U): Group Management listed live groups ("UK| APPLE TV+ SERIES RAW", "UK| REALITY SHOW TV RAW") under TV Shows;
+  load `live 19836, movies 85, shows 71 (71 episodes)`. `M3uParser.groupCategory` went by the group name. `M3uParser.tabOf`
+  (parser, `M3uList`, `m3u_import`, `withCatalogType`): in such a group a live link (`liveLink`: .ts / .m3u8, `/live/`, Xtream's
+  `/user/pass/<id>`, Dispatcharr proxy) = Live TV unless it plays a file (`onDemandLink`) or the name is an episode; other
+  links keep the group's tab; Xtream `/movie/` `/series/` unchanged. Row in dev-notes/bugs-and-fixes.md; §10 rule.
+  test/m3u_live_groups_test.dart (7); m3u_catalog_cache_test's fixture gives films a file link. Shared Dart (every platform). Dwayne confirmed on test APK 1219 ("Fixed using that build", after re-adding his playlist).
 - **Claude, 2026-12-06 - test build 1.0.75-dev.1213** (owner: "I want the whole Alpha to go out as a test build with all the other fixes and branches"): Android pre-release from main = every alpha source as synced for alpha 1210 (V-Musik, Live TV extras, Sports Trak highlights, DNS + WireGuard, hub-wide-ready, sports-row-skip, pip-stale-stop, top-notice-clear, favourites, editor-favourites, sub-sync, year-filter, local-file, panel-end, sports-ai-games, game-stats) through `claude/alpha-into-main` (00366798: the alpha tree on 340a4c17, minus the alpha sync tool and the alpha testers' private download link), Apple's `claude/desktop-picture-fit` (514ff66e) and `claude/multiview-stream-info`. The source worktrees still hold the same changes uncommitted: rebase or drop them before more work there. Not merged: linux-gpu, the shared-fixes LiveCopy, hub-prewarm, reddit-helper. Analyze 16, 3980 tests. Not announced (no DISCORD_TEST_WEBHOOK). Next build > 1213.
 - **Claude, 2026-12-06 - Multiview: Stream info on every screen (`claude/multiview-stream-info`, worktree
   `VesperTV-claude-mvstats`, from main e3e15631, uncommitted):** AMD (Discord #suggestions, "Option for stream info when using
