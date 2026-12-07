@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'services/music/music_car.dart';
 import 'services/music/music_library.dart';
 import 'services/music/music_player.dart';
 import 'services/music/music_sound.dart';
@@ -377,6 +378,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               _episodeNotificationOpened)) ||
       await LauncherChannels.instance.hasPendingLink ||
       LauncherChannels.instance.openedRecently;
+
+  /// V-Musik plays already: Android Auto kept it going while the app was
+  /// closed, or it went on behind a warm exit. Nothing starts a channel over
+  /// it (a channel pauses the music).
+  Future<bool> _musicPlaying() async =>
+      !kAppStoreBinary &&
+      Platform.isAndroid &&
+      MusicPlayer.supported &&
+      await MusicCar.musicPlaying();
 
   /// Send log: the launch's resume, step by step, with the time since
   /// launch (`StartupResume: +1234ms ...`). Channel ids only, never links.
@@ -1409,6 +1419,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           final nav = _navigatorKey.currentState;
           if (nav != null) unawaited(openNowPlayingOn(nav));
         };
+        // Android Auto: the car's V-Musik lists and requests (MusicCar.kt)
+        // are answered here while the app runs; first this takes over the
+        // queue the car played with the app closed (V-Musik's own Dart).
+        if (Platform.isAndroid) unawaited(MusicCar.attach());
       }
       AppExit.askFirst = () => _preferences.askBeforeExit;
       AppExit.hint = (message) => _scaffoldMessengerKey.currentState
@@ -1716,7 +1730,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // only played in the guide's preview, say), or a Top Shelf item opened
       // the app: no cover, the TV home shows while the live lists load.
       final player = usesMediaKit ? 'media_kit' : 'Android';
-      if (!_resumeCover.value) {
+      if (_resumeCover.value && await _musicPlaying()) {
+        _resumeCover.value = false;
+        _startupLog('$player: V-Musik is playing, no channel resumes');
+      } else if (!_resumeCover.value) {
         _startupLog('$player: no full-screen resume planned '
             '(${_whyNoFullscreenPlan()})');
       }
@@ -2063,6 +2080,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     if (await _openedFromOutside()) {
       return skipped('a notification or launcher card opened the app');
     }
+    if (await _musicPlaying()) return skipped('V-Musik is playing');
     // The sports home starts with its dashboard, never an unrelated stream.
     if (_preferences.sportsMode || _preferences.hideLiveTv) {
       return skipped('sports mode or Live TV hidden');

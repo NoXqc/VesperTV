@@ -150,15 +150,22 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Recording a live TV channel the user scheduled (DVR)"/>
         </service>
-        <!-- V-Musik's media session: notification, lock screen, headset and Bluetooth buttons. -->
+        <!-- V-Musik's media session: notification, lock screen, headset and Bluetooth buttons;
+             a media library for Android Auto (MusicCar.kt). -->
         <service
             android:name=".MusicService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService"/>
+                <action android:name="androidx.media3.session.MediaLibraryService"/>
+                <action android:name="android.media.browse.MediaBrowserService"/>
             </intent-filter>
         </service>
+        <!-- Android Auto: V-Musik is a car music app (res/xml/automotive_app_desc.xml). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc"/>
         <!-- Synthetic 16-second capability test, not background score monitoring. -->
         <service
             android:name=".OverlayProbeService"
@@ -219,6 +226,11 @@
         <provider
             android:name=".LauncherArtProvider"
             android:authorities="${applicationId}.launcherart"
+            android:exported="true" />
+        <!-- The covers in Android Auto's V-Musik lists (the car loads pictures only from the phone). -->
+        <provider
+            android:name=".MusicArtProvider"
+            android:authorities="${applicationId}.vmusikart"
             android:exported="true" />
     </application>
     <!-- Required to query activities that can process text, see:
