@@ -8,13 +8,15 @@ import '../services/archive_service.dart';
 import '../services/storage_service.dart';
 import '../services/vesper_ai/watch_list.dart';
 import '../widgets/poster_card.dart';
+import '../widgets/watch_list_menu.dart';
 import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
 import '../utils/hub_title_order.dart';
 
 /// Media Hub > Watch list: the viewer's Media Hub titles on their watch
 /// list (Watch list button on a movie / show page, or Vesper AI), in two
-/// rows, Movies and TV Shows. OK opens the title, hold OK takes it off.
+/// rows, Movies and TV Shows. OK opens the title, hold OK = Mark as done /
+/// Remove from watch list (done titles: a check, after the others).
 class ArchiveWatchListScreen extends StatefulWidget {
   const ArchiveWatchListScreen({super.key});
 
@@ -72,15 +74,6 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
           builder: (_) =>
               ArchiveDetailScreen(source: source, preview: title.meta)));
     }
-  }
-
-  Future<void> _remove(WatchListItem item) async {
-    await WatchList.instance.remove(context.read<StorageService>(), item.id);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(tr('Removed from watch list')),
-      duration: const Duration(seconds: 2),
-    ));
   }
 
   /// Up / Down between the two rows, to the card in the same position (or
@@ -167,13 +160,15 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
                     title: title.meta.name,
                     imageUrl: title.meta.posterUrl,
                     rating: title.meta.rating,
-                    tag: title.meta.releaseTag?.label,
+                    tag: item.isDone ? null : title.meta.releaseTag?.label,
                     tagStrong: title.meta.releaseTag == HubReleaseTag.isNew,
+                    watched: item.isDone,
                     cardWidth: _cardWidth,
                     cardPosterHeight: _posterHeight,
                     focusNode: nodes[i],
                     onTap: () => _open(title, byUrl[title.sourceUrl]),
-                    onToggleFavorite: () => _remove(item),
+                    onToggleFavorite: () =>
+                        showWatchListItemMenu(context, item),
                     onFocusGained: () {
                       final ctx = nodes[i].context;
                       if (ctx != null) {
@@ -218,7 +213,7 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
                   child: Text(
-                    tr('Hold OK on a title to take it off the list.'),
+                    tr('Hold OK on a title to mark it done or take it off the list.'),
                     style: const TextStyle(color: Colors.white54, fontSize: 12),
                   ),
                 ),

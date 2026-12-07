@@ -3108,6 +3108,11 @@ const Map<String, String> kIt = {
       "Ancora niente in La mia lista. Apri un film o una serie e scegli La mia lista.",
   "Hold OK on a title to take it off the list.":
       "Tieni premuto OK su un titolo per toglierlo dalla lista.",
+  "Continue Watching · Media Hub": "Continua a guardare · Media Hub",
+  "Mark as done": "Segna come visto",
+  "Mark as not done": "Segna come non visto",
+  "Hold OK on a title to mark it done or take it off the list.":
+      "Tieni premuto OK su un titolo per segnarlo come visto o toglierlo dalla lista.",
   "Watch list": "La mia lista",
   "Remove from watch list": "Rimuovi dalla lista",
   "turn on": "attivare",

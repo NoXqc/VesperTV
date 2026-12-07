@@ -2958,6 +2958,11 @@ const Map<String, String> kUk = {
       "У списку перегляду ще нічого немає. Відкрийте фільм чи серіал і виберіть «Список перегляду».",
   "Hold OK on a title to take it off the list.":
       "Утримуйте OK на назві, щоб прибрати її зі списку.",
+  "Continue Watching · Media Hub": "Продовжити перегляд · Media Hub",
+  "Mark as done": "Позначити як переглянуте",
+  "Mark as not done": "Позначити як непереглянуте",
+  "Hold OK on a title to mark it done or take it off the list.":
+      "Утримуйте OK на назві, щоб позначити її як переглянуту або прибрати зі списку.",
   "Watch list": "Список перегляду",
   "Remove from watch list": "Видалити зі списку перегляду",
   "turn on": "увімкнути",

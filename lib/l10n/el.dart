@@ -3064,6 +3064,11 @@ const Map<String, String> kEl = {
       "Η λίστα παρακολούθησης είναι ακόμα άδεια. Ανοίξτε μια ταινία ή σειρά και επιλέξτε Λίστα παρακολούθησης.",
   "Hold OK on a title to take it off the list.":
       "Κρατήστε πατημένο το OK σε έναν τίτλο για να τον αφαιρέσετε από τη λίστα.",
+  "Continue Watching · Media Hub": "Συνέχεια παρακολούθησης · Media Hub",
+  "Mark as done": "Επισήμανση ως ολοκληρωμένο",
+  "Mark as not done": "Επισήμανση ως μη ολοκληρωμένο",
+  "Hold OK on a title to mark it done or take it off the list.":
+      "Κρατήστε πατημένο το OK σε έναν τίτλο για να τον επισημάνετε ως ολοκληρωμένο ή να τον αφαιρέσετε από τη λίστα.",
   "Watch list": "Λίστα παρακολούθησης",
   "Remove from watch list": "Αφαίρεση από τη λίστα",
   "turn on": "ενεργοποίηση",

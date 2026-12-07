@@ -652,6 +652,23 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   string x 8 ("Programmes", after "On now"). remote.html row + guide.json. Tests: programme_search_test (5, a real in-memory
   guide), search_lists_test (+2). Analyze 16, full suite 3987. PC benchmark, 200k programmes / 40k titles: titles read +
   folded 227 ms (while Search opens), then ~100 ms a search. Shared Dart (every platform). Not run on a box.
+- **Claude (android session), 2026-12-06 - two Continue Watching rows on Home + Done on the watch list (`claude/home-continue-done`,
+  worktree `VesperTV-claude-homedone`, from main 2185a3fa, uncommitted):** Critical (Discord, via the owner): "IPTV continue
+  watching on home and a separate row for the media hub continue watching. Users can hide whatever they don't need. Also he
+  wants a *Done* (checkmark) on his watchlist". (1) `HomeRowKind.hubContinue` (`hub_continue`, "Continue Watching · Media Hub")
+  after `continueWatching`: `_continueRow(hub:)` builds the playlists' cards or Media Hub's (a followed show's NEW / card-less
+  notice goes to the row of its kind, `FollowedShow.isMediaHub`); `HomeRows.parse` puts a missing `hub_continue` right under
+  Continue Watching, hidden when Continue Watching was (it showed those titles); Watch list / collections still follow the pair.
+  `refreshHistoryDetails` now runs for the Media Hub row. (2) `WatchListItem.done` (ms in the JSON, `isDone`, `withDone`),
+  `WatchList.setDone`; `load()` = still to watch (saved order) then done, newest done first. Home's Watch list row: hold OK >
+  **Mark as done / Mark as not done** first (`_HomeItem.toggleDone`, check_circle like PosterCard.watched, the release tag hidden);
+  Media Hub > Watch list and Movies / TV Shows' Watch list rows: hold OK opened nothing but Remove at once, now
+  `showWatchListItemMenu` (widgets/watch_list_menu.dart: Mark as done / Remove from watch list / Cancel) + `watched: isDone`.
+  Projectivy's Watch Next leaves done titles out. AI `watchlist`: actions `done` / `undone` (by ref or name, the list first),
+  `done: true` in list. An older build saving the list drops the marks (unknown field). 4 strings x 8 (Sonnet agent; Greek
+  "ολοκληρωμένο" could be reviewed). remote.html 2 Home rows + the Vesper watch list row; guide.json rebuilt. Tests:
+  home_continue_split_test (new), home_rows_test (+3, 2 updated), watch_list_test (+4), archive_watch_list_screen_test (hold =
+  menu). Analyze 16. Shared Dart (every platform). Not box-tested.
 - **Claude, 2026-12-06 - test build 1.0.75-dev.1213** (owner: "I want the whole Alpha to go out as a test build with all the other fixes and branches"): Android pre-release from main = every alpha source as synced for alpha 1210 (V-Musik, Live TV extras, Sports Trak highlights, DNS + WireGuard, hub-wide-ready, sports-row-skip, pip-stale-stop, top-notice-clear, favourites, editor-favourites, sub-sync, year-filter, local-file, panel-end, sports-ai-games, game-stats) through `claude/alpha-into-main` (00366798: the alpha tree on 340a4c17, minus the alpha sync tool and the alpha testers' private download link), Apple's `claude/desktop-picture-fit` (514ff66e) and `claude/multiview-stream-info`. The source worktrees still hold the same changes uncommitted: rebase or drop them before more work there. Not merged: linux-gpu, the shared-fixes LiveCopy, hub-prewarm, reddit-helper. Analyze 16, 3980 tests. Not announced (no DISCORD_TEST_WEBHOOK). Next build > 1213.
 - **Claude, 2026-12-06 - Multiview: Stream info on every screen (`claude/multiview-stream-info`, worktree
   `VesperTV-claude-mvstats`, from main e3e15631, uncommitted):** AMD (Discord #suggestions, "Option for stream info when using

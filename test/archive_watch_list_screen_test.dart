@@ -34,7 +34,8 @@ const _source = ArchiveSource(
     ]);
 
 void main() {
-  testWidgets('Media Hub Watch list: Movies and TV Shows rows, hold removes',
+  testWidgets(
+      'Media Hub Watch list: Movies and TV Shows rows, hold = done / remove',
       (tester) async {
     SharedPreferences.setMockInitialValues({
       AppConstants.keyArchiveSources: jsonEncode([_source.toJson()])
@@ -82,8 +83,26 @@ void main() {
     await tester.pump();
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'hub-watch-show-0');
 
-    // Long press = hold OK: off the list, the row goes.
+    // Long press = hold OK: a menu now, Mark as done first (a hold no longer
+    // takes the title off at once).
+    expect(find.byIcon(Icons.check_circle), findsNothing);
     await tester.longPress(find.text('Severance'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mark as done'), findsOneWidget);
+    expect(find.text('Remove from watch list'), findsOneWidget);
+    await tester.tap(find.text('Mark as done'));
+    await tester.pumpAndSettle();
+    // Still on the list, with the watched check.
+    expect(find.text('Severance'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(list.load(storage).map((i) => (i.title, i.isDone)),
+        [('Dune', false), ('Severance', true)]);
+
+    // Again: Mark as not done is offered; Remove takes it off.
+    await tester.longPress(find.text('Severance'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mark as not done'), findsOneWidget);
+    await tester.tap(find.text('Remove from watch list'));
     await tester.pumpAndSettle();
     expect(find.text('Severance'), findsNothing);
     expect(find.text('TV Shows (1)'), findsNothing);

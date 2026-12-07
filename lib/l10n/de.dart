@@ -3005,6 +3005,11 @@ const Map<String, String> kDe = {
       "Deine Merkliste ist noch leer. Öffne einen Film oder eine Serie und wähle Merkliste.",
   "Hold OK on a title to take it off the list.":
       "Halte OK auf einem Titel gedrückt, um ihn von der Liste zu entfernen.",
+  "Continue Watching · Media Hub": "Weiterschauen · Media Hub",
+  "Mark as done": "Als gesehen markieren",
+  "Mark as not done": "Als nicht gesehen markieren",
+  "Hold OK on a title to mark it done or take it off the list.":
+      "Halte OK auf einem Titel gedrückt, um ihn als gesehen zu markieren oder von der Liste zu entfernen.",
   "Watch list": "Merkliste",
   "Remove from watch list": "Von der Merkliste entfernen",
   "turn on": "einschalten",

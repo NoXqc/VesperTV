@@ -776,6 +776,22 @@
     "url": "https://vespertv.app/remote.html#Home"
   },
   {
+    "id": "edf33b1f9e41b606",
+    "category": "Home",
+    "title": "Two Continue Watching rows",
+    "answer": "Continue Watching holds the movies and episodes you started from your playlists; Continue Watching · Media Hub holds the ones from the Media Hub (add-ons, your Jellyfin or Emby server), in a row of its own right under it. Hide or move each one on its own: hold OK on a card, then Hide this row or Move row up / down (Edit Home rows… brings a hidden row back). If you had hidden Continue Watching before, the Media Hub row starts hidden too.",
+    "controls": "Home → Continue Watching · Continue Watching · Media Hub",
+    "url": "https://vespertv.app/remote.html#Home"
+  },
+  {
+    "id": "e0d0afecadc391ba",
+    "category": "Home",
+    "title": "Tick a watch list title as done",
+    "answer": "Hold OK on a title in a Watch list (the row on Home, in Movies and TV Shows, or the Media Hub's Watch list page) and pick Mark as done: it gets a check and moves after the titles still to watch, but stays on the list. Mark as not done takes the check off; Remove from watch list takes the title off. Your AI can do it too (\"mark Dune as done on my watch list\"). Done titles leave your TV home screen's Watch Next row.",
+    "controls": "Watch list → Hold OK → Mark as done",
+    "url": "https://vespertv.app/remote.html#Home"
+  },
+  {
     "id": "551bf04f9bd713e9",
     "category": "Movies & Shows",
     "title": "Favourite or mark watched",
@@ -1731,7 +1747,7 @@
     "id": "2dddcf174264347b",
     "category": "Vesper AI",
     "title": "Vesper AI watch list",
-    "answer": "Ask Vesper to \"add this to my watch list\", add an available title by name, or show your watch list. A linked AI app can also add available titles with a note, for example a list for Friday. Saved items appear in the Watch list row on Home for this viewer. Hold OK on a title there to remove it. This is VesperTV's own list, separate from Trakt or Simkl watchlists; it does not download video or add a new content source.",
+    "answer": "Ask Vesper to \"add this to my watch list\", add an available title by name, or show your watch list. A linked AI app can also add available titles with a note, for example a list for Friday. Saved items appear in the Watch list row on Home for this viewer. Hold OK on a title there to mark it done or remove it. This is VesperTV's own list, separate from Trakt or Simkl watchlists; it does not download video or add a new content source.",
     "controls": "Say: add this to my watch list · show my watch list · Home → Watch list → Hold OK",
     "url": "https://vespertv.app/remote.html#Vesper%20AI"
   },

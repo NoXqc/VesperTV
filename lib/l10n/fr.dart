@@ -3113,6 +3113,11 @@ const Map<String, String> kFr = {
       "Rien dans votre liste à regarder pour l'instant. Ouvrez un film ou une série et choisissez Liste à regarder.",
   "Hold OK on a title to take it off the list.":
       "Maintenez OK sur un titre pour le retirer de la liste.",
+  "Continue Watching · Media Hub": "Reprendre l'écoute · Media Hub",
+  "Mark as done": "Marquer comme vu",
+  "Mark as not done": "Marquer comme non vu",
+  "Hold OK on a title to mark it done or take it off the list.":
+      "Maintenez OK sur un titre pour le marquer comme vu ou le retirer de la liste.",
   "Watch list": "Liste à regarder",
   "Remove from watch list": "Retirer de la liste",
   "turn on": "activer",
