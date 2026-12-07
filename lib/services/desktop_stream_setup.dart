@@ -599,15 +599,77 @@ void followPlaybackSpeed(Player player, {List<Channel> Function()? queue}) {
 void stopFollowingPlaybackSpeed(Player player) {
   if (_speedFollowers[player] == null) return;
   _speedFollowers[player] = null;
-  if (player.state.rate != PlaybackSpeed.normal) {
+  if (isAetherPlayer(player)) {
+    unawaited(_aetherRate(player, PlaybackSpeed.normal));
+  } else if (player.state.rate != PlaybackSpeed.normal) {
     unawaited(_applyRate(player, PlaybackSpeed.normal));
   }
 }
 
 /// The viewer picked [speed] for what [player] plays (the picker already
-/// told [PlaybackSpeed]): mpv's `speed` / AetherEngine's rate at once.
+/// told [PlaybackSpeed]): mpv's `speed` at once, AetherEngine's rate at
+/// once while it plays ([_aetherRate]).
 Future<void> setDesktopPlaybackSpeed(Player player, double speed) =>
-    _applyRate(player, speed);
+    isAetherPlayer(player)
+        ? _aetherRate(player, speed, force: true)
+        : _applyRate(player, speed);
+
+/// The newest rate asked of each AetherEngine player: a rate still held
+/// for a paused engine gives way to a newer one.
+final _aetherRateAsks = Expando<int>('aetherRateAsk');
+
+/// [speed] on an AetherEngine player, never waking a paused one: whether
+/// the engine's rate change starts a paused player isn't known (AVPlayer's
+/// `rate` does), so a paused engine (a `play: false` open, a source switch
+/// while paused) gets it at its next play ([sendRateWhenPlaying]).
+Future<void> _aetherRate(Player player, double speed,
+    {bool force = false}) async {
+  final ask = (_aetherRateAsks[player] ?? 0) + 1;
+  _aetherRateAsks[player] = ask;
+  final held = !player.state.playing;
+  final sent = await sendRateWhenPlaying(
+    speed: speed,
+    current: player.state.rate,
+    playing: player.state.playing,
+    playingStream: player.stream.playing,
+    force: force,
+    stillWanted: () => _aetherRateAsks[player] == ask,
+    setRate: (r) => _applyRate(player, r),
+  );
+  if (sent && held) {
+    debugPrint('Speed: AetherEngine ${PlaybackSpeed.label(speed)} sent at '
+        'play (held while paused)');
+  }
+}
+
+/// Sends [speed] through [setRate] once the engine plays: at once when
+/// [playing], else at the first `true` on [playingStream] (nothing when the
+/// player closes first, or [stillWanted] says a newer rate took over).
+/// Nothing when it already runs at [speed] unless [force] (an engine that
+/// may not keep its rate across loads). Returns whether it was sent.
+@visibleForTesting
+Future<bool> sendRateWhenPlaying({
+  required double speed,
+  required double current,
+  required bool playing,
+  required Stream<bool> playingStream,
+  required bool Function() stillWanted,
+  required Future<void> Function(double rate) setRate,
+  bool force = false,
+}) async {
+  if (speed == current && !force) return false;
+  if (!playing) {
+    try {
+      await playingStream.firstWhere((p) => p);
+    } catch (_) {
+      // Closed before it played.
+      return false;
+    }
+  }
+  if (!stillWanted()) return false;
+  await setRate(speed);
+  return true;
+}
 
 Future<void> _applyRate(Player player, double speed) async {
   try {
@@ -717,11 +779,9 @@ Future<void> openDesktopStream(Player player, Channel channel,
     await _openAether(player, channel, openUrl, headers,
         live: live, start: start, play: play);
     // AetherEngine: the rate after the load (whether the engine keeps one
-    // across loads isn't known: a picked speed is always sent again); 1x
-    // only when it wasn't (a rate change on a paused engine could start it).
-    if (speed != PlaybackSpeed.normal || player.state.rate != speed) {
-      await _applyRate(player, speed);
-    }
+    // across loads isn't known: a picked speed is always sent again), and
+    // only once it plays (a paused open stays paused).
+    unawaited(_aetherRate(player, speed, force: speed != PlaybackSpeed.normal));
     return;
   }
   // mpv keeps `speed` between files: this one's before it opens.

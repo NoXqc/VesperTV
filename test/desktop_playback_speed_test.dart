@@ -1,6 +1,8 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/desktop_stream_setup.dart';
@@ -61,4 +63,86 @@ void main() {
     expect(desktopOpenSpeed(e2, follows: true, live: false, queue: [e1, e2]),
         1.25);
   });
+
+  group('AetherEngine never woken by a rate change', () {
+    /// A fake engine whose rate change starts it, as AVPlayer's `rate`
+    /// does: the case the guard is for.
+    late _FakeEngine engine;
+    setUp(() => engine = _FakeEngine());
+    tearDown(() => engine.close());
+
+    Future<bool> send(double speed, {bool force = false, int? ask}) =>
+        sendRateWhenPlaying(
+          speed: speed,
+          current: engine.rate,
+          playing: engine.playing,
+          playingStream: engine.playingStream,
+          force: force,
+          stillWanted: () => ask == null || ask == engine.asks,
+          setRate: engine.setRate,
+        );
+
+    test('paused: held until it plays, then sent', () async {
+      final sent = send(2.0, force: true);
+      await Future<void>.delayed(Duration.zero);
+      expect(engine.rates, isEmpty);
+      expect(engine.playing, isFalse);
+      engine.play();
+      expect(await sent, isTrue);
+      expect(engine.rates, [2.0]);
+    });
+
+    test('playing: sent at once', () async {
+      engine.play();
+      expect(await send(1.5), isTrue);
+      expect(engine.rates, [1.5]);
+    });
+
+    test('a newer rate takes over a held one', () async {
+      final older = send(2.0, force: true, ask: ++engine.asks);
+      final newer = send(1.25, force: true, ask: ++engine.asks);
+      engine.play();
+      expect(await older, isFalse);
+      expect(await newer, isTrue);
+      expect(engine.rates, [1.25]);
+    });
+
+    test('closed before it played: nothing sent', () async {
+      final sent = send(2.0, force: true);
+      await engine.close();
+      expect(await sent, isFalse);
+      expect(engine.rates, isEmpty);
+    });
+
+    test('already at that rate: nothing, unless forced after a load', () async {
+      engine.play();
+      expect(await send(1.0), isFalse);
+      expect(await send(1.0, force: true), isTrue);
+      expect(engine.rates, [1.0]);
+    });
+  });
+}
+
+class _FakeEngine {
+  final _playing = StreamController<bool>.broadcast();
+  bool playing = false;
+  double rate = 1.0;
+  int asks = 0;
+  final rates = <double>[];
+
+  Stream<bool> get playingStream => _playing.stream;
+
+  void play() {
+    playing = true;
+    _playing.add(true);
+  }
+
+  Future<void> setRate(double r) async {
+    rates.add(r);
+    rate = r;
+    // AVPlayer: a rate starts a paused player.
+    if (!playing) play();
+  }
+
+  Future<void> close() => _playing.close();
 }

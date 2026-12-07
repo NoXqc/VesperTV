@@ -1456,6 +1456,8 @@ highlights). Options-row tile `speed` (also the phone pill's More and remote arr
   files, so a live channel after a 2x film was fast), live = 1x always; after `MpvLiveCushion.opened` a picked speed is
   written again (the cushion's `start` puts 1x back when Gradual had slowed the previous live channel; it only touches
   live after that). AetherEngine: the rate after the load, a picked one always sent (whether the engine keeps it across
-  loads isn't known). No passthrough notice there (Android only). test/desktop_playback_speed_test.dart (4). Not run
+  loads isn't known), and never to a paused engine (AVPlayer's `rate` starts a player; unknown for the engine): a
+  `play: false` open or a pick while paused is held and sent at its first play (`sendRateWhenPlaying`, a newer rate
+  takes over a held one). No passthrough notice there (Android only). test/desktop_playback_speed_test.dart (9, 5 with a fake engine whose rate change starts it). Not run
   on a device: mpv's 3x on an Apple TV, AetherEngine's rate (Swift: `engine.setRate`, only compiled on CI).
 - test/playback_speed_test.dart.
