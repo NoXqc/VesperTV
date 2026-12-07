@@ -883,9 +883,12 @@ bool keepHistoryWhenMissing(String key, Set<String> viewerIds) {
       viewerIds.contains(name.substring(viewerPrefix.length));
 }
 
-/// Newest-first lists: Continue Watching and Media Hub Recently watched.
+/// Newest-first lists: Continue Watching, Media Hub Recently watched and the
+/// watch list.
 bool isHistoryKey(String key) =>
-    _isFileKey(key) || key.startsWith(AppConstants.keyArchiveHistory);
+    _isFileKey(key) ||
+    key.startsWith(AppConstants.keyArchiveHistory) ||
+    key.startsWith(AppConstants.keyVesperWatchList);
 
 class _StorageSyncData implements SyncData {
   _StorageSyncData(this.storage);
