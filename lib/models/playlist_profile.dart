@@ -325,6 +325,49 @@ class PlaylistProfile {
             clearUserAgent ? null : (userAgentCustom ?? this.userAgentCustom),
       );
 
+  /// This playlist with the Add Playlist form's values (Edit login). Every
+  /// other setting stays: it starts from the saved fields, so a new one is
+  /// kept without being listed here (the form used to build a new profile
+  /// and lost backup servers, extra guides and tab priorities). Only what
+  /// described the old login goes: an Xtream account's expiry, connection
+  /// limit, clock and last server that answered (read again at the next
+  /// connect) when the server or user changes, and the guides an M3U named
+  /// when its link changes.
+  PlaylistProfile withLogin({
+    required String name,
+    required String mode,
+    String? m3uUrl,
+    String? epgUrl,
+    String? xtreamServer,
+    String? xtreamUsername,
+    String? xtreamPassword,
+    bool localFile = false,
+  }) {
+    final sameAccount = mode == this.mode &&
+        xtreamServer == this.xtreamServer &&
+        xtreamUsername == this.xtreamUsername;
+    final sameList = mode == this.mode && m3uUrl == this.m3uUrl;
+    return PlaylistProfile.fromJson({
+      ...toJson(),
+      'name': name,
+      'mode': mode,
+      'm3uUrl': m3uUrl,
+      'epgUrl': epgUrl,
+      'xtreamServer': xtreamServer,
+      'xtreamUsername': xtreamUsername,
+      'xtreamPassword': xtreamPassword,
+      'localFile': localFile,
+      if (!sameAccount) ...{
+        'expiresAt': null,
+        'maxConnections': null,
+        'unlimitedConnections': false,
+        'serverTimeOffsetMinutes': null,
+        'lastWorkingServer': null,
+      },
+      if (!sameList) 'playlistEpgUrls': null,
+    });
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,

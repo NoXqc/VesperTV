@@ -11,7 +11,6 @@ import '../../services/playlist_manager.dart';
 import '../../services/playlist_dns.dart';
 import '../../services/playlist_wireguard.dart';
 import '../../services/xtream_switch.dart';
-import '../../utils/constants.dart';
 import '../../utils/desktop_platform.dart' show isDesktopTarget;
 import '../../utils/smart_add_parser.dart';
 import '../../utils/tv_theme.dart';
@@ -877,6 +876,17 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
 
       String epgUrl;
       PlaylistProfile profile;
+      // Edit login changes the saved playlist's login and nothing else
+      // (PlaylistProfile.withLogin); a new one starts with the defaults.
+      final base =
+          playlist.profiles.where((p) => p.id == playlistId).firstOrNull ??
+              _editingProfile ??
+              PlaylistProfile(
+                  id: playlistId,
+                  name: name,
+                  mode: mode,
+                  sortOrder: playlist.profiles.length,
+                  createdAt: DateTime.now());
 
       if (mode == 'xtream') {
         final server =
@@ -911,25 +921,13 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
             ? customEpgUrl
             : XtreamHelper.buildEpgUrl(
                 server: server, username: username, password: password);
-        profile = PlaylistProfile(
-          id: playlistId,
+        profile = base.withLogin(
           name: name,
           mode: 'xtream',
           xtreamServer: server,
           xtreamUsername: username,
           xtreamPassword: password,
           epgUrl: epgUrl,
-          enabled: _editingProfile?.enabled ?? true,
-          sortOrder: _editingProfile?.sortOrder ?? playlist.profiles.length,
-          syncFrequencyDays: _editingProfile?.syncFrequencyDays ??
-              AppConstants.defaultSyncFrequencyDays,
-          syncFrequencyHours: _editingProfile?.syncFrequencyHours,
-          autoSync: _editingProfile?.autoSync ?? false,
-          liveHls: _editingProfile?.liveHls ?? false,
-          createdAt: _editingProfile?.createdAt ?? DateTime.now(),
-          // Edit login keeps the playlist's User-Agent choice.
-          userAgentPreset: _editingProfile?.userAgentPreset,
-          userAgentCustom: _editingProfile?.userAgentCustom,
         );
       } else if (_mode == 'file') {
         // The copy picked here, or (editing, nothing new picked) the one
@@ -944,22 +942,11 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
           return;
         }
         epgUrl = _epgController.text.trim();
-        profile = PlaylistProfile(
-          id: playlistId,
+        profile = base.withLogin(
           name: name,
           mode: 'm3u',
           m3uUrl: picked?.file.uri.toString() ?? keep,
           epgUrl: epgUrl,
-          enabled: _editingProfile?.enabled ?? true,
-          sortOrder: _editingProfile?.sortOrder ?? playlist.profiles.length,
-          syncFrequencyDays: _editingProfile?.syncFrequencyDays ??
-              AppConstants.defaultSyncFrequencyDays,
-          syncFrequencyHours: _editingProfile?.syncFrequencyHours,
-          autoSync: _editingProfile?.autoSync ?? false,
-          createdAt: _editingProfile?.createdAt ?? DateTime.now(),
-          // Edit login keeps the playlist's User-Agent choice.
-          userAgentPreset: _editingProfile?.userAgentPreset,
-          userAgentCustom: _editingProfile?.userAgentCustom,
           localFile: true,
         );
       } else {
@@ -971,23 +958,8 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
           );
           return;
         }
-        profile = PlaylistProfile(
-          id: playlistId,
-          name: name,
-          mode: 'm3u',
-          m3uUrl: m3uUrl,
-          epgUrl: epgUrl,
-          enabled: _editingProfile?.enabled ?? true,
-          sortOrder: _editingProfile?.sortOrder ?? playlist.profiles.length,
-          syncFrequencyDays: _editingProfile?.syncFrequencyDays ??
-              AppConstants.defaultSyncFrequencyDays,
-          syncFrequencyHours: _editingProfile?.syncFrequencyHours,
-          autoSync: _editingProfile?.autoSync ?? false,
-          createdAt: _editingProfile?.createdAt ?? DateTime.now(),
-          // Edit login keeps the playlist's User-Agent choice.
-          userAgentPreset: _editingProfile?.userAgentPreset,
-          userAgentCustom: _editingProfile?.userAgentCustom,
-        );
+        profile = base.withLogin(
+            name: name, mode: 'm3u', m3uUrl: m3uUrl, epgUrl: epgUrl);
       }
 
       // An Xtream panel's M3U link is read through its Xtream login, as
@@ -1007,6 +979,17 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       if (asXtream != null) {
         profile = asXtream;
         epgUrl = asXtream.epgUrl ?? '';
+      }
+      // A new server AND a new user is another provider: its backup
+      // servers must not be sent the new login. One of the two changing is
+      // still the same provider (checked here so a pasted get.php link of
+      // another provider counts too).
+      if (base.isXtream &&
+          profile.isXtream &&
+          XtreamHelper.normalizeServer(base.xtreamServer ?? '') !=
+              profile.xtreamServer &&
+          base.xtreamUsername != profile.xtreamUsername) {
+        profile = profile.copyWith(backupServers: <String>[]);
       }
       if (!isEditing) {
         await playlist.addPlaylist(profile);
