@@ -5176,6 +5176,10 @@ const Map<String, String> kDe = {
       "Eine KI-App möchte die V-Musik-Playlist „{name}“ mit {count} Songs erstellen.",
   "An AI app wants to add {count} songs to the V-Musik playlist \"{name}\".":
       "Eine KI-App möchte {count} Songs zur V-Musik-Playlist „{name}“ hinzufügen.",
+  "An AI app wants to save {count} albums and artists to your V-Musik library.":
+      "Eine KI-App möchte {count} Alben und Künstler in deiner V-Musik-Mediathek speichern.",
+  "An AI app wants to remove {count} albums and artists from your V-Musik library.":
+      "Eine KI-App möchte {count} Alben und Künstler aus deiner V-Musik-Mediathek entfernen.",
   "Signed out by YouTube Music: sign in again":
       "YouTube Music hat dich abgemeldet: melde dich erneut an",
   "Optional: your own Quick picks, playlists and library":

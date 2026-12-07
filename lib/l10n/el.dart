@@ -5245,6 +5245,10 @@ const Map<String, String> kEl = {
       "Μια εφαρμογή AI θέλει να δημιουργήσει τη λίστα V-Musik «{name}» με {count} τραγούδια.",
   "An AI app wants to add {count} songs to the V-Musik playlist \"{name}\".":
       "Μια εφαρμογή AI θέλει να προσθέσει {count} τραγούδια στη λίστα V-Musik «{name}».",
+  "An AI app wants to save {count} albums and artists to your V-Musik library.":
+      "Μια εφαρμογή AI θέλει να αποθηκεύσει {count} άλμπουμ και καλλιτέχνες στη Βιβλιοθήκη V-Musik σας.",
+  "An AI app wants to remove {count} albums and artists from your V-Musik library.":
+      "Μια εφαρμογή AI θέλει να αφαιρέσει {count} άλμπουμ και καλλιτέχνες από τη Βιβλιοθήκη V-Musik σας.",
   "Signed out by YouTube Music: sign in again":
       "Το YouTube Music σας αποσύνδεσε: συνδεθείτε ξανά",
   "Optional: your own Quick picks, playlists and library":

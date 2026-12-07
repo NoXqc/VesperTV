@@ -5268,6 +5268,10 @@ const Map<String, String> kEs = {
       "Una app de IA quiere crear la lista V-Musik \"{name}\" con {count} canciones.",
   "An AI app wants to add {count} songs to the V-Musik playlist \"{name}\".":
       "Una app de IA quiere añadir {count} canciones a la lista V-Musik \"{name}\".",
+  "An AI app wants to save {count} albums and artists to your V-Musik library.":
+      "Una app de IA quiere guardar {count} álbumes y artistas en tu Biblioteca de V-Musik.",
+  "An AI app wants to remove {count} albums and artists from your V-Musik library.":
+      "Una app de IA quiere quitar {count} álbumes y artistas de tu Biblioteca de V-Musik.",
   "Signed out by YouTube Music: sign in again":
       "YouTube Music ha cerrado tu sesión: vuelve a iniciarla",
   "Optional: your own Quick picks, playlists and library":

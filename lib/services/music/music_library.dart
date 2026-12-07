@@ -317,6 +317,31 @@ class MusicLibrary extends ChangeNotifier {
     await _saveLibrary(lib);
   }
 
+  /// Many at once in one save (an AI app filling the library from a backup,
+  /// the music tool): [saved] = the new ones go on top in this order, ones
+  /// already saved keep their place; false = each one taken out. How many
+  /// changed.
+  Future<int> setSavedMany(Iterable<MusicCollection> items, bool saved) async {
+    final lib = _lib.copy();
+    final int changed;
+    if (saved) {
+      final have = {for (final c in lib.saved) c.id};
+      final add = [
+        for (final c in items)
+          if (have.add(c.id)) c
+      ];
+      lib.saved.insertAll(0, add);
+      changed = add.length;
+    } else {
+      final drop = {for (final c in items) c.id};
+      final before = lib.saved.length;
+      lib.saved.removeWhere((c) => drop.contains(c.id));
+      changed = before - lib.saved.length;
+    }
+    if (changed > 0) await _saveLibrary(lib);
+    return changed;
+  }
+
   // --- What was played -------------------------------------------------------
 
   /// Newest first.
