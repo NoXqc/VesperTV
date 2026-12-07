@@ -4083,10 +4083,11 @@ class _LiveTimelineState extends State<_LiveTimeline> {
     return ts != null && ts.on ? ts : null;
   }
 
-  /// The time on screen: now, or behind it in the copy.
+  /// The time on screen: now (the viewer's live: the channel's own delay),
+  /// or behind it in the copy.
   DateTime _playingAt(DateTime now) {
     final ts = _shift;
-    return ts == null || ts.atLive ? now : now.subtract(ts.behind);
+    return ts == null || ts.atLive ? now : now.subtract(ts.away);
   }
 
   void _move(int sign, {required bool repeat}) {
@@ -4099,7 +4100,7 @@ class _LiveTimelineState extends State<_LiveTimeline> {
     final ts = _shift;
     final oldest = widget.channel.hasCatchup
         ? CatchupSession.oldest(widget.channel, now)
-        : now.subtract(ts?.available ?? Duration.zero);
+        : now.subtract(ts?.reach ?? Duration.zero);
     if (next.isBefore(oldest)) next = oldest;
     if (next.isAfter(now)) next = now;
     setState(() => _target = next);
@@ -4594,12 +4595,15 @@ class TimeshiftBehindTag extends StatelessWidget {
           valueListenable: playback.timeshift,
           builder: (context, ts, _) {
             if (ts == null || !ts.on) return const SizedBox.shrink();
-            final behind = target ?? ts.behind;
+            final behind = target ?? ts.away;
             if (target == null && ts.atLive) return const SizedBox.shrink();
+            // LIVE where gathered presses will land at live; else how far
+            // behind (a small skip back reads "−0:05", not LIVE).
+            final landsLive = target != null &&
+                target <= TimeshiftState.liveEdge &&
+                target <= ts.away;
             return GoldTag(
-              label: behind <= TimeshiftState.liveEdge
-                  ? tr('LIVE')
-                  : LiveTimeshift.behindLabel(behind),
+              label: landsLive ? tr('LIVE') : LiveTimeshift.behindLabel(behind),
               fontSize: 12,
               margin: const EdgeInsets.only(left: 8),
             );

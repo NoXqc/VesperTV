@@ -1608,7 +1608,12 @@ class PlaybackService extends ChangeNotifier {
           'plays out');
       return false;
     }
-    if (_timeshiftPlayer == c) timeshift.value = next;
+    if (_timeshiftPlayer == c) {
+      // The new source's own delay is learned again from here.
+      _timeshiftAtLive(next.behind);
+      timeshift.value =
+          next.tracked(_timeshiftOwnDelay, wentBack: _timeshiftAway);
+    }
     if (!c.value.isPlaying) await c.play();
     debugPrint('SourceSwitch: skipped ~${(bufferedMs / 1000).round()} s of '
         'the old source in the copy, now ${next.behind.inSeconds} s behind '
@@ -1626,6 +1631,11 @@ class PlaybackService extends ChangeNotifier {
     if (c == null) return;
     if (c.value.isPlaying) {
       _viewerPausedAt = clock();
+      // Live pause & rewind: the picture leaves the viewer's live here.
+      if (_timeshiftPlayer == c && !_timeshiftAway) {
+        _timeshiftAway = true;
+        _timeshiftAwayByPause = true;
+      }
       if (ch != null && ch.hasCatchup) _livePausedAt = clock();
       await c.pause();
       notifyListeners();
@@ -1668,6 +1678,44 @@ class PlaybackService extends ChangeNotifier {
   Duration _timeshiftDelta = Duration.zero;
   String? _timeshiftNoteSaid;
 
+  /// The channel's own delay behind the newest data in the copy
+  /// ([TimeshiftState.ownDelay]): the most "behind" of the last
+  /// [_ownDelayPolls] polls while the viewer is at live (bursts make it
+  /// swing), frozen while they are away ([_timeshiftAway]).
+  Duration _timeshiftOwnDelay = Duration.zero;
+  final List<Duration> _timeshiftRecent = [];
+  static const _ownDelayPolls = 30;
+
+  /// The viewer went back on purpose: a skip or a scrub back, or a pause.
+  /// Away from their live until LIVE or a skip that lands at live
+  /// ([TimeshiftState.wentBack]: the only time LIVE and the tag show).
+  bool _timeshiftAway = false;
+
+  /// [_timeshiftAway] came from a pause alone: playing within
+  /// [TimeshiftState.liveEdge] of the viewer's live again, a short pause
+  /// joins the channel's own delay instead (no LIVE for a few seconds).
+  bool _timeshiftAwayByPause = false;
+
+  /// LIVE lands at most this far behind the newest data, keeping the
+  /// channel's cushion: a delay piled up by stalls doesn't stay forever.
+  static const ownDelayMax = Duration(seconds: 15);
+
+  /// Under this, LIVE goes to the copy's own live edge (the native jump
+  /// lands 1 s behind the newest data within 3 s of it anyway).
+  static const _ownDelayEdge = Duration(seconds: 3);
+  bool _ownDelaySaid = false;
+
+  /// The picture is at the viewer's live, [behind] the newest data: the
+  /// channel's own delay is learned again from there.
+  void _timeshiftAtLive(Duration behind) {
+    _timeshiftAway = false;
+    _timeshiftAwayByPause = false;
+    _timeshiftRecent
+      ..clear()
+      ..add(behind);
+    _timeshiftOwnDelay = behind;
+  }
+
   Future<void> _startTimeshift(
       VideoPlayerHdrController c, Channel channel) async {
     _stopTimeshift();
@@ -1702,7 +1750,34 @@ class PlaybackService extends ChangeNotifier {
     }
     final s = await LiveTimeshift.state(c);
     if (_timeshiftPlayer != c) return;
-    timeshift.value = s != null && s.on ? s : null;
+    if (s == null || !s.on) {
+      timeshift.value = null;
+    } else {
+      // Playing within reach of the viewer's live again after a short pause:
+      // at live, those seconds join the channel's own delay. A skip back
+      // stays behind until LIVE, however small.
+      if (_timeshiftAway &&
+          _timeshiftAwayByPause &&
+          c.value.isPlaying &&
+          s.behind <= _timeshiftOwnDelay + TimeshiftState.liveEdge) {
+        _timeshiftAway = false;
+        _timeshiftAwayByPause = false;
+      }
+      if (!_timeshiftAway) {
+        _timeshiftRecent.add(s.behind);
+        if (_timeshiftRecent.length > _ownDelayPolls) {
+          _timeshiftRecent.removeAt(0);
+        }
+        _timeshiftOwnDelay = _timeshiftRecent.reduce((a, b) => a > b ? a : b);
+        if (!_ownDelaySaid && _timeshiftRecent.length >= 10) {
+          _ownDelaySaid = true;
+          debugPrint('Timeshift: the channel plays '
+              '${_timeshiftOwnDelay.inSeconds} s behind the newest part '
+              'received (its own delay, shown as live)');
+        }
+      }
+      timeshift.value = s.tracked(_timeshiftOwnDelay, wentBack: _timeshiftAway);
+    }
     final note = s?.note;
     if (note != null && note != _timeshiftNoteSaid) {
       _timeshiftNoteSaid = note;
@@ -1718,23 +1793,29 @@ class PlaybackService extends ChangeNotifier {
     _timeshiftPlayer = null;
     _timeshiftFrom = null;
     _timeshiftDelta = Duration.zero;
+    _timeshiftAway = false;
+    _timeshiftAwayByPause = false;
+    _timeshiftRecent.clear();
+    _timeshiftOwnDelay = Duration.zero;
+    _ownDelaySaid = false;
     timeshiftTarget.value = null;
     timeshift.value = null;
   }
 
   /// A skip press on a live channel with the copy on: [delta] back (negative)
   /// or ahead. Presses gather for 700 ms ([timeshiftTarget] shows where it
-  /// lands), then one jump: each jump restarts the player's load. Past the
-  /// copy on a channel with catch-up, it goes on through catch-up.
+  /// lands, behind the viewer's live), then one jump: each jump restarts the
+  /// player's load. Past the copy on a channel with catch-up, it goes on
+  /// through catch-up.
   void timeshiftNudge(Duration delta) {
     final s = timeshift.value;
     if (s == null || _timeshiftPlayer == null) return;
-    final from = _timeshiftFrom ??= s.behind;
+    final from = _timeshiftFrom ??= s.away;
     _timeshiftDelta += delta;
     final live = liveChannel;
     final most = live != null && live.hasCatchup && live.catchupDays > 0
         ? Duration(days: live.catchupDays)
-        : s.available;
+        : s.reach;
     var target = from - _timeshiftDelta;
     if (target > most) target = most;
     if (target < Duration.zero) target = Duration.zero;
@@ -1761,9 +1842,9 @@ class PlaybackService extends ChangeNotifier {
     await _timeshiftLand(c, s, target, delta);
   }
 
-  /// The picture to [behind] live (the live timeline's scrub): inside the
-  /// copy, past it through catch-up (a catch-up channel), else as far as
-  /// the copy goes.
+  /// The picture to [behind] the viewer's live (the live timeline's scrub):
+  /// inside the copy, past it through catch-up (a catch-up channel), else as
+  /// far as the copy goes.
   Future<void> timeshiftGoTo(Duration behind) async {
     final c = _timeshiftPlayer;
     final s = timeshift.value;
@@ -1772,33 +1853,61 @@ class PlaybackService extends ChangeNotifier {
     _timeshiftCommit = null;
     _timeshiftFrom = null;
     _timeshiftDelta = Duration.zero;
-    await _timeshiftLand(c, s, behind, s.behind - behind);
+    await _timeshiftLand(c, s, behind, s.away - behind);
   }
 
+  /// [target] = behind the viewer's live ([TimeshiftState.away]).
   Future<void> _timeshiftLand(VideoPlayerHdrController c, TimeshiftState s,
       Duration target, Duration delta) async {
     final live = liveChannel;
-    if (target > s.available + const Duration(seconds: 5) &&
+    final back = target + s.ownDelay;
+    if (back > s.available + const Duration(seconds: 5) &&
         live != null &&
         live.hasCatchup) {
       timeshiftTarget.value = null;
-      debugPrint('Timeshift: ${target.inSeconds} s back is past the copy '
+      debugPrint('Timeshift: ${back.inSeconds} s back is past the copy '
           '(${s.available.inSeconds} s), catch-up');
-      await playCatchup(live, clock().subtract(target), toProgrammeEnd: false);
+      await playCatchup(live, clock().subtract(back), toProgrammeEnd: false);
       return;
     }
-    final toLive = target <= TimeshiftState.liveEdge;
-    final next =
-        await LiveTimeshift.jump(c, toLive ? const Duration(days: 1) : delta);
+    // Ahead to within the edge snaps to live; a skip back lands where asked,
+    // however small (a −5 is 5 s back, LIVE shown).
+    final toLive = target <= TimeshiftState.liveEdge && delta >= Duration.zero;
+    final next = toLive
+        ? await _jumpToOwnLive(c, s)
+        : await LiveTimeshift.jump(c, delta);
     timeshiftTarget.value = null;
     debugPrint('Timeshift: jump ${delta.inSeconds} s -> '
-        '${next?.behind.inSeconds ?? '?'} s behind live');
+        '${next?.behind.inSeconds ?? '?'} s behind the newest part'
+        '${toLive ? ' (live)' : ''}');
     if (next != null && next.on && _timeshiftPlayer == c) {
-      timeshift.value = next;
+      if (toLive) {
+        _timeshiftAtLive(next.behind);
+      } else {
+        _timeshiftAway = true;
+        _timeshiftAwayByPause = false;
+      }
+      timeshift.value =
+          next.tracked(_timeshiftOwnDelay, wentBack: _timeshiftAway);
     }
   }
 
-  /// Back to live inside the copy (Live pause & rewind).
+  /// To the viewer's live: the channel's own delay (its cushion, at most
+  /// [ownDelayMax]), not 1 s behind the newest data, where a provider's
+  /// next gap froze the picture. Nothing to do when already there.
+  Future<TimeshiftState?> _jumpToOwnLive(
+      VideoPlayerHdrController c, TimeshiftState s) {
+    final keep = s.ownDelay > ownDelayMax ? ownDelayMax : s.ownDelay;
+    if (keep < _ownDelayEdge) {
+      return LiveTimeshift.jump(c, const Duration(days: 1));
+    }
+    final ahead = s.behind - keep;
+    if (ahead < const Duration(seconds: 1)) return Future.value(s);
+    return LiveTimeshift.jump(c, ahead);
+  }
+
+  /// Back to live inside the copy (Live pause & rewind): the channel's own
+  /// delay, its cushion kept.
   Future<void> timeshiftToLive() async {
     final c = _timeshiftPlayer;
     if (c == null) return;
@@ -1807,10 +1916,17 @@ class PlaybackService extends ChangeNotifier {
     _timeshiftFrom = null;
     _timeshiftDelta = Duration.zero;
     timeshiftTarget.value = null;
-    final next = await LiveTimeshift.jump(c, const Duration(days: 1));
-    debugPrint('Timeshift: back to live');
+    final s = timeshift.value;
+    final next = s == null
+        ? await LiveTimeshift.jump(c, const Duration(days: 1))
+        : await _jumpToOwnLive(c, s);
+    debugPrint('Timeshift: back to live, '
+        '${next?.behind.inSeconds ?? '?'} s behind the newest part (the '
+        'channel\'s own delay)');
     if (next != null && next.on && _timeshiftPlayer == c) {
-      timeshift.value = next;
+      _timeshiftAtLive(next.behind);
+      timeshift.value =
+          next.tracked(_timeshiftOwnDelay, wentBack: _timeshiftAway);
     }
     if (controller == c && !c.value.isPlaying) await c.play();
   }

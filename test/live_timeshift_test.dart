@@ -203,8 +203,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     playback.timeshiftNudge(const Duration(seconds: -15));
     await tester.pump(const Duration(milliseconds: 200));
-    // Where it will land: 1.5 s behind now + 30 s.
-    expect(playback.timeshiftTarget.value, const Duration(milliseconds: 31500));
+    // Where it will land: 30 s behind the viewer's live (the channel's own
+    // 1.5 s delay is live).
+    expect(playback.timeshiftTarget.value, const Duration(seconds: 30));
     expect(calls('timeshiftJump'), isEmpty);
     await tester.pump(const Duration(milliseconds: 800));
     expect(calls('timeshiftJump'),
@@ -220,7 +221,9 @@ void main() {
     await settle(tester);
     await tester.pump(const Duration(seconds: 1));
     playback.timeshiftNudge(const Duration(minutes: -20));
-    expect(playback.timeshiftTarget.value, const Duration(minutes: 10));
+    // The 10 minutes kept, less the channel's own 1.5 s delay.
+    expect(playback.timeshiftTarget.value,
+        const Duration(minutes: 10) - const Duration(milliseconds: 1500));
     await tester.pump(const Duration(seconds: 1));
     expect(calls('timeshiftJump').single, contains('deltaMs: -598500'));
   });
@@ -243,17 +246,122 @@ void main() {
   tsTest('ahead to now = live, and LIVE jumps there', (tester) async {
     await playback.play(plain);
     await settle(tester);
-    nativeState = {...nativeState, 'behindMs': 40000};
     await tester.pump(const Duration(seconds: 1));
+    // The viewer skips back 40 s.
+    playback.timeshiftNudge(const Duration(seconds: -40));
+    await tester.pump(const Duration(seconds: 1));
+    nativeState = {...nativeState, 'behindMs': 41500};
+    await tester.pump(const Duration(seconds: 1));
+    expect(playback.timeshift.value!.atLive, isFalse);
+    log.clear();
     playback.timeshiftNudge(const Duration(seconds: 60));
     expect(playback.timeshiftTarget.value, Duration.zero);
     await tester.pump(const Duration(seconds: 1));
+    // The channel's own delay (1.5 s) is under 3 s: the copy's live edge.
     expect(calls('timeshiftJump').single, contains('deltaMs: 86400000'));
-    log.clear();
-    nativeState = {...nativeState, 'behindMs': 40000};
+    // Landed 1 s behind the newest part (the fake copy forgets jumps).
+    nativeState = {...nativeState, 'behindMs': 1000};
     await tester.pump(const Duration(seconds: 1));
+    expect(playback.timeshift.value!.atLive, isTrue);
+    playback.timeshiftNudge(const Duration(seconds: -40));
+    await tester.pump(const Duration(seconds: 1));
+    nativeState = {...nativeState, 'behindMs': 41000};
+    await tester.pump(const Duration(seconds: 1));
+    log.clear();
     await playback.timeshiftToLive();
     expect(calls('timeshiftJump').single, contains('deltaMs: 86400000'));
+  });
+
+  group('the channel\'s own delay is live (owner, 2026-12-07)', () {
+    // "even if I don't go backward ... I see the live golden tag ... We want
+    // to hit live to go live, but now we lose the buffer" (Live buffer off).
+    tsTest('a provider\'s start-up burst: no LIVE without a pause or a skip',
+        (tester) async {
+      nativeState = {...nativeState, 'behindMs': 12000};
+      await playback.play(plain);
+      await settle(tester);
+      for (final ms in [12000, 9000, 13000, 10500, 14000]) {
+        nativeState = {...nativeState, 'behindMs': ms};
+        await tester.pump(const Duration(seconds: 1));
+        expect(playback.timeshift.value!.atLive, isTrue, reason: '$ms ms');
+      }
+      expect(playback.timeshift.value!.ownDelay, const Duration(seconds: 14));
+      expect(playback.timeshift.value!.away, Duration.zero);
+    });
+
+    tsTest('a pause: behind its own live; LIVE lands back at that delay',
+        (tester) async {
+      nativeState = {...nativeState, 'behindMs': 12000};
+      await playback.play(plain);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await playback.togglePlayPause();
+      nativeState = {...nativeState, 'behindMs': 40000};
+      await tester.pump(const Duration(seconds: 2));
+      expect(playback.timeshift.value!.atLive, isFalse);
+      expect(playback.timeshift.value!.away, const Duration(seconds: 28));
+      expect(playback.timeshift.value!.ownDelay, const Duration(seconds: 12),
+          reason: 'the delay stays as it was before the pause');
+      await playback.togglePlayPause();
+      await tester.pump(const Duration(seconds: 1));
+      expect(playback.timeshift.value!.atLive, isFalse);
+      log.clear();
+      await playback.timeshiftToLive();
+      // 28 s ahead: 12 s behind the newest part again, the cushion kept.
+      expect(calls('timeshiftJump').single, contains('deltaMs: 28000'));
+      expect(playback.timeshift.value!.atLive, isTrue);
+      expect(playback.timeshift.value!.ownDelay, const Duration(seconds: 12));
+    });
+
+    tsTest('a small skip back still shows LIVE, until LIVE', (tester) async {
+      // Owner: "Live now should only appear when we purposely hit
+      // rewind/-10/seek backward": however small.
+      nativeState = {...nativeState, 'behindMs': 12000};
+      await playback.play(plain);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      playback.timeshiftNudge(const Duration(seconds: -5));
+      await tester.pump(const Duration(seconds: 1));
+      nativeState = {...nativeState, 'behindMs': 17000};
+      await tester.pump(const Duration(seconds: 3));
+      expect(playback.timeshift.value!.atLive, isFalse);
+      expect(playback.timeshift.value!.away, const Duration(seconds: 5));
+      log.clear();
+      await playback.timeshiftToLive();
+      expect(calls('timeshiftJump').single, contains('deltaMs: 5000'));
+      expect(playback.timeshift.value!.atLive, isTrue);
+    });
+
+    tsTest('a short pause joins the channel\'s own delay', (tester) async {
+      nativeState = {...nativeState, 'behindMs': 12000};
+      await playback.play(plain);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await playback.togglePlayPause();
+      nativeState = {...nativeState, 'behindMs': 15000};
+      await tester.pump(const Duration(seconds: 1));
+      await playback.togglePlayPause();
+      await tester.pump(const Duration(seconds: 2));
+      expect(playback.timeshift.value!.atLive, isTrue);
+      expect(playback.timeshift.value!.ownDelay, const Duration(seconds: 15));
+    });
+
+    tsTest(
+        'a delay piled up past ${PlaybackService.ownDelayMax.inSeconds} s: '
+        'LIVE keeps that much', (tester) async {
+      nativeState = {...nativeState, 'behindMs': 40000};
+      await playback.play(plain);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      expect(playback.timeshift.value!.atLive, isTrue);
+      playback.timeshiftNudge(const Duration(seconds: -30));
+      await tester.pump(const Duration(seconds: 1));
+      nativeState = {...nativeState, 'behindMs': 70000};
+      await tester.pump(const Duration(seconds: 1));
+      log.clear();
+      await playback.timeshiftToLive();
+      expect(calls('timeshiftJump').single, contains('deltaMs: 55000'));
+    });
   });
 
   group('a server switched the source (owner, Homatics 1091: 26.7 s)', () {
