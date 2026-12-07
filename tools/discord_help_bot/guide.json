@@ -515,8 +515,8 @@
     "id": "0390d6cfdc031f62",
     "category": "Full screen",
     "title": "Watch faster (or slower)",
-    "answer": "On a recording, a download, a movie, an episode or a catch-up replay, Speed offers 0.75x, 1x, 1.25x, 1.5x, 2x and 3x; the sound keeps its normal pitch. A small tag in the player bar shows the speed while it isn't 1x. Anything else you start plays at 1x again, but a show's next episode keeps your speed, and so does a catch-up replay when you skip. Live TV is always 1x, Pause & rewind live TV included, and so is Multiview. TV boxes: Down from the player bar; phones: the pill's More; Speed can also go on a remote arrow (Settings > Backup & devices > Remote). With Surround passthrough on, Dolby or DTS sound sent to a receiver can't change speed: VesperTV goes back to 1x and says so.",
-    "controls": "Player options > Speed ANDROID",
+    "answer": "On a recording, a download, a movie, an episode or a catch-up replay, Speed offers 0.75x, 1x, 1.25x, 1.5x, 2x and 3x; the sound keeps its normal pitch. A small tag in the player bar shows the speed while it isn't 1x. Anything else you start plays at 1x again, but a show's next episode keeps your speed, and so does a catch-up replay when you skip. Live TV is always 1x, Pause & rewind live TV included, and so is Multiview. TV boxes and Apple TV: Down from the player bar; phones and iPhone: the pill's More; computers: the Speed button in the player bar; Speed can also go on a remote arrow (Settings > Backup & devices > Remote). Android, with Surround passthrough on: Dolby or DTS sound sent to a receiver can't change speed, so VesperTV goes back to 1x and says so.",
+    "controls": "Player options > Speed",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {

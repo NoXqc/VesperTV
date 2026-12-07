@@ -1446,6 +1446,16 @@ highlights). Options-row tile `speed` (also the phone pill's More and remote arr
 - **Android:** `PlaybackService.setSpeed` / `speed`; a new player gets the speed before `play()`. While not 1x, every 5 s:
   a player that reports 1x (Surround passthrough: encoded sound can't change speed) goes back to 1x with a top notice;
   dropped frames are logged once a minute (`Speed:`).
-- **Computers / iPhone / Apple TV: not built** (DesktopPlayerScreen + mpv `speed`; mpv keeps `speed` between files, so
-  set it on every open). Don't touch mpv_live_cushion's own speed changes.
+- **Computers / iPhone / Apple TV** (`claude/playback-speed-apple`): `DesktopPlayerScreen` = tile `speed` on Apple TV's
+  options row (+ `opt:speed`), the iPhone pill's More, a computer bar button, the tag beside the badges; the catch-up
+  programme playing is what the speed belongs to (`_speedChannel`). `desktop_stream_setup.dart`: only the full-screen
+  player follows `PlaybackSpeed` (`followPlaybackSpeed` on each of its players; the guide's preview, Multiview and
+  trailers stay 1x; a hand-off to the preview = `stopFollowingPlaybackSpeed`, back to 1x). Every `openDesktopStream`
+  asks `playing()` for the title (before a Connection check copy) and sets `Player.setRate` (mpv `speed`, pitch kept by
+  mpv's scaletempo; AetherEngine's rate, its bridge's `rate` call): mpv before the file opens (it keeps `speed` between
+  files, so a live channel after a 2x film was fast), live = 1x always; after `MpvLiveCushion.opened` a picked speed is
+  written again (the cushion's `start` puts 1x back when Gradual had slowed the previous live channel; it only touches
+  live after that). AetherEngine: the rate after the load, a picked one always sent (whether the engine keeps it across
+  loads isn't known). No passthrough notice there (Android only). test/desktop_playback_speed_test.dart (4). Not run
+  on a device: mpv's 3x on an Apple TV, AetherEngine's rate (Swift: `engine.setRate`, only compiled on CI).
 - test/playback_speed_test.dart.

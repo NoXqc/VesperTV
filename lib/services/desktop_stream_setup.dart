@@ -21,6 +21,7 @@ import 'subtitle_delay.dart';
 import 'live_stream_format.dart';
 import 'live_timeshift.dart';
 import 'mpv_live_cushion.dart';
+import 'playback_speed.dart';
 import 'playlist_dns_relay.dart';
 import 'playlist_user_agent.dart';
 import 'rebuffer_count.dart';
@@ -574,6 +575,71 @@ void desktopSubtitleDelayChanged() {
   }
 }
 
+/// The players that follow the viewer's playback speed ([PlaybackSpeed]):
+/// the full-screen player only ([followPlaybackSpeed]); the value = its
+/// episode queue. Multiview tiles, the guide's preview and trailers always
+/// play at 1x.
+final _speedFollowers = Expando<_SpeedFollow>('desktopSpeedFollower');
+
+class _SpeedFollow {
+  _SpeedFollow(this.queue);
+  final List<Channel> Function() queue;
+}
+
+/// [player] is the full-screen player: every [openDesktopStream] on it asks
+/// [PlaybackSpeed.playing] for the title's speed (a show's next episode and
+/// a catch-up skip keep it, anything else starts at 1x, live is always 1x).
+/// [queue]: the episodes that follow one another.
+void followPlaybackSpeed(Player player, {List<Channel> Function()? queue}) {
+  _speedFollowers[player] = _SpeedFollow(queue ?? () => const []);
+}
+
+/// [player] leaves full screen still playing (the guide's preview takes it):
+/// back to 1x, as every player but the full screen's.
+void stopFollowingPlaybackSpeed(Player player) {
+  if (_speedFollowers[player] == null) return;
+  _speedFollowers[player] = null;
+  if (player.state.rate != PlaybackSpeed.normal) {
+    unawaited(_applyRate(player, PlaybackSpeed.normal));
+  }
+}
+
+/// The viewer picked [speed] for what [player] plays (the picker already
+/// told [PlaybackSpeed]): mpv's `speed` / AetherEngine's rate at once.
+Future<void> setDesktopPlaybackSpeed(Player player, double speed) =>
+    _applyRate(player, speed);
+
+Future<void> _applyRate(Player player, double speed) async {
+  try {
+    await player.setRate(speed);
+  } catch (e) {
+    // A disposed player: nothing plays on it any more.
+    debugPrint('Speed: ${PlaybackSpeed.label(speed)} not set ($e)');
+  }
+}
+
+/// The speed [title] opens at on [player]: [PlaybackSpeed]'s for the
+/// full-screen player, 1x for every other one. Live = 1x (mpv keeps the
+/// speed from one file to the next, so a live channel after a 2x movie
+/// would play fast; Gradual's own 96 % is [MpvLiveCushion]'s, after this).
+double _openSpeed(Player player, Channel title, {required bool live}) {
+  final follow = _speedFollowers[player];
+  return desktopOpenSpeed(title,
+      follows: follow != null, live: live, queue: follow?.queue() ?? const []);
+}
+
+/// [_openSpeed]'s rule, for tests: [follows] = the full-screen player.
+@visibleForTesting
+double desktopOpenSpeed(Channel title,
+    {required bool follows,
+    required bool live,
+    List<Channel> queue = const []}) {
+  final speed = follows
+      ? PlaybackSpeed.instance.playing(title, queue: queue)
+      : PlaybackSpeed.normal;
+  return live ? PlaybackSpeed.normal : speed;
+}
+
 Future<void> openDesktopStream(Player player, Channel channel,
     {Duration? start, bool play = true}) async {
   // V-Musik: a channel / film starting pauses the music (Apple's V-Musik,
@@ -643,11 +709,23 @@ Future<void> openDesktopStream(Player player, Channel channel,
   final openUrl = downloaded
       ? formatted
       : await PlaylistDnsRelay.instance.urlFor(channel, formatted);
+  // The title's speed ([PlaybackSpeed]): the title asked for, before a
+  // Connection check copy replaced it.
+  final speed =
+      _openSpeed(player, _openedChannels[player] ?? channel, live: live);
   if (native == null) {
     await _openAether(player, channel, openUrl, headers,
         live: live, start: start, play: play);
+    // AetherEngine: the rate after the load (whether the engine keeps one
+    // across loads isn't known: a picked speed is always sent again); 1x
+    // only when it wasn't (a rate change on a paused engine could start it).
+    if (speed != PlaybackSpeed.normal || player.state.rate != speed) {
+      await _applyRate(player, speed);
+    }
     return;
   }
+  // mpv keeps `speed` between files: this one's before it opens.
+  if (player.state.rate != speed) await _applyRate(player, speed);
   // The title asked for (a Connection check copy plays the same title).
   final title = _openedChannels[player];
   await _setSubtitleDelay(
@@ -671,6 +749,12 @@ Future<void> openDesktopStream(Player player, Channel channel,
       play: play);
   MpvLiveCushion.opened(player,
       live: live, gradual: VodBuffering.liveBufferMs < 0, name: channel.name);
+  // Coming from a live channel Gradual had slowed, the cushion just put mpv
+  // back to 1x: a picked speed goes on top again (the cushion only touches
+  // live channels after that).
+  if (!live && speed != PlaybackSpeed.normal) {
+    await native.setProperty('speed', '$speed');
+  }
   if (live) unawaited(desktopLiveAudio?.call(player, channel));
 }
 
