@@ -1811,7 +1811,7 @@
     "id": "3bfeba4ea77344d2",
     "category": "Vesper AI",
     "title": "Vesper AI limits and Windows",
-    "answer": "Vesper acts on the sources and guide you already have: your IPTV channels, movies and shows, and the Media Hub (search, play, its sources). A series opens its show page so you can choose the episode; while one plays, \"next episode\" and \"previous episode\" work. Hidden content, restricted viewer permissions and Hide scores still apply. Windows 1.0.61 and the Linux beta include Vesper AI, but voice, player controls and now-playing support are not available there yet.",
+    "answer": "Vesper acts on the sources and guide you already have: your IPTV channels, movies and shows, and the Media Hub (search, play, its sources). A series opens its show page so you can choose the episode; while one plays, \"next episode\" and \"previous episode\" work. Hidden content, restricted viewer permissions and Hide scores still apply. Computers (Windows, Linux and Mac) have Vesper AI too, now playing and player controls included; talking to it with a microphone isn't available there yet, so type your commands.",
     "controls": "Your IPTV sources and guide · select episodes on the show page",
     "url": "https://vespertv.app/remote.html#Vesper%20AI"
   },
@@ -2155,7 +2155,7 @@
     "id": "d0540e5ac4eb3385",
     "category": "Sync",
     "title": "Sync device limit: 4 devices",
-    "answer": "Each sync supports 4 devices in total. Link codes and the recovery code all lead to the same sync, so generating another code does not reset the count. If you see “This sync already has 3 devices”, open Sync on one linked device and choose Stop syncing on this device, then try linking again. A device unused for 30 days frees its place automatically. A device returning after losing its place needs to link again if the sync is full.",
+    "answer": "Each sync supports 4 devices in total. Link codes and the recovery code all lead to the same sync, so generating another code does not reset the count. If you see “This sync already has 4 devices”, open Sync on one linked device and choose Stop syncing on this device, then try linking again. A device unused for 30 days frees its place automatically. A device returning after losing its place needs to link again if the sync is full.",
     "controls": "Sync > Stop syncing on one linked device",
     "url": "https://vespertv.app/remote.html#Sync"
   },
