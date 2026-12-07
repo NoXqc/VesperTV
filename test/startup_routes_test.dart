@@ -118,6 +118,29 @@ void main() {
     }
   }
 
+  // Owner's phone (LOG-DV98CB): Open on V-Musik, the app swiped away a few
+  // seconds after each launch, and every other launch opened Live TV.
+  testWidgets('leaving the app within 15 s is not a crash: same start next',
+      (tester) async {
+    await storage.setStartSection('sports');
+    await tester.pumpWidget(app());
+    expect(find.text('Page sports').hitTestable(), findsOneWidget);
+    expect(storage.getStartSectionPending(), isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(storage.getStartSectionPending(), isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    // The next launch opens on it again.
+    await tester.pumpWidget(const SizedBox());
+    startup.dispose();
+    startup = StartupRoutes();
+    await tester.pumpWidget(app());
+    expect(find.text('Page sports').hitTestable(), findsOneWidget);
+    await tester.pump(const Duration(seconds: 15));
+    expect(storage.getStartSectionPending(), isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final page in pages.where((page) => page != 'tv')) {
     testWidgets('$page startup crash guard falls back to TV once',
         (tester) async {
