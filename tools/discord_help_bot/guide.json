@@ -1208,6 +1208,22 @@
     "url": "https://vespertv.app/remote.html#V-Musik"
   },
   {
+    "id": "cd63953ce07a9367",
+    "category": "V-Musik",
+    "title": "Share V-Musik with an iPhone, iPad or Apple TV",
+    "answer": "Turn on Use this device as a V-Musik server and this TV box or computer shares its V-Musik with VesperTV on an iPhone, iPad or Apple TV (they have no V-Musik of their own). The page shows the address and your login: your profile's name and a password this device makes (each profile has its own; New password signs the other devices out). Keep the device on and VesperTV open: Back keeps the server running, Exit VesperTV stops it. On Android a notification says it is on, and the box stays awake for it. Some boxes turn their network off in standby: VesperTV says so when you turn it on, with a way to the box's energy modes. Away from home (the car, the gym): install Tailscale on this device and on the iPhone, sign in to the same account, and use the Tailscale address the page shows. Each profile's V-Musik is its own (its account, a Kids profile stays a Kids profile). The passwords and signed-in devices stay on this device: never in sync, backups or Transfer.",
+    "controls": "V-Musik settings > V-Musik server (Android, computers)",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "ffc07439eaef3abd",
+    "category": "V-Musik",
+    "title": "V-Musik on an iPhone or Apple TV",
+    "answer": "Add the TV box or computer that shares its V-Musik (above) like a Jellyfin server: its address, your profile's name and its password. The V-Musik tab then appears, with Home, New, Radio, Library, Search and Now playing as on the box, and the music plays from the box. Away from home, use the box's Tailscale address. Turning the server off in Media Hub hides the tab again. Not on an iPhone: signing in to an account, Import from Spotify, music videos and the equalizer.",
+    "controls": "iPhone, iPad, Apple TV: Settings > Media Hub sources > Media servers > Jellyfin, Emby or Plex",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
     "id": "b66cb85a930f1d27",
     "category": "V-Musik",
     "title": "Music with Vesper AI or an AI app",

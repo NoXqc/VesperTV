@@ -4,10 +4,12 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import '../utils/app_store.dart';
 import 'archive_api_service.dart';
 import 'media_server_errors.dart';
+import 'music/music_player.dart';
 import 'plex_api.dart';
 import 'silo_api.dart';
 import 'stream_headers.dart';
@@ -100,9 +102,10 @@ class MediaServerApi {
   }
 
   /// Finds the server at [input]: the address as typed, then with `/emby`.
-  /// Returns its API base, kind and display name.
-  Future<({String apiBase, MediaServerKind kind, String name})> discover(
-      String input) async {
+  /// Returns its API base, kind, display name and whether it is a V-Musik
+  /// server (a box sharing its V-Musik: dev-notes/vmusik-server.md).
+  Future<({String apiBase, MediaServerKind kind, String name, bool music})>
+      discover(String input) async {
     final root = normalizeUrl(input);
     final bases = [
       root,
@@ -127,6 +130,7 @@ class MediaServerApi {
         apiBase: base,
         kind: kind,
         name: name.isEmpty ? Uri.parse(base).host : name,
+        music: info['VesperMusic'] == 1,
       );
     }
     throw ArchiveApiException('No Jellyfin or Emby server at $root');
@@ -163,7 +167,23 @@ class MediaServerApi {
       token: token,
       deviceId: deviceId,
       userName: (user as Map)['Name']?.toString() ?? userName,
+      music: found.music,
     );
+    // A V-Musik server: music only, no movie or TV library (Apple's
+    // V-Musik tab plays from it). Android and computers have V-Musik
+    // itself: nothing there would use it.
+    if (found.music && MusicPlayer.supported) {
+      throw ArchiveApiException(tr(
+          "This is a V-Musik server: V-Musik is already in this device's tabs."));
+    }
+    if (found.music) {
+      return ArchiveSource(
+        manifestUrl: '${found.apiBase}#$userId',
+        name: found.name,
+        description: 'V-Musik · ${login.userName}',
+        server: login,
+      );
+    }
     final draft = ArchiveSource(
       manifestUrl: '${found.apiBase}#$userId',
       name: found.name,

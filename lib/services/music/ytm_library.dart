@@ -9,14 +9,15 @@ import 'music_library.dart';
 import 'music_models.dart';
 import 'music_player.dart';
 import 'ytm_account.dart';
-import 'ytm_client.dart';
+import 'music_server_catalog.dart';
+import 'music_catalog.dart';
 
 /// The signed-in account's own YouTube Music library, for V-Musik's Library:
 /// its playlists (Liked Music among them), saved albums and followed
 /// artists. Kept 10 minutes per sign-in.
 class YtmLibrary extends ChangeNotifier {
   YtmLibrary({
-    YtmClient? ytm,
+    MusicCatalog? ytm,
     YtmSignIn? Function()? account,
     DateTime Function()? now,
   })  : _ytm = ytm,
@@ -25,7 +26,7 @@ class YtmLibrary extends ChangeNotifier {
 
   static final instance = YtmLibrary();
 
-  final YtmClient? _ytm;
+  final MusicCatalog? _ytm;
   final YtmSignIn? Function() _account;
   final DateTime Function() _now;
 
@@ -40,13 +41,25 @@ class YtmLibrary extends ChangeNotifier {
   String? _owner;
   DateTime? _at;
 
-  YtmClient get _client => _ytm ?? YtmClient.instance;
+  MusicCatalog get _client => _ytm ?? MusicCatalog.current;
 
   bool get isEmpty => playlists.isEmpty && albums.isEmpty && artists.isEmpty;
 
-  Future<void> load({bool refresh = false}) async {
+  /// Whose library: the signed-in account here, or on Apple the box's
+  /// profile when it is signed in (its address and this login).
+  String? _ownerKey() {
     final account = _account();
-    if (account == null) {
+    if (account != null) return account.key;
+    final client = _client;
+    if (client is ServerMusicCatalog && client.signedIn) {
+      return 'box:${client.base}|${client.token}';
+    }
+    return null;
+  }
+
+  Future<void> load({bool refresh = false}) async {
+    final owner = _ownerKey();
+    if (owner == null) {
       if (_owner != null || !isEmpty) {
         _clear();
         notifyListeners();
@@ -54,11 +67,11 @@ class YtmLibrary extends ChangeNotifier {
       return;
     }
     final at = _at;
-    final fresh = _owner == account.key &&
+    final fresh = _owner == owner &&
         at != null &&
         _now().difference(at) < const Duration(minutes: 10);
     if ((fresh && !refresh) || loading) return;
-    if (_owner != account.key) _clear();
+    if (_owner != owner) _clear();
     loading = true;
     failed = false;
     notifyListeners();
@@ -86,14 +99,14 @@ class YtmLibrary extends ChangeNotifier {
     ]);
     loading = false;
     // Another sign-in (or none) while it loaded: its own load comes next.
-    if (_account()?.key != account.key) {
+    if (_ownerKey() != owner) {
       notifyListeners();
       return;
     }
     playlists = lists[0];
     albums = lists[1];
     artists = lists[2];
-    _owner = account.key;
+    _owner = owner;
     _at = _now();
     notifyListeners();
   }
@@ -116,12 +129,12 @@ void wireYouTubeMusicAccount(String Function() viewer) {
   MusicLibrary.onLiked = (track, liked) {
     if (YtmAccounts.instance.active == null) return;
     unawaited(_quietly(
-        'like', () => YtmClient.instance.rate(track.videoId, like: liked)));
+        'like', () => MusicCatalog.current.rate(track.videoId, like: liked)));
   };
   MusicPlayer.onPlayCounted = (song) {
     if (YtmAccounts.instance.active?.history != true) return;
     unawaited(_quietly(
-        'history', () => YtmClient.instance.addToHistory(song.videoId)));
+        'history', () => MusicCatalog.current.addToHistory(song.videoId)));
   };
 }
 

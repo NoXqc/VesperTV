@@ -6,13 +6,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../../utils/app_store.dart';
 import '../../services/music/music_home.dart';
 import '../../services/music/music_library.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
 import '../../services/music/spotify_library_import.dart';
 import '../../services/music/ytm_account.dart';
-import '../../services/music/ytm_client.dart';
+import '../../services/music/music_catalog.dart';
 import '../../services/music/ytm_library.dart';
 import '../../utils/title_search.dart';
 import '../../widgets/phone_pill_bar.dart';
@@ -164,7 +165,7 @@ abstract class _RowsTabState<T extends _RowsTab> extends State<T> {
     final id = station.artist.id;
     if (id != null) {
       try {
-        final page = await YtmClient.instance.page(id);
+        final page = await MusicCatalog.current.page(id);
         if (page.radio case final watch?) {
           await MusicPlayer.instance.playRadio(watch, from: from);
           return;
@@ -303,7 +304,8 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
     return [
       // Phones: V-Musik's name and the account button (Square's top row).
       if (phone) header,
-      if (signIn != null && signIn.expired)
+      // Apple plays from a V-Musik server: no account of its own here.
+      if (!kAppStoreBinary && signIn != null && signIn.expired)
         (
           'signed-out',
           Padding(
@@ -396,8 +398,8 @@ class _MusicExploreTabState extends _RowsTabState<MusicExploreTab> {
     });
     try {
       final results = await Future.wait([
-        YtmClient.instance.newReleases(),
-        YtmClient.instance.charts(),
+        MusicCatalog.current.newReleases(),
+        MusicCatalog.current.charts(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -478,7 +480,7 @@ class _MusicRadioTabState extends _RowsTabState<MusicRadioTab> {
     ];
     var moods = _moods;
     try {
-      moods = await YtmClient.instance.moods();
+      moods = await MusicCatalog.current.moods();
     } on MusicUnavailable {
       // Stations and song radios still work from history.
     }
@@ -663,23 +665,27 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
         sub: null,
         onTap: () => unawaited(_newPlaylist())
       ),
-      (
-        icon: Icons.move_down,
-        title: tr('Import from Spotify'),
-        sub: null,
-        onTap: () => unawaited(openSpotifyImport(context))
-      ),
+      // Not on Apple (it plays from a V-Musik server: no account, no
+      // import of its own).
+      if (!kAppStoreBinary)
+        (
+          icon: Icons.move_down,
+          title: tr('Import from Spotify'),
+          sub: null,
+          onTap: () => unawaited(openSpotifyImport(context))
+        ),
       // V-Musik settings: sign in, the account's name once signed in.
-      (
-        icon: Icons.account_circle,
-        title: 'YouTube Music',
-        sub: signIn == null
-            ? tr('Sign in')
-            : signIn.expired
-                ? tr('Sign in again')
-                : signIn.name,
-        onTap: () => unawaited(openMusicAccount(context))
-      ),
+      if (!kAppStoreBinary)
+        (
+          icon: Icons.account_circle,
+          title: 'YouTube Music',
+          sub: signIn == null
+              ? tr('Sign in')
+              : signIn.expired
+                  ? tr('Sign in again')
+                  : signIn.name,
+          onTap: () => unawaited(openMusicAccount(context))
+        ),
     ];
     final accent = Theme.of(context).colorScheme.primary;
     final spotify = SpotifyLibraryImport.instance;
@@ -813,12 +819,26 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
           )
         ),
       if ((everything || _filter == 1) && ytPlaylists.isNotEmpty)
-        cards('yt-playlists', tr('Your YouTube Music playlists'), ytPlaylists),
+        cards(
+            'yt-playlists',
+            kAppStoreBinary
+                ? tr('Playlists from your account')
+                : tr('Your YouTube Music playlists'),
+            ytPlaylists),
       if ((everything || _filter == 3) && ytAlbums.isNotEmpty)
-        cards('yt-albums', tr('Your YouTube Music albums'), ytAlbums),
+        cards(
+            'yt-albums',
+            kAppStoreBinary
+                ? tr('Albums from your account')
+                : tr('Your YouTube Music albums'),
+            ytAlbums),
       if ((everything || _filter == 2) && ytArtists.isNotEmpty)
         cards(
-            'yt-artists', tr('Artists you follow on YouTube Music'), ytArtists),
+            'yt-artists',
+            kAppStoreBinary
+                ? tr('Artists you follow')
+                : tr('Artists you follow on YouTube Music'),
+            ytArtists),
       if ((everything || _filter == 1) && playlists.isNotEmpty)
         (
           'playlists',

@@ -280,8 +280,12 @@ class YtmAccounts extends ChangeNotifier {
   YtmSignIn? get current => _all[viewer()];
 
   /// This profile's working sign-in: what YouTube Music is asked with.
-  YtmSignIn? get active {
-    final signIn = current;
+  YtmSignIn? get active => activeFor(viewer());
+
+  /// [viewerId]'s working sign-in: the V-Musik server answers each login
+  /// as its own profile, whichever profile the box shows.
+  YtmSignIn? activeFor(String viewerId) {
+    final signIn = _all[viewerId];
     return signIn == null || signIn.expired ? null : signIn;
   }
 

@@ -670,6 +670,25 @@ Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, h
   "ολοκληρωμένο" could be reviewed). remote.html 2 Home rows + the Vesper watch list row; guide.json rebuilt. Tests:
   home_continue_split_test (new), home_rows_test (+3, 2 updated), watch_list_test (+4), archive_watch_list_screen_test (hold =
   menu). Analyze 16. Shared Dart (every platform). Not box-tested.
+- **Claude (apple session), 2026-12-06 - V-Musik server: a box shares V-Musik, Apple plays it (`claude/vmusik-server`,
+  worktree `VesperTV-claude-vmserver`, from main 2185a3fa, uncommitted; android session's keep-awake + standby warning
+  merged in from `claude/vmusik-keepawake`):** owner: "Since apple won't have vMusik ... a server ... apple users add it to
+  media hub", "Similar to what AIOstream does with jellyfin", "in their car or at the gym", "We never mention YouTube",
+  "Build it and use android if needed", "Finish it all". V-Musik settings > V-Musik server (Android, computers): `MusicServer`
+  (lib/services/music_server/) answers on 8097 as a Jellyfin-style server, each profile a login (name + a password the box
+  makes), `/VesperMusic/v1/` music calls answered by that profile's own `YtmClient`, songs' HLS passed through the box
+  (`/Audio/<id>/seg`, HMAC-signed pieces). iPhone / iPad / Apple TV: Media Hub > Jellyfin with the box's address (Tailscale
+  away from home) -> `MediaServerLogin.music`, `ServerMusicCatalog.active`, the V-Musik tab with V-Musik's own screens
+  through the new `MusicCatalog` interface (`YtmClient implements` it; `MusicCatalog.current` / `resolveMusicAudio` put the
+  YouTube Music client behind `kAppStoreBinary`: `tools/appstore/check_apple_path.sh` = 0 words with the Apple path in the
+  build). Lock screen / AirPods / car: `AppleNowPlaying` + Swift `VesperNowPlaying` (both AppDelegate.swift). Not on Apple:
+  account sign-in, Spotify import, music videos, equalizer. 33 strings x 8 (+ the android session's 4); remote.html 2 rows +
+  guide.json. After an audit (14 confirmed issues, all fixed): sign-in limit counted before the body, capped bodies, piece
+  stall timeout, 10 sign-ins per profile, the box never names the service to Apple (`MusicWire.neutral`), the box's
+  signed-in account on the iPhone (Home / Library / likes), newest server wins, Android refuses to add one, calls / AirPods
+  out pause (Swift). Details, tests, what's unchecked: dev-notes/vmusik-server.md. Tests: music_server_test (12),
+  vmusik_server_mediahub_test (9), music_now_playing_apple_test (5), + android's keep-awake / standby warning tests. Real
+  service checked through the server on the PC; APK 1221; no device yet; Swift only compiles on the iOS / tvOS CI.
 - **Claude, 2026-12-06 - test build 1.0.75-dev.1213** (owner: "I want the whole Alpha to go out as a test build with all the other fixes and branches"): Android pre-release from main = every alpha source as synced for alpha 1210 (V-Musik, Live TV extras, Sports Trak highlights, DNS + WireGuard, hub-wide-ready, sports-row-skip, pip-stale-stop, top-notice-clear, favourites, editor-favourites, sub-sync, year-filter, local-file, panel-end, sports-ai-games, game-stats) through `claude/alpha-into-main` (00366798: the alpha tree on 340a4c17, minus the alpha sync tool and the alpha testers' private download link), Apple's `claude/desktop-picture-fit` (514ff66e) and `claude/multiview-stream-info`. The source worktrees still hold the same changes uncommitted: rebase or drop them before more work there. Not merged: linux-gpu, the shared-fixes LiveCopy, hub-prewarm, reddit-helper. Analyze 16, 3980 tests. Not announced (no DISCORD_TEST_WEBHOOK). Next build > 1213.
 - **Claude, 2026-12-06 - Multiview: Stream info on every screen (`claude/multiview-stream-info`, worktree
   `VesperTV-claude-mvstats`, from main e3e15631, uncommitted):** AMD (Discord #suggestions, "Option for stream info when using

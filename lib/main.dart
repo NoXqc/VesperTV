@@ -15,7 +15,11 @@ import 'package:window_manager/window_manager.dart';
 
 import 'services/music/music_car.dart';
 import 'services/music/music_library.dart';
+import 'services/music/music_now_playing_apple.dart';
 import 'services/music/music_player.dart';
+import 'services/music/music_server_catalog.dart';
+import 'services/music_server/music_server.dart';
+import 'services/youtube_streams.dart';
 import 'services/music/music_sound.dart';
 import 'services/music/ytm_account.dart';
 import 'services/music/ytm_client.dart';
@@ -331,6 +335,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   late final ViewerProfileService _viewerProfileService;
   late final ParentalPin _parentalPin;
   late final ArchiveService _archiveService;
+  AppLifecycleListener? _musicServerLifecycle;
   late final CloudSyncService _cloudSync;
   AppLifecycleListener? _syncLifecycle;
   AppLifecycleListener? _vesperLifecycle;
@@ -532,6 +537,27 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// Back on screen: a locked profile in use away past the chosen time
   /// goes behind Who's watching. Runs before the warm-return resume
   /// (registered first), which then waits for the pick.
+  /// Apple: V-Musik plays from this profile's V-Musik server in Media Hub
+  /// (a box or computer sharing its V-Musik), or has none.
+  void _useMusicServer() {
+    final source = _archiveService.musicServer;
+    final login = source?.server;
+    final before = ServerMusicCatalog.active;
+    // Turned off or removed in Media Hub: its music stops with it (its tab
+    // is gone, nothing would show what plays).
+    if (before != null && (source == null || login == null)) {
+      unawaited(MusicPlayer.instance.stop());
+    }
+    ServerMusicCatalog.use(source == null || login == null
+        ? null
+        : ServerMusicCatalog(
+            base: source.manifestUrl.split('#').first,
+            token: login.token,
+            name: source.name,
+            deviceId: login.deviceId,
+          ));
+  }
+
   void _relockIfDue() {
     final left = _leftAt;
     _leftAt = null;
@@ -832,6 +858,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     HardwareKeyboard.instance.removeHandler(_onVoiceKey);
     _syncLifecycle?.dispose();
     _lockLifecycle?.dispose();
+    _musicServerLifecycle?.dispose();
     _relaunchLifecycle?.dispose();
     _vesperLifecycle?.dispose();
     _launcherLifecycle?.dispose();
@@ -1329,6 +1356,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         if (!kAppStoreBinary && MusicPlayer.supported) {
           unawaited(MusicPlayer.instance.switchViewer());
           YtmAccounts.instance.viewerChanged();
+        } else if (MusicPlayer.serverOnly) {
+          // Apple: the new profile's own V-Musik server and queue.
+          _useMusicServer();
+          unawaited(MusicPlayer.instance.switchViewer());
         }
       });
       _lockLifecycle = AppLifecycleListener(
@@ -1395,7 +1426,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // V-Musik: music and video never play together (owner: music stops
       // the live channel; a channel starting pauses the music).
       if (!kAppStoreBinary && MusicPlayer.supported) {
-        MusicLibrary.instance = MusicLibrary(_storage);
         // Startup > Open on can be V-Musik.
         AppPreferences.musicSupported = true;
         // Each profile's optional YouTube Music sign-in (V-Musik settings):
@@ -1403,6 +1433,32 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         wireYouTubeMusicAccount(_storage.getActiveViewerId);
         // Kids profiles: YouTube's Restricted Mode, no music videos.
         YtmClient.kidsProfile = () => _viewerProfileService.isActiveRestricted;
+        // V-Musik settings > V-Musik server: this device shares its V-Musik
+        // with VesperTV on an iPhone / Apple TV (dev-notes/vmusik-server.md),
+        // each login as its own profile.
+        MusicServer.instance = MusicServer(
+          storage: _storage,
+          profiles: _storage.getViewerProfiles,
+          catalogFor: (id) => YtmClient(
+            signIn: () => YtmAccounts.instance.activeFor(id),
+            kids: () => _storage
+                .getViewerProfiles()
+                .any((p) => p.id == id && p.isRestricted),
+          ),
+          audio: YouTubeStreams.instance.resolveAudio,
+          forgetAudio: YouTubeStreams.instance.forgetAudio,
+          deviceName: () async => (await describeSyncDevice()).name,
+        );
+        unawaited(MusicServer.instance!.load());
+        // Android 12+ starts its keep-awake service only while VesperTV is
+        // on screen: back on screen, the server asks again.
+        _musicServerLifecycle = AppLifecycleListener(
+            onResume: () => unawaited(MusicServer.instance?.resumed()));
+      }
+      // V-Musik's player: Android and computers play YouTube Music
+      // themselves, Apple plays from Media Hub's V-Musik server.
+      if (MusicPlayer.supported || MusicPlayer.serverOnly) {
+        MusicLibrary.instance = MusicLibrary(_storage);
         MusicPlayer.storageHook = _storage;
         // This device's equalizer, output and audio quality, to the player
         // before any song (V-Musik settings > Sound).
@@ -1423,6 +1479,17 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         // are answered here while the app runs; first this takes over the
         // queue the car played with the app closed (V-Musik's own Dart).
         if (Platform.isAndroid) unawaited(MusicCar.attach());
+      }
+      // Apple: V-Musik follows Media Hub's V-Musik server (added as a
+      // Jellyfin server); its tab shows while there is one.
+      if (MusicPlayer.serverOnly) {
+        // The lock screen, Control Center, AirPods and a car's buttons.
+        AppleNowPlaying.attach(MusicPlayer.instance);
+        // Likes and counted plays to the box's account when it has one.
+        ServerMusicCatalog.wireAccount();
+        _archiveService.addListener(_useMusicServer);
+        ServerMusicCatalog.changes.addListener(_preferences.musicSourceChanged);
+        _useMusicServer();
       }
       AppExit.askFirst = () => _preferences.askBeforeExit;
       AppExit.hint = (message) => _scaffoldMessengerKey.currentState

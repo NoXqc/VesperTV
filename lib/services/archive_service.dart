@@ -586,8 +586,22 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
+  /// The V-Musik server this profile's V-Musik plays from on Apple (a box
+  /// or computer sharing its V-Musik, added as a Jellyfin server): the one
+  /// added last of those turned on (a box added again at a new address
+  /// takes over); null without one (dev-notes/vmusik-server.md).
+  ArchiveSource? get musicServer {
+    ArchiveSource? found;
+    for (final s in sources) {
+      if (s.enabled && s.isMusicServer) found = s;
+    }
+    return found;
+  }
+
   List<ArchiveSource> get enabledSources {
-    final list = sources.where((s) => s.enabled).toList();
+    // A V-Musik server has no movies or shows: V-Musik plays from it
+    // ([musicServer]), never Media Hub's rows, search or streams.
+    final list = sources.where((s) => s.enabled && !s.isMusicServer).toList();
     // First: its row leads the add-on rows until the viewer moves it.
     if (_digitalOn(list)) list.insert(0, HubDigitalReleases.source);
     return list;
@@ -791,7 +805,9 @@ class ArchiveService extends ChangeNotifier {
   /// never updated before (owner, 2026-10-27).
   Future<void> _recheckCustomSources({bool all = false}) async {
     for (final s in sources) {
-      if (all && s.enabled && s.server != null) await _refreshLibraries(s);
+      if (all && s.enabled && s.server != null && !s.isMusicServer) {
+        await _refreshLibraries(s);
+      }
       if (!s.enabled || s.server != null || s.tracker != null) continue;
       if (!all &&
           (s.streamOnly ||

@@ -10,7 +10,7 @@ import 'package:http/http.dart' as http;
 import '../../utils/title_search.dart';
 import 'music_lyrics.dart' show cleanSongTitle;
 import 'music_models.dart';
-import 'ytm_client.dart';
+import 'music_catalog.dart';
 
 /// A song as Spotify lists it.
 typedef SpotifySong = ({String title, List<String> artists, Duration? length});
@@ -52,12 +52,13 @@ class SpotifyUnavailable implements Exception {
 /// (what a website shows for it; no sign-in, no key) and each is found on
 /// YouTube Music, which plays it.
 class SpotifyImporter {
-  SpotifyImporter({http.Client? client, YtmClient? ytm})
+  SpotifyImporter({http.Client? client, MusicCatalog? ytm})
       : _client = client ?? http.Client(),
-        _ytm = ytm ?? YtmClient.instance;
+        _given = ytm;
 
   final http.Client _client;
-  final YtmClient _ytm;
+  final MusicCatalog? _given;
+  MusicCatalog get _ytm => _given ?? MusicCatalog.current;
 
   /// A Spotify link ("open.spotify.com/playlist/...", "spotify:album:...",
   /// with any "intl-xx" or "?si=" around it) as kind + id.

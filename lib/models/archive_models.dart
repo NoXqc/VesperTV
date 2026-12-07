@@ -299,6 +299,7 @@ class MediaServerLogin {
     this.profileId,
     this.profileName,
     this.profileToken,
+    this.music = false,
   });
 
   final MediaServerKind kind;
@@ -317,6 +318,11 @@ class MediaServerLogin {
   final String? profileName;
   final String? profileToken;
 
+  /// A V-Musik server (a box or computer sharing its V-Musik, answering as
+  /// Jellyfin): Apple's V-Musik tab plays from it, it has no movies or
+  /// shows (dev-notes/vmusik-server.md).
+  final bool music;
+
   MediaServerLogin withTokens(String token, String? refreshToken) =>
       MediaServerLogin(
         kind: kind,
@@ -328,6 +334,7 @@ class MediaServerLogin {
         profileId: profileId,
         profileName: profileName,
         profileToken: profileToken,
+        music: music,
       );
 
   Map<String, dynamic> toJson() => {
@@ -340,6 +347,7 @@ class MediaServerLogin {
         if (profileId != null) 'profileId': profileId,
         if (profileName != null) 'profileName': profileName,
         if (profileToken != null) 'profileToken': profileToken,
+        if (music) 'music': true,
       };
 
   static MediaServerLogin? fromJson(Object? j) {
@@ -358,6 +366,7 @@ class MediaServerLogin {
       profileId: j['profileId']?.toString(),
       profileName: j['profileName']?.toString(),
       profileToken: j['profileToken']?.toString(),
+      music: j['music'] == true,
     );
   }
 }
@@ -459,6 +468,19 @@ class ArchiveSource {
   final String manifestUrl;
   final String name;
   final String description;
+
+  /// A V-Musik server (a box sharing its V-Musik): its login's flag, or
+  /// what a build without that flag still keeps after a sync rewrote the
+  /// list (a Jellyfin login, no catalogs, "V-Musik · <user>").
+  bool get isMusicServer {
+    final login = server;
+    if (login == null) return false;
+    return login.music ||
+        (login.kind == MediaServerKind.jellyfin &&
+            catalogs.isEmpty &&
+            description.startsWith('V-Musik · '));
+  }
+
   final String? logoUrl;
 
   /// The manifest's `version` (Settings > Media Hub sources shows it).

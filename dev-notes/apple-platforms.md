@@ -155,3 +155,13 @@ python tools/appstore/check_binary.py build/aot_check/arm64-v8a/app.so
 2026-12-03: 0 words with the define (APK 1148's code: 342), the same build
 without it keeps all of them (Android unchanged).
 
+**Apple's own paths** (2026-12-06, the V-Musik server: dev-notes/vmusik-server.md): that check compiles for
+Android, where `Platform.isIOS` is a constant false, so code only an iPhone / Apple TV reaches (`MusicPlayer.serverOnly`:
+V-Musik's screens fed by a V-Musik server in Media Hub) is dropped before the words are read.
+`tools/appstore/check_apple_path.sh` forces that path on for the build (and puts the file back): on 2026-12-06 it held
+the V-Musik screens and the server client (`x-emby-token`, "no music server") and still none of `/youtubei/`,
+`music.youtube.com`, `accounts.google.com`, `googlevideo`, `WEB_REMIX`, `open.spotify.com`. The YouTube Music client
+(`YtmClient`), V-Musik's Google sign-in, Use your phone, Import from Spotify, Watch the video and the equalizer are
+behind `kAppStoreBinary` at every entry (`MusicCatalog.current`, `resolveMusicAudio`, music_settings_screen.dart,
+music_tabs.dart). A `const bool.fromEnvironment` define to do the same was tried and never reached the compiler there.
+

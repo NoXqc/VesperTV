@@ -1,4 +1,5 @@
 import 'music/music_screen.dart';
+import '../services/music/music_catalog.dart';
 import '../services/music/music_player.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/group_multi_pick.dart';
@@ -2728,8 +2729,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final parked = _parkedDesktopChannel;
     if (parked == null) return;
     _parkedDesktopChannel = null;
-    if (!kAppStoreBinary &&
-        MusicPlayer.supported &&
+    if ((MusicPlayer.supported || MusicPlayer.serverOnly) &&
         MusicPlayer.instance.playWhenReady) {
       return;
     }
@@ -6828,8 +6828,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// V-Musik: parks the live channel like Media Hub; back on the guide it
   /// plays again unless music plays by then ([_resumeParkedLive]).
   void _openMusic({String? query}) {
-    // App Store builds: V-Musik is left out of the binary.
-    if (kAppStoreBinary) return;
+    // No music here: Apple without a V-Musik server in Media Hub (the
+    // YouTube Music part itself is never in an App Store binary:
+    // MusicCatalog.current).
+    if (!MusicCatalog.available) return;
     _returnToTv = true;
     _parkLiveChannel(resumeOnReturn: true);
     unawaited(openMusic(context, query: query));

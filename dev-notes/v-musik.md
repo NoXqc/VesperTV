@@ -654,6 +654,10 @@ vMusik off worked natively and isn't on play store do what must be done". Branch
   already had Unknown sources on for Square).
 
 Tests: test/music_car_test.dart (18), android MusicCarTest (5).
+## V-Musik server: Apple plays V-Musik from a box (2026-12-06)
+A box or computer shares its V-Musik as a small Jellyfin-style server; an iPhone / Apple TV adds it in Media Hub and
+gets the V-Musik tab with these same screens, asking through `MusicCatalog` (`YtmClient` here, `ServerMusicCatalog`
+there). Everything: dev-notes/vmusik-server.md.
 
 ## Not done yet / ideas
 

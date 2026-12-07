@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../utils/app_store.dart';
+import '../../services/music/music_server_catalog.dart';
 import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
 import '../../services/music/music_look.dart';
@@ -913,6 +915,17 @@ class MusicEmpty extends StatelessWidget {
       );
 }
 
-/// "YouTube Music didn't answer" with Retry.
-String musicUnavailableText() =>
-    tr("YouTube Music didn't answer. Check the connection and try again.");
+/// "YouTube Music didn't answer" with Retry. Apple's V-Musik asks a
+/// V-Musik server (a box at home): never YouTube's name there, and a box
+/// that signed this device out (its New password) says so.
+String musicUnavailableText() {
+  if (kAppStoreBinary || MusicPlayer.serverOnly) {
+    if (ServerMusicCatalog.active?.signedOut ?? false) {
+      return tr(
+          'The V-Musik server signed this device out. Add it again in Media Hub with its new password.');
+    }
+    return tr(
+        "The V-Musik server didn't answer. Check that it's on and reachable, then try again.");
+  }
+  return tr("YouTube Music didn't answer. Check the connection and try again.");
+}

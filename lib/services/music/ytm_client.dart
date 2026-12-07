@@ -10,21 +10,13 @@ import 'package:http/http.dart' as http;
 
 import '../../l10n/l10n.dart';
 import '../../utils/app_store.dart';
+import 'music_catalog.dart';
 import 'music_models.dart';
 import 'music_search_filter.dart';
 import 'ytm_account.dart';
 import 'ytm_parser.dart';
 
-/// YouTube Music didn't answer (no connection, an error page): the screen
-/// says so and offers Retry, unlike an empty answer ("nothing found").
-class MusicUnavailable implements Exception {
-  const MusicUnavailable(this.why);
-
-  final String why;
-
-  @override
-  String toString() => 'MusicUnavailable($why)';
-}
+export 'music_catalog.dart' show MusicUnavailable;
 
 /// V-Musik's catalogue: YouTube Music's own web client (InnerTube,
 /// WEB_REMIX): search, pages, radios, charts, moods, lyrics. The songs
@@ -35,7 +27,7 @@ class MusicUnavailable implements Exception {
 /// V-Musik settings ([YtmAccounts]): then every request goes as that account
 /// (its Home, library, likes and history), as music.youtube.com's own do.
 /// Answers in the app's language ([L10n.code]) for the device's country.
-class YtmClient {
+class YtmClient implements MusicCatalog {
   YtmClient({
     http.Client? client,
     String Function()? language,
@@ -86,6 +78,7 @@ class YtmClient {
   String? _visitor;
 
   /// Whether requests go as a signed-in YouTube Music account now.
+  @override
   bool get signedIn => _signIn() != null;
 
   /// One request. [as]: a sign-in to try before it is kept (V-Musik settings
@@ -210,21 +203,25 @@ class YtmClient {
   }
 
   /// Everything YouTube Music finds: top result, songs, albums, artists...
+  @override
   Future<MusicSearchResults> search(String query) =>
       _read('search', {'query': query}, parseSearch).then(_forKids);
 
   /// One of a search's filter chips ([MusicSearchResults.filters]).
+  @override
   Future<MusicSearchResults> searchFiltered(String query, String params) =>
       _read('search', {'query': query, 'params': params}, parseSearch)
           .then(_forKids);
 
   /// Songs only (the Songs chip): more of them than [search] gives.
+  @override
   Future<List<MusicTrack>> searchSongs(String query) => _read(
       'search',
       {'query': query, 'params': songsFilter},
       (json) => parseSearch(json).songs);
 
   /// Words completing [input] and a few quick results.
+  @override
   Future<({List<String> words, List<Object> items})> suggestions(
           String input) =>
       _read('music/get_search_suggestions', {'input': input}, parseSuggestions)
@@ -233,22 +230,27 @@ class YtmClient {
 
   /// YouTube Music's own start page: new and popular music signed out, the
   /// account's Quick picks, Listen again and mixes signed in.
+  @override
   Future<List<MusicShelf>> home() =>
       _read('browse', {'browseId': 'FEmusic_home'}, parseShelves)
           .then(_shelvesForKids);
 
+  @override
   Future<List<MusicShelf>> charts() =>
       _read('browse', {'browseId': 'FEmusic_charts'}, parseShelves)
           .then(_shelvesForKids);
 
+  @override
   Future<List<MusicShelf>> newReleases() =>
       _read('browse', {'browseId': 'FEmusic_new_releases'}, parseShelves)
           .then(_shelvesForKids);
 
+  @override
   Future<List<MusicCollection>> moods() =>
       _read('browse', {'browseId': 'FEmusic_moods_and_genres'}, parseMoods);
 
   /// An album, playlist, artist or mood page.
+  @override
   Future<MusicPage> page(String id, {String? params}) => _read(
           'browse',
           {
@@ -265,6 +267,7 @@ class YtmClient {
       _kids() ? MusicKids.shelves(s) : s;
 
   /// The next songs of a long playlist ([MusicPage.continuation]).
+  @override
   Future<({List<MusicTrack> tracks, String? continuation})> more(
           String continuation,
           {MusicPage? page}) =>
@@ -273,6 +276,7 @@ class YtmClient {
 
   /// Songs that go with [videoId] (YouTube Music's radio / "Up next"), or a
   /// playlist's radio ([playlistId], an artist's Mix).
+  @override
   Future<MusicRadio> radio(String videoId,
           {String? playlistId, String? params}) =>
       _read(
@@ -288,6 +292,7 @@ class YtmClient {
           parseRadio);
 
   /// The radio's next songs ([MusicRadio.continuation]).
+  @override
   Future<MusicRadio> radioMore(String continuation, {String? playlistId}) =>
       _read(
           'next',
@@ -300,6 +305,7 @@ class YtmClient {
           parseRadio);
 
   /// YouTube Music's own lyrics of a song (plain text), when it has them.
+  @override
   Future<({String text, String? source})?> lyrics(String videoId) async {
     final id = await _read(
         'next',
@@ -323,6 +329,7 @@ class YtmClient {
   /// (`FEmusic_liked_playlists`, `FEmusic_liked_albums`,
   /// `FEmusic_library_corpus_artists`): the first page and up to [pages]
   /// more.
+  @override
   Future<List<Object>> library(String browseId, {int pages = 3}) async {
     var page = await _read('browse', {'browseId': browseId}, parseLibrary,
         needsAccount: true);
@@ -349,6 +356,7 @@ class YtmClient {
 
   /// Likes (or un-likes) [videoId] on the signed-in account, as YouTube
   /// Music's own heart does.
+  @override
   Future<void> rate(String videoId, {required bool like}) => _call(
       like ? 'like/like' : 'like/removelike',
       {
@@ -359,6 +367,7 @@ class YtmClient {
   /// A new private playlist on the signed-in account holding [videoIds] (the
   /// Spotify library import, when the viewer asks): its id. YouTube Music
   /// takes the songs 100 at a time.
+  @override
   Future<String?> createPlaylist(String title, List<String> videoIds,
       {String description = ''}) async {
     final first = videoIds.take(100).toList();
@@ -381,6 +390,7 @@ class YtmClient {
   }
 
   /// Adds songs at the end of the account's playlist [playlistId], each once.
+  @override
   Future<void> addToPlaylist(String playlistId, List<String> videoIds) => _call(
       'browse/edit_playlist',
       {
@@ -399,6 +409,7 @@ class YtmClient {
   /// Puts [videoId] into the signed-in account's YouTube history (when the
   /// viewer leaves that on): the song's playback ping, as YouTube Music's own
   /// player sends it, so the account's own Quick picks learn from V-Musik.
+  @override
   Future<void> addToHistory(String videoId) async {
     final account = _signIn();
     if (account == null || !account.history) return;

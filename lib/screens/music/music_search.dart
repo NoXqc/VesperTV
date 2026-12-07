@@ -10,7 +10,7 @@ import '../../l10n/l10n.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
 import '../../services/music/music_search_filter.dart';
-import '../../services/music/ytm_client.dart';
+import '../../services/music/music_catalog.dart';
 import '../../widgets/phone_pill_bar.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'music_menus.dart';
@@ -38,9 +38,9 @@ class MusicSearchTab extends StatefulWidget {
   /// Down from the tabs lands on the search field.
   final MusicFirstRow? firstRow;
 
-  /// Tests: the YouTube Music client (else [YtmClient.instance]).
+  /// Tests: the music asked (else [MusicCatalog.current]).
   @visibleForTesting
-  final YtmClient? ytm;
+  final MusicCatalog? ytm;
 
   @override
   State<MusicSearchTab> createState() => _MusicSearchTabState();
@@ -52,7 +52,7 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
   final _rows = MusicRows();
   Timer? _typing;
 
-  YtmClient get _ytm => widget.ytm ?? YtmClient.instance;
+  MusicCatalog get _ytm => widget.ytm ?? MusicCatalog.current;
 
   // One counter per kind of request: with one for all three, typing while
   // a search or a filter loaded dropped its answer and left its spinner on

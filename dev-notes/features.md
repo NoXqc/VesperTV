@@ -895,6 +895,12 @@ playing with timed lyrics (LRCLIB), Up next, Sound (same loudness, keep playing 
 and Info. Android plays in its own media session (MusicService.kt: notification, lock screen, headset buttons).
 Music stops the live channel; a channel pauses the music. Everything else: dev-notes/v-musik.md.
 
+**V-Musik server (2026-12-06):** V-Musik settings > V-Musik server on a box or computer shares its V-Musik with
+VesperTV on an iPhone, iPad or Apple TV: they add it in Media Hub as a Jellyfin server (address + profile name + the
+password the box shows) and get the V-Musik tab, fed by the box (Tailscale for away from home; lock screen / AirPods /
+car controls on Apple). Android keeps the box awake while it's on and warns about standby energy modes. Never YouTube
+on Apple. dev-notes/vmusik-server.md.
+
 
 ## Live TV extras from Nuvio One's list (2026-12-04, Claude, `claude/live-tv-extras`)
 Owner, after the Nuvio One review ("5. We already have Hold right - full screen. 6. ... watch match ... 7-10 we can

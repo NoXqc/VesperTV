@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
+import '../../utils/app_store.dart';
 import '../../services/app_preferences.dart';
 import '../../services/music/music_engine.dart';
 import '../../services/music/music_library.dart';
@@ -841,7 +842,9 @@ class _SoundPanel extends StatelessWidget {
       children: [
         toggle(
             tr('Same loudness for every song'),
-            tr('Turns loud songs down to YouTube Music\'s level.'),
+            kAppStoreBinary
+                ? tr('Turns loud songs down to the same level.')
+                : tr('Turns loud songs down to YouTube Music\'s level.'),
             player.levelling,
             () => unawaited(player.setLevelling(!player.levelling))),
         toggle(
@@ -945,7 +948,10 @@ class _InfoPanel extends StatelessWidget {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-          child: Text(tr('From YouTube Music.'),
+          child: Text(
+              kAppStoreBinary
+                  ? tr('From your V-Musik server.')
+                  : tr('From YouTube Music.'),
               style: const TextStyle(color: MusicStyle.muted, fontSize: 13)),
         ),
       ],

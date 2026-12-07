@@ -1885,6 +1885,20 @@ class StorageService {
     return done;
   }
 
+  /// `MusicServer`'s settings (switch, port, id, passwords, tokens).
+  Map<String, Object?> getMusicServer() {
+    try {
+      final json =
+          jsonDecode(_prefs.getString(AppConstants.keyMusicServer) ?? '');
+      return json is Map ? json.cast<String, Object?>() : const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> setMusicServer(Map<String, Object?> value) =>
+      _prefs.setString(AppConstants.keyMusicServer, jsonEncode(value));
+
   /// `PlaylistWireGuard`'s tunnels (id, name, wg-quick text).
   List<Map<String, Object?>> getWireGuardTunnels() {
     final json = _wireGuardValue('tunnels', AppConstants.keyWireGuardTunnels);
@@ -2820,6 +2834,8 @@ class StorageService {
     // carried anywhere (not even in a backup file).
     AppConstants.keyWireGuardTunnels,
     AppConstants.keyWireGuardPlaylists,
+    // The V-Musik server's passwords and signed-in devices: this device's.
+    AppConstants.keyMusicServer,
   ];
 
   static const _goalPhoneCheckpoint = 'vesper_goal_phone_checkpoint';

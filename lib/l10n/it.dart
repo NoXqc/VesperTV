@@ -5035,6 +5035,14 @@ const Map<String, String> kIt = {
       "Guarda senza WireGuard",
   "Play without WireGuard?":
       "Guardare senza WireGuard?",
+  "Keep the V-Musik server reachable":
+      "Mantieni raggiungibile il server V-Musik",
+  "This box turns its network off in standby, so phones and Apple TVs can't reach the V-Musik server then. To keep it on, choose Increased energy in the box's energy modes.":
+      "Questo dispositivo spegne la rete in standby, quindi in quel momento telefoni e Apple TV non possono raggiungere il server V-Musik. Per tenerla attiva, scegli «Energia maggiore» nelle modalità energetiche del dispositivo.",
+  "A Fire TV can stop answering while it sleeps, so phones and Apple TVs may lose the V-Musik server until it wakes up.":
+      "Un Fire TV può smettere di rispondere mentre è in sospensione, quindi telefoni e Apple TV possono perdere il server V-Musik finché non si riattiva.",
+  "Open energy modes":
+      "Apri modalità energetiche",
   "Send a playlist's lists, guides and channels through a WireGuard tunnel: the .conf file from your VPN provider or your own WireGuard server. Nothing else on this device goes through it, and no VPN permission is asked. Kept on this device only: import it on each device.":
       "Fai passare caricamento, guide e canali di una lista attraverso un tunnel WireGuard: il file .conf del tuo provider VPN o del tuo server WireGuard. Nient'altro su questo dispositivo ci passa e non viene chiesto nessun permesso VPN. Salvato solo su questo dispositivo: importalo su ogni dispositivo.",
   "Test the tunnel":
@@ -5475,6 +5483,74 @@ const Map<String, String> kIt = {
       "Guarda il video",
   "Couldn't play the video.":
       "Impossibile riprodurre il video.",
+  // V-Musik server: this device shares its V-Musik (2026-12-06).
+  "V-Musik server is on":
+      "Il server V-Musik è attivo",
+  "Phones and Apple TVs can play V-Musik from this device.":
+      "Telefoni e Apple TV possono riprodurre V-Musik da questo dispositivo.",
+  "V-Musik server":
+      "Server V-Musik",
+  "Devices signed in with the old password have to sign in again.":
+      "I dispositivi che hanno effettuato l'accesso con la vecchia password devono accedere di nuovo.",
+  "Share V-Musik":
+      "Condividi V-Musik",
+  "On":
+      "Attivo",
+  "Use this device as a V-Musik server":
+      "Usa questo dispositivo come server V-Musik",
+  "VesperTV on an iPhone, iPad or Apple TV plays V-Musik from this device.":
+      "VesperTV su iPhone, iPad o Apple TV riproduce V-Musik da questo dispositivo.",
+  "Keep this device on and VesperTV open: Back keeps the server running, Exit VesperTV stops it.":
+      "Tieni acceso questo dispositivo e VesperTV aperto: Indietro lascia il server in funzione, Esci da VesperTV lo ferma.",
+  "Your login":
+      "Il tuo accesso",
+  "For the profile in use. Each profile has its own.":
+      "Per il profilo in uso. Ogni profilo ha il suo.",
+  "Away from home (Tailscale)":
+      "Fuori casa (Tailscale)",
+  "User":
+      "Utente",
+  "Signed in":
+      "Dispositivi connessi",
+  "A device":
+      "Un dispositivo",
+  "New password":
+      "Nuova password",
+  "How to":
+      "Come fare",
+  "On the iPhone, iPad or Apple TV":
+      "Su iPhone, iPad o Apple TV",
+  "On the iPhone, iPad or Apple TV: VesperTV > Settings > Media Hub sources > Media servers > Jellyfin, Emby or Plex. Type the address, your profile name and this password. The V-Musik tab then appears.":
+      "Su iPhone, iPad o Apple TV: VesperTV > Impostazioni > Fonti Media Hub > Server multimediali > Jellyfin, Emby o Plex. Inserisci l'indirizzo, il nome del tuo profilo e questa password. Poi compare la scheda V-Musik.",
+  "Away from home (the car, the gym): install Tailscale on this device and on the iPhone, sign in to the same account, then use the Tailscale address.":
+      "Fuori casa (in auto, in palestra): installa Tailscale su questo dispositivo e sull'iPhone, accedi con lo stesso account, poi usa l'indirizzo Tailscale.",
+  "The server couldn't start: port {port} is in use.":
+      "Il server non è riuscito ad avviarsi: la porta {port} è già in uso.",
+  "Play this V-Musik on an iPhone, iPad or Apple TV":
+      "Riproduci questo V-Musik su iPhone, iPad o Apple TV",
+  // V-Musik server: this device shares its V-Musik (2026-12-06).
+  "The V-Musik server signed this device out. Add it again in Media Hub with its new password.":
+      "Il server V-Musik ha disconnesso questo dispositivo. Aggiungilo di nuovo nel Media Hub con la nuova password.",
+  "The V-Musik server didn't answer. Check that it's on and reachable, then try again.":
+      "Il server V-Musik non ha risposto. Controlla che sia acceso e raggiungibile, poi riprova.",
+  "Turns loud songs down to the same level.":
+      "Abbassa i brani più forti allo stesso livello.",
+  "From your V-Musik server.":
+      "Dal tuo server V-Musik.",
+  "V-Musik downloads no songs: they play from your V-Musik server.":
+      "V-Musik non scarica brani: vengono riprodotti dal tuo server V-Musik.",
+  "Playlists from your account":
+      "Playlist del tuo account",
+  "Albums from your account":
+      "Album del tuo account",
+  "The V-Musik server didn't answer. Try again.":
+      "Il server V-Musik non ha risposto. Riprova.",
+  "This is a V-Musik server: V-Musik is already in this device's tabs.":
+      "Questo è un server V-Musik: V-Musik è già tra le schede di questo dispositivo.",
+  "Removes the V-Musik tab (music from your V-Musik server).":
+      "Rimuove la scheda V-Musik (musica dal tuo server V-Musik).",
+  "Sound, look and storage":
+      "Audio, stile e archiviazione",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

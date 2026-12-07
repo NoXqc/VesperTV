@@ -176,6 +176,13 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-requested live sports goal notifications for subscribed games; overlapping games share one bounded session with a Stop action."/>
         </service>
+        <!-- V-Musik server (Dart): keeps the box awake and its Wi-Fi on while its switch is on
+             (MusicServerService.kt; wake lock, Wi-Fi state and special-use permissions above). -->
+        <service android:name=".MusicServerService" android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="A home media server the user turns on: it serves the user's music to their own phones and TVs over their network, with the screen off, until the user turns it off."/>
+        </service>
         <receiver android:name=".SportsAlarmReceiver" android:exported="false"/>
         <receiver android:name=".RecorderAlarmReceiver" android:exported="false"/>
         <!-- Add-on installs through an install session (SessionInstall.kt). -->

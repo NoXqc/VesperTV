@@ -9,6 +9,7 @@ import '../../utils/app_store.dart';
 import '../../utils/title_search.dart';
 import 'music_lyrics.dart' show cleanSongTitle;
 import 'music_models.dart';
+import 'music_catalog.dart';
 import 'ytm_client.dart';
 
 /// A song's music video (owner, 2026-12-05: "I'd like to be able to watch
@@ -26,13 +27,13 @@ import 'ytm_client.dart';
 /// song Now playing shows. Kids profiles never get a video
 /// ([YtmClient.kidsProfile]).
 class MusicVideos extends ChangeNotifier {
-  MusicVideos({YtmClient? ytm}) : _given = ytm;
+  MusicVideos({MusicCatalog? ytm}) : _given = ytm;
 
   /// Tests swap it.
   static MusicVideos instance = MusicVideos();
 
-  final YtmClient? _given;
-  YtmClient get _ytm => _given ?? YtmClient.instance;
+  final MusicCatalog? _given;
+  MusicCatalog get _ytm => _given ?? MusicCatalog.current;
 
   /// YouTube Music's Videos chip (its search params, the same in every
   /// language; read from a search's chips, 2026-12-04).
