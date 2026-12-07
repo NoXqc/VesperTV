@@ -4108,6 +4108,10 @@ const Map<String, String> kFr = {
   "Ahead {seconds} s": "Avancer de {seconds} s",
   "◀ Rewind": "◀ Reculer",
   "Skip buttons": "Boutons de saut",
+  // Player > Speed (movies, episodes, recordings, catch-up).
+  "Speed": "Vitesse",
+  "Playback speed": "Vitesse de lecture",
+  "Surround passthrough sends this sound to your receiver as it is, so the speed can't change. Turn it off in Settings > Playback to change speed.": "La sortie surround transmet ce son tel quel à votre récepteur, la vitesse ne peut donc pas changer. Désactivez-la dans Paramètres > Lecture pour changer la vitesse.",
   "How far one press of the back / ahead buttons and the remote's Rewind / Fast-forward jumps, on movies, episodes, catch-up and paused live TV. Holding them still jumps further and further.":
       "Durée d'un saut avec les boutons reculer / avancer et les touches Retour rapide / Avance rapide de la télécommande, sur les films, épisodes, le rattrapage et le direct en pause. En les maintenant, les sauts s'allongent.",
   "Pause & rewind live TV": "Pause et retour en arrière en direct",

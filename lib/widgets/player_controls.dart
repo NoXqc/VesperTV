@@ -48,7 +48,9 @@ import 'skip_step_picker.dart';
 import 'sleep_timer_picker.dart';
 import 'player_pill.dart';
 import '../services/live_timeshift.dart';
+import '../services/playback_speed.dart';
 import '../utils/video_fit.dart';
+import 'speed_picker.dart';
 
 /// Renders whatever [PlaybackService] is currently playing.
 ///
@@ -869,6 +871,24 @@ class PlayerControls extends StatelessWidget {
             },
           )
         ),
+      // Playback speed (Jfrsn, Discord 2026-12-07), for what isn't live:
+      // movies, episodes, recordings, downloads, catch-up.
+      if (playback != null &&
+          playback.controller == controller &&
+          PlaybackSpeed.offeredFor(playback.currentChannel))
+        (
+          'speed',
+          LabeledIconButton(
+            icon: Icons.slow_motion_video,
+            label: tr('Speed'),
+            detail: PlaybackSpeed.label(playback.speed),
+            onPressed: () async {
+              onActivity?.call();
+              final picked = await showSpeedPicker(context, playback.speed);
+              if (picked != null) await playback.setSpeed(picked);
+            },
+          )
+        ),
       // Sleep timer (owner, 2026-12-04): playback stops after the picked
       // time or at the end of the programme on now; the tile counts down.
       (
@@ -1047,6 +1067,16 @@ class PlayerControls extends StatelessWidget {
       ),
     );
   }
+
+  /// "1.5x" beside the badges while the speed isn't 1x.
+  List<Widget> _speedTag(PlaybackService? playback) => [
+        if (playback != null &&
+            playback.controller == controller &&
+            playback.speed != PlaybackSpeed.normal) ...[
+          const SizedBox(width: 4),
+          GoldTag(label: PlaybackSpeed.label(playback.speed)),
+        ],
+      ];
 
   /// Live pause & rewind on: -N / Play-Pause / +N, and LIVE when behind.
   Widget _withTimeshift(PlaybackService? playback, Widget playPause) {
@@ -1308,6 +1338,7 @@ class PlayerControls extends StatelessWidget {
                       _QualityBadge(controller: controller),
                       const SizedBox(width: 4),
                       _AudioChannelBadge(controller: controller),
+                      ..._speedTag(playback),
                       const SizedBox(width: 8),
                       if (catchup != null)
                         Flexible(
@@ -1401,6 +1432,7 @@ class PlayerControls extends StatelessWidget {
               if (channel != null && isLive) RecPill(channel: channel),
               _QualityBadge(controller: controller),
               _AudioChannelBadge(controller: controller),
+              ..._speedTag(playback),
               if (catchup != null)
                 _CatchupClock(session: catchup, position: position)
               else if (isLive)

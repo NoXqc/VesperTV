@@ -1467,3 +1467,18 @@ header, hold OK = full screen (no Enlarge), Add screen up to the places, the not
 tile (mpv falls back to software decoding instead of failing; `DesktopLiveRecovery` handles stream errors). Tests:
 desktop_multiview_test (+2, + opening case), desktop_multiview_remote_test (+1, round test extended). Not run on a
 device: no Apple TV / iPhone / Mac run, Swift untouched.
+## Playback speed (2026-12-07, Claude, `claude/playback-speed`)
+Jfrsn (Discord): "Don't want to sit through a 3 hour nfl game". 0.75 / 1 / 1.25 / 1.5 / 2 / 3x for what isn't live
+(`Channel.isLive` false: movies, episodes, recordings, downloads, network folder, server DVR, catch-up, trailers and
+highlights). Options-row tile `speed` (also the phone pill's More and remote arrow `opt:speed`), `showSpeedPicker`
+(widgets/speed_picker.dart), a GoldTag beside the badges while not 1x. Sound keeps its pitch (media3 Sonic).
+- **Rules** (services/playback_speed.dart, `PlaybackSpeed`, shared with the other players): one speed in memory, tied to
+  what it was picked for. `playing(channel, queue:)` on every start: same show (xt_ep_ / arc_ep_ series key, or both in
+  the Up Next queue) or same catch-up channel keeps it, anything else is 1x. `closed()` (player closed) keeps a show's,
+  drops the rest. `reset()` on a profile switch. Live (the Live pause copy too) is always 1x; Multiview never asks.
+- **Android:** `PlaybackService.setSpeed` / `speed`; a new player gets the speed before `play()`. While not 1x, every 5 s:
+  a player that reports 1x (Surround passthrough: encoded sound can't change speed) goes back to 1x with a top notice;
+  dropped frames are logged once a minute (`Speed:`).
+- **Computers / iPhone / Apple TV: not built** (DesktopPlayerScreen + mpv `speed`; mpv keeps `speed` between files, so
+  set it on every open). Don't touch mpv_live_cushion's own speed changes.
+- test/playback_speed_test.dart.

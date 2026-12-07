@@ -3918,6 +3918,10 @@ const Map<String, String> kUk = {
   "Ahead {seconds} s": "Вперед {seconds} с",
   "◀ Rewind": "◀ Назад",
   "Skip buttons": "Кнопки перемотки",
+  // Player > Speed (movies, episodes, recordings, catch-up).
+  "Speed": "Швидкість",
+  "Playback speed": "Швидкість відтворення",
+  "Surround passthrough sends this sound to your receiver as it is, so the speed can't change. Turn it off in Settings > Playback to change speed.": "Наскрізне виведення surround передає цей звук на ресивер без змін, тому швидкість не змінюється. Вимкніть його в Налаштування > Відтворення, щоб змінити швидкість.",
   "How far one press of the back / ahead buttons and the remote's Rewind / Fast-forward jumps, on movies, episodes, catch-up and paused live TV. Holding them still jumps further and further.":
       "На скільки перескакує одне натискання кнопок назад / вперед і Перемотки назад / вперед на пульті у фільмах, серіях, catch-up і призупиненому прямому ефірі. Якщо утримувати, перескакує все далі.",
   "Pause & rewind live TV": "Пауза й перемотка прямого ефіру",

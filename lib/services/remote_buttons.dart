@@ -190,6 +190,8 @@ enum PlayerArrow {
     // Shown while subtitles are on or the title has a delay.
     ('opt:subtitle_sync', 'Subtitle sync'),
     ('opt:skip_step', 'Skip buttons'),
+    // Movies, episodes, recordings and catch-up only.
+    ('opt:speed', 'Speed'),
     ('opt:recall', 'Recall — go back to a recent channel'),
     ('opt:start_over', 'Watch from the start'),
     ('opt:reload', 'Reload channel'),

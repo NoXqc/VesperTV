@@ -3990,6 +3990,10 @@ const Map<String, String> kDe = {
   "Ahead {seconds} s": "{seconds} s vor",
   "◀ Rewind": "◀ Zurück",
   "Skip buttons": "Sprungtasten",
+  // Player > Speed (movies, episodes, recordings, catch-up).
+  "Speed": "Tempo",
+  "Playback speed": "Wiedergabegeschwindigkeit",
+  "Surround passthrough sends this sound to your receiver as it is, so the speed can't change. Turn it off in Settings > Playback to change speed.": "Surround-Passthrough gibt diesen Ton unverändert an Ihren Receiver weiter, daher lässt sich das Tempo nicht ändern. Schalten Sie es unter Einstellungen > Wiedergabe aus, um das Tempo zu ändern.",
   "How far one press of the back / ahead buttons and the remote's Rewind / Fast-forward jumps, on movies, episodes, catch-up and paused live TV. Holding them still jumps further and further.":
       "Wie weit ein Druck auf die Zurück- / Vor-Tasten und auf Zurückspulen / Vorspulen der Fernbedienung springt, bei Filmen, Folgen, Catch-up und pausiertem Live-TV. Gedrückt halten springt immer weiter.",
   "Pause & rewind live TV": "Live-TV pausieren und zurückspulen",
