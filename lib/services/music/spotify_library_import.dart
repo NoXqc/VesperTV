@@ -12,7 +12,7 @@ import 'music_models.dart';
 import 'spotify_export.dart';
 import 'spotify_import.dart';
 import 'ytm_account.dart';
-import 'ytm_client.dart';
+import 'music_catalog.dart';
 
 /// What the viewer picked to bring over from Spotify's data download.
 @immutable
@@ -85,7 +85,7 @@ class SpotifyImportResult {
 /// which stops the music too.
 class SpotifyLibraryImport extends ChangeNotifier {
   SpotifyLibraryImport({
-    YtmClient? ytm,
+    MusicCatalog? ytm,
     MusicLibrary? Function()? library,
     YtmSignIn? Function()? account,
     this.pace = const Duration(milliseconds: 350),
@@ -95,12 +95,12 @@ class SpotifyLibraryImport extends ChangeNotifier {
 
   static final instance = SpotifyLibraryImport();
 
-  final YtmClient? _ytm;
+  final MusicCatalog? _ytm;
   final MusicLibrary? Function() _library;
   final YtmSignIn? Function() _account;
   final Duration pace;
 
-  YtmClient get _client => _ytm ?? YtmClient.instance;
+  MusicCatalog get _client => _ytm ?? MusicCatalog.current;
 
   bool running = false;
   SpotifyImportStage stage = SpotifyImportStage.finding;

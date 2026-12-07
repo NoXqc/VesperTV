@@ -21,7 +21,6 @@ import '../utils/route_observer.dart';
 import 'top_notice_overlay.dart';
 import 'youtube_platform_view.dart';
 import 'detail_header.dart';
-import '../utils/app_store.dart';
 import '../utils/desktop_platform.dart';
 
 /// One opt-in preview per detail route. Never uses the main playback service,
@@ -408,7 +407,7 @@ class TrailerVideoState extends State<TrailerVideo> {
     // V-Musik: a trailer plays with sound, so the music pauses (owner:
     // never both). Its player (file or YouTube's) isn't PlaybackService's
     // and doesn't go through openDesktopStream (alpha 1195 review).
-    if (!kAppStoreBinary && MusicPlayer.supported) {
+    if (MusicPlayer.supported || MusicPlayer.serverOnly) {
       unawaited(MusicPlayer.instance.pauseForVideo());
     }
     if (_youtube == null) unawaited(_initialize());

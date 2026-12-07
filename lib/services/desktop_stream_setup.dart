@@ -26,7 +26,6 @@ import 'rebuffer_count.dart';
 import 'vod_buffering.dart';
 import 'connection_check.dart';
 import 'music/music_player.dart';
-import '../utils/app_store.dart';
 
 /// mpv's forward cache (`demuxer-max-bytes`) for the full-screen and mini
 /// players. See [newDesktopPlayer].
@@ -573,8 +572,9 @@ void desktopSubtitleDelayChanged() {
 
 Future<void> openDesktopStream(Player player, Channel channel,
     {Duration? start, bool play = true}) async {
-  // V-Musik: a channel / film starting pauses the music.
-  if (!kAppStoreBinary && play && MusicPlayer.supported) {
+  // V-Musik: a channel / film starting pauses the music (Apple's V-Musik,
+  // fed by a V-Musik server, too).
+  if (play && (MusicPlayer.supported || MusicPlayer.serverOnly)) {
     unawaited(MusicPlayer.instance.pauseForVideo());
   }
   // Null: an AetherEngine player ([_openAether]).

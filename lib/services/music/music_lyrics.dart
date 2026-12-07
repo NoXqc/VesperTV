@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'music_models.dart';
-import 'ytm_client.dart';
+import 'music_catalog.dart';
 
 /// One timed line of a song's lyrics.
 typedef LyricLine = ({Duration at, String text});
@@ -70,14 +70,15 @@ List<LyricLine> parseLrc(String lrc) {
 /// Lyrics for V-Musik: timed ones from LRCLIB (free, open, no key), else
 /// YouTube Music's own (plain). Kept for the run.
 class MusicLyricsService {
-  MusicLyricsService({http.Client? client, YtmClient? ytm})
+  MusicLyricsService({http.Client? client, MusicCatalog? ytm})
       : _client = client ?? http.Client(),
-        _ytm = ytm ?? YtmClient.instance;
+        _given = ytm;
 
   static final instance = MusicLyricsService();
 
   final http.Client _client;
-  final YtmClient _ytm;
+  final MusicCatalog? _given;
+  MusicCatalog get _ytm => _given ?? MusicCatalog.current;
   final _kept = <String, MusicLyrics?>{};
   final _pending = <String, Future<MusicLyrics?>>{};
 

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../models/cyberpunk_palette.dart';
-import '../utils/app_store.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/live_group_sort.dart';
@@ -23,7 +22,7 @@ import 'playback_service.dart';
 import 'storage_service.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/subtitle_style.dart';
-import 'music/music_player.dart';
+import 'music/music_catalog.dart';
 
 /// App-wide UI/behavior preferences (theme, clock, layout mode, whether
 /// this device is allowed to play anything right now).
@@ -139,9 +138,12 @@ class AppPreferences extends ChangeNotifier {
   /// V-Musik's tab hidden (per viewer, Settings > General > Tabs).
   late bool hideMusic;
 
-  /// No V-Musik tab: hidden, or not on this device (App Store builds).
-  bool get musicTabHidden =>
-      kAppStoreBinary || hideMusic || !MusicPlayer.supported;
+  /// No V-Musik tab: hidden, or no music here (Apple: no V-Musik server in
+  /// Media Hub yet).
+  bool get musicTabHidden => hideMusic || !MusicCatalog.available;
+
+  /// Apple: Media Hub's V-Musik server came or went (the tab follows).
+  void musicSourceChanged() => notifyListeners();
 
   /// The Recordings row hidden.
   late bool hideRecordings;

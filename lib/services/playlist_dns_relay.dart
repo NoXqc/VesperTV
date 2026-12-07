@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import '../models/channel.dart';
+import '../utils/hls_playlist.dart';
 import 'playlist_dns.dart';
 
 /// A playlist's DNS for the players that look names up themselves: mpv and
@@ -295,8 +296,10 @@ class PlaylistDnsRelay {
         }
         List<int> bytes = body.takeBytes();
         if (encoding.contains('gzip')) bytes = gzip.decode(bytes);
-        final text = rewritePlaylist(utf8.decode(bytes, allowMalformed: true),
-            finalUri, (link) => _wrap(port, sid, link));
+        final text = rewriteHlsPlaylist(
+            utf8.decode(bytes, allowMalformed: true),
+            finalUri,
+            (link) => _wrap(port, sid, link));
         final out = utf8.encode(text);
         res.statusCode = HttpStatus.ok;
         res.headers.contentType =
@@ -379,46 +382,12 @@ class PlaylistDnsRelay {
     return true;
   }
 
-  static final _uriAttribute = RegExp(r'URI="([^"]*)"');
-
-  /// [text] (an HLS playlist fetched from [base]) with every link (variant
-  /// and segment lines, `URI="..."` of keys, init sections, media and
-  /// I-frame playlists) made absolute and handed to [wrap]; other schemes
-  /// (`skd://`, `data:`) stay as they are.
+  /// [text] (an HLS playlist fetched from [base]) with every link handed
+  /// to [wrap] ([rewriteHlsPlaylist]).
   @visibleForTesting
   static String rewritePlaylist(
-      String text, Uri base, String Function(Uri link) wrap) {
-    String? relay(String link) {
-      final trimmed = link.trim();
-      if (trimmed.isEmpty) return null;
-      final Uri resolved;
-      try {
-        resolved = base.resolve(trimmed);
-      } catch (_) {
-        return null;
-      }
-      if (!(resolved.isScheme('http') || resolved.isScheme('https'))) {
-        return null;
-      }
-      return wrap(resolved);
-    }
-
-    final out = StringBuffer();
-    for (final line in const LineSplitter().convert(text)) {
-      final t = line.trim();
-      if (t.isEmpty) {
-        out.writeln(line);
-      } else if (t.startsWith('#')) {
-        out.writeln(line.replaceAllMapped(_uriAttribute, (m) {
-          final r = relay(m[1]!);
-          return r == null ? m[0]! : 'URI="$r"';
-        }));
-      } else {
-        out.writeln(relay(t) ?? line);
-      }
-    }
-    return out.toString();
-  }
+          String text, Uri base, String Function(Uri link) wrap) =>
+      rewriteHlsPlaylist(text, base, wrap);
 
   static String _randomId(int bytes) {
     final r = Random.secure();

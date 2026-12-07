@@ -136,6 +136,12 @@ class AppConstants {
   static const String keyWireGuardTunnels = 'vesper_wireguard_tunnels';
   static const String keyWireGuardPlaylists = 'vesper_wireguard_playlists';
 
+  /// V-Musik settings > V-Musik server on this device (`MusicServer`): the
+  /// switch, port, server id, each profile's password and the signed-in
+  /// devices' tokens. Never synced, transferred or backed up: another
+  /// device is another server (dev-notes/vmusik-server.md).
+  static const String keyMusicServer = 'vesper_music_server';
+
   /// A restricted ("kid") viewer's *shown*-groups allowlist — the inverse
   /// of [keyHiddenGroups]'s blocklist. See `ViewerProfile.isRestricted`'s
   /// doc comment for why a restricted viewer needs the opposite default

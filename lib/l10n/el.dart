@@ -4993,6 +4993,14 @@ const Map<String, String> kEl = {
       "Αναπαραγωγή χωρίς WireGuard",
   "Play without WireGuard?":
       "Αναπαραγωγή χωρίς WireGuard;",
+  "Keep the V-Musik server reachable":
+      "Διατήρηση του διακομιστή V-Musik προσβάσιμου",
+  "This box turns its network off in standby, so phones and Apple TVs can't reach the V-Musik server then. To keep it on, choose Increased energy in the box's energy modes.":
+      "Αυτό το box απενεργοποιεί το δίκτυό του σε αναμονή, οπότε τα κινητά και τα Apple TV δεν φτάνουν τότε στον διακομιστή V-Musik. Για να μένει ενεργό, επιλέξτε «Αυξημένη ενέργεια» στις λειτουργίες ενέργειας του box.",
+  "A Fire TV can stop answering while it sleeps, so phones and Apple TVs may lose the V-Musik server until it wakes up.":
+      "Ένα Fire TV μπορεί να σταματήσει να ανταποκρίνεται όσο κοιμάται, οπότε τα κινητά και τα Apple TV μπορεί να χάσουν τον διακομιστή V-Musik μέχρι να ξυπνήσει.",
+  "Open energy modes":
+      "Άνοιγμα λειτουργιών ενέργειας",
   "Send a playlist's lists, guides and channels through a WireGuard tunnel: the .conf file from your VPN provider or your own WireGuard server. Nothing else on this device goes through it, and no VPN permission is asked. Kept on this device only: import it on each device.":
       "Περάστε τη φόρτωση, τους οδηγούς και τα κανάλια μιας λίστας μέσα από ένα τούνελ WireGuard: το αρχείο .conf από τον πάροχο VPN σας ή από τον δικό σας διακομιστή WireGuard. Τίποτα άλλο σε αυτή τη συσκευή δεν περνά από αυτό και δεν ζητείται άδεια VPN. Αποθηκεύεται μόνο σε αυτή τη συσκευή: εισαγάγετέ το σε κάθε συσκευή.",
   "Test the tunnel":
@@ -5429,6 +5437,74 @@ const Map<String, String> kEl = {
       "Δες το βίντεο",
   "Couldn't play the video.":
       "Δεν ήταν δυνατή η αναπαραγωγή του βίντεο.",
+  // V-Musik server: this device shares its V-Musik (2026-12-06).
+  "V-Musik server is on":
+      "Ο διακομιστής V-Musik είναι ενεργός",
+  "Phones and Apple TVs can play V-Musik from this device.":
+      "Τα κινητά και τα Apple TV μπορούν να παίζουν V-Musik από αυτή τη συσκευή.",
+  "V-Musik server":
+      "Διακομιστής V-Musik",
+  "Devices signed in with the old password have to sign in again.":
+      "Οι συσκευές που συνδέθηκαν με τον παλιό κωδικό πρέπει να συνδεθούν ξανά.",
+  "Share V-Musik":
+      "Κοινή χρήση του V-Musik",
+  "On":
+      "Ενεργό",
+  "Use this device as a V-Musik server":
+      "Χρήση αυτής της συσκευής ως διακομιστή V-Musik",
+  "VesperTV on an iPhone, iPad or Apple TV plays V-Musik from this device.":
+      "Το VesperTV σε iPhone, iPad ή Apple TV παίζει V-Musik από αυτή τη συσκευή.",
+  "Keep this device on and VesperTV open: Back keeps the server running, Exit VesperTV stops it.":
+      "Κρατήστε αυτή τη συσκευή ενεργοποιημένη και το VesperTV ανοιχτό: το «Πίσω» αφήνει τον διακομιστή να τρέχει, η «Έξοδος από το VesperTV» τον σταματά.",
+  "Your login":
+      "Τα στοιχεία σύνδεσής σας",
+  "For the profile in use. Each profile has its own.":
+      "Για το προφίλ που χρησιμοποιείται. Κάθε προφίλ έχει τα δικά του.",
+  "Away from home (Tailscale)":
+      "Εκτός σπιτιού (Tailscale)",
+  "User":
+      "Χρήστης",
+  "Signed in":
+      "Συνδεδεμένες συσκευές",
+  "A device":
+      "Μια συσκευή",
+  "New password":
+      "Νέος κωδικός",
+  "How to":
+      "Οδηγίες",
+  "On the iPhone, iPad or Apple TV":
+      "Στο iPhone, το iPad ή το Apple TV",
+  "On the iPhone, iPad or Apple TV: VesperTV > Settings > Media Hub sources > Media servers > Jellyfin, Emby or Plex. Type the address, your profile name and this password. The V-Musik tab then appears.":
+      "Στο iPhone, το iPad ή το Apple TV: VesperTV > Ρυθμίσεις > Πηγές Media Hub > Διακομιστές πολυμέσων > Jellyfin, Emby ή Plex. Πληκτρολογήστε τη διεύθυνση, το όνομα του προφίλ σας και αυτόν τον κωδικό. Μετά εμφανίζεται η καρτέλα V-Musik.",
+  "Away from home (the car, the gym): install Tailscale on this device and on the iPhone, sign in to the same account, then use the Tailscale address.":
+      "Εκτός σπιτιού (στο αυτοκίνητο, στο γυμναστήριο): εγκαταστήστε το Tailscale σε αυτή τη συσκευή και στο iPhone, συνδεθείτε στον ίδιο λογαριασμό και μετά χρησιμοποιήστε τη διεύθυνση Tailscale.",
+  "The server couldn't start: port {port} is in use.":
+      "Ο διακομιστής δεν μπόρεσε να ξεκινήσει: η θύρα {port} χρησιμοποιείται.",
+  "Play this V-Musik on an iPhone, iPad or Apple TV":
+      "Παίξτε αυτό το V-Musik σε iPhone, iPad ή Apple TV",
+  // V-Musik server: this device shares its V-Musik (2026-12-06).
+  "The V-Musik server signed this device out. Add it again in Media Hub with its new password.":
+      "Ο διακομιστής V-Musik αποσύνδεσε αυτή τη συσκευή. Προσθέστε τον ξανά στο Media Hub με τον νέο κωδικό του.",
+  "The V-Musik server didn't answer. Check that it's on and reachable, then try again.":
+      "Ο διακομιστής V-Musik δεν απάντησε. Ελέγξτε ότι είναι ενεργός και προσβάσιμος και δοκιμάστε ξανά.",
+  "Turns loud songs down to the same level.":
+      "Χαμηλώνει τα δυνατά τραγούδια στο ίδιο επίπεδο.",
+  "From your V-Musik server.":
+      "Από τον διακομιστή V-Musik σας.",
+  "V-Musik downloads no songs: they play from your V-Musik server.":
+      "Το V-Musik δεν κατεβάζει τραγούδια: παίζουν από τον διακομιστή V-Musik σας.",
+  "Playlists from your account":
+      "Λίστες από τον λογαριασμό σας",
+  "Albums from your account":
+      "Άλμπουμ από τον λογαριασμό σας",
+  "The V-Musik server didn't answer. Try again.":
+      "Ο διακομιστής V-Musik δεν απάντησε. Δοκιμάστε ξανά.",
+  "This is a V-Musik server: V-Musik is already in this device's tabs.":
+      "Αυτός είναι διακομιστής V-Musik: το V-Musik υπάρχει ήδη στις καρτέλες αυτής της συσκευής.",
+  "Removes the V-Musik tab (music from your V-Musik server).":
+      "Αφαιρεί την καρτέλα V-Musik (μουσική από τον διακομιστή V-Musik σας).",
+  "Sound, look and storage":
+      "Ήχος, στυλ και αποθήκευση",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

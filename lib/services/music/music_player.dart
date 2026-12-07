@@ -13,11 +13,11 @@ import '../../utils/app_store.dart';
 import '../../utils/desktop_platform.dart';
 import '../storage_service.dart';
 import '../youtube_streams.dart';
+import 'music_catalog.dart';
 import 'music_engine.dart';
 import 'music_library.dart';
 import 'music_models.dart';
 import 'music_sound.dart';
-import 'ytm_client.dart';
 
 /// V-Musik's player (owner, 2026-12-04): the queue, what plays, radio that
 /// keeps going, shuffle / repeat, plays counted for the quick picks.
@@ -29,13 +29,13 @@ import 'ytm_client.dart';
 class MusicPlayer extends ChangeNotifier {
   MusicPlayer({
     MusicEngine Function()? engine,
-    YtmClient? ytm,
+    MusicCatalog? ytm,
     MusicLibrary? Function()? library,
     StorageService? Function()? storage,
     DateTime Function()? now,
     math.Random? random,
   })  : _makeEngine = engine ?? _platformEngine,
-        _ytm = ytm ?? YtmClient.instance,
+        _given = ytm,
         _library = library ?? (() => MusicLibrary.instance),
         _storage = storage ?? (() => MusicPlayer.storageHook),
         _now = now ?? DateTime.now,
@@ -50,6 +50,11 @@ class MusicPlayer extends ChangeNotifier {
   /// must not be in an App Store binary (tools/appstore/check_binary.py).
   static bool get supported =>
       !kAppStoreBinary && !appStoreBuild && (Platform.isAndroid || isDesktop);
+
+  /// Apple (iPhone, iPad, Apple TV): no V-Musik of its own; it plays from a
+  /// V-Musik server added in Media Hub ([MusicCatalog.current];
+  /// dev-notes/vmusik-server.md).
+  static bool get serverOnly => !supported && Platform.isIOS;
 
   static MusicEngine _platformEngine() {
     if (Platform.isAndroid) return AndroidMusicEngine();
@@ -69,7 +74,8 @@ class MusicPlayer extends ChangeNotifier {
   static void Function(String message)? notice;
 
   final MusicEngine Function() _makeEngine;
-  final YtmClient _ytm;
+  final MusicCatalog? _given;
+  MusicCatalog get _ytm => _given ?? MusicCatalog.current;
   final MusicLibrary? Function() _library;
   final StorageService? Function() _storage;
   final DateTime Function() _now;
@@ -180,7 +186,9 @@ class MusicPlayer extends ChangeNotifier {
       radio = await _ytm.radio(seed,
           playlistId: watch.playlistId, params: watch.params);
     } on MusicUnavailable {
-      notice?.call(tr("YouTube Music didn't answer. Try again."));
+      notice?.call(kAppStoreBinary
+          ? tr("The V-Musik server didn't answer. Try again.")
+          : tr("YouTube Music didn't answer. Try again."));
       return;
     }
     if (radio.tracks.isEmpty) return;
@@ -323,6 +331,7 @@ class MusicPlayer extends ChangeNotifier {
 
   Future<void> play() async {
     if (!active) return;
+    yieldedToVideo = false;
     if (!_engineHasQueue) {
       await stopVideo?.call();
       playWhenReady = true;
@@ -509,8 +518,15 @@ class MusicPlayer extends ChangeNotifier {
 
   /// A live channel / video starts: music pauses (owner: never both).
   Future<void> pauseForVideo() async {
-    if (playWhenReady) await pause();
+    if (!playWhenReady) return;
+    await pause();
+    yieldedToVideo = true;
+    notifyListeners();
   }
+
+  /// The music paused for a video and hasn't played since (Apple's lock
+  /// screen then shows the video's sound, not this song).
+  bool yieldedToVideo = false;
 
   // --- Sleep timer -----------------------------------------------------------
 
@@ -687,7 +703,9 @@ class MusicPlayer extends ChangeNotifier {
     final song = current;
     if (song == null) return;
     debugPrint('Music: ${song.videoId} failed: ${e.error}');
-    if (YouTubeStreams.instance.botCheck) {
+    if (!kAppStoreBinary &&
+        MusicPlayer.supported &&
+        YouTubeStreams.instance.botCheck) {
       await pause();
       notice?.call(tr(
           "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off."));
@@ -697,7 +715,7 @@ class MusicPlayer extends ChangeNotifier {
     _failures[song.videoId] = tries + 1;
     if (tries == 0) {
       // Old links (hours later) or a dead piece: ask YouTube again.
-      YouTubeStreams.instance.forgetAudio(song.videoId);
+      forgetMusicAudio(song.videoId);
       await _eng.retry();
       return;
     }

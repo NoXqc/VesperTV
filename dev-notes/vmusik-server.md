@@ -1,0 +1,120 @@
+# V-Musik server: the box shares V-Musik, Apple plays it (2026-12-06)
+
+Owner, 2026-12-06: "Since apple won't have vMusik ... a server ... apple users add it to media hub", then "Similar to
+what AIOstream does with jellyfin", "Users wants to listen to musik in their car or at the gym", and the recap he
+confirmed: "We build on android: use this box as a V-Musik server. That gives them a login? Users install tailscale on
+their box and their iPhone. They log that login into media hub jellyfin server and media hub shows a new media tab for
+music. Box needs a stay awake when that server toggle is on? We never mention YouTube." Then: "Build it and use android
+if needed", "Finish it all". The energy warning on turning it on: owner via the android session ("It'd be good to add
+these energy warning to users when they toggle it on").
+
+Research first (deep-research agent): no maintained tool serves YouTube Music as a Jellyfin / Subsonic server; a server
+the project runs is out (YouTube refuses datacenter addresses, our VPS gets the bot check; the stream links are tied to
+the address that asked; legal + App Review exposure; the owner's own rule "never host a converter on the project's site
+/ VPS"). So the host is the user's own box or computer, reached from away through Tailscale.
+
+## How it works
+1. **The box** (Android TV / phone, or a computer running VesperTV): V-Musik settings > **V-Musik server** > Use this
+   device as a V-Musik server. VesperTV then answers on port 8097 (the next free one up to 8102; all interfaces) as a
+   small Jellyfin-style server. Each VesperTV profile is a login: the profile's name + a password the box makes
+   ("kq7m-2xpd": no look-alike letters); the page shows the profile in use its own, New password signs its devices out.
+   Android: `MusicServerService.kt` (android session) is a foreground service holding a partial wake lock + Wi-Fi locks
+   with an ongoing notification while the switch is on (`MusicServerKeepAwake`, `vespertv/music_server`); asked again
+   when the app comes back on screen (Android 12+ refuses it off screen: `MusicServer.resumed`). Turning the switch on
+   shows `showMusicServerStandbyWarning` when the box cuts its network in standby (Android 13+ Low Power Standby, Google
+   TV's lower energy modes: a button to Energy modes; Fire TV: a softer note), and the page keeps that line under the
+   switch.
+2. **Away from home**: Tailscale on the box and on the iPhone (same account). The page lists the box's Wi-Fi address and,
+   when it has one, its Tailscale address (100.64.0.0/10).
+3. **The iPhone / iPad / Apple TV**: Settings > Media Hub sources > Media servers > Jellyfin, Emby or Plex, the box's
+   address + the login. `MediaServerApi.connect` sees `VesperMusic: 1` in `/System/Info/Public` and keeps it as a music
+   server (`MediaServerLogin.music`, no catalogs; Media Hub's rows, search and streams never use it:
+   `ArchiveService.enabledSources`; `ArchiveSource.isMusicServer` also knows one whose flag an older build dropped in a
+   sync: a Jellyfin login, no catalogs, "V-Musik · <user>"). Android and computers refuse to add one ("This is a
+   V-Musik server: V-Musik is already in this device's tabs."). main.dart `_useMusicServer` makes the one added last of
+   the enabled ones for the profile `ServerMusicCatalog.active` (a box added again at a new address takes over;
+   turned off / removed = the music stops); the **V-Musik** tab then shows (`AppPreferences.musicTabHidden` =
+   `hideMusic || !MusicCatalog.available`, `_openMusic`), with V-Musik's own screens (Home, New, Radio, Library, Search,
+   Now playing) fed by the box. Lock screen, Control Center, AirPods, the car's buttons and Apple TV's Now Playing:
+   `AppleNowPlaying` (Dart) + `VesperNowPlaying` (Swift, in both AppDelegate.swift, `vespertv/now_playing`;
+   MPNowPlayingInfoCenter + MPRemoteCommandCenter; Apple TV leaves out the toggle command because its Siri Remote
+   Play/Pause also reaches the app as a key). A call / Siri pauses V-Musik and plays it again when iOS says so
+   (AVAudioSession interruption), headphones / AirPods / the car going away pause it (route change
+   `oldDeviceUnavailable`), as the Music app does; a video taking the sound clears the lock screen
+   (`MusicPlayer.yieldedToVideo`). mpv on Apple plays V-Musik with `audio-exclusive=yes`: Apple TV's mpv mixes with
+   other apps by default, and a mixing app never becomes Now Playing.
+4. **Signed in on the box**: when the box's profile has its own YouTube Music sign-in, the iPhone's Home is that
+   account's (`MusicHome` keys it per box address + login), Library lists its playlists / albums / artists
+   (`YtmLibrary._ownerKey`), and likes / counted plays go to that account (`ServerMusicCatalog.wireAccount`). The
+   signed-in state comes with every answer (`X-Vesper-Signed-In`) and is asked once (`info`) when a box becomes active.
+
+## Pieces
+- `lib/services/music/music_catalog.dart`: `MusicCatalog`, what V-Musik's screens and player ask (home, charts, new
+  releases, moods, page, more, search, filtered search, songs, suggestions, radio, more radio, lyrics, library, like,
+  playlists, history). `YtmClient implements MusicCatalog`. `MusicCatalog.current` = the box's server on Apple
+  (`kAppStoreBinary || !MusicPlayer.supported` first, so the compiler leaves the YouTube Music client out of an App
+  Store binary), YouTube Music elsewhere; `MusicCatalog.none` without a server. `resolveMusicAudio` /
+  `forgetMusicAudio` = the engines' default song address: the box's `/Audio/<id>/main.m3u8` on Apple,
+  `YouTubeStreams.resolveAudio` elsewhere. `MusicPlayer.serverOnly` = Apple (`!supported && Platform.isIOS`).
+- `lib/services/music/music_wire.dart`: JSON for tracks, cards, shelves, pages, search results, radios (both sides).
+  The box leaves the service's name out of what Apple shows (`MusicWire.neutral`: "Playlist • YouTube Music • 50
+  songs" -> "Playlist • 50 songs"; an artist entry named after it goes); App Store builds skip it (`kAppStoreBinary`).
+- `lib/services/music/music_server_catalog.dart`: `ServerMusicCatalog` (the iPhone side): Jellyfin token headers, the
+  answers back into V-Musik's models, `audio()` kept until shortly before the box's links run out.
+- `lib/services/music_server/music_server.dart`: `MusicServer` (the box side, `dart:io`):
+  - Jellyfin's own calls, enough for Media Hub's sign-in: `/System/Info/Public`, `/System/Ping`,
+    `/Users/AuthenticateByName`, `/Users/{id}`, `/Users/Me`, `/Users/{id}/Views`, `/UserViews` (one `music` view).
+  - VesperTV's music calls under `/VesperMusic/v1/` (`info`, `home`, `charts`, `new`, `moods`, `page`, `more`, `search`,
+    `songs`, `suggest`, `radio`, `lyrics`, `library`, POST `rate` / `playlists` / `playlists/add` / `history`, `audio`),
+    answered per login's profile by its own `YtmClient` (its YouTube Music sign-in when it linked one:
+    `YtmAccounts.activeFor`; kids profiles in Restricted Mode). `X-Vesper-Signed-In` tells the iPhone.
+  - The sound: `/VesperMusic/v1/audio?v=` (gain, length, expiry) and `/Audio/<id>/main.m3u8` = the song's HLS audio
+    playlist fetched by the box (`rewriteHlsPlaylist`, lib/utils/hls_playlist.dart), every piece pointed back at
+    `/Audio/<id>/seg?u=<link>&s=<HMAC of id+link with the server's key>&api_key=`, which the box fetches and passes on
+    (the links only work from the box's address). An expired link (403 / 410) forgets the song's address
+    (`forgetAudio`) and answers 410; the next playlist asks again.
+  - Auth: Jellyfin's `Authorization: MediaBrowser ... Token="..."`, `X-Emby-Token` / `X-MediaBrowser-Token`, or
+    `api_key` / `ApiKey` in the query (the players add no headers). 10 wrong passwords from one address within 15
+    minutes = that address waits (each sign-in counted before its body is read, so requests sent together can't slip
+    past; a right password takes only its own back). Passwords compared in constant time. Bodies: 64 KB for a sign-in,
+    256 KB for a music call, no pause over 10 s, else 413. A piece whose source stops sending gives up after 20 s.
+    Each profile keeps its newest 10 sign-ins (`_keptTokens`).
+  - The iPhone side waits 15 s for an answer (10 s for a song's address); a song the box couldn't give stays missed 2
+    minutes even after `forgetAudio` (the player's retry would wait another timeout on a box that's off).
+  - Device-only key `vesper_music_server` (switch, port, server id + key, passwords, tokens with the device names):
+    `_transferSkipPrefixes` = never synced, transferred or backed up by VesperTV. Android's own Auto Backup still copies
+    the app's preferences file as a whole (no `allowBackup` in the manifest), like every other setting there, playlist
+    logins included: not split out (WireGuard's files are in `no_backup/` because they are whole files).
+- Settings page: `lib/screens/music/music_server_settings.dart` (switch, standby line, this profile's login with the
+  addresses, Signed in, New password, How to), from V-Musik settings (never in an App Store build).
+- Not on Apple (behind `kAppStoreBinary` at every entry, checked with `tools/appstore/check_apple_path.sh`): the YouTube
+  Music client, Google sign-in, Use your phone, Import from Spotify, Watch the video, the equalizer. Apple's texts say
+  "your V-Musik server" / "your account" instead (levelling, storage, Library rows, the error notices), and
+  Settings > Tabs > V-Musik + the V-Musik settings link show on Apple too (a kids profile starts with the tab hidden).
+  Data saver works on Apple (the box sends the lighter sound). YouTube videos pause V-Musik like live channels do.
+
+## Checked
+- tests: music_server_test (12: Jellyfin sign-in, logins + new password, the address pause, a huge sign-in body, wrong
+  passwords sent together, 10 sign-ins per profile, the service's name left out, every music call read back by the
+  iPhone side, per-profile catalogs + kids, songs through the box with signed pieces, off, device-only keys),
+  vmusik_server_mediahub_test (9: Media Hub adds it as a music server, wrong password, a plain Jellyfin isn't one,
+  Media Hub's rows leave it out, Apple's V-Musik asks the box / nothing without one, Android refuses to add one, a
+  synced one without its flag, the newest wins, Android keeps YouTube Music), music_now_playing_apple_test (5, a video
+  clears the lock screen), music_server_keep_awake_test + music_server_standby_warning_test (android session).
+- An audit workflow (2026-12-06) found 14 confirmed issues (sign-in race, unbounded bodies, stalled pieces, endless
+  tokens, Apple texts naming the service, signed-in state, newest server, music left playing after the server went...):
+  all fixed above.
+- On this PC against the real service (a temporary test, not kept): Home, search, an album (13 songs), a radio (50),
+  lyrics, and a song's playlist (53 pieces) with its pieces streamed through the box (~114 KB each, unchanged).
+- App Store: `tools/appstore/check_apple_path.sh` = 0 words, V-Musik's Apple path in the build.
+
+## Not checked / not done
+- No device yet: the box's server on the Homatics, the iPhone playing from it over Tailscale (mpv on iOS playing the
+  box's HLS, background audio with the screen locked), the Apple TV, the lock-screen controls, the keep-awake in
+  standby.
+- `VesperNowPlaying` (Swift, incl. the interruption / route-change handling) only compiles on the iOS / tvOS CI build:
+  not run yet.
+- Apple TV has no background audio (`UIBackgroundModes` audio is only in the iPhone's Info.plist): V-Musik stops when
+  the Apple TV leaves the app. Owner, 2026-12-06: leave it that way.
+- Plain Jellyfin music apps (Finamp...) can sign in but see no music: only VesperTV reads `/VesperMusic/`.
+- A computer's own sleep settings decide whether it keeps serving.

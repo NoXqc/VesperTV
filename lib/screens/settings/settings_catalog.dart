@@ -637,22 +637,28 @@ class SettingsCatalog {
               tr('Removes the Media Hub tab.'),
               !prefs.hideArchive,
               (v) => prefs.setHideArchive(!v)),
-          if (!kAppStoreBinary && MusicPlayer.supported)
+          if (MusicPlayer.supported || MusicPlayer.serverOnly)
             _tab(
                 'tab_music',
                 Icons.graphic_eq,
                 'V-Musik',
-                tr('Removes the V-Musik tab (music from YouTube Music).'),
+                kAppStoreBinary
+                    ? tr(
+                        'Removes the V-Musik tab (music from your V-Musik server).')
+                    : tr('Removes the V-Musik tab (music from YouTube Music).'),
                 !prefs.hideMusic,
                 (v) => prefs.setHideMusic(!v)),
           // V-Musik's own settings (owner, 2026-12-05: "I also don't see the
           // settings for Musik"): the YouTube Music account, the sound.
-          if (!kAppStoreBinary && MusicPlayer.supported && !prefs.hideMusic)
+          if ((MusicPlayer.supported || MusicPlayer.serverOnly) &&
+              !prefs.hideMusic)
             SettingsLink(
                 id: 'music_settings',
                 icon: Icons.tune,
                 title: tr('V-Musik settings'),
-                subtitle: tr('YouTube Music account, bars, sound'),
+                subtitle: kAppStoreBinary
+                    ? tr('Sound, look and storage')
+                    : tr('YouTube Music account, bars, sound'),
                 page: (_) => const MusicSettingsScreen()),
           // Apple TV: the Tuliprox / Dispatcharr server's recordings, once
           // its DVR is on, and the network folder's videos once one is set

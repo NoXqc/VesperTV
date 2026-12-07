@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/music_server/music_server.dart';
+import '../../utils/app_store.dart';
 import '../../services/app_preferences.dart';
 import '../../services/cloud_sync_service.dart' show describeSyncDevice;
 import '../../services/music/music_player.dart';
@@ -22,6 +24,7 @@ import 'music_equalizer_screen.dart';
 import 'music_glass_screen.dart';
 import 'music_google_sign_in.dart';
 import 'music_output_picker.dart';
+import 'music_server_settings.dart';
 import 'music_settings_parts.dart';
 import 'music_storage_screen.dart';
 import 'music_widgets.dart';
@@ -103,25 +106,33 @@ class _MusicSettingsScreenState extends State<MusicSettingsScreen> {
     return MusicSettingsPage(
       title: tr('V-Musik settings'),
       children: [
+        // Apple plays from a V-Musik server (the box's own account, if any):
+        // no sign-in, no import of its own.
+        if (!kAppStoreBinary)
+          MusicSettingsSection(
+            autofocus: tv,
+            icon: Icons.account_circle_outlined,
+            leading: signedIn
+                ? MusicArt(
+                    url: signIn.photo,
+                    size: 46,
+                    round: true,
+                    icon: Icons.person)
+                : null,
+            title: signedIn
+                ? signIn.name ?? 'YouTube Music'
+                : tr('YouTube Music account'),
+            subtitle: signedIn
+                ? signIn.handle ?? tr('Signed in to YouTube Music')
+                : signIn != null
+                    ? tr('Signed out by YouTube Music: sign in again')
+                    : tr(
+                        'Optional: your own Quick picks, playlists and library'),
+            onTap: () => unawaited(
+                _open(const MusicAccountScreen(), 'music-settings-account')),
+          ),
         MusicSettingsSection(
-          autofocus: tv,
-          icon: Icons.account_circle_outlined,
-          leading: signedIn
-              ? MusicArt(
-                  url: signIn.photo, size: 46, round: true, icon: Icons.person)
-              : null,
-          title: signedIn
-              ? signIn.name ?? 'YouTube Music'
-              : tr('YouTube Music account'),
-          subtitle: signedIn
-              ? signIn.handle ?? tr('Signed in to YouTube Music')
-              : signIn != null
-                  ? tr('Signed out by YouTube Music: sign in again')
-                  : tr('Optional: your own Quick picks, playlists and library'),
-          onTap: () => unawaited(
-              _open(const MusicAccountScreen(), 'music-settings-account')),
-        ),
-        MusicSettingsSection(
+          autofocus: kAppStoreBinary && tv,
           icon: Icons.graphic_eq,
           title: tr('Playback'),
           subtitle: tr('Sound, equalizer and what plays next'),
@@ -138,13 +149,14 @@ class _MusicSettingsScreenState extends State<MusicSettingsScreen> {
         ),
         // Everything V-Musik has lives here (owner, 2026-12-05: "almost as
         // if V-Musik is a standalone app within Vesper").
-        MusicSettingsSection(
-          icon: Icons.move_down,
-          title: tr('Import from Spotify'),
-          subtitle:
-              tr('Your whole library, one playlist, or through YouTube Music'),
-          onTap: () => unawaited(openSpotifyImport(context)),
-        ),
+        if (!kAppStoreBinary)
+          MusicSettingsSection(
+            icon: Icons.move_down,
+            title: tr('Import from Spotify'),
+            subtitle: tr(
+                'Your whole library, one playlist, or through YouTube Music'),
+            onTap: () => unawaited(openSpotifyImport(context)),
+          ),
         MusicSettingsSection(
           icon: Icons.storage_rounded,
           title: tr('Storage'),
@@ -152,6 +164,18 @@ class _MusicSettingsScreenState extends State<MusicSettingsScreen> {
           onTap: () => unawaited(
               _open(const MusicStorageScreen(), 'music-settings-storage')),
         ),
+        // This device shares its V-Musik with VesperTV on an iPhone, iPad or
+        // Apple TV (dev-notes/vmusik-server.md). Never in an App Store build.
+        if (!kAppStoreBinary && MusicServer.instance != null)
+          MusicSettingsSection(
+            icon: Icons.cast_connected_outlined,
+            title: tr('V-Musik server'),
+            subtitle: MusicServer.instance!.on
+                ? tr('On')
+                : tr('Play this V-Musik on an iPhone, iPad or Apple TV'),
+            onTap: () => unawaited(_open(
+                const MusicServerSettingsScreen(), 'music-settings-server')),
+          ),
         if (AppPreferences.musicSupported)
           MusicSettingsSection(
             icon: Icons.tune,
@@ -187,12 +211,13 @@ class MusicPlaybackSettingsScreen extends StatelessWidget {
             initiallyOpen: true,
             autofocus: tv,
             children: [
-              MusicSettingLink(
-                icon: Icons.equalizer,
-                title: tr('Equalizer'),
-                value: sound.eqSummary,
-                onTap: () => unawaited(openMusicEqualizer(context)),
-              ),
+              if (!kAppStoreBinary)
+                MusicSettingLink(
+                  icon: Icons.equalizer,
+                  title: tr('Equalizer'),
+                  value: sound.eqSummary,
+                  onTap: () => unawaited(openMusicEqualizer(context)),
+                ),
               if (sound.outputsSupported)
                 MusicSettingLink(
                   icon: Icons.speaker_outlined,
@@ -213,7 +238,9 @@ class MusicPlaybackSettingsScreen extends StatelessWidget {
                 ),
               MusicSettingSwitch(
                 title: tr('Same loudness for every song'),
-                subtitle: tr("Turns loud songs down to YouTube Music's level."),
+                subtitle: kAppStoreBinary
+                    ? tr('Turns loud songs down to the same level.')
+                    : tr("Turns loud songs down to YouTube Music's level."),
                 value: player.levelling,
                 onChanged: (on) => unawaited(player.setLevelling(on)),
               ),

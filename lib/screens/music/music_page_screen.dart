@@ -13,7 +13,7 @@ import '../../services/app_preferences.dart';
 import '../../services/music/music_library.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
-import '../../services/music/ytm_client.dart';
+import '../../services/music/music_catalog.dart';
 import '../../utils/refined_finish.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/top_notice_overlay.dart';
@@ -141,7 +141,8 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     });
     try {
       final item = _item!;
-      final page = await YtmClient.instance.page(item.id, params: item.params);
+      final page =
+          await MusicCatalog.current.page(item.id, params: item.params);
       if (!mounted) return;
       setState(() {
         _page = page;
@@ -167,7 +168,7 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     if (token == null || _loadingMore) return;
     _loadingMore = true;
     try {
-      final more = await YtmClient.instance.more(token, page: _page);
+      final more = await MusicCatalog.current.more(token, page: _page);
       if (!mounted) return;
       final have = {for (final t in _tracks) t.videoId};
       setState(() {

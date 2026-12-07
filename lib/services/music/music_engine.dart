@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../youtube_streams.dart';
+import 'music_catalog.dart';
 import 'music_models.dart';
 import 'music_sound.dart';
 
@@ -107,7 +109,7 @@ typedef MusicResolver = Future<YouTubeAudioStream?> Function(String videoId);
 class AndroidMusicEngine implements MusicEngine, MusicSoundTarget {
   AndroidMusicEngine(
       {MusicResolver? resolve, MethodChannel? channel, bool Function()? saver})
-      : _resolve = resolve ?? YouTubeStreams.instance.resolveAudio,
+      : _resolve = resolve ?? resolveMusicAudio,
         _channel = channel ?? const MethodChannel('vespertv/music'),
         _saver = saver ?? (() => MusicSound.instance.dataSaver) {
     _channel.setMethodCallHandler(_onCall);
@@ -262,7 +264,7 @@ class AndroidMusicEngine implements MusicEngine, MusicSoundTarget {
 /// that isn't there leaves mpv without sound).
 class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
   MpvMusicEngine({MusicResolver? resolve, bool Function()? saver})
-      : _resolve = resolve ?? YouTubeStreams.instance.resolveAudio,
+      : _resolve = resolve ?? resolveMusicAudio,
         _saver = saver ?? (() => MusicSound.instance.dataSaver);
 
   final MusicResolver _resolve;
@@ -335,6 +337,9 @@ class MpvMusicEngine implements MusicEngine, MusicSoundTarget {
     final native = p.platform;
     if (native is NativePlayer) {
       try {
+        // Apple: the music owns the sound (Apple TV's mpv mixes with other
+        // apps by default, and a mixing app never becomes Now Playing).
+        if (Platform.isIOS) await native.setProperty('audio-exclusive', 'yes');
         await native.setProperty('volume-max', '200');
         _afOn = _af;
         await native.setProperty('af', _af);

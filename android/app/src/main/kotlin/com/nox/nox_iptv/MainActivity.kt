@@ -236,6 +236,9 @@ class MainActivity : FlutterActivity() {
         // The app's Dart side is gone: so are its WireGuard tunnels (the next start makes them again).
         WireGuardEngine.channel = null
         WireGuardEngine.stopAll()
+        // ...and its V-Musik server: no wake / Wi-Fi locks with nothing serving (the next start
+        // turns them on again with the server).
+        MusicServerService.stop(applicationContext)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -365,6 +368,9 @@ class MainActivity : FlutterActivity() {
             WireGuardEngine.channel = ch
             ch.setMethodCallHandler { call, result -> WireGuardEngine.handle(applicationContext, call, result) }
         }
+        // V-Musik server's keep-awake (MusicServerService.kt, Dart MusicServerKeepAwake).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/music_server")
+            .setMethodCallHandler { call, result -> MusicServerService.handle(applicationContext, call, result) }
 
         // Settings > Backup & restore — see BackupStore.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BACKUP_CHANNEL)

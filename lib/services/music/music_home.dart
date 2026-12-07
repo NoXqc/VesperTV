@@ -9,7 +9,8 @@ import 'package:flutter/foundation.dart';
 import 'music_library.dart';
 import 'music_models.dart';
 import 'ytm_account.dart';
-import 'ytm_client.dart';
+import 'music_server_catalog.dart';
+import 'music_catalog.dart';
 
 /// An artist the viewer plays a lot: a station of their music.
 typedef MusicStation = ({MusicArtistRef artist, MusicTrack seed, int plays});
@@ -56,12 +57,12 @@ class MusicHomeData {
 
 class MusicHome {
   MusicHome({
-    YtmClient? ytm,
+    MusicCatalog? ytm,
     MusicLibrary? Function()? library,
     YtmSignIn? Function()? account,
     DateTime Function()? now,
     math.Random? random,
-  })  : _ytm = ytm ?? YtmClient.instance,
+  })  : _given = ytm,
         _library = library ?? (() => MusicLibrary.instance),
         _account = account ?? (() => YtmAccounts.instance.active),
         _now = now ?? DateTime.now,
@@ -69,7 +70,8 @@ class MusicHome {
 
   static final instance = MusicHome();
 
-  final YtmClient _ytm;
+  final MusicCatalog? _given;
+  MusicCatalog get _ytm => _given ?? MusicCatalog.current;
   final MusicLibrary? Function() _library;
   final YtmSignIn? Function() _account;
   final DateTime Function() _now;
@@ -84,13 +86,19 @@ class MusicHome {
   /// Everything Home shows. Parts YouTube Music didn't answer are empty.
   Future<MusicHomeData> load({bool refresh = false}) async {
     final account = _account();
-    final youtube = _youtubeHome(refresh, account?.key ?? '');
+    final music = _ytm;
+    // Apple: the box's address and this login (another box or profile is
+    // another Home); its profile's account counts as signed in.
+    final owner = music is ServerMusicCatalog
+        ? 'box:${music.base}|${music.token}'
+        : account?.key ?? '';
+    final youtube = _youtubeHome(refresh, owner);
     final moods = _moodList();
-    if (account != null) {
+    if (account != null || music is ServerMusicCatalog) {
       // Signed in: the account's own Home (YouTube Music's Quick picks know
       // all its listening). Rows made here only when that Home didn't come.
       final shelves = await youtube;
-      if (shelves.isNotEmpty) {
+      if ((account != null || music.signedIn) && shelves.isNotEmpty) {
         return MusicHomeData(
             youtube: shelves, moods: await moods, signedIn: true);
       }
@@ -110,8 +118,9 @@ class MusicHome {
   Future<List<MusicShelf>> _youtubeHome(bool refresh, String owner) async {
     final kept = _youtube?.owner == owner ? _youtube : null;
     // The account's Home changes with what it plays: kept 15 minutes.
-    final keep =
-        owner.isEmpty ? const Duration(hours: 1) : const Duration(minutes: 15);
+    final keep = owner.isEmpty || (owner.startsWith('box:') && !_ytm.signedIn)
+        ? const Duration(hours: 1)
+        : const Duration(minutes: 15);
     if (!refresh && kept != null && _now().difference(kept.at) < keep) {
       return kept.shelves;
     }

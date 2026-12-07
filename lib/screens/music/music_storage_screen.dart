@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
+import '../../utils/app_store.dart';
 import '../../services/app_preferences.dart';
 import '../../services/music/music_library.dart';
 import '../../services/music/music_look.dart';
@@ -183,7 +184,12 @@ class _MusicStorageScreenState extends State<MusicStorageScreen> {
                     ]),
                   ),
                 const SizedBox(height: 6),
-                Text(tr('V-Musik downloads no songs: they play from YouTube Music.'),
+                Text(
+                    kAppStoreBinary
+                        ? tr(
+                            'V-Musik downloads no songs: they play from your V-Musik server.')
+                        : tr(
+                            'V-Musik downloads no songs: they play from YouTube Music.'),
                     style: const TextStyle(
                         color: MusicStyle.muted, fontSize: 13.5)),
               ],

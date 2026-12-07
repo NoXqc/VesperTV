@@ -660,7 +660,7 @@ class MusicSound extends ChangeNotifier {
 
   /// Both renditions are in YouTube's playlists (checked 2026-12-05):
   /// wherever V-Musik plays.
-  bool get qualitySupported => _supported();
+  bool get qualitySupported => _supported() || MusicPlayer.serverOnly;
 
   MusicQuality get quality {
     _ensureLoaded();

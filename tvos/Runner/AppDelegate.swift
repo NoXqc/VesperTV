@@ -3,6 +3,7 @@ import AVKit
 import CloudKit
 import CoreMedia
 import Flutter
+import MediaPlayer
 import TVServices
 import UIKit
 
@@ -28,6 +29,7 @@ import UIKit
     VesperTopShelf.register(engineBridge.pluginRegistry)
     VesperCrashNote.register(engineBridge.pluginRegistry)
     VesperSpeech.register(engineBridge.pluginRegistry)
+    VesperNowPlaying.register(engineBridge.pluginRegistry)
   }
 }
 
@@ -846,5 +848,199 @@ final class VesperSpeech: NSObject, AVSpeechSynthesizerDelegate {
   private func seconds() -> String {
     guard let at = startedAt else { return "?" }
     return String(format: "%.1f", Date().timeIntervalSince(at))
+  }
+}
+
+/// V-Musik's song on the lock screen, Control Center, AirPods, a car's buttons
+/// and Apple TV's Now Playing (`vespertv/now_playing`, Dart `AppleNowPlaying`,
+/// 2026-12-06: V-Musik from a V-Musik server "in their car or at the gym"):
+/// Dart sends the song, playing / paused, the length and the position; the
+/// remote commands go back to Dart, which plays, pauses, skips and seeks.
+/// Only V-Musik writes Now Playing. The same class is in
+/// ios/Runner/AppDelegate.swift and tvos/Runner/AppDelegate.swift.
+final class VesperNowPlaying: NSObject {
+  private static var shared: VesperNowPlaying?
+
+  static func register(_ registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "VesperNowPlaying") else { return }
+    shared = VesperNowPlaying(messenger: registrar.messenger())
+  }
+
+  private let channel: FlutterMethodChannel
+  private var targets: [(MPRemoteCommand, Any)] = []
+  private var artworkUrl: String?
+  private var artwork: MPMediaItemArtwork?
+  private var artworkTask: URLSessionDataTask?
+
+  /// Paused by a call (or Siri, an alarm): played again when it ends, if iOS
+  /// says it may.
+  private var pausedByInterruption = false
+
+  private init(messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "vespertv/now_playing", binaryMessenger: messenger)
+    super.init()
+    let center = NotificationCenter.default
+    center.addObserver(
+      self, selector: #selector(interrupted(_:)),
+      name: AVAudioSession.interruptionNotification, object: nil)
+    center.addObserver(
+      self, selector: #selector(routeChanged(_:)),
+      name: AVAudioSession.routeChangeNotification, object: nil)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(nil)
+        return
+      }
+      switch call.method {
+      case "update":
+        self.update(call.arguments as? [String: Any] ?? [:])
+        result(nil)
+      case "clear":
+        self.clear()
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func listen() {
+    guard targets.isEmpty else { return }
+    let center = MPRemoteCommandCenter.shared()
+    func send(_ command: MPRemoteCommand, _ name: String) {
+      command.isEnabled = true
+      let target = command.addTarget { [weak self] _ in
+        self?.channel.invokeMethod("command", arguments: name)
+        return .success
+      }
+      targets.append((command, target))
+    }
+    send(center.playCommand, "play")
+    send(center.pauseCommand, "pause")
+    #if os(iOS)
+      // Not on Apple TV: the Siri Remote's Play/Pause also reaches the app as
+      // a key press there, and two toggles would cancel out (play and pause
+      // do nothing twice).
+      send(center.togglePlayPauseCommand, "toggle")
+    #endif
+    send(center.nextTrackCommand, "next")
+    send(center.previousTrackCommand, "previous")
+    let position = center.changePlaybackPositionCommand
+    position.isEnabled = true
+    let target = position.addTarget { [weak self] event in
+      guard let event = event as? MPChangePlaybackPositionCommandEvent else {
+        return .commandFailed
+      }
+      self?.channel.invokeMethod("seek", arguments: event.positionTime)
+      return .success
+    }
+    targets.append((position, target))
+  }
+
+  private func stopListening() {
+    for (command, target) in targets {
+      command.removeTarget(target)
+      command.isEnabled = false
+    }
+    targets.removeAll()
+  }
+
+  private func update(_ song: [String: Any]) {
+    listen()
+    var info: [String: Any] = [
+      MPMediaItemPropertyTitle: song["title"] as? String ?? "",
+      MPNowPlayingInfoPropertyElapsedPlaybackTime: song["position"] as? Double ?? 0,
+      MPNowPlayingInfoPropertyPlaybackRate: (song["playing"] as? Bool ?? false) ? 1.0 : 0.0,
+      MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+    ]
+    if let artist = song["artist"] as? String, !artist.isEmpty {
+      info[MPMediaItemPropertyArtist] = artist
+    }
+    if let album = song["album"] as? String, !album.isEmpty {
+      info[MPMediaItemPropertyAlbumTitle] = album
+    }
+    if let duration = song["duration"] as? Double, duration > 0 {
+      info[MPMediaItemPropertyPlaybackDuration] = duration
+    }
+    let url = song["art"] as? String
+    if let artwork = artwork, url == artworkUrl {
+      info[MPMediaItemPropertyArtwork] = artwork
+    }
+    MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    if let url = url, url != artworkUrl {
+      loadArtwork(url)
+    } else if url == nil {
+      artworkUrl = nil
+      artwork = nil
+    }
+  }
+
+  /// The cover, downloaded once per song and added when it arrives.
+  private func loadArtwork(_ url: String) {
+    artworkTask?.cancel()
+    artworkUrl = url
+    artwork = nil
+    guard let link = URL(string: url) else { return }
+    let task = URLSession.shared.dataTask(with: link) { [weak self] data, _, _ in
+      guard let data = data, let image = UIImage(data: data) else { return }
+      DispatchQueue.main.async {
+        guard let self = self, self.artworkUrl == url else { return }
+        let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        self.artwork = artwork
+        if var info = MPNowPlayingInfoCenter.default().nowPlayingInfo {
+          info[MPMediaItemPropertyArtwork] = artwork
+          MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        }
+      }
+    }
+    artworkTask = task
+    task.resume()
+  }
+
+  /// A call or Siri takes the sound: V-Musik pauses, and plays again after
+  /// when iOS says it should (mpv's own output ignores interruptions). Only
+  /// while V-Musik is on the lock screen (its commands are on).
+  @objc private func interrupted(_ note: Notification) {
+    guard !targets.isEmpty,
+      let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+      let kind = AVAudioSession.InterruptionType(rawValue: raw)
+    else { return }
+    DispatchQueue.main.async {
+      switch kind {
+      case .began:
+        self.pausedByInterruption = true
+        self.channel.invokeMethod("command", arguments: "pause")
+      case .ended:
+        let options = (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt)
+          .map { AVAudioSession.InterruptionOptions(rawValue: $0) } ?? []
+        if self.pausedByInterruption && options.contains(.shouldResume) {
+          self.channel.invokeMethod("command", arguments: "play")
+        }
+        self.pausedByInterruption = false
+      @unknown default:
+        break
+      }
+    }
+  }
+
+  /// Headphones taken out, AirPods off, the car disconnected: the music
+  /// pauses instead of carrying on out loud (as the Music app does).
+  @objc private func routeChanged(_ note: Notification) {
+    guard !targets.isEmpty,
+      let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+      AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable
+    else { return }
+    DispatchQueue.main.async {
+      self.channel.invokeMethod("command", arguments: "pause")
+    }
+  }
+
+  private func clear() {
+    artworkTask?.cancel()
+    artworkTask = nil
+    artworkUrl = nil
+    artwork = nil
+    MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    stopListening()
   }
 }

@@ -589,6 +589,12 @@ button (shown with a video, looked up once + kept on the queue + saved `'mv'`, h
 page with a fake player (OK / Play-Pause / Right / Left, Back pops with the position, the end pops `ended`, no file -> the
 YouTube link -> "Couldn't play the video.").
 
+## V-Musik server: Apple plays V-Musik from a box (2026-12-06)
+
+A box or computer shares its V-Musik as a small Jellyfin-style server; an iPhone / Apple TV adds it in Media Hub and
+gets the V-Musik tab with these same screens, asking through `MusicCatalog` (`YtmClient` here, `ServerMusicCatalog`
+there). Everything: dev-notes/vmusik-server.md.
+
 ## Not done yet / ideas
 
 - Equalizer (Android `audiofx.Equalizer` on the session's audio id; mpv `af`), crossfade, downloads for offline
