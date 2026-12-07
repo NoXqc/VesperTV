@@ -1,6 +1,7 @@
 package com.nox.nox_iptv
 
 import android.app.Activity
+import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -57,8 +58,22 @@ class LauncherChannels(activity: Activity) {
         }
     }
 
-    /** The app was opened (or brought back) from one of our cards. */
+    /**
+     * The app was opened (or brought back) from one of our cards, or from the launcher's search
+     * (LauncherSearchProvider.kt): a picked result's vespertv://launcher/find link, or "search in
+     * VesperTV" (ACTION_SEARCH), which becomes a find link with the text (`q`).
+     */
     fun onIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEARCH) {
+            val text = intent.getStringExtra(SearchManager.QUERY)?.trim()
+            // Once: recreating the activity must not search again.
+            intent.action = Intent.ACTION_MAIN
+            if (text.isNullOrEmpty()) return
+            pendingLink = Uri.Builder().scheme(scheme).authority(HOST).path("find")
+                .appendQueryParameter("q", text.take(200)).build().toString()
+            channel?.invokeMethod("link", null)
+            return
+        }
         val data = intent?.data ?: return
         if (data.scheme != scheme || data.host != HOST) return
         pendingLink = data.toString()

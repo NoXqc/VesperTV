@@ -826,6 +826,10 @@ class StorageService {
       _prefs.setBool(AppConstants.keyLauncherRows, value);
   bool getLauncherLive() =>
       _prefs.getBool(AppConstants.keyLauncherLive) ?? true;
+  bool getLauncherSearch() =>
+      _prefs.getBool(AppConstants.keyLauncherSearch) ?? true;
+  Future<void> setLauncherSearch(bool value) =>
+      _prefs.setBool(AppConstants.keyLauncherSearch, value);
   Future<void> setLauncherLive(bool value) =>
       _prefs.setBool(AppConstants.keyLauncherLive, value);
   String? getLauncherState() => _prefs.getString(AppConstants.keyLauncherState);
@@ -3155,6 +3159,7 @@ class StorageService {
     AppConstants.keyStartSection,
     AppConstants.keyLauncherRows,
     AppConstants.keyLauncherLive,
+    AppConstants.keyLauncherSearch,
     AppConstants.keyBackgroundSync,
     AppConstants.keyLaunchWithProfiles,
     AppConstants.keyProfileRelock,

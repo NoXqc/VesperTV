@@ -56,6 +56,7 @@ import 'services/remote_buttons.dart';
 import 'services/channel_numbers.dart';
 import 'services/startup_quiet.dart';
 import 'services/launcher_channels.dart';
+import 'services/launcher_search.dart';
 import 'services/sync_link.dart';
 import 'screens/settings/sync_screen.dart' show openSyncLink;
 import 'screens/launcher_open.dart';
@@ -1620,8 +1621,19 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             onHide: _playbackService.noteHidden,
             onResume: () => unawaited(_playbackService.comeBack()));
       }
+      // The TV launcher's search (Settings > Interface > Search from the TV
+      // home screen): its index is brought up to date when the app goes away.
+      LauncherSearch.instance.attach(
+          storage: _storage,
+          playlist: _playlistManager,
+          hub: _archiveService,
+          prefs: _preferences,
+          catalog: _catalogDb);
       _launcherLifecycle = AppLifecycleListener(
-          onHide: LauncherChannels.instance.appHidden,
+          onHide: () {
+            LauncherChannels.instance.appHidden();
+            LauncherSearch.instance.appHidden();
+          },
           onShow: LauncherChannels.instance.appShown);
 
       // Restores category lists (small, fast regardless of catalog size —
@@ -1916,6 +1928,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         // before it could send them), after the launch's busy seconds.
         unawaited(StartupQuiet.after(const Duration(seconds: 20))
             .then((_) => LauncherChannels.instance.publish()));
+        // The launcher search's index, once the lists have settled.
+        unawaited(StartupQuiet.after(const Duration(seconds: 45))
+            .then((_) => LauncherSearch.instance.refresh()));
         await Future.wait([
           _autoResumeLastChannel(),
           PerfDiagnostics.task('epgInit', _epgService.init),

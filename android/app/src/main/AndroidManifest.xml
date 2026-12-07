@@ -133,6 +133,16 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="${linkScheme}" android:host="ytm"/>
             </intent-filter>
+            <!-- The TV launcher's search (LauncherSearchProvider.kt, res/xml/searchable.xml):
+                 Android TV's global search lists VesperTV's titles; a picked one comes back as
+                 the VIEW link above, "search in VesperTV" as SEARCH (LauncherChannels.kt opens
+                 the app's Search with the text). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEARCH"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.app.searchable"
+                android:resource="@xml/searchable"/>
             <!-- Vesper AI as the device's assistant (opt-in, set by the user:
                  adb shell settings put secure assistant
                  com.nox.nox_iptv/.MainActivity). See VoiceBridge.onIntent. -->
@@ -233,6 +243,13 @@
         <provider
             android:name=".LauncherArtProvider"
             android:authorities="${applicationId}.launcherart"
+            android:exported="true" />
+        <!-- The TV launcher's search over VesperTV's titles (LauncherSearchProvider.kt). Exported:
+             the system's search app asks it; the provider itself answers only that app (it holds
+             GLOBAL_SEARCH), adb's shell and VesperTV. Read only. -->
+        <provider
+            android:name=".LauncherSearchProvider"
+            android:authorities="${applicationId}.search"
             android:exported="true" />
         <!-- The covers in Android Auto's V-Musik lists (the car loads pictures only from the phone). -->
         <provider

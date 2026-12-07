@@ -5391,6 +5391,10 @@ const Map<String, String> kPl = {
       "Usuwa kartę V-Musik (muzyka z Twojego serwera V-Musik).",
   "Sound, look and storage":
       "Dźwięk, wygląd i pamięć",
+  // Settings > Interface > Search from the TV home screen (2026-12-07).
+  "Search from the TV home screen": "Szukaj z ekranu głównego TV",
+  "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
+      "Wyszukiwarka telewizora znajduje Twoje kanały, filmy i seriale i otwiera je w VesperTV. Ukryte kanały i grupy, grupy zablokowane PIN-em i grupy dla dorosłych nigdy się tam nie pojawiają. Tylko ekrany główne Android TV: wyszukiwarka Google TV i Fire TV pokazuje tylko aplikacje ich partnerów.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

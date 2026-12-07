@@ -1286,3 +1286,62 @@ is two requests). OK = `showGameHighlights` (the game's list, plays as before), 
 held on a game; the remote goes to the newest game once the list loads unless it already moved. Phones: two-line rows,
 chips scroll sideways. 12 strings x 8 languages; remote.html "Highlights by league, day and team" + guide.json.
 test/sports_highlights_screen_test.dart (10). Not tried on a box.
+
+## The TV launcher's search finds VesperTV's titles (2026-12-07, Claude, `claude/launcher-search`)
+Owner: "android launcher can search through vesper content". Settings > Appearance > Tabs > **Search from the TV home
+screen** (Android TV boxes only, **on by default**, device-only `vesper_launcher_search`, in `_syncSkipExact` like the
+launcher rows). Which launchers can ask an app at all (researched 2026-12-07):
+- **Android TV home (classic launcher) + the Google app for Android TV (Katniss): yes.** System search queries every
+  installed app whose searchable has `includeInGlobalSearch` (developer.android.com/training/tv/discovery/searchable);
+  sideloaded apps work (SmartTube, Kodi-style apps reported); the viewer can untick apps under Settings > Google
+  Assistant > Searchable apps. No allowlist found. Results come as a row per app.
+- **Google TV (Chromecast, onn, Google TV Streamer): no.** Search is Google's cloud catalog (Media Actions feed, partners
+  only; Jellyfin lost its results moving to Google TV). Engage SDK = Continue Watching / recommendations, allowlisted.
+- **Projectivy: no search of its own** (spocky, miproja1 #82 / #34): its search opens the box's system search, so on a
+  classic Android TV box Katniss still asks us (not tested).
+- **Fire TV: no** (Amazon's catalog, Universal Search and Browse, partner programme).
+- **Phones: not built.** Pixel Launcher's search shows app shortcuts (ShortcutManager, 15 at most: not a catalog);
+  AppSearch documents from a third-party app aren't shown by any launcher found; Samsung Finder may read a searchable
+  provider (unclear, untested). Possible later: favourite channels as app shortcuts.
+
+**How (Android):** `res/xml/searchable.xml` on MainActivity (SEARCH filter + `android.app.searchable`), authority from
+`build.gradle.kts` `resValue` (`<applicationId>.search`, so the alpha has its own; `buildFeatures.resValues`).
+`LauncherSearchProvider.kt` answers `search_suggest_query` from disk, never by starting the UI (the launcher asks with
+the app in the background or not running): Dart's index in `files/launcher_search/` (`LauncherSearch`,
+lib/services/launcher_search.dart) + the catalog database for movies / shows (its own connection, read-write + WAL like
+`CatalogDatabase` (a read-only or non-WAL connection would change / fail on the journal mode), SELECT only, no collators).
+Files: `scope.json` (version 1, on, live / movies / shows / hub, catalog path, shown playlists, per playlist the hidden
+groups, groups with a PIN lock (opened or not: the launcher is used after VesperTV is left), a kids profile's allowlist
+(adult names out), `adultGroupWords`, the result labels in the app's language), `live.tsv` (the viewer's
+`visibleChannels('tv')` minus locked / adult groups and adult names, one per folded name, 60k max), `hub.tsv` +
+`hub_items.json` (Media Hub titles of the movie / show rows loaded in this run, never a source under Other or a custom
+type, 1500 max; none on a kids profile; a run that never opened Media Hub keeps the earlier run's titles whose source is
+still on and not under Other, `keptHubTitles`). Lines: `" " + fold \t id \t title \t image \t year`; folding = TitleSearch's
+(`SearchFold` in LauncherSearchIndex.kt mirrors it, same test cases). Written ~45 s after start and 3 s after each trip to
+the background, live lines only when `liveViewSignature` (+ viewer, Live TV tab) changed, each file through a temp + rename.
+Movies / shows: `search_name LIKE` per word on the shown playlists, prefix first, 300 rows, then the scope, ranked like
+Search, one per title + year, 12 per kind, 30 in all (rank, then live / movie / show / Media Hub). Pictures only plain
+public links (`safeImage`). Year / length are "required" columns: a title without a year gets this year there (never in
+the text), length 0. Only the system search app (GLOBAL_SEARCH), adb's shell and the app itself get answers; other apps
+on the box get nothing. Logcat tag `VesperSearch`: counts and ms, never the text.
+
+**Opening:** a result's link is `vespertv://launcher/find?t=live|vod|series&id=` or `t=hub&k=`; "search in VesperTV"
+(ACTION_SEARCH) becomes `find?q=`. `LauncherChannels.kt onIntent` keeps it as the pending link (so startup's resume stays
+out of its way), Dart's `LauncherChannels.openPending` -> `LauncherSearch.resolve`: looked up again for the viewer in use
+(`PlaylistManager.launcherMovie` / `launcherShow`: playlist shown, not hidden, no lock, not adult; a live channel among
+`visibleChannels`, not under a lock; Media Hub: its source still on and not Other) -> `openLauncherCard` (channel plays,
+movie / show page, Media Hub page; `q` = Search with the text). Gone = nothing opens (log `Launcher: search result ...`).
+Send log: `LauncherSearch: on, [kids profile, ]live N, movies N, shows N, Media Hub N (P playlists)` (movies / shows =
+the catalog's category counts through the scope, counted again only when the scope or `writeGeneration` changed) or
+`LauncherSearch: off`.
+Apple: nothing built. iPhone / Mac: Core Spotlight (`CSSearchableIndex` items + a `NSUserActivity` continuation) could
+put titles in Spotlight; Apple TV: its search is the TV app's catalog (Apple's video partner programme), Core Spotlight on
+tvOS not confirmed. 2 strings x 8 languages; remote.html row + guide.json.
+Tests: test/launcher_search_test.dart (12), LauncherSearchIndexTest (Kotlin, 11).
+**Emulator (Android TV 16, APK 1229):** index `live 7, movies 8, shows 2, Media Hub 10` with the demo playlists;
+`adb shell content query --uri content://com.nox.nox_iptv.search/search_suggest_query/<text>` answers in 1-16 ms, also
+with the app force-stopped (no activity started); a live result played full screen, a movie / show / Media Hub result
+opened its page (cold and warm), ACTION_SEARCH opened Search with the text, a stale id opened nothing. The emulator image
+has no Google app for Android TV (Katniss), so its launcher's Search sends ASSIST (an app chooser) and no launcher results
+could be seen: **the real launcher row needs a real Android TV box** (Homatics: check Settings > Google Assistant >
+Searchable apps lists VesperTV). Phone emulator: no index (not a TV), provider empty, app fine.

@@ -776,6 +776,14 @@
     "url": "https://vespertv.app/remote.html#Home"
   },
   {
+    "id": "ce442448a9fec8c2",
+    "category": "Home",
+    "title": "Find VesperTV's channels, movies and shows from the TV's search",
+    "answer": "On a box with the classic Android TV home screen, type or say a name in the TV's own search (Projectivy has no search of its own: it is the box's search): your live channels, movies, shows and the Media Hub titles you browsed show up in a VesperTV row. OK on one plays the channel or opens the movie / show page in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there; a Kids profile shows only its own groups. If no VesperTV row shows, check the TV's Settings > Google Assistant (or Search) > Searchable apps. Google TV (Chromecast, onn, Google TV Streamer) and Fire TV search only their partners' apps, so nothing shows there. Turn the switch off to keep VesperTV out of the TV's search.",
+    "controls": "TV home screen → Search · Settings > Appearance > Tabs > Search from the TV home screen",
+    "url": "https://vespertv.app/remote.html#Home"
+  },
+  {
     "id": "edf33b1f9e41b606",
     "category": "Home",
     "title": "Two Continue Watching rows",

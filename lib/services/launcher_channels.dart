@@ -16,6 +16,7 @@ import 'app_preferences.dart';
 import 'archive_service.dart';
 import 'epg_service.dart';
 import 'episode_alerts.dart';
+import 'launcher_search.dart';
 import 'multiview_sports.dart';
 import 'playback_service.dart';
 import 'playlist_manager.dart';
@@ -65,10 +66,11 @@ class LauncherCard {
   final String key;
 
   /// Watch Next: 'continue', 'next', 'new' or 'watchlist'; a channel row:
-  /// 'row'.
+  /// 'row'; a launcher search result: 'search' (LauncherSearch.resolve).
   final String kind;
 
-  /// 'movie', 'episode', 'series', 'channel' or 'event' (a live game).
+  /// 'movie', 'episode', 'series', 'channel' or 'event' (a live game);
+  /// 'search' = the app's Search with [title] typed.
   final String type;
   final String title;
   final String? description;
@@ -246,7 +248,22 @@ class LauncherChannels {
     } catch (_) {
       return;
     }
-    final key = link == null ? null : Uri.tryParse(link)?.queryParameters['k'];
+    final uri = link == null ? null : Uri.tryParse(link);
+    if (uri != null && uri.path == '/find') {
+      // The launcher's search (LauncherSearch): a picked result, or a
+      // search typed there for VesperTV.
+      _openedAt = DateTime.now();
+      final card = await LauncherSearch.instance.resolve(uri);
+      if (card == null) {
+        debugPrint('Launcher: search result ${uri.queryParameters['t']} '
+            'no longer here');
+        return;
+      }
+      debugPrint('Launcher: open search ${card.type}');
+      await open?.call(card);
+      return;
+    }
+    final key = uri?.queryParameters['k'];
     if (key == null) return;
     _openedAt = DateTime.now();
     final isLive = key.startsWith('live:');
@@ -428,10 +445,9 @@ class LauncherChannels {
     return state;
   }
 
-  /// Only plain public images go to the launcher (other apps load them): a
-  /// media server's image link carries its access key (Jellyfin / Emby
+  /// Only plain public images go to the launcher (other apps load them; the
+  /// launcher's search too, LauncherSearch): a media server's image link carries its access key (Jellyfin / Emby
   /// `api_key`, Plex `X-Plex-Token`), and a playlist's can carry its login.
-  @visibleForTesting
   static String? safeImage(String? url) {
     if (url == null || url.isEmpty) return null;
     final uri = Uri.tryParse(url);
@@ -460,7 +476,6 @@ class LauncherChannels {
 
   /// A Media Hub title's art: its own images when they're public, else
   /// Cinemeta's by IMDb id (a media server's own images carry its key).
-  @visibleForTesting
   static ({String? image, bool poster}) hubArt(
       {String? background, String? poster, String? imdb}) {
     final wide = safeImage(background);
@@ -486,7 +501,6 @@ class LauncherChannels {
   }
 
   /// [prefix] (readable in the Send log) + a hash of what the card is.
-  @visibleForTesting
   static String cardKey(String prefix, String identity) =>
       '$prefix:${sha1.convert(utf8.encode(identity)).toString().substring(0, 16)}';
 

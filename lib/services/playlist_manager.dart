@@ -10,6 +10,7 @@ import '../models/playlist_profile.dart';
 import '../models/series_details.dart';
 import '../models/vod_details.dart';
 import '../models/xtream_series.dart';
+import '../utils/adult_groups.dart';
 import '../utils/channel_name_matching.dart';
 import '../utils/constants.dart';
 import '../utils/favorite_live_sort.dart';
@@ -2273,6 +2274,76 @@ class PlaylistManager extends ChangeNotifier {
         .where((c) => !_isHiddenForActiveViewer(c.playlistId, c.group))
         .take(limit)
         .toList();
+  }
+
+  // --- The TV launcher's search (LauncherSearch) --------------------------
+
+  /// What the launcher's search may show of Movies / TV Shows for the viewer
+  /// in use, per shown playlist (in order): the groups they hid, the groups
+  /// with a PIN lock (opened in this run or not: the launcher is there after
+  /// VesperTV is left) and, for a kids profile, its allowlist (adult names
+  /// out). LauncherSearchProvider.kt applies it to the catalog database.
+  ({
+    List<String> playlists,
+    Map<String, List<String>> hidden,
+    Map<String, List<String>>? allowed,
+    Map<String, List<String>> locks,
+  }) launcherSearchScope() {
+    final sessions = _enabledSessionsSorted;
+    return (
+      playlists: [for (final s in sessions) s.profile.id],
+      // A kids profile's saved hides are "everything off the allowlist":
+      // the allowlist says it.
+      hidden: _activeViewerRestricted
+          ? const {}
+          : {
+              for (final s in sessions)
+                if (s.savedHiddenGroups.isNotEmpty)
+                  s.profile.id: s.savedHiddenGroups.toList(),
+            },
+      allowed: _activeViewerRestricted
+          ? {
+              for (final s in sessions)
+                s.profile.id: [
+                  for (final g in _storage.getShownGroups(s.profile.id))
+                    if (!isAdultGroupName(g)) g,
+                ],
+            }
+          : null,
+      locks: {
+        for (final s in sessions)
+          if (s.groupLocks.isNotEmpty) s.profile.id: s.groupLocks.toList(),
+      },
+    );
+  }
+
+  /// A launcher search result's movie, if the viewer in use still sees it:
+  /// playlist shown, group not hidden, never locked, not an adult group.
+  Future<Channel?> launcherMovie(String id) async {
+    final rows = await _catalogDb.getVodByIds([id]);
+    final c = rows.firstOrNull;
+    if (c == null ||
+        !isPlaylistEnabled(c.playlistId) ||
+        _isHiddenForActiveViewer(c.playlistId, c.group) ||
+        isChannelUnderLock(c) ||
+        isAdultGroupName(c.group)) {
+      return null;
+    }
+    return c;
+  }
+
+  /// [launcherMovie] for a show.
+  Future<XtreamSeries?> launcherShow(String id) async {
+    final rows = await _catalogDb.getSeriesByIds([id]);
+    final s = rows.firstOrNull;
+    if (s == null ||
+        !isPlaylistEnabled(s.playlistId) ||
+        _isHiddenForActiveViewer(s.playlistId, s.categoryId) ||
+        hasGroupLock(s.playlistId, s.categoryId) ||
+        isAdultGroupName(s.categoryId)) {
+      return null;
+    }
+    return s;
   }
 
   /// The movie categories [playlistId]'s provider lists now (what the Movies

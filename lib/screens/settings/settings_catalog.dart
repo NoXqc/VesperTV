@@ -24,6 +24,7 @@ import '../../services/desktop_timeshift.dart' show copyLimitGb;
 import '../../services/device_defaults.dart';
 import '../../services/external_player.dart';
 import '../../services/launcher_channels.dart';
+import '../../services/launcher_search.dart';
 import '../../services/playback_service.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/recording_service.dart';
@@ -716,6 +717,19 @@ class SettingsCatalog {
                 onChanged: (v) {
                   prefs.setLauncherLive(v);
                   unawaited(LauncherChannels.instance.publish(force: true));
+                }),
+          // Android TV's global search (LauncherSearchProvider.kt).
+          if (Platform.isAndroid && prefs.isTelevision)
+            SettingsToggle(
+                id: 'launcher_search',
+                icon: Icons.manage_search,
+                title: tr('Search from the TV home screen'),
+                help: tr(
+                    "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps."),
+                value: prefs.launcherSearch,
+                onChanged: (v) {
+                  prefs.setLauncherSearch(v);
+                  unawaited(LauncherSearch.instance.refresh(force: true));
                 }),
         ]),
         SettingsSection(title: tr('Live TV'), [

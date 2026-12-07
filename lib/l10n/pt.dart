@@ -5558,6 +5558,10 @@ const Map<String, String> kPt = {
       "Remove o separador V-Musik (música do teu servidor V-Musik).",
   "Sound, look and storage":
       "Som, aspeto e armazenamento",
+  // Settings > Interface > Search from the TV home screen (2026-12-07).
+  "Search from the TV home screen": "Pesquisar a partir do ecrã inicial da TV",
+  "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
+      "A pesquisa da TV encontra os seus canais, filmes e séries e abre-os no VesperTV. Canais e grupos ocultos, grupos bloqueados com o PIN e grupos para adultos nunca aparecem lá. Só ecrãs iniciais Android TV: a pesquisa do Google TV e do Fire TV só mostra as apps dos seus parceiros.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

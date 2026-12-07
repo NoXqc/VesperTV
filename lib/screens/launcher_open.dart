@@ -14,6 +14,7 @@ import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
 import 'movie_detail_screen.dart';
 import 'player_screen.dart';
+import 'search_screen.dart';
 import 'series_detail_screen.dart';
 import 'sports_screen.dart';
 
@@ -21,10 +22,18 @@ import 'sports_screen.dart';
 /// opens from Home's rows: an IPTV movie or show on its page, a Media Hub
 /// title resumed (or its page, from the Watch list or a new episode), a
 /// favourite channel or a live game's channel full screen (a game no
-/// longer on: Sports Trak). Over whatever was open, like a fresh pick.
+/// longer on: Sports Trak). Over whatever was open, like a fresh pick. The
+/// launcher's search results (LauncherSearch) open the same ways.
 Future<void> openLauncherCard(NavigatorState nav, LauncherCard card) async {
   nav.popUntil((r) => r.isFirst);
   final context = nav.context;
+  if (card.type == 'search') {
+    // "Search in VesperTV" from the launcher's search: the app's Search.
+    await nav.push(MaterialPageRoute(
+        builder: (_) =>
+            SearchScreen(initialScope: 'TV', initialQuery: card.title)));
+    return;
+  }
   if (card.hubItem case final item?) {
     await openArchiveContinuation(context, item);
     return;
