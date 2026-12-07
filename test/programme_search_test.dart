@@ -1,0 +1,120 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/models/epg_program.dart';
+import 'package:nox_iptv/services/epg_database.dart';
+import 'package:nox_iptv/services/epg_service.dart';
+import 'package:nox_iptv/services/programme_search.dart';
+import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/utils/title_search.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// Search's programmes (Discord suggestion "Program search": "The ability to
+/// search for programs when doing a search like on Tivimate"): the guide's
+/// titles folded and matched like channel names, then those titles' airings
+/// on now or to come.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('matching the guide\'s titles', () {
+    final titles = prepareProgrammeTitles([
+      'Hockey Tonight',
+      'NHL Hockey Night',
+      'Hockey Night in Canada',
+      'Télématin',
+      'НОВИНИ',
+      'Le Journal',
+    ]);
+
+    test('every word, best first: starting with them, together, apart', () {
+      expect(rankProgrammeTitles(TitleSearch('hockey night'), titles), [
+        'Hockey Night in Canada',
+        'NHL Hockey Night',
+        // Both words are in it ("to-night"), as in channel search.
+        'Hockey Tonight',
+      ]);
+      expect(rankProgrammeTitles(TitleSearch('hockey night'), titles, max: 1),
+          ['Hockey Night in Canada']);
+      expect(rankProgrammeTitles(TitleSearch('cricket'), titles), isEmpty);
+    });
+
+    test('case and accents folded, any script', () {
+      expect(
+          rankProgrammeTitles(TitleSearch('TELEMATIN'), titles), ['Télématin']);
+      expect(rankProgrammeTitles(TitleSearch('новини'), titles), ['НОВИНИ']);
+    });
+
+    test('on now: from its start to its end', () {
+      final now = DateTime(2026, 12, 6, 21);
+      EpgProgram at(int startMin, int stopMin) => EpgProgram(
+          channelId: 'c',
+          title: 't',
+          start: now.add(Duration(minutes: startMin)),
+          stop: now.add(Duration(minutes: stopMin)));
+      expect(programmeOnNow(at(-30, 30), now), isTrue);
+      expect(programmeOnNow(at(0, 30), now), isTrue);
+      expect(programmeOnNow(at(-30, 0), now), isFalse, reason: 'just ended');
+      expect(programmeOnNow(at(1, 30), now), isFalse, reason: 'to come');
+    });
+  });
+
+  group('on a real guide', () {
+    late Database db;
+    late EpgService epg;
+
+    setUp(() async {
+      sqfliteFfiInit();
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await EpgDatabase.createSchema(db);
+      final guide = EpgDatabase(database: db);
+      final now = DateTime.now();
+      int at(Duration d) => now.add(d).millisecondsSinceEpoch;
+      EpgRow row(String ch, Duration start, Duration length, String title) => (
+            channelId: ch,
+            startMs: at(start),
+            stopMs: at(start + length),
+            title: title,
+            description: null,
+          );
+      const hour = Duration(hours: 1), day = Duration(days: 1);
+      final run = guide.startSync('g');
+      await guide.syncBatch(run, [
+        // Over: never listed.
+        row('tsn.ca', -hour * 3, hour * 2, 'Hockey Night in Canada'),
+        // On now.
+        row('tsn.ca', -const Duration(minutes: 30), hour * 2,
+            'Hockey Night in Canada'),
+        // Tomorrow.
+        row('cbc.ca', day, hour * 2, 'Hockey Night in Canada'),
+        // Past the week searched.
+        row('cbc.ca', day * 9, hour * 2, 'Hockey Night in Canada'),
+        row('tv5.fr', hour * 2, hour, 'Télématin'),
+        row('tsn.ca', hour * 3, hour, 'SportsCentre'),
+      ]);
+      await guide.finishSync(run);
+      epg = EpgService(storage, database: guide);
+    });
+
+    tearDown(() => db.close());
+
+    test('the airings on now and this week, soonest first', () async {
+      final found = await epg.searchProgrammes('hockey night');
+      expect([for (final p in found) '${p.channelId} ${p.title}'],
+          ['tsn.ca Hockey Night in Canada', 'cbc.ca Hockey Night in Canada']);
+      expect(programmeOnNow(found.first, DateTime.now()), isTrue);
+
+      final tele = await epg.searchProgrammes('TELEMATIN');
+      expect(tele.single.channelId, 'tv5.fr');
+      expect(await epg.searchProgrammes('cricket'), isEmpty);
+      expect(await epg.searchProgrammes('   '), isEmpty);
+    });
+
+    test('limit: the soonest airings first', () async {
+      final found =
+          await epg.searchProgrammes('hockey night', limit: 1, maxTitles: 5);
+      expect(found.single.channelId, 'tsn.ca');
+    });
+  });
+}

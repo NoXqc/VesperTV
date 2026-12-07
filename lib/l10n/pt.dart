@@ -406,6 +406,7 @@ const Map<String, String> kPt = {
   "Networks": "Emissoras",
   "Other sports channels": "Outros canais de desporto",
   "On now": "A emitir agora",
+  "Programmes": "Programas",
   "No channel matches these filters.":
       "Nenhum canal corresponde a estes filtros.",
   "No sports channels found in your playlists.":

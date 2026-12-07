@@ -406,6 +406,7 @@ const Map<String, String> kIt = {
   "Networks": "Reti",
   "Other sports channels": "Altri canali sportivi",
   "On now": "In onda",
+  "Programmes": "Programmi",
   "No channel matches these filters.":
       "Nessun canale corrisponde a questi filtri.",
   "No sports channels found in your playlists.":

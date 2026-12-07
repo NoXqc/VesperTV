@@ -72,6 +72,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "fbdb5516422d7758",
+    "category": "Live TV",
+    "title": "Find a show in the TV guide",
+    "answer": "Search also looks through the TV guide: under Live TV, Programmes lists the shows whose title matches what you typed (on now or in the next 7 days; capitals and accents don't matter), each with its channel and when it airs, soonest first. OK on one that's on now plays its channel; on one to come it opens the guide's menu for that show (a reminder, Record this show, Record series…), and hold OK opens that menu too. Only your own channels count: a hidden channel never shows. Its switch has Row (cards) and List (a line each, with how far along the show on now is).",
+    "controls": "Search › Programmes",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "9913ba0b42e9125a",
     "category": "Live TV",
     "title": "Jump 10 groups or channels",

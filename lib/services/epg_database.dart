@@ -298,6 +298,43 @@ class EpgDatabase {
     return result;
   }
 
+  /// Every programme title on between [fromMs] and [toMs], each once
+  /// (Search's programmes match them in Dart: `programme_search.dart`).
+  Future<List<String>> titlesBetween(int fromMs, int toMs) async {
+    if (toMs <= fromMs) return const [];
+    final rows = await _read(
+        'SELECT DISTINCT title FROM programme WHERE stop > ? AND start < ?',
+        [fromMs, toMs]);
+    return [
+      for (final r in rows)
+        if (r['title'] case final String t) t
+    ];
+  }
+
+  /// The airings of [titles] on between [fromMs] and [toMs], soonest first,
+  /// at most [limit].
+  Future<List<EpgRow>> programmesTitled(
+      List<String> titles, int fromMs, int toMs,
+      {int limit = 300}) async {
+    if (titles.isEmpty || toMs <= fromMs) return const [];
+    final marks = List.filled(titles.length, '?').join(',');
+    final rows = await _read(
+        'SELECT channel_id, start, stop, title, descr FROM programme '
+        'WHERE stop > ? AND start < ? AND title IN ($marks) '
+        'ORDER BY start, channel_id LIMIT ?',
+        [fromMs, toMs, ...titles, limit]);
+    return [
+      for (final r in rows)
+        (
+          channelId: r['channel_id'] as String,
+          startMs: r['start'] as int,
+          stopMs: r['stop'] as int,
+          title: r['title'] as String,
+          description: r['descr'] as String?,
+        )
+    ];
+  }
+
   Future<void>? _sportsIndex;
   final Map<int, (Future<List<EpgRow>>, DateTime)> _sportsSlices = {};
 

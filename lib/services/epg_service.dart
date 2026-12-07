@@ -13,9 +13,11 @@ import 'perf_diagnostics.dart';
 import '../utils/constants.dart';
 import 'epg_database.dart';
 import 'epg_channel_info.dart';
+import 'programme_search.dart';
 import 'xmltv_parser.dart';
 import 'storage_service.dart';
 import '../l10n/l10n.dart';
+import '../utils/title_search.dart';
 
 /// One playlist's EPG URL plus the channel ids it's allowed to populate
 /// programmes for — see [EpgService.refresh]'s doc comment.
@@ -1129,6 +1131,89 @@ class EpgService extends ChangeNotifier {
       if (p.start.isAfter(now)) return p;
     }
     return null;
+  }
+
+  /// Search's programmes (Discord suggestion "Program search", like
+  /// TiviMate's): the airings on now or within [ahead] of the titles that
+  /// hold every word of [query] (folded: case, accents, any script; the
+  /// [maxTitles] best titles), soonest first, at most [limit]. Channel ids
+  /// come back normalized ([normalizeEpgId]). The guide's titles are read
+  /// once and kept 10 minutes or until the guide updates.
+  Future<List<EpgProgram>> searchProgrammes(String query,
+      {Duration ahead = const Duration(days: 7),
+      int maxTitles = 60,
+      int limit = 300}) async {
+    final search = TitleSearch(query);
+    if (search.terms.isEmpty) return const [];
+    final now = DateTime.now();
+    final until = now.add(ahead);
+    try {
+      final titles = await _searchTitles(now, until);
+      final picked = rankProgrammeTitles(search, titles, max: maxTitles);
+      if (picked.isEmpty) return const [];
+      final rows = await _db.programmesTitled(
+          picked, now.millisecondsSinceEpoch, until.millisecondsSinceEpoch,
+          limit: limit);
+      return rows.map(_toProgram).toList();
+    } catch (e) {
+      debugPrint('EpgService: programme search failed: $e');
+      return const [];
+    }
+  }
+
+  ({
+    DateTime at,
+    DateTime? guide,
+    List<(String, FoldedTitle)> titles
+  })? _programmeTitles;
+  Future<List<(String, FoldedTitle)>>? _programmeTitlesLoading;
+  int _programmeTitlesGen = 0;
+
+  /// Search opened: the guide's titles start loading, so the first
+  /// programme search doesn't wait for them (about a second on a big guide).
+  void warmProgrammeSearch() {
+    final now = DateTime.now();
+    unawaited(_searchTitles(now, now.add(const Duration(days: 7))).then((_) {},
+        onError: (Object e) {
+      debugPrint('EpgService: programme titles not read: $e');
+    }));
+  }
+
+  /// Search closed: its titles (tens of thousands on a big guide) aren't
+  /// kept for the rest of the app's life.
+  void releaseProgrammeSearch() {
+    _programmeTitlesGen++;
+    _programmeTitles = null;
+  }
+
+  Future<List<(String, FoldedTitle)>> _searchTitles(
+      DateTime now, DateTime until) {
+    final kept = _programmeTitles;
+    if (kept != null &&
+        kept.guide == lastUpdated &&
+        now.difference(kept.at) < const Duration(minutes: 10)) {
+      return Future.value(kept.titles);
+    }
+    final gen = _programmeTitlesGen;
+    return _programmeTitlesLoading ??= () async {
+      try {
+        final watch = Stopwatch()..start();
+        final raw = await _db.titlesBetween(
+            now.millisecondsSinceEpoch, until.millisecondsSinceEpoch);
+        final prepared = raw.length < 2000
+            ? prepareProgrammeTitles(raw)
+            : await compute(prepareProgrammeTitles, raw);
+        // Search closed meanwhile: answer this search, keep nothing.
+        if (gen == _programmeTitlesGen) {
+          _programmeTitles = (at: now, guide: lastUpdated, titles: prepared);
+        }
+        debugPrint('EpgService: ${prepared.length} programme titles for '
+            'search in ${watch.elapsedMilliseconds} ms');
+        return prepared;
+      } finally {
+        _programmeTitlesLoading = null;
+      }
+    }();
   }
 
   /// Programmes starting between [from] and [to] whose title contains any

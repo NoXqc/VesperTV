@@ -8,12 +8,16 @@ import 'package:provider/provider.dart';
 
 import '../models/archive_models.dart';
 import '../models/channel.dart';
+import '../models/epg_program.dart';
 import '../models/xtream_series.dart';
 import '../services/app_preferences.dart';
 import '../services/archive_ready_watch.dart';
 import '../services/archive_service.dart';
 import '../services/catalog_database.dart';
 import '../services/desktop_mini_player.dart';
+import '../services/epg_service.dart';
+import '../services/programme_search.dart';
+import '../widgets/programme_actions.dart';
 import '../services/external_player.dart';
 import 'external_player_open.dart';
 import '../services/playback_service.dart';
@@ -178,6 +182,14 @@ class _SearchScreenState extends State<SearchScreen> {
   List<XtreamSeries>? _dbSeriesResults;
   Timer? _searchDebounce;
 
+  /// The TV guide's programmes whose title matches (Discord suggestion
+  /// "Program search": "like on Tivimate"), each with the channel it airs
+  /// on (the viewer's own channels only: a hidden one never shows); null =
+  /// not searched yet for this text.
+  List<(EpgProgram, Channel)>? _programmes;
+  Timer? _programmeDebounce;
+  EpgService? _guide;
+
   /// Media Hub matches (its sources' search + loaded rows, Other left out),
   /// by type; asked over the network, so on their own, slower debounce.
   List<(ArchiveSource, ArchiveMeta)> _hubMovies = const [];
@@ -310,6 +322,13 @@ class _SearchScreenState extends State<SearchScreen> {
     unawaited(playlist
         .ensureLiveChannelsLoaded()
         .then((_) => _foldLiveNames(playlist)));
+    // The guide's titles for programme search, read while the keyboard
+    // opens; let go when the page closes.
+    try {
+      _guide = context.read<EpgService>()..warmProgrammeSearch();
+    } catch (_) {
+      _guide = null; // No guide here (a test without one).
+    }
     final initial = widget.initialQuery?.trim() ?? '';
     if (initial.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -336,6 +355,8 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _programmeDebounce?.cancel();
+    _guide?.releaseProgrammeSearch();
     _hubDebounce?.cancel();
     _hubPublish?.cancel();
     for (final node in [
@@ -366,6 +387,13 @@ class _SearchScreenState extends State<SearchScreen> {
     if (trimmed.isNotEmpty) {
       _hubDebounce = Timer(
           const Duration(milliseconds: 500), () => _runHubSearch(trimmed));
+    }
+    _programmeDebounce?.cancel();
+    if (trimmed.isEmpty) {
+      _programmes = null;
+    } else {
+      _programmeDebounce = Timer(const Duration(milliseconds: 400),
+          () => _runProgrammeSearch(trimmed));
     }
     if (trimmed.isEmpty || !context.read<PlaylistManager>().hasCatalogDb) {
       setState(() {
@@ -538,11 +566,48 @@ class _SearchScreenState extends State<SearchScreen> {
       _clearHub();
     });
     _searchDebounce?.cancel();
+    _programmeDebounce?.cancel();
     _hubDebounce?.cancel();
     if (context.read<PlaylistManager>().hasCatalogDb) {
       unawaited(_runDbSearch(query.trim()));
     }
+    unawaited(_runProgrammeSearch(query.trim()));
     unawaited(_runHubSearch(query.trim()));
+  }
+
+  /// The guide's programmes for [query] ([EpgService.searchProgrammes]),
+  /// each on the first of the viewer's channels showing that guide channel.
+  Future<void> _runProgrammeSearch(String query) async {
+    final epg = _guide;
+    if (!mounted || query.isEmpty || epg == null) return;
+    final playlist = context.read<PlaylistManager>();
+    final found = await epg.searchProgrammes(query);
+    if (!mounted || _query.trim() != query) return;
+    final byEpg = <String, Channel>{};
+    for (final c in playlist.visibleChannels(category: 'tv')) {
+      byEpg.putIfAbsent(normalizeEpgId(c.epgId), () => c);
+    }
+    final out = <(EpgProgram, Channel)>[
+      for (final p in found)
+        if (byEpg[normalizeEpgId(p.channelId)] case final c?) (p, c)
+    ];
+    setState(() => _programmes = out);
+  }
+
+  /// OK on a programme: on now = its channel plays; later = the guide's
+  /// programme menu (Remind me, Record...).
+  void _openProgramme(EpgProgram programme, Channel channel) {
+    if (programmeOnNow(programme, DateTime.now())) {
+      unawaited(_openChannel(channel));
+    } else {
+      unawaited(_programmeMenu(programme, channel));
+    }
+  }
+
+  Future<void> _programmeMenu(EpgProgram programme, Channel channel) {
+    _recordSearch(_query);
+    return openProgrammeActions(context,
+        channel: channel, programme: programme);
   }
 
   Future<void> _openChannel(Channel channel) async {
@@ -1085,6 +1150,10 @@ class _SearchScreenState extends State<SearchScreen> {
     if (channelMatches.isNotEmpty) {
       rows.add(_buildChannelRow(rows.length, tr('Live TV'), channelMatches));
     }
+    final programmes = _programmes;
+    if (programmes != null && programmes.isNotEmpty) {
+      rows.add(_buildProgrammeRow(rows.length, tr('Programmes'), programmes));
+    }
     final prefs = context.read<AppPreferences>();
     if (prefs.hideMoviesShows) return rows..addAll(_buildHubRows(rows.length));
 
@@ -1298,6 +1367,82 @@ class _SearchScreenState extends State<SearchScreen> {
         view: 'live',
         switchNode: _switchNode('live'),
         total: items.length);
+  }
+
+  /// The guide's programmes: a card each (the channel's logo, the title,
+  /// when + the channel) or, in the List view, a line each with the
+  /// programme's progress while it is on. OK = [_openProgramme], hold OK =
+  /// the guide's programme menu.
+  _ResultRow _buildProgrammeRow(
+      int rowIndex, String label, List<(EpgProgram, Channel)> items) {
+    const view = 'programmes';
+    final rowKey = _rowKey(view);
+    final shown = items.length > _listMax ? items.sublist(0, _listMax) : items;
+    String idOf((EpgProgram, Channel) e) =>
+        '${e.$2.id}|${e.$1.start.millisecondsSinceEpoch}';
+    if (_isList(view)) {
+      final nodes = [for (final e in shown) _itemNode('prog|${idOf(e)}')];
+      return _ResultRow(
+        label,
+        rowKey,
+        nodes.first,
+        [
+          for (var i = 0; i < shown.length; i++)
+            SearchProgrammeTile(
+              key: ValueKey('progl_${idOf(shown[i])}'),
+              programme: shown[i].$1,
+              channel: shown[i].$2,
+              focusNode: nodes[i],
+              scale: _scale,
+              source: _sourceNames?[shown[i].$2.playlistId],
+              onTap: () => _openProgramme(shown[i].$1, shown[i].$2),
+              onHold: () => unawaited(_programmeMenu(shown[i].$1, shown[i].$2)),
+              onFocusGained: () {
+                _focusedZone = rowIndex;
+                _showListItem(rowKey, nodes[i], i);
+              },
+              onLeft: () => _switchNode(view).requestFocus(),
+            ),
+        ],
+        posterHeight: 64 * _scale,
+        view: view,
+        switchNode: _switchNode(view),
+        list: true,
+        itemNodes: nodes,
+        total: items.length,
+      );
+    }
+    final firstFocusNode = _rowNode(view);
+    return _ResultRow(
+      label,
+      rowKey,
+      firstFocusNode,
+      [
+        for (var i = 0; i < shown.length; i++)
+          PosterCard(
+            key: ValueKey('prog_${idOf(shown[i])}'),
+            focusNode: i == 0 ? firstFocusNode : null,
+            title: shown[i].$1.title,
+            sourceLabel: '${programmeWhen(shown[i].$1)} · ${shown[i].$2.name}',
+            imageUrl: shown[i].$2.logoUrl,
+            cardWidth: _cardWidth,
+            cardPosterHeight: 64 * _scale,
+            fit: BoxFit.contain,
+            onToggleFavorite: () =>
+                unawaited(_programmeMenu(shown[i].$1, shown[i].$2)),
+            onTap: () => _openProgramme(shown[i].$1, shown[i].$2),
+            onFocusGained: () {
+              _focusedZone = rowIndex;
+              _ensureRowVisible(rowKey);
+            },
+          ),
+      ],
+      hasSource: true,
+      posterHeight: 64 * _scale,
+      view: view,
+      switchNode: _switchNode(view),
+      total: items.length,
+    );
   }
 
   /// A movie / show result as a list line ([_titleCard]'s list twin).
@@ -1603,7 +1748,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 SearchViewSwitch(
                   focusNode: row.switchNode,
                   list: row.list,
-                  grid: row.view != 'live',
+                  // Channels and programmes list as lines, titles as grids.
+                  grid: row.view != 'live' && row.view != 'programmes',
                   scale: _scale,
                   onChanged: (list) => _setView(row.view, list),
                   onFocusGained: () {

@@ -44,10 +44,38 @@ class _Playlists extends PlaylistManager {
       ];
 }
 
-/// Now / next for every channel.
+/// Now / next for every channel; [programmes] = the guide's answer to a
+/// programme search for "tsn".
 class _Epg extends EpgService {
-  _Epg(super.storage);
+  _Epg(super.storage, {this.programmes = false});
+  final bool programmes;
   final _at = DateTime.now();
+
+  @override
+  Future<List<EpgProgram>> searchProgrammes(String query,
+          {Duration ahead = const Duration(days: 7),
+          int maxTitles = 60,
+          int limit = 300}) async =>
+      !programmes || !query.toLowerCase().contains('tsn')
+          ? const []
+          : [
+              EpgProgram(
+                  channelId: 'tv1',
+                  title: 'TSN Hockey',
+                  start: _at.subtract(const Duration(minutes: 30)),
+                  stop: _at.add(const Duration(minutes: 30))),
+              EpgProgram(
+                  channelId: 'tv2',
+                  title: 'TSN SportsCentre',
+                  start: _at.add(const Duration(days: 1)),
+                  stop: _at.add(const Duration(days: 1, hours: 1))),
+              // A guide channel none of the viewer's channels show.
+              EpgProgram(
+                  channelId: 'elsewhere',
+                  title: 'TSN Replay',
+                  start: _at.add(const Duration(hours: 2)),
+                  stop: _at.add(const Duration(hours: 3))),
+            ];
   @override
   EpgProgram? getCurrentProgram(String channelId) => EpgProgram(
       channelId: channelId,
@@ -74,6 +102,7 @@ void main() {
       Map<String, String> views = const {},
       bool tv = false,
       bool wide = false,
+      bool programmes = false,
       Size size = const Size(1280, 1600)}) async {
     SharedPreferences.setMockInitialValues({});
     storage = StorageService();
@@ -94,7 +123,8 @@ void main() {
           ChangeNotifierProvider<AppPreferences>.value(value: prefs),
           ChangeNotifierProvider<PlaylistManager>.value(value: playlists),
           ChangeNotifierProvider<ArchiveService>.value(value: hub),
-          ChangeNotifierProvider<EpgService>.value(value: _Epg(storage)),
+          ChangeNotifierProvider<EpgService>.value(
+              value: _Epg(storage, programmes: programmes)),
         ],
         child: MaterialApp(
             theme: ThemeData.dark(),
@@ -390,6 +420,50 @@ void main() {
       });
     }
   }
+
+  // Discord suggestion "Program search" ("like on Tivimate").
+  Future<void> programmesIn(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+      'programmes: a row after Live TV, on the viewer\'s own channels, '
+      'saying when', (tester) async {
+    await pump(tester, programmes: true);
+    await programmesIn(tester);
+    expect(
+        tester
+            .widgetList<PosterCard>(find.byType(PosterCard))
+            .map((p) => p.title),
+        [
+          'TSN 1', 'TSN 2', 'TSN 3', //
+          'TSN Hockey', 'TSN SportsCentre', // not TSN Replay
+          'TSN Story vod', 'TSN Story series',
+        ]);
+    final onNow = tester
+        .widget<PosterCard>(find.widgetWithText(PosterCard, 'TSN Hockey'));
+    expect(onNow.sourceLabel, startsWith('On now · '));
+    expect(onNow.sourceLabel, endsWith(' · TSN 1'));
+    final later = tester.widget<PosterCard>(
+        find.widgetWithText(PosterCard, 'TSN SportsCentre'));
+    expect(later.sourceLabel, isNot(contains('On now')));
+    expect(later.sourceLabel, endsWith(' · TSN 2'));
+    expect(find.text('Programmes'), findsOneWidget);
+    await done(tester);
+  });
+
+  testWidgets('programmes as a list: lines, the one on now with its progress',
+      (tester) async {
+    await pump(tester, programmes: true, views: {'programmes': 'list'});
+    await programmesIn(tester);
+    expect(find.byType(SearchProgrammeTile), findsNWidgets(2));
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    // Live TV's switch first, then the programmes': a List, not a Grid.
+    expect(tester.widget<SearchViewSwitch>(find.byType(SearchViewSwitch).at(1)),
+        isA<SearchViewSwitch>().having((s) => s.grid, 'grid', isFalse));
+    await done(tester);
+  });
 
   testWidgets('TV: the search field shows a ring while the remote is on it',
       (tester) async {

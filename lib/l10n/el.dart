@@ -400,6 +400,7 @@ const Map<String, String> kEl = {
   "Networks": "Δίκτυα",
   "Other sports channels": "Άλλα αθλητικά κανάλια",
   "On now": "Τώρα",
+  "Programmes": "Προγράμματα",
   "No channel matches these filters.":
       "Κανένα κανάλι δεν ταιριάζει με αυτά τα φίλτρα.",
   "No sports channels found in your playlists.":

@@ -407,6 +407,7 @@ const Map<String, String> kEs = {
   "Networks": "Cadenas",
   "Other sports channels": "Otros canales deportivos",
   "On now": "Ahora",
+  "Programmes": "Programas",
   "No channel matches these filters.":
       "Ningún canal coincide con estos filtros.",
   "No sports channels found in your playlists.":

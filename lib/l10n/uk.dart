@@ -389,6 +389,7 @@ const Map<String, String> kUk = {
   "Networks": "Телемережі",
   "Other sports channels": "Інші спортивні канали",
   "On now": "Зараз в ефірі",
+  "Programmes": "Передачі",
   "No channel matches these filters.":
       "Жоден канал не відповідає цим фільтрам.",
   "No sports channels found in your playlists.":
