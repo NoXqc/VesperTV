@@ -3106,6 +3106,11 @@ const Map<String, String> kPt = {
       "Ainda não há nada na tua lista para ver. Abre um filme ou uma série e escolhe Lista para ver.",
   "Hold OK on a title to take it off the list.":
       "Mantém OK premido num título para o retirar da lista.",
+  "Continue Watching · Media Hub": "Continuar a Ver · Media Hub",
+  "Mark as done": "Marcar como visto",
+  "Mark as not done": "Marcar como não visto",
+  "Hold OK on a title to mark it done or take it off the list.":
+      "Mantém OK premido num título para o marcar como visto ou o retirar da lista.",
   "Watch list": "Lista para ver",
   "Remove from watch list": "Remover da lista para ver",
   "turn on": "ligar",

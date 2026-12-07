@@ -663,12 +663,13 @@ class LauncherChannels {
     return [for (final e in cards) e.card];
   }
 
-  /// The Watch list's movies and shows (live channels have Favourites).
+  /// The Watch list's movies and shows still to watch (live channels have
+  /// Favourites; a title marked done is watched).
   List<LauncherCard> _watchListCards(
       StorageService storage, ArchiveService hub) {
     final cards = <LauncherCard>[];
     for (final i in WatchList.instance.load(storage)) {
-      if (i.channel?.isLive ?? false) continue;
+      if ((i.channel?.isLive ?? false) || i.isDone) continue;
       if (i.hub case final h?) {
         final source = hub.enabledSources
             .where((s) => s.manifestUrl == h.sourceUrl)

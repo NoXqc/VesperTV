@@ -2960,6 +2960,11 @@ const Map<String, String> kPl = {
       "Twoja lista do obejrzenia jest pusta. Otwórz film lub serial i wybierz Lista do obejrzenia.",
   "Hold OK on a title to take it off the list.":
       "Przytrzymaj OK na tytule, aby zdjąć go z listy.",
+  "Continue Watching · Media Hub": "Kontynuuj oglądanie · Media Hub",
+  "Mark as done": "Oznacz jako obejrzane",
+  "Mark as not done": "Oznacz jako nieobejrzane",
+  "Hold OK on a title to mark it done or take it off the list.":
+      "Przytrzymaj OK na tytule, aby oznaczyć go jako obejrzany lub zdjąć z listy.",
   "Watch list": "Lista do obejrzenia",
   "Remove from watch list": "Usuń z listy do obejrzenia",
   "turn on": "włącz",

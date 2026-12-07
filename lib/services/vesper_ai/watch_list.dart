@@ -22,7 +22,12 @@ class HubTitle {
 /// show ([series]) or a Media Hub movie / show ([hub]).
 class WatchListItem {
   WatchListItem(
-      {this.channel, this.series, this.hub, DateTime? added, this.note})
+      {this.channel,
+      this.series,
+      this.hub,
+      DateTime? added,
+      this.note,
+      this.done})
       : added = added ?? DateTime.now(),
         assert(channel != null || series != null || hub != null);
 
@@ -33,6 +38,22 @@ class WatchListItem {
 
   /// Why it's there ("for Friday night"), from the viewer or their AI.
   final String? note;
+
+  /// When the viewer marked it done (hold OK > Mark as done, or an AI app):
+  /// it stays on the list with a check, after the titles still to watch
+  /// (Critical, Discord, 2026-12-06).
+  final DateTime? done;
+
+  bool get isDone => done != null;
+
+  /// This title marked done now, or not done.
+  WatchListItem withDone(bool value) => WatchListItem(
+      channel: channel,
+      series: series,
+      hub: hub,
+      added: added,
+      note: note,
+      done: value ? DateTime.now() : null);
 
   String get title => channel?.name ?? series?.name ?? hub!.meta.name;
   String get kind => hub != null
@@ -70,6 +91,7 @@ class WatchListItem {
           'hub': {'src': hub!.sourceUrl, 'meta': hub!.meta.toJson()},
         'added': added.millisecondsSinceEpoch,
         if (note != null && note!.isNotEmpty) 'note': note,
+        if (done != null) 'done': done!.millisecondsSinceEpoch,
       };
 
   static WatchListItem? fromJson(Object? json) {
@@ -89,6 +111,9 @@ class WatchListItem {
         added: DateTime.fromMillisecondsSinceEpoch(
             (json['added'] as num?)?.toInt() ?? 0),
         note: json['note'] as String?,
+        done: json['done'] is num
+            ? DateTime.fromMillisecondsSinceEpoch((json['done'] as num).toInt())
+            : null,
       );
       return item;
     } catch (_) {
@@ -101,7 +126,8 @@ class WatchListItem {
 /// (Watch list on a movie / show page) or by Vesper or a linked AI app
 /// ("make me a movie night list for Friday"). Shown as a Home row, a row in
 /// Movies / TV Shows and a page in Media Hub. Part of the setup:
-/// transferred and synced.
+/// transferred and synced. Done titles keep their place on the list, after
+/// the ones still to watch (newest done first).
 class WatchList {
   WatchList._();
   static final instance = WatchList._();
@@ -117,10 +143,14 @@ class WatchList {
     try {
       final list = jsonDecode(raw);
       if (list is! List) return [];
-      return [
+      final items = [
         for (final e in list)
           if (WatchListItem.fromJson(e) case final item?) item
       ];
+      // Still to watch first (as saved), then done, newest done first.
+      final done = items.where((i) => i.isDone).toList()
+        ..sort((a, b) => b.done!.compareTo(a.done!));
+      return [...items.where((i) => !i.isDone), ...done];
     } catch (_) {
       return [];
     }
@@ -148,6 +178,17 @@ class WatchList {
     final kept = items.where((i) => i.id != id).toList();
     if (kept.length == items.length) return false;
     await _save(storage, kept);
+    return true;
+  }
+
+  /// Marks the title [id] done ([done]) or still to watch. False when it
+  /// isn't on the list or already was that way.
+  Future<bool> setDone(StorageService storage, String id, bool done) async {
+    final items = load(storage);
+    final at = items.indexWhere((i) => i.id == id);
+    if (at < 0 || items[at].isDone == done) return false;
+    items[at] = items[at].withDone(done);
+    await _save(storage, items);
     return true;
   }
 

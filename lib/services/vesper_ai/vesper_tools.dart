@@ -1406,7 +1406,8 @@ final List<VesperTool> vesperTools = [
         'The viewer\'s watch list (a row on the Home page, in Movies / TV '
         'Shows and a page in Media Hub): list it, add or remove titles (a ref '
         'from search or from this list, a name, or "current" for what is '
-        'playing), or clear it. Titles come from the IPTV playlists or from '
+        'playing), mark one done (watched: it stays on the list with a '
+        'check, after the titles still to watch) or undone, or clear it. Titles come from the IPTV playlists or from '
         'Media Hub (source: "media_hub"); by name, the playlists are tried '
         'first, then Media Hub. Several Media Hub titles with that name = '
         'a choose list instead (add the right one by ref; media_hub info '
@@ -1417,7 +1418,7 @@ final List<VesperTool> vesperTools = [
       'properties': {
         'action': {
           'type': 'string',
-          'enum': ['list', 'add', 'remove', 'clear'],
+          'enum': ['list', 'add', 'remove', 'done', 'undone', 'clear'],
         },
         'ref': {'type': 'string'},
         'name': {
@@ -1449,6 +1450,7 @@ final List<VesperTool> vesperTools = [
                 'kind': i.kind,
                 if (i.hub != null) 'source': 'Media Hub',
                 if (i.note != null) 'note': i.note,
+                if (i.isDone) 'done': true,
               }
           ]
         };
@@ -1462,8 +1464,24 @@ final List<VesperTool> vesperTools = [
       final name = _str(args, 'name');
       final source = _str(args, 'source');
       final note = _str(args, 'note');
-      // Removing by name: what is on the list wins over a fresh search.
-      if (action == 'remove' && ref.isEmpty && name.isNotEmpty) {
+      final marking = action == 'done' || action == 'undone';
+      // Done / undone: the title stays on the list, with or without its
+      // check (Critical, 2026-12-06).
+      Future<Map<String, Object?>> mark(String id, String title) async {
+        if (!list.contains(box.storage, id)) {
+          return {
+            'title': title,
+            'on_list': false,
+            'note': 'Not on the watch list: add it first.',
+          };
+        }
+        await list.setDone(box.storage, id, action == 'done');
+        return {'title': title, 'done': action == 'done'};
+      }
+
+      // Removing or marking by name: what is on the list wins over a fresh
+      // search.
+      if ((action == 'remove' || marking) && ref.isEmpty && name.isNotEmpty) {
         final want = name.toLowerCase();
         final saved = list.load(box.storage);
         final hit =
@@ -1472,6 +1490,7 @@ final List<VesperTool> vesperTools = [
                     .where((i) => i.title.toLowerCase().contains(want))
                     .firstOrNull;
         if (hit != null) {
+          if (marking) return mark(hit.id, hit.title);
           await list.remove(box.storage, hit.id);
           return {'removed': true, 'title': hit.title};
         }
@@ -1523,6 +1542,7 @@ final List<VesperTool> vesperTools = [
         _ => null,
       };
       if (entry == null) throw VesperToolError('Which title? Search first.');
+      if (marking) return mark(entry.id, entry.title);
       if (action == 'remove') {
         final removed = await list.remove(box.storage, entry.id);
         return {'removed': removed, 'title': entry.title};

@@ -95,6 +95,7 @@ import '../widgets/tv_top_pill.dart';
 import '../widgets/section_label.dart';
 import '../widgets/update_prompt.dart';
 import '../widgets/sports_trak_name.dart';
+import '../widgets/watch_list_menu.dart';
 import '../widgets/whole_words_text.dart';
 import '../widgets/settings_scaffold.dart';
 import 'catalog_sync_screen.dart';
@@ -9034,19 +9035,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             i
       ];
 
-  /// Hold OK on a card in the Watch list row: off the list.
-  Future<void> _removeFromWatchList(WatchListItem item) async {
-    await WatchList.instance.remove(context.read<StorageService>(), item.id);
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-      content: Text(tr('Removed from watch list')),
-      duration: const Duration(seconds: 2),
-    ));
-  }
+  /// Hold OK on a card in the Watch list row: Mark as done (a check, the
+  /// title moves after the others) / Remove from watch list.
+  Future<void> _watchListMenu(WatchListItem item) =>
+      showWatchListItemMenu(context, item);
 
   /// The "Watch list" row under Continue Watching (not in the Favourites
   /// view): the viewer's own list, filled from a movie / show page's Watch
-  /// list button or by Vesper AI. Hold OK on a card takes it off.
+  /// list button or by Vesper AI. Hold OK on a card: Mark as done / Remove
+  /// from watch list.
   Widget? _buildWatchListRow<T>({
     required List<T> items,
     required int rowIndex,
@@ -9335,7 +9332,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           title: c.name,
           imageUrl: c.logoUrl,
           rating: c.rating,
-          watched: storage.isFullyWatched(c.id),
+          watched: i.isDone || storage.isFullyWatched(c.id),
           progressFraction: storage.getWatchedFraction(c.id),
           cardWidth: _browsePosterWidth,
           cardPosterHeight: _browsePosterHeight,
@@ -9345,7 +9342,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           loadBackdrop: _movieBackdropLoader(c),
           tapToPreview: _touchPreview,
           focusNode: x.focusNode,
-          onToggleFavorite: () => _removeFromWatchList(i),
+          onToggleFavorite: () => _watchListMenu(i),
           onTap: () => _openMovie(c),
           onFocusGained: () {
             _updateBrowseFocus(
@@ -9535,6 +9532,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           title: s.name,
           imageUrl: s.coverUrl,
           rating: s.rating,
+          watched: i.isDone,
           cardWidth: _browsePosterWidth,
           cardPosterHeight: _browsePosterHeight,
           wideStyle: _wideBrowseCards,
@@ -9543,7 +9541,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           loadBackdrop: _seriesBackdropLoader(s),
           tapToPreview: _touchPreview,
           focusNode: x.focusNode,
-          onToggleFavorite: () => _removeFromWatchList(i),
+          onToggleFavorite: () => _watchListMenu(i),
           onTap: () => _openSeries(s),
           onFocusGained: () {
             _updateBrowseFocus(

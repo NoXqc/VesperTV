@@ -3098,6 +3098,11 @@ const Map<String, String> kEs = {
       "Aún no hay nada en Mi lista. Abre una película o serie y elige Mi lista.",
   "Hold OK on a title to take it off the list.":
       "Mantén OK sobre un título para quitarlo de la lista.",
+  "Continue Watching · Media Hub": "Seguir viendo · Media Hub",
+  "Mark as done": "Marcar como visto",
+  "Mark as not done": "Marcar como no visto",
+  "Hold OK on a title to mark it done or take it off the list.":
+      "Mantén OK sobre un título para marcarlo como visto o quitarlo de la lista.",
   "Watch list": "Mi lista",
   "Remove from watch list": "Quitar de mi lista",
   "turn on": "activar",

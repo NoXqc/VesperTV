@@ -142,9 +142,16 @@ class _HomeItem {
     this.titleLogoUrl,
     this.expand,
     this.resume,
+    this.done = false,
+    this.toggleDone,
   });
 
   final String key;
+
+  /// A watch list title marked done (Critical, 2026-12-06): a check on the
+  /// card, and hold OK > Mark as not done ([toggleDone] flips it).
+  final bool done;
+  final Future<void> Function()? toggleDone;
 
   /// A Continue Watching card's movie / episode: hold OK > Open in external
   /// player plays it from its saved place.
@@ -342,15 +349,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   EpisodeAlerts? _episodeAlerts;
 
-  /// A check found a new episode (or a follow changed): redraw Continue
-  /// Watching, where new episodes show.
+  /// A check found a new episode (or a follow changed): redraw the two
+  /// Continue Watching rows, where new episodes show.
   void _episodesChanged() {
     if (!mounted || _loading) return;
+    final visible = _rowsConfig.visible;
+    final playlists = visible.contains(HomeRowKind.continueWatching);
+    final hub = visible.contains(HomeRowKind.hubContinue);
+    if (!playlists && !hub) return;
     final rows = <HomeRowKind, _HomeRow?>{
       for (final row in _rows) row.kind: row
     };
-    if (!_rowsConfig.visible.contains(HomeRowKind.continueWatching)) return;
-    rows[HomeRowKind.continueWatching] = _continueRow();
+    if (playlists) rows[HomeRowKind.continueWatching] = _continueRow();
+    if (hub) rows[HomeRowKind.hubContinue] = _continueRow(hub: true);
     _apply(_loadId, rows, focusFirst: false, done: true);
   }
 
@@ -375,14 +386,15 @@ class _HomeScreenState extends State<HomeScreen> {
     _hub = context.read<ArchiveService?>()?..addListener(_hubChanged);
     _hubSig = _homeCollectionsSig();
     unawaited(_load(focusFirst: true));
-    if (_rowsConfig.visible.contains(HomeRowKind.continueWatching)) {
+    // Media Hub's titles (posters, next episodes) feed its own row.
+    if (_rowsConfig.visible.contains(HomeRowKind.hubContinue)) {
       unawaited(
           context.read<ArchiveService>().refreshHistoryDetails(onProgress: () {
         if (!mounted) return;
         final rows = <HomeRowKind, _HomeRow?>{
           for (final row in _rows) row.kind: row
         };
-        rows[HomeRowKind.continueWatching] = _continueRow();
+        rows[HomeRowKind.hubContinue] = _continueRow(hub: true);
         _apply(_loadId, rows, focusFirst: false, done: !_loading);
       }));
     }
@@ -594,6 +606,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final quick = <HomeRowKind, _HomeRow?>{
       if (visible.contains(HomeRowKind.continueWatching))
         HomeRowKind.continueWatching: _continueRow(),
+      if (visible.contains(HomeRowKind.hubContinue))
+        HomeRowKind.hubContinue: _continueRow(hub: true),
       if (visible.contains(HomeRowKind.recentChannels))
         HomeRowKind.recentChannels: _recentRow(epg),
       if (visible.contains(HomeRowKind.watchList))
@@ -704,10 +718,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  _HomeRow? _continueRow() {
+  /// Continue Watching: the playlists' movies and episodes, or with [hub]
+  /// Media Hub's (add-ons, debrid, Jellyfin / Emby). One row until
+  /// 2026-12-06; Critical (Discord) wanted the playlists' on Home and the
+  /// Media Hub's apart, each one hidden or moved on its own.
+  _HomeRow? _continueRow({bool hub = false}) {
     final playback = context.read<PlaybackService>();
     final storage = context.read<StorageService>();
-    final hub = context.read<ArchiveService>();
+    final archive = context.read<ArchiveService>();
     final items = <({int at, _HomeItem item})>[];
     final played = playback.recentlyPlayed;
 
@@ -738,7 +756,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Playlists' movies and episodes (one card per show), newest first.
     final seenSeries = <String>{};
-    for (var i = 0; i < played.length; i++) {
+    for (var i = 0; !hub && i < played.length; i++) {
       final c = played[i];
       if (c.isLive ||
           c.playlistId == ArchiveService.playlistId ||
@@ -799,11 +817,13 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
-    // Media Hub (add-ons / debrid / Jellyfin): its own history, placed
-    // where its last play sits among the playlists' plays.
+    // Media Hub (add-ons / debrid / Jellyfin): its own history, in the
+    // order of its last plays (their place among every play).
     for (final entry in [
-      ...hub.continueWatching(ArchiveType.movie),
-      ...hub.continueWatching(ArchiveType.series)
+      if (hub) ...[
+        ...archive.continueWatching(ArchiveType.movie),
+        ...archive.continueWatching(ArchiveType.series),
+      ],
     ]) {
       final source = entry.source, meta = entry.meta;
       // Matched by the played episode's own id: a show opened from "More
@@ -831,7 +851,7 @@ class _HomeScreenState extends State<HomeScreen> {
           key: 'hub:${source.key}:${meta.id}',
           removeFromHistory: () async {
             if (notice != null) await alerts?.dismiss(showKey);
-            await hub.removeFromHistory(source, meta);
+            await archive.removeFromHistory(source, meta);
           },
           title: meta.name,
           subtitle: notice != null
@@ -858,11 +878,12 @@ class _HomeScreenState extends State<HomeScreen> {
       ));
     }
 
-    // New episodes of shows with no card here (watched to the end).
+    // New episodes of shows with no card here (watched to the end), in
+    // the row of the show's kind.
     for (final n in notices) {
       if (tagged.contains(n.showKey)) continue;
       final show = alerts?.show(n.showKey);
-      if (show == null) continue;
+      if (show == null || show.isMediaHub != hub) continue;
       items.add((
         at: noticeAt[n.showKey]!,
         item: _HomeItem(
@@ -881,7 +902,9 @@ class _HomeScreenState extends State<HomeScreen> {
       ));
     }
     items.sort((a, b) => a.at.compareTo(b.at));
-    return _HomeRow(HomeRowKind.continueWatching, _CardShape.wide,
+    return _HomeRow(
+        hub ? HomeRowKind.hubContinue : HomeRowKind.continueWatching,
+        _CardShape.wide,
         [for (final e in items.take(20)) e.item]);
   }
 
@@ -974,7 +997,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) unawaited(_load());
   }
 
-  /// The viewer's watch list (Vesper AI's `watchlist` tool fills it).
+  /// The viewer's watch list (Vesper AI's `watchlist` tool fills it). Done
+  /// titles (hold OK > Mark as done) come last, with a check.
   _HomeRow? _watchListRow(StorageService storage) {
     final list = WatchList.instance;
     return _HomeRow(HomeRowKind.watchList, _CardShape.poster, [
@@ -987,8 +1011,10 @@ class _HomeScreenState extends State<HomeScreen> {
           backdropUrl: i.backdropUrl,
           removeFromHistory: () => list.remove(storage, i.id),
           removeLabel: 'Remove from watch list',
+          done: i.isDone,
+          toggleDone: () => list.setDone(storage, i.id, !i.isDone),
           // A Media Hub title still to come / just out (hub_title_order).
-          tag: i.hub?.meta.releaseTag?.label,
+          tag: i.isDone ? null : i.hub?.meta.releaseTag?.label,
           tagHighlight: i.hub?.meta.releaseTag == HubReleaseTag.isNew,
           preview: (i.channel?.isLive ?? false) ? i.channel : null,
           open: (ctx) {
@@ -1808,6 +1834,7 @@ class _HomeScreenState extends State<HomeScreen> {
         (kind == HomeRowKind.collections || kind == HomeRowKind.hubRows);
     final firstFree = !stopMini &&
         item?.removeFromHistory == null &&
+        item?.toggleDone == null &&
         item?.expand == null &&
         !onHomeRow;
     // A channel card (not a game's) or a Continue Watching movie / episode:
@@ -1836,9 +1863,17 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: () => Navigator.of(context).pop('stopmini'),
               child: Text(tr('Stop mini player')),
             ),
-          if (item?.removeFromHistory != null)
+          // A watch list title: done first, so hold then OK ticks it.
+          if (item?.toggleDone != null)
             TvDialogOption(
               autofocus: !stopMini,
+              onPressed: () => Navigator.of(context).pop('done'),
+              child: Text(
+                  item!.done ? tr('Mark as not done') : tr('Mark as done')),
+            ),
+          if (item?.removeFromHistory != null)
+            TvDialogOption(
+              autofocus: !stopMini && item?.toggleDone == null,
               onPressed: () => Navigator.of(context).pop('remove'),
               child: Text(tr(item!.removeLabel)),
             ),
@@ -1911,8 +1946,11 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted && _rows.isNotEmpty) _focusCard(0, 0);
       return;
     }
-    if (choice == 'remove') {
-      await item?.removeFromHistory?.call();
+    if (choice == 'remove' || choice == 'done') {
+      // Done moves the title to the end of the row: the selector stays on
+      // its place, now the next title, like after a removal.
+      await (choice == 'done' ? item?.toggleDone : item?.removeFromHistory)
+          ?.call();
       if (!mounted || storage.getActiveViewerId() != viewer) return;
       _focused = null;
       // _load paints the quick history rows before fetching games/catalogs.
@@ -3245,7 +3283,19 @@ class _HomeCardState extends State<_HomeCard> {
               errorWidget: (_) => const SizedBox.shrink(),
             ),
           if (item.live) const Positioned(left: 8, top: 8, child: _LivePill()),
-          if (item.tag case final tag?)
+          if (item.done)
+            // Like a watched poster's check (PosterCard.watched).
+            Positioned(
+              right: 6,
+              top: 6,
+              child: Icon(Icons.check_circle,
+                  color: scheme.primary,
+                  size: 22,
+                  shadows: GlassBlur.shadows(const [
+                    Shadow(color: Colors.black, blurRadius: 4),
+                  ])),
+            )
+          else if (item.tag case final tag?)
             Positioned(
                 right: 8,
                 top: 8,
