@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../utils/refined_finish.dart';
-import 'popup_surface.dart';
 
 /// One message for [TopNoticeOverlay].
 class TopNoticeMessage {
@@ -111,7 +110,10 @@ class _TopNoticeOverlayState extends State<TopNoticeOverlay> {
     final m = _shown;
     if (m == null) return const SizedBox.shrink();
     final accent = Theme.of(context).colorScheme.primary;
-    final clear = transparentPopups(context);
+    // Always on its own dark pill: Transparent popups is for reminders and
+    // goal alerts (its help says so). Without a fill this notice's text ran
+    // into the page under it: "Couldn't play ..." over V-Musik's search
+    // field on a phone (owner's screenshot, 2026-12-06).
     return IgnorePointer(
       child: ExcludeFocus(
         child: SafeArea(
@@ -134,28 +136,22 @@ class _TopNoticeOverlayState extends State<TopNoticeOverlay> {
                     liveRegion: true,
                     child: Material(
                       key: const ValueKey('top-notice'),
-                      color: clear
-                          ? Colors.transparent
-                          : RefinedFinish.surface(
-                              context, const Color(0xFA15171C)),
-                      elevation: clear ? 0 : 12,
+                      color: RefinedFinish.surface(
+                          context, const Color(0xFA15171C)),
+                      elevation: 12,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(18),
-                        side: clear
-                            ? BorderSide.none
-                            : BorderSide(color: accent.withValues(alpha: 0.55)),
+                        side: BorderSide(color: accent.withValues(alpha: 0.55)),
                       ),
-                      child: PopupTextShadow(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 14),
-                          child: Text(m.text,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  height: 1.35)),
-                        ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
+                        child: Text(m.text,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                height: 1.35)),
                       ),
                     ),
                   ),

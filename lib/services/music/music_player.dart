@@ -817,6 +817,48 @@ class MusicPlayer extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// The platform's player is playing already (Android Auto started it
+  /// from V-Musik's own Dart, or the app opened / closed meanwhile:
+  /// MusicCar.kt): this player takes its queue over as it is, never sending
+  /// it again (that restarted the song). The saved queue fills in what the
+  /// player doesn't keep (lengths, the radio's next songs, where it came
+  /// from). False when nothing plays there.
+  Future<bool> adoptNative() async {
+    final engine = _eng;
+    if (engine is! MusicNativeQueue) return false;
+    final native = await (engine as MusicNativeQueue).nativeQueue();
+    if (native == null || native.songs.isEmpty) return false;
+    restore();
+    final saved = {for (final t in _queue) t.videoId: t};
+    final playingId = native.songs[native.index].videoId;
+    if (!saved.containsKey(playingId)) {
+      // Not the queue saved here: its radio and name aren't this one's.
+      _radioToken = null;
+      _radioPlaylist = null;
+      from = null;
+    }
+    _queue = [for (final s in native.songs) saved[s.videoId] ?? s];
+    _index = native.index;
+    shuffle = false;
+    _unshuffled = null;
+    _failures.clear();
+    _skippedInRow = 0;
+    _counted = null;
+    playing = native.playing;
+    playWhenReady = native.playWhenReady;
+    buffering = native.buffering;
+    _position = native.position;
+    _positionAt = _now();
+    duration = native.duration ?? current?.duration;
+    repeat = native.repeat;
+    _engineHasQueue = true;
+    debugPrint('Music: took over the playing queue (${_queue.length} songs, '
+        'at ${_index + 1}, ${playing ? 'playing' : 'paused'})');
+    notifyListeners();
+    unawaited(_maybeExtend());
+    return true;
+  }
+
   /// Another profile: its own queue and settings.
   ///
   /// Storage already points at the new profile here (main.dart

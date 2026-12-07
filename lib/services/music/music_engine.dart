@@ -98,13 +98,83 @@ abstract class MusicEngine {
 /// A song's sound for an engine: YouTube's audio-only HLS (all platforms).
 typedef MusicResolver = Future<YouTubeAudioStream?> Function(String videoId);
 
+/// What the platform's player holds and does now: a Dart taking V-Musik
+/// over while it plays (Android Auto started it from V-Musik's own Dart,
+/// or the app opened / closed meanwhile: MusicCar.kt).
+@immutable
+class MusicNativeState {
+  const MusicNativeState({
+    required this.songs,
+    required this.index,
+    this.position = Duration.zero,
+    this.duration,
+    this.playing = false,
+    this.playWhenReady = false,
+    this.buffering = false,
+    this.repeat = MusicRepeat.off,
+  });
+
+  /// Its queue (what the player keeps of each song: id, title, artist,
+  /// album, cover).
+  final List<MusicTrack> songs;
+  final int index;
+  final Duration position;
+  final Duration? duration;
+  final bool playing;
+  final bool playWhenReady;
+  final bool buffering;
+  final MusicRepeat repeat;
+
+  /// MusicService.queueState (MusicLink `queue`); null without a queue.
+  static MusicNativeState? fromAndroid(Object? raw) {
+    if (raw is! Map) return null;
+    final songs = <MusicTrack>[];
+    for (final s in (raw['songs'] as List?) ?? const []) {
+      if (s is! Map || s['id'] is! String) continue;
+      final artist = s['artist'] as String?;
+      songs.add(MusicTrack(
+        videoId: s['id'] as String,
+        title: (s['title'] as String?) ?? '',
+        artists: artist == null || artist.isEmpty
+            ? const []
+            : [MusicArtistRef(artist)],
+        album: s['album'] as String?,
+        thumbnail: s['art'] as String?,
+      ));
+    }
+    if (songs.isEmpty) return null;
+    final at = MusicEngineEvent.fromAndroid(raw);
+    return MusicNativeState(
+      songs: songs,
+      index: at.index.clamp(0, songs.length - 1),
+      position: at.position,
+      duration: at.duration,
+      playing: at.playing,
+      playWhenReady: at.playWhenReady && !at.ended,
+      buffering: at.buffering && at.playWhenReady,
+      repeat: switch (raw['repeat']) {
+        2 => MusicRepeat.all,
+        1 => MusicRepeat.one,
+        _ => MusicRepeat.off,
+      },
+    );
+  }
+}
+
+/// An engine whose player can be playing before this Dart started.
+abstract class MusicNativeQueue {
+  /// What the player holds and does now; null when it holds nothing.
+  Future<MusicNativeState?> nativeQueue();
+}
+
 /// Android: MusicService (a media session with its own ExoPlayer) through
 /// `vespertv/music`. The service asks for each song's address when it opens
 /// it ([MusicResolver]), on its loading thread. The sound settings
 /// ([MusicSoundTarget]) go to MusicLink.kt, which keeps them for a service
 /// started later: the equalizer is an audio processor in the service's
 /// player (MusicEqualizer.kt), the output its preferred audio device.
-class AndroidMusicEngine implements MusicEngine, MusicSoundTarget {
+class AndroidMusicEngine
+    implements MusicEngine, MusicSoundTarget, MusicNativeQueue {
   AndroidMusicEngine(
       {MusicResolver? resolve, MethodChannel? channel, bool Function()? saver})
       : _resolve = resolve ?? YouTubeStreams.instance.resolveAudio,
@@ -172,6 +242,19 @@ class AndroidMusicEngine implements MusicEngine, MusicSoundTarget {
 
   @override
   Future<void> watchOutputs(bool on) => _call('watchOutputs', {'on': on});
+
+  @override
+  Future<MusicNativeState?> nativeQueue() async {
+    try {
+      return MusicNativeState.fromAndroid(
+          await _channel.invokeMethod<Object?>('queue'));
+    } on PlatformException catch (e) {
+      debugPrint('Music: queue failed: ${e.message}');
+    } on MissingPluginException {
+      // No player on this device.
+    }
+    return null;
+  }
 
   @override
   Stream<List<MusicOutput>> get outputsChanged => _outputs.stream;

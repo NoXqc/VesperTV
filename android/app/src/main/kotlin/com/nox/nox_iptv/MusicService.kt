@@ -11,6 +11,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
 import android.util.Log
 import androidx.annotation.OptIn
@@ -29,8 +30,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -46,10 +47,14 @@ import java.util.concurrent.ConcurrentHashMap
  * ([resolve], YouTubeStreams.resolveAudio: YouTube's audio-only HLS rendition), so a radio of 50
  * songs costs nothing until each one comes up (the next one resolves while the current plays:
  * ExoPlayer prepares it ahead).
+ *
+ * Android Auto (2026-12-06): the session is a media library the car browses ([MusicCarLibrary]),
+ * Dart's lists and requests through MusicLink; with the app closed, V-Musik's own Dart answers
+ * ([MusicBrain]).
  */
 @OptIn(UnstableApi::class)
-class MusicService : MediaSessionService() {
-    private var session: MediaSession? = null
+class MusicService : MediaLibraryService() {
+    private var session: MediaLibraryService.MediaLibrarySession? = null
     lateinit var player: ExoPlayer
         private set
     private val main = Handler(Looper.getMainLooper())
@@ -94,7 +99,7 @@ class MusicService : MediaSessionService() {
                 .putExtra(EXTRA_OPEN, "music"),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, player)
+        session = MediaLibraryService.MediaLibrarySession.Builder(this, player, MusicCarLibrary(this))
             .setId("vmusik")
             .setSessionActivity(open)
             .build()
@@ -124,7 +129,30 @@ class MusicService : MediaSessionService() {
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = applyOutput()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(
+        controllerInfo: MediaSession.ControllerInfo,
+    ): MediaLibraryService.MediaLibrarySession? = session
+
+    /**
+     * A car's media browser (Android Auto) binds with the browser action and unbinds when it leaves:
+     * the one sure sign media3 doesn't give for such browsers. Rebinding comes through [onRebind].
+     */
+    override fun onBind(intent: Intent?): IBinder? {
+        if (intent?.action == BROWSER) MusicBrain.bound(true)
+        return super.onBind(intent)
+    }
+
+    override fun onRebind(intent: Intent?) {
+        super.onRebind(intent)
+        if (intent?.action == BROWSER) MusicBrain.bound(true)
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        val again = super.onUnbind(intent)
+        if (intent?.action != BROWSER) return again
+        MusicBrain.bound(false)
+        return true
+    }
 
     /**
      * Not restarted by Android after its process died: the queue and Dart (which finds each
@@ -137,14 +165,17 @@ class MusicService : MediaSessionService() {
 
     /**
      * The app swiped away from Recents: its Flutter engine (the queue, the song lookups) goes
-     * with it, so the music stops too.
+     * with it, so the music stops too. Not with a car browsing V-Musik: V-Musik's own Dart takes
+     * over when the app's goes (MusicLink.disconnect).
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
+        if (MusicBrain.browsing) return
         stopMusic()
     }
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
+        MusicBrain.serviceGone()
         (getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.unregisterAudioDeviceCallback(devices)
         MusicLink.serviceGone(this)
         session?.let {
@@ -195,6 +226,7 @@ class MusicService : MediaSessionService() {
             main.removeCallbacks(ticker)
             if (isPlaying) main.postDelayed(ticker, 1000)
             MusicLink.send(state("playing"))
+            MusicBrain.playing(isPlaying)
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -231,8 +263,29 @@ class MusicService : MediaSessionService() {
         "repeat" to player.repeatMode,
     )
 
+    /**
+     * The queue as this player holds it, for a Dart taking V-Musik over while it plays (the app
+     * opening after the car started music, or V-Musik's own Dart after the app closed).
+     */
+    fun queueState(): Map<String, Any?> = state("queue") + mapOf(
+        "songs" to (0 until player.mediaItemCount).map { i ->
+            val item = player.getMediaItemAt(i)
+            val meta = item.mediaMetadata
+            mapOf(
+                "id" to item.mediaId,
+                "title" to meta.title?.toString(),
+                "artist" to meta.artist?.toString(),
+                "album" to meta.albumTitle?.toString(),
+                "art" to meta.artworkUri?.toString(),
+            )
+        },
+    )
+
     companion object {
         const val TAG = "VMusik"
+
+        /** A media browser's bind action (Android Auto's). */
+        const val BROWSER = android.service.media.MediaBrowserService.SERVICE_INTERFACE
         const val SCHEME = "vmusik"
         const val EXTRA_OPEN = "vespertv_open"
         const val USER_AGENT = "VesperTV V-Musik"

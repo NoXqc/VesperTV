@@ -1,10 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/services/app_preferences.dart';
+import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/top_notice_overlay.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The player's Sources / Tuliprox messages roll down from the top instead
 /// of a snackbar over the player bar and Sources (owner, 2026-11-23).
 void main() {
+  // Transparent popups is for reminders and goal alerts: without its fill
+  // the notice's text ran into V-Musik's search field under it on a phone
+  // (owner's screenshot, 2026-12-06).
+  testWidgets('keeps its dark pill with Transparent popups on', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService();
+    await storage.init();
+    await storage.setTransparentPopups(true);
+    await tester.pumpWidget(ChangeNotifierProvider<AppPreferences>.value(
+      value: AppPreferences(storage),
+      child: const MaterialApp(home: Stack(children: [TopNoticeOverlay()])),
+    ));
+    TopNotice.show("Couldn't play Fvck Them All.",
+        duration: const Duration(seconds: 2));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final card =
+        tester.widget<Material>(find.byKey(const ValueKey('top-notice')));
+    expect(card.color!.a, greaterThan(0.9));
+    expect(card.elevation, 12);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('top-notice')), findsNothing);
+  });
+
   testWidgets('rolls down from the top, leaves focus alone, then goes',
       (tester) async {
     final focus = FocusNode();

@@ -589,10 +589,76 @@ button (shown with a video, looked up once + kept on the queue + saved `'mv'`, h
 page with a fake player (OK / Play-Pause / Right / Left, Back pops with the position, the end pops `ended`, no file -> the
 YouTube link -> "Couldn't play the video.").
 
+## Android Auto (android session, 2026-12-06)
+
+Owner: "Anyway to get the Vmusik to work with my android auto", then "The square app on GitHub I shared to you to base
+vMusik off worked natively and isn't on play store do what must be done". Branch `claude/vmusik-auto` (worktree
+`VesperTV-claude-vmusikauto`, from main 2185a3fa).
+
+- **Manifest**: `res/xml/automotive_app_desc.xml` (`<uses name="media"/>`) + the `com.google.android.gms.car.application`
+  meta-data; MusicService's intent filter adds `androidx.media3.session.MediaLibraryService` and
+  `android.media.browse.MediaBrowserService`; `MusicArtProvider` (`${applicationId}.vmusikart`, exported, read only).
+  A sideloaded app shows in Android Auto only with its Unknown sources setting on (Android Auto settings > tap Version
+  ~10 times > ⋮ > Developer settings); Google's docs: it covers media apps. Never in Android Automotive (Play only).
+- **MusicService** is a media3 `MediaLibraryService`, its session a `MediaLibrarySession` with `MusicCarLibrary`
+  (MusicCar.kt):
+  - root `root` (lists as a grid, songs as a list); an `isRecent` root (the system's resume card after a boot) is
+    refused: no card, and no process start at every boot.
+  - `onSubscribe` takes any id (media3's default asks `onGetItem` for a browsable item first).
+  - `onGetChildren` and `onSearch` (then `notifySearchResultChanged` -> `onGetSearchResult`) ask Dart through
+    `MusicLink.car` (`vespertv/music_car`); pages cut by `MusicCarIds.page` (media3 refuses a page longer than asked).
+  - `onSetMediaItems` (a picked song = `playFromMediaId`; by voice = `playFromSearch`, a request item with only a search
+    query) hands the id / words to Dart and returns a failed future. media3 1.9.2's legacy path ignores a failed
+    request ("the session is free to ignore these requests", `MediaSessionLegacyStub.handleMediaRequest`), so Dart's
+    MusicPlayer starts it and sends its queue down as for a tap in the app: no second copy of the queue.
+  - `onPlaybackResumption(isForPlayback = true)` (Play with nothing loaded): Dart `resume` (the saved queue, else the
+    first Quick pick and its radio), then a failed future: media3 then presses play on what Dart loaded.
+- **Covers**: Android Auto loads a row's picture only from the phone (content:// / android.resource://); media3 passes
+  `artworkUri` on as the row's icon URI and decodes only `artworkData`. `MusicArtProvider` serves
+  `content://<package>.vmusikart/<32 hex of the URL's SHA-256>`: only https covers from googleusercontent / ggpht /
+  ytimg listed this run (`MusicCarArt.remember`) or already in `cache/vmusik_car_art` (newest 400 kept, 3 MB at most
+  each). Now playing's cover needs nothing: media3 loads `artworkUri` into the legacy metadata's bitmaps.
+- **Dart** `lib/services/music/music_car.dart` (`MusicCar`): tabs Quick picks (MusicHome's; signed in, the account
+  Home's first row of songs; nothing played yet, YouTube Music's start page), Liked songs, Playlists (V-Musik's, the
+  saved albums / playlists, a signed-in account's through `YtmLibrary`), Recent (the plays, each song once). Song ids
+  `s|<list>|<n>|<videoId>` (`MusicCarSongId`; lists `p|<id>`, `c|<browseId>`); each list kept as sent, 100 rows at
+  most, kids profiles through `MusicKids.items`. Playing: a Quick pick or a search result = `playSong` (the song + its
+  radio, as Home and search do); another list = `playList(start:, from: the list)`; a list another Dart listed =
+  listed again; an id no list holds = the song if known, else its radio. Voice: `search`'s top result (a song with its
+  radio, an album / playlist's songs, an artist's radio "{name} mix"), else its first song.
+- **One Dart at a time** (`MusicBrain`, MusicCar.kt). The app closed and a car browsing (`onGetLibraryRoot`, any car
+  call, a song lookup): V-Musik's own `FlutterEngine(app, null, false)` with SharedPreferences + the JNI plugins
+  (path_provider goes through JNI) + SecretBox (the sign-in's sealed file), entry `musicCarMain` (music_car.dart, which
+  main.dart imports so a release build keeps it): storage, language, MusicLibrary, the sign-in, the kids flag from the
+  profile in use, MusicSound, then `MusicCar.attach()`.
+  - `MusicCar.attach()`: listens, `MusicPlayer.adoptNative()` (MusicLink `queue` = `MusicService.queueState`, merged
+    with the saved queue for lengths, radio and name; never sent again: a re-send restarted the song), then "ready".
+    MusicLink keeps car calls and song lookups for "ready" and drops events before it (each is a full state).
+  - The app opening (`MusicLink.connect` from MainActivity) drops V-Musik's own engine and the app's Dart adopts the
+    queue (main.dart calls `MusicCar.attach()` on Android). The app's engine going while a car browses
+    (`MusicLink.disconnect`) starts V-Musik's own, which adopts it; `onTaskRemoved` leaves the music on then.
+  - "A car browsing" = MusicService bound with the browser action (`onBind` / `onRebind`; `onUnbind` returns true):
+    media3 never reports a legacy browser leaving. The car gone a minute, or the music paused 10 min with no car: Dart
+    `save`, the engine goes, then the music stops (stopping first ended the service, and the engine, before Dart
+    answered).
+  - main.dart `_musicPlaying()` (MusicLink `state`, playWhenReady) skips the launch's early channel and
+    `_resumeLastChannel` (a warm return too): a channel pauses the music, and the app opened mid-drive paused the car's
+    song on the first emulator try.
+- **Checked on the phone emulator** (API 34, APK 1216) with a throwaway client on the platform `MediaBrowser` (Android
+  Auto's protocol; built with aapt2 / d8, not in the repo): app closed -> own Dart up in 0.3 s, 4 tabs, Quick picks 20
+  rows, a cover read through the provider (18.9 KB), a pick playing in 2.4 s with Now playing's cover, Next = the
+  radio's next song, voice "bohemian rhapsody queen" -> Bohemian Rhapsody; the app opened mid-song -> taken over (50
+  songs), no channel resumed, the song went on (13.7 s -> 38.1 s); the app's task removed -> own Dart took it over in
+  0.1 s, the song went on, Next looked up through it; paused + disconnected -> saved and gone after a minute.
+  **Owner-confirmed in his car** (2026-12-06, Xiaomi phone, APK 1216: "Work on my android auto"; his Android Auto
+  already had Unknown sources on for Square).
+
+Tests: test/music_car_test.dart (18), android MusicCarTest (5).
+
 ## Not done yet / ideas
 
 - Equalizer (Android `audiofx.Equalizer` on the session's audio id; mpv `af`), crossfade, downloads for offline
-  (YouTube's terms), cast, Android Auto browsing (the session has no library tree), a TV home "now playing" cue
+  (YouTube's terms), cast, a TV home "now playing" cue
   when music plays behind other pages, a phone home-screen widget.
 - Merging with `claude/live-tv-extras`: both add a sleep timer; V-Musik's strings were kept apart on purpose
   ("Stop the music", "{minutes} minutes" vs the live one's "Sleep timer", "{n} minutes").

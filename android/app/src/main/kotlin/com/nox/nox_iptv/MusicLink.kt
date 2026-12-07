@@ -28,9 +28,14 @@ import java.util.concurrent.TimeUnit
  * Dart's MusicPlayer <-> [MusicService] (MethodChannel `vespertv/music`).
  *
  * Dart -> here: setQueue, insert, remove, move, skipTo, play, pause, seek, repeat, levelling,
- * state, stop; the sound settings (equalizer, outputs, watchOutputs, output). Here -> Dart:
+ * state, stop, queue; the sound settings (equalizer, outputs, watchOutputs, output). Here -> Dart:
  * `resolve` (a song's address, asked from the player's loading thread), `event` (song changes,
  * playing / paused, errors, a tick a second while playing) and `outputs` (devices came or went).
+ *
+ * Android Auto (2026-12-06): `vespertv/music_car` carries the car's questions to Dart's MusicCar
+ * ([car]: children, search, play, resume, save). Its "ready" says that Dart listens on both channels
+ * (it has taken over MusicService's queue, if one plays): events and lookups wait for it. The Dart
+ * is the app's ([connect] from MainActivity) or V-Musik's own while the app is closed ([MusicBrain]).
  */
 @OptIn(UnstableApi::class)
 object MusicLink {
@@ -39,6 +44,20 @@ object MusicLink {
     @Volatile
     private var service: MusicService? = null
     private var channel: MethodChannel? = null
+    private var carChannel: MethodChannel? = null
+    private var messenger: BinaryMessenger? = null
+
+    /** Dart listens on both channels (MusicCar's "ready"). */
+    @Volatile
+    private var ready = false
+
+    /** Asks waiting for a Dart that's ready: the car's, and song lookups between two Darts. */
+    private val readyWaiting = mutableListOf<Runnable>()
+
+    /** A Dart is attached (the app's or V-Musik's own). */
+    val connected: Boolean get() = channel != null
+
+    val playing: Boolean get() = service?.player?.isPlaying == true
     private var appContext: Context? = null
     private val main = Handler(Looper.getMainLooper())
 
@@ -56,8 +75,15 @@ object MusicLink {
     /** Commands sent before the service came up (it starts on the first queue). */
     private val waiting = mutableListOf<(MusicService) -> Unit>()
 
-    fun connect(messenger: BinaryMessenger, context: Context) {
+    /**
+     * A Dart attaches: the app's (MainActivity, which takes V-Musik over from V-Musik's own) or
+     * V-Musik's own ([headless], MusicBrain).
+     */
+    fun connect(messenger: BinaryMessenger, context: Context, headless: Boolean = false) {
         appContext = context.applicationContext
+        if (!headless) MusicBrain.appStarting()
+        this.messenger = messenger
+        ready = false
         channel = MethodChannel(messenger, "vespertv/music").also { ch ->
             ch.setMethodCallHandler { call, result ->
                 try {
@@ -68,15 +94,101 @@ object MusicLink {
                 }
             }
         }
+        carChannel = MethodChannel(messenger, "vespertv/music_car").also { ch ->
+            ch.setMethodCallHandler { call, result ->
+                if (call.method != "ready") return@setMethodCallHandler result.notImplemented()
+                result.success(null)
+                if (this.messenger !== messenger) return@setMethodCallHandler
+                ready = true
+                val asks = readyWaiting.toList()
+                readyWaiting.clear()
+                asks.forEach { it.run() }
+            }
+        }
     }
 
-    /** The Flutter engine is going (a full exit): no one is left to find songs. */
+    /**
+     * The app's Flutter engine is going (a full exit): no one is left to find songs, so the music
+     * stops. A car browsing V-Musik keeps it: V-Musik's own Dart takes over (MusicBrain).
+     */
     fun disconnect() {
-        channel?.setMethodCallHandler(null)
-        channel = null
+        dropChannels()
         waiting.clear()
         watchOutputs(false)
+        val context = appContext
+        if (MusicBrain.browsing && context != null) {
+            Log.i(MusicService.TAG, "car: the app closed while a car browses: V-Musik's own Dart takes over")
+            main.post { MusicBrain.ensure(context) }
+        } else {
+            service?.stopMusic()
+        }
+    }
+
+    fun stopMusic() {
+        waiting.clear()
         service?.stopMusic()
+    }
+
+    /** V-Musik's own Dart is going ([messenger] is its engine's). */
+    fun forget(messenger: BinaryMessenger) {
+        if (this.messenger === messenger) dropChannels()
+    }
+
+    private fun dropChannels() {
+        channel?.setMethodCallHandler(null)
+        channel = null
+        carChannel?.setMethodCallHandler(null)
+        carChannel = null
+        messenger = null
+        ready = false
+    }
+
+    /**
+     * Asks Dart's MusicCar ([method]: children, search, play, resume, save). No Dart ready yet:
+     * waits for one (starting V-Musik's own when the app isn't open). [done] runs on the main
+     * thread, with null when Dart didn't answer within [timeoutMs].
+     */
+    fun car(method: String, args: Any?, timeoutMs: Long, done: (Any?) -> Unit) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post { car(method, args, timeoutMs, done) }
+            return
+        }
+        var finished = false
+        var send: Runnable? = null
+        val finish = { value: Any? ->
+            if (!finished) {
+                finished = true
+                send?.let { readyWaiting.remove(it) }
+                done(value)
+            }
+        }
+        send = Runnable {
+            val ch = carChannel
+            if (ch == null) {
+                finish(null)
+                return@Runnable
+            }
+            ch.invokeMethod(method, args, object : MethodChannel.Result {
+                override fun success(result: Any?) = finish(result)
+
+                override fun error(code: String, message: String?, details: Any?) {
+                    Log.w(MusicService.TAG, "car: $method failed in Dart: $message")
+                    finish(null)
+                }
+
+                override fun notImplemented() = finish(null)
+            })
+        }
+        main.postDelayed({
+            if (!finished) Log.w(MusicService.TAG, "car: $method, no answer in $timeoutMs ms")
+            finish(null)
+        }, timeoutMs)
+        if (carChannel != null && ready) {
+            send.run()
+        } else {
+            readyWaiting += send
+            appContext?.let { MusicBrain.ensure(it) }
+        }
     }
 
     private fun watchOutputs(on: Boolean) {
@@ -102,6 +214,8 @@ object MusicLink {
 
     fun serviceReady(s: MusicService) {
         service = s
+        // A car may have started the process (no Dart attached yet): asks can start V-Musik's own.
+        if (appContext == null) appContext = s.applicationContext
         val queued = waiting.toList()
         waiting.clear()
         queued.forEach { it(s) }
@@ -241,6 +355,8 @@ object MusicLink {
                 result.success(null)
             }
             "state" -> result.success(service?.state("state"))
+            // A Dart taking V-Musik over while it plays (the car started it, or the app closed).
+            "queue" -> result.success(service?.takeIf { it.player.mediaItemCount > 0 }?.queueState())
             "stop" -> {
                 waiting.clear()
                 service?.stopMusic()
@@ -291,17 +407,18 @@ object MusicLink {
 
     /**
      * Asks Dart for a song's address. Called on the player's loading thread: waits (up to 25 s)
-     * while the main thread asks Dart.
+     * while the main thread asks Dart. Between two Darts (the app closing with a car browsing, or
+     * opening while the car plays) it waits for the next one to be ready.
      */
     fun resolve(id: String): Answer? {
         if (Looper.myLooper() == Looper.getMainLooper()) return null
         val done = CountDownLatch(1)
         var answer: Answer? = null
-        main.post {
+        val ask = Runnable {
             val ch = channel
             if (ch == null) {
                 done.countDown()
-                return@post
+                return@Runnable
             }
             ch.invokeMethod("resolve", id, object : MethodChannel.Result {
                 override fun success(result: Any?) {
@@ -317,11 +434,22 @@ object MusicLink {
                 override fun notImplemented() = done.countDown()
             })
         }
+        main.post {
+            when {
+                channel != null && ready -> ask.run()
+                channel != null || MusicBrain.running || MusicBrain.browsing -> {
+                    readyWaiting += ask
+                    if (channel == null) appContext?.let { MusicBrain.ensure(it) }
+                }
+                else -> done.countDown()
+            }
+        }
         if (!done.await(25, TimeUnit.SECONDS)) Log.w(MusicService.TAG, "no address for $id in 25 s")
         return answer
     }
 
+    /** To Dart once it listens: before that a state is dropped (the next one says it all). */
     fun send(event: Map<String, Any?>) {
-        main.post { channel?.invokeMethod("event", event) }
+        main.post { if (ready) channel?.invokeMethod("event", event) }
     }
 }
