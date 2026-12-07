@@ -18,18 +18,32 @@ class StartupRoutes {
   bool homeInRoot = false;
   Timer? _guardTimer;
 
+  /// Ends the crash guard when the app leaves the screen (Home, recents,
+  /// another app): a section that crashed the app never gets that far.
+  AppLifecycleListener? _leaveListener;
+
   /// Who's watching took the app's place (Back at the root with the
   /// selector on, a locked profile coming back): the viewer picked next
   /// opens on Startup > Open on again, like a launch. It opened on TV
   /// (wile.e.coyote, 2026-11-24: Home set, TV after picking the profile).
   /// A start section still in its crash-guard window counts as opened.
   void reopen(StorageService storage) {
-    if (_guardTimer?.isActive ?? false) {
-      _guardTimer!.cancel();
-      unawaited(storage.setStartSectionPending(false));
-    }
+    if (_guardTimer?.isActive ?? false) _guardDone(storage);
     _generated = false;
     _rootClaimed = false;
+  }
+
+  /// The start section opened fine (15 s up, or the viewer left the app):
+  /// the next launch opens on it again. Leaving within 15 s used to count
+  /// as a crash: Open on V-Musik, the app swiped away after 4 s, and every
+  /// other launch opened Live TV (owner's phone, LOG-DV98CB, 2026-12-07).
+  void _guardDone(StorageService storage) {
+    _guardTimer?.cancel();
+    _guardTimer = null;
+    final leave = _leaveListener;
+    _leaveListener = null;
+    if (leave != null) scheduleMicrotask(leave.dispose);
+    unawaited(storage.setStartSectionPending(false));
   }
 
   /// Only the first root consumes the startup choice. Viewer/language
@@ -64,12 +78,23 @@ class StartupRoutes {
         if (storage.getStartSectionPending()) {
           // Home is the safe recovery page when TV is hidden; retrying the
           // first visible browse tab could repeat the startup crash.
+          final chosen = section;
           section = preferences.hideLiveTv ? 'home' : 'tv';
+          debugPrint('StartupRoute: the last start on $chosen ended within '
+              '15 s without leaving the app (a crash?): $section this once');
           unawaited(storage.setStartSectionPending(false));
         } else {
           unawaited(storage.setStartSectionPending(true));
-          _guardTimer = Timer(const Duration(seconds: 15),
-              () => unawaited(storage.setStartSectionPending(false)));
+          _guardTimer =
+              Timer(const Duration(seconds: 15), () => _guardDone(storage));
+          void left() {
+            if (_guardTimer == null) return;
+            debugPrint('StartupRoute: left the app while $section opened: '
+                'not a crash');
+            _guardDone(storage);
+          }
+
+          _leaveListener = AppLifecycleListener(onInactive: left, onHide: left);
         }
       }
       homeInRoot = section == 'home' && portraitPhone;
@@ -87,5 +112,9 @@ class StartupRoutes {
     ];
   }
 
-  void dispose() => _guardTimer?.cancel();
+  void dispose() {
+    _guardTimer?.cancel();
+    _leaveListener?.dispose();
+    _leaveListener = null;
+  }
 }
