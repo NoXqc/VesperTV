@@ -8,6 +8,7 @@ import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/xtream_switch.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -112,13 +113,15 @@ void main() {
     return (manager, <ChangeNotifier>[playback, prefs, epg]);
   }
 
-  /// Types [text] into the field now holding [current], saves, and gives
-  /// the profile saved.
-  Future<Map<String, dynamic>> edit(
-      WidgetTester tester, PlaylistProfile profile,
-      {required String current, required String text}) async {
+  /// Types each value of [typed] into the field now holding its key, saves,
+  /// and gives the profile saved.
+  Future<Map<String, dynamic>> edit(WidgetTester tester,
+      PlaylistProfile profile, Map<String, String> typed) async {
     final (manager, services) = await open(tester, profile);
-    await tester.enterText(find.widgetWithText(TextField, current), text);
+    for (final e in typed.entries) {
+      await tester.enterText(find.widgetWithText(TextField, e.key), e.value);
+      await tester.pump();
+    }
     await tester.tap(find.widgetWithText(FilledButton, 'Save Changes'));
     // The guide's first fetch is not awaited; nothing here waits on it.
     for (var i = 0; i < 4; i++) {
@@ -137,12 +140,11 @@ void main() {
           PlaylistProfile before, Map<String, dynamic> changed) =>
       PlaylistProfile.fromJson({...before.toJson(), ...changed}).toJson();
 
-  String guide(String server, String password) =>
-      '$server/xmltv.php?username=user&password=$password';
+  String guide(String server, String password, {String user = 'user'}) =>
+      '$server/xmltv.php?username=$user&password=$password';
 
   testWidgets('a new password keeps everything else', (tester) async {
-    final saved =
-        await edit(tester, _xtream(), current: 'pass', text: 'changed');
+    final saved = await edit(tester, _xtream(), {'pass': 'changed'});
     expect(
         saved,
         expected(_xtream(), {
@@ -151,34 +153,90 @@ void main() {
         }));
   });
 
-  testWidgets('a new server drops what described the old account',
+  /// What described the old login, read again at the next connect.
+  const oldAccount = <String, dynamic>{
+    'expiresAt': null,
+    'maxConnections': null,
+    'serverTimeOffsetMinutes': null,
+    // The typed server is tried first, not the old one's stand-in.
+    'lastWorkingServer': null,
+  };
+
+  testWidgets('a new server, same user: the backup servers stay',
       (tester) async {
-    final saved = await edit(tester, _xtream(),
-        current: 'http://one.example:8080', text: 'http://new.example');
+    final saved = await edit(
+        tester, _xtream(), {'http://one.example:8080': 'http://new.example'});
     expect(
         saved,
         expected(_xtream(), {
+          ...oldAccount,
           'xtreamServer': 'http://new.example',
           'epgUrl': guide('http://new.example', 'pass'),
-          // Read again at the next connect.
-          'expiresAt': null,
-          'maxConnections': null,
-          'serverTimeOffsetMinutes': null,
-          // The typed server is tried first, not the old one's stand-in.
-          'lastWorkingServer': null,
         }));
+    expect(saved['backupServers'], _xtream().backupServers);
+  });
+
+  testWidgets('a new user, same server: the backup servers stay',
+      (tester) async {
+    final saved = await edit(tester, _xtream(), {'user': 'other'});
+    expect(
+        saved,
+        expected(_xtream(), {
+          ...oldAccount,
+          'xtreamUsername': 'other',
+          'epgUrl': guide('http://one.example:8080', 'pass', user: 'other'),
+        }));
+    expect(saved['backupServers'], _xtream().backupServers);
+  });
+
+  testWidgets('a new server and user: another provider, no old backups',
+      (tester) async {
+    final saved = await edit(tester, _xtream(),
+        {'http://one.example:8080': 'http://new.example', 'user': 'other'});
+    expect(
+        saved,
+        expected(_xtream(), {
+          ...oldAccount,
+          'xtreamServer': 'http://new.example',
+          'xtreamUsername': 'other',
+          'epgUrl': guide('http://new.example', 'pass', user: 'other'),
+          'backupServers': <String>[],
+        }));
+  });
+
+  testWidgets('another provider\'s get.php link drops the old backups too',
+      (tester) async {
+    XtreamSwitch.debugCheck = (server, username, password, id) async {};
+    addTearDown(() => XtreamSwitch.debugCheck = null);
+    final (manager, services) = await open(tester, _xtream());
+    await tester.tap(find.text('M3U URL'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'M3U Playlist URL'),
+        'http://new.example/get.php?username=other&password=x&type=m3u_plus');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save Changes'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    final saved = manager.saved.single;
+    expect(saved.mode, 'xtream');
+    expect(saved.xtreamServer, 'http://new.example');
+    expect(saved.backupServers, isEmpty);
+    expect(saved.extraEpgUrls, _xtream().extraEpgUrls);
+    await tester.pumpWidget(const SizedBox());
+    for (final s in services) {
+      s.dispose();
+    }
   });
 
   testWidgets('a renamed M3U keeps its settings and its list\'s guides',
       (tester) async {
-    final saved = await edit(tester, _m3u(), current: 'List', text: 'Renamed');
+    final saved = await edit(tester, _m3u(), {'List': 'Renamed'});
     expect(saved, expected(_m3u(), {'name': 'Renamed', 'epgUrl': ''}));
   });
 
   testWidgets('a new M3U link forgets the old list\'s guides', (tester) async {
     final saved = await edit(tester, _m3u(),
-        current: 'http://lists.example/a.m3u',
-        text: 'http://lists.example/b.m3u');
+        {'http://lists.example/a.m3u': 'http://lists.example/b.m3u'});
     expect(
         saved,
         expected(_m3u(), {

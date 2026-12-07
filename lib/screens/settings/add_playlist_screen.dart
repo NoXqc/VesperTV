@@ -980,6 +980,17 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
         profile = asXtream;
         epgUrl = asXtream.epgUrl ?? '';
       }
+      // A new server AND a new user is another provider: its backup
+      // servers must not be sent the new login. One of the two changing is
+      // still the same provider (checked here so a pasted get.php link of
+      // another provider counts too).
+      if (base.isXtream &&
+          profile.isXtream &&
+          XtreamHelper.normalizeServer(base.xtreamServer ?? '') !=
+              profile.xtreamServer &&
+          base.xtreamUsername != profile.xtreamUsername) {
+        profile = profile.copyWith(backupServers: <String>[]);
+      }
       if (!isEditing) {
         await playlist.addPlaylist(profile);
       } else if (_editingProfile!.mode != profile.mode) {
