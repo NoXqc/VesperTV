@@ -5459,6 +5459,17 @@ const Map<String, String> kUk = {
   "Forget allowed phones": "Забути дозволені телефони",
   "Each phone asks again next time":
       "Кожен телефон спитає знову наступного разу",
+  // Multiview 9 screens (2026-12-07).
+  "9 screens":
+      "9 екранів",
+  "9 screens means 9 video decoders and 9 connections to your providers at once: your playlists must allow that many (see Max connections in Playlist Manager).\n\nChannels in 720p or 1080p work best. A weaker box may not keep up: screens can stutter, and some take a moment to reconnect.":
+      "9 екранів — це 9 відеодекодерів і 9 з'єднань із вашими провайдерами одночасно: ваші плейлисти мають дозволяти стільки (див. Макс. з'єднань у Менеджері плейлистів).\n\nНайкраще працюють канали 720p або 1080p. Слабший пристрій може не впоратися: екрани можуть смикатися, а деякі не одразу перепідключаються.",
+  "No video decoder left for this screen. Close a screen, or pick a 720p channel.":
+      "Для цього екрана не лишилося вільного відеодекодера. Закрийте один екран або виберіть канал 720p.",
+  "This screen couldn't play. Press OK for Reload or Change channel.":
+      "Цей екран не зміг відтворити. Натисніть OK, щоб Перезавантажити або Змінити канал.",
+  "Only 4 screens fit this layout: the others were closed.":
+      "У цьому макеті вміщується лише 4 екрани: інші закрито.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

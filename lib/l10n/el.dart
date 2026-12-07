@@ -5604,6 +5604,17 @@ const Map<String, String> kEl = {
   "Forget allowed phones": "Ξεχάστε τα επιτρεπόμενα κινητά",
   "Each phone asks again next time":
       "Κάθε κινητό θα ρωτήσει ξανά την επόμενη φορά",
+  // Multiview 9 screens (2026-12-07).
+  "9 screens":
+      "9 οθόνες",
+  "9 screens means 9 video decoders and 9 connections to your providers at once: your playlists must allow that many (see Max connections in Playlist Manager).\n\nChannels in 720p or 1080p work best. A weaker box may not keep up: screens can stutter, and some take a moment to reconnect.":
+      "9 οθόνες σημαίνουν 9 αποκωδικοποιητές βίντεο και 9 συνδέσεις στους παρόχους σας ταυτόχρονα: οι λίστες σας πρέπει να επιτρέπουν τόσες (δείτε Μέγιστες συνδέσεις στη Διαχείριση λιστών).\n\nΤα κανάλια σε 720p ή 1080p λειτουργούν καλύτερα. Μια πιο αδύναμη συσκευή μπορεί να μην τα προλαβαίνει: κάποιες οθόνες μπορεί να κολλάνε και κάποιες να αργούν λίγο να επανασυνδεθούν.",
+  "No video decoder left for this screen. Close a screen, or pick a 720p channel.":
+      "Δεν έμεινε αποκωδικοποιητής βίντεο για αυτή την οθόνη. Κλείστε μια οθόνη ή διαλέξτε ένα κανάλι 720p.",
+  "This screen couldn't play. Press OK for Reload or Change channel.":
+      "Αυτή η οθόνη δεν μπόρεσε να παίξει. Πατήστε OK για Επαναφόρτωση ή Αλλαγή καναλιού.",
+  "Only 4 screens fit this layout: the others were closed.":
+      "Σε αυτή τη διάταξη χωράνε μόνο 4 οθόνες: οι υπόλοιπες έκλεισαν.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

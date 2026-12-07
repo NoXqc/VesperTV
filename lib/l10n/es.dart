@@ -5628,6 +5628,17 @@ const Map<String, String> kEs = {
   "Forget allowed phones": "Olvidar teléfonos permitidos",
   "Each phone asks again next time":
       "Cada teléfono volverá a preguntar la próxima vez",
+  // Multiview 9 screens (2026-12-07).
+  "9 screens":
+      "9 pantallas",
+  "9 screens means 9 video decoders and 9 connections to your providers at once: your playlists must allow that many (see Max connections in Playlist Manager).\n\nChannels in 720p or 1080p work best. A weaker box may not keep up: screens can stutter, and some take a moment to reconnect.":
+      "9 pantallas son 9 decodificadores de vídeo y 9 conexiones a tus proveedores a la vez: tus listas deben permitir tantas (mira Conexiones máximas en el Gestor de listas).\n\nLos canales en 720p o 1080p funcionan mejor. Un dispositivo más débil puede no dar abasto: algunas pantallas pueden ir a saltos y otras tardar un momento en reconectarse.",
+  "No video decoder left for this screen. Close a screen, or pick a 720p channel.":
+      "No queda ningún decodificador de vídeo para esta pantalla. Cierra una pantalla o elige un canal en 720p.",
+  "This screen couldn't play. Press OK for Reload or Change channel.":
+      "Esta pantalla no se pudo reproducir. Pulsa OK para Recargar o Cambiar de canal.",
+  "Only 4 screens fit this layout: the others were closed.":
+      "En esta disposición solo caben 4 pantallas: las demás se cerraron.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

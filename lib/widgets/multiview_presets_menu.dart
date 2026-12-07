@@ -28,8 +28,10 @@ typedef MultiviewScreensNow = ({
 /// as a preset** (at most [MultiviewPresets.max]: when full, it asks which
 /// one to replace). Saves itself; returns the preset to open, or null.
 /// Same menu on every platform (remote, mouse hold, touch long-press).
+///
+/// [nine]: the screens on show are the 9 screens (3x3) layout.
 Future<MultiviewPreset?> showMultiviewPresets(BuildContext context,
-    {MultiviewScreensNow? now}) async {
+    {MultiviewScreensNow? now, bool nine = false}) async {
   final storage = context.read<StorageService>();
   final current = now == null
       ? null
@@ -37,6 +39,7 @@ Future<MultiviewPreset?> showMultiviewPresets(BuildContext context,
           channels: now.channels,
           main: now.main,
           pip: now.pip,
+          nine: nine,
           audio: now.audio);
   String? focusId;
   while (true) {
@@ -99,13 +102,14 @@ Future<void> _save(BuildContext context, StorageService storage,
         name: current.name,
         main: current.main,
         pip: current.pip,
+        nine: current.nine,
         screens: current.screens,
         audio: current.audio);
   }
   await MultiviewPresets.write(storage, MultiviewPresets.put(presets, preset));
   debugPrint('MultiviewPresets: saved "${preset.name}" '
       '(${preset.count} screen(s), '
-      '${preset.pip ? 'picture in picture' : preset.main ? '1 + 3' : 'equal'})');
+      '${preset.nine ? '9 screens' : preset.pip ? 'picture in picture' : preset.main ? '1 + 3' : 'equal'})');
   if (!context.mounted) return;
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
       duration: const Duration(seconds: 3),
@@ -171,6 +175,7 @@ Future<bool> _manage(
                   name: preset.name == auto ? current.name : preset.name,
                   main: current.main,
                   pip: current.pip,
+                  nine: current.nine,
                   screens: current.screens,
                   audio: current.audio)));
       return true;
@@ -242,21 +247,25 @@ class _PresetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = preset.count;
-    final layout = preset.pip
-        ? tr('Picture-in-picture')
-        : preset.main
-            ? tr('1 + 3 screens')
-            : count == 1
-                ? tr('1 screen')
-                : tr('{n} screens', {'n': count});
+    final layout = preset.nine
+        ? tr('9 screens')
+        : preset.pip
+            ? tr('Picture-in-picture')
+            : preset.main
+                ? tr('1 + 3 screens')
+                : count == 1
+                    ? tr('1 screen')
+                    : tr('{n} screens', {'n': count});
     return Row(
       children: [
         Icon(
-            preset.pip
-                ? Icons.picture_in_picture_alt
-                : preset.main
-                    ? Icons.view_quilt
-                    : Icons.grid_view,
+            preset.nine
+                ? Icons.apps
+                : preset.pip
+                    ? Icons.picture_in_picture_alt
+                    : preset.main
+                        ? Icons.view_quilt
+                        : Icons.grid_view,
             size: 20),
         const SizedBox(width: 12),
         Expanded(

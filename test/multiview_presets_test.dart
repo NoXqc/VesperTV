@@ -87,6 +87,42 @@ void main() {
       expect(oldBack.main, isTrue);
     });
 
+    test('9 screens keeps up to 9 channels; older apps open the first 4', () {
+      final nine = [
+        for (var i = 0; i < 10; i++) live('p1', 'live_n$i', 'Channel $i'),
+      ];
+      final p = MultiviewPresets.fromScreens(
+          channels: [nine[0], null, ...nine.sublist(1, 10)],
+          main: true,
+          pip: true,
+          nine: true,
+          audio: 7)!;
+      expect(p.nine, isTrue);
+      expect(p.main, isFalse);
+      expect(p.pip, isFalse);
+      // Equal screens' rule: the gap closes up, at most 9 places read.
+      expect(p.screens, hasLength(8));
+      expect(p.screens.first!.id, nine[0].id);
+      expect(p.screens.last!.id, nine[7].id);
+      expect(p.audio, 6, reason: 'its channel moved up one place');
+      final back = MultiviewPresets.decode(MultiviewPresets.encode([p])).single;
+      expect(back.nine, isTrue);
+      expect(back.screens, hasLength(8));
+      expect(back.copyWith(name: 'Mine').nine, isTrue);
+      // An app before 9 screens: no 'nine' = the first 4 as equal screens.
+      final json = p.toJson()..remove('nine');
+      final old = MultiviewPreset.fromJson(json)!;
+      expect(old.nine, isFalse);
+      expect(old.screens, hasLength(MultiviewPresets.screens));
+      expect(old.audio, 0, reason: 'its sound place was past the 4');
+      // Other layouts never write it.
+      expect(
+          MultiviewPresets.fromScreens(channels: [espn], main: false, audio: 0)!
+              .toJson()
+              .containsKey('nine'),
+          isFalse);
+    });
+
     test('only live channels are saved; nothing live = no preset', () {
       final p = MultiviewPresets.fromScreens(
           channels: [movie, espn], main: false, audio: 0)!;

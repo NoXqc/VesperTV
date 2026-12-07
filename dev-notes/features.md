@@ -1436,3 +1436,20 @@ and the Game Room Apple TV.
 (6: other playlist ids, name fallback, catalog ids, episodes by number, shows), play_on_tv_lan_test (5: discovery over
 loopback, unsynced phone refused until allowed, synced phone at once, a copied message refused, the relay path both
 ways with a fake relay).
+
+### Multiview: 9 screens (2026-12-07, `claude/mv-nine`)
+FK (Discord, "Option for stream info when using multiview" thread) showed another app with 9 screens; the owner doubted
+more than 4 could play, so it is opt-in and says its limits. Layout button: Equal -> 1 + 3 -> Picture-in-picture ->
+**9 screens** -> Equal (`vesper_multiview_nine`, device-level like the others). Shared: `multiviewSlotRects(nine:)` =
+fixed 3x3 of 16:9 places (the list is always `multiviewMaxScreens` = 9 long), `nineGridMove` (arrows by place; Up from
+the top row = header), `showNineScreensNotice` (9 decoders / 9 connections / 720p-1080p / weak boxes, "Don't show this
+again" = `vesper_multiview_nine_tip_hidden`), presets `nine` (up to 9, no gaps; older apps open the first 4 as equal),
+`MultiviewTileError` / `isDecoderShortageError`. Android: all 9 cells allocated, `_cellCount` = 4 outside 9 screens;
+Enlarge off (hold = full screen); leaving 9 screens keeps the first 4 (the one with the sound among them) and closes the
+rest; `_nineCopy` plays a copy already measured at 360-720p (no stream test, which costs a connection; the overload
+path's `_lighterCopy` still tests later). **Out of decoders:** media3 tries every decoder for the format (hardware, then
+software with decoder fallback on); when none starts, `ERROR_CODE_DECODER_INIT_FAILED` (`DecoderInitializationException`);
+the vendored listener retries in place 3 times, then reports it. That screen now shows its message on the tile (channel
+kept: OK > Reload / Change channel / Remove), its player is disposed (decoder + connection freed), the others play on;
+same for any error a screen gives up on (`_watchTileError`), and a screen that fails to open (was a snackbar). Many boxes
+will rather fall back to a software decoder and stutter (frame saver / lighter copy then). Not checked on a real box.
