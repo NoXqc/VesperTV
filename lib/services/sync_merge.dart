@@ -252,6 +252,21 @@ class _SyncPlaylistRemap {
       : data;
 
   Object? _json(String bare, Object? data) {
+    // The watch list: the playlist ids inside its movies and shows.
+    if (bare == AppConstants.keyVesperWatchList && data is List) {
+      Object? title(Object? t) => t is Map ? (_history([t]) as List).single : t;
+      return [
+        for (final row in data)
+          if (row is Map)
+            {
+              ...row,
+              if (row['channel'] is Map) 'channel': title(row['channel']),
+              if (row['series'] is Map) 'series': title(row['series']),
+            }
+          else
+            row,
+      ];
+    }
     if (data is! Map) return data;
     if (bare == AppConstants.keyMultiviewPresets) {
       final presets = data['presets'];
@@ -788,13 +803,33 @@ String syncListChange(Object? before, Object? after) {
       '${playlists.map((p) => ' $p:${pb[p] ?? 0}->${pa[p] ?? 0}').join()}';
 }
 
-/// An entry's identity: its `id`, or for a Media Hub history entry (no
-/// `id`) its source + title id.
+/// An entry's identity: its `id`, for a watch list entry the title it holds,
+/// or for a Media Hub history entry (no `id`) its source + title id.
 Object? _entryId(Map<String, Object?> e) {
   final id = e['id'];
   if (id is String) return id;
+  if (e['added'] is num) {
+    final title = _watchListId(e);
+    if (title != null) return title;
+  }
   final meta = e['meta'];
   return meta is Map ? '${e['src']}|${meta['id']}' : null;
+}
+
+/// A saved watch list entry's title (`WatchListItem.id`). Without it the
+/// list was one value to the merge, so one device's copy replaced the other's
+/// and its titles were gone (GitHub #39).
+String? _watchListId(Map<String, Object?> e) {
+  final series = e['series'], channel = e['channel'], hub = e['hub'];
+  if (series is Map) {
+    return 's:${series['playlistId']}::series_${series['seriesId']}';
+  }
+  if (channel is Map) return 'c:${channel['id']}';
+  final meta = hub is Map ? hub['meta'] : null;
+  if (hub is Map && meta is Map) {
+    return 'h:${hub['src']}|${meta['id']}|${meta['type']}';
+  }
+  return null;
 }
 
 /// A tagged string holding a JSON list of objects that all have an
