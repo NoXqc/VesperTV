@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/screens/multiview_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
@@ -181,5 +182,151 @@ void main() {
     expect(swapRotation([0, 1, 2, 3], -1), [3, 0, 1, 2]);
     expect(swapRotation([0, 1, 3], 1), [1, 3, 0]);
     expect(swapRotation([0, 3], -1), [3, 0]);
+  });
+  group('9 screens', () {
+    test('a 3x3 grid of 16:9 places in reading order, inside the screen', () {
+      final r = multiviewSlotRects(tv, 9, nine: true);
+      expect(r, hasLength(multiviewMaxScreens));
+      final rects = r.whereType<Rect>().toList();
+      expect(rects, hasLength(9));
+      for (var i = 0; i < 9; i++) {
+        final a = r[i]!;
+        expect16x9(a);
+        expect((Offset.zero & tv).intersect(a), a);
+        for (var j = 0; j < 9; j++) {
+          if (i != j) expect(overlap(a, r[j]!), isFalse);
+        }
+        expect(a.width, closeTo(r[0]!.width, 0.01));
+      }
+      // Rows left to right, then the next row.
+      expect(r[1]!.left, greaterThan(r[0]!.right));
+      expect(r[2]!.left, greaterThan(r[1]!.right));
+      expect(r[3]!.top, greaterThan(r[0]!.bottom));
+      expect(r[3]!.left, closeTo(r[0]!.left, 0.01));
+      expect(r[8]!.top, greaterThan(r[5]!.bottom));
+      // A third of the screen, about.
+      expect(r[0]!.width, greaterThan(tv.width / 3 - 40));
+    });
+
+    test('fewer screens keep their 3x3 places; the rest have none', () {
+      final all = multiviewSlotRects(tv, 9, nine: true);
+      final five = multiviewSlotRects(tv, 5, nine: true);
+      expect(five.whereType<Rect>(), hasLength(5));
+      for (var i = 0; i < 5; i++) {
+        expect(five[i], all[i]);
+      }
+      expect(five.sublist(5), everyElement(isNull));
+      // Full screen still wins.
+      final full = multiviewSlotRects(tv, 9, nine: true, fullscreen: 7);
+      expect(full[7], Offset.zero & tv);
+      expect(full.whereType<Rect>(), hasLength(1));
+    });
+
+    test('every layout gives 9 places (empty ones null)', () {
+      expect(multiviewSlotRects(tv, 4), hasLength(multiviewMaxScreens));
+      expect(multiviewSlotRects(tv, 4, main: true).sublist(4),
+          everyElement(isNull));
+    });
+
+    test('arrows walk the grid by place', () {
+      const l = LogicalKeyboardKey.arrowLeft,
+          r = LogicalKeyboardKey.arrowRight,
+          u = LogicalKeyboardKey.arrowUp,
+          d = LogicalKeyboardKey.arrowDown;
+      expect(nineGridMove(0, 9, r), 1);
+      expect(nineGridMove(2, 9, r), isNull, reason: 'no wrap at a row end');
+      expect(nineGridMove(3, 9, l), isNull);
+      expect(nineGridMove(4, 9, l), 3);
+      expect(nineGridMove(1, 9, u), isNull, reason: 'the header');
+      expect(nineGridMove(7, 9, u), 4);
+      expect(nineGridMove(1, 9, d), 4);
+      expect(nineGridMove(7, 9, d), isNull);
+      // 5 screens: 0 1 2 / 3 4. Down from 2 lands on 4, Right from 4 stays.
+      expect(nineGridMove(2, 5, d), 4);
+      expect(nineGridMove(0, 5, d), 3);
+      expect(nineGridMove(4, 5, r), isNull);
+      expect(nineGridMove(3, 5, d), isNull);
+      // 3 screens: one row, Down goes nowhere.
+      expect(nineGridMove(1, 3, d), isNull);
+      expect(nineGridMove(5, 3, r), isNull, reason: 'not on show');
+    });
+
+    test('a screen with no decoder left says so', () {
+      const raw = 'PlatformException(VideoError, Video player had error '
+          'androidx.media3.exoplayer.ExoPlaybackException: '
+          'MediaCodecVideoRenderer error ... [ERROR_CODE_DECODER_INIT_FAILED] '
+          'cause: androidx.media3.exoplayer.mediacodec.MediaCodecRenderer\$'
+          'DecoderInitializationException: Decoder init failed: '
+          'c2.amlogic.avc.decoder, Format(...)';
+      expect(isDecoderShortageError(raw), isTrue);
+      expect(multiviewTileErrorText(raw), contains('No video decoder left'));
+      const http = 'Video player had error ExoPlaybackException: Source '
+          'error [HTTP 403 Forbidden] [ERROR_CODE_IO_BAD_HTTP_STATUS]';
+      expect(isDecoderShortageError(http), isFalse);
+      expect(multiviewTileErrorText(http), contains('couldn\'t play'));
+    });
+
+    Future<StorageService> pumpMultiview(
+        WidgetTester tester, Map<String, Object> values,
+        {Duration settle = const Duration(seconds: 5)}) async {
+      tester.view.physicalSize = tv;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues(
+          {AppConstants.keyMultiviewHideTips: true, ...values});
+      final storage = StorageService();
+      await storage.init();
+      final prefs = AppPreferences(storage);
+      await prefs.init();
+      prefs.isTelevision = true;
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider.value(value: storage),
+          ChangeNotifierProvider.value(value: prefs),
+        ],
+        child: const MaterialApp(home: MultiviewScreen()),
+      ));
+      await tester.pump(settle);
+      return storage;
+    }
+
+    testWidgets('comes back remembered, one empty place, Add screen on',
+        (tester) async {
+      await pumpMultiview(tester, {AppConstants.keyMultiviewNine: true});
+      expect(find.text('9 screens'), findsOneWidget);
+      expect(find.byIcon(Icons.add_circle_outline), findsOneWidget);
+      expect(find.text('Add screen'), findsOneWidget);
+      // Its place is the grid's first, a third of the width.
+      final tile = tester.getRect(find.byType(MultiviewCellTile));
+      expect(tile.width, lessThan(tv.width / 3));
+      expect(tile.left, lessThan(tv.width / 3));
+    });
+
+    testWidgets(
+        'picked from the layout button: the notice, and Don\'t show this '
+        'again sticks', (tester) async {
+      // While the header still shows (it slides away after 4 s).
+      final storage = await pumpMultiview(
+          tester, {AppConstants.keyMultiviewPip: true},
+          settle: const Duration(seconds: 1));
+      await tester.tap(find.text('Picture-in-picture'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
+      expect(storage.getMultiviewNine(), isTrue);
+      expect(storage.getMultiviewPip(), isFalse);
+      expect(find.textContaining('9 video decoders'), findsOneWidget);
+      await tester.tap(find.text('Don\'t show this again'));
+      await tester.pump();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
+      expect(storage.getMultiviewNineTipHidden(), isTrue);
+      expect(find.textContaining('9 video decoders'), findsNothing);
+      // Next press: back to equal screens. Up from the top row = the header.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('9 screens'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
+      expect(storage.getMultiviewNine(), isFalse);
+      expect(find.text('Equal screens'), findsOneWidget);
+    });
   });
 }

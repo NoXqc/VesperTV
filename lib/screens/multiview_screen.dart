@@ -165,6 +165,11 @@ Widget multiviewVideo(VideoPlayerHdrController controller,
 class _MultiviewCell {
   Channel? channel;
   VideoPlayerHdrController? controller;
+
+  /// The screen couldn't play ([multiviewTileErrorText]): shown on the tile
+  /// with its channel kept, so OK > Reload / Change channel work. Its
+  /// player is closed (no decoder or connection held).
+  String? error;
   final FocusNode focusNode = FocusNode(debugLabel: 'multiview-cell');
 }
 
@@ -275,8 +280,8 @@ List<Rect?> multiviewSlotRects(Size area, int slots,
   }
   if (nine) {
     const seam = 6.0;
-    final w = math.min((w0 - 2 * m - 2 * seam) / 3,
-        ((h0 - 2 * m - 2 * seam) / 3) * 16 / 9);
+    final w = math.min(
+        (w0 - 2 * m - 2 * seam) / 3, ((h0 - 2 * m - 2 * seam) / 3) * 16 / 9);
     final h = w * 9 / 16;
     final left = (w0 - (3 * w + 2 * seam)) / 2;
     final top = (h0 - (3 * h + 2 * seam)) / 2;
@@ -588,7 +593,8 @@ bool isDecoderShortageError(String raw) {
 /// What a screen that couldn't play says on itself ([isDecoderShortageError]
 /// or any other error): the other screens keep playing.
 String multiviewTileErrorText(String raw) => isDecoderShortageError(raw)
-    ? tr('No video decoder left for this screen. Close a screen, or pick a 720p channel.')
+    ? tr(
+        'No video decoder left for this screen. Close a screen, or pick a 720p channel.')
     : tr('This screen couldn\'t play. Press OK for Reload or Change channel.');
 
 /// A screen's message in place of its picture ([multiviewTileErrorText]).
@@ -627,10 +633,12 @@ class MultiviewTileError extends StatelessWidget {
 }
 
 class _MultiviewScreenState extends State<MultiviewScreen> {
-  static const _cellCount = 4;
+  /// The layout's places: 9 in the 9 screens layout, else 4. All 9 cells
+  /// stay allocated; cells 4-8 are empty outside 9 screens.
+  int get _cellCount => _nine ? multiviewMaxScreens : multiviewLayoutScreens;
   static const _anim = Duration(milliseconds: 280);
   final List<_MultiviewCell> _cells =
-      List.generate(_cellCount, (_) => _MultiviewCell());
+      List.generate(multiviewMaxScreens, (_) => _MultiviewCell());
 
   /// The screen the sound comes from. A step between screens redraws the
   /// tiles' frames only: a setState here rebuilt the whole Multiview (every
@@ -688,6 +696,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// (screen 1 = the big one), Swap mode and Move to the big screen work.
   bool _pip = false;
 
+  /// 9 screens (header switch, remembered; FK, Discord 2026-12-07): equal
+  /// screens in a 3x3 grid, up to 9. Opt-in and honest about it
+  /// ([showNineScreensNotice]): every screen is a decoder and a connection.
+  /// Enlarge is off here (8 small screens in a row would be too small);
+  /// hold OK = full screen.
+  bool _nine = false;
+
   /// The small screen being picked (Add screen): its place shows meanwhile.
   int? _pipPicking;
 
@@ -701,7 +716,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   bool get _bigLayout => (_main || _pip) && !_portrait;
 
   /// Last layout, for "is this screen in the top row" (Up opens the header).
-  List<Rect?> _rects = List.filled(4, null);
+  List<Rect?> _rects = List.filled(multiviewMaxScreens, null);
 
   /// The header (back, the audio hint) is an overlay, not a row: it took
   /// height from the grid (user report, 2026-10-19). It slides down on Up
@@ -765,6 +780,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       }
       if (_skipKey(full, key)) return KeyEventResult.handled;
     }
+    if (_nine &&
+        !_portrait &&
+        full == null &&
+        (e is KeyDownEvent || e is KeyRepeatEvent)) {
+      final moved = _nineKey(e.logicalKey, repeat: e is KeyRepeatEvent);
+      if (moved != null) return moved;
+    }
     if (e is! KeyDownEvent ||
         e.logicalKey != LogicalKeyboardKey.arrowUp ||
         _fullscreen != null) {
@@ -775,6 +797,29 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     final top = _rects.whereType<Rect>().map((r) => r.top).reduce(math.min);
     if (_rects[i]!.top > top + 1) return KeyEventResult.ignored;
     _revealHeader(focus: true);
+    return KeyEventResult.handled;
+  }
+
+  /// 9 screens: the arrows walk the 3x3 grid by place ([nineGridMove]),
+  /// not by Flutter's direction search (unreliable across many small
+  /// tiles, CLAUDE.md §10). Up from the top row = the header (a held Up's
+  /// repeats never open it). Null = not an arrow.
+  KeyEventResult? _nineKey(LogicalKeyboardKey key, {bool repeat = false}) {
+    final arrows = {
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowRight,
+    };
+    if (!arrows.contains(key)) return null;
+    final i = _cells.indexWhere((c) => c.focusNode.hasFocus);
+    if (i < 0) return null;
+    final to = nineGridMove(i, math.min(_slots, _maxSlots), key);
+    if (to != null) {
+      _cells[to].focusNode.requestFocus();
+    } else if (key == LogicalKeyboardKey.arrowUp && !repeat) {
+      _revealHeader(focus: true);
+    }
     return KeyEventResult.handled;
   }
 
@@ -843,11 +888,39 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// = the big one); back to equal, the playing screens move to the front
   /// (nothing reconnects).
   void _nextLayout() {
-    final main = !_main && !_pip;
+    final main = !_main && !_pip && !_nine;
     final pip = _main;
+    final nine = _pip;
+    // Leaving 9 screens with more than 4 playing: the first 4 stay (the
+    // one with the sound among them), the others close.
+    final closed = <VideoPlayerHdrController>[];
+    if (_nine && !nine) {
+      final playing = [
+        for (var i = 0; i < multiviewMaxScreens; i++)
+          if (_cells[i].channel != null) i
+      ];
+      if (playing.length > multiviewLayoutScreens) {
+        final keep = playing.take(multiviewLayoutScreens).toList();
+        if (!keep.contains(_activeCell) &&
+            _cells[_activeCell].channel != null) {
+          keep[multiviewLayoutScreens - 1] = _activeCell;
+        }
+        for (final i in playing) {
+          if (keep.contains(i)) continue;
+          if (_cells[i].controller case final c?) closed.add(c);
+          _cells[i]
+            ..channel = null
+            ..controller = null
+            ..error = null;
+        }
+      }
+    }
     setState(() {
       _main = main;
       _pip = pip;
+      _nine = nine;
+      _fullscreen = null;
+      _othersHidden = false;
       _pipPicking = null;
       _swapMode = false;
       _enlarged = null;
@@ -855,26 +928,46 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         _slots = _cellCount;
       } else {
         final active = _cells[_activeCell].controller;
+        final activeChannel = _cells[_activeCell].channel;
         final playing = [
           for (final c in _cells)
-            if (c.channel != null) (c.channel, c.controller)
+            if (c.channel != null) (c.channel, c.controller, c.error)
         ];
-        for (var i = 0; i < _cellCount; i++) {
+        for (var i = 0; i < multiviewMaxScreens; i++) {
           _cells[i]
             ..channel = i < playing.length ? playing[i].$1 : null
-            ..controller = i < playing.length ? playing[i].$2 : null;
+            ..controller = i < playing.length ? playing[i].$2 : null
+            ..error = i < playing.length ? playing[i].$3 : null;
         }
         _slots = math.max(1, playing.length);
-        final a = _cells.indexWhere((c) => c.controller == active);
+        final a = active != null
+            ? _cells.indexWhere((c) => c.controller == active)
+            : _cells.indexWhere((c) => c.channel == activeChannel);
         _activeCell = a < 0 ? 0 : a;
       }
     });
+    for (final c in closed) {
+      unawaited(c.dispose());
+    }
     final storage = context.read<StorageService>();
     unawaited(storage.setMultiviewMain(main));
     unawaited(storage.setMultiviewPip(pip));
+    unawaited(storage.setMultiviewNine(nine));
     unawaited(storage.setMultiviewQuad(false));
     debugPrint('Multiview: layout '
-        '${pip ? 'picture in picture' : main ? '1 + 3' : 'equal'}');
+        '${nine ? '9 screens' : pip ? 'picture in picture' : main ? '1 + 3' : 'equal'}'
+        '${closed.isEmpty ? '' : ' (${closed.length} screen(s) closed)'}');
+    if (closed.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 5),
+          content: Text(
+              tr('Only 4 screens fit this layout: the others were closed.'))));
+    }
+    _reportTiles();
+    _applyFrameSaver();
+    final focus = _cells[_activeCell].channel != null ? _activeCell : 0;
+    _cells[focus].focusNode.requestFocus();
+    if (nine) unawaited(showNineScreensNotice(context));
   }
 
   /// Picture in picture's Add screen: picks a channel for the first free
@@ -896,13 +989,15 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   void _moveToMain(int index) {
     if (index == 0) return;
     final a = _cells[0], b = _cells[index];
-    final channel = a.channel, controller = a.controller;
+    final channel = a.channel, controller = a.controller, error = a.error;
     a
       ..channel = b.channel
-      ..controller = b.controller;
+      ..controller = b.controller
+      ..error = b.error;
     b
       ..channel = channel
-      ..controller = controller;
+      ..controller = controller
+      ..error = error;
     if (_activeCell == index) {
       _activeCell = 0;
     } else if (_activeCell == 0) {
@@ -1008,15 +1103,17 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// Header > Presets (and on opening Multiview empty when presets exist):
   /// the viewer's saved screens (`showMultiviewPresets`).
   Future<void> _openPresets() async {
-    final preset = await showMultiviewPresets(context, now: (
-      channels: [
-        for (var i = 0; i < (_main || _pip ? _cellCount : _slots); i++)
-          _cells[i].channel,
-      ],
-      main: _main,
-      pip: _pip,
-      audio: _activeCell,
-    ));
+    final preset = await showMultiviewPresets(context,
+        now: (
+          channels: [
+            for (var i = 0; i < (_main || _pip ? _cellCount : _slots); i++)
+              _cells[i].channel,
+          ],
+          main: _main,
+          pip: _pip,
+          audio: _activeCell,
+        ),
+        nine: _nine);
     if (preset == null || !mounted) return;
     await _openPreset(preset);
   }
@@ -1033,17 +1130,24 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     // upright gets the first two channels as equal screens.
     final main = preset.main && !_portrait;
     final pip = preset.pip && !_portrait;
+    // 9 screens stays 9 screens on a phone held upright (its first 2 show,
+    // the others pause until it's turned, like any layout there).
+    final nine = preset.nine && !main && !pip;
+    final places = nine ? multiviewMaxScreens : multiviewLayoutScreens;
     final soundChannel = preset.audio < found.channels.length
         ? found.channels[preset.audio]
         : null;
     final List<Channel?> wanted = main || pip
-        ? found.channels.take(_cellCount).toList()
-        : found.channels.whereType<Channel>().take(_maxSlots).toList();
+        ? found.channels.take(places).toList()
+        : found.channels
+            .whereType<Channel>()
+            .take(_portrait && !nine ? 2 : places)
+            .toList();
     if (wanted.every((c) => c == null)) return;
     var sound = soundChannel == null ? -1 : wanted.indexOf(soundChannel);
     if (sound < 0) sound = wanted.indexWhere((c) => c != null);
     debugPrint('MultiviewPresets: opening "${preset.name}" '
-        '(${pip ? 'picture in picture' : main ? '1 + 3' : 'equal'}, '
+        '(${nine ? '9 screens' : pip ? 'picture in picture' : main ? '1 + 3' : 'equal'}, '
         '${wanted.whereType<Channel>().length} '
         'of ${preset.count} found)');
     final playing = <String, (Channel, VideoPlayerHdrController)>{
@@ -1052,7 +1156,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
           c.channel!.id: (c.channel!, c.controller!),
     };
     final placed = List<(Channel, VideoPlayerHdrController)?>.generate(
-        _cellCount,
+        multiviewMaxScreens,
         (i) => i < wanted.length && wanted[i] != null
             ? playing.remove(wanted[i]!.id)
             : null);
@@ -1063,30 +1167,35 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       _othersHidden = false;
       _main = main;
       _pip = pip;
+      _nine = nine;
       _pipPicking = null;
-      _slots = main || pip ? _cellCount : math.max(1, wanted.length);
-      for (var i = 0; i < _cellCount; i++) {
+      _slots = main || pip ? places : math.max(1, wanted.length);
+      for (var i = 0; i < multiviewMaxScreens; i++) {
         _cells[i]
           ..channel = placed[i]?.$1
-          ..controller = placed[i]?.$2;
+          ..controller = placed[i]?.$2
+          ..error = null;
       }
       _activeCell = sound;
     });
     final storage = context.read<StorageService>();
     unawaited(storage.setMultiviewMain(main));
     unawaited(storage.setMultiviewPip(pip));
+    unawaited(storage.setMultiviewNine(nine));
     unawaited(storage.setMultiviewQuad(false));
     // Closed before any new one opens: an account's connections are few.
     for (final (_, controller) in playing.values) {
       await controller.dispose();
     }
     if (!mounted) return;
-    for (var i = 0; i < _cellCount; i++) {
+    for (var i = 0; i < multiviewMaxScreens; i++) {
       unawaited(_cells[i].controller?.setVolume(i == sound ? 1.0 : 0.0));
     }
     _cells[sound].focusNode.requestFocus();
     _reportTiles();
     _applyFrameSaver();
+    if (nine) await showNineScreensNotice(context);
+    if (!mounted) return;
     for (var i = 0; i < wanted.length; i++) {
       final channel = wanted[i];
       if (channel == null || _cells[i].controller != null) continue;
@@ -1103,7 +1212,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       setState(() {
         _cells[index]
           ..channel = null
-          ..controller = null;
+          ..controller = null
+          ..error = null;
         _swapMode = false;
         if (_fullscreen == index) {
           _fullscreen = null;
@@ -1127,11 +1237,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       for (var j = index; j < _slots - 1; j++) {
         _cells[j]
           ..channel = _cells[j + 1].channel
-          ..controller = _cells[j + 1].controller;
+          ..controller = _cells[j + 1].controller
+          ..error = _cells[j + 1].error;
       }
       _cells[_slots - 1]
         ..channel = null
-        ..controller = null;
+        ..controller = null
+        ..error = null;
       if (_slots > 1) _slots--;
       if (_activeCell > index) _activeCell--;
       if (_activeCell >= _slots) _activeCell = _slots - 1;
@@ -1158,7 +1270,12 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   }
 
   void _toggleEnlarge(int index) {
-    if (_slots < 2 || _portrait || _fullscreen != null || _main || _pip) {
+    if (_slots < 2 ||
+        _portrait ||
+        _fullscreen != null ||
+        _main ||
+        _pip ||
+        _nine) {
       return;
     }
     setState(() => _enlarged = _enlarged == index ? null : index);
@@ -2034,6 +2151,10 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       unawaited(MusicPlayer.instance.pauseForVideo());
     }
     final cell = _cells[index];
+    if (cell.error != null) setState(() => cell.error = null);
+    // 9 screens: a lighter copy of the channel when one is known (720p
+    // fits 9 decoders far better than 1080p50/60).
+    if (_nine && !_portrait) channel = _nineCopy(channel);
     // Connection check (Settings > Playback, off by default): each screen
     // holds a connection; a full account = the channel from another
     // playlist.
@@ -2115,6 +2236,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         cell.controller = newController;
       });
       _reportTiles();
+      _watchTileError(index, newController);
       if (_fullscreen == index) unawaited(_armShift(index));
       if (index == _activeCell) _matchDisplay();
       _applyFrameSaver();
@@ -2138,10 +2260,81 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         return _assign(index, channel);
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(tr('Couldn\'t start that channel'))));
+        // Said on the screen itself (the others keep playing): its channel
+        // stays, so OK > Reload / Change channel / Remove screen work. A
+        // box out of video decoders fails here (media3's decoder init).
+        final raw = '$e';
+        debugPrint('Multiview: screen ${index + 1} ${channel.name} failed '
+            '(${isDecoderShortageError(raw) ? 'no decoder left' : 'error'}, '
+            '${_cells.where((c) => c.controller != null).length} playing): '
+            '${raw.length > 300 ? raw.substring(0, 300) : raw}');
+        setState(() {
+          cell.channel = channel;
+          cell.controller = null;
+          cell.error = multiviewTileErrorText(raw);
+        });
+        _reportTiles();
       }
     }
+  }
+
+  /// A screen whose player gives up later (the vendored player retried in
+  /// place 3 times first, `ExoPlayerEventListener.allowRetry`): its message
+  /// goes on the tile and its player closes, freeing its decoder and
+  /// connection for the others.
+  void _watchTileError(int index, VideoPlayerHdrController c) {
+    void listener() {
+      final cell = _cells[index];
+      if (!mounted || cell.controller != c) {
+        c.removeListener(listener);
+        return;
+      }
+      if (!c.value.hasError) return;
+      c.removeListener(listener);
+      final raw = c.value.errorDescription ?? '';
+      debugPrint('Multiview: screen ${index + 1} ${cell.channel?.name} '
+          'stopped (${isDecoderShortageError(raw) ? 'no decoder left' : 'error'}): '
+          '${raw.length > 300 ? raw.substring(0, 300) : raw}');
+      setState(() {
+        cell.controller = null;
+        cell.error = multiviewTileErrorText(raw);
+      });
+      unawaited(c.dispose());
+      _reportTiles();
+      _applyFrameSaver();
+    }
+
+    c.addListener(listener);
+  }
+
+  /// 9 screens: [channel], or a copy of it already measured at 360-720p
+  /// ([PlaylistManager.measuredCopiesOf]; no stream test here, that costs a
+  /// connection per copy). The overload path ([_lighterCopy]) still tests
+  /// copies later. A channel picked from Stream sources (in
+  /// [_lighterTried]) stays as picked.
+  Channel _nineCopy(Channel channel) {
+    if (!channel.isLive || _lighterTried.contains(channel.id)) return channel;
+    final pm = context.read<PlaylistManager>();
+    final own = pm.measuredOf(channel)?.height;
+    if (own != null && own <= 720) return channel;
+    final known = [
+      for (final (c, p) in pm.measuredCopiesOf(channel))
+        if (p != null &&
+            p.ok &&
+            p.height != null &&
+            p.height! >= 340 &&
+            p.height! <= 720)
+          (c, p.height!)
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    final pick = known.firstOrNull?.$1;
+    if (pick == null) return channel;
+    debugPrint('Multiview: 9 screens, ${channel.name} -> lighter copy '
+        '${pick.name} (${known.first.$2}p)');
+    _lighterTried
+      ..add(channel.id)
+      ..add(pick.id);
+    _lighter.add(pick.id);
+    return pick;
   }
 
   /// The live guide's game groups: Sports Trak's live games with a channel.
@@ -2418,7 +2611,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         if (_canSwap && !_swapMode && !full)
           RollDownMenuItem(
               value: 'swapMode', icon: Icons.swap_vert, label: tr('Swap mode')),
-        if (_slots >= 2 && !_portrait && !full && !_main && !_pip)
+        if (_slots >= 2 && !_portrait && !full && !_main && !_pip && !_nine)
           RollDownMenuItem(
               value: 'enlarge',
               icon: _enlarged == index ? Icons.grid_view : Icons.open_in_full,
@@ -2514,6 +2707,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     } else if (initial.isEmpty && storage.getMultiviewPip()) {
       _pip = true;
       _slots = _cellCount;
+    } else if (initial.isEmpty && storage.getMultiviewNine()) {
+      _nine = true;
     }
     if (initial.length > 1) _slots = initial.length;
     // One at a time: weak boxes (and 1-connection accounts) choke on
@@ -2744,19 +2939,23 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
                     style: buttonStyle,
                     onPressed: _nextLayout,
                     icon: Icon(
-                        _pip
-                            ? Icons.picture_in_picture_alt
-                            : _main
-                                ? Icons.view_quilt
-                                : Icons.grid_view,
+                        _nine
+                            ? Icons.apps
+                            : _pip
+                                ? Icons.picture_in_picture_alt
+                                : _main
+                                    ? Icons.view_quilt
+                                    : Icons.grid_view,
                         color: Colors.white,
                         size: 18),
                     label: Text(
-                        _pip
-                            ? tr('Picture-in-picture')
-                            : _main
-                                ? tr('1 + 3 screens')
-                                : tr('Equal screens'),
+                        _nine
+                            ? tr('9 screens')
+                            : _pip
+                                ? tr('Picture-in-picture')
+                                : _main
+                                    ? tr('1 + 3 screens')
+                                    : tr('Equal screens'),
                         style: const TextStyle(color: Colors.white)),
                   ),
                 if (_bigLayout && _canSwap && _fullscreen == null)
@@ -2845,7 +3044,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
                   fullscreen: _fullscreen,
                   portrait: _portrait,
                   main: _main && !_portrait,
-                  pip: _pip && !_portrait ? _pipShown : null);
+                  pip: _pip && !_portrait ? _pipShown : null,
+                  nine: _nine && !_portrait);
               if (_othersHidden && _fullscreen == null) {
                 // Shrinking back: only the former full-screen tile for now.
                 final keep = _shrinking;
@@ -3011,7 +3211,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             : _moveToMain(index);
         return;
       }
-      _slots < 2 || _portrait
+      _slots < 2 || _portrait || _nine
           ? (full ? _exitFullscreen() : _enterFullscreen(index))
           : _toggleEnlarge(index);
     }
@@ -3024,10 +3224,12 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         builder: (context, activeCell, _) => MultiviewCellTile(
           focusNode: cell.focusNode,
           channel: cell.channel,
-          video: cell.controller != null && cell.controller!.value.isInitialized
-              ? multiviewVideo(cell.controller!,
-                  overlay: _pip && !_portrait && index != 0 && !full)
-              : null,
+          video: cell.error != null
+              ? MultiviewTileError(cell.error!)
+              : cell.controller != null && cell.controller!.value.isInitialized
+                  ? multiviewVideo(cell.controller!,
+                      overlay: _pip && !_portrait && index != 0 && !full)
+                  : null,
           aspectRatio: cell.controller?.value.aspectRatio,
           active: index == activeCell && cell.channel != null,
           onTap: onTap,
