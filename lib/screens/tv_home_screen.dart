@@ -9014,7 +9014,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               ? CachedNetworkImage(
                   imageUrl: channel.logoUrl!,
                   fit: BoxFit.contain,
-                  alignment: logoOnly ? Alignment.centerLeft : Alignment.center,
                   // Width only: with a height too the decode is stretched
                   // to that exact square (a wide logo came out squashed).
                   memCacheWidth:
@@ -14851,7 +14850,8 @@ class _ChannelLabel extends StatelessWidget {
     return math.max(width, _TimelineGuideState._rulerHeight + 12 + 64);
   }
 
-  /// [_logosOnly]: the logo in [logoOnlyBox]; a channel without one, or
+  /// [_logosOnly]: the logo in [logoOnlyBox], centred in the room after the
+  /// number (Discord suggestion, 2026-12-07); a channel without one, or
   /// whose logo doesn't load, shows its name there instead (two lines).
   Widget _logoOnly(BuildContext context, double fontSize) {
     Widget name() => Align(
@@ -14864,15 +14864,13 @@ class _ChannelLabel extends StatelessWidget {
     final url = channel.logoUrl;
     if (url == null || url.isEmpty) return name();
     final box = logoOnlyBox;
-    return Align(
-      alignment: Alignment.centerLeft,
+    return Center(
       child: SizedBox(
         width: box.width,
         height: box.height,
         child: CachedNetworkImage(
             imageUrl: url,
             fit: BoxFit.contain,
-            alignment: Alignment.centerLeft,
             // Decoded at the box's size (see the logo below).
             memCacheWidth:
                 (box.width * MediaQuery.of(context).devicePixelRatio).round(),
