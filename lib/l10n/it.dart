@@ -4099,6 +4099,10 @@ const Map<String, String> kIt = {
   "Ahead {seconds} s": "Avanti {seconds} s",
   "◀ Rewind": "◀ Indietro",
   "Skip buttons": "Pulsanti di salto",
+  // Player > Speed (movies, episodes, recordings, catch-up).
+  "Speed": "Velocità",
+  "Playback speed": "Velocità di riproduzione",
+  "Surround passthrough sends this sound to your receiver as it is, so the speed can't change. Turn it off in Settings > Playback to change speed.": "Il passthrough surround invia questo audio così com'è al ricevitore, quindi la velocità non può cambiare. Disattivalo in Impostazioni > Riproduzione per cambiare velocità.",
   "How far one press of the back / ahead buttons and the remote's Rewind / Fast-forward jumps, on movies, episodes, catch-up and paused live TV. Holding them still jumps further and further.":
       "Di quanto salta una pressione dei pulsanti indietro / avanti e di Riavvolgi / Avanti veloce del telecomando, su film, episodi, catch-up e TV in diretta in pausa. Tenendoli premuti salta sempre di più.",
   "Pause & rewind live TV": "Pausa e riavvolgi la TV in diretta",

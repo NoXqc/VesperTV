@@ -4059,6 +4059,10 @@ const Map<String, String> kEl = {
   "Ahead {seconds} s": "Μπροστά {seconds} δ",
   "◀ Rewind": "◀ Επιστροφή",
   "Skip buttons": "Κουμπιά μεταπήδησης",
+  // Player > Speed (movies, episodes, recordings, catch-up).
+  "Speed": "Ταχύτητα",
+  "Playback speed": "Ταχύτητα αναπαραγωγής",
+  "Surround passthrough sends this sound to your receiver as it is, so the speed can't change. Turn it off in Settings > Playback to change speed.": "Το surround passthrough στέλνει αυτόν τον ήχο ως έχει στον δέκτη σας, οπότε η ταχύτητα δεν μπορεί να αλλάξει. Απενεργοποιήστε το στις Ρυθμίσεις > Αναπαραγωγή για να αλλάξετε ταχύτητα.",
   "How far one press of the back / ahead buttons and the remote's Rewind / Fast-forward jumps, on movies, episodes, catch-up and paused live TV. Holding them still jumps further and further.":
       "Πόσο μεταπηδά ένα πάτημα στα κουμπιά πίσω / μπροστά και στα Γρήγορη επιστροφή / Γρήγορη προώθηση του τηλεχειριστηρίου, σε ταινίες, επεισόδια, catch-up και ζωντανή TV σε παύση. Κρατώντας τα πατημένα πηγαίνει όλο και πιο μακριά.",
   "Pause & rewind live TV": "Παύση και επιστροφή στη ζωντανή TV",

@@ -3933,6 +3933,10 @@ const Map<String, String> kPl = {
   "Ahead {seconds} s": "Naprzód {seconds} s",
   "◀ Rewind": "◀ Cofnij",
   "Skip buttons": "Przyciski przeskoku",
+  // Player > Speed (movies, episodes, recordings, catch-up).
+  "Speed": "Prędkość",
+  "Playback speed": "Prędkość odtwarzania",
+  "Surround passthrough sends this sound to your receiver as it is, so the speed can't change. Turn it off in Settings > Playback to change speed.": "Passthrough surround przesyła ten dźwięk do amplitunera bez zmian, więc nie można zmienić prędkości. Wyłącz go w Ustawienia > Odtwarzanie, aby zmienić prędkość.",
   "How far one press of the back / ahead buttons and the remote's Rewind / Fast-forward jumps, on movies, episodes, catch-up and paused live TV. Holding them still jumps further and further.":
       "Jak daleko przeskakuje jedno naciśnięcie przycisków wstecz / naprzód oraz Przewiń do tyłu / do przodu na pilocie, w filmach, odcinkach, catch-upie i wstrzymanej telewizji na żywo. Przytrzymanie przeskakuje coraz dalej.",
   "Pause & rewind live TV": "Pauza i cofanie telewizji na żywo",

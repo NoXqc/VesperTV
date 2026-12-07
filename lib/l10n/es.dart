@@ -4085,6 +4085,10 @@ const Map<String, String> kEs = {
   "Ahead {seconds} s": "Adelante {seconds} s",
   "◀ Rewind": "◀ Retroceder",
   "Skip buttons": "Botones de salto",
+  // Player > Speed (movies, episodes, recordings, catch-up).
+  "Speed": "Velocidad",
+  "Playback speed": "Velocidad de reproducción",
+  "Surround passthrough sends this sound to your receiver as it is, so the speed can't change. Turn it off in Settings > Playback to change speed.": "El paso directo envolvente envía este sonido tal cual a tu receptor, así que la velocidad no puede cambiar. Desactívalo en Ajustes > Reproducción para cambiar la velocidad.",
   "How far one press of the back / ahead buttons and the remote's Rewind / Fast-forward jumps, on movies, episodes, catch-up and paused live TV. Holding them still jumps further and further.":
       "Cuánto salta una pulsación de los botones atrás / adelante y de Retroceder / Avanzar del control remoto, en películas, episodios, catch-up y TV en vivo en pausa. Mantenerlos pulsados salta cada vez más.",
   "Pause & rewind live TV": "Pausar y retroceder la TV en vivo",

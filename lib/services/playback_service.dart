@@ -54,10 +54,12 @@ import 'subtitle_tracks.dart';
 import 'vod_stall_log.dart';
 import 'channel_copy_fallback.dart';
 import '../l10n/l10n.dart';
+import '../widgets/top_notice_overlay.dart';
 import 'silo_api.dart';
 import 'usenet_streams.dart';
 import 'connection_check.dart';
 import 'music/music_player.dart';
+import 'playback_speed.dart';
 import 'playlist_dns.dart';
 import 'playlist_user_agent.dart';
 
@@ -437,6 +439,70 @@ class PlaybackService extends ChangeNotifier {
   /// PlayerScreen.
   ArchivePlaybackSources? hubSources;
 
+  /// The speed of what plays: always 1x on live TV ([PlaybackSpeed]).
+  double get speed => PlaybackSpeed.instance.speedFor(currentChannel);
+
+  /// The viewer's pick for what plays. Does nothing on live TV.
+  Future<void> setSpeed(double speed) async {
+    final c = controller;
+    final channel = currentChannel;
+    if (c == null || channel == null || !PlaybackSpeed.offeredFor(channel)) {
+      return;
+    }
+    PlaybackSpeed.instance.pick(channel, speed);
+    debugPrint('Speed: ${PlaybackSpeed.label(speed)} picked');
+    notifyListeners();
+    await c.setPlaybackSpeed(speed);
+    if (controller == c) _watchSpeed(c);
+  }
+
+  Timer? _speedTimer;
+
+  /// While [c] plays at another speed than 1x: back to 1x when its sound
+  /// can't change speed (Surround passthrough: the player reports 1x), and
+  /// the dropped frames in the log once a minute (a weak box at 3x).
+  void _watchSpeed(VideoPlayerHdrController c) {
+    _speedTimer?.cancel();
+    if (speed == PlaybackSpeed.normal) return;
+    num? dropped, rendered;
+    var ticks = 0;
+    _speedTimer = Timer.periodic(const Duration(seconds: 5), (timer) async {
+      final wanted = speed;
+      if (controller != c || wanted == PlaybackSpeed.normal) {
+        timer.cancel();
+        return;
+      }
+      if (!c.value.isPlaying || c.value.isBuffering) return;
+      final stats = await statsOf(c);
+      if (controller != c || speed != wanted || stats == null) return;
+      final actual = (stats['speed'] as num?)?.toDouble();
+      if (actual != null && (actual - PlaybackSpeed.normal).abs() < 0.01) {
+        debugPrint('Speed: ${PlaybackSpeed.label(wanted)} refused by the '
+            'player (the sound can\'t change speed), back to 1x');
+        timer.cancel();
+        await setSpeed(PlaybackSpeed.normal);
+        TopNotice.show(
+            tr('Surround passthrough sends this sound to your receiver as it is, so the speed can\'t change. Turn it off in Settings > Playback to change speed.'),
+            duration: const Duration(seconds: 10));
+        return;
+      }
+      final d = stats['dropped'] as num?;
+      final r = stats['rendered'] as num?;
+      if (d == null || r == null) return;
+      if (dropped == null) {
+        dropped = d;
+        rendered = r;
+        return;
+      }
+      if (++ticks < 12) return;
+      debugPrint('Speed: ${PlaybackSpeed.label(wanted)}, ${d - dropped!} '
+          'frames dropped, ${r - rendered!} shown in the last minute');
+      ticks = 0;
+      dropped = d;
+      rendered = r;
+    });
+  }
+
   /// Same title or episode, another of its streams (the source drawer,
   /// Vesper AI): teardown saves the position and the new player resumes
   /// there; a paused title stays paused.
@@ -587,6 +653,7 @@ class PlaybackService extends ChangeNotifier {
   /// enough to go through `PlaylistSession.restampFavorites`' own pass
   /// over its in-memory catalog lists.
   Future<void> reloadForViewer() async {
+    PlaybackSpeed.instance.reset();
     await init();
     for (final c in _recentlyPlayed) {
       c.isFavorite = _playlistManager.isChannelFavorited(c.id);
@@ -880,6 +947,7 @@ class PlaybackService extends ChangeNotifier {
     final session = catchup;
     _watchCatchupStart(session);
     currentChannel = channel;
+    final speed = PlaybackSpeed.instance.playing(channel, queue: _upNextQueue);
     Tuliprox.instance.noteStarted(channel);
     _checkTuliproxSlate(channel);
     error = null;
@@ -975,7 +1043,13 @@ class PlaybackService extends ChangeNotifier {
         }
         if (controller != newController) return;
       }
+      // The next episode / a catch-up skip keeps the viewer's speed (a
+      // new player is at 1x, which is all a live channel ever gets).
+      if (speed != PlaybackSpeed.normal) {
+        await newController.setPlaybackSpeed(speed);
+      }
       await newController.play();
+      _watchSpeed(newController);
       unawaited(AudioTrackPreferences.apply(_storage, channel, newController,
           isCurrent: () => controller == newController));
       // Fire TV/Android TV boxes otherwise sleep the screen mid-stream on
@@ -2674,6 +2748,7 @@ class PlaybackService extends ChangeNotifier {
     _playGen++;
     controller = c;
     currentChannel = channel;
+    PlaybackSpeed.instance.playing(channel);
     initFuture = Future<void>.value();
     playingSince = DateTime.now();
     error = null;
@@ -2751,6 +2826,7 @@ class PlaybackService extends ChangeNotifier {
     if (leaving != null) unawaited(Tuliprox.instance.release(leaving));
     await _teardown();
     if (!kAppStoreBinary) UsenetStreams.instance.leave(leaving?.url);
+    PlaybackSpeed.instance.closed();
     // Nothing plays any more: the TV goes back to its own mode. A channel
     // change doesn't come here, so zapping keeps a matched mode.
     unawaited(DisplayMatch.reset());
@@ -2824,6 +2900,7 @@ class PlaybackService extends ChangeNotifier {
   Future<void> _teardown() async {
     _noteCatchupPlace(leaving: true);
     _catchupSlowStart?.cancel();
+    _speedTimer?.cancel();
     _positionSaveTimer?.cancel();
     _positionSaveTimer = null;
     // A final exact-position save before disposing — the periodic timer

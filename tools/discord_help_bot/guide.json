@@ -507,8 +507,16 @@
     "id": "5f71da8ddda39a6a",
     "category": "Full screen",
     "title": "More options",
-    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Sleep timer, Audio track, Subtitles, Audio sync, Subtitle sync (while subtitles are on), linked channel, Multiview, Sources, Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player's pill.",
+    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Speed (not on live TV), Sleep timer, Audio track, Subtitles, Audio sync, Subtitle sync (while subtitles are on), linked channel, Multiview, Sources, Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player's pill.",
     "controls": "OK then ▼ TV",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "0390d6cfdc031f62",
+    "category": "Full screen",
+    "title": "Watch faster (or slower)",
+    "answer": "On a recording, a download, a movie, an episode or a catch-up replay, Speed offers 0.75x, 1x, 1.25x, 1.5x, 2x and 3x; the sound keeps its normal pitch. A small tag in the player bar shows the speed while it isn't 1x. Anything else you start plays at 1x again, but a show's next episode keeps your speed, and so does a catch-up replay when you skip. Live TV is always 1x, Pause & rewind live TV included, and so is Multiview. TV boxes: Down from the player bar; phones: the pill's More; Speed can also go on a remote arrow (Settings > Backup & devices > Remote). With Surround passthrough on, Dolby or DTS sound sent to a receiver can't change speed: VesperTV goes back to 1x and says so.",
+    "controls": "Player options > Speed ANDROID",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
