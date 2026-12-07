@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/channel.dart';
 import 'playlist_edits.dart';
+import 'playlist_user_agent.dart';
 import '../utils/desktop_platform.dart';
 
 /// Opt-in playlist-editor stream test: opens ONE stream for a few seconds
@@ -36,15 +37,16 @@ class StreamProbe {
 
   Future<ProbeResult> probe(Channel channel) async {
     final now = DateTime.now();
+    // The channel's headers + its playlist's User-Agent (PlaylistUserAgent).
+    final headers = PlaylistUserAgent.instance.channelHeaders(channel);
     try {
-      final first = await _read(Uri.parse(channel.url), channel.httpHeaders);
+      final first = await _read(Uri.parse(channel.url), headers);
       if (first.status >= 400) {
         return ProbeResult(ok: false, at: now, error: 'HTTP ${first.status}');
       }
       final bytes = first.bytes;
       if (_startsWith(bytes, '#EXTM3U')) {
-        return await _hls(
-            first.uri, String.fromCharCodes(bytes), channel.httpHeaders, now);
+        return await _hls(first.uri, String.fromCharCodes(bytes), headers, now);
       }
       return parseTs(bytes, now) ??
           ProbeResult(

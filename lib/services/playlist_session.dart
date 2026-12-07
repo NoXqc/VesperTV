@@ -29,6 +29,7 @@ import 'xtream_bulk_list.dart';
 import '../l10n/l10n.dart';
 import 'perf_diagnostics.dart';
 import 'playlist_edits.dart';
+import 'playlist_user_agent.dart';
 import 'tuliprox.dart';
 
 /// One playlist's own load/cache state — extracted from what used to be
@@ -1021,8 +1022,11 @@ class PlaylistSession {
     }
     final report = onPlaylistGuides;
     if (report == null) return;
-    unawaited(M3uParser.fetchHeaderGuideUrls(url).then(report).catchError(
-        (Object e) => debugPrint('PlaylistGuides: first line not read ($e)')));
+    unawaited(M3uParser.fetchHeaderGuideUrls(url,
+            userAgent: PlaylistUserAgent.of(profile))
+        .then(report)
+        .catchError((Object e) =>
+            debugPrint('PlaylistGuides: first line not read ($e)')));
   }
 
   /// The saved M3U text ([AppConstants.cacheFileM3uSource]); null when
@@ -1072,7 +1076,8 @@ class PlaylistSession {
           favorites: favoriteIds(),
           favoriteSeries: favoriteSeriesIds(),
           epgOverrides: epgIdOverrides,
-          onProgress: onProgress);
+          onProgress: onProgress,
+          userAgent: PlaylistUserAgent.of(profile));
 
   /// The copies of the whole list older builds kept (all text / all JSON).
   Future<void> _deleteOldM3uCopies() async {
@@ -1225,7 +1230,8 @@ class PlaylistSession {
                 playlistId: profile.id,
                 favorites: favoriteIds(),
                 epgOverrides: epgIdOverrides,
-                onProgress: showProgress);
+                onProgress: showProgress,
+                userAgent: PlaylistUserAgent.of(profile));
       } finally {
         downloading = false;
       }

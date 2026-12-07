@@ -134,6 +134,7 @@ class RecorderService : Service() {
             minFreeBytes = item.optLong("minFreeBytes", 1L shl 30),
             maxBytes = item.optLong("maxBytes", 0L),
             details = item.optString("details", "").ifEmpty { null },
+            userAgent = item.optString("userAgent", "").ifEmpty { null },
             onDone = { r ->
                 active.remove(r.id)
                 LiveTee.close(r.id)
@@ -279,6 +280,11 @@ class Recording(
     private val maxBytes: Long,
     /** Title, teams… written beside the file when it lands in the network folder. */
     private val details: String? = null,
+    /**
+     * The channel's own User-Agent or its playlist's choice (Dart `PlaylistUserAgent`); null =
+     * VesperTV's default below.
+     */
+    private val userAgent: String? = null,
     private val onDone: (Recording) -> Unit,
 ) {
     /** Where it's written; the device fallback when the network folder fails. */
@@ -387,7 +393,7 @@ class Recording(
             c.instanceFollowRedirects = false
             c.connectTimeout = 15000
             c.readTimeout = 20000
-            c.setRequestProperty("User-Agent", "VesperTV (Linux;Android ${Build.VERSION.RELEASE}) ExoPlayerLib/1.4.1")
+            c.setRequestProperty("User-Agent", userAgent ?: "VesperTV (Linux;Android ${Build.VERSION.RELEASE}) ExoPlayerLib/1.4.1")
             c.setRequestProperty("Accept", "*/*")
             val code = c.responseCode
             if (code in 300..399) {

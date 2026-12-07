@@ -896,6 +896,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "cd849c70cd346bbd",
+    "category": "Media Hub",
+    "title": "When a provider only plays in apps it knows",
+    "answer": "Some providers only play their channels, or only play them without ads, in apps they recognise by their user agent. Pick TiviMate, IPTV Smarters Pro, VLC or Kodi for that playlist, or Custom to type one; the line under the menu shows what is sent. Its list, Xtream login, the provider's own guide and every channel of the playlist then use it (full screen, Multiview, catch-up, recordings, downloads, MX Player), on every device: it is saved with the playlist, so sync, Transfer and backups take it along. A channel that names its own user agent in the playlist keeps it. Default is VesperTV's own. Applies from the next channel. VLC and Just Player as the external player send their own.",
+    "controls": "Settings › Playlists & sources › Playlist Manager › a playlist › User agent",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "0de72513fd5c8f71",
     "category": "Media Hub",
     "title": "A Trakt or Simkl account for each profile",

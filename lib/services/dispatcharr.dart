@@ -11,6 +11,7 @@ import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../widgets/top_notice_overlay.dart';
 import 'live_stream_format.dart';
+import 'playlist_user_agent.dart';
 import 'storage_service.dart';
 
 part 'dispatcharr_dvr.dart';
@@ -897,7 +898,8 @@ class Dispatcharr {
 
     try {
       final stream = await api
-          .openStream(dispatcharrTsUrl(channel.url), channel.httpHeaders)
+          .openStream(dispatcharrTsUrl(channel.url),
+              PlaylistUserAgent.instance.channelHeaders(channel))
           .timeout(wait);
       final first = Completer<void>();
       sub = stream.listen((_) {

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import 'playlist_user_agent.dart';
 import '../widgets/top_notice_overlay.dart';
 
 /// One provider account behind a playlist: two playlists with the same
@@ -175,7 +176,10 @@ class ConnectionCheck {
       'max': room.max,
       'other': otherName,
     }));
-    return channel.copyWith(url: copy.url, httpHeaders: copy.httpHeaders);
+    // The copy's own playlist's User-Agent goes with its link.
+    return channel.copyWith(
+        url: copy.url,
+        httpHeaders: PlaylistUserAgent.instance.channelHeaders(copy));
   }
 
   /// This device's streams on [account] now.

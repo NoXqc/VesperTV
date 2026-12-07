@@ -68,10 +68,12 @@ class XtreamBulkList {
   /// for each piece that arrives ([XtreamListStopped]); [progress] gets the
   /// bytes so far. [firstByte]: how long the server may take to start
   /// answering (it builds the whole list first); [idle]: the longest pause
-  /// between two pieces.
+  /// between two pieces. [headers]: the playlist's User-Agent
+  /// (`PlaylistUserAgent`).
   static Future<XtreamBulkList> download(
     Uri uri, {
     required String name,
+    Map<String, String> headers = const {},
     bool Function()? stop,
     void Function(int bytes)? progress,
     Duration firstByte = const Duration(seconds: 120),
@@ -91,8 +93,9 @@ class XtreamBulkList {
     final client = http.Client();
     IOSink? sink;
     try {
-      final response =
-          await client.send(http.Request('GET', uri)).timeout(firstByte);
+      final response = await client
+          .send(http.Request('GET', uri)..headers.addAll(headers))
+          .timeout(firstByte);
       if (response.statusCode != 200) {
         throw XtreamListUnavailable('HTTP ${response.statusCode}');
       }

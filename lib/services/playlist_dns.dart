@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/channel.dart';
 import '../models/playlist_profile.dart';
+import 'playlist_user_agent.dart';
 import 'playlist_wireguard.dart';
 import 'storage_service.dart';
 
@@ -157,20 +158,24 @@ class PlaylistDns {
     debugPrint('PlaylistDns: a playlist uses ${choice.name}');
   }
 
-  /// [channel]'s headers for the Android player: the playlist's DNS, or
-  /// `auto` once the system didn't find its server in this run.
+  /// [channel]'s headers for the Android player: its own, its playlist's
+  /// User-Agent when it names none (`PlaylistUserAgent`), and the
+  /// playlist's DNS, or `auto` once the system didn't find its server in
+  /// this run. Every Android stream of a playlist opens with these (first
+  /// play, reload, backup servers, a native zap, Multiview tiles).
   Map<String, String> streamHeaders(Channel channel) {
+    final own = PlaylistUserAgent.instance.channelHeaders(channel);
     // The playlist's WireGuard tunnel first (StreamTunnel.java): its DNS
     // is the tunnel's.
     final tunnel =
         PlaylistWireGuard.instance.streamHeaderFor(channel.playlistId);
     if (tunnel != null) {
       _noteStreamHost(channel);
-      return {...channel.httpHeaders, PlaylistWireGuard.header: tunnel};
+      return {...own, PlaylistWireGuard.header: tunnel};
     }
     final value = streamChoiceFor(channel);
-    if (value == null) return channel.httpHeaders;
-    return {...channel.httpHeaders, header: value};
+    if (value == null) return own;
+    return {...own, header: value};
   }
 
   /// [channel]'s stream DNS: `cloudflare` / `google`, `auto` once the system

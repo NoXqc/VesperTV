@@ -19,6 +19,7 @@ import 'device_memory_service.dart';
 import 'episode_alerts_background.dart';
 import 'sports_phone_notifications.dart';
 import 'phone_pairing_service.dart' show kPairRelayBase, kRelayAppHeaders;
+import 'playlist_user_agent.dart';
 
 /// Settings > Device & data > Send log. Keeps the app's own `print` /
 /// `debugPrint` output and uncaught errors in memory and in a file, so a
@@ -257,6 +258,8 @@ class AppLog {
     lines.add('CPUs: ${Platform.numberOfProcessors}');
     lines.add('Locale: ${Platform.localeName}');
     lines.add(DeviceDefaults.describe());
+    // Playlists that say they are another app (Playlist Manager > User agent).
+    lines.addAll(PlaylistUserAgent.instance.describe());
     return lines;
   }
 

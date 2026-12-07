@@ -217,18 +217,18 @@ class M3uParser {
 
   /// The guides named in the `#EXTM3U` line of the list at [url], reading
   /// only its first line: a playlist added before VesperTV kept them, read
-  /// once without downloading the whole list again.
+  /// once without downloading the whole list again. [userAgent]: the
+  /// playlist's (`PlaylistUserAgent`), null = Dart's default.
   static Future<List<String>> fetchHeaderGuideUrls(String url,
-      {Duration limit = const Duration(seconds: 30)}) async {
+      {Duration limit = const Duration(seconds: 30), String? userAgent}) async {
     final client = http.Client();
     try {
       final Stream<List<int>> bytes;
       if (Uri.tryParse(url)?.scheme == 'file') {
         bytes = File.fromUri(Uri.parse(url)).openRead();
       } else {
-        final response = await client
-            .send(http.Request('GET', Uri.parse(url)))
-            .timeout(limit);
+        final response =
+            await client.send(_request(url, userAgent)).timeout(limit);
         if (response.statusCode != 200) {
           throw M3uHttpError(Uri.parse(url).host, response.statusCode);
         }
@@ -312,12 +312,14 @@ class M3uParser {
   /// download, and again at each launch's cache restore (LOG-ELUGMN).
   ///
   /// [onProgress] gets the bytes received so far, about once a second.
+  /// [userAgent]: the playlist's (`PlaylistUserAgent`), null = Dart's.
   static Future<M3uList> fetchAndParseInBackground(String url,
       {required String playlistId,
       String? saveTo,
       Set<String> favorites = const {},
       Map<String, String> epgOverrides = const {},
-      void Function(int bytes)? onProgress}) async {
+      void Function(int bytes)? onProgress,
+      String? userAgent}) async {
     // The playlist's DNS / WireGuard tunnel for the isolate's download (its
     // tunnel's engine starts here; one that can't fails the load).
     final route = await PlaylistDns.instance.routeFor(playlistId);
@@ -325,7 +327,7 @@ class M3uParser {
     progress.listen((bytes) => onProgress?.call(bytes as int));
     try {
       return await _runInIsolate(url, playlistId, saveTo, progress.sendPort,
-          favorites, epgOverrides, route);
+          favorites, epgOverrides, route, userAgent);
     } catch (e) {
       throw friendlyError(e);
     } finally {
@@ -366,7 +368,8 @@ class M3uParser {
           SendPort progress,
           Set<String> favorites,
           Map<String, String> epgOverrides,
-          PlaylistNetRoute? route) =>
+          PlaylistNetRoute? route,
+          String? userAgent) =>
       Isolate.run(() async {
         // HttpOverrides.global is per isolate: the playlist's routing here.
         PlaylistDns.installRoute(route);
@@ -375,6 +378,7 @@ class M3uParser {
         final channels = Channel.withUniqueIds(await fetchAndParse(url,
             playlistId: playlistId,
             saveTo: saveTo,
+            userAgent: userAgent,
             onBytes: progress.send,
             onGuides: (urls) => guides = urls,
             onPlayerApi: (path) => playerApi = (path: path)));
@@ -418,9 +422,13 @@ class M3uParser {
   /// (response header `X-Tuliprox-Player-Api-Path`, else the `#EXTM3U`
   /// attribute `x-tuliprox-player-api`), null without one; once the whole
   /// list is read.
+  ///
+  /// [userAgent]: the playlist's User-Agent (`PlaylistUserAgent`); null =
+  /// Dart's default, as before.
   static Future<List<Channel>> fetchAndParse(String url,
       {required String playlistId,
       String? saveTo,
+      String? userAgent,
       void Function(int bytes)? onBytes,
       Duration stall = stallLimit,
       Future<void>? Function(Channel entry)? onEntry,
@@ -470,9 +478,8 @@ class M3uParser {
       if (Uri.tryParse(url)?.scheme == 'file') {
         return await parse(File.fromUri(Uri.parse(url)).openRead());
       }
-      final request = http.Request('GET', Uri.parse(url));
       final streamedResponse = await client
-          .send(request)
+          .send(_request(url, userAgent))
           .timeout(firstByteLimit, onTimeout: () => throw M3uNoAnswerError());
 
       if (streamedResponse.statusCode != 200) {
@@ -489,6 +496,15 @@ class M3uParser {
     } finally {
       client.close();
     }
+  }
+
+  /// A GET of [url], with [userAgent] when the playlist has one.
+  static http.Request _request(String url, String? userAgent) {
+    final request = http.Request('GET', Uri.parse(url));
+    if (userAgent != null && userAgent.isNotEmpty) {
+      request.headers['User-Agent'] = userAgent;
+    }
+    return request;
   }
 
   /// Parses an already-in-memory M3U string. Kept for convenience (tests,

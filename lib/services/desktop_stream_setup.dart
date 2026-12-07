@@ -22,6 +22,7 @@ import 'live_stream_format.dart';
 import 'live_timeshift.dart';
 import 'mpv_live_cushion.dart';
 import 'playlist_dns_relay.dart';
+import 'playlist_user_agent.dart';
 import 'rebuffer_count.dart';
 import 'vod_buffering.dart';
 import 'connection_check.dart';
@@ -232,7 +233,10 @@ Future<void> disposeAllDesktopPlayers() async {
 /// playlist on their phone all worked (LOG-HCLSJZ, 2026-11-02). Android's
 /// player identifies as Dalvik, which panels accept. The last word names
 /// the device (Tuliprox's player column called every Apple TV, iPhone and
-/// Mac "VesperTV Windows").
+/// Mac "VesperTV Windows"). A stream's own headers win over it (FFmpeg
+/// sends a `User-Agent` among `http-header-fields` instead of this one):
+/// the channel's own, else its playlist's choice (`PlaylistUserAgent`,
+/// added in [openDesktopStream]).
 String get kDesktopStreamUserAgent =>
     'Dalvik/2.1.0 (Linux; U; Android 11; VesperTV $desktopDeviceName)';
 
@@ -628,6 +632,10 @@ Future<void> openDesktopStream(Player player, Channel channel,
   }
   final live = channel.isLive && !channel.transientPlayback;
   final formatted = live ? LiveStreamFormat.urlFor(url) : url;
+  // The channel's own headers + its playlist's User-Agent when it names none
+  // (Settings > Playlist Manager > User agent): mpv, AetherEngine, the open
+  // check and the DNS relay all send these.
+  final headers = PlaylistUserAgent.instance.channelHeaders(channel);
   // A playlist with its own DNS (Settings > Playlist Manager > DNS, Apple TV
   // / iPhone): mpv and AetherEngine look names up themselves, so the stream
   // opens on the app's loopback relay, which reaches the provider by that
@@ -636,7 +644,7 @@ Future<void> openDesktopStream(Player player, Channel channel,
       ? formatted
       : await PlaylistDnsRelay.instance.urlFor(channel, formatted);
   if (native == null) {
-    await _openAether(player, channel, openUrl,
+    await _openAether(player, channel, openUrl, headers,
         live: live, start: start, play: play);
     return;
   }
@@ -656,12 +664,10 @@ Future<void> openDesktopStream(Player player, Channel channel,
   // The provider's own link: a failed open asks the provider itself
   // (through the playlist's DNS too: PlaylistDnsOverrides).
   StreamOpenCheck.noteOpened(
-      player, formatted, channel.httpHeaders, kDesktopStreamUserAgent);
+      player, formatted, headers, kDesktopStreamUserAgent);
   await player.open(
       Media(openUrl,
-          start: start,
-          httpHeaders:
-              channel.httpHeaders.isEmpty ? null : channel.httpHeaders),
+          start: start, httpHeaders: headers.isEmpty ? null : headers),
       play: play);
   MpvLiveCushion.opened(player,
       live: live, gradual: VodBuffering.liveBufferMs < 0, name: channel.name);
@@ -670,17 +676,17 @@ Future<void> openDesktopStream(Player player, Channel channel,
 
 /// [channel] on an AetherEngine player: the same link as mpv's ([openUrl]:
 /// the live stream format and the playlist's DNS relay already applied),
-/// the channel's own headers (a source's User-Agent wins over ours), live
+/// the channel's own headers + its playlist's User-Agent ([streamHeaders]:
+/// either wins over ours), live
 /// with the Pause & rewind window as the engine's DVR
 /// ([AetherTimeshiftMpv]), and the viewer's audio delay from the start. The
 /// engine opens HLS and MPEG-TS itself and reconnects on its own
 /// ([DesktopLiveRecovery] reopens what it gives up on).
 Future<void> _openAether(Player player, Channel channel, String openUrl,
+    Map<String, String> streamHeaders,
     {required bool live, Duration? start, required bool play}) async {
-  final headers = <String, String>{
-    'User-Agent': kDesktopStreamUserAgent,
-    ...StreamDrm.withoutDrm(channel.httpHeaders),
-  };
+  final headers = PlaylistUserAgent.withAgent(
+      StreamDrm.withoutDrm(streamHeaders), kDesktopStreamUserAgent);
   final minutes = LiveTimeshift.minutes;
   // Data pool's Rebuffers, as mpv's ([MpvRebuffers.begin]): the engine's own
   // count, on the Player the overlay and card look up.

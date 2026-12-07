@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/channel.dart';
 import 'playlist_dns.dart';
+import 'playlist_user_agent.dart';
 
 /// A playlist's DNS for the players that look names up themselves: mpv and
 /// AetherEngine on Apple TV / iPhone (owner, 2026-12-05: "Do one and two
@@ -77,7 +78,10 @@ class PlaylistDnsRelay {
     if (choice == null) return url;
     try {
       final server = await _ensureServer();
-      final sid = _sessionFor(channel.playlistId, channel.httpHeaders);
+      // The channel's headers + its playlist's User-Agent
+      // (PlaylistUserAgent): mpv sends the same ones, these fill any gap.
+      final sid = _sessionFor(channel.playlistId,
+          PlaylistUserAgent.instance.channelHeaders(channel));
       debugPrint('PlaylistDnsRelay: a stream opens through the relay '
           '($choice)');
       return _wrap(server.port, sid, uri);

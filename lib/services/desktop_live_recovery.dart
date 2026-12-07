@@ -17,6 +17,7 @@ import 'desktop_stream_setup.dart';
 import 'live_backup_servers.dart';
 import 'mpv_freeze_guard.dart';
 import 'playlist_edits.dart' show ProbeResult;
+import 'playlist_user_agent.dart';
 import 'stream_open_check.dart';
 
 /// Windows live TV recovery, one per mpv [Player] ([of]), so it follows the
@@ -211,7 +212,10 @@ class DesktopLiveRecovery {
     final copy = nextCopy(target);
     if (copy != null) {
       return (
-        target: channel.copyWith(url: copy.url, httpHeaders: copy.httpHeaders),
+        // The copy's own playlist's User-Agent goes with its link.
+        target: channel.copyWith(
+            url: copy.url,
+            httpHeaders: PlaylistUserAgent.instance.channelHeaders(copy)),
         server: null,
         copy: copy,
       );

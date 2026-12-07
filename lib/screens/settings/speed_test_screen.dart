@@ -12,6 +12,7 @@ import '../../services/desktop_mini_player.dart';
 import '../../services/desktop_stream_setup.dart' show kDesktopStreamUserAgent;
 import '../../services/playback_service.dart';
 import '../../services/player_user_agent.dart';
+import '../../services/playlist_user_agent.dart';
 import '../../services/recording_service.dart';
 import '../../services/speed_test.dart';
 import '../../utils/desktop_platform.dart';
@@ -109,13 +110,13 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
     if (playback.isPlayingSomething) await playback.stop();
   }
 
-  Map<String, String> _headersFor(Channel c) => {
-        'User-Agent':
-            usesMediaKit ? kDesktopStreamUserAgent : PlayerUserAgent.value,
-        for (final e in c.httpHeaders.entries)
+  /// What the player sends: the channel's headers, its playlist's
+  /// User-Agent when it names none ([PlaylistUserAgent]), else the player's.
+  Map<String, String> _headersFor(Channel c) => PlaylistUserAgent.withAgent({
+        for (final e in PlaylistUserAgent.instance.channelHeaders(c).entries)
           // The app's own reserved headers (DRM keys) never leave it.
           if (!e.key.toLowerCase().startsWith('x-vespertv')) e.key: e.value,
-      };
+      }, usesMediaKit ? kDesktopStreamUserAgent : PlayerUserAgent.value);
 
   Future<void> _start() async {
     if (_running) {

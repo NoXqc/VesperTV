@@ -8,6 +8,7 @@ import '../models/xtream_series.dart';
 import '../utils/display_title.dart';
 import 'archive_discovery_service.dart';
 import 'playlist_manager.dart';
+import 'playlist_user_agent.dart';
 
 /// Media Hub's Sources list can also offer the same movie / episode from
 /// the viewer's IPTV playlists (Settings > Player > Movies & TV Shows >
@@ -129,7 +130,8 @@ class HubIptvSources {
               c.name,
               if (names[c.playlistId] case final playlist?) playlist,
             ].join('\n'),
-            requestHeaders: c.httpHeaders,
+            // Its playlist's User-Agent goes with it (PlaylistUserAgent).
+            requestHeaders: PlaylistUserAgent.instance.channelHeaders(c),
           ),
     ].take(maxCopies).toList();
   }

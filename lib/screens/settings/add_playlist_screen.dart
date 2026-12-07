@@ -927,6 +927,9 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
           autoSync: _editingProfile?.autoSync ?? false,
           liveHls: _editingProfile?.liveHls ?? false,
           createdAt: _editingProfile?.createdAt ?? DateTime.now(),
+          // Edit login keeps the playlist's User-Agent choice.
+          userAgentPreset: _editingProfile?.userAgentPreset,
+          userAgentCustom: _editingProfile?.userAgentCustom,
         );
       } else if (_mode == 'file') {
         // The copy picked here, or (editing, nothing new picked) the one
@@ -954,6 +957,9 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
           syncFrequencyHours: _editingProfile?.syncFrequencyHours,
           autoSync: _editingProfile?.autoSync ?? false,
           createdAt: _editingProfile?.createdAt ?? DateTime.now(),
+          // Edit login keeps the playlist's User-Agent choice.
+          userAgentPreset: _editingProfile?.userAgentPreset,
+          userAgentCustom: _editingProfile?.userAgentCustom,
           localFile: true,
         );
       } else {
@@ -978,6 +984,9 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
           syncFrequencyHours: _editingProfile?.syncFrequencyHours,
           autoSync: _editingProfile?.autoSync ?? false,
           createdAt: _editingProfile?.createdAt ?? DateTime.now(),
+          // Edit login keeps the playlist's User-Agent choice.
+          userAgentPreset: _editingProfile?.userAgentPreset,
+          userAgentCustom: _editingProfile?.userAgentCustom,
         );
       }
 

@@ -59,6 +59,7 @@ import 'usenet_streams.dart';
 import 'connection_check.dart';
 import 'music/music_player.dart';
 import 'playlist_dns.dart';
+import 'playlist_user_agent.dart';
 
 /// Keeps [channel] open on its server while the player reconnects
 /// (`Dispatcharr.holdChannel`); returns the release, or null when it
@@ -2368,8 +2369,10 @@ class PlaybackService extends ChangeNotifier {
     error = null;
     notifyListeners();
     currentChannel = null;
-    unawaited(
-        play(channel.copyWith(url: copy.url, httpHeaders: copy.httpHeaders)));
+    // The copy's own playlist's User-Agent goes with its link.
+    unawaited(play(channel.copyWith(
+        url: copy.url,
+        httpHeaders: PlaylistUserAgent.instance.channelHeaders(copy))));
     return true;
   }
 
@@ -2672,11 +2675,13 @@ class PlaybackService extends ChangeNotifier {
       return null;
     }
     final first = _sniffedUrls.add(channel.url);
-    final sniff = await sniffStream(channel.url, headers: {
-      // What the Android player sends (PlayerUserAgent).
-      'User-Agent': PlayerUserAgent.value,
-      ...StreamDrm.withoutDrm(channel.httpHeaders),
-    });
+    // What the Android player sends: the channel's / its playlist's
+    // User-Agent, else PlayerUserAgent.
+    final sniff = await sniffStream(channel.url,
+        headers: PlaylistUserAgent.withAgent(
+            StreamDrm.withoutDrm(
+                PlaylistUserAgent.instance.channelHeaders(channel)),
+            PlayerUserAgent.value));
     final what = channel.isLive
         ? 'live'
         : channel.playlistId == ArchiveService.playlistId

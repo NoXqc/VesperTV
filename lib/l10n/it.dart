@@ -4995,6 +4995,13 @@ const Map<String, String> kIt = {
   "DNS for this provider": "DNS per questo provider",
   "System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel.":
       "Sistema: il DNS del tuo provider Internet, poi Cloudflare / Google quando non trova questo provider. Cloudflare o Google: sempre il loro, per un provider che il tuo provider Internet blocca. Per liste, guide e canali di questo provider, solo su questo dispositivo. Vale dal prossimo canale.",
+  // Settings > Playlist Manager > a playlist > User agent (2026-12-07).
+  "User agent": "User agent",
+  "User agent for this provider": "User agent per questo provider",
+  "Sends: {agent}": "Invia: {agent}",
+  "Edit…": "Modifica…",
+  "What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel.":
+      "Ciò che la lista, la guida e i canali di questa lista dichiarano di essere al provider. Alcuni provider riproducono, o riproducono senza pubblicità, solo nelle app che conoscono. Lo user agent proprio di un canale nella lista ha comunque la precedenza. Si applica dal prossimo canale.",
   "Logos only": "Solo loghi",
   "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
       "La guida mostra il logo di ogni canale senza il nome, più grande, in una colonna più stretta che lascia più spazio ai programmi. Un canale senza logo mantiene il suo nome.",

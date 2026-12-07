@@ -14,6 +14,7 @@ import '../models/sports.dart';
 import 'network_files.dart';
 import 'network_share.dart';
 import 'playback_service.dart';
+import 'playlist_user_agent.dart';
 import 'sports_channel_matcher.dart';
 import 'sports_service.dart';
 import 'programme_reminders.dart' show programmeKey;
@@ -489,6 +490,8 @@ class RecordingService extends ChangeNotifier {
       channelName: channel.name,
       playlistId: channel.playlistId,
       url: channel.url,
+      // Its own User-Agent from the M3U (the recorder sends it).
+      headers: PlaylistUserAgent.ownAgentHeaders(channel),
       path: '${vol?.path ?? ''}/${_fileName(title, start, id)}',
       auto: auto,
       logo: game.first.logoUrl,
@@ -623,6 +626,8 @@ class RecordingService extends ChangeNotifier {
         channelName: channel.name,
         playlistId: channel.playlistId,
         url: channel.url,
+        // Its own User-Agent from the M3U (the recorder sends it).
+        headers: PlaylistUserAgent.ownAgentHeaders(channel),
         path:
             '${vol.path}/${_fileName(programme.title, programme.start.toLocal(), id)}',
         program: programme.title,
@@ -715,6 +720,8 @@ class RecordingService extends ChangeNotifier {
       channelName: channel.name,
       playlistId: channel.playlistId,
       url: channel.url,
+      // Its own User-Agent from the M3U (the recorder sends it).
+      headers: PlaylistUserAgent.ownAgentHeaders(channel),
       path: '${vol?.path ?? ''}/${_fileName(title, now, id)}',
       program: program,
       channelLogo: channel.logoUrl,
@@ -822,6 +829,15 @@ class RecordingService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The User-Agent a recording / download of [r] sends: its channel's own
+  /// (saved with it), else its playlist's choice (Settings > Playlist
+  /// Manager > User agent), else null (the recorder's default).
+  static String? _userAgentOf(RecordingEntry r) {
+    final own = PlaylistUserAgent.agentIn(r.headers);
+    if (own != null && own.isNotEmpty) return own;
+    return PlaylistUserAgent.instance.forPlaylist(r.playlistId);
+  }
+
   /// Sends every upcoming recording to the native scheduler (which starts
   /// those already due). Returns false when Android only allowed inexact
   /// alarms.
@@ -861,6 +877,9 @@ class RecordingService extends ChangeNotifier {
             // A download has no end: it runs until the file is complete.
             'endAt': r.isDownload ? 0 : r.endAt.millisecondsSinceEpoch,
             'account': r.playlistId,
+            // The channel's own User-Agent, else its playlist's choice
+            // (PlaylistUserAgent); none = the recorder's default.
+            if (_userAgentOf(r) case final agent?) 'userAgent': agent,
             'minFreeBytes': settings.minFreeBytes,
             // The whole cap is shared: a new recording gets what's left
             // (its own bytes so far are already counted in usedBytes).
@@ -871,7 +890,8 @@ class RecordingService extends ChangeNotifier {
               'fallbackPath': '$device/${r.path.split('/').last}',
             if (r.isDownload) ...{
               'kind': 'download',
-              'headers': r.headers,
+              'headers': PlaylistUserAgent.withAgent(r.headers,
+                  PlaylistUserAgent.instance.forPlaylist(r.playlistId)),
               'maxConnections': r.maxConnections,
               'durationSec': r.durationSec,
             },

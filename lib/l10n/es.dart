@@ -4982,6 +4982,13 @@ const Map<String, String> kEs = {
   "DNS for this provider": "DNS para este proveedor",
   "System: your internet provider's DNS, and Cloudflare / Google when it can't find this provider. Cloudflare or Google: always theirs, for a provider your internet provider blocks. For this provider's lists, guides and channels, on this device only. Applies from the next channel.":
       "Sistema: el DNS de tu proveedor de Internet, y Cloudflare / Google cuando no encuentra este proveedor. Cloudflare o Google: siempre el suyo, para un proveedor que tu proveedor de Internet bloquea. Para las listas, guías y canales de este proveedor, solo en este dispositivo. Se aplica desde el próximo canal.",
+  // Settings > Playlist Manager > a playlist > User agent (2026-12-07).
+  "User agent": "Agente de usuario",
+  "User agent for this provider": "Agente de usuario para este proveedor",
+  "Sends: {agent}": "Envía: {agent}",
+  "Edit…": "Editar…",
+  "What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel.":
+      "Lo que la lista, la guía y los canales de esta lista dicen ser ante el proveedor. Algunos proveedores solo reproducen, o solo reproducen sin anuncios, en las aplicaciones que conocen. El agente de usuario propio de un canal en la lista sigue teniendo prioridad. Se aplica desde el próximo canal.",
   "Logos only": "Solo logotipos",
   "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
       "La guía muestra el logotipo de cada canal sin su nombre, más grande, en una columna más estrecha que deja más espacio a los programas. Un canal sin logotipo conserva su nombre.",

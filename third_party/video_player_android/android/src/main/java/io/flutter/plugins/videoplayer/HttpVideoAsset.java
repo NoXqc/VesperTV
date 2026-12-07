@@ -25,6 +25,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.ExtractorsFactory;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Map;
 
@@ -64,12 +65,29 @@ final class HttpVideoAsset extends VideoAsset {
     httpHeaders.remove("X-Rq-Lineage-7Kq2Vd");
     if (drm != null) android.util.Log.i("VesperDrm", "stream DRM: " + drm);
     this.httpHeaders = httpHeaders;
-    this.userAgent = userAgent;
+    this.userAgent = takeUserAgent(httpHeaders, userAgent);
     // Only a progressive file has one resource whose Content-Length is its size.
     // Never expose an HLS/DASH manifest, segment, subtitle or encryption key size.
     Uri fileUri = assetUrl == null ? null : Uri.parse(assetUrl);
     stats = new StreamStats(streamingFormat == StreamingFormat.UNKNOWN && fileUri != null
         && Util.inferContentType(fileUri) == C.CONTENT_TYPE_OTHER ? fileUri : null);
+  }
+
+  /**
+   * VesperTV patch: a User-Agent among the headers (a channel's own from its M3U, a playlist's
+   * choice) is the stream's agent, taken out of them. OkHttp (StreamDns / StreamTunnel) adds the
+   * agent beside the headers, so it went out twice, and a native zap's default agent replaced it
+   * on media3's default source (DefaultHttpDataSource sets the agent last).
+   */
+  @Nullable
+  @VisibleForTesting
+  static String takeUserAgent(
+      @NonNull Map<String, String> httpHeaders, @Nullable String userAgent) {
+    String fromHeaders = null;
+    for (String name : new ArrayList<>(httpHeaders.keySet())) {
+      if (name.equalsIgnoreCase("User-Agent")) fromHeaders = httpHeaders.remove(name);
+    }
+    return fromHeaders != null && !fromHeaders.isEmpty() ? fromHeaders : userAgent;
   }
 
   @NonNull

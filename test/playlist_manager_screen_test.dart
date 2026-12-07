@@ -179,6 +179,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Discord "Custom useragent support" (2026-12-07): the playlist's own
+  // User agent row, on every platform, with the playlist's choice in it.
+  testWidgets('the selected playlist shows its User agent row', (tester) async {
+    final playlists = await _open(tester, const Size(1920, 1080));
+    expect(find.text('User agent'), findsOneWidget);
+    expect(find.byType(PlaylistUserAgentChoice), findsOneWidget);
+    expect(find.text('Default'), findsOneWidget);
+    playlists.entries[0] =
+        playlists.entries[0].copyWith(userAgentPreset: 'vlc');
+    playlists.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.text('VLC'), findsOneWidget);
+    expect(find.textContaining('Sends: VLC/'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('deleting the last playlist leaves Add Playlist on the same page',
       (tester) async {
     final playlists = await _open(tester, const Size(1280, 720));

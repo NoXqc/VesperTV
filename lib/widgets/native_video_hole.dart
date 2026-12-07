@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:video_player_android/video_player_android.dart'
     show AndroidVideoPlayer;
 
+import '../services/playlist_user_agent.dart';
+
 /// Native video surface (beta, Android, [AppPreferences.nativeVideoSurface]).
 ///
 /// With it on, MainActivity starts Flutter transparent and the vendored
@@ -41,14 +43,17 @@ class NativeVideoSurface {
 
   /// [headers]: the playlist's routing headers (`X-VesperTV-Tunnel`,
   /// `X-VesperTV-DNS`, taken out by HttpVideoAsset), so a zap goes the
-  /// same way as the channel's first play.
+  /// same way as the channel's first play; a User-Agent among them (the
+  /// playlist's choice, `PlaylistUserAgent`) is the zap's agent, as
+  /// the first play's player takes it from its headers.
   static Future<Map<String, Object?>?> replaceLive(int playerId, String url,
           {required bool hls, Map<String, String> headers = const {}}) =>
       _channel.invokeMapMethod<String, Object?>('replaceLive', {
         'playerId': playerId,
         'url': url,
         'hls': hls,
-        'userAgent': AndroidVideoPlayer.defaultUserAgent,
+        'userAgent': PlaylistUserAgent.agentIn(headers) ??
+            AndroidVideoPlayer.defaultUserAgent,
         'headers': headers,
       });
 

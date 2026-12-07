@@ -29,6 +29,7 @@ import 'wireguard_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../services/connection_check.dart';
 import '../../services/playlist_dns.dart';
+import '../../services/playlist_user_agent.dart';
 import '../../services/playlist_wireguard.dart';
 
 /// Playlist selection and management share one route. Highlighting a playlist
@@ -755,6 +756,15 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                         _PlaylistTunnelChoice(playlistId: profile.id),
                       ]),
                     ],
+                    // What this playlist says it is to its provider
+                    // (PlaylistUserAgent): every platform, travels with the
+                    // playlist.
+                    const SizedBox(height: 20),
+                    SectionLabel(tr('User agent')),
+                    const SizedBox(height: 8),
+                    _PlaylistPanel(children: [
+                      PlaylistUserAgentChoice(profile: profile),
+                    ]),
                   ],
                 ),
               ),
@@ -818,6 +828,194 @@ class _PlaylistDnsChoiceState extends State<_PlaylistDnsChoice> {
       ],
     );
   }
+}
+
+/// Settings > Playlist Manager > a playlist > User agent (Discord suggestion
+/// "Custom useragent support", 2026-12-07: some providers only play, or only
+/// play without ads, in apps they know): Default (VesperTV's own), an app's
+/// ([UserAgentPreset]) or Custom (typed in a dialog). Saved on the playlist
+/// ([PlaylistProfile.userAgentPreset]), so it syncs and transfers with it.
+class PlaylistUserAgentChoice extends StatefulWidget {
+  const PlaylistUserAgentChoice({super.key, required this.profile});
+
+  final PlaylistProfile profile;
+
+  @override
+  State<PlaylistUserAgentChoice> createState() =>
+      _PlaylistUserAgentChoiceState();
+}
+
+class _PlaylistUserAgentChoiceState extends State<PlaylistUserAgentChoice> {
+  /// The menu's value for Default.
+  static const _default = '';
+
+  /// Bumped when Custom is picked and then cancelled: the menu shows the
+  /// saved choice again.
+  int _rev = 0;
+
+  PlaylistProfile get _profile => widget.profile;
+
+  /// The menu's value for the saved choice; a preset name this build
+  /// doesn't know (a newer build's) shows as Default, which it acts as.
+  String get _value {
+    final preset = _profile.userAgentPreset;
+    if (preset == null) return _default;
+    if (preset == PlaylistUserAgent.custom) {
+      return PlaylistUserAgent.of(_profile) == null ? _default : preset;
+    }
+    return UserAgentPreset.values.asNameMap().containsKey(preset)
+        ? preset
+        : _default;
+  }
+
+  Future<void> _save(PlaylistProfile updated) async {
+    await context.read<PlaylistManager>().updatePlaylist(updated);
+    debugPrint('PlaylistUserAgent: a playlist uses '
+        '${updated.userAgentPreset ?? 'the default'}');
+  }
+
+  Future<void> _picked(String? value) async {
+    if (value == null || value == _value) return;
+    if (value == _default) {
+      await _save(_profile.copyWith(clearUserAgent: true));
+    } else if (value == PlaylistUserAgent.custom) {
+      await _editCustom();
+    } else {
+      await _save(_profile.copyWith(userAgentPreset: value));
+    }
+  }
+
+  /// The typed User-Agent: saved when Save is pressed with text in it.
+  Future<void> _editCustom() async {
+    final entered = await showDialog<String>(
+      context: context,
+      builder: (context) =>
+          _UserAgentDialog(initial: _profile.userAgentCustom ?? ''),
+    );
+    final text = PlaylistUserAgent.clean(entered);
+    if (text != null) {
+      await _save(_profile.copyWith(
+          userAgentPreset: PlaylistUserAgent.custom, userAgentCustom: text));
+    } else if (mounted) {
+      // Cancelled or nothing typed: the saved choice stays.
+      setState(() => _rev++);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = _value;
+    final agent = PlaylistUserAgent.of(_profile);
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<String>(
+          key: ValueKey('${_profile.id}:ua:$value:${agent ?? ''}:$_rev'),
+          initialValue: value,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: tr('User agent for this provider'),
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            DropdownMenuItem(value: _default, child: Text(tr('Default'))),
+            for (final p in UserAgentPreset.values)
+              DropdownMenuItem(value: p.name, child: Text(p.label)),
+            DropdownMenuItem(
+                value: PlaylistUserAgent.custom, child: Text(tr('Custom'))),
+          ],
+          onChanged: _picked,
+        ),
+        if (agent != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(tr('Sends: {agent}', {'agent': agent}), style: small),
+          ),
+        if (value == PlaylistUserAgent.custom)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: TextButton.icon(
+              onPressed: _editCustom,
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(tr('Edit…')),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            tr("What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel."),
+            style: small,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Custom User-Agent: one gated field, Cancel / Save. Pops with the text on
+/// Save. Owns its controller and nodes (the closing animation still builds
+/// the field after the result is back).
+class _UserAgentDialog extends StatefulWidget {
+  const _UserAgentDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_UserAgentDialog> createState() => _UserAgentDialogState();
+}
+
+class _UserAgentDialogState extends State<_UserAgentDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+  final _field = FocusNode(debugLabel: 'User agent field');
+  final _save = FocusNode(debugLabel: 'User agent save');
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _field.dispose();
+    _save.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(tr('User agent')),
+        content: TvTextFieldGate(
+          focusNode: _field,
+          builder: (context, readOnly) => TextField(
+            controller: _controller,
+            focusNode: _field,
+            readOnly: readOnly,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(PlaylistUserAgent.maxLength),
+            ],
+            decoration: InputDecoration(
+              labelText: tr('User agent'),
+              hintText: UserAgentPreset.tivimate.agent,
+            ),
+            // Never pops: Fire OS sends a submit when Back closes its
+            // keyboard. Save is one step away.
+            onSubmitted: (_) => _save.requestFocus(),
+          ),
+        ),
+        actions: [
+          ModeButton(
+            label: tr('Cancel'),
+            selected: false,
+            onTap: () => Navigator.of(context).pop(),
+          ),
+          ModeButton(
+            focusNode: _save,
+            label: tr('Save'),
+            selected: false,
+            onTap: () => Navigator.of(context).pop(_controller.text),
+          ),
+        ],
+      );
 }
 
 /// Settings > Playlist Manager > a playlist > WireGuard (owner, 2026-12-04:
