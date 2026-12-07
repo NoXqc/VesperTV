@@ -96,7 +96,8 @@ void main() {
   Future<AppPreferences> pumpHome(WidgetTester tester,
       {required bool logosOnly,
       String mode = 'timeline',
-      String nameWidth = 'normal'}) async {
+      String nameWidth = 'normal',
+      bool numbers = true}) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -114,6 +115,7 @@ void main() {
     if (logosOnly) prefs.setGuideLogosOnly(true);
     expect(prefs.guideNameWidth, 'normal', reason: 'normal by default');
     prefs.setGuideNameWidth(nameWidth);
+    if (!numbers) prefs.setGuideChannelNumbers(false);
     final playlist = _Playlist(storage);
     final playback = PlaybackService(storage, playlist);
     final epg = _Epg(storage);
@@ -178,6 +180,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Discord suggestion "Center Channel Logo in Guide" (2026-12-07): a square
+  // logo sat at the left of its box, and the box at the left of the column.
+  testWidgets('Timeline: the logo sits in the middle of its column',
+      (tester) async {
+    await pumpHome(tester, logosOnly: true, numbers: false);
+    final search =
+        tester.getRect(find.bySemanticsLabel('Search channels').first);
+    expect(tester.getCenter(_logoImage).dx, closeTo(search.center.dx, 0.1));
+    expect(tester.widget<CachedNetworkImage>(_logoImage).alignment,
+        Alignment.center);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Timeline, off (the default): names and the usual column',
       (tester) async {
     await pumpHome(tester, logosOnly: false);
@@ -195,6 +210,8 @@ void main() {
     final logo = tester.getSize(
         find.ancestor(of: _logoImage, matching: find.byType(SizedBox)).first);
     expect(logo, const Size(80, 40));
+    expect(tester.widget<CachedNetworkImage>(_logoImage).alignment,
+        Alignment.center);
     // Its programme line (no guide here) in the name's place, the other
     // channel's under its name.
     expect(find.text('No program data'), findsNWidgets(2));

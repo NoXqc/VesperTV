@@ -1052,6 +1052,9 @@ home (Android TV, phones in landscape, computers, Apple TV, iPhone).
 - 2 strings x 8 languages (in the main maps, not the `k..Streams` ones); remote.html "How the list and guide look" +
   guide.json. test/guide_logos_only_test.dart (3).
 
+Centred (2026-12-07, Discord "Center Channel Logo in Guide"): the logo sits in the middle of its box and of the
+room after the number, in the Timeline and the live list (it was left-aligned). The name fallback stays left.
+
 ## Channel name width (2026-12-04, Claude, `claude/hub-wide-ready`)
 Discord #suggestions "Allow increase width of live TV channel names when using timeline guide" (owner tagged it Planned;
 his photo: "EPL | Chelsea vs Liverpool | Dec 5 @ 1..." cut with Long channel names on two lines already on). Settings >
