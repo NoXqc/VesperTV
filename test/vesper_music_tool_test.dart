@@ -91,6 +91,24 @@ const _norah = MusicCollection(
     id: 'UCnorah', kind: MusicCollectionKind.artist, title: 'Norah Jones');
 const _feistArtist = MusicCollection(
     id: 'UCfeist', kind: MusicCollectionKind.artist, title: 'Feist');
+const _beatles = MusicCollection(
+    id: 'UCbeatles', kind: MusicCollectionKind.artist, title: 'The Beatles');
+const _cawmAlbum = MusicCollection(
+    id: 'MPREcawm',
+    kind: MusicCollectionKind.album,
+    title: 'Come Away With Me (Deluxe Edition)',
+    subtitle: 'Album • Norah Jones • 2002');
+const _homeAlbum = MusicCollection(
+    id: 'MPREhome',
+    kind: MusicCollectionKind.album,
+    title: 'Feels Like Home',
+    subtitle: 'Album • Norah Jones • 2004');
+// The same title by another artist, ranked first by the search.
+const _otherHome = MusicCollection(
+    id: 'MPREother',
+    kind: MusicCollectionKind.album,
+    title: 'Feels Like Home',
+    subtitle: 'Album • Someone Else • 2010');
 
 class _FakeYtm extends YtmClient {
   _FakeYtm() : super(country: () => 'US', signIn: () => null);
@@ -105,6 +123,11 @@ class _FakeYtm extends YtmClient {
 
   @override
   Future<MusicSearchResults> search(String query) async => switch (query) {
+        _ when query.contains('Feels Like Home') =>
+          const MusicSearchResults(albums: [_otherHome, _homeAlbum]),
+        _ when query.contains('Come Away With Me') =>
+          const MusicSearchResults(top: _cawmAlbum, albums: [_cawmAlbum]),
+        'Beatles' => const MusicSearchResults(artists: [_beatles]),
         // YouTube Music's top card is the artist; its songs come without
         // their artist's name.
         'Norah Jones' => MusicSearchResults(top: _norah, topTracks: const [
@@ -347,10 +370,143 @@ void main() {
       'add_to_playlist',
       'artists',
       'only_artists',
-      'now_playing'
+      'now_playing',
+      'save',
+      'unsave',
+      'saved',
     ]) {
       expect(manual, contains(word));
     }
     expect(vesperHelpTopics['overview'], contains('- music:'));
+  });
+
+  // Discord, 2026-12-06: an AI filling the Library's Albums and Artists from
+  // a viewer's backup "in one go".
+  group('saved albums and artists', () {
+    List<String> savedIds() =>
+        [for (final c in MusicLibrary.instance!.saved) c.id];
+
+    test(
+        'save from a backup: one question, the new ones on top in order, '
+        'the rest named', () async {
+      await MusicLibrary.instance!.setSaved(_feistArtist, true);
+      final r = await box.call(
+          'music',
+          {
+            'action': 'save',
+            'albums': [
+              'Norah Jones - Come Away With Me',
+              'Feels Like Home - Norah Jones', // the other way round
+              'Nobody - No Album',
+            ],
+            'artists': ['Beatles', 'Feist', 'Nobody Known'],
+          },
+          caller: VesperCaller.remoteApp);
+      expect(
+          r['saved'],
+          [
+            'album: Come Away With Me (Deluxe Edition) (Album • Norah Jones • 2002)',
+            // Not the same title by Someone Else, though it came first.
+            'album: Feels Like Home (Album • Norah Jones • 2004)',
+            // "The" left out of the name.
+            'artist: The Beatles',
+          ],
+          reason: '$r');
+      expect(r['already_saved'], ['artist: Feist']);
+      expect(r['not_found'], ['Nobody - No Album', 'Nobody Known']);
+      expect(r['library_now'], 4);
+      expect(host.questions, [
+        'An AI app wants to save 3 albums and artists to your V-Musik library.'
+      ]);
+      expect(savedIds(), ['MPREcawm', 'MPREhome', 'UCbeatles', 'UCfeist']);
+    });
+
+    test('an album by someone else is never saved for the one asked', () async {
+      final r = await box.call('music', {
+        'action': 'save',
+        'albums': ['Someone Famous - Feels Like Home'],
+      });
+      expect(r['saved'], isEmpty);
+      expect(r['not_found'], ['Someone Famous - Feels Like Home']);
+      expect(r['note'], 'Nothing new to save.');
+      expect(savedIds(), isEmpty);
+    });
+
+    test('a no on the TV saves nothing; refs save too; 101 at once is refused',
+        () async {
+      host.answer = false;
+      final no = await box.call(
+          'music',
+          {
+            'action': 'save',
+            'artists': ['Beatles']
+          },
+          caller: VesperCaller.remoteApp);
+      expect(no['error'], contains('said no'));
+      expect(savedIds(), isEmpty);
+
+      host.answer = true;
+      final found =
+          await box.call('music', {'action': 'search', 'query': 'Norah Jones'});
+      final norahRef = (found['top'] as Map)['ref'] as String;
+      final byRef =
+          await box.call('music', {'action': 'save', 'ref': norahRef});
+      expect(byRef['saved'], ['artist: Norah Jones']);
+
+      final song = await box.call('music', {
+        'action': 'save',
+        'refs': [((found['songs'] as List).first as Map)['ref']],
+      });
+      expect(song['error'], contains('not an album / artist ref'));
+
+      final many = await box.call('music', {
+        'action': 'save',
+        'artists': [for (var i = 0; i < 101; i++) 'Artist $i'],
+      });
+      expect(many['error'], contains('another call'));
+      expect(savedIds(), ['UCnorah']);
+    });
+
+    test('saved lists them with refs; unsave by name and by ref', () async {
+      await MusicLibrary.instance!
+          .setSavedMany([_cawmAlbum, _homeAlbum, _norah, _feistArtist], true);
+      final all = await box.call('music', {'action': 'saved'});
+      expect(all['counts'], {'albums': 2, 'artists': 2, 'playlists': 0});
+      final artists = (all['artists'] as List).cast<Map>();
+      expect([for (final a in artists) a['title']], ['Norah Jones', 'Feist']);
+      final albumsOnly =
+          await box.call('music', {'action': 'saved', 'kind': 'albums'});
+      expect(albumsOnly.containsKey('artists'), isFalse);
+      expect((albumsOnly['albums'] as List).length, 2);
+
+      final feistRef = artists.last['ref'];
+      final r = await box.call(
+          'music',
+          {
+            'action': 'unsave',
+            'refs': [feistRef],
+            'albums': ['Norah Jones - Feels Like Home', 'Nobody - Nothing'],
+            'artists': ['norah jones'],
+          },
+          caller: VesperCaller.remoteApp);
+      expect(r['removed'], [
+        'artist: Feist',
+        'album: Feels Like Home (Album • Norah Jones • 2004)',
+        'artist: Norah Jones',
+      ]);
+      expect(r['not_found'], ['Nobody - Nothing']);
+      expect(host.questions, [
+        'An AI app wants to remove 3 albums and artists from your V-Musik '
+            'library.'
+      ]);
+      expect(savedIds(), ['MPREcawm']);
+
+      final none = await box.call('music', {
+        'action': 'unsave',
+        'artists': ['Feist']
+      });
+      expect(none['removed'], isEmpty);
+      expect(none['note'], contains('saved lists'));
+    });
   });
 }

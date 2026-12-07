@@ -607,6 +607,17 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (android session), 2026-12-06 - AI apps save albums / artists to V-Musik's Library (`claude/ai-music-save`,
+  worktree `VesperTV-claude-aimusicsave`, from main 2185a3fa, uncommitted):** Discord (an AI app told a viewer: "Ask the
+  VesperTV developer ... to add 'save album' and 'save artist' to the AI tools. Once they do, I can fill those sections in
+  one go from your backup"); owner: "All three". `music` tool actions **save** (albums "Artist - Album" + artists by name +
+  album / artist refs, up to `_musicSaveMax` 100 per call, 4 lookups at a time; an album only when its title, editions aside
+  (`_musicBaseTitle`), and its artist (in the card line) agree, both ways round; an artist by the same name, a leading
+  "The" aside (`_musicArtistKey`); answer saved / already_saved / not_found / library_now), **unsave** (looked up in the
+  Library, no search) and **saved** (kind albums / artists / playlists, refs, counts, 300 per kind). One TV question per
+  call for remote apps (2 strings x 8). `MusicLibrary.setSavedMany` = one write (new ones on top in order, saved ones keep
+  their place). vesper_help overview + topic "music"; remote.html row + guide.json. test/vesper_music_tool_test.dart (+4).
+  Analyze 16. AI apps must reconnect the connector to see the new actions. Not run against the real YouTube Music API.
 - **Claude, 2026-12-06 - test build 1.0.75-dev.1213** (owner: "I want the whole Alpha to go out as a test build with all the other fixes and branches"): Android pre-release from main = every alpha source as synced for alpha 1210 (V-Musik, Live TV extras, Sports Trak highlights, DNS + WireGuard, hub-wide-ready, sports-row-skip, pip-stale-stop, top-notice-clear, favourites, editor-favourites, sub-sync, year-filter, local-file, panel-end, sports-ai-games, game-stats) through `claude/alpha-into-main` (00366798: the alpha tree on 340a4c17, minus the alpha sync tool and the alpha testers' private download link), Apple's `claude/desktop-picture-fit` (514ff66e) and `claude/multiview-stream-info`. The source worktrees still hold the same changes uncommitted: rebase or drop them before more work there. Not merged: linux-gpu, the shared-fixes LiveCopy, hub-prewarm, reddit-helper. Analyze 16, 3980 tests. Not announced (no DISCORD_TEST_WEBHOOK). Next build > 1213.
 - **Claude, 2026-12-06 - Multiview: Stream info on every screen (`claude/multiview-stream-info`, worktree
   `VesperTV-claude-mvstats`, from main e3e15631, uncommitted):** AMD (Discord #suggestions, "Option for stream info when using

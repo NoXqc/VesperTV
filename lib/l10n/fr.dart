@@ -5291,6 +5291,10 @@ const Map<String, String> kFr = {
       "Une app d'IA veut créer la playlist V-Musik « {name} » avec {count} chansons.",
   "An AI app wants to add {count} songs to the V-Musik playlist \"{name}\".":
       "Une app d'IA veut ajouter {count} chansons à la playlist V-Musik « {name} ».",
+  "An AI app wants to save {count} albums and artists to your V-Musik library.":
+      "Une app d'IA veut enregistrer {count} albums et artistes dans votre Bibliothèque V-Musik.",
+  "An AI app wants to remove {count} albums and artists from your V-Musik library.":
+      "Une app d'IA veut supprimer {count} albums et artistes de votre Bibliothèque V-Musik.",
   "Signed out by YouTube Music: sign in again":
       "YouTube Music vous a déconnecté : reconnectez-vous",
   "Optional: your own Quick picks, playlists and library":

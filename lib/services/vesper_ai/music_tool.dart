@@ -20,6 +20,10 @@ YtmClient get _musicYtm => debugMusicToolYtm ?? YtmClient.instance;
 /// Songs a playlist gets at once.
 const _musicPlaylistMax = 100;
 
+/// Albums / artists saved or taken out at once (a library backup comes in
+/// several calls).
+const _musicSaveMax = 100;
+
 const _musicActions = [
   'search',
   'play',
@@ -33,6 +37,9 @@ const _musicActions = [
   'playlists',
   'create_playlist',
   'add_to_playlist',
+  'save',
+  'unsave',
+  'saved',
 ];
 
 final _musicTool = VesperTool(
@@ -46,7 +53,9 @@ final _musicTool = VesperTool(
       'viewer\'s own V-Musik playlists: list, play, make one '
       '(create_playlist: a name, how many songs, songs you pick for what '
       'the viewer described and / or reference artists that fill it up), '
-      'add to one. Read vesper_help topic "music" before making playlists.',
+      'add to one; the albums and artists saved in their Library: save '
+      'many at once (from a backup too), unsave, saved lists them. Read '
+      'vesper_help topic "music" before making playlists or saving.',
   schema: {
     'type': 'object',
     'properties': {
@@ -59,20 +68,31 @@ final _musicTool = VesperTool(
       'kind': {
         'type': 'string',
         'enum': ['all', 'songs', 'albums', 'artists', 'playlists'],
-        'description': 'search: what to search (default all).',
+        'description': 'search: what to search (default all). saved: which '
+            'to list (default all).',
       },
       'ref': {
         'type': 'string',
-        'description': 'A ref from search, now_playing or playlists ("t3" a '
-            'song, "c2" an album / artist / YouTube Music playlist, "p1" a '
-            'V-Musik playlist; "liked" = the liked songs). play: what to '
-            'play. like: the song (default the one playing). '
-            'add_to_playlist: the playlist.',
+        'description': 'A ref from search, now_playing, playlists or saved '
+            '("t3" a song, "c2" an album / artist / YouTube Music playlist, '
+            '"p1" a V-Musik playlist; "liked" = the liked songs). play: what '
+            'to play. like: the song (default the one playing). '
+            'add_to_playlist: the playlist. save / unsave: one album / '
+            'artist.',
       },
       'refs': {
         'type': 'array',
         'items': {'type': 'string'},
-        'description': 'queue / create_playlist / add_to_playlist: song refs.',
+        'description': 'queue / create_playlist / add_to_playlist: song refs. '
+            'save / unsave: album / artist refs.',
+      },
+      'albums': {
+        'type': 'array',
+        'items': {'type': 'string'},
+        'description': 'save / unsave: albums, each "Artist - Album" (the '
+            'artist makes the match sure). save looks each up on YouTube '
+            'Music, unsave in the Library; the ones not found come back in '
+            'not_found. At most $_musicSaveMax names and refs per call.',
       },
       'songs': {
         'type': 'array',
@@ -87,7 +107,8 @@ final _musicTool = VesperTool(
         'description': 'create_playlist / add_to_playlist: reference '
             'artists. After your songs, their top songs and YouTube Music\'s '
             'radio of each (songs like theirs, by other artists too) fill '
-            'it up to count.',
+            'it up to count. save / unsave: artists to save or take out, '
+            'by name.',
       },
       'only_artists': {
         'type': 'boolean',
@@ -152,6 +173,9 @@ final _musicTool = VesperTool(
         'playlists' => Future.value(_musicPlaylists(box)),
         'create_playlist' => _musicCreatePlaylist(box, args, caller),
         'add_to_playlist' => _musicAddToPlaylist(box, args, caller),
+        'save' => _musicSave(box, args, caller),
+        'unsave' => _musicUnsave(box, args, caller),
+        'saved' => Future.value(_musicSavedList(box, args)),
         _ => throw VesperToolError(
             'Unknown action. Actions: ${_musicActions.join(', ')}.'),
       };
@@ -747,5 +771,280 @@ Future<Map<String, Object?>> _musicAddToPlaylist(
     'songs_now': (library.playlist(list.id)?.songs.length ?? 0),
     if (got.notFound.isNotEmpty) 'not_found': got.notFound,
     if (got.noArtist.isNotEmpty) 'artists_not_found': got.noArtist,
+  };
+}
+
+// ------------------------------------------- saved albums and artists
+//
+// A viewer's AI filling V-Musik's Library from a backup (Discord, 2026-12-06:
+// "add save album and save artist to the AI tools. Once they do, I can fill
+// those sections in one go from your backup").
+
+/// An artist's name to compare: folded, a leading "The" left out ("The
+/// Beatles" = "Beatles").
+String _musicArtistKey(String name) => _musicFold(
+    name.trim().replaceFirst(RegExp(r'^the\s+', caseSensitive: false), ''));
+
+/// The album among [albums] titled [title] (an edition like "(Deluxe)" or
+/// "- Remastered" aside) by [artist] (in the card's line, "Album • Norah
+/// Jones • 2002"). With an artist, one title starting with the other counts
+/// too; without one, only the same title.
+MusicCollection? _musicAlbumNamed(
+    Iterable<MusicCollection> albums, String title, String? artist) {
+  final want = _musicFold(_musicBaseTitle(title));
+  if (want.isEmpty) return null;
+  final who = artist == null ? null : _musicArtistKey(artist);
+  bool by(MusicCollection c) =>
+      who == null || _musicFold(c.subtitle ?? '').contains(who);
+  final list = [
+    for (final c in albums)
+      if (c.kind == MusicCollectionKind.album) c
+  ];
+  for (final c in list) {
+    if (_musicFold(_musicBaseTitle(c.title)) == want && by(c)) return c;
+  }
+  if (who == null) return null;
+  for (final c in list) {
+    final t = _musicFold(_musicBaseTitle(c.title));
+    if (t.isNotEmpty && (t.startsWith(want) || want.startsWith(t)) && by(c)) {
+      return c;
+    }
+  }
+  return null;
+}
+
+/// "Artist - Album" split (the other way round is tried by the callers), or
+/// just a title.
+({String title, String? artist}) _musicAlbumParts(String pick) {
+  final m = RegExp(r'^(.+?)\s+[-–—]\s+(.+)$').firstMatch(pick);
+  if (m == null) return (title: pick.trim(), artist: null);
+  return (title: m.group(2)!.trim(), artist: m.group(1)!.trim());
+}
+
+/// The album a model named: YouTube Music's search, then [_musicAlbumNamed]
+/// both ways round. A wrong album saved is worse than one not found.
+Future<MusicCollection?> _musicFindAlbum(String pick) async {
+  final p = _musicAlbumParts(pick);
+  final r = await _musicYtm
+      .search(p.artist == null ? p.title : '${p.title} ${p.artist}');
+  final top = r.top;
+  final albums = [
+    if (top is MusicCollection && top.kind == MusicCollectionKind.album) top,
+    ...r.albums,
+  ];
+  if (p.artist == null) return _musicAlbumNamed(albums, p.title, null);
+  return _musicAlbumNamed(albums, p.title, p.artist) ??
+      _musicAlbumNamed(albums, p.artist!, p.title);
+}
+
+/// The artist a model named: YouTube Music's top card and artists, the same
+/// name only.
+Future<MusicCollection?> _musicFindArtist(String name) async {
+  final r = await _musicYtm.search(name);
+  final top = r.top;
+  final want = _musicArtistKey(name);
+  return [
+    if (top is MusicCollection && top.kind == MusicCollectionKind.artist) top,
+    ...r.artists,
+  ].where((a) => _musicArtistKey(a.title) == want).firstOrNull;
+}
+
+/// Album / artist refs from ref + refs (a YouTube Music playlist saves too).
+List<MusicCollection> _musicRefCollections(
+    VesperToolbox box, Map<String, Object?> args) {
+  final out = <MusicCollection>[];
+  for (final ref in [
+    if (_str(args, 'ref').isNotEmpty) _str(args, 'ref'),
+    ..._musicStrings(args, 'refs'),
+  ]) {
+    final item = box.lookup(ref);
+    if (item is! MusicCollection || item.kind == MusicCollectionKind.mood) {
+      throw VesperToolError('$ref is not an album / artist ref: search again.');
+    }
+    out.add(item);
+  }
+  return out;
+}
+
+String _musicSavedName(MusicCollection c) =>
+    c.subtitle == null || c.subtitle!.isEmpty
+        ? '${c.kind.name}: ${c.title}'
+        : '${c.kind.name}: ${c.title} (${c.subtitle})';
+
+Future<Map<String, Object?>> _musicSave(
+    VesperToolbox box, Map<String, Object?> args, VesperCaller caller) async {
+  final library = _musicLibrary();
+  final given = _musicRefCollections(box, args);
+  final albums = _musicStrings(args, 'albums');
+  final artists = _musicStrings(args, 'artists');
+  final asked = given.length + albums.length + artists.length;
+  if (asked == 0) {
+    throw VesperToolError('Give albums ("Artist - Album"), artists (names) '
+        'and / or album / artist refs.');
+  }
+  if (asked > _musicSaveMax) {
+    throw VesperToolError('At most $_musicSaveMax at once ($asked given): '
+        'send the rest in another call.');
+  }
+
+  // Four lookups at a time, as for playlists.
+  final picks = [
+    for (final a in albums) (name: a, album: true),
+    for (final a in artists) (name: a, album: false),
+  ];
+  final found = List<MusicCollection?>.filled(picks.length, null);
+  var next = 0, failures = 0;
+  Future<void> worker() async {
+    while (next < picks.length) {
+      final i = next++;
+      try {
+        found[i] = picks[i].album
+            ? await _musicFindAlbum(picks[i].name)
+            : await _musicFindArtist(picks[i].name);
+      } on MusicUnavailable {
+        failures++;
+      }
+    }
+  }
+
+  await Future.wait([for (var w = 0; w < 4; w++) worker()]);
+  if (picks.isNotEmpty && failures == picks.length && given.isEmpty) {
+    throw const MusicUnavailable('every lookup failed');
+  }
+
+  final notFound = <String>[];
+  final items = [...given];
+  for (final (i, c) in found.indexed) {
+    if (c == null) {
+      notFound.add(picks[i].name);
+    } else {
+      items.add(c);
+    }
+  }
+  final seen = <String>{};
+  final fresh = <MusicCollection>[];
+  final already = <String>[];
+  for (final c in items) {
+    if (!seen.add(c.id)) continue;
+    if (library.isSaved(c.id)) {
+      already.add(_musicSavedName(c));
+    } else {
+      fresh.add(c);
+    }
+  }
+  if (fresh.isNotEmpty) {
+    await _confirmRemote(
+        box,
+        caller,
+        'An AI app wants to save {count} albums and artists to your V-Musik '
+        'library.',
+        {'count': fresh.length});
+    await library.setSavedMany(fresh, true);
+  }
+  return {
+    'saved': [for (final c in fresh) _musicSavedName(c)],
+    if (already.isNotEmpty) 'already_saved': already,
+    if (notFound.isNotEmpty) 'not_found': notFound,
+    'library_now': library.saved.length,
+    if (fresh.isEmpty) 'note': 'Nothing new to save.',
+  };
+}
+
+Future<Map<String, Object?>> _musicUnsave(
+    VesperToolbox box, Map<String, Object?> args, VesperCaller caller) async {
+  final library = _musicLibrary();
+  final saved = library.saved;
+  final hits = <MusicCollection>[];
+  final notFound = <String>[];
+  for (final c in _musicRefCollections(box, args)) {
+    if (library.isSaved(c.id)) {
+      hits.add(c);
+    } else {
+      notFound.add(c.title);
+    }
+  }
+  for (final pick in _musicStrings(args, 'albums')) {
+    final p = _musicAlbumParts(pick);
+    final c = p.artist == null
+        ? _musicAlbumNamed(saved, p.title, null)
+        : _musicAlbumNamed(saved, p.title, p.artist) ??
+            _musicAlbumNamed(saved, p.artist!, p.title);
+    if (c == null) {
+      notFound.add(pick);
+    } else {
+      hits.add(c);
+    }
+  }
+  for (final name in _musicStrings(args, 'artists')) {
+    final want = _musicArtistKey(name);
+    final c = saved
+        .where((a) =>
+            a.kind == MusicCollectionKind.artist &&
+            _musicArtistKey(a.title) == want)
+        .firstOrNull;
+    if (c == null) {
+      notFound.add(name);
+    } else {
+      hits.add(c);
+    }
+  }
+  final seen = <String>{};
+  final out = [
+    for (final c in hits)
+      if (seen.add(c.id)) c
+  ];
+  if (out.isEmpty) {
+    if (notFound.isEmpty) {
+      throw VesperToolError('Give albums ("Artist - Album"), artists (names) '
+          'and / or refs from saved.');
+    }
+    return {
+      'removed': const <String>[],
+      'not_found': notFound,
+      'note': 'None of those is saved: saved lists the Library.',
+    };
+  }
+  if (out.length > _musicSaveMax) {
+    throw VesperToolError('At most $_musicSaveMax at once.');
+  }
+  await _confirmRemote(
+      box,
+      caller,
+      'An AI app wants to remove {count} albums and artists from your V-Musik '
+      'library.',
+      {'count': out.length});
+  await library.setSavedMany(out, false);
+  return {
+    'removed': [for (final c in out) _musicSavedName(c)],
+    if (notFound.isNotEmpty) 'not_found': notFound,
+    'library_now': library.saved.length,
+  };
+}
+
+/// The Library's saved albums, artists and YouTube Music playlists, newest
+/// first, with refs (play one, or unsave it).
+Map<String, Object?> _musicSavedList(
+    VesperToolbox box, Map<String, Object?> args) {
+  final saved = _musicLibrary().saved;
+  final kind = _str(args, 'kind');
+  const most = 300;
+  List<MusicCollection> of(MusicCollectionKind k) => [
+        for (final c in saved)
+          if (c.kind == k) c
+      ];
+  final groups = <String, List<MusicCollection>>{
+    if (kind.isEmpty || kind == 'all' || kind == 'albums')
+      'albums': of(MusicCollectionKind.album),
+    if (kind.isEmpty || kind == 'all' || kind == 'artists')
+      'artists': of(MusicCollectionKind.artist),
+    if (kind.isEmpty || kind == 'all' || kind == 'playlists')
+      'playlists': of(MusicCollectionKind.playlist),
+  };
+  final cut = groups.values.any((l) => l.length > most);
+  return {
+    for (final e in groups.entries)
+      e.key: [for (final c in e.value.take(most)) _musicCard(box, c)],
+    'counts': {for (final e in groups.entries) e.key: e.value.length},
+    if (cut) 'note': 'The first $most of each, newest first.',
   };
 }

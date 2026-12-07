@@ -43,9 +43,11 @@ VesperTV tools act on the viewer's TV right now.
 - network_folder: the shared folder (SMB) for recordings and downloads:
   get / set (tested before saving) / clear; the password is never shown.
 - music: V-Musik, the music tab (YouTube Music): search, play songs /
-  albums / artists / playlists, pause / next, the queue, likes, and the
+  albums / artists / playlists, pause / next, the queue, likes, the
   viewer's own playlists, including making one ("a 30-song road trip
-  playlist like Zach Bryan"). Read topic "music" first for playlists.
+  playlist like Zach Bryan"), and saving albums / artists to the Library
+  (many at once, from a backup too). Read topic "music" first for
+  playlists and saving.
 - settings: read or change the app's settings (playback, startup, look and
   language, guide, tabs, Sports Trak); clear histories (searches and
   channels, Continue Watching, Media Hub, the watch list); update_guide
@@ -382,7 +384,21 @@ artists).
 Example "make me a chill evening playlist, 20 songs, Norah Jones vibes":
 create_playlist name "Chill evening" count 20 songs ["Norah Jones - Don't
 Know Why", "Norah Jones - Come Away With Me", "Bon Iver - Holocene", ...]
-artists ["Norah Jones"] -> tell the viewer what was made.''',
+artists ["Norah Jones"] -> tell the viewer what was made.
+
+Saved albums and artists (V-Musik > Library: the Albums and Artists the
+viewer saved):
+- save albums / artists / refs: albums are "Artist - Album" (the artist
+  makes the match sure: an album is only saved when the title and the
+  artist agree), artists are names; each is looked up on YouTube Music.
+  Up to 100 names and refs per call: a whole backup goes in a few calls.
+  Answer: saved, already_saved (left where they were), not_found (try
+  again with the exact names, or search and pass refs).
+- unsave: the same, taken out of the Library (looked up in the Library,
+  no search).
+- saved [kind albums / artists / playlists]: what is saved, newest first,
+  with refs (play one; unsave refs).
+The TV may ask the viewer to OK each save / unsave call.''',
   'profiles': '''
 PROFILES AND PARENTAL CONTROLS (tools profiles, parental)
 

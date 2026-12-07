@@ -5100,6 +5100,10 @@ const Map<String, String> kUk = {
       "Застосунок ШІ хоче створити плейлист V-Musik «{name}» із {count} пісень.",
   "An AI app wants to add {count} songs to the V-Musik playlist \"{name}\".":
       "Застосунок ШІ хоче додати {count} пісень до плейлиста V-Musik «{name}».",
+  "An AI app wants to save {count} albums and artists to your V-Musik library.":
+      "Застосунок ШІ хоче зберегти {count} альбомів і виконавців у вашій Бібліотеці V-Musik.",
+  "An AI app wants to remove {count} albums and artists from your V-Musik library.":
+      "Застосунок ШІ хоче видалити {count} альбомів і виконавців з вашої Бібліотеки V-Musik.",
   "Signed out by YouTube Music: sign in again":
       "YouTube Music вийшов з вашого облікового запису: увійдіть знову",
   "Optional: your own Quick picks, playlists and library":

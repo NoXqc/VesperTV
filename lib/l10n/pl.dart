@@ -5114,6 +5114,10 @@ const Map<String, String> kPl = {
       "Aplikacja AI chce utworzyć playlistę V-Musik „{name}” z {count} utworami.",
   "An AI app wants to add {count} songs to the V-Musik playlist \"{name}\".":
       "Aplikacja AI chce dodać {count} utworów do playlisty V-Musik „{name}”.",
+  "An AI app wants to save {count} albums and artists to your V-Musik library.":
+      "Aplikacja AI chce zapisać {count} albumów i wykonawców w Twojej Bibliotece V-Musik.",
+  "An AI app wants to remove {count} albums and artists from your V-Musik library.":
+      "Aplikacja AI chce usunąć {count} albumów i wykonawców z Twojej Biblioteki V-Musik.",
   "Signed out by YouTube Music: sign in again":
       "YouTube Music wylogował Cię: zaloguj się ponownie",
   "Optional: your own Quick picks, playlists and library":

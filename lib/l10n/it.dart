@@ -5281,6 +5281,10 @@ const Map<String, String> kIt = {
       "Un'app di IA vuole creare la playlist V-Musik \"{name}\" con {count} brani.",
   "An AI app wants to add {count} songs to the V-Musik playlist \"{name}\".":
       "Un'app di IA vuole aggiungere {count} brani alla playlist V-Musik \"{name}\".",
+  "An AI app wants to save {count} albums and artists to your V-Musik library.":
+      "Un'app di IA vuole salvare {count} album e artisti nella tua Libreria V-Musik.",
+  "An AI app wants to remove {count} albums and artists from your V-Musik library.":
+      "Un'app di IA vuole rimuovere {count} album e artisti dalla tua Libreria V-Musik.",
   "Signed out by YouTube Music: sign in again":
       "YouTube Music ti ha disconnesso: accedi di nuovo",
   "Optional: your own Quick picks, playlists and library":
