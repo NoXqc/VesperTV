@@ -626,6 +626,10 @@ class AppConstants {
   /// needs [keyLauncherRows]).
   static const String keyLauncherLive = 'vesper_launcher_live';
 
+  /// The TV launcher's search finds VesperTV's titles (LauncherSearch; on by
+  /// default, device-only).
+  static const String keyLauncherSearch = 'vesper_launcher_search';
+
   /// LauncherChannels' note of each card it sent: its position and when it
   /// was last watched (Watch Next's order). Device-only.
   static const String keyLauncherState = 'vesper_launcher_state';

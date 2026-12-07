@@ -35,6 +35,11 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    // resValue below (the launcher search's authority): off by default since AGP 8.
+    buildFeatures {
+        resValues = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -53,6 +58,10 @@ android {
             // The phone-camera sync link stays the regular app's (verified for it only).
             "pairHost" to (if (vesperAlpha) "alpha.pair.vespertv.app" else "pair.vespertv.app"),
         )
+        // The TV launcher's search (res/xml/searchable.xml, LauncherSearchProvider.kt): an XML
+        // resource can't read manifest placeholders, so the provider's authority comes from here.
+        resValue("string", "vesper_search_authority", "$applicationId.search")
+        resValue("string", "vesper_search_label", if (vesperAlpha) "VesperTV Alpha" else "VesperTV")
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

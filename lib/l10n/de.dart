@@ -5370,6 +5370,10 @@ const Map<String, String> kDe = {
       "Video ansehen",
   "Couldn't play the video.":
       "Das Video konnte nicht abgespielt werden.",
+  // Settings > Interface > Search from the TV home screen (2026-12-07).
+  "Search from the TV home screen": "Über den TV-Startbildschirm suchen",
+  "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
+      "Die Suche des Fernsehers findet deine Sender, Filme und Serien und öffnet sie in VesperTV. Ausgeblendete Sender und Gruppen, mit der PIN gesperrte Gruppen und Erwachsenengruppen erscheinen dort nie. Nur Android-TV-Startbildschirme: Die Suche von Google TV und Fire TV zeigt nur Apps ihrer Partner.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

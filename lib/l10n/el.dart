@@ -5439,6 +5439,10 @@ const Map<String, String> kEl = {
       "Δες το βίντεο",
   "Couldn't play the video.":
       "Δεν ήταν δυνατή η αναπαραγωγή του βίντεο.",
+  // Settings > Interface > Search from the TV home screen (2026-12-07).
+  "Search from the TV home screen": "Αναζήτηση από την αρχική οθόνη της τηλεόρασης",
+  "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
+      "Η αναζήτηση της τηλεόρασης βρίσκει τα κανάλια, τις ταινίες και τις σειρές σας και τα ανοίγει στο VesperTV. Κρυφά κανάλια και ομάδες, ομάδες κλειδωμένες με το PIN και ομάδες για ενηλίκους δεν εμφανίζονται ποτέ εκεί. Μόνο σε αρχικές οθόνες Android TV: η αναζήτηση του Google TV και του Fire TV δείχνει μόνο εφαρμογές των συνεργατών τους.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
