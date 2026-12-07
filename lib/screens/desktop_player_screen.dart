@@ -72,6 +72,7 @@ import '../widgets/player_overlays.dart';
 import '../widgets/desktop_video_status.dart';
 import '../utils/scrub_steps.dart';
 import '../utils/skip_step.dart';
+import '../utils/tv_player_arrows.dart';
 import '../widgets/live_channel_info_card.dart';
 import '../widgets/audio_delay_adjuster.dart';
 import '../widgets/data_pool_card.dart';
@@ -685,6 +686,20 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       });
       WidgetsBinding.instance.scheduleFrame();
     });
+  }
+
+  /// Remote: the options row is up but nothing in it has focus: its first
+  /// tile takes the remote (the button it came from stays remembered).
+  void _focusTvOptions() {
+    _armTvBarIdle();
+    _tvOptionsScope.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_tvOptions) return;
+      if (FocusManager.instance.primaryFocus == _tvOptionsScope) {
+        _tvOptionsScope.nextFocus();
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   /// Remote: Up / Back in the options row = the bar, on the button it left.
@@ -4284,6 +4299,37 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                     _watchFocus.requestFocus();
                   } else if (_inCatchup && _scheduleChipFocus.context != null) {
                     _scheduleChipFocus.requestFocus();
+                  }
+                }
+                return KeyEventResult.handled;
+              }
+            }
+            // Remote, the bar or the options row on screen but the picture
+            // holding the remote (its focus came late, or was lost): an
+            // arrow goes into them, never to a zap / Settings > Remote's
+            // arrows (GitHub #37: Down changed channel, the options row and
+            // Multiview were out of reach). The zap's info bar alone keeps
+            // zapping, as on Android.
+            if (_tvRemote &&
+                event is! KeyUpEvent &&
+                _rootFocus.hasPrimaryFocus &&
+                !_panelOpen &&
+                !_scheduleOpen &&
+                !_inPip &&
+                !_pipStarting) {
+              final target = tvPictureArrow(
+                key: event.logicalKey,
+                barShown: _controlsVisible,
+                optionsShown: _tvOptions,
+                live: _isLive,
+                catchup: _inCatchup,
+              );
+              if (target != TvPictureArrow.normal) {
+                if (event is KeyDownEvent) {
+                  if (target == TvPictureArrow.focusOptions) {
+                    _focusTvOptions();
+                  } else {
+                    _showBarFocused();
                   }
                 }
                 return KeyEventResult.handled;
