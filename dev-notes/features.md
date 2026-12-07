@@ -1453,3 +1453,17 @@ the vendored listener retries in place 3 times, then reports it. That screen now
 kept: OK > Reload / Change channel / Remove), its player is disposed (decoder + connection freed), the others play on;
 same for any error a screen gives up on (`_watchTileError`), and a screen that fails to open (was a snackbar). Many boxes
 will rather fall back to a software decoder and stutter (frame saver / lighter copy then). Not checked on a real box.
+
+**Computers, Apple TV, iPhone (`DesktopMultiviewScreen`, 2026-12-07, `claude/mv-nine-apple`):** `DesktopMultiviewLayout.nine`.
+Places = `desktopNineScreens`: 9 on a computer, **6 on Apple TV / iPhone / iPad** (each screen is its own mpv player:
+32 MiB read-ahead, decoder frames, a texture; tvOS / iOS end an app over its memory limit and VideoToolbox plays about
+four 1080p60 at full speed, past that mpv decodes on the CPU). Not measured: raise it after a device test. Send log says
+which (`desktopNineScreensWhy`). The header still says "9 screens" there. Apple TV (remote): Android's round (Equal ->
+1 + 3 -> PiP -> 9 screens -> Equal; the remote stays on the button), `_nineKey` = `nineGridMove`, Up from the top row =
+header, hold OK = full screen (no Enlarge), Add screen up to the places, the notice when picked, leaving keeps the first
+4 (`_fitFour`, snackbar). Computers / iPhone (mouse): Layout menu > 9 screens = every place of the grid shown
+(`_buildNineGrid`). Presets: a 9-screen preset opens its first 6 on Apple (logged). `_nineCopy` = Android's (measured
+360-720p copy; mpv records sizes); a Stream sources pick stays as picked. Not done on mpv: the per-screen decoder error
+tile (mpv falls back to software decoding instead of failing; `DesktopLiveRecovery` handles stream errors). Tests:
+desktop_multiview_test (+2, + opening case), desktop_multiview_remote_test (+1, round test extended). Not run on a
+device: no Apple TV / iPhone / Mac run, Swift untouched.
