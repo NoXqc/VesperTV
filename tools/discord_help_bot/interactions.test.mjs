@@ -27,7 +27,7 @@ test('Discord signed ping and actual help question work without external service
   const response = await handleRequest(request(question), env, entries, now);
   const payload = await response.json();
   assert.equal(payload.type, 4);
-  assert.match(payload.data.content, /Settings → Interface → Resume reminder/);
+  assert.match(payload.data.content, /Settings → Advanced → Info and tips/);
   assert.deepEqual(payload.data.allowed_mentions, { parse: [] });
 });
 

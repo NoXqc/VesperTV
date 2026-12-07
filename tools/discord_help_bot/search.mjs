@@ -10,6 +10,12 @@ const ALIASES = new Map(Object.entries({
   recording: 'record', recordings: 'record',
   cacher: 'hide', rappel: 'reminder', reprise: 'resume',
 }));
+// A topic's bare name asks for its overview, not for whichever of its rows
+// happens to have the shortest title.
+const TOPICS = new Map([['catchup', ['watch', 'catchup']]]);
+// Discord mentions aren't part of the question ("@everyone" found rows
+// that say "everyone").
+const MENTIONS = /@everyone|@here|<[@#][!&]?\d+>/g;
 
 function words(value) {
   return String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -20,7 +26,8 @@ function words(value) {
 }
 
 export function searchGuide(entries, question, limit = 3) {
-  const query = [...new Set(words(String(question).slice(0, 500)))];
+  const asked = [...new Set(words(String(question).slice(0, 500).replace(MENTIONS, ' ')))];
+  const query = (asked.length === 1 && TOPICS.get(asked[0])) || asked;
   if (!query.length) return [];
   return entries.map(entry => {
     const title = words(entry.title);
@@ -33,9 +40,12 @@ export function searchGuide(entries, question, limit = 3) {
       if (weight) hits++;
     }
     if (query.join(' ') === title.join(' ')) score += 10;
-    return { entry, score, coverage: hits / query.length };
+    // How much of the title the question names: on a tie, "Sync device
+    // limit" beats a longer title that only mentions a device limit.
+    const share = title.length ? title.filter(word => query.includes(word)).length / title.length : 0;
+    return { entry, score, share, coverage: hits / query.length };
   }).filter(result => result.score > 0 && result.coverage >= 0.6)
-    .sort((a, b) => b.score - a.score || b.coverage - a.coverage || a.entry.id.localeCompare(b.entry.id))
+    .sort((a, b) => b.score - a.score || b.coverage - a.coverage || b.share - a.share || a.entry.id.localeCompare(b.entry.id))
     .slice(0, Math.min(3, Math.max(1, limit)));
 }
 

@@ -23,7 +23,7 @@ test('automatic help is restricted to new human messages in the configured chann
   }
   assert.equal(replies.length, 0);
   assert.equal(await responder(message()), true);
-  assert.match(replies[0].content, /Settings → Interface → Resume reminder/);
+  assert.match(replies[0].content, /Settings → Advanced → Info and tips/);
   assert.deepEqual(replies[0].allowedMentions, { parse: [], repliedUser: false });
 });
 
