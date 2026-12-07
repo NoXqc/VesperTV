@@ -1013,6 +1013,16 @@ const List<SportsLeague> kSportsLeagueBank = [
       logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/22.png',
       region: 'Americas',
       soccer: true),
+  // Honduras on ESPN (checked 2026-12-07: scoreboard and a 12-team table).
+  SportsLeague(
+      id: 'hon.1',
+      espnPath: 'soccer/hon.1',
+      homeTags: ['hn'],
+      name: 'Honduran Liga Nacional',
+      shortName: 'HON',
+      logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2247.png',
+      region: 'Americas',
+      soccer: true),
   SportsLeague(
       id: 'per.1',
       espnPath: 'soccer/per.1',

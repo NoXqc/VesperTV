@@ -122,3 +122,12 @@ scoreboard returns 306 fixtures; standings returns 18 Clausura teams.
 Sources: [ESPN scoreboard](https://site.api.espn.com/apis/site/v2/sports/soccer/per.1/scoreboard),
 [season fixtures](https://site.api.espn.com/apis/site/v2/sports/soccer/per.1/scoreboard?dates=2026&limit=1000),
 [standings](https://site.api.espn.com/apis/v2/sports/soccer/per.1/standings).
+
+## Honduran Liga Nacional (Claude, 2026-12-07)
+
+Discord request (wile.e.coyote, for a friend in Honduras). Optional `hon.1` /
+`soccer/hon.1` under Americas, beside Liga MX, home-channel tag `hn`. ESPN's
+league id is 3929, but its badge is `2247.png` (the standings id; `3929.png`
+is a 404). Live checks: the scoreboard answers with the next fixture (Real
+España vs Olimpia, 2026-12-10 01:30 UTC) and standings has the 12-team
+Apertura 2026 table, so it stays in Standings.
