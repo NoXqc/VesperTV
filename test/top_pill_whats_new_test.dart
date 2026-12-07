@@ -45,14 +45,27 @@ final _movie = Channel(
     group: 'Action',
     onDemand: true,
     url: 'http://host:80/movie/u/pw/1.mkv');
+final _movie2 = Channel(
+    id: 'p::xt_vod_2',
+    rawId: 'xt_vod_2',
+    playlistId: 'p',
+    name: 'Another movie',
+    group: 'Comedy',
+    onDemand: true,
+    url: 'http://host:80/movie/u/pw/2.mkv');
 final _show =
     XtreamSeries(seriesId: 7, playlistId: 'p', name: 'A show', categoryId: '3');
 
 class _Playlist extends PlaylistManager {
   _Playlist(StorageService storage,
-      {this.newShows = true, this.whatsNewDelay = Duration.zero})
+      {this.newShows = true,
+      this.whatsNewDelay = Duration.zero,
+      this.twoMovieRows = false})
       : super(storage, CatalogDatabase());
   final bool newShows;
+
+  /// Movies with two categories (two poster rows to move between).
+  final bool twoMovieRows;
 
   /// How long What's New takes to load (a real provider: seconds).
   final Duration whatsNewDelay;
@@ -64,7 +77,9 @@ class _Playlist extends PlaylistManager {
       ];
   @override
   List<M3uGroup> get vodGroups => [
-        M3uGroup(title: 'Action', playlistId: 'p', channels: [_movie])
+        M3uGroup(title: 'Action', playlistId: 'p', channels: [_movie]),
+        if (twoMovieRows)
+          M3uGroup(title: 'Comedy', playlistId: 'p', channels: [_movie2]),
       ];
   @override
   List<M3uGroup> get seriesGroups =>
@@ -129,6 +144,7 @@ void main() {
   Future<void> pumpHome(WidgetTester tester,
       {required bool whatsNew,
       bool newShows = true,
+      bool twoMovieRows = false,
       Duration whatsNewDelay = Duration.zero}) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
@@ -145,8 +161,10 @@ void main() {
     prefs.guideFullVideo = false;
     prefs.setMainTabs('pill');
     prefs.setHideWhatsNew(!whatsNew);
-    final playlist =
-        _Playlist(storage, newShows: newShows, whatsNewDelay: whatsNewDelay);
+    final playlist = _Playlist(storage,
+        newShows: newShows,
+        whatsNewDelay: whatsNewDelay,
+        twoMovieRows: twoMovieRows);
     final playback = PlaybackService(storage, playlist);
     final epg = EpgService(storage);
     final viewers = ViewerProfileService(storage, playlist, playback);
@@ -305,4 +323,80 @@ void main() {
     expect(focusedScope(), 'tv-col2');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      "What's New after browsing the rows: Up, Left and a category never leave "
+      'the remote stuck on Play', (tester) async {
+    // Kal-el23 (Shield, test build 1213, LOG-DP9SR9: "just can't move have
+    // to close the app"): after browsing the poster rows, Up / Down on the
+    // slideshow aimed at the row last used (not built while the slideshow
+    // replaces the rows): nothing moved, and the request landed later.
+    // Left needed two presses there.
+    await pumpHome(tester, whatsNew: true, twoMovieRows: true);
+    String? label() => FocusManager.instance.primaryFocus?.debugLabel;
+    await pickTab(tester, 'Movies');
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(label(), 'first-group-row');
+
+    // All: the poster rows; into them and down to the second row.
+    Focus.of(tester.element(find.text('All'))).requestFocus();
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.select);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedScope(), 'tv-col2');
+    final firstRow = FocusManager.instance.primaryFocus;
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(FocusManager.instance.primaryFocus, isNot(firstRow),
+        reason: 'the second row');
+    expect(focusedScope(), 'tv-col2');
+
+    // Back to the groups (Left twice on a poster row), up to What's New.
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(focusedScope(), 'tv-col1');
+    _firstGroupRow(tester).requestFocus();
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.select);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(label(), 'whats-new-play-movies');
+
+    // Up: the pill (it stayed on Play).
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(inPill(), isTrue, reason: 'Up on the slideshow');
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(label(), 'whats-new-play-movies', reason: 'Down: back to Play');
+
+    // Down: the categories, on the row under What's New (1215 did nothing
+    // here: Kal-el23's LOG-CSEETN, ~40 Downs in a row).
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedScope(), 'tv-col1', reason: 'Down leaves the slideshow');
+    expect(label(), isNot('first-group-row'),
+        reason: "one row under What's New");
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedScope(), 'tv-col1', reason: 'Down walks the categories');
+
+    // Back on Play, Left once: the groups.
+    _firstGroupRow(tester).requestFocus();
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.select);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(label(), 'whats-new-play-movies');
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(focusedScope(), 'tv-col1', reason: 'one Left leaves the slideshow');
+
+    // A category from the groups: the rows come back and the remote stays
+    // in the groups (no request left over from the slideshow lands).
+    Focus.of(tester.element(find.text('All'))).requestFocus();
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.select);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(focusedScope(), 'tv-col1',
+        reason: 'nothing pulled the remote into the rows');
+    expect(tester.takeException(), isNull);
+  });
 }
+
+/// The groups column's first row (What's New when it's on).
+FocusNode _firstGroupRow(WidgetTester tester) =>
+    Focus.of(tester.element(find.text("What's New").first));
