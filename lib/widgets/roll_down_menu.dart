@@ -20,6 +20,7 @@ class RollDownMenuItem<T> {
     this.dimmed = false,
     this.action,
     this.trailing,
+    this.holdValue,
   });
 
   final T value;
@@ -40,6 +41,11 @@ class RollDownMenuItem<T> {
   /// Shown at the row's end, after the label (not focusable): e.g. a
   /// playlist's connections in use (`ConnectionBadge`).
   final Widget? trailing;
+
+  /// Hold OK (long press on touch) on the row pops this instead of [value]
+  /// (the TV home's More: a tab moved there gets its own hold menu, "Move
+  /// to tabs"). Null = a hold is a press.
+  final T? holdValue;
 }
 
 /// See [RollDownMenuItem.action]; picking it pops [value].
@@ -208,6 +214,10 @@ class _RollDownMenu<T> extends StatelessWidget {
                                                       : focusIndex),
                                               onTap: () => Navigator.of(context)
                                                   .pop(items[i].value),
+                                              onHold: items[i].holdValue == null
+                                                  ? null
+                                                  : () => Navigator.of(context)
+                                                      .pop(items[i].holdValue),
                                             ),
                                           ),
                                           if (items[i].action
@@ -243,11 +253,15 @@ class _RollDownMenu<T> extends StatelessWidget {
 
 class _RollDownMenuButton extends StatefulWidget {
   const _RollDownMenuButton(
-      {required this.item, required this.autofocus, required this.onTap});
+      {required this.item,
+      required this.autofocus,
+      required this.onTap,
+      this.onHold});
 
   final RollDownMenuItem<Object?> item;
   final bool autofocus;
   final VoidCallback onTap;
+  final VoidCallback? onHold;
 
   @override
   State<_RollDownMenuButton> createState() => _RollDownMenuButtonState();
@@ -264,11 +278,13 @@ class _RollDownMenuButtonState extends State<_RollDownMenuButton> {
     final dim = item.dimmed && !_focused;
     // Its own layer and Material: a step (ink + the 150 ms fade) redraws
     // this row, not the whole menu over Multiview's moving tiles.
-    return RepaintBoundary(
+    final onHold = widget.onHold;
+    final row = RepaintBoundary(
         child: Material(
             type: MaterialType.transparency,
             child: InkWell(
               autofocus: widget.autofocus,
+              onLongPress: onHold,
               onFocusChange: (f) {
                 setState(() => _focused = f);
                 if (f) Scrollable.ensureVisible(context, alignment: 0.5);
@@ -327,6 +343,10 @@ class _RollDownMenuButtonState extends State<_RollDownMenuButton> {
                 ),
               ),
             )));
+    // Held OK: the row's own menu ([RollDownMenuItem.holdValue]).
+    return onHold == null
+        ? row
+        : HoldToActivate(onTap: widget.onTap, onHold: onHold, child: row);
   }
 }
 

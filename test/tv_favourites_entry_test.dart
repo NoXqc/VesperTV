@@ -281,11 +281,13 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'tv-tab-Movies');
+    // On Demand's row (its choices are folded until OK), marked as the tab
+    // on screen, Movies under its name.
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'tv-tab-#ondemand');
     expect(find.text('TV').hitTestable(), findsNothing);
     final selected = find.byWidgetPredicate((widget) =>
         widget.runtimeType.toString() == '_SelectableRow' &&
-        (widget as dynamic).label == 'Movies' &&
+        (widget as dynamic).label == 'On Demand' &&
         (widget as dynamic).selected == true);
     expect(selected, findsOneWidget);
     await close(tester);

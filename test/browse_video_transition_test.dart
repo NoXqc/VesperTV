@@ -70,11 +70,14 @@ void main() {
                   home: TvHomeScreen(initialTab: startup ? tab : 'TV'))));
           await tester.pumpAndSettle();
           if (!startup) {
-            // The tabs column's Watch choices: TV Shows reads "Series".
+            // The tabs column: On Demand unfolds its choices (opening its
+            // default, Movies), then the choice (TV Shows reads "Series").
+            await tester.tap(find.text('On Demand').hitTestable().first);
+            await tester.pumpAndSettle();
             await tester.tap(find
                 .text(tab == 'TV Shows' ? 'Series' : tab)
                 .hitTestable()
-                .first);
+                .last);
             await tester.pumpAndSettle();
           }
           expect(

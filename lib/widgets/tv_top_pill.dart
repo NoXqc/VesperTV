@@ -1,8 +1,6 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -22,6 +20,7 @@ class TvPillItem {
     this.focusNode,
     this.onHold,
     this.twoLines = false,
+    this.onMoveStep,
   });
 
   /// Stable id ('TV', 'search', 'more'...): keys the slot and its focus node.
@@ -42,6 +41,25 @@ class TvPillItem {
   /// The label may take two lines in the slot's width ("On / Demand", the
   /// owner's sketch) instead of shrinking to fit one.
   final bool twoLines;
+
+  /// Move mode (owner, 2026-12-08: "Hold - move - left right"): the slot
+  /// shows ‹ › arrows; Left / Right (or a tap on an arrow) call this with
+  /// -1 / +1 and OK / Back end it (the item's own [onTap] / the screen's
+  /// Back). Null = not moving.
+  final ValueChanged<int>? onMoveStep;
+}
+
+/// Opens [TvTopPill]'s sub-pill from outside (OK on its anchor slot: the
+/// TV home's On Demand).
+class TvTopPillController {
+  _TvTopPillState? _state;
+
+  /// Shows the sub-pill and moves the remote onto its selected slot (after
+  /// the next frame: its slots aren't built while it's closed).
+  void openSub() => _state?._openSub();
+
+  /// The sub-pill is showing.
+  bool get subOpen => _state?._subOpen ?? false;
 }
 
 /// Home's own copy of the TV home's pill (Home is a page over it): its
@@ -77,6 +95,7 @@ class TvTopPill extends StatefulWidget {
     this.trailing,
     this.subItems = const [],
     this.subAnchorId,
+    this.controller,
   });
 
   final List<TvPillItem> items;
@@ -95,6 +114,9 @@ class TvTopPill extends StatefulWidget {
   final List<TvPillItem> subItems;
   final String? subAnchorId;
 
+  /// Opens the sub-pill from outside ([TvTopPillController.openSub]).
+  final TvTopPillController? controller;
+
   /// Not focusable, inside the pill after the slots (the TV home's clock:
   /// beside the pill it pushed the pill off centre, owner 1077).
   final Widget? trailing;
@@ -110,18 +132,96 @@ class _TvTopPillState extends State<TvTopPill> {
   /// Where the sub-pill hangs: the anchor slot's bottom centre.
   final _anchor = LayerLink();
 
-  /// The room reserved for the sub-pill: its slots' height plus the gap
-  /// above it, taller with a bigger system text size (a fixed 48 let the
-  /// bar's ClipRect cut its bottom: iPad Dynamic Type, Android font scale).
-  /// 1.5 covers the label's line height.
-  static double subHeightFor(TextScaler scaler) =>
-      48 + math.max(0.0, scaler.scale(_subFontSize) - _subFontSize) * 1.5;
-
   static const _subFontSize = 12.0;
 
   bool get _hasSub =>
       widget.subItems.isNotEmpty &&
       widget.items.any((i) => i.id == widget.subAnchorId);
+
+  /// The sub-pill shows only while the remote is in it (owner, 1243:
+  /// "there's no way to close that sub menu"): OK / Down on its anchor
+  /// opens it with the remote on its selected slot, and it closes as soon
+  /// as the remote leaves it (Up to the anchor, Down into the page, another
+  /// slot). An overlay over the page's top edge: the page never moves.
+  bool _subOpen = false;
+
+  /// The remote reached the open sub-pill (until then a move elsewhere,
+  /// before its slots were built, doesn't close it).
+  bool _subEntered = false;
+
+  final _portal = OverlayPortalController();
+
+  /// The portal is in the tree (built with a sub-pill at least once since).
+  bool _portalBuilt = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller?._state = this;
+  }
+
+  @override
+  void didUpdateWidget(TvTopPill old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      if (old.controller?._state == this) old.controller!._state = null;
+      widget.controller?._state = this;
+    }
+    if (!_hasSub && _subOpen) _closeSub();
+  }
+
+  void _openSub() {
+    if (!mounted || !_hasSub) return;
+    if (!_subOpen) {
+      setState(() {
+        _subOpen = true;
+        _subEntered = false;
+      });
+    }
+    _syncPortal();
+    _focusSubWhenBuilt(3);
+  }
+
+  /// The sub-pill's selected slot once its overlay has built it (a request
+  /// on a node not attached yet would land whenever it attaches: §10).
+  void _focusSubWhenBuilt(int frames) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_subOpen) return;
+      final selected = widget.subItems.indexWhere((i) => i.selected);
+      final node = _nodeOf(widget.subItems[selected < 0 ? 0 : selected]);
+      if (node.context?.mounted ?? false) {
+        node.requestFocus();
+      } else if (frames > 0) {
+        _focusSubWhenBuilt(frames - 1);
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _closeSub() {
+    if (!_subOpen) return;
+    _subOpen = false;
+    _subEntered = false;
+    if (mounted) setState(() {});
+  }
+
+  void _syncPortal() {
+    if (!mounted || !_hasSub || !(_portalBuilt)) return;
+    if (_subOpen && !_portal.isShowing) {
+      _portal.show();
+    } else if (!_subOpen && _portal.isShowing) {
+      _portal.hide();
+    }
+  }
+
+  /// The remote came to / left the sub-pill.
+  void _onSubFocus(bool has) {
+    if (has) {
+      _subEntered = true;
+    } else if (_subEntered) {
+      _closeSub();
+    }
+  }
 
   FocusNode _nodeOf(TvPillItem item) =>
       item.focusNode ??
@@ -132,6 +232,7 @@ class _TvTopPillState extends State<TvTopPill> {
 
   @override
   void dispose() {
+    if (widget.controller?._state == this) widget.controller!._state = null;
     for (final n in _own.values) {
       n.dispose();
     }
@@ -154,17 +255,14 @@ class _TvTopPillState extends State<TvTopPill> {
     _nodeOf(widget.subItems[index]).requestFocus();
   }
 
-  /// The sub-pill's selected slot, else its first.
-  void _focusSub() {
-    final selected = widget.subItems.indexWhere((i) => i.selected);
-    _focusSubAt(selected < 0 ? 0 : selected);
-  }
-
   /// The scope itself took focus (nothing remembered yet): the selected
   /// slot, else the first.
   void _onScopeFocus(bool has) {
     widget.onFocusChange?.call(has);
-    if (!has) return;
+    if (!has) {
+      _closeSub();
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || FocusManager.instance.primaryFocus != widget.scope) {
         return;
@@ -200,6 +298,22 @@ class _TvTopPillState extends State<TvTopPill> {
       return KeyEventResult.ignored;
     }
     final at = _focusedIndex;
+    // Move mode: Left / Right move the slot, Up / Down do nothing.
+    final step = at >= 0 ? widget.items[at].onMoveStep : null;
+    if (step != null) {
+      if (key == LogicalKeyboardKey.arrowLeft ||
+          key == LogicalKeyboardKey.arrowRight) {
+        step(key == LogicalKeyboardKey.arrowLeft ? -1 : 1);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowUp ||
+          key == LogicalKeyboardKey.arrowDown) {
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    // A move along the main pill before the remote reached the sub-pill.
+    if (_subOpen && !_subEntered) _closeSub();
     if (key == LogicalKeyboardKey.arrowLeft) {
       if (at > 0) _focusAt(at - 1);
       return KeyEventResult.handled;
@@ -213,7 +327,7 @@ class _TvTopPillState extends State<TvTopPill> {
         // The sub-pill hangs under its anchor only: from any other slot
         // Down goes into the page, as without one.
         if (_hasSub && at >= 0 && widget.items[at].id == widget.subAnchorId) {
-          _focusSub();
+          _openSub();
         } else {
           widget.onDown?.call();
         }
@@ -264,47 +378,86 @@ class _TvTopPillState extends State<TvTopPill> {
     );
   }
 
+  /// The anchor is wrapped with or without a sub-pill: a wrapper that came
+  /// and went built the slot (and the remote's node on it) again. The tap
+  /// region goes with the sub-pill's: a tap on the anchor isn't outside it.
   Widget _anchored(TvPillItem item, Widget slot) =>
-      item.id == widget.subAnchorId && _hasSub
-          ? CompositedTransformTarget(link: _anchor, child: slot)
+      item.id == widget.subAnchorId
+          ? TapRegion(
+              groupId: this,
+              child: CompositedTransformTarget(link: _anchor, child: slot))
           : slot;
 
-  /// The main pill, then room for the sub-pill, which follows the anchor
-  /// slot (a scrolled pill moves it along): no extra layout pass.
+  /// A tap / click elsewhere (touch, a computer's mouse): those don't move
+  /// the focus, so nothing else would close the sub-pill.
+  void _onTapOutsideSub(PointerDownEvent _) {
+    if (!_subOpen) return;
+    final inSub = widget.subItems.any((i) => _nodeOf(i).hasFocus);
+    _closeSub();
+    if (!inSub) return;
+    for (final item in widget.items) {
+      if (item.id == widget.subAnchorId) _nodeOf(item).requestFocus();
+    }
+  }
+
+  /// The main pill, and the sub-pill in an overlay hung under the anchor
+  /// slot (a scrolled pill moves it along): over the page's top edge, so the
+  /// page never moves when it opens or closes. Its slots stay in this
+  /// pill's focus scope and key handling (the overlay child is this
+  /// widget's child in the element tree).
   Widget _withSub(Widget main) {
-    if (!_hasSub) return main;
-    return Stack(clipBehavior: Clip.none, children: [
-      Column(mainAxisSize: MainAxisSize.min, children: [
-        main,
-        SizedBox(height: subHeightFor(MediaQuery.textScalerOf(context))),
-      ]),
-      Positioned(
-        left: 0,
-        top: 0,
-        child: CompositedTransformFollower(
-          link: _anchor,
-          showWhenUnlinked: false,
-          targetAnchor: Alignment.bottomCenter,
-          followerAnchor: Alignment.topCenter,
-          offset: const Offset(0, 6),
-          child: PhonePillShell(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                for (final item in widget.subItems)
-                  _TvPillSlot(
-                    key: ValueKey('top-sub-pill-${item.id}'),
-                    item: item,
-                    node: _nodeOf(item),
-                    width: widget.slotWidth,
-                    small: true,
+    // The portal is there with or without a sub-pill, so the main pill is
+    // never built again when On Demand comes on screen.
+    // Shown / hidden with [_subOpen] after this build (the portal's own
+    // state is built below this one).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _portalBuilt = _hasSub;
+      _syncPortal();
+    });
+    return OverlayPortal(
+      controller: _portal,
+      overlayChildBuilder: (_) => !_hasSub
+          ? const SizedBox.shrink()
+          : Stack(children: [
+              Positioned(
+                left: 0,
+                top: 0,
+                child: CompositedTransformFollower(
+                  link: _anchor,
+                  showWhenUnlinked: false,
+                  targetAnchor: Alignment.bottomCenter,
+                  followerAnchor: Alignment.topCenter,
+                  offset: const Offset(0, 6),
+                  child: Focus(
+                    // Listen-only (CLAUDE.md §10): when the remote leaves it.
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onFocusChange: _onSubFocus,
+                    child: TapRegion(
+                        groupId: this,
+                        onTapOutside: _onTapOutsideSub,
+                        child: PhonePillShell(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              for (final item in widget.subItems)
+                                _TvPillSlot(
+                                  key: ValueKey('top-sub-pill-${item.id}'),
+                                  item: item,
+                                  node: _nodeOf(item),
+                                  width: widget.slotWidth,
+                                  small: true,
+                                ),
+                            ]),
+                          ),
+                        )),
                   ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    ]);
+                ),
+              ),
+            ]),
+      child: main,
+    );
   }
 }
 
@@ -395,7 +548,7 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                         : Colors.transparent,
                 borderRadius: BorderRadius.circular(26),
                 border: Border.all(
-                  color: _focused
+                  color: _focused || item.onMoveStep != null
                       ? accent
                       : item.selected
                           ? Colors.white.withValues(alpha: 0.18)
@@ -436,10 +589,30 @@ class _TvPillSlotState extends State<_TvPillSlot> {
         ),
       ),
     );
-    final onHold = item.onHold;
-    // A held OK = the slot's menu (On Demand), a press = the slot.
-    return onHold == null
+    // Move mode: ‹ › at the slot's sides (taps move it too).
+    final moved = item.onMoveStep == null
         ? slot
+        : Stack(clipBehavior: Clip.none, children: [
+            slot,
+            for (final (side, step) in const [(-1.0, -1), (1.0, 1)])
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment(side, 0),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => item.onMoveStep!(step),
+                    child: Icon(
+                        step < 0 ? Icons.chevron_left : Icons.chevron_right,
+                        size: 18,
+                        color: accent),
+                  ),
+                ),
+              ),
+          ]);
+    final onHold = item.onMoveStep == null ? item.onHold : null;
+    // A held OK = the slot's menu, a press = the slot.
+    return onHold == null
+        ? moved
         : HoldToActivate(
             onTap: () => item.onTap(context),
             onHold: () => onHold(context),

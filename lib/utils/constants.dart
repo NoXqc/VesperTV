@@ -497,6 +497,13 @@ class AppConstants {
   /// on On Demand picks it (owner, 2026-12-08).
   static const String keyOnDemandDefault = 'vesper_on_demand_default';
 
+  /// The main tabs' order and which of them live in More (per viewer;
+  /// owner, 2026-12-08: "Hold - move - left right ... so a user can
+  /// reorganize the main tab/pill"): JSON `{"tabs": [ids], "more": [ids]}`
+  /// (`AppPreferences.tabOrder` / `moreTabs`). Unset = the default order,
+  /// Recordings in More.
+  static const String keyTabOrder = 'vesper_tab_order';
+
   /// Settings > Appearance > Minimalist, and the settings it changed (as
   /// they were), put back when it's turned off. Per viewer, like the Tabs
   /// switches above (2026-11-25).

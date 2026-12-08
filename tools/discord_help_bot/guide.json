@@ -2035,15 +2035,23 @@
     "id": "11b43222a4e3c93b",
     "category": "Settings",
     "title": "TV on its own, Movies and Series under On Demand",
-    "answer": "The main tabs are Home, Search, Multiview, Sports Trak, TV , On Demand , Media Hub, V-Musik and More . On Demand holds Movies and Series (and Favourites when that tab is on): in the left column they sit indented under On Demand; with the top pill they hang in a small pill under On Demand while one of them is on screen. OK on On Demand opens your default (Movies at first); Hold OK on On Demand picks the default: Movies, Series or Favourites. OK on a choice opens it. Recordings, Settings, Update Content, Vesper AI, Sort groups and Exit (and Minimize / Windowed on a computer) are in More. Tabs hidden in Settings › Appearance › Tabs leave On Demand too; with one choice left, On Demand opens it directly. The default is per profile.",
+    "answer": "The main tabs are Home, Search, Multiview, Sports Trak, TV , On Demand , Media Hub, V-Musik and More . On Demand holds Movies and Series (and Favourites when that tab is on). OK on On Demand opens your default (Movies at first; the section on screen stays) and puts you on its choices: with the top pill a small pill under On Demand, in the left column its choices unfolded under it. They show only while you're on them: ↑ goes back to On Demand and closes them, ↓ past them goes into the page (top pill) or to the next tab (left column), → from a choice goes into the page. The left column marks the section open under On Demand's name. ↓ on On Demand (top pill) opens them too. Hold OK on On Demand: Open by default… picks Movies, Series or Favourites. Tabs hidden in Settings › Appearance › Tabs leave On Demand too; with one choice left, On Demand opens it directly. Per profile.",
     "controls": "The tabs: TV and On Demand",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
+    "id": "e5e14e0f50a2f137",
+    "category": "Settings",
+    "title": "Move the tabs, or put some in More",
+    "answer": "Move : the tab shows arrows; ← → (top pill) or ↑ ↓ (left column) move it among the others, OK or Back keeps the new order (on a touch screen, tap the arrows). More always stays last. Move to More : the tab leaves the pill / column and becomes an entry in More, right after Settings (at least two tabs stay). In More, Hold OK on it: Move to tabs brings it back just before More; Recordings starts in More and can be moved to the tabs the same way. Reset tab order puts everything back. Settings, Update Content, Vesper AI, Sort groups and Exit always stay in More. Per profile.",
+    "controls": "Hold OK on a main tab",
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
     "id": "431a6005be7b36f0",
     "category": "Settings",
     "title": "Tabs in a pill along the top",
-    "answer": "Top pill puts the left column's tabs (Home, Search, Multiview, Sports Trak, TV, On Demand, Media Hub, V-Musik, More) in one pill along the top, with the clock at its right end, like the phone's bar, and the groups and guide get the whole width. On Demand's choices (Movies | Series) hang in a smaller pill under it while one of them is on screen. ↑ at the top of the groups, the guide or the posters reaches the pill: on TV the TV tab, on Movies / Series the small pill, then ↑ again On Demand; ← → move along each pill (they stop at the ends), ↓ from On Demand goes to the small pill and from there to the page (from any other tab, straight to the page), and Back walks back up: the page, the groups, the small pill, then On Demand. Recordings, Settings, Update Content, Vesper AI, Sort groups and Exit are in More . Home shows the same pill. Top pill, slides away folds it while you browse below and brings it back with ↑ or Back. Per profile; Left column is the usual layout.",
+    "answer": "Top pill puts the left column's tabs (Home, Search, Multiview, Sports Trak, TV, On Demand, Media Hub, V-Musik, More) in one pill along the top, with the clock at its right end, like the phone's bar, and the groups and guide get the whole width. On Demand's choices (Movies | Series) open in a smaller pill under it (OK or ↓ on On Demand), over the page, and close as you leave them. ↑ at the top of the groups, the guide or the posters reaches the pill, on the tab you're in (TV, or On Demand with its small pill closed); ← → move along each pill (they stop at the ends), ↓ on On Demand opens its small pill, ↓ again (or from any other tab) goes into the page, and Back walks back up: the page, the groups, then the tab. Settings, Recordings, Update Content, Vesper AI, Sort groups and Exit are in More . Home shows the same pill. Top pill, slides away folds it while you browse below and brings it back with ↑ or Back. Per profile; Left column is the usual layout.",
     "controls": "Settings > Appearance > Look > Main tabs",
     "url": "https://vespertv.app/remote.html#Settings"
   },

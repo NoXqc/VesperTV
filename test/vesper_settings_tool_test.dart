@@ -397,6 +397,28 @@ void main() {
     expect(storage.getShowFavouritesTab(), isTrue);
   });
 
+  test('tab_order: moves tabs; a value that is no layout changes nothing',
+      () async {
+    final r = await box.call('settings', {
+      'action': 'set',
+      'key': 'tab_order',
+      'value': {
+        'tabs': ['TV', 'search'],
+        'more': ['music'],
+      },
+    });
+    expect(r['error'], isNull, reason: '$r');
+    expect(prefs.tabOrder.take(2), ['TV', 'search']);
+    expect(prefs.moreTabs, contains('music'));
+    final saved = prefs.tabLayoutJson;
+    for (final bad in <Object>['TV first', '["TV"]', 3, {}]) {
+      final no = await box.call(
+          'settings', {'action': 'set', 'key': 'tab_order', 'value': bad});
+      expect(no['error'], contains('tab_order'), reason: '$bad');
+      expect(prefs.tabLayoutJson, saved, reason: '$bad');
+    }
+  });
+
   // Owner, 2026-12-03: phones only (FrostedTabBar.device).
   test('frosted_tab_bar: off by default, a phone only', () async {
     final list = await box.call('settings', {'action': 'list'});
