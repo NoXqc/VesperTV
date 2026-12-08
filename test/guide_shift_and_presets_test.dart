@@ -22,8 +22,12 @@ void main() {
           '${two(u.hour)}${two(u.minute)}${two(u.second)} +0000';
     }
 
+    // One clock for every parse: each read DateTime.now() on its own and
+    // the guide's times are to the second, so a second ticking over between
+    // two parses (a busy full test run) put them 1 s apart.
+    final now = DateTime.utc(2026, 12, 7, 20, 0, 0, 500);
+
     Future<List<EpgRow>> parse(int shiftMinutes) async {
-      final now = DateTime.now();
       final start = now.subtract(const Duration(minutes: 10));
       final stop = now.add(const Duration(minutes: 50));
       final xml = '<?xml version="1.0"?><tv>'
