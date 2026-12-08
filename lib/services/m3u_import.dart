@@ -53,6 +53,11 @@ class M3uImport {
     );
     final progress = ReceivePort();
     progress.listen((bytes) => onProgress?.call(bytes as int));
+    // A big import goes without Search's indexes: a first one, or a
+    // playlist with many movies and shows (a live-only list rewrites none).
+    final bulk = !await File(catalogPath).exists() ||
+        await catalog.searchRowCount(playlistId) >= catalog.bulkWriteRows;
+    if (bulk) await catalog.beginBulkWrite(dropNow: true);
     try {
       return await _inIsolate(job, progress.sendPort);
     } catch (e) {
@@ -60,6 +65,7 @@ class M3uImport {
     } finally {
       progress.close();
       catalog.writeGeneration++;
+      if (bulk) await catalog.endBulkWrite();
     }
   }
 

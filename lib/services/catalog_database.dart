@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -346,11 +347,6 @@ class CatalogDatabase {
       ('vod_channels', 'idx_vod_playlist_cat', 'playlist_id, category_name'),
       ('series_items', 'idx_series_playlist_cat', 'playlist_id, category_name'),
       ('m3u_episodes', 'idx_m3u_episodes_show', 'playlist_id, series_id'),
-      // Everything Search reads to pick its titles, so it never opens the
-      // rows it doesn't show (see `_searchRows`). The title key leads so no
-      // other query can use it: they'd come back in name order.
-      for (final MapEntry(key: table, value: index) in _searchIndexes.entries)
-        (table, index, 'search_name, playlist_id, category_name'),
     ]) {
       // Optional speed-up: a failure must never reach [_database]'s
       // catch, which would delete the whole catalog.
@@ -415,6 +411,113 @@ class CatalogDatabase {
 
   /// The tables whose search index exists.
   final Set<String> _indexedForSearch = {};
+
+  // ---- Search's indexes -----------------------------------------------------
+  // Not made at open (cold start waits for the open): ~60 s after launch or
+  // after the first search. They make a rewrite about 3x slower (131k rows:
+  // 3.4 s against 1.1 on a PC), so a big catalog write goes without them:
+  // [beginBulkWrite] / [endBulkWrite]. A missing one is just made again.
+
+  /// A pass that writes this many rows drops the search indexes.
+  int bulkWriteRows = defaultBulkWriteRows;
+  static const defaultBulkWriteRows = 5000;
+
+  int _bulkPasses = 0;
+  int _bulkRows = 0;
+  bool _searchDropped = false;
+  bool _searchBuildWanted = false;
+  int _searchDrops = 0;
+  Future<void>? _searchBuild;
+
+  /// A catalog write pass starts; every call needs its [endBulkWrite]. The
+  /// search indexes go once the open passes are about to write
+  /// [bulkWriteRows] rows (a pass where nothing changed drops nothing), or
+  /// right away with [dropNow] (a writer this instance can't count: the M3U
+  /// import's isolate).
+  Future<void> beginBulkWrite({bool dropNow = false}) async {
+    _bulkPasses++;
+    if (dropNow && !_searchDropped) {
+      await _dropSearchIndexes(await _database);
+    }
+  }
+
+  /// The last open pass ending makes the indexes again.
+  Future<void> endBulkWrite() async {
+    if (--_bulkPasses > 0) return;
+    final build = _searchDropped || _searchBuildWanted;
+    _bulkRows = 0;
+    _searchDropped = false;
+    _searchBuildWanted = false;
+    if (build) await buildSearchIndexes();
+  }
+
+  /// Before [rows] rows are written.
+  Future<void> _noteBulkRows(Database db, int rows) async {
+    if (_bulkPasses == 0 || _searchDropped) return;
+    _bulkRows += rows;
+    if (_bulkRows >= bulkWriteRows) await _dropSearchIndexes(db);
+  }
+
+  Future<void> _dropSearchIndexes(Database db) async {
+    // Marked before the first await: a search asked from now on goes
+    // without, one asked before is already ahead of the DROP.
+    _searchDropped = true;
+    _searchDrops++;
+    _searchBuild = null;
+    _indexedForSearch.clear();
+    for (final index in _searchIndexes.values) {
+      try {
+        await db.execute('DROP INDEX IF EXISTS $index');
+      } catch (e) {
+        debugPrint('CatalogSearch: $index not dropped: $e');
+      }
+    }
+  }
+
+  /// Makes the missing search indexes. During a write pass: when it ends.
+  Future<void> buildSearchIndexes() {
+    if (_bulkPasses > 0) {
+      _searchBuildWanted = true;
+      return Future.value();
+    }
+    return _searchBuild ??=
+        _buildSearchIndexes().whenComplete(() => _searchBuild = null);
+  }
+
+  Future<void> _buildSearchIndexes() async {
+    try {
+      final db = await _database;
+      for (final MapEntry(key: table, value: index) in _searchIndexes.entries) {
+        if (_indexedForSearch.contains(table)) continue;
+        if (_searchDropped) return;
+        final drops = _searchDrops;
+        final watch = Stopwatch()..start();
+        // Everything Search reads to pick its titles, so it never opens the
+        // rows it doesn't show (see `_searchRows`). The title key leads so
+        // no other query can use it: they'd come back in name order.
+        await db.execute('CREATE INDEX IF NOT EXISTS $index '
+            'ON $table(search_name, playlist_id, category_name)');
+        // Dropped again meanwhile: not there.
+        if (drops != _searchDrops) return;
+        _indexedForSearch.add(table);
+        debugPrint('CatalogSearch: index built in '
+            '${watch.elapsedMilliseconds} ms ($index)');
+      }
+    } catch (e) {
+      // Search works without; tried again at the next search.
+      debugPrint('CatalogSearch: index not built: $e');
+    }
+  }
+
+  /// Movie + show rows stored for [playlistId].
+  Future<int> searchRowCount(String playlistId) async {
+    final db = await _database;
+    final rows = await db.rawQuery(
+        'SELECT (SELECT COUNT(*) FROM vod_channels WHERE playlist_id = ?) '
+        '+ (SELECT COUNT(*) FROM series_items WHERE playlist_id = ?) AS n',
+        [playlistId, playlistId]);
+    return Sqflite.firstIntValue(rows) ?? 0;
+  }
 
   /// What each Xtream category's last saved download was made from
   /// (`category_sigs`, `PlaylistSession._rowsSig`): Update Content doesn't
@@ -934,6 +1037,7 @@ class CatalogDatabase {
             sig, items.length)) {
       return false;
     }
+    await _noteBulkRows(db, items.length);
     writeGeneration++;
     final batch = db.batch();
     batch.delete('vod_channels',
@@ -1021,11 +1125,26 @@ class CatalogDatabase {
   Future<List<Map<String, Object?>>> _searchRows(String table,
       TitleSearch search, List<String> playlistIds, int limit) async {
     final db = await _database;
-    final sql = searchSql(table,
-        words: search.terms.length,
-        playlists: playlistIds.length,
-        indexed: _indexedForSearch.contains(table));
-    return db.rawQuery(sql, [...search.terms, ...playlistIds, limit]);
+    final args = [...search.terms, ...playlistIds, limit];
+    Future<List<Map<String, Object?>>> ask(bool indexed) => db.rawQuery(
+        searchSql(table,
+            words: search.terms.length,
+            playlists: playlistIds.length,
+            indexed: indexed),
+        args);
+    if (_indexedForSearch.contains(table)) {
+      try {
+        return await ask(true);
+      } catch (e) {
+        // Dropped by another instance (an update with the app closed).
+        _indexedForSearch.remove(table);
+        debugPrint('CatalogSearch: searching without the index: $e');
+      }
+    }
+    final rows = await ask(false);
+    // The first search of a run may come before the delayed build.
+    unawaited(buildSearchIndexes());
+    return rows;
   }
 
   /// [_searchRows]'s statement: the words, the playlist ids, then the limit.
@@ -1150,6 +1269,7 @@ class CatalogDatabase {
             sig, items.length)) {
       return false;
     }
+    await _noteBulkRows(db, items.length);
     writeGeneration++;
     final batch = db.batch();
     batch.delete('series_items',
@@ -1425,5 +1545,6 @@ class CatalogDatabase {
   Future<void> close() async {
     await _db?.close();
     _db = null;
+    _indexedForSearch.clear();
   }
 }

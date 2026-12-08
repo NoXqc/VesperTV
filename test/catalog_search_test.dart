@@ -161,6 +161,7 @@ void main() {
   test('search picks its titles off the index alone, and only it uses it',
       () async {
     await catalog.upsertVodCategory('p', 'Movies', [movie('1', 'Spider-Man')]);
+    await catalog.buildSearchIndexes();
     final db = await databaseFactoryFfi.openDatabase(path);
     Future<String> plan(String sql, List<Object?> args) async => [
           for (final row in await db.rawQuery('EXPLAIN QUERY PLAN $sql', args))
@@ -185,5 +186,72 @@ void main() {
         expect(p, isNot(contains(index)), reason: other);
       }
     }
+  });
+
+  Future<Set<Object?>> searchIndexes() async {
+    final db = await databaseFactoryFfi.openDatabase(path);
+    return {
+      for (final r in await db.rawQuery("SELECT name FROM sqlite_master "
+          "WHERE type = 'index' AND name LIKE '%_search'"))
+        r['name']
+    };
+  }
+
+  const both = {'idx_vod_search', 'idx_series_search'};
+
+  test('opening makes no search index; the first search does', () async {
+    await catalog.upsertVodCategory('p', 'Movies', [movie('1', 'Spider-Man')]);
+    expect(await searchIndexes(), isEmpty, reason: 'not at open');
+    expect(await catalog.searchVod('spider', ['p']), hasLength(1));
+    await catalog.buildSearchIndexes();
+    expect(await searchIndexes(), both);
+    expect(await catalog.searchVod('spider', ['p']), hasLength(1));
+  });
+
+  test('a big write pass drops the indexes; the last pass to end makes them',
+      () async {
+    catalog.bulkWriteRows = 3;
+    await catalog.upsertVodCategory('p', 'Movies', [movie('1', 'Spider-Man')]);
+    await catalog.buildSearchIndexes();
+    await catalog.beginBulkWrite();
+    await catalog.beginBulkWrite();
+    await catalog.upsertVodCategory('p', 'A', [movie('2', 'Heat')]);
+    expect(await searchIndexes(), both, reason: 'not a lot yet');
+    await catalog.upsertVodCategory(
+        'p', 'B', [movie('3', 'Alien'), movie('4', 'Aliens')]);
+    expect(await searchIndexes(), isEmpty);
+    expect(await catalog.searchVod('alien', ['p']), hasLength(2),
+        reason: 'search goes on without them');
+    await catalog.buildSearchIndexes();
+    expect(await searchIndexes(), isEmpty, reason: 'not during a pass');
+    await catalog.endBulkWrite();
+    expect(await searchIndexes(), isEmpty, reason: 'one pass still open');
+    await catalog.endBulkWrite();
+    expect(await searchIndexes(), both);
+  });
+
+  test('a pass where nothing changed leaves the indexes alone', () async {
+    catalog.bulkWriteRows = 1;
+    final items = [movie('1', 'Spider-Man')];
+    expect(
+        await catalog.upsertVodCategory('p', 'Movies', items, sig: 's'), true);
+    await catalog.buildSearchIndexes();
+    await catalog.beginBulkWrite();
+    expect(
+        await catalog.upsertVodCategory('p', 'Movies', items, sig: 's'), false);
+    expect(await searchIndexes(), both);
+    await catalog.endBulkWrite();
+    expect(await searchIndexes(), both);
+  });
+
+  test('an index dropped by another instance: the search still answers',
+      () async {
+    await catalog.upsertVodCategory('p', 'Movies', [movie('1', 'Spider-Man')]);
+    await catalog.buildSearchIndexes();
+    final db = await databaseFactoryFfi.openDatabase(path);
+    await db.execute('DROP INDEX idx_vod_search');
+    expect(await catalog.searchVod('spider', ['p']), hasLength(1));
+    await catalog.buildSearchIndexes();
+    expect(await searchIndexes(), both);
   });
 }
