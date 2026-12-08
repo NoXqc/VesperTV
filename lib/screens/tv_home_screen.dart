@@ -1,6 +1,7 @@
 import 'music/music_screen.dart';
 import '../services/music/music_catalog.dart';
 import '../services/music/music_player.dart';
+import '../widgets/programme_art_view.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/group_multi_pick.dart';
 import '../utils/refined_finish.dart';
@@ -7987,21 +7988,39 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     return ListenableBuilder(
       listenable: Listenable.merge([_guideFocus, _liveListFocused]),
       builder: (context, _) {
-        final logo =
-            (_liveListFocused.value ?? _guideFocus.value.$1)?.logoUrl?.trim();
-        if (logo == null || logo.isEmpty) return nothing;
-        return Padding(
-          padding: const EdgeInsets.all(14),
-          child: CachedNetworkImage(
-            key: ValueKey(logo),
-            imageUrl: logo,
-            fit: BoxFit.contain,
-            // A logo: decoded small (CLAUDE.md §10 (6)).
-            memCacheWidth: 320,
-            fadeInDuration: const Duration(milliseconds: 150),
-            placeholder: (_, __) => const SizedBox.shrink(),
-            errorWidget: (_, __, ___) => nothing,
-          ),
+        final listed = _liveListFocused.value;
+        final channel = listed ?? _guideFocus.value.$1;
+        final logo = channel?.logoUrl?.trim();
+        final logoBox = logo == null || logo.isEmpty
+            ? nothing
+            : Padding(
+                padding: const EdgeInsets.all(14),
+                child: CachedNetworkImage(
+                  key: ValueKey(logo),
+                  imageUrl: logo,
+                  fit: BoxFit.contain,
+                  // A logo: decoded small (CLAUDE.md §10 (6)).
+                  memCacheWidth: 320,
+                  fadeInDuration: const Duration(milliseconds: 150),
+                  placeholder: (_, __) => const SizedBox.shrink(),
+                  errorWidget: (_, __, ___) => nothing,
+                ),
+              );
+        if (channel == null) return logoBox;
+        // Programme pictures from TMDB (.r.o.m.a.n., Discord 2026-12-07):
+        // the highlighted programme (the Timeline's), else the one on now,
+        // pictured over the box; the logo until it is in, and for good
+        // without a TMDB key or with the switch off (ProgrammeArtBuilder).
+        final program = (listed == null ? _guideFocus.value.$2 : null) ??
+            context.read<EpgService>().getCurrentProgram(channel.epgId);
+        final title = program?.title;
+        if (title == null) return logoBox;
+        return ProgrammeArtBuilder(
+          title: title,
+          logo: true,
+          builder: (context, art) => art == null
+              ? logoBox
+              : ProgrammeArtPreview(art: art, title: title, fallback: logoBox),
         );
       },
     );

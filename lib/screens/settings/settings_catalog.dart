@@ -845,6 +845,17 @@ class SettingsCatalog {
                   "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name."),
               value: prefs.guideLogosOnly,
               onChanged: prefs.setGuideLogosOnly),
+          // .r.o.m.a.n. (Discord, 2026-12-07): only with the viewer's own
+          // TMDB key (Settings > Media Hub > TMDB); hidden without one.
+          if ((_storage.getTmdbApiKey() ?? '').trim().isNotEmpty)
+            SettingsToggle(
+                id: 'programme_art',
+                icon: Icons.photo_library_outlined,
+                title: tr('Programme pictures from TMDB'),
+                help: tr(
+                    "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title."),
+                value: prefs.programmeArt,
+                onChanged: prefs.setProgrammeArt),
           // No names to wrap with Logos only.
           if (!prefs.guideLogosOnly)
             SettingsToggle(

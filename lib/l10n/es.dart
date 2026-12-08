@@ -5650,6 +5650,10 @@ const Map<String, String> kEs = {
   "{tv} can't play music": "{tv} no puede reproducir música",
   "Can't play music": "No puede reproducir música",
   "Update VesperTV on this TV": "Actualiza VesperTV en este televisor",
+  // Programme pictures from TMDB (2026-12-07).
+  "Programme pictures from TMDB": "Imágenes de programas de TMDB",
+  "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
+      "La ventana de vista previa muestra la imagen del programa en lugar del logo del canal cuando no se reproduce nada, y lo mismo las grabaciones del servidor Dispatcharr. Se buscan con tu clave de TMDB, por el título exacto del programa.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

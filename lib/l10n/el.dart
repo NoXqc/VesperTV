@@ -5626,6 +5626,10 @@ const Map<String, String> kEl = {
   "{tv} can't play music": "Το {tv} δεν μπορεί να παίξει μουσική",
   "Can't play music": "Δεν παίζει μουσική",
   "Update VesperTV on this TV": "Ενημερώστε το VesperTV σε αυτή την τηλεόραση",
+  // Programme pictures from TMDB (2026-12-07).
+  "Programme pictures from TMDB": "Εικόνες προγραμμάτων από το TMDB",
+  "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
+      "Το πλαίσιο προεπισκόπησης δείχνει την εικόνα του προγράμματος αντί για το λογότυπο του καναλιού όταν δεν παίζει τίποτα, όπως και οι εγγραφές στον διακομιστή Dispatcharr. Βρίσκονται με το κλειδί σας TMDB, από τον ακριβή τίτλο του προγράμματος.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

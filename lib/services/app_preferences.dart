@@ -74,6 +74,9 @@ class AppPreferences extends ChangeNotifier {
   /// name.
   late bool guideLogosOnly;
 
+  /// Programme pictures from TMDB (per viewer; only with a key).
+  late bool programmeArt;
+
   /// The Timeline's channel column: 'normal', 'wide' (1.3x) or 'wider'
   /// (1.6x), for long channel names.
   late String guideNameWidth;
@@ -724,6 +727,7 @@ class AppPreferences extends ChangeNotifier {
     providerChannelNumbers = _storage.getProviderChannelNumbers();
     guideTwoLineNames = _storage.getGuideTwoLineNames();
     guideLogosOnly = _storage.getGuideLogosOnly();
+    programmeArt = _storage.getProgrammeArt();
     guideNameWidth = _storage.getGuideNameWidth();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
@@ -813,6 +817,7 @@ class AppPreferences extends ChangeNotifier {
     providerChannelNumbers = _storage.getProviderChannelNumbers();
     guideTwoLineNames = _storage.getGuideTwoLineNames();
     guideLogosOnly = _storage.getGuideLogosOnly();
+    programmeArt = _storage.getProgrammeArt();
     guideNameWidth = _storage.getGuideNameWidth();
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
@@ -994,6 +999,12 @@ class AppPreferences extends ChangeNotifier {
   void setGuideLogosOnly(bool value) {
     guideLogosOnly = value;
     _storage.setGuideLogosOnly(value);
+    notifyListeners();
+  }
+
+  void setProgrammeArt(bool value) {
+    programmeArt = value;
+    _storage.setProgrammeArt(value);
     notifyListeners();
   }
 

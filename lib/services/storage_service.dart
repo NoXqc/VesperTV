@@ -1673,6 +1673,18 @@ class StorageService {
   Future<void> setGuideLogosOnly(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyGuideLogosOnly), value);
 
+  /// Programme pictures from TMDB (on by default; only with a TMDB key).
+  bool getProgrammeArt() =>
+      _prefs.getBool(_vk(AppConstants.keyProgrammeArt)) ?? true;
+  Future<void> setProgrammeArt(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyProgrammeArt), value);
+
+  /// ProgrammeArt's saved matches (JSON).
+  String? getProgrammeArtCache() =>
+      _prefs.getString(AppConstants.keyProgrammeArtCache);
+  Future<void> setProgrammeArtCache(String value) =>
+      _prefs.setString(AppConstants.keyProgrammeArtCache, value);
+
   /// 'normal', 'wide' or 'wider'.
   String getGuideNameWidth() =>
       _guideString(AppConstants.keyGuideNameWidth) ?? 'normal';
@@ -2880,6 +2892,8 @@ class StorageService {
   /// Formuler, LOG-9CQQJ4).
   static const _transferSkipPrefixes = [
     AppConstants.keyLastFullSyncAt,
+    // TMDB programme pictures found on this device: a cache.
+    AppConstants.keyProgrammeArtCache,
     AppConstants.keyXtreamListFailed,
     AppConstants.keyGameReminders,
     AppConstants.keyProgrammeReminders,

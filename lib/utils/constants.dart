@@ -929,6 +929,12 @@ class AppConstants {
   /// column narrowed to them (owner, 2026-12-04).
   static const String keyGuideLogosOnly = 'vesper_guide_logos_only';
 
+  /// Programme pictures from TMDB (per viewer, on; needs a TMDB key).
+  static const String keyProgrammeArt = 'vesper_programme_art';
+
+  /// ProgrammeArt's saved matches (this device only, never transferred).
+  static const String keyProgrammeArtCache = 'vesper_programme_art_cache';
+
   /// Settings > Appearance > Live TV > Channel name width (per viewer,
   /// 'normal' / 'wide' / 'wider'): the Timeline's channel column 1x / 1.3x /
   /// 1.6x so long names fit (Discord suggestion, owner's photo 2026-12-04).
