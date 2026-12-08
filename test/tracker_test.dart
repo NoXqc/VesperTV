@@ -271,7 +271,10 @@ void main() {
     expect(fake.scrobbles['api.trakt.tv /scrobble/start']!['movie'], {
       'ids': {'imdb': 'tt0113277'}
     });
-    expect(fake.scrobbles['api.trakt.tv /scrobble/pause']!['progress'], 30.0);
+    // Trakt: a pause goes as a stop below 80 % (Trakt saves the progress
+    // the same way; /scrobble/pause was reported removed, 2025-12).
+    expect(fake.scrobbles['api.trakt.tv /scrobble/pause'], isNull);
+    expect(fake.scrobbles['api.trakt.tv /scrobble/stop']!['progress'], 30.0);
     expect(fake.scrobbles['api.simkl.com /scrobble/pause'], isNotNull);
     await WatchTracker.instance.stopped(
         ch.id, const Duration(minutes: 90), const Duration(minutes: 100));

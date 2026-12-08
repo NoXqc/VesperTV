@@ -260,7 +260,8 @@ void main() {
       for (var i = 0; i < 20 && cache.written.length < 2; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
-      expect(asked.first, startsWith('POST /scrobble/pause'));
+      // A pause below 80 % goes to Trakt as a stop (saves the progress).
+      expect(asked.first, startsWith('POST /scrobble/stop'));
       expect(cache.written..sort(),
           ['movie:trakt.playback', 'series:trakt.playback']);
       expect(
