@@ -40,7 +40,15 @@ class PlaylistDns {
   /// Where a playlist's DNS works: Android, Apple TV and iPhone (Apple TV's
   /// Dart VM says iOS too). Not computers yet.
   static bool get supported =>
-      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+      debugSupported ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
+
+  /// Tests: [supported] on any platform.
+  @visibleForTesting
+  static bool? debugSupported;
+
+  /// Tests: whose way [host] goes.
+  @visibleForTesting
+  String? debugPlaylistOn(String host) => _playlistOn(host);
 
   /// The reserved header the Android player takes out (StreamDns.java).
   static const header = 'X-VesperTV-DNS';

@@ -939,8 +939,8 @@
     "id": "73745495d3b99c6f",
     "category": "Media Hub",
     "title": "When your internet provider blocks a provider",
-    "answer": "Android, Apple TV and iPhone: pick Cloudflare (1.1.1.1) or Google (8.8.8.8) for that playlist and its lists, guides and channels look up the provider's name there (DNS over HTTPS) instead of your internet provider's DNS. System, the default, uses your internet provider's DNS and asks Cloudflare / Google on its own when it can't find the provider. This device only; applies from the next channel. Android's recordings and computers keep the system's DNS for now.",
-    "controls": "Settings › Playlists & sources › Playlist Manager › a playlist › DNS",
+    "answer": "Android, Apple TV and iPhone: pick Cloudflare (1.1.1.1) or Google (8.8.8.8) for that playlist and its lists, guides and channels look up the provider's name there (DNS over HTTPS) instead of your internet provider's DNS. System, the default, uses your internet provider's DNS and asks Cloudflare / Google on its own when it can't find the provider. A provider your internet provider blocks can be added at all: pick it on the Add Playlist form, under the guide address. This device only; applies from the next channel. Android's recordings and computers keep the system's DNS for now.",
+    "controls": "Add Playlist › DNS for this provider · Playlist Manager › a playlist › DNS",
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {

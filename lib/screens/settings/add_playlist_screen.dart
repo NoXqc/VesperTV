@@ -29,6 +29,8 @@ import '../catalog_sync_screen.dart';
 import 'group_management_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/refined_finish.dart';
+import '../../utils/reveal_on_screen.dart';
+import '../../widgets/playlist_dns_field.dart';
 
 /// `TextField`/`EditableText` scrolls itself into view on focus for free —
 /// plain buttons don't. Reported directly: once Smart Add's Stage 2 review
@@ -89,6 +91,15 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
   /// Android: the playlist's WireGuard tunnel from its first request
   /// (PlaylistWireGuard); '' = none.
   String _tunnelId = '';
+
+  /// Which DNS finds the provider (`PlaylistDns`), from the first request:
+  /// a provider only Cloudflare / Google can find couldn't be added at all
+  /// (owner, 2026-12-08: "add the DNS option when adding a playlist").
+  PlaylistDnsChoice _dnsChoice = PlaylistDnsChoice.system;
+
+  /// The two pickers under the guide field ([_pickers]).
+  final _dnsFocus = FocusNode();
+  final _tunnelFocus = FocusNode();
   late TextEditingController _xtreamServerController;
   late TextEditingController _xtreamUsernameController;
   late TextEditingController _xtreamPasswordController;
@@ -303,6 +314,9 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
     _tunnelId = existing == null
         ? ''
         : PlaylistWireGuard.instance.tunnelFor(existing.id)?.id ?? '';
+    _dnsChoice = existing == null
+        ? PlaylistDnsChoice.system
+        : PlaylistDns.instance.choiceFor(existing.id);
     _epgController = TextEditingController(
         text: existing == null
             ? (seed?.isXtream == true ? '' : (seed?.epgUrl ?? ''))
@@ -349,6 +363,8 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
     _nameFocus.dispose();
     _m3uFocus.dispose();
     _epgFocus.dispose();
+    _dnsFocus.dispose();
+    _tunnelFocus.dispose();
     _serverFocus.dispose();
     _usernameFocus.dispose();
     _passwordFocus.dispose();
@@ -410,6 +426,9 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
     // [_lastFocusedTextField]'s own doc comment for the real-hardware case
     // that fallback covers).
     final current = FocusManager.instance.primaryFocus;
+    // The pickers move by their own shortcuts ([_pickerKeys]): default
+    // traversal would beat a request made here.
+    if (current == _dnsFocus || current == _tunnelFocus) return false;
     if (TvTextFieldGate.isEditing(current) ||
         TvTextFieldGate.isEditing(_lastFocusedTextField)) {
       return false;
@@ -483,7 +502,12 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       // above, landing explicitly on Add Playlist instead of trusting
       // default traversal to find it. Reported directly: stuck unable to
       // reach Add Playlist at all once the keyboard was closed.
-      _addButtonFocus.requestFocus();
+      final pickers = _pickers;
+      if (current != _addButtonFocus && pickers.isNotEmpty) {
+        pickers.first.requestFocus();
+      } else {
+        _addButtonFocus.requestFocus();
+      }
       return true;
     }
     fields[next].requestFocus();
@@ -813,25 +837,94 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
     });
   }
 
+  bool get _hasTunnelPicker =>
+      PlaylistWireGuard.supported &&
+      PlaylistWireGuard.instance.tunnels.isNotEmpty;
+
+  /// The pickers shown under the guide field, top to bottom.
+  List<FocusNode> get _pickers => [
+        if (PlaylistDns.supported) _dnsFocus,
+        if (_hasTunnelPicker) _tunnelFocus,
+      ];
+
+  /// The guide field's Done: the pickers under it first. Fire OS reports
+  /// Back on its keyboard as Done too.
+  void _leaveGuideField() =>
+      (_pickers.firstOrNull ?? _addButtonFocus).requestFocus();
+
+  /// Up / Down from a picker, and the picker scrolled into view.
+  Widget _pickerKeys(FocusNode node, Widget picker) {
+    void step(int delta) {
+      final pickers = _pickers;
+      final next = pickers.indexOf(node) + delta;
+      if (next < 0) {
+        _epgFocus.requestFocus();
+      } else if (next >= pickers.length) {
+        _addButtonFocus.requestFocus();
+      } else {
+        pickers[next].requestFocus();
+      }
+    }
+
+    return CallbackShortcuts(
+      bindings: {
+        const TvNavigationActivator(LogicalKeyboardKey.arrowUp): () => step(-1),
+        const TvNavigationActivator(LogicalKeyboardKey.arrowDown): () =>
+            step(1),
+      },
+      child: Builder(
+        builder: (context) => Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (f) {
+            if (f) revealOnScreenSoon(context);
+          },
+          child: picker,
+        ),
+      ),
+    );
+  }
+
+  /// The DNS picker (Android, Apple TV, iPhone): not for a playlist from a
+  /// file.
+  List<Widget> _dnsPicker() {
+    if (!PlaylistDns.supported) return const [];
+    return [
+      const SizedBox(height: 16),
+      _pickerKeys(
+        _dnsFocus,
+        PlaylistDnsField(
+          focusNode: _dnsFocus,
+          value: _dnsChoice,
+          onChanged: (value) => setState(() => _dnsChoice = value),
+        ),
+      ),
+    ];
+  }
+
   /// The WireGuard tunnel picker (Android, once a tunnel is imported): a
   /// provider blocked here loads through it from the first request.
   List<Widget> _tunnelPicker() {
     final wg = PlaylistWireGuard.instance;
-    if (!PlaylistWireGuard.supported || wg.tunnels.isEmpty) return const [];
+    if (!_hasTunnelPicker) return const [];
     return [
       const SizedBox(height: 16),
-      DropdownButtonFormField<String>(
-        initialValue: wg.tunnelById(_tunnelId) == null ? '' : _tunnelId,
-        decoration: InputDecoration(
-          labelText: tr('WireGuard tunnel'),
-          border: const OutlineInputBorder(),
+      _pickerKeys(
+        _tunnelFocus,
+        DropdownButtonFormField<String>(
+          focusNode: _tunnelFocus,
+          initialValue: wg.tunnelById(_tunnelId) == null ? '' : _tunnelId,
+          decoration: InputDecoration(
+            labelText: tr('WireGuard tunnel'),
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            DropdownMenuItem(value: '', child: Text(tr('No tunnel'))),
+            for (final t in wg.tunnels)
+              DropdownMenuItem(value: t.id, child: Text(t.name)),
+          ],
+          onChanged: (value) => setState(() => _tunnelId = value ?? ''),
         ),
-        items: [
-          DropdownMenuItem(value: '', child: Text(tr('No tunnel'))),
-          for (final t in wg.tunnels)
-            DropdownMenuItem(value: t.id, child: Text(t.name)),
-        ],
-        onChanged: (value) => setState(() => _tunnelId = value ?? ''),
       ),
     ];
   }
@@ -860,6 +953,9 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       _saving = true;
       _failure = null;
     });
+    // A new add that leaves no playlist behind takes its DNS choice away.
+    PlaylistManager? manager;
+    String? newId;
     try {
       final mode = _effectiveMode;
       final isEditing = _editingProfile != null;
@@ -966,12 +1062,24 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       // TiviMate does: shows and episodes load when opened instead of a
       // 1.28M-entry list stored on every update (~10 min on a Formuler).
       // The M3U is the fallback when the login doesn't work.
-      // The playlist's WireGuard tunnel (PlaylistWireGuard) before its first
-      // request: a provider blocked here loads through it.
+      // The playlist's DNS and WireGuard tunnel before its first request: a
+      // provider blocked here loads through them.
+      final dns = PlaylistDns.instance;
+      if (!isEditing) {
+        manager = playlist;
+        newId = playlistId;
+      }
+      if (PlaylistDns.supported &&
+          mode != 'file' &&
+          dns.choiceFor(playlistId) != _dnsChoice) {
+        await dns.setChoice(playlistId, _dnsChoice);
+      }
       if (PlaylistWireGuard.supported) {
         await PlaylistWireGuard.instance
             .assign(playlistId, _tunnelId.isEmpty ? null : _tunnelId);
-        PlaylistDns.instance.notePlaylists([profile]);
+      }
+      if (PlaylistDns.supported || PlaylistWireGuard.supported) {
+        dns.notePlaylists([profile]);
       }
       final m3uProfile = profile.isXtream ? null : profile;
       final asXtream =
@@ -979,6 +1087,8 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       if (asXtream != null) {
         profile = asXtream;
         epgUrl = asXtream.epgUrl ?? '';
+        // A short link's panel is another server.
+        if (PlaylistDns.supported) dns.notePlaylists([asXtream]);
       }
       // A new server AND a new user is another provider: its backup
       // servers must not be sent the new login. One of the two changing is
@@ -1089,8 +1199,19 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     } finally {
+      await _dropUnusedDns(manager, newId);
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// [newId]'s DNS choice, when that add left no playlist (refused, or
+  /// something threw before it was saved).
+  Future<void> _dropUnusedDns(PlaylistManager? manager, String? newId) async {
+    if (manager == null || newId == null) return;
+    final dns = PlaylistDns.instance;
+    if (dns.choiceFor(newId) == PlaylistDnsChoice.system) return;
+    if (manager.profiles.any((p) => p.id == newId)) return;
+    await dns.setChoice(newId, PlaylistDnsChoice.system);
   }
 
   /// [m3u] as an Xtream playlist when its link is an Xtream panel's
@@ -1436,10 +1557,10 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                     ),
                                     keyboardType: TextInputType.url,
                                     textInputAction: TextInputAction.done,
-                                    onSubmitted: (_) =>
-                                        _addButtonFocus.requestFocus(),
+                                    onSubmitted: (_) => _leaveGuideField(),
                                   ),
                                 ),
+                                ..._dnsPicker(),
                                 ..._tunnelPicker(),
                               ] else if (_mode == 'smart' && !_smartParsed) ...[
                                 // Stage 1: paste box. Deliberately doesn't try to guess a
@@ -1605,16 +1726,16 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                     ),
                                     keyboardType: TextInputType.url,
                                     textInputAction: TextInputAction.done,
-                                    onSubmitted: (_) =>
-                                        _addButtonFocus.requestFocus(),
+                                    onSubmitted: (_) => _leaveGuideField(),
                                   ),
                                 ),
-                                ..._tunnelPicker(),
                                 const SizedBox(height: 4),
                                 Text(
                                   tr('Leave blank to use the panel\'s own xmltv.php. Set this if your provider\'s EPG is empty or unreliable (e.g. a third-party feed like EPGgenius) — it only fills in a channel if that feed\'s ids match this panel\'s.'),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
+                                ..._dnsPicker(),
+                                ..._tunnelPicker(),
                                 const SizedBox(height: 8),
                                 TextButton.icon(
                                   icon: const Icon(Icons.arrow_back),
@@ -1691,16 +1812,16 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                     ),
                                     keyboardType: TextInputType.url,
                                     textInputAction: TextInputAction.done,
-                                    onSubmitted: (_) =>
-                                        _addButtonFocus.requestFocus(),
+                                    onSubmitted: (_) => _leaveGuideField(),
                                   ),
                                 ),
-                                ..._tunnelPicker(),
                                 const SizedBox(height: 4),
                                 Text(
                                   tr('Leave blank to use the panel\'s own xmltv.php. Set this if your provider\'s EPG is empty or unreliable (e.g. a third-party feed like EPGgenius) — it only fills in a channel if that feed\'s ids match this panel\'s.'),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
+                                ..._dnsPicker(),
+                                ..._tunnelPicker(),
                               ],
                             ],
                           ],

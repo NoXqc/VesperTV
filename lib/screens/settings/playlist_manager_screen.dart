@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -29,6 +28,7 @@ import 'wireguard_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../services/connection_check.dart';
 import '../../services/playlist_dns.dart';
+import '../../widgets/playlist_dns_field.dart';
 import '../../services/playlist_user_agent.dart';
 import '../../services/playlist_wireguard.dart';
 
@@ -788,12 +788,6 @@ class _PlaylistDnsChoice extends StatefulWidget {
 }
 
 class _PlaylistDnsChoiceState extends State<_PlaylistDnsChoice> {
-  static String _label(PlaylistDnsChoice c) => switch (c) {
-        PlaylistDnsChoice.system => tr('System'),
-        PlaylistDnsChoice.cloudflare => 'Cloudflare (1.1.1.1)',
-        PlaylistDnsChoice.google => 'Google (8.8.8.8)',
-      };
-
   @override
   Widget build(BuildContext context) {
     final dns = PlaylistDns.instance;
@@ -801,19 +795,10 @@ class _PlaylistDnsChoiceState extends State<_PlaylistDnsChoice> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DropdownButtonFormField<PlaylistDnsChoice>(
+        PlaylistDnsField(
           key: ValueKey('${widget.playlistId}:dns:${choice.name}'),
-          initialValue: choice,
-          decoration: InputDecoration(
-            labelText: tr('DNS for this provider'),
-            border: const OutlineInputBorder(),
-          ),
-          items: [
-            for (final c in PlaylistDnsChoice.values)
-              DropdownMenuItem(value: c, child: Text(_label(c))),
-          ],
+          value: choice,
           onChanged: (value) async {
-            if (value == null) return;
             await dns.setChoice(widget.playlistId, value);
             if (mounted) setState(() {});
           },
