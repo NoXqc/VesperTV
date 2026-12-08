@@ -9,6 +9,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.net.Uri;
@@ -27,7 +28,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -56,6 +60,11 @@ public class ReadAheadTest {
   private final AtomicInteger failOpens = new AtomicInteger();
   private volatile long perConnectionRate;
   private volatile long sharedRate;
+  /** A download connection blocks here until closed, then throws as media3's sources do. */
+  private volatile long hangAt = -1;
+  private final CountDownLatch hanging = new CountDownLatch(1);
+  /** Thrown by the next download read (once). */
+  private final AtomicReference<Throwable> breakRead = new AtomicReference<>();
   private final Object shared = new Object();
   private long sharedStartNs;
   private long sharedBytes;
@@ -66,7 +75,7 @@ public class ReadAheadTest {
     private long pos;
     private long startNs;
     private long bytes;
-    boolean closed = true;
+    volatile boolean closed = true;
 
     Memory(List<Long> opens, boolean canFail) {
       this.opens = opens;
@@ -93,6 +102,18 @@ public class ReadAheadTest {
     @Override
     public int read(@NonNull byte[] buffer, int offset, int length) throws IOException {
       if (closed) throw new IOException("closed");
+      if (canFail) {
+        Throwable broken = breakRead.getAndSet(null);
+        if (broken instanceof RuntimeException) throw (RuntimeException) broken;
+        if (broken instanceof Error) throw (Error) broken;
+        if (hangAt >= 0 && pos >= hangAt) {
+          hanging.countDown();
+          while (!closed) {
+            Thread.yield();
+          }
+          throw new NullPointerException("dataSpec is null after close");
+        }
+      }
       if (pos >= SIZE) return C.RESULT_END_OF_INPUT;
       int n = (int) Math.min(Math.min(length, 8192), SIZE - pos);
       long dueNs = 0;
@@ -358,6 +379,106 @@ public class ReadAheadTest {
     assertEquals(1, ra.connections());
     ds.close();
     ra.release();
+  }
+
+  /** Runs [body], waits for the download threads to end; returns what escaped any thread. */
+  private static List<Throwable> uncaughtIn(Body body) throws Exception {
+    List<Throwable> uncaught = new CopyOnWriteArrayList<>();
+    Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+    Thread.setDefaultUncaughtExceptionHandler((thread, e) -> uncaught.add(e));
+    try {
+      body.run();
+      for (Thread thread : Thread.getAllStackTraces().keySet()) {
+        if (thread.getName().startsWith("VesperReadAhead")) thread.join(5_000);
+      }
+    } finally {
+      Thread.setDefaultUncaughtExceptionHandler(before);
+    }
+    return uncaught;
+  }
+
+  private interface Body {
+    void run() throws Exception;
+  }
+
+  @Test(timeout = 20_000)
+  public void switchedOffWhileADownloadReadsNothingEscapes() throws Exception {
+    // Owner's Homatics, LOG-R9AZZH: the close from another thread ended the app.
+    hangAt = 32 * 1024;
+    List<Throwable> uncaught =
+        uncaughtIn(
+            () -> {
+              ReadAhead ra = readAhead();
+              ra.arm();
+              ReadAheadDataSource ds = source(ra);
+              ds.open(at(0, C.LENGTH_UNSET));
+              read(ds, 5000);
+              assertTrue(hanging.await(5, TimeUnit.SECONDS));
+              ra.release();
+              ds.close();
+            });
+    assertEquals(Collections.emptyList(), uncaught);
+  }
+
+  @Test(timeout = 20_000)
+  public void aSeekWhileADownloadReadsStartsOverThere() throws Exception {
+    hangAt = 32 * 1024;
+    List<Throwable> uncaught =
+        uncaughtIn(
+            () -> {
+              ReadAhead ra = readAhead();
+              ra.arm();
+              ReadAheadDataSource ds = source(ra);
+              ds.open(at(0, C.LENGTH_UNSET));
+              read(ds, 5000);
+              ds.close();
+              assertTrue(hanging.await(5, TimeUnit.SECONDS));
+              hangAt = -1;
+              ds.open(at(600_000, C.LENGTH_UNSET));
+              assertArrayEquals(slice(600_000, 50_000), read(ds, 50_000));
+              ds.close();
+              ra.release();
+            });
+    assertEquals(Collections.emptyList(), uncaught);
+  }
+
+  @Test(timeout = 20_000)
+  public void aRuntimeExceptionFromTheNetworkIsRetried() throws Exception {
+    breakRead.set(new IllegalStateException("broken connection"));
+    List<Throwable> uncaught =
+        uncaughtIn(
+            () -> {
+              ReadAhead ra = readAhead();
+              ra.arm();
+              ReadAheadDataSource ds = source(ra);
+              ds.open(at(0, C.LENGTH_UNSET));
+              assertArrayEquals(data, read(ds, Integer.MAX_VALUE));
+              assertTrue(ra.note(), ra.note().contains("IllegalStateException, retry 1"));
+              ds.close();
+              ra.release();
+            });
+    assertEquals(Collections.emptyList(), uncaught);
+  }
+
+  @Test(timeout = 20_000)
+  public void anErrorInADownloadReachesThePlayerNotTheApp() throws Exception {
+    breakRead.set(new OutOfMemoryError("test"));
+    List<Throwable> uncaught =
+        uncaughtIn(
+            () -> {
+              ReadAhead ra = readAhead();
+              ra.arm();
+              ReadAheadDataSource ds = source(ra);
+              ds.open(at(0, C.LENGTH_UNSET));
+              assertThrows(IOException.class, () -> read(ds, Integer.MAX_VALUE));
+              // The player's retry: a new open starts the download over.
+              ds.close();
+              ds.open(at(0, C.LENGTH_UNSET));
+              assertArrayEquals(data, read(ds, Integer.MAX_VALUE));
+              ds.close();
+              ra.release();
+            });
+    assertEquals(Collections.emptyList(), uncaught);
   }
 
   @Test

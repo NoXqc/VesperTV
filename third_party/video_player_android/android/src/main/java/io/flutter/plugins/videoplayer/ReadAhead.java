@@ -391,8 +391,13 @@ final class ReadAhead {
 
   private void startWorkerLocked(int gen, int index, @Nullable DataSource adopted, long at) {
     if (adopted != null) openConnections.add(adopted);
-    Thread thread = new Thread(() -> workerLoop(gen, index, adopted, at),
-        "VesperReadAhead-" + (index + 1));
+    Thread thread = new Thread(() -> {
+      try {
+        workerLoop(gen, index, adopted, at);
+      } catch (Throwable e) {
+        workerDied(gen, e);
+      }
+    }, "VesperReadAhead-" + (index + 1));
     thread.setDaemon(true);
     thread.start();
   }
@@ -403,6 +408,22 @@ final class ReadAhead {
     for (DataSource connection : openConnections) closeLater(connection);
     openConnections.clear();
     changed.signalAll();
+  }
+
+  /**
+   * Nothing may leave a worker: an uncaught exception on any thread ends the app. The reader gets
+   * the failure instead of waiting for good, and its next open starts the download over.
+   */
+  private void workerDied(int gen, @NonNull Throwable e) {
+    lock.lock();
+    try {
+      if (gen != generation) return;
+      failure = new IOException("read-ahead: worker stopped", e);
+      noteLocked("worker stopped: " + e.getClass().getSimpleName());
+      changed.signalAll();
+    } finally {
+      lock.unlock();
+    }
   }
 
   /** Ends a read blocked on the network (that worker exits on its next check). */
@@ -481,7 +502,11 @@ final class ReadAhead {
             }
           }
           seg = null;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException caught) {
+          // A RuntimeException: closeLater() closed the connection under a blocked read, and
+          // media3's source then throws a NullPointerException (owner's Homatics, LOG-R9AZZH).
+          IOException e =
+              caught instanceof IOException ? (IOException) caught : new IOException(caught);
           lock.lock();
           try {
             if (gen != generation) return;
