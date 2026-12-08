@@ -504,6 +504,10 @@ class EpgService extends ChangeNotifier {
       await _reloadCaches(launch: true);
       unawaited(
           Future<void>.delayed(const Duration(seconds: 25), _db.logStats));
+      // Search's programme index, off the launch: a Fire Stick's first minute
+      // is the next hours' slice (35 s) and then the guide update.
+      unawaited(Future<void>.delayed(
+          const Duration(minutes: 3), _buildSearchIndexWhenIdle));
     } catch (e) {
       debugPrint('EpgService.init: $e');
     }
@@ -895,6 +899,11 @@ class EpgService extends ChangeNotifier {
     } finally {
       isLoading = false;
       _firstLoadPending = false;
+      if (_searchIndexAfterUpdate) {
+        _searchIndexAfterUpdate = false;
+        unawaited(Future<void>.delayed(
+            const Duration(seconds: 10), _buildSearchIndexWhenIdle));
+      }
       if (cue) updating.value = null;
       _syncLoadingGuide();
       notifyListeners();
@@ -1142,83 +1151,88 @@ class EpgService extends ChangeNotifier {
   /// TiviMate's): the airings on now or within [ahead] of the titles that
   /// hold every word of [query] (folded: case, accents, any script; the
   /// [maxTitles] best titles), soonest first, at most [limit]. Channel ids
-  /// come back normalized ([normalizeEpgId]). The guide's titles are read
-  /// once and kept 10 minutes or until the guide updates.
+  /// come back normalized ([normalizeEpgId]).
+  ///
+  /// Asked as the viewer types ([programmeSearchMinLetters] letters on),
+  /// never when Search opens: the database sieves the titles
+  /// ([programmeSievePatterns], at most [sieve] titles) on the read
+  /// connection and Dart ranks those few. The whole guide's titles were read
+  /// at every open before (2026-12-08: 4.6 s on the Homatics, 241 s on a
+  /// Fire Stick with a 715k-programme guide during an update). While a guide
+  /// update writes, nothing is asked: the last answer to the same words, or
+  /// none.
   Future<List<EpgProgram>> searchProgrammes(String query,
       {Duration ahead = const Duration(days: 7),
       int maxTitles = 60,
-      int limit = 300}) async {
+      int limit = 300,
+      int sieve = 1000}) async {
     final search = TitleSearch(query);
-    if (search.terms.isEmpty) return const [];
+    final patterns = programmeSievePatterns(search);
+    if (patterns.isEmpty) return const [];
+    final key = '${search.folded}|${ahead.inMinutes}|$maxTitles|$limit';
+    if (isLoading) {
+      final last = _lastProgrammeSearch;
+      debugPrint('EpgService: programme search waits for the guide update');
+      return last != null && last.key == key ? last.found : const [];
+    }
     final now = DateTime.now();
     final until = now.add(ahead);
     try {
-      final titles = await _searchTitles(now, until);
-      final picked = rankProgrammeTitles(search, titles, max: maxTitles);
-      if (picked.isEmpty) return const [];
-      final rows = await _db.programmesTitled(
-          picked, now.millisecondsSinceEpoch, until.millisecondsSinceEpoch,
-          limit: limit);
-      return rows.map(_toProgram).toList();
+      final watch = Stopwatch()..start();
+      // A guide from before the search index: built now, once (instant when
+      // it is there); without it each search read the window's rows.
+      if (!_db.searchIndexReady) await _db.buildSearchIndex();
+      final from = now.millisecondsSinceEpoch;
+      final to = until.millisecondsSinceEpoch;
+      // Titles starting with the first word first (the best rank), then the
+      // rest that hold the longest word.
+      final titles = {
+        ...await _db.titlesMatching(
+            programmeSievePatterns(search, starts: true), from, to,
+            limit: sieve ~/ 2),
+        ...await _db.titlesMatching(patterns, from, to, limit: sieve),
+      }.toList();
+      var picked = rankProgrammeTitles(search, prepareProgrammeTitles(titles),
+          max: maxTitles);
+      // Nothing, for a long word: it may be written apart in the guide
+      // ("spiderman" / "Spider-Man"). Sieve by its start, rank as typed.
+      if (picked.isEmpty && search.terms.first.runes.length >= 6) {
+        final start = String.fromCharCodes(search.terms.first.runes.take(4));
+        final more = await _db.titlesMatching(
+            programmeSievePatterns(TitleSearch(start)), from, to,
+            limit: sieve);
+        picked = rankProgrammeTitles(search, prepareProgrammeTitles(more),
+            max: maxTitles);
+      }
+      final rows = picked.isEmpty
+          ? const <EpgRow>[]
+          : await _db.programmesTitled(
+              picked, now.millisecondsSinceEpoch, until.millisecondsSinceEpoch,
+              limit: limit);
+      final found = rows.map(_toProgram).toList();
+      debugPrint('EpgService: programme search ${titles.length} titles '
+          'sieved, ${picked.length} kept, ${found.length} airings in '
+          '${watch.elapsedMilliseconds} ms');
+      _lastProgrammeSearch = (key: key, found: found);
+      return found;
     } catch (e) {
       debugPrint('EpgService: programme search failed: $e');
       return const [];
     }
   }
 
-  ({
-    DateTime at,
-    DateTime? guide,
-    List<(String, FoldedTitle)> titles
-  })? _programmeTitles;
-  Future<List<(String, FoldedTitle)>>? _programmeTitlesLoading;
-  int _programmeTitlesGen = 0;
+  ({String key, List<EpgProgram> found})? _lastProgrammeSearch;
 
-  /// Search opened: the guide's titles start loading, so the first
-  /// programme search doesn't wait for them (about a second on a big guide).
-  void warmProgrammeSearch() {
-    final now = DateTime.now();
-    unawaited(_searchTitles(now, now.add(const Duration(days: 7))).then((_) {},
-        onError: (Object e) {
-      debugPrint('EpgService: programme titles not read: $e');
-    }));
-  }
+  /// [EpgDatabase.buildSearchIndex] (a guide saved before 2026-12-08),
+  /// after a guide update that runs now ends.
+  bool _searchIndexAfterUpdate = false;
 
-  /// Search closed: its titles (tens of thousands on a big guide) aren't
-  /// kept for the rest of the app's life.
-  void releaseProgrammeSearch() {
-    _programmeTitlesGen++;
-    _programmeTitles = null;
-  }
-
-  Future<List<(String, FoldedTitle)>> _searchTitles(
-      DateTime now, DateTime until) {
-    final kept = _programmeTitles;
-    if (kept != null &&
-        kept.guide == lastUpdated &&
-        now.difference(kept.at) < const Duration(minutes: 10)) {
-      return Future.value(kept.titles);
+  void _buildSearchIndexWhenIdle() {
+    if (isLoading) {
+      _searchIndexAfterUpdate = true;
+      return;
     }
-    final gen = _programmeTitlesGen;
-    return _programmeTitlesLoading ??= () async {
-      try {
-        final watch = Stopwatch()..start();
-        final raw = await _db.titlesBetween(
-            now.millisecondsSinceEpoch, until.millisecondsSinceEpoch);
-        final prepared = raw.length < 2000
-            ? prepareProgrammeTitles(raw)
-            : await compute(prepareProgrammeTitles, raw);
-        // Search closed meanwhile: answer this search, keep nothing.
-        if (gen == _programmeTitlesGen) {
-          _programmeTitles = (at: now, guide: lastUpdated, titles: prepared);
-        }
-        debugPrint('EpgService: ${prepared.length} programme titles for '
-            'search in ${watch.elapsedMilliseconds} ms');
-        return prepared;
-      } finally {
-        _programmeTitlesLoading = null;
-      }
-    }();
+    unawaited(_db.buildSearchIndex());
   }
 
   /// Programmes starting between [from] and [to] whose title contains any

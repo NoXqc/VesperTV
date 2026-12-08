@@ -51,31 +51,38 @@ class _Epg extends EpgService {
   final bool programmes;
   final _at = DateTime.now();
 
+  /// Programme searches asked of the guide.
+  int calls = 0;
+
   @override
   Future<List<EpgProgram>> searchProgrammes(String query,
-          {Duration ahead = const Duration(days: 7),
-          int maxTitles = 60,
-          int limit = 300}) async =>
-      !programmes || !query.toLowerCase().contains('tsn')
-          ? const []
-          : [
-              EpgProgram(
-                  channelId: 'tv1',
-                  title: 'TSN Hockey',
-                  start: _at.subtract(const Duration(minutes: 30)),
-                  stop: _at.add(const Duration(minutes: 30))),
-              EpgProgram(
-                  channelId: 'tv2',
-                  title: 'TSN SportsCentre',
-                  start: _at.add(const Duration(days: 1)),
-                  stop: _at.add(const Duration(days: 1, hours: 1))),
-              // A guide channel none of the viewer's channels show.
-              EpgProgram(
-                  channelId: 'elsewhere',
-                  title: 'TSN Replay',
-                  start: _at.add(const Duration(hours: 2)),
-                  stop: _at.add(const Duration(hours: 3))),
-            ];
+      {Duration ahead = const Duration(days: 7),
+      int maxTitles = 60,
+      int limit = 300,
+      int sieve = 1000}) async {
+    calls++;
+    return !programmes || !query.toLowerCase().contains('tsn')
+        ? const []
+        : [
+            EpgProgram(
+                channelId: 'tv1',
+                title: 'TSN Hockey',
+                start: _at.subtract(const Duration(minutes: 30)),
+                stop: _at.add(const Duration(minutes: 30))),
+            EpgProgram(
+                channelId: 'tv2',
+                title: 'TSN SportsCentre',
+                start: _at.add(const Duration(days: 1)),
+                stop: _at.add(const Duration(days: 1, hours: 1))),
+            // A guide channel none of the viewer's channels show.
+            EpgProgram(
+                channelId: 'elsewhere',
+                title: 'TSN Replay',
+                start: _at.add(const Duration(hours: 2)),
+                stop: _at.add(const Duration(hours: 3))),
+          ];
+  }
+
   @override
   EpgProgram? getCurrentProgram(String channelId) => EpgProgram(
       channelId: channelId,
@@ -95,6 +102,7 @@ void main() {
   late AppPreferences prefs;
   late _Playlists playlists;
   late ArchiveService hub;
+  late _Epg epg;
 
   Future<void> pump(WidgetTester tester,
       {int live = 3,
@@ -103,6 +111,7 @@ void main() {
       bool tv = false,
       bool wide = false,
       bool programmes = false,
+      String? text = 'tsn',
       Size size = const Size(1280, 1600)}) async {
     SharedPreferences.setMockInitialValues({});
     storage = StorageService();
@@ -124,12 +133,14 @@ void main() {
           ChangeNotifierProvider<PlaylistManager>.value(value: playlists),
           ChangeNotifierProvider<ArchiveService>.value(value: hub),
           ChangeNotifierProvider<EpgService>.value(
-              value: _Epg(storage, programmes: programmes)),
+              value: epg = _Epg(storage, programmes: programmes)),
         ],
         child: MaterialApp(
             theme: ThemeData.dark(),
             home: const SearchScreen(initialScope: 'all'))));
-    await tester.enterText(find.byType(TextField), 'tsn');
+    if (text != null) {
+      await tester.enterText(find.byType(TextField), text);
+    }
     await tester.pumpAndSettle();
   }
 
@@ -450,6 +461,22 @@ void main() {
     expect(later.sourceLabel, isNot(contains('On now')));
     expect(later.sourceLabel, endsWith(' · TSN 2'));
     expect(find.text('Programmes'), findsOneWidget);
+    await done(tester);
+  });
+
+  // 2026-12-08: opening Search read every title of the guide (4.6 s on the
+  // Homatics, 241 s on a Fire Stick during a guide update).
+  testWidgets('programmes: opening Search asks the guide nothing; 3 letters do',
+      (tester) async {
+    await pump(tester, programmes: true, text: null);
+    await tester.pump(const Duration(seconds: 2));
+    expect(epg.calls, 0, reason: 'nothing typed');
+    await tester.enterText(find.byType(TextField), 'ts');
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(epg.calls, 0, reason: 'two letters');
+    await tester.enterText(find.byType(TextField), 'tsn');
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(epg.calls, 1);
     await done(tester);
   });
 

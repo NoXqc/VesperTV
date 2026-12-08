@@ -50,7 +50,8 @@ void main() {
             .rawQuery("SELECT name FROM sqlite_master WHERE type = 'index'"))
         .map((r) => r['name'])
         .toSet();
-    expect(names, contains('idx_programme_stop_start'));
+    // Since 2026-12-08 with channel_id and title (Search's programmes).
+    expect(names, contains('idx_programme_stop_start_title'));
     expect(names, isNot(contains('idx_programme_stop')));
   });
 

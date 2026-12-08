@@ -56,6 +56,13 @@ class TitleSearch {
     'ß': 'ss',
   };
 
+  /// [letter] (as [fold] gives it) with every form that folds to it, both
+  /// cases: for a database pattern run over unfolded titles.
+  static String formsOf(String letter) {
+    final all = '$letter${_accents[letter] ?? ''}';
+    return {...all.split(''), ...all.toUpperCase().split('')}.join();
+  }
+
   /// Folded titles, remembered: Search folds every channel/title name on
   /// each rebuild, and the same names come back on every keystroke.
   static final Map<String, String> _folded = {};

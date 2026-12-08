@@ -174,13 +174,56 @@ class EpgDatabase {
     // (stop, start): the launch's "on in the next hours" slice is answered
     // inside the index (13 s on the Homatics with stop alone, owner
     // 2026-11-19); "stop > x" queries use it like the old stop index.
+    // + channel_id, title (2026-12-08): Search's programmes sieve the
+    // titles inside it too ([titlesMatching]); channel_id before title keeps
+    // the slice's ORDER BY stop, start, channel_id answered by the index. A guide from before gets it from
+    // [buildSearchIndex], off the launch.
     await db.execute(
-        'CREATE INDEX idx_programme_stop_start ON programme(stop, start)');
+        'CREATE INDEX $_searchIndex ON programme(stop, start, channel_id, title)');
     await db.execute(
         'CREATE INDEX idx_programme_source ON programme(source_url, gen)');
   }
 
   Future<void> open() async => _database;
+
+  // ---- Search's index ---------------------------------------------------------
+
+  /// (stop, start, channel_id, title): [titlesMatching] reads the titles of a window inside
+  /// the index. Without the title each row of the window was looked up in
+  /// the table: ~320 ms per keystroke on a PC for a 154k-programme guide,
+  /// ~5 ms with it (test/benchmarks/programme_search_benchmark.dart).
+  static const _searchIndex = 'idx_programme_stop_start_title';
+  bool _searchIndexReady = false;
+  Future<void>? _searchIndexBuild;
+
+  /// A guide saved before 2026-12-08 has (stop, start) only: builds the
+  /// wider one once and drops the old (same first columns: every query that
+  /// used it uses the new one). Seconds on a big guide on a box, on the main
+  /// connection: [EpgService] calls it after the launch, never during a
+  /// guide update.
+  Future<void> buildSearchIndex() => _searchIndexBuild ??= () async {
+        try {
+          final db = await _database;
+          final has = await db.rawQuery(
+              "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+              [_searchIndex]);
+          if (has.isEmpty) {
+            final watch = Stopwatch()..start();
+            await db.execute('CREATE INDEX IF NOT EXISTS $_searchIndex '
+                'ON programme(stop, start, channel_id, title)');
+            await db.execute('DROP INDEX IF EXISTS idx_programme_stop_start');
+            debugPrint('EpgDatabase: search index built in '
+                '${watch.elapsedMilliseconds} ms');
+          }
+          _searchIndexReady = true;
+        } catch (e) {
+          _searchIndexBuild = null;
+          debugPrint('EpgDatabase: search index not built: $e');
+        }
+      }();
+
+  /// Whether [buildSearchIndex] is done (or the guide was made with it).
+  bool get searchIndexReady => _searchIndexReady;
 
   /// Every programme for [channelIds] that hasn't ended before [minStopMs],
   /// ordered by channel then start. Chunked to stay under SQLite's bound
@@ -298,13 +341,24 @@ class EpgDatabase {
     return result;
   }
 
-  /// Every programme title on between [fromMs] and [toMs], each once
-  /// (Search's programmes match them in Dart: `programme_search.dart`).
-  Future<List<String>> titlesBetween(int fromMs, int toMs) async {
-    if (toMs <= fromMs) return const [];
+  /// Up to [limit] distinct titles on between [fromMs] and [toMs] that match
+  /// any of the [patterns] (`programmeSievePatterns`: LIKE, or GLOB when it
+  /// starts with `*` or `[`): Search's
+  /// programmes, asked as the viewer types, on the read connection. Ranked
+  /// in Dart afterwards (`rankProgrammeTitles`). DISTINCT hands each title
+  /// out as it is first seen, so the LIMIT ends the scan early.
+  Future<List<String>> titlesMatching(
+      List<String> patterns, int fromMs, int toMs,
+      {int limit = 1000}) async {
+    if (patterns.isEmpty || toMs <= fromMs) return const [];
+    final matches = [
+      for (final p in patterns)
+        p.startsWith('*') || p.startsWith('[') ? 'title GLOB ?' : 'title LIKE ?'
+    ].join(' OR ');
     final rows = await _read(
-        'SELECT DISTINCT title FROM programme WHERE stop > ? AND start < ?',
-        [fromMs, toMs]);
+        'SELECT DISTINCT title FROM programme '
+        'WHERE stop > ? AND start < ? AND ($matches) LIMIT ?',
+        [fromMs, toMs, ...patterns, limit]);
     return [
       for (final r in rows)
         if (r['title'] case final String t) t
@@ -318,10 +372,17 @@ class EpgDatabase {
       {int limit = 300}) async {
     if (titles.isEmpty || toMs <= fromMs) return const [];
     final marks = List.filled(titles.length, '?').join(',');
+    // The airings are picked inside the search index (title is in it, the
+    // key too), then only those rows are read for their descriptions: one
+    // query read every row of the window first (~330 ms for a 154k guide on
+    // a PC, 2026-12-08).
     final rows = await _read(
-        'SELECT channel_id, start, stop, title, descr FROM programme '
+        'SELECT p.channel_id, p.start, p.stop, p.title, p.descr FROM '
+        '(SELECT channel_id, start FROM programme '
         'WHERE stop > ? AND start < ? AND title IN ($marks) '
-        'ORDER BY start, channel_id LIMIT ?',
+        'ORDER BY start, channel_id LIMIT ?) k '
+        'JOIN programme p ON p.channel_id = k.channel_id AND p.start = k.start '
+        'ORDER BY p.start, p.channel_id',
         [fromMs, toMs, ...titles, limit]);
     return [
       for (final r in rows)

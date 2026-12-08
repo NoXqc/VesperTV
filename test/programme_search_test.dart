@@ -43,6 +43,20 @@ void main() {
       expect(rankProgrammeTitles(TitleSearch('новини'), titles), ['НОВИНИ']);
     });
 
+    // 2026-12-08: asked as the viewer types, a LIKE sieve in the database.
+    test('LIKE patterns: the longest word, accents loose, 3 letters on', () {
+      List<String> of(String q) => programmeSievePatterns(TitleSearch(q));
+      expect(of('ho'), isEmpty);
+      expect(of('   '), isEmpty);
+      expect(of('hockey night'), ['%h__k__%']);
+      expect(of('TELEMATIN'), ['%t_l_m_t__%']);
+      // Too few plain letters for LIKE: each letter's forms (GLOB).
+      expect(of('ete').single, startsWith('*[e'));
+      expect(of('eau').single, contains('É'));
+      // Not ASCII: LIKE only ignores ASCII case, so the cases come too.
+      expect(of('новини'), ['%новини%', '%НОВИНИ%', '%Новини%']);
+    });
+
     test('on now: from its start to its end', () {
       final now = DateTime(2026, 12, 6, 21);
       EpgProgram at(int startMin, int stopMin) => EpgProgram(
@@ -109,6 +123,70 @@ void main() {
       expect(tele.single.channelId, 'tv5.fr');
       expect(await epg.searchProgrammes('cricket'), isEmpty);
       expect(await epg.searchProgrammes('   '), isEmpty);
+    });
+
+    // The owner's guide is Quebec French; typed without accents on a TV.
+    test('accents, ligatures and a word written apart are found', () async {
+      final t = DateTime.now().millisecondsSinceEpoch + 3600000;
+      var i = 0;
+      for (final title in [
+        'École en fête',
+        "L'été indien",
+        'Génies en herbe',
+        'Idée géniale',
+        'Mon cœur',
+        'Spider-Man',
+      ]) {
+        await db.insert('programme', {
+          'channel_id': 'accents',
+          'start': t + i,
+          'stop': t + 60000 + i++,
+          'title': title,
+          'source_url': 'u',
+          'gen': 0,
+        });
+      }
+      Future<List<String>> of(String q) async =>
+          [for (final p in await epg.searchProgrammes(q)) p.title];
+      expect(await of('ecole'), ['École en fête']);
+      expect(await of('ÉTÉ'), contains("L'été indien"));
+      expect(await of('genies'), ['Génies en herbe']);
+      expect(await of('idee'), ['Idée géniale']);
+      expect(await of('coeur'), ['Mon cœur']);
+      expect(await of('cœur'), ['Mon cœur']);
+      expect(await of('spiderman'), ['Spider-Man']);
+      expect(await of('spider man'), ['Spider-Man']);
+    });
+
+    test('a guide from before gets the search index on its first search',
+        () async {
+      await db.execute('DROP INDEX idx_programme_stop_start_title');
+      await db.execute(
+          'CREATE INDEX idx_programme_stop_start ON programme(stop, start)');
+      final fresh =
+          EpgService(StorageService(), database: EpgDatabase(database: db));
+      final found = await fresh.searchProgrammes('hockey night');
+      expect(found, hasLength(2));
+      final names = [
+        for (final r in await db
+            .rawQuery("SELECT name FROM sqlite_master WHERE type = 'index'"))
+          r['name']
+      ];
+      expect(names, contains('idx_programme_stop_start_title'));
+      expect(names, isNot(contains('idx_programme_stop_start')));
+    });
+
+    test('while a guide update writes, nothing is asked: the last answer',
+        () async {
+      final before = await epg.searchProgrammes('hockey night');
+      expect(before, hasLength(2));
+      epg.isLoading = true;
+      expect(await epg.searchProgrammes('hockey night'), hasLength(2),
+          reason: 'the same words: the last answer');
+      expect(await epg.searchProgrammes('sportscentre'), isEmpty,
+          reason: 'other words: none, no wait');
+      epg.isLoading = false;
+      expect(await epg.searchProgrammes('sportscentre'), hasLength(1));
     });
 
     test('limit: the soonest airings first', () async {
