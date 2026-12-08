@@ -39,6 +39,7 @@ import '../services/playlist_manager.dart';
 import '../widgets/play_on_tv_sheet.dart';
 import '../services/recording_service.dart';
 import '../services/remote_buttons.dart';
+import '../services/startup_jobs.dart';
 import '../services/storage_service.dart';
 import '../services/tracker_sync.dart';
 import '../services/viewer_profile_service.dart';
@@ -47,6 +48,7 @@ import '../utils/time_format.dart';
 import '../widgets/hd_network_image.dart';
 import '../widgets/trimmed_logo.dart';
 import '../widgets/hold_to_activate.dart';
+import '../widgets/top_notice_overlay.dart';
 import '../widgets/player_controls.dart' show VideoPlayerPane;
 import '../widgets/tv_dialog_option.dart';
 import '../widgets/video_tap_layer.dart';
@@ -381,6 +383,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     // Trakt / Simkl's paused movies, found after the launch's catalog pass.
     TrackerSync.instance.pausedMoviesChanged.addListener(_episodesChanged);
+    StartupJobs.settled.addListener(_launchSettled);
     _rowsConfig = HomeRows.load(context.read<StorageService>());
     HardwareKeyboard.instance.addHandler(_noteKey);
     RemoteButtons.instance.home = _onRemoteAction;
@@ -454,6 +457,8 @@ class _HomeScreenState extends State<HomeScreen> {
     HomeWallpaper.instance.changes.removeListener(_loadWallpaper);
     _episodeAlerts?.removeListener(_episodesChanged);
     TrackerSync.instance.pausedMoviesChanged.removeListener(_episodesChanged);
+    StartupJobs.settled.removeListener(_launchSettled);
+    _gameRest?.cancel();
     _hub?.removeListener(_hubChanged);
     _hubProgressRefresh?.cancel();
     _pageScroll.dispose();
@@ -612,8 +617,85 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ---------------------------------------------------------------- data --
 
+  /// Today's games show without their channels yet (right after a launch).
+  bool _gamesPending = false;
+
+  /// The row with channels asked for by [_matchGames]: it wins over a load's
+  /// feed-only one.
+  _HomeRow? _lateGames;
+  Future<void>? _gamesMatching;
+  Timer? _gameRest;
+
+  /// Fills in the channels of [_gamesPending]'s row, in place.
+  Future<void> _matchGames() =>
+      _gamesMatching ??= _doMatchGames().whenComplete(() {
+        _gamesMatching = null;
+      });
+
+  Future<void> _doMatchGames() async {
+    if (!mounted || !_gamesPending) return;
+    StartupJobs.sportsAsked = true;
+    final _HomeRow? row;
+    try {
+      row = await _gamesRow(context.read<StorageService>(),
+          context.read<PlaylistManager>(), context.read<EpgService>());
+    } catch (e) {
+      debugPrint('HomeScreen: game channels failed: $e');
+      return;
+    }
+    if (!mounted || row == null) return;
+    _gamesPending = false;
+    _lateGames = row;
+    final at = _rows.indexWhere((r) => r.kind == HomeRowKind.games);
+    if (at < 0 || row.items.isEmpty) return;
+    setState(() {
+      _rows[at] = row!;
+      if (_focused case final f? when f.game != null) {
+        _focused = _gameItem(f.key) ?? f;
+      }
+    });
+  }
+
+  _HomeItem? _gameItem(String key) {
+    for (final r in _rows) {
+      if (r.kind != HomeRowKind.games) continue;
+      for (final item in r.items) {
+        if (item.key == key) return item;
+      }
+    }
+    return null;
+  }
+
+  /// The remote rests on a game whose channel isn't known yet.
+  void _noteGameCard(_HomeItem item) {
+    _gameRest?.cancel();
+    if (!_gamesPending || item.game == null) return;
+    final armedAt = DateTime.now();
+    // Only the remote: Home focusing its first card by itself asks nothing.
+    if (armedAt.difference(_lastNavKeyAt) > const Duration(milliseconds: 500)) {
+      return;
+    }
+    _gameRest = Timer(const Duration(milliseconds: 600), () async {
+      if (!mounted || _focused?.key != item.key) return;
+      await _matchGames();
+      // Still there: the mini player starts, as if the card had just taken
+      // the focus with its channel known.
+      if (!mounted || _inProfiles || _lastKeyAt.isAfter(armedAt)) return;
+      final fresh = _gameItem(item.key);
+      if (fresh != null && _focused?.key == item.key) {
+        _scheduleMini(fresh, byKey: false);
+      }
+    });
+  }
+
+  void _launchSettled() {
+    if (!StartupJobs.settled.value || !_gamesPending) return;
+    unawaited(StartupJobs.run('homeGames', _matchGames));
+  }
+
   Future<void> _load({bool focusFirst = false}) async {
     final id = ++_loadId;
+    _lateGames = null;
     final storage = context.read<StorageService>();
     final playlist = context.read<PlaylistManager>();
     final epg = context.read<EpgService>();
@@ -654,7 +736,16 @@ class _HomeScreenState extends State<HomeScreen> {
         () async {
           arrived(HomeRowKind.games,
               await _gamesRow(storage, playlist, epg, match: false));
-          arrived(HomeRowKind.games, await _gamesRow(storage, playlist, epg));
+          // Right after a launch the channels wait: matching reads the whole
+          // guide (39 s on a Fire Stick). They come when the remote rests on
+          // a game, on OK, or once the launch has settled.
+          if (StartupJobs.launching && !StartupJobs.sportsAsked) {
+            if (id == _loadId) _gamesPending = true;
+            return;
+          }
+          final matched = await _gamesRow(storage, playlist, epg);
+          if (id == _loadId) _gamesPending = false;
+          arrived(HomeRowKind.games, matched);
         }(),
       if (visible.contains(HomeRowKind.newMovies))
         _newMoviesRow(playlist).then((r) => arrived(HomeRowKind.newMovies, r)),
@@ -683,7 +774,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ..._collectionRows()
           else if (k == HomeRowKind.hubRows)
             ..._hubHomeRows()
-          else if (byKind[k] case final r? when r.items.isNotEmpty)
+          else if ((k == HomeRowKind.games
+                  ? _lateGames ?? byKind[k]
+                  : byKind[k])
+              case final r? when r.items.isNotEmpty)
             r,
       ];
       _loading = !done;
@@ -1343,7 +1437,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Settings > Interface > Guide > Preview on highlight on (owner,
   /// 2026-11-10: a user with it off still got previews while scrolling
   /// Home); off, OK (or Play/Pause) on a card plays it.
-  void _scheduleMini(_HomeItem item) {
+  void _scheduleMini(_HomeItem item, {bool byKey = true}) {
     _miniTimer?.cancel();
     _miniTimer = null;
     final channel = item.preview;
@@ -1353,7 +1447,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     final armedAt = DateTime.now();
-    if (armedAt.difference(_lastNavKeyAt) > const Duration(milliseconds: 500)) {
+    if (byKey &&
+        armedAt.difference(_lastNavKeyAt) > const Duration(milliseconds: 500)) {
       return;
     }
     _miniTimer = Timer(_miniDelay, () {
@@ -1510,6 +1605,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _open(_HomeItem item) async {
     _miniTimer?.cancel();
+    if (item.game != null && _gamesPending) {
+      // OK before the channels came: find them first.
+      final pressedAt = DateTime.now();
+      final looking = tr('Looking for the channel…');
+      TopNotice.show(looking, duration: const Duration(seconds: 60));
+      await _matchGames();
+      TopNotice.hide(looking);
+      // Moved on or left meanwhile: nothing opens under the viewer.
+      if (!mounted ||
+          _lastKeyAt.isAfter(pressedAt) ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      item = _gameItem(item.key) ?? item;
+    }
     // OK on a live card plays it in the mini player, OK on the card it
     // plays opens it full screen, like the TV guide's preview (owner,
     // 2026-11-10). No mini player (phones, switched off) = full screen.
@@ -2547,6 +2657,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         : item;
                     _cardIndex[row.id] = i;
                     _scheduleMini(current);
+                    _noteGameCard(current);
                     if (identical(_focused, current) &&
                         _row == at &&
                         !_inProfiles) {

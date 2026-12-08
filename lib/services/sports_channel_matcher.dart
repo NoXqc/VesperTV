@@ -883,10 +883,27 @@ class SportsChannelMatcher {
   /// Indexes [channels] (tens of thousands on big providers). Yields to the
   /// event loop every few thousand rows so a weak box keeps drawing.
   /// [hidden]: the viewer's hidden live channels, see [whyNoMatch].
+  ///
+  /// One at a time: Home's two loads at launch each built the same index side
+  /// by side (LOG-63BD76, `active=[matcherPrepare, matcherPrepare]`). The
+  /// second now waits and finds it ready.
   Future<void> prepare(List<Channel> channels,
-          {List<Channel> hidden = const []}) =>
-      PerfDiagnostics.task(
+      {List<Channel> hidden = const []}) async {
+    while (_preparing != null) {
+      await _preparing;
+    }
+    final done = Completer<void>();
+    _preparing = done.future;
+    try {
+      await PerfDiagnostics.task(
           'matcherPrepare', () => _prepare(channels, hidden: hidden));
+    } finally {
+      _preparing = null;
+      done.complete();
+    }
+  }
+
+  Future<void>? _preparing;
 
   Future<void> _prepare(List<Channel> channels,
       {List<Channel> hidden = const []}) async {

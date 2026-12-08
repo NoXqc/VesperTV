@@ -23,6 +23,7 @@ import 'catalog_database.dart';
 import 'channel_name_events.dart';
 import 'm3u_import.dart';
 import 'm3u_parser.dart';
+import 'startup_jobs.dart';
 import 'storage_service.dart';
 import 'xtream_api_service.dart';
 import 'xtream_bulk_list.dart';
@@ -2246,6 +2247,8 @@ class PlaylistSession {
           }
           if (gentle) {
             await Future<void>.delayed(const Duration(milliseconds: 80));
+            // The remote is being used: the next category waits a moment.
+            await StartupJobs.whenRemoteRests(max: const Duration(seconds: 3));
           }
         }
       }
