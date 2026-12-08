@@ -27,6 +27,35 @@ Future<void> _pump(WidgetTester tester, bool quiet, Widget child) =>
         home: Scaffold(body: Center(child: child))));
 
 void main() {
+  // A profile switch while one of them is on screen: the theme changes
+  // under it.
+  testWidgets('switching profiles stops and restarts the loops',
+      (tester) async {
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    Widget all() => Column(children: [
+          RedZonePill(focusNode: node, onTap: () {}, onFocus: () {}),
+          const MultiviewSwapModePill(),
+          const SizedBox(
+              width: 700,
+              height: 300,
+              child: CastBubbles(
+                  names: ['Tom Hardy'],
+                  visible: true,
+                  area: CastBubbles.wideArea)),
+        ]);
+    await _pump(tester, false, all());
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.hasRunningAnimations, isTrue);
+    await _pump(tester, true, all());
+    // Never settles if one of them still loops.
+    await tester.pumpAndSettle();
+    await _pump(tester, false, all());
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final quiet in [false, true]) {
     final label = quiet ? 'Quiet' : 'Standard';
 
