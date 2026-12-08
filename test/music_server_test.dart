@@ -405,22 +405,30 @@ void main() {
         http.get(Uri.parse('${base()}/VesperMusic/v1/prove')
             .replace(queryParameters: {'n': n, 't': t}));
     final nonce = MusicProof.newNonce();
-    final ok = await prove(nonce, MusicProof.tokenId(token));
+    final ok = await prove(nonce, MusicProof.lookup(token, nonce));
     expect(ok.statusCode, 200);
     final json = jsonDecode(ok.body) as Map;
     expect(json['id'], server.serverId);
     expect(json['p'], MusicProof.answer(token, nonce, server.serverId));
     // A sign-in it never gave: nothing.
-    expect((await prove(nonce, MusicProof.tokenId('other'))).statusCode, 403);
-    expect((await prove('short', MusicProof.tokenId(token))).statusCode, 400);
+    expect((await prove(nonce, MusicProof.lookup('other', nonce))).statusCode,
+        403);
+    // A lookup made for another nonce finds nothing either.
+    expect(
+        (await prove(nonce, MusicProof.lookup(token, MusicProof.newNonce())))
+            .statusCode,
+        403);
+    expect((await prove('short', MusicProof.lookup(token, 'short'))).statusCode,
+        400);
     // The new info says so (v2).
     final music = ServerMusicCatalog(base: base(), token: token);
     expect((await music.info())!['v'], 2);
     // 20 asks a minute from one address.
     var limited = false;
     for (var i = 0; i < 25 && !limited; i++) {
-      limited = (await prove(nonce, MusicProof.tokenId(token))).statusCode ==
-          HttpStatus.tooManyRequests;
+      limited =
+          (await prove(nonce, MusicProof.lookup(token, nonce))).statusCode ==
+              HttpStatus.tooManyRequests;
     }
     expect(limited, isTrue);
   });

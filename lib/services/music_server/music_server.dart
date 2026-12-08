@@ -528,7 +528,7 @@ class MusicServer extends ChangeNotifier {
 
   /// This box proves it issued a sign-in, without that sign-in being sent
   /// ([MusicProof]): `n` = the iPhone's nonce, `t` = the sign-in's
-  /// [MusicProof.tokenId]. 429 past 20 asks a minute from one address (200
+  /// [MusicProof.lookup] for that nonce. 429 past 20 asks a minute from one address (200
   /// in all); 403 for a sign-in this box doesn't keep; else the answer.
   Future<void> _prove(HttpRequest request) async {
     final response = request.response;
@@ -556,7 +556,7 @@ class MusicServer extends ChangeNotifier {
     }
     String? token;
     for (final t in _mapOf('tk').keys) {
-      if (MusicProof.same(MusicProof.tokenId(t), id!)) token = t;
+      if (MusicProof.same(MusicProof.lookup(t, nonce!), id!)) token = t;
     }
     if (token == null) {
       response.statusCode = HttpStatus.forbidden;

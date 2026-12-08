@@ -10,7 +10,8 @@ import 'package:crypto/crypto.dart';
 /// the iPhone sending its sign-in (Julius / The Spartan's review,
 /// 2026-12-07): before the iPhone uses another address of the box (its
 /// Tailscale one away from home), it sends a random [nonce] and the
-/// sign-in's [tokenId] (a hash, never the token) to
+/// sign-in's [lookup] (keyed by the token over the nonce: new with every
+/// ask, never the token) to
 /// `/VesperMusic/v1/prove`; the box answers [answer] = HMAC-SHA256 keyed by
 /// the sign-in's token over the nonce and its server id. Only a box that
 /// issued that token can; the iPhone checks it itself and only then sends
@@ -19,11 +20,16 @@ import 'package:crypto/crypto.dart';
 class MusicProof {
   MusicProof._();
 
-  /// What the box looks the sign-in up by (never usable as the token).
-  static String tokenId(String token) => sha256
-      .convert(utf8.encode('vmusik-token|$token'))
-      .toString()
-      .substring(0, 32);
+  /// What the box finds the sign-in by for [nonce]: HMAC-SHA256 keyed by
+  /// the token, cut to 32 hex. New with every nonce (a device that sees it
+  /// on a café's Wi-Fi and again elsewhere can't tell it's the same phone)
+  /// and never usable as the token. The box tries its kept sign-ins (at
+  /// most 10 per profile).
+  static String lookup(String token, String nonce) =>
+      Hmac(sha256, utf8.encode(token))
+          .convert(utf8.encode('vmusik-lookup|$nonce'))
+          .toString()
+          .substring(0, 32);
 
   static String answer(String token, String nonce, String serverId) =>
       Hmac(sha256, utf8.encode(token))

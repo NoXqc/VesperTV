@@ -36,7 +36,8 @@ the address that asked; legal + App Review exposure; the owner's own rule "never
    Send log `MusicServer: address N of M (Tailscale / home network) now (why)`, never the address.
    **The token never goes to an address before it proves to be the box** (Julius / The Spartan's review, 2026-12-07: the
    home address on a café's Wi-Fi is someone else's device): `_sameBox` sends `GET /VesperMusic/v1/prove?n=<nonce>&t=
-   <MusicProof.tokenId(token)>` with no token; the box (public route, before the session check; 20 a minute per address,
+   <MusicProof.lookup(token, nonce)>` with no token (`t` = HMAC keyed by the token over the nonce: new with every ask,
+   so nothing links the phone across networks; the box tries its kept sign-ins); the box (public route, before the session check; 20 a minute per address,
    200 in all; 403 for a sign-in it doesn't keep) answers `{id, p}` with `p` = HMAC-SHA256(token, "vmusik-prove|nonce|
    id"); the iPhone checks it (and `id` = the kept `MediaServerLogin.serverId`) and only then uses the address. A box
    from before the proof (401 / 404) is taken by its public id only on a home-network / Tailscale address and only while
@@ -44,7 +45,9 @@ the address that asked; legal + App Review exposure; the owner's own rule "never
    no other address. `serverId` is kept at sign-in (`MediaServerApi.connect`) or backfilled from the address in use's
    public info (`_learnIdentity`, `onIdentity` -> `ArchiveService.updateMusicServer`). A POST (like, playlist) goes
    again elsewhere only when it never connected (a lost answer may have been done); no address answering = requests
-   fail at once for 30 s (`_noneUntil`, cleared by `recheck` / a success). **Known gap:** a song playing when its
+   fail at once for 30 s (`_noneUntil`, cleared by `recheck` / a success). Open on V-Musik on Apple: the start route is decided after `_useMusicServer` read the
+   sources on disk (`_bootstrap`), Send log `StartupRoute: Open on V-Musik, V-Musik server ready / none`. **Known gap:**
+   a song playing when its
    address dies stalls (its HLS pieces name the old address); the next song resolves on the new address.
    test/vmusik_second_address_test.dart (13: right box, wrong HMAC, old box public vs home / Tailscale, no downgrade, no
    id, one address, 30 s, POST lost answer / not connected, learning, resume, typed address, json), music_server_test

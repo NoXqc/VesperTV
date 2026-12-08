@@ -349,7 +349,7 @@ class ServerMusicCatalog implements MusicCatalog {
       r = await _client
           .get(Uri.parse('$b/VesperMusic/v1/prove').replace(queryParameters: {
             'n': nonce,
-            't': MusicProof.tokenId(token),
+            't': MusicProof.lookup(token, nonce),
           }))
           .timeout(_probeTimeout);
     } catch (_) {

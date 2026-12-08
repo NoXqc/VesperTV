@@ -49,6 +49,9 @@ class _Net {
   static const infoV = 2;
   final asked = <String, int>{};
 
+  /// The `t` of every /prove ask.
+  final lookups = <String>[];
+
   /// Addresses the token reached (header or api_key).
   final tokenTo = <String>{};
 
@@ -74,7 +77,8 @@ class _Net {
     if (path.endsWith('/VesperMusic/v1/prove')) {
       if (kind == _At.oldBox) return http.Response('', 401);
       final n = request.url.queryParameters['n']!;
-      expect(request.url.queryParameters['t'], MusicProof.tokenId(_token));
+      expect(request.url.queryParameters['t'], MusicProof.lookup(_token, n));
+      lookups.add(request.url.queryParameters['t']!);
       final p = kind == _At.impostor
           ? MusicProof.answer('guessed', n, _id)
           : MusicProof.answer(_token, n, _id);
@@ -117,6 +121,20 @@ void main() {
     await music.charts();
     expect(net.asked[_home], 1);
     expect(net.tokenTo, {_home, _tailscale});
+  });
+
+  test('the lookup changes with every ask (nothing links the phone)', () async {
+    final net = _Net({_tailscale: _At.box});
+    final music = _catalog(net);
+    await music.home();
+    net.at
+      ..clear()
+      ..[_home] = _At.box
+      ..[_tailscale] = _At.box;
+    await music.recheck();
+    expect(net.lookups.length, greaterThanOrEqualTo(2));
+    expect(net.lookups.toSet().length, net.lookups.length);
+    expect(net.lookups.any((t) => t.contains(_token)), isFalse);
   });
 
   test('a wrong proof: never this box, the token never goes there', () async {

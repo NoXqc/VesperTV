@@ -1893,6 +1893,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             'app${usesMediaKit ? ', cover dropped' : ''}');
         if (usesMediaKit) _resumeCover.value = false;
       }
+      // Apple, Open on V-Musik: Media Hub's V-Musik server was read above
+      // (_useMusicServer, from the sources on disk) before the start route
+      // is decided here; without one it opens on the fallback.
+      if (MusicPlayer.serverOnly && _preferences.startSection == 'music') {
+        _startupLog('StartupRoute: Open on V-Musik, V-Musik server '
+            '${ServerMusicCatalog.active == null ? 'none: opens on ${_preferences.effectiveStartSection}' : 'ready'}');
+      }
       setState(() => _ready = true);
       // Never mount a previous viewer's home, consume startup routes, or resume
       // playback until the selected viewer and their appearance are applied.
