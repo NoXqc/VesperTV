@@ -210,16 +210,42 @@ void main() {
 
   bool inPill() => focusedScope() == 'tv-tabs';
 
-  /// OK on a pill slot, picked with Left / Right like the remote.
+  /// OK on a tab, picked like the remote: TV is a main pill slot; Movies /
+  /// Series are On Demand's choices (OK on On Demand shows its sub-pill,
+  /// Down goes into it, then Left / Right).
   Future<void> pickTab(WidgetTester tester, String tab) async {
     expect(inPill(), isTrue);
-    final target = Focus.of(tester.element(find.text(tab).first));
-    for (var i = 0; i < 12 && !target.hasFocus; i++) {
-      await key(tester, LogicalKeyboardKey.arrowRight);
+    FocusNode nodeOf(String label) =>
+        Focus.of(tester.element(find.text(label).first));
+    Future<void> along(FocusNode target) async {
+      for (var i = 0; i < 12 && !target.hasFocus; i++) {
+        await key(tester, LogicalKeyboardKey.arrowRight);
+      }
+      for (var i = 0; i < 12 && !target.hasFocus; i++) {
+        await key(tester, LogicalKeyboardKey.arrowLeft);
+      }
     }
-    for (var i = 0; i < 12 && !target.hasFocus; i++) {
-      await key(tester, LogicalKeyboardKey.arrowLeft);
+
+    // On the sub-pill: Up to the main pill first.
+    if (const {'tv-tab-Movies', 'tv-tab-TV Shows'}
+        .contains(FocusManager.instance.primaryFocus?.debugLabel)) {
+      await key(tester, LogicalKeyboardKey.arrowUp);
     }
+    final label = tab == 'TV Shows' ? 'Series' : tab;
+    if (tab != 'TV') {
+      await along(nodeOf('On Demand'));
+      expect(nodeOf('On Demand').hasFocus, isTrue);
+      if (find
+          .byKey(const ValueKey('top-sub-pill-ondemand:Movies'))
+          .evaluate()
+          .isEmpty) {
+        await key(tester, LogicalKeyboardKey.select);
+      }
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(inPill(), isTrue, reason: 'Down from On Demand: the sub-pill');
+    }
+    final target = nodeOf(label);
+    await along(target);
     expect(target.hasFocus, isTrue, reason: 'pill slot $tab');
     await key(tester, LogicalKeyboardKey.select);
     expect(inPill(), isTrue);

@@ -492,6 +492,11 @@ class AppConstants {
   /// movies and shows (owner, 2026-12-05). Per viewer, off by default.
   static const String keyShowFavouritesTab = 'vesper_show_favourites_tab';
 
+  /// The On Demand tab's default choice (per viewer): 'movies', 'series'
+  /// or 'favourites' (the Favourites tab). OK on On Demand opens it; hold OK
+  /// on On Demand picks it (owner, 2026-12-08).
+  static const String keyOnDemandDefault = 'vesper_on_demand_default';
+
   /// Settings > Appearance > Minimalist, and the settings it changed (as
   /// they were), put back when it's turned off. Per viewer, like the Tabs
   /// switches above (2026-11-25).

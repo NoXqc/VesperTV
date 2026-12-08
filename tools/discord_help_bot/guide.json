@@ -899,7 +899,7 @@
     "id": "63ff9ed0f31de539",
     "category": "Movies & Shows",
     "title": "A Favourites tab for movies and shows",
-    "answer": "Off unless you turn it on. It adds a Favourites tab after TV Shows (the tabs on the left, the top pill, a phone's bottom tabs and the Sports Mode rail) with a row of your favourite movies and a row of your favourite shows: the titles you starred, one row per playlist (or one A–Z row with Mix playlists in Favourites). Movies and TV Shows on its left jump to their row. OK opens the movie or show page; Hold OK opens the poster's menu, where Remove from Favourites takes it off the tab at once. Favourite channels stay in Live TV's Favourites group and the player's Favourites drawer. A hidden Movies or TV Shows tab keeps its row off this tab too. Just for this profile; every device.",
+    "answer": "Off unless you turn it on. It adds a Favourites tab after TV Shows (under On Demand on a TV, in a phone's bottom tabs and the Sports Mode rail) with a row of your favourite movies and a row of your favourite shows: the titles you starred, one row per playlist (or one A–Z row with Mix playlists in Favourites). Movies and TV Shows on its left jump to their row. OK opens the movie or show page; Hold OK opens the poster's menu, where Remove from Favourites takes it off the tab at once. Favourite channels stay in Live TV's Favourites group and the player's Favourites drawer. A hidden Movies or TV Shows tab keeps its row off this tab too. Just for this profile; every device.",
     "controls": "Settings > Appearance > Tabs > Favourites",
     "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
   },
@@ -2019,7 +2019,7 @@
     "id": "3686d09906f0f358",
     "category": "Settings",
     "title": "Startup and updates",
-    "answer": "Open on picks where the app opens: Home, TV, Movies, TV Shows, Media Hub, Sports Trak, or V-Musik (Android and computers: no channel plays at start then). It's that device's own choice, never synced. Fast startup opens Live TV while Movies and TV Shows still load. Update in the background keeps updating while you watch, and Update while VesperTV is closed refreshes the guide and playlists with the app closed. Ask before exiting makes Back at the start ask Exit or Stay. Exit VesperTV at the bottom of the menu closes it fully; Back keeps it ready.",
+    "answer": "Open on picks where the app opens: Home, TV, Movies, TV Shows, Media Hub, Sports Trak, or V-Musik (Android and computers: no channel plays at start then). It's that device's own choice, never synced. Fast startup opens Live TV while Movies and TV Shows still load. Update in the background keeps updating while you watch, and Update while VesperTV is closed refreshes the guide and playlists with the app closed. Ask before exiting makes Back at the start ask Exit or Stay. Exit VesperTV in More closes it fully; Back keeps it ready.",
     "controls": "Settings > Profiles & startup > Startup",
     "url": "https://vespertv.app/remote.html#Settings"
   },
@@ -2032,10 +2032,18 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "11b43222a4e3c93b",
+    "category": "Settings",
+    "title": "TV on its own, Movies and Series under On Demand",
+    "answer": "The main tabs are Home, Search, Multiview, Sports Trak, TV , On Demand , Media Hub, V-Musik and More . On Demand holds Movies and Series (and Favourites when that tab is on): in the left column they sit indented under On Demand; with the top pill they hang in a small pill under On Demand while one of them is on screen. OK on On Demand opens your default (Movies at first); Hold OK on On Demand picks the default: Movies, Series or Favourites. OK on a choice opens it. Recordings, Settings, Update Content, Vesper AI, Sort groups and Exit (and Minimize / Windowed on a computer) are in More. Tabs hidden in Settings › Appearance › Tabs leave On Demand too; with one choice left, On Demand opens it directly. The default is per profile.",
+    "controls": "The tabs: TV and On Demand",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "431a6005be7b36f0",
     "category": "Settings",
     "title": "Tabs in a pill along the top",
-    "answer": "Top pill puts the left column's tabs (Home, Search, Multiview, Sports Trak, TV, Movies, TV Shows, Media Hub, Recordings) in one pill along the top, with the clock at its right end, like the phone's bar, and the groups and guide get the whole width. ↑ at the top of the groups, the guide or the posters reaches the pill, ← → move along it, ↓ goes back where you were, and Back still walks back to it. Settings, Update Content, Vesper AI, Sort groups and Exit are in its More . Home shows the same pill. Top pill, slides away folds it while you browse below and brings it back with ↑ or Back. Per profile; Left column is the usual layout.",
+    "answer": "Top pill puts the left column's tabs (Home, Search, Multiview, Sports Trak, TV, On Demand, Media Hub, V-Musik, More) in one pill along the top, with the clock at its right end, like the phone's bar, and the groups and guide get the whole width. On Demand's choices (Movies | Series) hang in a smaller pill under it while one of them is on screen. ↑ at the top of the groups, the guide or the posters reaches the pill: on TV the TV tab, on Movies / Series the small pill, then ↑ again On Demand; ← → move along each pill (they stop at the ends), ↓ from On Demand goes to the small pill and from there to the page (from any other tab, straight to the page), and Back walks back up: the page, the groups, the small pill, then On Demand. Recordings, Settings, Update Content, Vesper AI, Sort groups and Exit are in More . Home shows the same pill. Top pill, slides away folds it while you browse below and brings it back with ↑ or Back. Per profile; Left column is the usual layout.",
     "controls": "Settings > Appearance > Look > Main tabs",
     "url": "https://vespertv.app/remote.html#Settings"
   },

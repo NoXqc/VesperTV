@@ -200,7 +200,17 @@ void main() {
         await tester.tap(find.byTooltip('More'));
       }
       await tester.pumpAndSettle();
+      // The tabs column: Settings is in its More row (owner, 2026-12-08).
+      if (size.width > 1000) {
+        expect(find.text('More').hitTestable(), findsOneWidget);
+        await tester.tap(find.text('More').hitTestable());
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Settings').hitTestable(), findsOneWidget);
+      if (size.width > 1000) {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
       if (size.width <= 1000) {
         await tester.tapAt(const Offset(10, 10));
         await tester.pumpAndSettle();

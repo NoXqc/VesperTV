@@ -197,48 +197,48 @@ void main() {
       });
     }
 
-    final row = find.byIcon(Icons.fiber_smart_record_outlined);
+    // Recordings is in More (owner, 2026-12-08: On Demand): the
+    // column's More row and the pill's More slot open the same menu.
+    final item = find.byIcon(Icons.fiber_smart_record_outlined);
 
-    testWidgets(
-        'Recordings shows once a server DVR is on and opens the server part',
-        (tester) async {
-      await pumpHome(tester);
-      expect(row, findsNothing);
-
-      Tuliprox.instance.serverDvr.value = true;
+    Future<void> openMore(WidgetTester tester, {required bool pill}) async {
+      await tester.tap(pill
+          ? find.byKey(const ValueKey('top-pill-more'))
+          : find.text('More').first);
       await tester.pumpAndSettle();
-      expect(row, findsOneWidget);
+    }
 
-      await tester.tap(row);
+    Future<void> closeMenu(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Recordings'), findsWidgets);
-      // No Tuliprox playlist here: the server-only words, not the Android
-      // ones about games and downloads.
-      expect(
-          find.text(
-              'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.'),
-          findsOneWidget);
-      expect(find.textContaining('Downloads:'), findsNothing);
-      expect(find.text('Downloads'), findsNothing);
-    });
+    }
 
-    testWidgets(
-        'Main tabs = Top pill: the pill gets Recordings once a server DVR is '
-        'on (the tabs column with its row is not built)', (tester) async {
-      await pumpHome(tester, pill: true);
-      final slot = find.byKey(const ValueKey('top-pill-recordings'));
-      expect(slot, findsNothing);
+    for (final pill in [false, true]) {
+      testWidgets(
+          'More gets Recordings once a server DVR is on and it opens the '
+          'server part (${pill ? 'top pill' : 'tabs column'})', (tester) async {
+        await pumpHome(tester, pill: pill);
+        await openMore(tester, pill: pill);
+        expect(item, findsNothing);
+        await closeMenu(tester);
 
-      Tuliprox.instance.serverDvr.value = true;
-      await tester.pumpAndSettle();
-      expect(slot, findsOneWidget);
+        Tuliprox.instance.serverDvr.value = true;
+        await tester.pumpAndSettle();
+        await openMore(tester, pill: pill);
+        expect(item, findsOneWidget);
 
-      await tester.tap(slot);
-      await tester.pumpAndSettle();
-      expect(
-          find.text(
-              'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.'),
-          findsOneWidget);
-    });
+        await tester.tap(item);
+        await tester.pumpAndSettle();
+        expect(find.text('Recordings'), findsWidgets);
+        // No Tuliprox playlist here: the server-only words, not the Android
+        // ones about games and downloads.
+        expect(
+            find.text(
+                'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.'),
+            findsOneWidget);
+        expect(find.textContaining('Downloads:'), findsNothing);
+        expect(find.text('Downloads'), findsNothing);
+      });
+    }
   });
 }

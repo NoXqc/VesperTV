@@ -772,6 +772,7 @@ class AppPreferences extends ChangeNotifier {
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
     showFavouritesTab = _storage.getShowFavouritesTab();
+    onDemandDefault = _tabOfOnDemandId(_storage.getOnDemandDefault());
     videoFit = VideoFit.byName(_storage.getVideoFit());
     mixFavoritePlaylists = _storage.getMixFavoritePlaylists();
     showGroupCounts = _storage.getShowGroupCounts();
@@ -858,6 +859,7 @@ class AppPreferences extends ChangeNotifier {
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
     showFavouritesTab = _storage.getShowFavouritesTab();
+    onDemandDefault = _tabOfOnDemandId(_storage.getOnDemandDefault());
     hideHistoryGroup = _storage.getHideHistoryGroup();
     notifyListeners();
   }
@@ -1246,6 +1248,46 @@ class AppPreferences extends ChangeNotifier {
     showFavouritesTab = value;
     _storage.setShowFavouritesTab(value);
     notifyListeners();
+  }
+
+  /// The On Demand tab's default choice (`AppConstants.keyOnDemandDefault`),
+  /// per viewer, as a TV home tab id ('Movies', 'TV Shows', the Favourites
+  /// tab's). [onDemandOpens] is what OK on On Demand opens.
+  late String onDemandDefault;
+
+  void setOnDemandDefault(String tab) {
+    onDemandDefault = tab;
+    _storage.setOnDemandDefault(onDemandIdOf(tab));
+    notifyListeners();
+  }
+
+  /// The saved id ('movies' / 'series' / 'favourites') of an On Demand tab.
+  static String onDemandIdOf(String tab) => switch (tab) {
+        'TV Shows' => 'series',
+        AppPreferences.favouritesTab => 'favourites',
+        _ => 'movies',
+      };
+
+  static String _tabOfOnDemandId(String id) => switch (id) {
+        'series' => 'TV Shows',
+        'favourites' => AppPreferences.favouritesTab,
+        _ => 'Movies',
+      };
+
+  /// The On Demand tab's choices still shown (Settings > Appearance > Tabs):
+  /// Movies, Series (id 'TV Shows'), the opt-in Favourites tab. TV is its
+  /// own tab.
+  List<String> get onDemandTabs => [
+        'Movies',
+        'TV Shows',
+        AppPreferences.favouritesTab,
+      ].where((t) => !isTabHidden(t)).toList();
+
+  /// What OK on On Demand opens: [onDemandDefault] when it's still shown,
+  /// else the first choice left; null = no choice left (no On Demand tab).
+  String? get onDemandOpens {
+    final tabs = onDemandTabs;
+    return tabs.contains(onDemandDefault) ? onDemandDefault : tabs.firstOrNull;
   }
 
   /// Settings > Appearance > Minimalist (owner, 2026-11-14): a plain IPTV

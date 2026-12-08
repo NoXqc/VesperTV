@@ -1650,3 +1650,40 @@ Owner-approved ("less flashy"; some users want less glow). Settings > Appearance
   secondary `#66778F`. In the registry, Settings' Theme color, the AI `theme` choices, 8 languages.
 - Contrast checked in tests (focus_style_test): outline vs page 6.7:1 on Dark / Gold, 6.1:1 on Graphite; white text
   on the tint > 10:1. Not checked on a TV from 3 m yet.
+
+## TV and On Demand tabs (2026-12-08, `claude/watch-tabs`)
+Owner-approved; replaces the old tab list in both Main tabs styles (no setting). Main tabs: Home · Search · Multiview ·
+Sports Trak · **TV** · **On Demand** · Media Hub · V-Musik · **More**. (A first version had one Watch tab holding TV too;
+owner: "users prefer having TV separated to keep it easier and more natural. So TV its own button and On Demand for
+movies and series".)
+- **TV** is its own main slot / row (`_tabFocusNode('TV')`), no sub-pill, no hold menu.
+- **On Demand** = the choices still shown (`AppPreferences.onDemandTabs`: Movies, TV Shows shown as **"Series"**, the
+  opt-in Favourites tab). Ids never change; "Series" is only the On Demand label (`_onDemandLabel`, its own key
+  `Series{tab}` with an empty placeholder: `tr('Series')` is one title's kind, singular in most languages). The rest
+  of the app keeps "TV Shows". The pill label may take two lines in the slot's width (`TvPillItem.twoLines`).
+- OK on On Demand = `onDemandOpens` (the per-viewer default `vesper_on_demand_default` = movies / series /
+  favourites, else the first choice left); hold OK (HoldToActivate, long press on touch) = "Open by default" (glass
+  menu). AI settings key `on_demand_default`. One choice left = On Demand is that tab (it takes the tab's focus node,
+  no sub-pill / children, a hold is a press); none = no On Demand.
+- **Top pill:** `TvTopPill.subItems` + `subAnchorId: 'ondemand'` = a smaller pill hung under On Demand, centred on it
+  (`CompositedTransformFollower`, no extra layout pass; its room follows the text size, `subHeightFor`), in the same
+  focus scope (`_col0Scope`, depth 0), shown while an On Demand choice is the tab on screen. Down from On Demand = the
+  sub-pill's current choice; from any other slot (TV included) straight to the page. Down from the sub-pill = the
+  page (`_leavePillDown`); Up from the page = the sub-pill (`_focusPill` / `_subPillNode`) on Movies / Series, the
+  TV slot on TV; Up from the sub-pill = On Demand, Up on the main pill = nothing; Left / Right stop at each pill's
+  ends. Back: page -> groups -> sub-pill (`_moveColumnFocus` target 0) -> On Demand (`_onSubPill`) -> exit as before;
+  on TV: page -> groups -> TV slot. The choices use the tab nodes (`_tabFocusNode`), so every "focus the tab" path
+  (recovery, `_restoreTvTab`, launch) lands on the current choice. Apple TV: Menu on the sub-pill goes back to On
+  Demand (`_reportAppleTvRoot` leaves it out, `_appleTvFocusMoved`). The sub-pill's ~48 px makes On Demand pages sit
+  lower than TV (different tabs); Movies <-> Series never shift.
+- **Left column:** TV, then On Demand + its choices indented (always shown: calm), then Media Hub, V-Musik, a divider
+  and a **More** row opening the pill's More menu (`_openPillMore`). Up / Down move through the rows, Right enters the
+  page, Left / Back come back to the same row.
+- **More** (`_pillMoreItems`): Recordings / Downloads (Apple TV: the server's, once a DVR / network folder is there),
+  Settings, Update Content, Vesper AI, Sort groups (TV tab), Minimize / Windowed (computers), Exit.
+- Not changed: portrait phones' bottom bar and ☰ menu, Home as a page (its pill gets the TV and On Demand slots, never
+  the sub-pill), Sports Mode's rail (its own destination list), Startup › Open on.
+- Tests: on_demand_tabs_test (23: both layouts, every arrow / Back path incl. TV's, OK / hold, one-choice, no On
+  Demand, TV hidden, profile remount, pill_auto, Search / More closed again, Open on = Movies, per-viewer default),
+  top_pill_text_scale_test + updated top pill / What's New / Favourites tab / Home pill / server Recordings /
+  navigation tests.

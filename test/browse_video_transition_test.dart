@@ -70,7 +70,11 @@ void main() {
                   home: TvHomeScreen(initialTab: startup ? tab : 'TV'))));
           await tester.pumpAndSettle();
           if (!startup) {
-            await tester.tap(find.text(tab).hitTestable().first);
+            // The tabs column's Watch choices: TV Shows reads "Series".
+            await tester.tap(find
+                .text(tab == 'TV Shows' ? 'Series' : tab)
+                .hitTestable()
+                .first);
             await tester.pumpAndSettle();
           }
           expect(

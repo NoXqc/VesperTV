@@ -1331,6 +1331,12 @@ class StorageService {
       _prefs.getBool(_vk(AppConstants.keyShowFavouritesTab)) ?? false;
   Future<void> setShowFavouritesTab(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyShowFavouritesTab), value);
+
+  /// See [AppConstants.keyOnDemandDefault]; 'movies' unless set.
+  String getOnDemandDefault() =>
+      _prefs.getString(_vk(AppConstants.keyOnDemandDefault)) ?? 'movies';
+  Future<void> setOnDemandDefault(String id) =>
+      _prefs.setString(_vk(AppConstants.keyOnDemandDefault), id);
   bool getMinimalist() =>
       _prefs.getBool(_vk(AppConstants.keyMinimalist)) ?? false;
   Future<void> setMinimalist(bool value) =>
