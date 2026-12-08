@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,7 @@ import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/epg_service.dart';
+import 'package:nox_iptv/services/guide_key.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -560,6 +563,73 @@ void main() {
       expect(leftOf('search'), lessThan(leftOf('more')));
       await back();
       expect(prefs.tabOrder.last, 'search', reason: 'Back ends and saves');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Move ends and saves when the remote is taken elsewhere',
+        (tester) async {
+      await pumpHome(tester);
+      // The Guide button / a remote button / an AI app opens a section.
+      await focus(slot('search'));
+      await holdMenu('Move');
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      GuideKey.openSection(
+          tester.state<NavigatorState>(find.byType(Navigator)), 'movies');
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.chevron_left), findsNothing);
+      expect(prefs.tabOrder.indexOf('search'),
+          greaterThan(prefs.tabOrder.indexOf('multiview')));
+      // A page opened over the home.
+      await focus(slot('search'));
+      await holdMenu('Move');
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      unawaited(tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(MaterialPageRoute<void>(builder: (_) => const Scaffold())));
+      await tester.pumpAndSettle();
+      await back();
+      expect(find.byIcon(Icons.chevron_left), findsNothing);
+      expect(prefs.tabOrder.indexOf('search'),
+          lessThan(prefs.tabOrder.indexOf('multiview')));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a held OK ends a move once, with no menu', (tester) async {
+      await pumpHome(tester);
+      await focus(slot('search'));
+      await holdMenu('Move');
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await hold(tester);
+      expect(find.byIcon(Icons.chevron_left), findsNothing);
+      expect(find.text('Move to More'), findsNothing);
+      expect(slot('search').hasFocus, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a tap or click elsewhere closes the sub-pill', (tester) async {
+      await pumpHome(tester);
+      await tester.tap(find.byKey(const ValueKey('top-pill-ondemand')));
+      await tester.pumpAndSettle();
+      expect(sub('Movies'), findsOneWidget);
+      // A choice itself is still tappable.
+      await tester.tap(sub('TV Shows'));
+      await tester.pumpAndSettle();
+      expect(selected('Series'), isTrue);
+      expect(sub('Movies'), findsOneWidget);
+      await tester.tapAt(const Offset(1200, 700));
+      await tester.pumpAndSettle();
+      expect(sub('Movies'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('opening On Demand builds no main slot again', (tester) async {
+      await pumpHome(tester);
+      Element slotElement() =>
+          tester.element(find.byKey(const ValueKey('top-pill-ondemand')));
+      final before = slotElement();
+      await focus(onDemandNode());
+      await key(tester, LogicalKeyboardKey.select);
+      expect(identical(slotElement(), before), isTrue);
       expect(tester.takeException(), isNull);
     });
 

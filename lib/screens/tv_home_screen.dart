@@ -2684,6 +2684,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         });
       } else if (frames > 0) {
         _focusWhenBuilt(node, frames - 1);
+      } else if (identical(_focusAsked, node)) {
+        _focusAsked = null;
       }
     });
     WidgetsBinding.instance.scheduleFrame();
@@ -2809,6 +2811,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   void _onTabChanged(String tab, {bool restoreLiveFocus = true}) {
     final prefs = context.read<AppPreferences>();
     if (prefs.isTabHidden(tab)) tab = prefs.fallbackTab;
+    _endTabMove(refocus: false);
     ++_browseFocusRequest;
     _disarmLeftEdge();
     // _col1Scope/_col2Scope are shared across every tab (see the widget
@@ -4086,6 +4089,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (isAppleTv) FocusManager.instance.addListener(_appleTvFocusMoved);
     // The column's On Demand choices fold when the remote leaves them.
     FocusManager.instance.addListener(_watchOnDemandRows);
+    FocusManager.instance.addListener(_watchTabMove);
     if (RecordingService.serverRecordingsOnly) {
       Tuliprox.instance.serverDvr.addListener(_serverDvrChanged);
       DispatcharrDvr.instance.serverDvr.addListener(_serverDvrChanged);
@@ -4245,6 +4249,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     FocusManager.instance.removeListener(_appleTvFocusMoved);
     FocusManager.instance.removeListener(_watchOnDemandRows);
+    FocusManager.instance.removeListener(_watchTabMove);
     _onDemandRowsOpen.dispose();
     Tuliprox.instance.serverDvr.removeListener(_serverDvrChanged);
     DispatcharrDvr.instance.serverDvr.removeListener(_serverDvrChanged);
@@ -5738,8 +5743,23 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _focusWhenBuilt(_destNode(id), 2);
   }
 
-  /// OK / Back in Move mode: the order is saved (per profile).
-  void _endTabMove() {
+  /// The remote was taken out of the tabs while one was moving (the Guide
+  /// button on the TV tab, a remote button, an AI app): the move ends there.
+  void _watchTabMove() {
+    if (_movingTab == null || !mounted) return;
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary == null ||
+        primary is FocusScopeNode ||
+        primary.ancestors.contains(_col0Scope) ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    _endTabMove(refocus: false);
+  }
+
+  /// OK / Back in Move mode (or the remote taken elsewhere, [refocus]
+  /// false): the order is saved (per profile).
+  void _endTabMove({bool refocus = true}) {
     final id = _movingTab;
     final order = _movingOrder;
     if (id == null || order == null) return;
@@ -5749,7 +5769,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _movingOrder = null;
     });
     prefs.setTabLayout(order, prefs.moreTabs);
-    _focusWhenBuilt(_destNode(id), 2);
+    if (refocus) _focusWhenBuilt(_destNode(id), 2);
   }
 
   /// Move to More: the tab leaves the pill / column for More's menu (after
@@ -6274,6 +6294,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         !_onSubPill &&
         _movingChannel == null &&
         _movingGroupKey == null &&
+        // Moving a tab: Menu comes to the app as Back and ends the move.
+        _movingTab == null &&
         !(context.read<AppPreferences>().sportsMode &&
             Navigator.of(context).canPop()) &&
         !ProfileGate.wouldReturnToSelector &&
@@ -6971,6 +6993,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   @override
   void didPushNext() {
+    // A page over the home (Guide, a remote button, an AI app) ends a move.
+    _endTabMove(refocus: false);
     AppleTvMenu.setAtRoot(false);
     ++_browseFocusRequest;
     _previewCovered = true;

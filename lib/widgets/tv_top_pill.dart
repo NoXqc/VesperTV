@@ -378,10 +378,27 @@ class _TvTopPillState extends State<TvTopPill> {
     );
   }
 
+  /// The anchor is wrapped with or without a sub-pill: a wrapper that came
+  /// and went built the slot (and the remote's node on it) again. The tap
+  /// region goes with the sub-pill's: a tap on the anchor isn't outside it.
   Widget _anchored(TvPillItem item, Widget slot) =>
-      item.id == widget.subAnchorId && _hasSub
-          ? CompositedTransformTarget(link: _anchor, child: slot)
+      item.id == widget.subAnchorId
+          ? TapRegion(
+              groupId: this,
+              child: CompositedTransformTarget(link: _anchor, child: slot))
           : slot;
+
+  /// A tap / click elsewhere (touch, a computer's mouse): those don't move
+  /// the focus, so nothing else would close the sub-pill.
+  void _onTapOutsideSub(PointerDownEvent _) {
+    if (!_subOpen) return;
+    final inSub = widget.subItems.any((i) => _nodeOf(i).hasFocus);
+    _closeSub();
+    if (!inSub) return;
+    for (final item in widget.items) {
+      if (item.id == widget.subAnchorId) _nodeOf(item).requestFocus();
+    }
+  }
 
   /// The main pill, and the sub-pill in an overlay hung under the anchor
   /// slot (a scrolled pill moves it along): over the page's top edge, so the
@@ -389,7 +406,8 @@ class _TvTopPillState extends State<TvTopPill> {
   /// pill's focus scope and key handling (the overlay child is this
   /// widget's child in the element tree).
   Widget _withSub(Widget main) {
-    if (!_hasSub) return main;
+    // The portal is there with or without a sub-pill, so the main pill is
+    // never built again when On Demand comes on screen.
     // Shown / hidden with [_subOpen] after this build (the portal's own
     // state is built below this one).
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -398,40 +416,46 @@ class _TvTopPillState extends State<TvTopPill> {
     });
     return OverlayPortal(
       controller: _portal,
-      overlayChildBuilder: (_) => Stack(children: [
-        Positioned(
-          left: 0,
-          top: 0,
-          child: CompositedTransformFollower(
-            link: _anchor,
-            showWhenUnlinked: false,
-            targetAnchor: Alignment.bottomCenter,
-            followerAnchor: Alignment.topCenter,
-            offset: const Offset(0, 6),
-            child: Focus(
-              // Listen-only (CLAUDE.md §10): when the remote leaves it.
-              canRequestFocus: false,
-              skipTraversal: true,
-              onFocusChange: _onSubFocus,
-              child: PhonePillShell(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    for (final item in widget.subItems)
-                      _TvPillSlot(
-                        key: ValueKey('top-sub-pill-${item.id}'),
-                        item: item,
-                        node: _nodeOf(item),
-                        width: widget.slotWidth,
-                        small: true,
-                      ),
-                  ]),
+      overlayChildBuilder: (_) => !_hasSub
+          ? const SizedBox.shrink()
+          : Stack(children: [
+              Positioned(
+                left: 0,
+                top: 0,
+                child: CompositedTransformFollower(
+                  link: _anchor,
+                  showWhenUnlinked: false,
+                  targetAnchor: Alignment.bottomCenter,
+                  followerAnchor: Alignment.topCenter,
+                  offset: const Offset(0, 6),
+                  child: Focus(
+                    // Listen-only (CLAUDE.md §10): when the remote leaves it.
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onFocusChange: _onSubFocus,
+                    child: TapRegion(
+                        groupId: this,
+                        onTapOutside: _onTapOutsideSub,
+                        child: PhonePillShell(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              for (final item in widget.subItems)
+                                _TvPillSlot(
+                                  key: ValueKey('top-sub-pill-${item.id}'),
+                                  item: item,
+                                  node: _nodeOf(item),
+                                  width: widget.slotWidth,
+                                  small: true,
+                                ),
+                            ]),
+                          ),
+                        )),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ),
-      ]),
+            ]),
       child: main,
     );
   }

@@ -729,7 +729,21 @@ final List<_AiSetting> _aiSettings = [
           'and Exit always stay in More. Keep at least 2 in tabs.',
       read: (b) => b.prefs.tabLayoutJson,
       parse: (raw) {
-        final (tabs, more) = AppPreferences.parseTabLayout(raw);
+        // Anything else would read as the default layout and replace the
+        // viewer's own.
+        Object? value = raw;
+        if (value is String) {
+          try {
+            value = jsonDecode(value);
+          } on FormatException {
+            value = null;
+          }
+        }
+        if (value is! Map ||
+            (value['tabs'] is! List && value['more'] is! List)) {
+          throw VesperToolError('tab_order is {"tabs": [ids], "more": [ids]}.');
+        }
+        final (tabs, more) = AppPreferences.parseTabLayout(value);
         if (tabs.length < 2) {
           throw VesperToolError('tab_order needs at least 2 tabs in "tabs".');
         }
