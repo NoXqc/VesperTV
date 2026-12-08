@@ -134,11 +134,16 @@ void main() {
         .cast<List<int>>()
         .transform(utf8.decoder)
         .join()
-        .timeout(const Duration(seconds: 20));
+        .timeout(const Duration(seconds: 20))
+        // Windows may reset the dropped connection instead of closing it.
+        .onError<SocketException>((_, __) => '');
     socket.destroy();
     expect(answer, anyOf(isEmpty, startsWith('HTTP/1.1 408')));
-    // Dropping the connection comes first, the clean-up right after.
-    for (var i = 0; i < 40 && copies().isNotEmpty; i++) {
+    // Dropping the connection comes first, the clean-up right after (a slow
+    // disk can leave a progress figure up until then).
+    for (var i = 0;
+        i < 200 && (copies().isNotEmpty || server.receiving.value != null);
+        i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     expect(copies(), isEmpty);
