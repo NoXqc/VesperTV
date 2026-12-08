@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/epg_database.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -110,5 +112,88 @@ void main() {
 
   test('channels with guide data still answers from the new index', () async {
     expect(await epg.channelIdsWithData(now), {'a', 'b', 'c'});
+  });
+
+  // LOG-XDMFCK (owner's work Fire Stick, 2026-12-08): 20.7 s at launch, 7-14
+  // s every 15 minutes. Two steps now (index, then descriptions of what's on
+  // now); the answer must be the old single query's, row for row.
+  test('two steps answer exactly what the single query did', () async {
+    final r = math.Random(11);
+    final rows = <EpgRow>[];
+    for (var ch = 0; ch < 120; ch++) {
+      var at = now - 30 * hour + r.nextInt(hour);
+      while (at < now + 80 * hour) {
+        final len = (1 + r.nextInt(8)) * hour ~/ (1 + r.nextInt(3));
+        rows.add((
+          channelId: 'k$ch',
+          startMs: at,
+          stopMs: at + len,
+          title: 'T${r.nextInt(50)}',
+          description: r.nextBool() ? 'about ${r.nextInt(999)}' : null,
+        ));
+        at += len;
+      }
+    }
+    // A programme starting exactly now, one ending exactly now, one 3 days long.
+    rows.addAll([
+      (
+        channelId: 'x',
+        startMs: now,
+        stopMs: now + hour,
+        title: 'starts',
+        description: 'd1'
+      ),
+      (
+        channelId: 'y',
+        startMs: now - hour,
+        stopMs: now,
+        title: 'ends',
+        description: 'd2'
+      ),
+      (
+        channelId: 'z',
+        startMs: now - 24 * hour,
+        stopMs: now + 48 * hour,
+        title: 'long',
+        description: 'd3'
+      ),
+    ]);
+    await epg.insertBatch(rows, 'src2', 1);
+    for (final (from, to) in [
+      (now, now + 4 * hour),
+      (now + 90 * 60000, now + 7 * hour),
+    ]) {
+      final old = await db.rawQuery(
+          'SELECT channel_id, start, stop, title, '
+          'CASE WHEN start <= ? THEN descr END AS descr FROM programme '
+          'WHERE stop > ? AND stop < ? AND start < ? '
+          'ORDER BY stop, start, channel_id',
+          [from, from, to + 2 * Duration.millisecondsPerDay, to]);
+      final want = <String, List<String>>{};
+      for (final o in old) {
+        (want[o['channel_id'] as String] ??= [])
+            .add('${o['start']}-${o['stop']} ${o['title']} ${o['descr']}');
+      }
+      final got = await epg.programmesBetween(from, to);
+      expect({
+        for (final e in got.entries)
+          e.key: [
+            for (final p in e.value)
+              '${p.startMs}-${p.stopMs} ${p.title} ${p.description}'
+          ]
+      }, want);
+    }
+  });
+
+  test('the slice reads the index alone, descriptions by key', () async {
+    String plan(List<Map<String, Object?>> rows) =>
+        rows.map((r) => '${r['detail']}').join(' | ');
+    final keys = plan(await db.rawQuery(
+        'EXPLAIN QUERY PLAN SELECT channel_id, start, stop, title FROM '
+        'programme WHERE stop > ? AND stop < ? AND start < ? '
+        'ORDER BY stop, start, channel_id',
+        [now, now + 52 * hour, now + 4 * hour]));
+    expect(keys, contains('COVERING INDEX idx_programme_stop_start_title'));
+    expect(keys, isNot(contains('TEMP B-TREE')));
   });
 }

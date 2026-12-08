@@ -288,51 +288,45 @@ class EpgDatabase {
     // 13-16 s on the Homatics with ~8000 channels (owner, 2026-11-19), and
     // the time was the data, not the search: so descriptions only for
     // what's on at [fromMs] (the info cards and the player bar show them;
-    // a guide row loads its own full rows), and pages in the (stop, start)
-    // index's own order, so a guide row's query gets its turn between two
-    // pages instead of after the whole slice. Bounded on stop too
-    // (programmes up to 2 days long).
-    const page = 3000;
-    final result = <String, List<EpgRow>>{};
+    // a guide row loads its own full rows). Bounded on stop too (programmes
+    // up to 2 days long).
+    //
+    // Two steps (owner's work Fire Stick, LOG-XDMFCK, 2026-12-08: 20.7 s at
+    // launch and 7-14 s every 15 minutes, 6,092 channels, 239k
+    // programmes). One query naming `descr` read the table row of every
+    // programme in the stop window before testing its start (~13k reads
+    // scattered over the table: 330 ms on a PC). Now the slice comes off
+    // the (stop, start, channel_id, title) index alone, then the
+    // descriptions of only the programmes on now, looked up in the table's
+    // own order (8 + 30 ms on that PC; test/benchmarks/epg_slice_benchmark).
     final maxStop = toMs + 2 * Duration.millisecondsPerDay;
-    int? lastStop, lastStart;
-    String? lastId;
-    while (true) {
-      final rows = await _read(
-        'SELECT channel_id, start, stop, title, '
-        'CASE WHEN start <= ? THEN descr END AS descr FROM programme '
+    final rows = await _read(
+        'SELECT channel_id, start, stop, title FROM programme '
         'WHERE stop > ? AND stop < ? AND start < ? '
-        '${lastStop == null ? '' : 'AND (stop > ? OR (stop = ? AND (start > ? '
-            'OR (start = ? AND channel_id > ?)))) '}'
-        'ORDER BY stop, start, channel_id LIMIT $page',
-        [
-          fromMs,
-          fromMs,
-          maxStop,
-          toMs,
-          if (lastStop != null) ...[
-            lastStop,
-            lastStop,
-            lastStart,
-            lastStart,
-            lastId
-          ],
-        ],
-      );
-      for (final r in rows) {
-        final id = r['channel_id'] as String;
-        (result[id] ??= []).add((
-          channelId: id,
-          startMs: r['start'] as int,
-          stopMs: r['stop'] as int,
-          title: r['title'] as String,
-          description: r['descr'] as String?,
-        ));
-      }
-      if (rows.length < page) break;
-      lastStop = rows.last['stop'] as int;
-      lastStart = rows.last['start'] as int;
-      lastId = rows.last['channel_id'] as String;
+        'ORDER BY stop, start, channel_id',
+        [fromMs, maxStop, toMs]);
+    final described = <String, String>{};
+    for (final r in await _read(
+        'SELECT p.channel_id, p.start, p.descr FROM '
+        '(SELECT channel_id, start FROM programme '
+        'WHERE stop > ? AND stop < ? AND start <= ? '
+        'ORDER BY channel_id, start) k '
+        'JOIN programme p ON p.channel_id = k.channel_id AND p.start = k.start '
+        'WHERE p.descr IS NOT NULL',
+        [fromMs, maxStop, fromMs])) {
+      described['${r['channel_id']}\u0000${r['start']}'] = r['descr'] as String;
+    }
+    final result = <String, List<EpgRow>>{};
+    for (final r in rows) {
+      final id = r['channel_id'] as String;
+      final start = r['start'] as int;
+      (result[id] ??= []).add((
+        channelId: id,
+        startMs: start,
+        stopMs: r['stop'] as int,
+        title: r['title'] as String,
+        description: start <= fromMs ? described['$id\u0000$start'] : null,
+      ));
     }
     return result;
   }
