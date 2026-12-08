@@ -492,6 +492,11 @@ class AppConstants {
   /// movies and shows (owner, 2026-12-05). Per viewer, off by default.
   static const String keyShowFavouritesTab = 'vesper_show_favourites_tab';
 
+  /// The Watch tab's default choice (per viewer): a TV home tab id ('TV',
+  /// 'Movies', 'TV Shows', the Favourites tab's id). OK on Watch opens it;
+  /// hold OK on Watch picks it (owner, 2026-12-08: the Watch tab).
+  static const String keyWatchDefault = 'vesper_watch_default';
+
   /// Settings > Appearance > Minimalist, and the settings it changed (as
   /// they were), put back when it's turned off. Per viewer, like the Tabs
   /// switches above (2026-11-25).

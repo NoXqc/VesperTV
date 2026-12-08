@@ -210,15 +210,27 @@ void main() {
 
   bool inPill() => focusedScope() == 'tv-tabs';
 
-  /// OK on a pill slot, picked with Left / Right like the remote.
+  /// OK on a Watch choice (the sub-pill under Watch: TV | Movies |
+  /// Series), picked like the remote: Down from the main pill into the
+  /// sub-pill, then Left / Right.
   Future<void> pickTab(WidgetTester tester, String tab) async {
     expect(inPill(), isTrue);
-    final target = Focus.of(tester.element(find.text(tab).first));
-    for (var i = 0; i < 12 && !target.hasFocus; i++) {
-      await key(tester, LogicalKeyboardKey.arrowRight);
+    final label = tab == 'TV Shows' ? 'Series' : tab;
+    final target = Focus.of(tester.element(find.text(label).first));
+    Future<void> along() async {
+      for (var i = 0; i < 12 && !target.hasFocus; i++) {
+        await key(tester, LogicalKeyboardKey.arrowRight);
+      }
+      for (var i = 0; i < 12 && !target.hasFocus; i++) {
+        await key(tester, LogicalKeyboardKey.arrowLeft);
+      }
     }
-    for (var i = 0; i < 12 && !target.hasFocus; i++) {
-      await key(tester, LogicalKeyboardKey.arrowLeft);
+
+    await along();
+    if (!target.hasFocus) {
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(inPill(), isTrue, reason: 'Down from the main pill: the sub-pill');
+      await along();
     }
     expect(target.hasFocus, isTrue, reason: 'pill slot $tab');
     await key(tester, LogicalKeyboardKey.select);

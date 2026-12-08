@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'hold_to_activate.dart';
 import 'phone_pill_bar.dart';
 
 /// One slot of the [TvTopPill]: a tab (selected when it's the one on
@@ -17,6 +18,7 @@ class TvPillItem {
     required this.onTap,
     this.selected = false,
     this.focusNode,
+    this.onHold,
   });
 
   /// Stable id ('TV', 'search', 'more'...): keys the slot and its focus node.
@@ -29,6 +31,10 @@ class TvPillItem {
   /// The node the TV home already keeps for this tab (so "focus the TV
   /// tab" works in both styles); null = the pill makes its own.
   final FocusNode? focusNode;
+
+  /// Hold OK (remote) / long press: a menu for the slot (Watch: its
+  /// default choice). Null = a hold is a press.
+  final void Function(BuildContext slotContext)? onHold;
 }
 
 /// Home's own copy of the TV home's pill (Home is a page over it): its
@@ -62,13 +68,25 @@ class TvTopPill extends StatefulWidget {
     this.onFocusChange,
     this.slotWidth = 72,
     this.trailing,
+    this.subItems = const [],
+    this.subAnchorId,
   });
 
   final List<TvPillItem> items;
   final FocusScopeNode scope;
+
+  /// Down out of the pill (the sub-pill's Down too).
   final VoidCallback? onDown;
   final ValueChanged<bool>? onFocusChange;
   final double slotWidth;
+
+  /// A smaller pill hung under the main pill's [subAnchorId] slot, centred
+  /// on it (owner, 2026-12-08: Watch's TV | Movies | Series), in the same
+  /// focus [scope]: the main pill's Down lands on its selected slot, its
+  /// Left / Right stop at its ends, its Up goes back to the anchor slot and
+  /// its Down leaves the pill ([onDown]). Empty = none.
+  final List<TvPillItem> subItems;
+  final String? subAnchorId;
 
   /// Not focusable, inside the pill after the slots (the TV home's clock:
   /// beside the pill it pushed the pill off centre, owner 1077).
@@ -81,6 +99,16 @@ class TvTopPill extends StatefulWidget {
 class _TvTopPillState extends State<TvTopPill> {
   final _own = <String, FocusNode>{};
   final _scroll = ScrollController();
+
+  /// Where the sub-pill hangs: the anchor slot's bottom centre.
+  final _anchor = LayerLink();
+
+  /// The sub-pill's slots' height plus the gap above it.
+  static const subHeight = 48.0;
+
+  bool get _hasSub =>
+      widget.subItems.isNotEmpty &&
+      widget.items.any((i) => i.id == widget.subAnchorId);
 
   FocusNode _nodeOf(TvPillItem item) =>
       item.focusNode ??
@@ -100,9 +128,23 @@ class _TvTopPillState extends State<TvTopPill> {
 
   int get _focusedIndex => widget.items.indexWhere((i) => _nodeOf(i).hasFocus);
 
+  int get _subFocusedIndex =>
+      widget.subItems.indexWhere((i) => _nodeOf(i).hasFocus);
+
   void _focusAt(int index) {
     if (index < 0 || index >= widget.items.length) return;
     _nodeOf(widget.items[index]).requestFocus();
+  }
+
+  void _focusSubAt(int index) {
+    if (index < 0 || index >= widget.subItems.length) return;
+    _nodeOf(widget.subItems[index]).requestFocus();
+  }
+
+  /// The sub-pill's selected slot, else its first.
+  void _focusSub() {
+    final selected = widget.subItems.indexWhere((i) => i.selected);
+    _focusSubAt(selected < 0 ? 0 : selected);
   }
 
   /// The scope itself took focus (nothing remembered yet): the selected
@@ -122,6 +164,28 @@ class _TvTopPillState extends State<TvTopPill> {
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    final sub = _hasSub ? _subFocusedIndex : -1;
+    if (sub >= 0) {
+      if (key == LogicalKeyboardKey.arrowLeft) {
+        if (sub > 0) _focusSubAt(sub - 1);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowRight) {
+        if (sub < widget.subItems.length - 1) _focusSubAt(sub + 1);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowUp) {
+        final anchor =
+            widget.items.indexWhere((i) => i.id == widget.subAnchorId);
+        _focusAt(anchor);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowDown) {
+        if (event is KeyDownEvent) widget.onDown?.call();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
     final at = _focusedIndex;
     if (key == LogicalKeyboardKey.arrowLeft) {
       if (at > 0) _focusAt(at - 1);
@@ -132,7 +196,14 @@ class _TvTopPillState extends State<TvTopPill> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowDown) {
-      if (event is KeyDownEvent) widget.onDown?.call();
+      if (event is KeyDownEvent) {
+        // The sub-pill is what's under the main pill.
+        if (_hasSub) {
+          _focusSub();
+        } else {
+          widget.onDown?.call();
+        }
+      }
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp) return KeyEventResult.handled;
@@ -149,7 +220,7 @@ class _TvTopPillState extends State<TvTopPill> {
         canRequestFocus: false,
         skipTraversal: true,
         onKeyEvent: _onKey,
-        child: PhonePillShell(
+        child: _withSub(PhonePillShell(
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Flexible(
               child: SingleChildScrollView(
@@ -160,21 +231,66 @@ class _TvTopPillState extends State<TvTopPill> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     for (final item in widget.items)
-                      _TvPillSlot(
-                        key: ValueKey('top-pill-${item.id}'),
-                        item: item,
-                        node: _nodeOf(item),
-                        width: widget.slotWidth,
-                      ),
+                      _anchored(
+                          item,
+                          _TvPillSlot(
+                            key: ValueKey('top-pill-${item.id}'),
+                            item: item,
+                            node: _nodeOf(item),
+                            width: widget.slotWidth,
+                          )),
                   ],
                 ),
               ),
             ),
             if (widget.trailing case final trailing?) trailing,
           ]),
-        ),
+        )),
       ),
     );
+  }
+
+  Widget _anchored(TvPillItem item, Widget slot) =>
+      item.id == widget.subAnchorId && _hasSub
+          ? CompositedTransformTarget(link: _anchor, child: slot)
+          : slot;
+
+  /// The main pill, then room for the sub-pill, which follows the anchor
+  /// slot (a scrolled pill moves it along): no extra layout pass.
+  Widget _withSub(Widget main) {
+    if (!_hasSub) return main;
+    return Stack(clipBehavior: Clip.none, children: [
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        main,
+        const SizedBox(height: subHeight),
+      ]),
+      Positioned(
+        left: 0,
+        top: 0,
+        child: CompositedTransformFollower(
+          link: _anchor,
+          showWhenUnlinked: false,
+          targetAnchor: Alignment.bottomCenter,
+          followerAnchor: Alignment.topCenter,
+          offset: const Offset(0, 6),
+          child: PhonePillShell(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final item in widget.subItems)
+                  _TvPillSlot(
+                    key: ValueKey('top-sub-pill-${item.id}'),
+                    item: item,
+                    node: _nodeOf(item),
+                    width: widget.slotWidth,
+                    small: true,
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ]);
   }
 }
 
@@ -184,11 +300,15 @@ class _TvPillSlot extends StatefulWidget {
     required this.item,
     required this.node,
     required this.width,
+    this.small = false,
   });
 
   final TvPillItem item;
   final FocusNode node;
   final double width;
+
+  /// The sub-pill's slot: a label only, smaller.
+  final bool small;
 
   @override
   State<_TvPillSlot> createState() => _TvPillSlotState();
@@ -214,7 +334,21 @@ class _TvPillSlotState extends State<_TvPillSlot> {
     final accent = Theme.of(context).colorScheme.primary;
     final item = widget.item;
     final lit = _focused || item.selected;
-    return Semantics(
+    final labelText = Text(
+      item.label,
+      maxLines: 1,
+      softWrap: false,
+      style: TextStyle(
+        color: _focused
+            ? accent
+            : item.selected
+                ? Colors.white
+                : Colors.white70,
+        fontSize: widget.small ? 12 : 11,
+        fontWeight: lit ? FontWeight.w700 : FontWeight.w500,
+      ),
+    );
+    final slot = Semantics(
       selected: item.selected,
       button: true,
       label: item.label,
@@ -224,15 +358,19 @@ class _TvPillSlotState extends State<_TvPillSlot> {
           child: InkWell(
             focusNode: widget.node,
             onTap: () => item.onTap(context),
+            onLongPress:
+                item.onHold == null ? null : () => item.onHold!(context),
             onFocusChange: _onFocus,
             borderRadius: BorderRadius.circular(26),
             focusColor: Colors.transparent,
             hoverColor: Colors.white10,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 120),
-              width: widget.width,
+              width: widget.small ? null : widget.width,
               margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: widget.small
+                  ? const EdgeInsets.symmetric(horizontal: 14, vertical: 6)
+                  : const EdgeInsets.symmetric(vertical: 4),
               decoration: BoxDecoration(
                 // The tab in use: a lighter bubble of the pill's glass,
                 // not a grey one (owner's Apple TV photo, 2026-11-30).
@@ -251,41 +389,38 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                   width: _focused ? 2 : 1,
                 ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    item.icon,
-                    size: 20,
-                    color: lit ? accent : Colors.white.withValues(alpha: 0.8),
-                  ),
-                  const SizedBox(height: 2),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        item.label,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: TextStyle(
-                          color: _focused
+              child: widget.small
+                  ? labelText
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          item.icon,
+                          size: 20,
+                          color: lit
                               ? accent
-                              : item.selected
-                                  ? Colors.white
-                                  : Colors.white70,
-                          fontSize: 11,
-                          fontWeight: lit ? FontWeight.w700 : FontWeight.w500,
+                              : Colors.white.withValues(alpha: 0.8),
                         ),
-                      ),
+                        const SizedBox(height: 2),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: FittedBox(
+                              fit: BoxFit.scaleDown, child: labelText),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
         ),
       ),
     );
+    final onHold = item.onHold;
+    // A held OK = the slot's menu (Watch), a press = the slot.
+    return onHold == null
+        ? slot
+        : HoldToActivate(
+            onTap: () => item.onTap(context),
+            onHold: () => onHold(context),
+            child: slot);
   }
 }

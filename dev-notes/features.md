@@ -1642,3 +1642,30 @@ Owner-approved ("less flashy"; some users want less glow). Settings > Appearance
   secondary `#66778F`. In the registry, Settings' Theme color, the AI `theme` choices, 8 languages.
 - Contrast checked in tests (focus_style_test): outline vs page 6.7:1 on Dark / Gold, 6.1:1 on Graphite; white text
   on the tint > 10:1. Not checked on a TV from 3 m yet.
+
+## The Watch tab (2026-12-08, `claude/watch-tabs`)
+Owner-approved, from his mockup; replaces the old tab list in both Main tabs styles (no setting). Main tabs: Home ·
+Search · Multiview · Sports Trak · **Watch** · Media Hub · V-Musik · **More**.
+- **Watch** = the content tabs still shown (`AppPreferences.watchTabs`: TV, Movies, TV Shows shown as **"Series"**,
+  the opt-in Favourites tab). Ids never change; "Series" is only the Watch label (`_watchLabel`, its own key
+  `Series{tab}` with an empty placeholder: `tr('Series')` is one title's kind, singular in most languages). The rest
+  of the app keeps "TV Shows".
+- OK on Watch = `watchOpens` (the per-viewer default `vesper_watch_default`, else the first choice left); hold OK
+  (HoldToActivate, long press on touch) = "Open by default" (glass menu). AI settings key `watch_default`. One
+  choice left = Watch is that tab (it takes the tab's focus node, no sub-pill / children); none = no Watch.
+- **Top pill:** `TvTopPill.subItems` + `subAnchorId: 'watch'` = a smaller pill hung under Watch, centred on it
+  (`CompositedTransformFollower`, no extra layout pass), in the same focus scope (`_col0Scope`, depth 0), shown while a
+  Watch choice is the tab on screen. Down from any main slot = the sub-pill's current choice, Down from it = the page
+  (`_leavePillDown`); Up from the page = the sub-pill (`_focusPill` / `_subPillNode`), Up from it = Watch, Up on the
+  main pill = nothing; Left / Right stop at each pill's ends. Back: page -> groups -> sub-pill (`_moveColumnFocus`
+  target 0) -> Watch (`_onSubPill`) -> exit as before. The choices use the tab nodes (`_tabFocusNode`), so every
+  "focus the tab" path lands on the sub-pill.
+- **Left column:** Watch row + its choices indented (always shown: calm), then Media Hub, V-Musik, a divider and a
+  **More** row opening the pill's More menu (`_openPillMore`). Up / Down move through the rows, Right enters the page,
+  Left / Back come back to the same row.
+- **More** (`_pillMoreItems`): Recordings / Downloads (Apple TV: the server's, once a DVR / network folder is there),
+  Settings, Update Content, Vesper AI, Sort groups (TV tab), Minimize / Windowed (computers), Exit.
+- Not changed: portrait phones' bottom bar and ☰ menu, Home as a page (its pill gets the Watch slot, never the
+  sub-pill), Sports Mode's rail (its own destination list), Startup › Open on.
+- Tests: watch_tabs_test (14: both layouts, every arrow / Back path, OK / hold, one-choice, profile remount, per-viewer
+  default) + updated top pill / What's New / Favourites tab / Home pill / server Recordings / navigation tests.

@@ -772,6 +772,7 @@ class AppPreferences extends ChangeNotifier {
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
     showFavouritesTab = _storage.getShowFavouritesTab();
+    watchDefault = _storage.getWatchDefault();
     videoFit = VideoFit.byName(_storage.getVideoFit());
     mixFavoritePlaylists = _storage.getMixFavoritePlaylists();
     showGroupCounts = _storage.getShowGroupCounts();
@@ -858,6 +859,7 @@ class AppPreferences extends ChangeNotifier {
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
     showFavouritesTab = _storage.getShowFavouritesTab();
+    watchDefault = _storage.getWatchDefault();
     hideHistoryGroup = _storage.getHideHistoryGroup();
     notifyListeners();
   }
@@ -1246,6 +1248,32 @@ class AppPreferences extends ChangeNotifier {
     showFavouritesTab = value;
     _storage.setShowFavouritesTab(value);
     notifyListeners();
+  }
+
+  /// The Watch tab's default choice (`AppConstants.keyWatchDefault`), per
+  /// viewer: a TV home tab id. [watchOpens] is what OK on Watch opens.
+  late String watchDefault;
+
+  void setWatchDefault(String tab) {
+    watchDefault = tab;
+    _storage.setWatchDefault(tab);
+    notifyListeners();
+  }
+
+  /// The Watch tab's choices still shown (Settings > Appearance > Tabs):
+  /// TV, Movies, Series (id 'TV Shows'), the opt-in Favourites tab.
+  List<String> get watchTabs => [
+        'TV',
+        'Movies',
+        'TV Shows',
+        AppPreferences.favouritesTab,
+      ].where((t) => !isTabHidden(t)).toList();
+
+  /// What OK on Watch opens: [watchDefault] when it's still shown, else the
+  /// first choice left; null = no choice left (no Watch tab at all).
+  String? get watchOpens {
+    final tabs = watchTabs;
+    return tabs.contains(watchDefault) ? watchDefault : tabs.firstOrNull;
   }
 
   /// Settings > Appearance > Minimalist (owner, 2026-11-14): a plain IPTV

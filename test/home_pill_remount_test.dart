@@ -93,10 +93,17 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(homePill(), findsOneWidget);
 
-    // Its TV slot leaves Home through the new TV home.
+    // Home's pill has Watch but never its sub-pill (Home isn't Watch).
+    expect(
+        find.descendant(
+            of: find.byType(HomeScreen),
+            matching: find.byKey(const ValueKey('top-pill-watch'))),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('top-sub-pill-watch:TV')), findsNothing);
+    // Its Watch slot (TV by default) leaves Home through the new TV home.
     await tester.tap(find.descendant(
         of: find.byType(HomeScreen),
-        matching: find.byKey(const ValueKey('top-pill-TV'))));
+        matching: find.byKey(const ValueKey('top-pill-watch'))));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(HomeScreen), findsNothing);

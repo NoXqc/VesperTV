@@ -2575,6 +2575,125 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   static String _tabLabel(String tab) =>
       tab == _favouritesTab ? tr('Favourites') : tr(tab);
 
+  // ---- Watch (owner, 2026-12-08, from his mockup) -------------------------
+  // The main tabs are Home · Search · Multiview · Sports Trak · Watch ·
+  // Media Hub · V-Musik · More, in both Main tabs styles. Watch holds the
+  // content tabs ([_tabs] still shown: TV, Movies, Series, the opt-in
+  // Favourites tab): the top pill hangs them in a sub-pill under Watch, the
+  // left column lists them indented under it. Their ids never change.
+
+  /// A content tab, one of Watch's choices.
+  static bool _isWatchTab(String tab) => _tabs.contains(tab);
+
+  /// Watch's choices still shown (Settings > Appearance > Tabs).
+  List<String> get _watchTabs => context.read<AppPreferences>().watchTabs;
+
+  /// Watch's own node; with one choice left Watch IS that tab (no
+  /// sub-pill), so it takes the tab's node and every "focus the tab" path
+  /// lands on it.
+  FocusNode _watchNode(List<String> tabs) => tabs.length == 1
+      ? _tabFocusNode(tabs.single)
+      : _tabFocusNode(_watchNodeKey);
+
+  /// [_tabFocusNodes]' key for Watch's own node (never a tab id).
+  static const _watchNodeKey = '\u0000watch';
+
+  /// A Watch choice's name: "Series" for the TV Shows tab (owner: shorter);
+  /// everywhere else the app keeps "TV Shows". Its own key (an empty
+  /// `{tab}`, so English reads "Series"): `tr('Series')` is one title's kind
+  /// ("Movie" / "Series" on Media Hub cards), singular in most languages.
+  static String _watchLabel(String tab) => tab == 'TV Shows'
+      ? tr('Series{tab}', const {'tab': ''})
+      : _tabLabel(tab);
+
+  /// OK on Watch: its default choice (hold OK picks it, [_pickWatchDefault]).
+  /// The remote stays on Watch.
+  void _openWatch() {
+    final tab = context.read<AppPreferences>().watchOpens;
+    if (tab == null) return;
+    if (_tab != tab) _onTabChanged(tab);
+    final node = _watchNode(_watchTabs);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _focusNodeBuilt(node) && !node.hasFocus) {
+        node.requestFocus();
+      }
+    });
+  }
+
+  /// Hold OK on Watch: which choice OK on Watch opens (per profile).
+  Future<void> _pickWatchDefault() async {
+    final prefs = context.read<AppPreferences>();
+    final tabs = prefs.watchTabs;
+    if (tabs.length < 2) return;
+    final current = prefs.watchOpens;
+    final picked = await showGlassMenu<String>(
+      context: context,
+      builder: (dialogContext) => SwallowHeldActivate(
+        child: GlassMenuDialog(
+          maxWidth: 320,
+          title: Text(tr('Open by default')),
+          children: [
+            for (final tab in tabs)
+              TvDialogOption(
+                autofocus: tab == current,
+                onPressed: () => Navigator.of(dialogContext).pop(tab),
+                child: Row(children: [
+                  Icon(_tabIcons[tab], size: 18),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(_watchLabel(tab))),
+                  if (tab == current)
+                    const Icon(Icons.check, size: 18, color: Colors.white),
+                ]),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || picked == null) return;
+    prefs.setWatchDefault(picked);
+  }
+
+  /// The top pill's Watch choices (the sub-pill): only while a choice is
+  /// the tab on screen and there are two or more.
+  List<TvPillItem> _watchSubItems() {
+    final tabs = _watchTabs;
+    if (!_topPill || tabs.length < 2 || !_isWatchTab(_tab)) return const [];
+    return [
+      for (final tab in tabs)
+        TvPillItem(
+          id: 'watch:$tab',
+          icon: _tabIcons[tab]!,
+          label: _watchLabel(tab),
+          selected: _tab == tab,
+          focusNode: _tabFocusNode(tab),
+          onTap: (_) {
+            if (_tab != tab) _onTabChanged(tab);
+            final node = _tabFocusNode(tab);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _focusNodeBuilt(node) && !node.hasFocus) {
+                node.requestFocus();
+              }
+            });
+          },
+        ),
+    ];
+  }
+
+  /// The sub-pill's current choice, when it's built: where Up from the
+  /// page and Back from the groups land with the top pill.
+  FocusNode? get _subPillNode {
+    if (_watchSubItems().isEmpty) return null;
+    final node = _tabFocusNode(_tab);
+    return _focusNodeBuilt(node) ? node : null;
+  }
+
+  /// The remote is on one of the sub-pill's choices.
+  bool get _onSubPill {
+    if (_watchSubItems().isEmpty) return false;
+    final primary = FocusManager.instance.primaryFocus;
+    return _watchTabs.any((t) => identical(_tabFocusNodes[t], primary));
+  }
+
   /// Settings > Appearance > Tabs > What's New off.
   bool get _hideWhatsNew => context.read<AppPreferences>().hideWhatsNew;
 
@@ -3675,6 +3794,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       return;
     }
     if (_focusDepth == 0) {
+      // The sub-pill: back to Watch in the main pill first.
+      if (_onSubPill) {
+        _watchNode(_watchTabs).requestFocus();
+        return;
+      }
       _backToSportsOrExit();
       return;
     }
@@ -3722,6 +3846,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (target == 2 &&
         (_timelineGuideKey.currentState?.focusEntry() ?? false)) {
       return;
+    }
+    // Top pill with Watch on screen: Back from the groups lands on the
+    // sub-pill's choice (content -> groups -> sub-pill -> main tabs).
+    if (target == 0) {
+      final sub = _subPillNode;
+      if (sub != null) {
+        sub.requestFocus();
+        return;
+      }
     }
     if (target == 2 && _enterLiveList()) return;
     // Movies / TV Shows with nothing left to restore in the content (a tab
@@ -3842,9 +3975,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // A Home opened without its pill (Startup > Open on = Home) asks here.
     HomeScreen.rootPill.value = _homePill;
     // Apple TV (no recording, no downloads): the Tuliprox server's
-    // Recordings show once a server says its DVR is on. The tabs column's
-    // row asked the servers itself; with the top pill that row isn't built,
-    // so the screen asks (once a run) and the pill follows the answer.
+    // Recordings show in More once a server says its DVR is on (asked here
+    // once a run; the Dispatcharr DVR just below).
     if (RecordingService.serverRecordingsOnly) {
       Tuliprox.instance.serverDvr.addListener(_serverDvrChanged);
       DispatcharrDvr.instance.serverDvr.addListener(_serverDvrChanged);
@@ -5187,6 +5319,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   void _focusPill() {
     if (_focusDepth > 0) _pillReturnDepth = _focusDepth;
+    // Watch on screen: the sub-pill (it's what sits above the page).
+    final sub = _subPillNode;
+    if (sub != null) {
+      sub.requestFocus();
+      return;
+    }
     _col0Scope.requestFocus();
   }
 
@@ -5275,14 +5413,20 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             icon: Icons.sports_hockey,
             label: AppConstants.sportsTabName,
             onTap: (_) => go(_openSports)),
-      for (final tab in _tabs.where((t) => !prefs.isTabHidden(t)))
+      if (prefs.watchTabs case final watch when watch.isNotEmpty)
         TvPillItem(
-          id: tab,
-          icon: _tabIcons[tab]!,
-          label: _tabLabel(tab),
-          selected: !onHome && _tab == tab,
-          focusNode: onHome ? null : _tabFocusNode(tab),
-          onTap: (_) => go(() => openTab(tab)),
+          id: 'watch',
+          icon: Icons.smart_display_outlined,
+          label: tr('Watch'),
+          selected: !onHome && _isWatchTab(_tab),
+          focusNode: onHome ? null : _watchNode(watch),
+          onTap: (_) => go(onHome
+              ? () {
+                  final tab = prefs.watchOpens;
+                  if (tab != null) openTab(tab);
+                }
+              : _openWatch),
+          onHold: (_) => unawaited(_pickWatchDefault()),
         ),
       if (!prefs.hideArchive)
         TvPillItem(
@@ -5296,31 +5440,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             icon: Icons.graphic_eq,
             label: 'V-Musik',
             onTap: (_) => go(_openMusic)),
-      if (RecordingService.downloadsSupported && !prefs.hideRecordings)
-        TvPillItem(
-          id: 'recordings',
-          icon: RecordingService.supported
-              ? Icons.fiber_smart_record_outlined
-              : Icons.download_outlined,
-          label:
-              RecordingService.supported ? tr('Recordings') : tr('Downloads'),
-          onTap: (_) => go(() => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const RecordingsScreen()))),
-        )
-      // Apple TV (no recording, no downloads): the Tuliprox server's
-      // recordings, once a server says its DVR is on, and the network
-      // folder's videos once one is set up (_ServerRecordingsRow in the
-      // tabs column).
-      else if (RecordingService.serverRecordingsOnly &&
-          !prefs.hideRecordings &&
-          _serverRecordingsShown)
-        TvPillItem(
-          id: 'recordings',
-          icon: Icons.fiber_smart_record_outlined,
-          label: tr('Recordings'),
-          onTap: (_) => go(() => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const RecordingsScreen()))),
-        ),
       TvPillItem(
           id: 'more',
           icon: Icons.more_horiz,
@@ -5345,6 +5464,25 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   List<RollDownMenuItem<String>> _pillMoreItems({required bool onHome}) {
     final prefs = context.read<AppPreferences>();
     return [
+      // Recordings moved out of the main tabs (owner, 2026-12-08: Watch).
+      if (RecordingService.downloadsSupported && !prefs.hideRecordings)
+        RollDownMenuItem(
+            value: 'recordings',
+            icon: RecordingService.supported
+                ? Icons.fiber_smart_record_outlined
+                : Icons.download_outlined,
+            label: RecordingService.supported
+                ? tr('Recordings')
+                : tr('Downloads'))
+      // Apple TV (no recording, no downloads): the Tuliprox server's
+      // recordings / the network folder's videos, once there are some.
+      else if (RecordingService.serverRecordingsOnly &&
+          !prefs.hideRecordings &&
+          _serverRecordingsShown)
+        RollDownMenuItem(
+            value: 'recordings',
+            icon: Icons.fiber_smart_record_outlined,
+            label: tr('Recordings')),
       RollDownMenuItem(
           value: 'settings', icon: Icons.settings, label: tr('Settings')),
       RollDownMenuItem(
@@ -5390,6 +5528,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // From Home's pill: Home still open.
     if (home != null && !home.mounted) return;
     switch (pick) {
+      case 'recordings':
+        _pillGo(
+            home,
+            () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const RecordingsScreen())));
       case 'settings':
         _pillGo(home, _openSettings);
       case 'update':
@@ -5428,6 +5571,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 child: TvTopPill(
                   items: _pillItems(),
                   scope: _col0Scope,
+                  subItems: _watchSubItems(),
+                  subAnchorId: 'watch',
                   slotWidth: _compactUi ? 64 : (_largeUi ? 84 : 72),
                   trailing: PillBarStatus(showClock: prefs.showClock),
                   onDown: _leavePillDown,
@@ -6916,6 +7061,51 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }));
   }
 
+  /// [_tabFocusNodes]' key for the column's More row.
+  static const _moreNodeKey = '\u0000more';
+
+  /// The column's Watch row and, with two or more choices, its choices
+  /// indented under it (always shown: calm, one row per choice). OK on
+  /// Watch opens its default choice, hold OK picks that default; OK on a
+  /// choice opens it. The remote moves through them like any row of the
+  /// column; Right goes into the page.
+  List<Widget> _watchRows(bool collapsed) {
+    final tabs = context.watch<AppPreferences>().watchTabs;
+    if (tabs.isEmpty) return const [];
+    final single = tabs.length == 1;
+    return [
+      HoldToActivate(
+        onTap: _openWatch,
+        onHold: single ? null : () => unawaited(_pickWatchDefault()),
+        child: _SelectableRow(
+          icon: Icons.smart_display_outlined,
+          label: tr('Watch'),
+          // With choices under it, the choice on screen is the selected
+          // row; alone, Watch is that tab.
+          selected: single && _isWatchTab(_tab),
+          collapsed: collapsed,
+          focusNode: _watchNode(tabs),
+          onTap: _openWatch,
+          onLongPress: single ? null : () => unawaited(_pickWatchDefault()),
+        ),
+      ),
+      if (!single)
+        for (final tab in tabs)
+          Padding(
+            padding: EdgeInsets.only(left: collapsed ? 0 : 18),
+            child: _SelectableRow(
+              icon: _tabIcons[tab]!,
+              label: _watchLabel(tab),
+              selected: _tab == tab,
+              collapsed: collapsed,
+              focusNode: _tabFocusNode(tab),
+              fontSize: 13,
+              onTap: () => _onTabChanged(tab),
+            ),
+          ),
+    ];
+  }
+
   Widget _buildTabsColumn({required bool collapsed}) {
     return ListView(
       children: [
@@ -6974,15 +7164,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onTap: _openSports,
             ),
           Divider(height: 16, color: _columnLineColor ?? Colors.white24),
-          for (final tab in _visibleTabs)
-            _SelectableRow(
-              icon: _tabIcons[tab]!,
-              label: _tabLabel(tab),
-              selected: _tab == tab,
-              collapsed: collapsed,
-              focusNode: _tabFocusNode(tab),
-              onTap: () => _onTabChanged(tab),
-            ),
+          ..._watchRows(collapsed),
           if (!context.watch<AppPreferences>().hideArchive)
             _archiveRow(collapsed),
           if (!context.watch<AppPreferences>().musicTabHidden)
@@ -6993,93 +7175,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               collapsed: collapsed,
               onTap: _openMusic,
             ),
-          if (RecordingService.downloadsSupported &&
-              !context.watch<AppPreferences>().hideRecordings)
-            _SelectableRow(
-              // Windows: downloads only.
-              icon: RecordingService.supported
-                  ? Icons.fiber_smart_record_outlined
-                  : Icons.download_outlined,
-              label: RecordingService.supported
-                  ? tr('Recordings')
-                  : tr('Downloads'),
-              selected: false,
-              collapsed: collapsed,
-              onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const RecordingsScreen())),
-            )
-          // Apple TV (no recording, no downloads): the Tuliprox server's.
-          else if (RecordingService.serverRecordingsOnly &&
-              !context.watch<AppPreferences>().hideRecordings)
-            _ServerRecordingsRow(collapsed: collapsed),
         ],
         Divider(height: 16, color: _columnLineColor ?? Colors.white24),
-        // Vesper AI, under the tabs (Settings > Vesper AI > Vesper shortcut, on by default).
-        if (context.watch<AppPreferences>().vesperShortcut)
-          _SelectableRow(
-            icon: Icons.auto_awesome,
-            label: 'Vesper 🎙️',
+        // More (owner, 2026-12-08: Watch): Recordings, Settings, Update
+        // Content, Vesper AI, Sort groups, a computer's window rows and
+        // Exit, the top pill's same menu.
+        Builder(
+          builder: (rowContext) => _SelectableRow(
+            icon: Icons.more_horiz,
+            label: tr('More'),
             selected: false,
             collapsed: collapsed,
-            onTap: () => VesperAi.instance.openPanel(),
+            focusNode: _tabFocusNode(_moreNodeKey),
+            onTap: () => _openPillMore(rowContext),
           ),
-        _SelectableRow(
-          icon: Icons.playlist_add_check,
-          label: tr('Update Content'),
-          selected: false,
-          collapsed: collapsed,
-          onTap: () => _refreshPlaylist(context),
         ),
-        _SelectableRow(
-          icon: Icons.settings,
-          label: tr('Settings'),
-          selected: false,
-          collapsed: collapsed,
-          onTap: _openSettings,
-        ),
-        Divider(height: 16, color: _columnLineColor ?? Colors.white24),
-        // Windows only — the app always launches fullscreen there now
-        // (see main.dart's WindowOptions) with the title bar hidden
-        // entirely, so there's no OS minimize *or* close button at all
-        // anymore, and Alt+F4 was the only way out. Minimize sends the
-        // window to the taskbar; Exit VesperTV (below) quits through
-        // AppExit.full (SystemNavigator.pop does nothing on Windows).
-        if (isDesktop) ...[
-          _SelectableRow(
-            icon: Icons.remove,
-            label: tr('Minimize'),
-            selected: false,
-            collapsed: collapsed,
-            onTap: _minimizeWindow,
-          ),
-          // Full screen <-> a normal resizable window (snaps to half a
-          // screen); see DesktopWindow.
-          ValueListenableBuilder<bool>(
-            valueListenable: DesktopWindow.windowed,
-            builder: (context, windowed, _) => _SelectableRow(
-              icon: windowed ? Icons.fullscreen : Icons.fullscreen_exit,
-              label: windowed ? tr('Full screen') : tr('Windowed'),
-              selected: false,
-              collapsed: collapsed,
-              onTap: () => DesktopWindow.setWindowed(!windowed),
-            ),
-          ),
-          // No Close row: it did what Exit VesperTV below does
-          // (AppExit.full), so computers showed two exits (owner,
-          // 2026-11-14).
-        ],
-        // Deliberately at the very bottom, one row on its own — this kills
-        // the app, so it shouldn't be one accidental press away from the
-        // tab list above it. Not on an iPhone: iOS apps never quit
-        // themselves (App Review rejects it; the app switcher does that).
-        if (!Platform.isIOS)
-          _SelectableRow(
-            icon: Icons.power_settings_new,
-            label: tr('Exit {appName}', {'appName': AppConstants.appName}),
-            selected: false,
-            collapsed: collapsed,
-            onTap: _fullExit,
-          ),
       ],
     );
   }
@@ -10376,75 +10486,6 @@ class _SelectableRowState extends State<_SelectableRow> {
       ),
     );
   }
-}
-
-/// Apple TV (and other devices that neither record nor download,
-/// [RecordingService.serverRecordingsOnly]): Recordings for what a Tuliprox
-/// server records ("Record on the server"), shown once a playlist's server
-/// says its DVR is on for this account ([Tuliprox.serverDvr]), or once a
-/// network folder is set up (Apple TV / iPhone: what an Android box saved
-/// there, [RecordingService.networkFolderSet]). The servers are asked once
-/// a run when the live lists are in, so the row doesn't wait for a channel
-/// to play.
-class _ServerRecordingsRow extends StatefulWidget {
-  const _ServerRecordingsRow({required this.collapsed});
-
-  final bool collapsed;
-
-  @override
-  State<_ServerRecordingsRow> createState() => _ServerRecordingsRowState();
-}
-
-class _ServerRecordingsRowState extends State<_ServerRecordingsRow> {
-  final _dvr = Tuliprox.instance.serverDvr;
-
-  @override
-  void initState() {
-    super.initState();
-    _dvr.addListener(_logChange);
-    debugPrint('TuliproxRec: Recordings row '
-        '${_dvr.value ? 'shown (a server DVR is on)' : 'hidden until a Tuliprox server says its DVR is on'}');
-    final manager = context.read<PlaylistManager>();
-    unawaited(() async {
-      await manager.ensureLiveChannelsLoaded();
-      if (!mounted) return;
-      await Tuliprox.instance
-          .checkServerDvrOnce(manager.visibleChannels(category: 'tv'));
-      if (!mounted) return;
-      await DispatcharrDvr.instance
-          .checkOnce(manager.visibleChannels(category: 'tv'));
-    }());
-  }
-
-  void _logChange() => debugPrint('TuliproxRec: Recordings row '
-      '${_dvr.value ? 'shown (a server DVR is on)' : 'hidden (no server DVR on for this account)'}');
-
-  @override
-  void dispose() {
-    _dvr.removeListener(_logChange);
-    super.dispose();
-  }
-
-  final _folder = RecordingService.instance.networkFolderSet;
-
-  /// The viewer's Dispatcharr lists its recordings for this account.
-  final _dispatcharr = DispatcharrDvr.instance.serverDvr;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([_dvr, _folder, _dispatcharr]),
-        builder: (context, _) =>
-            !_dvr.value && !_folder.value && !_dispatcharr.value
-                ? const SizedBox.shrink()
-                : _SelectableRow(
-                    icon: Icons.fiber_smart_record_outlined,
-                    label: tr('Recordings'),
-                    selected: false,
-                    collapsed: widget.collapsed,
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const RecordingsScreen())),
-                  ),
-      );
 }
 
 /// A group row's colour layer: its fade ([decoration]) and, for a live
