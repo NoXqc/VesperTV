@@ -211,8 +211,8 @@ void main() {
   bool inPill() => focusedScope() == 'tv-tabs';
 
   /// OK on a tab, picked like the remote: TV is a main pill slot; Movies /
-  /// Series are On Demand's choices (OK on On Demand shows its sub-pill,
-  /// Down goes into it, then Left / Right).
+  /// Series are On Demand's choices (OK on On Demand opens its sub-pill
+  /// with the remote in it, then Left / Right).
   Future<void> pickTab(WidgetTester tester, String tab) async {
     expect(inPill(), isTrue);
     FocusNode nodeOf(String label) =>
@@ -235,14 +235,10 @@ void main() {
     if (tab != 'TV') {
       await along(nodeOf('On Demand'));
       expect(nodeOf('On Demand').hasFocus, isTrue);
-      if (find
-          .byKey(const ValueKey('top-sub-pill-ondemand:Movies'))
-          .evaluate()
-          .isEmpty) {
-        await key(tester, LogicalKeyboardKey.select);
-      }
-      await key(tester, LogicalKeyboardKey.arrowDown);
-      expect(inPill(), isTrue, reason: 'Down from On Demand: the sub-pill');
+      // OK: the remote goes into its sub-pill (opened on the section on
+      // screen, else the default).
+      await key(tester, LogicalKeyboardKey.select);
+      expect(inPill(), isTrue, reason: 'OK on On Demand: the sub-pill');
     }
     final target = nodeOf(label);
     await along(target);
@@ -285,7 +281,13 @@ void main() {
           expect(focusedScope(), 'tv-col2', reason: 'Right on $tab');
         }
         await upToPill(tester);
+        // Up lands on the tab's slot (On Demand's sub-pill closed): Down
+        // opens the sub-pill first on Movies / Series, then the page.
         await key(tester, LogicalKeyboardKey.arrowDown);
+        if (tab != 'TV') {
+          expect(inPill(), isTrue, reason: 'Down: the sub-pill on $tab');
+          await key(tester, LogicalKeyboardKey.arrowDown);
+        }
         expect(focusedScope(), startsWith('tv-col'),
             reason: 'Down again on $tab');
         await upToPill(tester);
@@ -386,9 +388,12 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(label(), 'whats-new-play-movies');
 
-    // Up: the pill (it stayed on Play).
+    // Up: the pill (On Demand, its sub-pill closed). Down opens the
+    // sub-pill, Down again: back to Play.
     await key(tester, LogicalKeyboardKey.arrowUp);
     expect(inPill(), isTrue, reason: 'Up on the slideshow');
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(label(), 'tv-tab-Movies', reason: 'Down: the sub-pill');
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(label(), 'whats-new-play-movies', reason: 'Down: back to Play');
 

@@ -1687,3 +1687,33 @@ movies and series".)
   Demand, TV hidden, profile remount, pill_auto, Search / More closed again, Open on = Movies, per-viewer default),
   top_pill_text_scale_test + updated top pill / What's New / Favourites tab / Home pill / server Recordings /
   navigation tests.
+
+## Main tabs round 2: On Demand opens and closes, Move, Move to More (2026-12-08, `claude/tabs-round2`)
+Owner's feedback on 1243. (1) "there's no way to close that sub menu": On Demand's choices show only while the remote
+is in them. Top pill: OK on On Demand opens its default (a section already on screen stays) and moves the remote INTO
+the sub-pill (`TvTopPillController.openSub`, after the rebuild that gives the pill its sub-pill); Down on On Demand
+opens it too; it closes as soon as the remote leaves it (Up = On Demand, Down = the page, a move along the main pill;
+`_subOpen` / `_subEntered`). It is an `OverlayPortal` + `CompositedTransformFollower` over the page's top edge: no
+reserved room, the page never moves (the 48 px On Demand vs TV difference is gone). Up from the page = the tab's slot
+(`_landingNode`: On Demand's own, closed). Left column (owner's photo: "it isn't collapsible"): the choice rows are
+folded by default; OK on On Demand unfolds them with the remote on the current one (`_unfoldOnDemandRows`,
+`_onDemandRowsOpen` ValueNotifier so only that part rebuilds); they fold as soon as the remote leaves them (Up to On
+Demand, Down past the last, Right into the page, another tab: `_watchOnDemandRows`, a FocusManager listener); Back on
+one = On Demand. On Demand's row shows the open section under its name. The column has one row per tab plus More
+(no spacer rows; one thin line before More). Every "focus the tab" path goes through `_landingNode` (folded / closed
+choices and tabs in More are never asked for focus while not built); `_focusWhenBuilt` retries a few frames and the
+focus recovery honours it (`_focusAsked`).
+(2) "Hold - move - left right": hold OK on a main tab = a glass menu: **Move**, **Move to More**, On Demand's **Open
+by default…**, **Reset tab order** (when not default). Move mode (`_movingTab` / `_movingOrder`): ‹ › on the slot
+(▲ ▼ on the row; taps move it too), Left / Right (pill) or Up / Down (column) swap it with its shown neighbour (hidden
+tabs keep their place), OK / Back end it and save. More stays last. **Move to More**: the tab becomes an entry in
+More's menu right after Settings (Settings stays first); the remote lands on the tab beside it; hidden on the last two
+tabs. In More, hold OK on such an entry (`RollDownMenuItem.holdValue`) = **Move to tabs** (back before More, the
+remote on it). Recordings / Downloads starts in More. Settings, Update Content, Vesper AI, Sort groups, the window
+rows and Exit never move. Saved per viewer: `vesper_tab_order` = `{"tabs": [...], "more": [...]}`
+(`AppPreferences.tabOrder` / `moreTabs`, `parseTabLayout`: unknown ids out, missing ones appended to their default
+list); AI settings key `tab_order` (a `parse`d setting). Home's own pill follows the order (no hold menu there); the
+portrait phone bar and Sports Mode's rail are unchanged. Startup › Open on still works for a tab in More (the remote
+lands on More).
+Tests: on_demand_tabs_test (31), top_pill_text_scale_test (overlay), updated What's New / Favourites tab / browse /
+navigation tests.

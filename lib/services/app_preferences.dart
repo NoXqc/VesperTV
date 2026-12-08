@@ -773,6 +773,7 @@ class AppPreferences extends ChangeNotifier {
     hideHome = _storage.getHideHome();
     showFavouritesTab = _storage.getShowFavouritesTab();
     onDemandDefault = _tabOfOnDemandId(_storage.getOnDemandDefault());
+    _readTabLayout();
     videoFit = VideoFit.byName(_storage.getVideoFit());
     mixFavoritePlaylists = _storage.getMixFavoritePlaylists();
     showGroupCounts = _storage.getShowGroupCounts();
@@ -860,6 +861,7 @@ class AppPreferences extends ChangeNotifier {
     hideHome = _storage.getHideHome();
     showFavouritesTab = _storage.getShowFavouritesTab();
     onDemandDefault = _tabOfOnDemandId(_storage.getOnDemandDefault());
+    _readTabLayout();
     hideHistoryGroup = _storage.getHideHistoryGroup();
     notifyListeners();
   }
@@ -1273,6 +1275,113 @@ class AppPreferences extends ChangeNotifier {
         'favourites' => AppPreferences.favouritesTab,
         _ => 'Movies',
       };
+
+  // ---- The main tabs' order and More (owner, 2026-12-08) -----------------
+
+  /// Every movable main tab, in the default order: the destinations. More
+  /// itself stays last and never moves; Settings, Update Content, Vesper AI,
+  /// Sort groups, the window rows and Exit always live in More.
+  static const mainTabIds = [
+    'Home',
+    'search',
+    'multiview',
+    'sports',
+    'TV',
+    'ondemand',
+    'hub',
+    'music',
+    'recordings',
+  ];
+
+  /// In More by default.
+  static const defaultMoreTabs = ['recordings'];
+
+  /// The tabs in the pill / column, in order (hidden ones keep their place).
+  List<String> tabOrder = [
+    for (final id in mainTabIds)
+      if (!defaultMoreTabs.contains(id)) id
+  ];
+
+  /// The tabs moved into More's menu, in order (after Settings).
+  List<String> moreTabs = [...defaultMoreTabs];
+
+  /// The saved layout is the default one.
+  bool get tabLayoutIsDefault =>
+      _listEquals(tabOrder, _defaultTabs) &&
+      _listEquals(moreTabs, defaultMoreTabs);
+
+  static final _defaultTabs = [
+    for (final id in mainTabIds)
+      if (!defaultMoreTabs.contains(id)) id
+  ];
+
+  static bool _listEquals(List<String> a, List<String> b) =>
+      a.length == b.length &&
+      [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((x) => x);
+
+  /// The layout as saved / given to AI apps: `{"tabs": [...], "more": [...]}`.
+  String get tabLayoutJson => jsonEncode({'tabs': tabOrder, 'more': moreTabs});
+
+  /// [raw] (`{"tabs": [...], "more": [...]}`) cleaned up: unknown ids out,
+  /// each id once, an id in neither list added at the end of its default
+  /// list.
+  static (List<String>, List<String>) parseTabLayout(Object? raw) {
+    Object? decoded = raw;
+    if (raw is String) {
+      try {
+        decoded = jsonDecode(raw);
+      } catch (_) {
+        decoded = null;
+      }
+    }
+    final map = decoded is Map ? decoded : const {};
+    List<String> ids(Object? list) {
+      final seen = <String>{};
+      return [
+        if (list is List)
+          for (final id in list)
+            if (mainTabIds.contains('$id') && seen.add('$id')) '$id'
+      ];
+    }
+
+    final tabs = ids(map['tabs']);
+    final more = [
+      for (final id in ids(map['more']))
+        if (!tabs.contains(id)) id
+    ];
+    // An id in neither list (a newer tab, a partial list from an AI app):
+    // last in its default place's list.
+    for (final id in mainTabIds) {
+      if (tabs.contains(id) || more.contains(id)) continue;
+      (defaultMoreTabs.contains(id) ? more : tabs).add(id);
+    }
+    return (tabs, more);
+  }
+
+  void _readTabLayout() {
+    final saved = _storage.getTabOrder();
+    if (saved == null) {
+      tabOrder = [..._defaultTabs];
+      moreTabs = [...defaultMoreTabs];
+      return;
+    }
+    final (tabs, more) = parseTabLayout(saved);
+    tabOrder = tabs;
+    moreTabs = more;
+  }
+
+  /// A new layout ([tabs] in the pill / column, [more] in More's menu),
+  /// cleaned up like a saved one.
+  void setTabLayout(List<String> tabs, List<String> more) {
+    final (cleanTabs, cleanMore) = parseTabLayout({'tabs': tabs, 'more': more});
+    tabOrder = cleanTabs;
+    moreTabs = cleanMore;
+    _storage.setTabOrder(tabLayoutIsDefault ? null : tabLayoutJson);
+    notifyListeners();
+  }
+
+  /// Reset tab order: the default order, Recordings back in More.
+  void resetTabLayout() => setTabLayout(_defaultTabs, defaultMoreTabs);
 
   /// The On Demand tab's choices still shown (Settings > Appearance > Tabs):
   /// Movies, Series (id 'TV Shows'), the opt-in Favourites tab. TV is its

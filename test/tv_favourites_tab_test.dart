@@ -200,8 +200,21 @@ void main() {
 
   String? focused() => FocusManager.instance.primaryFocus?.debugLabel;
 
+  /// OK on On Demand in the tabs column: its choices unfold (folded until
+  /// then, owner 1243), the remote on the current one.
+  Future<void> unfold(WidgetTester tester) async {
+    final onDemand = find.byWidgetPredicate((w) =>
+        w.runtimeType.toString() == '_SelectableRow' &&
+        (w as dynamic).label == 'On Demand');
+    ((tester.widget(onDemand) as dynamic).focusNode as FocusNode)
+        .requestFocus();
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.enter);
+  }
+
   /// The Favourites tab from its row in the tabs column, by remote.
   Future<void> openTab(WidgetTester tester) async {
+    await unfold(tester);
     ((tester.widget(favouritesRow()) as dynamic).focusNode as FocusNode)
         .requestFocus();
     await tester.pumpAndSettle();
@@ -212,6 +225,7 @@ void main() {
       (tester) async {
     final (prefs, _, _) = await pumpHome(tester, on: false);
     expect(prefs.showFavouritesTab, isFalse);
+    await unfold(tester);
     expect(tabRow('TV Shows'), findsOneWidget);
     expect(favouritesRow(), findsNothing);
     prefs.setMainTabs('pill');
@@ -231,6 +245,7 @@ void main() {
   testWidgets('on: the tab sits after TV Shows, before Media Hub',
       (tester) async {
     final (prefs, _, _) = await pumpHome(tester);
+    await unfold(tester);
     expect(favouritesRow(), findsOneWidget);
     expect(
         find.descendant(of: favouritesRow(), matching: find.text('Favourites')),
@@ -251,8 +266,8 @@ void main() {
     await pumpHome(tester, tabs: 'pill');
     await tester.tap(find.byKey(const ValueKey('top-pill-ondemand')));
     await tester.pumpAndSettle();
-    final slot = find.byKey(
-        const ValueKey('top-sub-pill-ondemand:${AppPreferences.favouritesTab}'));
+    final slot = find.byKey(const ValueKey(
+        'top-sub-pill-ondemand:${AppPreferences.favouritesTab}'));
     expect(slot, findsOneWidget);
     expect(
         tester
@@ -303,7 +318,8 @@ void main() {
     expect(focused(), 'first-group-row');
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(focused(), 'tv-tab-${AppPreferences.favouritesTab}');
+    // On Demand's row: its choices fold when the remote leaves them.
+    expect(focused(), 'tv-tab-#ondemand');
   });
 
   testWidgets('phone: in the bottom pill; Movies opens the posters page',

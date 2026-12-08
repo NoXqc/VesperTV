@@ -114,7 +114,8 @@ void main() {
     for (final hide in [false, true]) {
       prefs.setHideWhatsNew(hide);
       await pumpHome(tester, const Size(1920, 1080));
-      await tester.tap(find.text('Movies').hitTestable().first);
+      // Movies: On Demand's default (its choices fold away in the column).
+      await tester.tap(find.text('On Demand').hitTestable().first);
       // The carousel turns its slides on a timer: no pumpAndSettle.
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));

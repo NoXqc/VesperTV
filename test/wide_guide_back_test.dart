@@ -239,7 +239,8 @@ void main() {
       (tester) async {
     await pumpHome(tester, const Size(1280, 720),
         television: true, movies: true);
-    await tester.tap(find.text('Movies'));
+    // Movies: On Demand's default (its choices fold in the column).
+    await tester.tap(find.text('On Demand'));
     await tester.pumpAndSettle();
     final group = find.text('Movie group 5');
     await tester.ensureVisible(group);
@@ -276,7 +277,8 @@ void main() {
   testWidgets('empty movie carousel keeps a real group selector',
       (tester) async {
     await pumpHome(tester, const Size(1280, 720), television: true);
-    await tester.tap(find.text('Movies'));
+    // Movies: On Demand's default (its choices fold in the column).
+    await tester.tap(find.text('On Demand'));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();

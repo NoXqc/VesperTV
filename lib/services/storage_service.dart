@@ -1332,6 +1332,12 @@ class StorageService {
   Future<void> setShowFavouritesTab(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyShowFavouritesTab), value);
 
+  /// See [AppConstants.keyTabOrder]; null = the default layout.
+  String? getTabOrder() => _prefs.getString(_vk(AppConstants.keyTabOrder));
+  Future<void> setTabOrder(String? json) => json == null
+      ? _prefs.remove(_vk(AppConstants.keyTabOrder))
+      : _prefs.setString(_vk(AppConstants.keyTabOrder), json);
+
   /// See [AppConstants.keyOnDemandDefault]; 'movies' unless set.
   String getOnDemandDefault() =>
       _prefs.getString(_vk(AppConstants.keyOnDemandDefault)) ?? 'movies';

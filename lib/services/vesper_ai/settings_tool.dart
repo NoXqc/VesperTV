@@ -25,6 +25,7 @@ class _AiSetting {
     this.phoneOnly = false,
     this.nextStart = false,
     this.shown,
+    this.parse,
   });
 
   final String key;
@@ -61,7 +62,11 @@ class _AiSetting {
   final Object Function(VesperToolbox box) read;
   final Future<void> Function(VesperToolbox box, Object value) write;
 
-  bool get isSwitch => choices == null && min == null;
+  /// A structured value (the tab layout): [raw] cleaned up into what
+  /// [read] gives, so the two compare.
+  final Object Function(Object? raw)? parse;
+
+  bool get isSwitch => choices == null && min == null && parse == null;
 }
 
 _AiSetting _switch(
@@ -712,6 +717,29 @@ final List<_AiSetting> _aiSettings = [
           'favourite shows (this profile). Off by default.',
       (b) => b.prefs.showFavouritesTab,
       (b, on) => b.prefs.setShowFavouritesTab(on)),
+  // Owner, 2026-12-08: the main tabs' order and which live in More.
+  _AiSetting(
+      'tab_order',
+      'tabs',
+      'Tab order',
+      'The main tabs (this profile): {"tabs": [...], "more": [...]}. tabs = '
+          'the pill / left column in order, more = the ones moved into '
+          'More menu. Ids: Home, search, multiview, sports, TV, ondemand, '
+          'hub, music, recordings. More, Settings, Update Content, Vesper AI '
+          'and Exit always stay in More. Keep at least 2 in tabs.',
+      read: (b) => b.prefs.tabLayoutJson,
+      parse: (raw) {
+        final (tabs, more) = AppPreferences.parseTabLayout(raw);
+        if (tabs.length < 2) {
+          throw VesperToolError('tab_order needs at least 2 tabs in "tabs".');
+        }
+        return jsonEncode({'tabs': tabs, 'more': more});
+      },
+      shown: (v) => '$v',
+      write: (b, v) async {
+        final (tabs, more) = AppPreferences.parseTabLayout(v);
+        b.prefs.setTabLayout(tabs, more);
+      }),
   // Owner, 2026-12-08: the On Demand tab (Movies / Series).
   _AiSetting(
       'on_demand_default',
@@ -993,6 +1021,7 @@ _AiSetting _settingFor(String key) {
 
 /// [raw] as [s] stores it: a bool, a choice key or a number in range.
 Object _settingValue(_AiSetting s, Object? raw) {
+  if (s.parse case final parse?) return parse(raw);
   if (s.isSwitch) {
     if (raw is bool) return raw;
     if (raw is num) return raw != 0;
@@ -1037,6 +1066,7 @@ Map<String, Object?> _describeSetting(VesperToolbox box, _AiSetting s) => {
       'name': s.label,
       'value': s.read(box),
       if (s.isSwitch) 'type': 'switch',
+      if (s.parse != null) 'type': 'layout',
       if (s.choices case final choices?) ...{
         'type': 'choice',
         'choices': [for (final c in choices) c.$1],

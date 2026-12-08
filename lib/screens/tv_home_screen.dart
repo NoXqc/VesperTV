@@ -484,12 +484,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           _focusNodeBuilt(primary)) {
         return;
       }
+      // A move asked for this frame ([_focusWhenBuilt]: after Move to More,
+      // a tab moved...) is where the remote goes, not the fallback.
+      final asked = _focusAsked;
+      if (asked != null && _focusNodeBuilt(asked)) {
+        asked.requestFocus();
+        return;
+      }
       debugPrint('GuideFocus: recovery (nothing focused, depth $_focusDepth)');
       if (_focusDepth == 1 && _focusNodeBuilt(_firstGroupRowFocusNode)) {
         _firstGroupRowFocusNode.requestFocus();
       } else {
         // Never leave a scope itself as the remote's invisible selector.
-        _tabFocusNode(_tab).requestFocus();
+        _landingNode().requestFocus();
       }
     });
   }
@@ -529,7 +536,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             _liveListController.jumpTo(0);
           }
         }
-        _tabFocusNode(tab).requestFocus();
+        _landingNode(tab).requestFocus();
       }
     });
   }
@@ -2609,19 +2616,101 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       ? tr('Series{tab}', const {'tab': ''})
       : _tabLabel(tab);
 
-  /// OK on On Demand: its default choice (hold OK picks it,
-  /// [_pickOnDemandDefault]). The remote stays on On Demand.
+  /// OK on On Demand: its default choice when no On Demand section is on
+  /// screen (one that is stays), then the remote goes INTO its choices
+  /// (owner, 1243: the sub-pill / the column's choices show only while the
+  /// remote is in them): the top pill's sub-pill opens on the current one,
+  /// the column's choice rows unfold with the remote on the current one.
+  /// One choice left: On Demand is that tab, the remote stays on it.
   void _openOnDemand() {
-    final tab = context.read<AppPreferences>().onDemandOpens;
+    final prefs = context.read<AppPreferences>();
+    final tab = _isOnDemandTab(_tab) && prefs.onDemandTabs.contains(_tab)
+        ? _tab
+        : prefs.onDemandOpens;
     if (tab == null) return;
     if (_tab != tab) _onTabChanged(tab);
-    final node = _onDemandNode(_onDemandTabs);
+    if (prefs.onDemandTabs.length < 2) {
+      final node = _onDemandNode(prefs.onDemandTabs);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _focusNodeBuilt(node) && !node.hasFocus) {
+          node.requestFocus();
+        }
+      });
+      return;
+    }
+    if (_topPill) {
+      // After the rebuild that gives the pill its sub-pill.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pillController.openSub();
+      });
+      WidgetsBinding.instance.scheduleFrame();
+    } else {
+      _unfoldOnDemandRows();
+    }
+  }
+
+  /// Opens the top pill's sub-pill (from [TvTopPill]'s own Down too).
+  final _pillController = TvTopPillController();
+
+  /// The column's On Demand choices are unfolded (only while the remote is
+  /// in them: [_watchOnDemandRows]).
+  final _onDemandRowsOpen = ValueNotifier<bool>(false);
+
+  /// The remote reached an unfolded choice row (until then a move
+  /// elsewhere doesn't fold them: they were just asked for).
+  bool _onDemandRowsEntered = false;
+
+  void _unfoldOnDemandRows() {
+    _onDemandRowsEntered = false;
+    _onDemandRowsOpen.value = true;
+    _focusWhenBuilt(_tabFocusNode(_tab), 3);
+  }
+
+  /// The node [_focusWhenBuilt] just asked for (the focus recovery honours
+  /// it instead of its own fallback).
+  FocusNode? _focusAsked;
+
+  /// [node] once it's built (a request on a node not attached yet lands
+  /// whenever it attaches: §10).
+  void _focusWhenBuilt(FocusNode node, int frames) {
+    _focusAsked = node;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _focusNodeBuilt(node) && !node.hasFocus) {
+      if (!mounted) return;
+      if (_focusNodeBuilt(node)) {
         node.requestFocus();
+        // Kept for this frame's focus recovery, then dropped.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (identical(_focusAsked, node)) _focusAsked = null;
+        });
+      } else if (frames > 0) {
+        _focusWhenBuilt(node, frames - 1);
       }
     });
+    WidgetsBinding.instance.scheduleFrame();
   }
+
+  /// The column's choice rows fold as soon as the remote leaves them (Up to
+  /// On Demand, Down past the last, Right into the page, another tab).
+  void _watchOnDemandRows() {
+    if (!_onDemandRowsOpen.value) return;
+    final primary = FocusManager.instance.primaryFocus;
+    if (_onColumnChoice(primary)) {
+      _onDemandRowsEntered = true;
+      return;
+    }
+    if (_onDemandRowsEntered ||
+        !identical(primary, _onDemandNode(_onDemandTabs))) {
+      _onDemandRowsEntered = false;
+      _onDemandRowsOpen.value = false;
+    }
+  }
+
+  /// [node] is one of the column's unfolded On Demand choice rows.
+  bool _onColumnChoice(FocusNode? node) =>
+      !_topPill &&
+      _onDemandRowsOpen.value &&
+      _onDemandTabs.length > 1 &&
+      _onDemandTabs.any((t) => identical(_tabFocusNodes[t], node));
 
   /// Hold OK on On Demand: which choice OK on it opens (per profile).
   Future<void> _pickOnDemandDefault() async {
@@ -2682,12 +2771,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     ];
   }
 
-  /// The sub-pill's current choice, when it's built: where Up from the
-  /// page and Back from the groups land with the top pill.
-  FocusNode? get _subPillNode {
-    if (_onDemandSubItems().isEmpty) return null;
-    final node = _tabFocusNode(_tab);
-    return _focusNodeBuilt(node) ? node : null;
+  /// Where "focus the tab on screen" lands ([tab], else the tab on
+  /// screen): its slot / row, On Demand's own when its choices aren't open
+  /// (they show only while the remote is in them), More's when the tab
+  /// lives in More (owner, 2026-12-08: Move to More).
+  FocusNode _landingNode([String? tab]) {
+    tab ??= _tab;
+    final prefs = context.read<AppPreferences>();
+    final dest = _isOnDemandTab(tab) ? 'ondemand' : tab;
+    if (prefs.moreTabs.contains(dest)) return _tabFocusNode(_moreNodeKey);
+    if (dest == 'ondemand') return _onDemandNode(prefs.onDemandTabs);
+    return _tabFocusNode(tab);
   }
 
   /// The remote is on one of the sub-pill's choices.
@@ -3796,9 +3890,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       }
       return;
     }
+    if (_movingTab != null) {
+      _endTabMove();
+      return;
+    }
     if (_focusDepth == 0) {
-      // The sub-pill: back to On Demand in the main pill first.
-      if (_onSubPill) {
+      // The sub-pill / the column's choices: back to On Demand first.
+      if (_onSubPill ||
+          _onColumnChoice(FocusManager.instance.primaryFocus)) {
         _onDemandNode(_onDemandTabs).requestFocus();
         return;
       }
@@ -3850,12 +3949,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         (_timelineGuideKey.currentState?.focusEntry() ?? false)) {
       return;
     }
-    // Top pill with On Demand on screen: Back from the groups lands on the
-    // sub-pill's choice (content -> groups -> sub-pill -> main tabs).
+    // Back / Left to the tabs: the row / slot left there, else (a folded
+    // choice, a closed sub-pill, nothing yet) the tab on screen's own.
     if (target == 0) {
-      final sub = _subPillNode;
-      if (sub != null) {
-        sub.requestFocus();
+      final remembered = _col0Scope.focusedChild;
+      final landing = _landingNode();
+      if ((remembered == null || !_focusNodeBuilt(remembered)) &&
+          _focusNodeBuilt(landing)) {
+        landing.requestFocus();
         return;
       }
     }
@@ -3983,6 +4084,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // Apple TV: a move onto / off On Demand's sub-pill rebuilds nothing, and
     // Menu's "leave the app" must follow it ([_appleTvFocusMoved]).
     if (isAppleTv) FocusManager.instance.addListener(_appleTvFocusMoved);
+    // The column's On Demand choices fold when the remote leaves them.
+    FocusManager.instance.addListener(_watchOnDemandRows);
     if (RecordingService.serverRecordingsOnly) {
       Tuliprox.instance.serverDvr.addListener(_serverDvrChanged);
       DispatcharrDvr.instance.serverDvr.addListener(_serverDvrChanged);
@@ -4050,7 +4153,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       if (ModalRoute.of(context)?.isCurrent == false) return;
       final primary = FocusManager.instance.primaryFocus;
       if (primary == null || primary is FocusScopeNode) {
-        _tabFocusNode(_initialTab).requestFocus();
+        _landingNode(_initialTab).requestFocus();
       }
     });
     unawaited(_checkForUpdateOnLaunch());
@@ -4141,6 +4244,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       HomeScreen.rootPill.value = null;
     }
     FocusManager.instance.removeListener(_appleTvFocusMoved);
+    FocusManager.instance.removeListener(_watchOnDemandRows);
+    _onDemandRowsOpen.dispose();
     Tuliprox.instance.serverDvr.removeListener(_serverDvrChanged);
     DispatcharrDvr.instance.serverDvr.removeListener(_serverDvrChanged);
     RecordingService.instance.networkFolderSet
@@ -4237,7 +4342,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         _holdGuideLayout = false;
         if (!_gridFocusHasPrimary()) {
           debugPrint('GuideFocus: guide never took focus, tabs column');
-          _tabFocusNode(_tab).requestFocus();
+          _landingNode().requestFocus();
           setState(() => _focusDepth = 0);
         }
       });
@@ -5326,10 +5431,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   void _focusPill() {
     if (_focusDepth > 0) _pillReturnDepth = _focusDepth;
-    // On Demand on screen: the sub-pill (it's what sits above the page).
-    final sub = _subPillNode;
-    if (sub != null) {
-      sub.requestFocus();
+    // The tab on screen's slot: On Demand's own, its sub-pill closed (owner,
+    // 1243: OK / Down opens it again).
+    final node = _landingNode();
+    if (_focusNodeBuilt(node)) {
+      node.requestFocus();
       return;
     }
     _col0Scope.requestFocus();
@@ -5377,95 +5483,292 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     unawaited(Navigator.of(home).maybePop());
   }
 
-  /// The pill's slots, in the tabs column's order; [home] = Home's own pill
-  /// (its slots leave Home first, like Back then the tab). Settings and
-  /// Update Content are in More (owner, 1077: "Move update content and
-  /// settings inside More so everything fits inside").
+  /// The pill's slots in the viewer's tab order ([_shownTabs]), then More;
+  /// [home] = Home's own pill (its slots leave Home first, like Back then
+  /// the tab; no hold menu there).
   List<TvPillItem> _pillItems({BuildContext? home}) {
-    final prefs = context.read<AppPreferences>();
     final onHome = home != null;
-    void go(VoidCallback action) => _pillGo(home, action);
-
-    void openTab(String tab) {
-      _onTabChanged(tab);
-      _tabFocusNode(tab).requestFocus();
-    }
-
     return [
-      if (!prefs.homeHidden)
+      for (final (id, spec) in _shownTabs())
         TvPillItem(
-          id: 'Home',
-          icon: Icons.home_outlined,
-          label: tr('Home'),
-          selected: onHome,
-          focusNode: onHome ? null : _tabFocusNode('Home'),
-          onTap: (_) {
-            if (!onHome) _openHome();
-          },
+          id: id,
+          icon: spec.icon,
+          label: spec.label,
+          twoLines: id == 'ondemand',
+          selected: !onHome && _destOnScreen(id),
+          focusNode: onHome ? null : _destNode(id),
+          onTap: (_) => _movingTab != null
+              ? _endTabMove()
+              : _openDest(id, home: home),
+          onHold: onHome ? null : (_) => unawaited(_mainTabMenu(id)),
+          onMoveStep: !onHome && _movingTab == id ? _moveTab : null,
         ),
-      TvPillItem(
-          id: 'search',
-          icon: Icons.search,
-          label: tr('Search'),
-          onTap: (_) => go(_openSearch)),
-      if (!prefs.hideMultiview)
-        TvPillItem(
-            id: 'multiview',
-            icon: Icons.grid_view,
-            label: tr('Multiview'),
-            onTap: (_) => go(_openMultiview)),
-      if (!prefs.sportsTabHidden)
-        TvPillItem(
-            id: 'sports',
-            icon: Icons.sports_hockey,
-            label: AppConstants.sportsTabName,
-            onTap: (_) => go(_openSports)),
-      if (!prefs.isTabHidden('TV'))
-        TvPillItem(
-          id: 'TV',
-          icon: _tabIcons['TV']!,
-          label: _tabLabel('TV'),
-          selected: !onHome && _tab == 'TV',
-          focusNode: onHome ? null : _tabFocusNode('TV'),
-          onTap: (_) => go(() => openTab('TV')),
-        ),
-      if (prefs.onDemandTabs case final onDemand when onDemand.isNotEmpty)
-        TvPillItem(
-          id: 'ondemand',
-          icon: Icons.video_library_outlined,
-          label: tr('On Demand'),
-          twoLines: true,
-          selected: !onHome && _isOnDemandTab(_tab),
-          focusNode: onHome ? null : _onDemandNode(onDemand),
-          onTap: (_) => go(onHome
-              ? () {
-                  final tab = prefs.onDemandOpens;
-                  if (tab != null) openTab(tab);
-                }
-              : _openOnDemand),
-          // One choice left: nothing to pick, a hold is a press.
-          onHold: onDemand.length < 2
-              ? null
-              : (_) => unawaited(_pickOnDemandDefault()),
-        ),
-      if (!prefs.hideArchive)
-        TvPillItem(
-            id: 'hub',
-            icon: Icons.local_movies_outlined,
-            label: tr('Media Hub'),
-            onTap: (_) => go(_openMediaHub)),
-      if (!prefs.musicTabHidden)
-        TvPillItem(
-            id: 'music',
-            icon: Icons.graphic_eq,
-            label: 'V-Musik',
-            onTap: (_) => go(_openMusic)),
       TvPillItem(
           id: 'more',
           icon: Icons.more_horiz,
           label: tr('More'),
-          onTap: (slot) => _openPillMore(slot, home: home)),
+          focusNode: onHome ? null : _tabFocusNode(_moreNodeKey),
+          onTap: (slot) => _movingTab != null
+              ? _endTabMove()
+              : _openPillMore(slot, home: home)),
     ];
+  }
+
+  // ---- The main tabs' order, Move and More (owner, 2026-12-08) ------------
+
+  /// A main tab ([AppPreferences.mainTabIds]) as shown here, or null when
+  /// it's hidden (Settings > Appearance > Tabs) or has nothing to open.
+  ({IconData icon, String label})? _destSpec(String id) {
+    final prefs = context.read<AppPreferences>();
+    return switch (id) {
+      'Home' => prefs.homeHidden
+          ? null
+          : (icon: Icons.home_outlined, label: tr('Home')),
+      'search' => (icon: Icons.search, label: tr('Search')),
+      'multiview' => prefs.hideMultiview
+          ? null
+          : (icon: Icons.grid_view, label: tr('Multiview')),
+      'sports' => prefs.sportsTabHidden
+          ? null
+          : (icon: Icons.sports_hockey, label: AppConstants.sportsTabName),
+      'TV' => prefs.isTabHidden('TV')
+          ? null
+          : (icon: _tabIcons['TV']!, label: _tabLabel('TV')),
+      'ondemand' => prefs.onDemandTabs.isEmpty
+          ? null
+          : (icon: Icons.video_library_outlined, label: tr('On Demand')),
+      'hub' => prefs.hideArchive
+          ? null
+          : (icon: Icons.local_movies_outlined, label: tr('Media Hub')),
+      'music' => prefs.musicTabHidden
+          ? null
+          : (icon: Icons.graphic_eq, label: 'V-Musik'),
+      'recordings' => prefs.hideRecordings
+          ? null
+          : RecordingService.downloadsSupported
+              ? (
+                  icon: RecordingService.supported
+                      ? Icons.fiber_smart_record_outlined
+                      : Icons.download_outlined,
+                  label: RecordingService.supported
+                      ? tr('Recordings')
+                      : tr('Downloads')
+                )
+              // Apple TV (no recording, no downloads): the Tuliprox
+              // server's recordings / the network folder's videos, once
+              // there are some.
+              : RecordingService.serverRecordingsOnly &&
+                      _serverRecordingsShown
+                  ? (
+                      icon: Icons.fiber_smart_record_outlined,
+                      label: tr('Recordings')
+                    )
+                  : null,
+      _ => null,
+    };
+  }
+
+  /// The tabs in the pill / column, in order ([_movingOrder] while one
+  /// moves), the hidden ones left out.
+  List<(String, ({IconData icon, String label}))> _shownTabs() => [
+        for (final id in _movingOrder ?? context.read<AppPreferences>().tabOrder)
+          if (_destSpec(id) case final spec?) (id, spec)
+      ];
+
+  /// The tab moved into More, shown there (in their order).
+  List<(String, ({IconData icon, String label}))> _shownMoreTabs() => [
+        for (final id in context.read<AppPreferences>().moreTabs)
+          if (_destSpec(id) case final spec?) (id, spec)
+      ];
+
+  /// A main tab's slot / row node (also where Move keeps the remote).
+  FocusNode _destNode(String id) => switch (id) {
+        'Home' || 'TV' => _tabFocusNode(id),
+        'ondemand' => _onDemandNode(_onDemandTabs),
+        _ => _tabFocusNode('#$id'),
+      };
+
+  /// [id] is what's on screen (TV, On Demand's section).
+  bool _destOnScreen(String id) => switch (id) {
+        'TV' => _tab == 'TV',
+        'ondemand' => _isOnDemandTab(_tab),
+        _ => false,
+      };
+
+  /// Opens main tab [id] (from Home's pill: Home closes first).
+  void _openDest(String id, {BuildContext? home}) {
+    void go(VoidCallback action) => _pillGo(home, action);
+    void openTab(String tab) {
+      _onTabChanged(tab);
+      _focusWhenBuilt(_landingNode(tab), 2);
+    }
+
+    switch (id) {
+      case 'Home':
+        if (home == null) _openHome();
+      case 'search':
+        go(_openSearch);
+      case 'multiview':
+        go(_openMultiview);
+      case 'sports':
+        go(_openSports);
+      case 'TV':
+        go(() => openTab('TV'));
+      case 'ondemand':
+        // From Home's pill too: OK on On Demand opens its default and puts
+        // the remote in its choices.
+        go(_openOnDemand);
+      case 'hub':
+        go(_openMediaHub);
+      case 'music':
+        go(_openMusic);
+      case 'recordings':
+        go(() => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const RecordingsScreen())));
+    }
+  }
+
+  /// The tab being moved ([_moveTab]) and the order while it moves (saved
+  /// when the move ends).
+  String? _movingTab;
+  List<String>? _movingOrder;
+
+  /// Hold OK on a main tab (owner, 2026-12-08): Move, Move to More, On
+  /// Demand's Open by default…, Reset tab order.
+  Future<void> _mainTabMenu(String id) async {
+    final prefs = context.read<AppPreferences>();
+    final shown = _shownTabs().length;
+    final options = <(String, IconData, String)>[
+      if (shown >= 2) ('move', Icons.swap_horiz, tr('Move')),
+      // At least two tabs stay besides More.
+      if (shown > 2) ('more', Icons.more_horiz, tr('Move to More')),
+      if (id == 'ondemand' && prefs.onDemandTabs.length > 1)
+        ('default', Icons.star_outline, tr('Open by default…')),
+      if (!prefs.tabLayoutIsDefault)
+        ('reset', Icons.restart_alt, tr('Reset tab order')),
+    ];
+    if (options.isEmpty) return;
+    final picked = await _tabMenu(_destSpec(id)?.label ?? '', options);
+    if (!mounted || picked == null) return;
+    switch (picked) {
+      case 'move':
+        _startTabMove(id);
+      case 'more':
+        _moveToMore(id);
+      case 'default':
+        await _pickOnDemandDefault();
+      case 'reset':
+        _resetTabs();
+    }
+  }
+
+  /// Hold OK on a tab in More's menu: Move to tabs (+ On Demand's Open by
+  /// default…, Reset tab order).
+  Future<void> _moreTabMenu(String id, BuildContext? home) async {
+    final prefs = context.read<AppPreferences>();
+    final options = <(String, IconData, String)>[
+      ('tabs', Icons.view_week_outlined, tr('Move to tabs')),
+      if (id == 'ondemand' && prefs.onDemandTabs.length > 1)
+        ('default', Icons.star_outline, tr('Open by default…')),
+      if (!prefs.tabLayoutIsDefault)
+        ('reset', Icons.restart_alt, tr('Reset tab order')),
+    ];
+    final picked = await _tabMenu(_destSpec(id)?.label ?? '', options);
+    if (!mounted || picked == null) return;
+    switch (picked) {
+      case 'tabs':
+        // Back in the pill / column, just before More; the remote on it.
+        prefs.setTabLayout([...prefs.tabOrder, id],
+            [for (final m in prefs.moreTabs) if (m != id) m]);
+        if (home == null) _focusWhenBuilt(_destNode(id), 3);
+      case 'default':
+        await _pickOnDemandDefault();
+      case 'reset':
+        _resetTabs();
+    }
+  }
+
+  Future<String?> _tabMenu(
+          String title, List<(String, IconData, String)> options) =>
+      showGlassMenu<String>(
+        context: context,
+        builder: (dialogContext) => SwallowHeldActivate(
+          child: GlassMenuDialog(
+            maxWidth: 320,
+            title: Text(title),
+            children: [
+              for (final (i, (value, icon, label)) in options.indexed)
+                TvDialogOption(
+                  autofocus: i == 0,
+                  onPressed: () => Navigator.of(dialogContext).pop(value),
+                  child: Row(children: [
+                    Icon(icon, size: 18),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(label)),
+                  ]),
+                ),
+            ],
+          ),
+        ),
+      );
+
+  void _startTabMove(String id) {
+    setState(() {
+      _movingTab = id;
+      _movingOrder = [...context.read<AppPreferences>().tabOrder];
+    });
+    _focusWhenBuilt(_destNode(id), 2);
+  }
+
+  /// Move mode: swaps the moving tab with its shown neighbour (hidden tabs
+  /// keep their place); stops at both ends.
+  void _moveTab(int delta) {
+    final id = _movingTab;
+    final order = _movingOrder;
+    if (id == null || order == null) return;
+    final shown = [for (final (t, _) in _shownTabs()) t];
+    final at = shown.indexOf(id) + delta;
+    if (at < 0 || at >= shown.length) return;
+    final next = [...order];
+    final a = next.indexOf(id), b = next.indexOf(shown[at]);
+    next[a] = shown[at];
+    next[b] = id;
+    setState(() => _movingOrder = next);
+    // A row / slot built again with its node: keep the remote on it.
+    _focusWhenBuilt(_destNode(id), 2);
+  }
+
+  /// OK / Back in Move mode: the order is saved (per profile).
+  void _endTabMove() {
+    final id = _movingTab;
+    final order = _movingOrder;
+    if (id == null || order == null) return;
+    final prefs = context.read<AppPreferences>();
+    setState(() {
+      _movingTab = null;
+      _movingOrder = null;
+    });
+    prefs.setTabLayout(order, prefs.moreTabs);
+    _focusWhenBuilt(_destNode(id), 2);
+  }
+
+  /// Move to More: the tab leaves the pill / column for More's menu (after
+  /// Settings); the remote lands on the tab beside it.
+  void _moveToMore(String id) {
+    final prefs = context.read<AppPreferences>();
+    final shown = [for (final (t, _) in _shownTabs()) t];
+    final at = shown.indexOf(id);
+    final neighbour = at + 1 < shown.length
+        ? shown[at + 1]
+        : (at > 0 ? shown[at - 1] : null);
+    prefs.setTabLayout([for (final t in prefs.tabOrder) if (t != id) t],
+        [...prefs.moreTabs, id]);
+    if (neighbour != null) _focusWhenBuilt(_destNode(neighbour), 3);
+  }
+
+  void _resetTabs() {
+    context.read<AppPreferences>().resetTabLayout();
+    _focusWhenBuilt(_landingNode(), 3);
   }
 
   /// A pill slot's action: from Home's own pill, leave Home first.
@@ -5484,27 +5787,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   List<RollDownMenuItem<String>> _pillMoreItems({required bool onHome}) {
     final prefs = context.read<AppPreferences>();
     return [
-      // Recordings moved out of the main tabs (owner, 2026-12-08).
-      if (RecordingService.downloadsSupported && !prefs.hideRecordings)
-        RollDownMenuItem(
-            value: 'recordings',
-            icon: RecordingService.supported
-                ? Icons.fiber_smart_record_outlined
-                : Icons.download_outlined,
-            label: RecordingService.supported
-                ? tr('Recordings')
-                : tr('Downloads'))
-      // Apple TV (no recording, no downloads): the Tuliprox server's
-      // recordings / the network folder's videos, once there are some.
-      else if (RecordingService.serverRecordingsOnly &&
-          !prefs.hideRecordings &&
-          _serverRecordingsShown)
-        RollDownMenuItem(
-            value: 'recordings',
-            icon: Icons.fiber_smart_record_outlined,
-            label: tr('Recordings')),
       RollDownMenuItem(
           value: 'settings', icon: Icons.settings, label: tr('Settings')),
+      // The tabs moved here (Recordings by default), after Settings (owner,
+      // 2026-12-08); hold OK on one = Move to tabs.
+      for (final (id, spec) in _shownMoreTabs())
+        RollDownMenuItem(
+            value: 'tab:$id',
+            icon: spec.icon,
+            label: spec.label,
+            holdValue: onHome ? null : 'hold:$id'),
       RollDownMenuItem(
           value: 'update',
           icon: Icons.playlist_add_check,
@@ -5547,12 +5839,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (!mounted || pick == null) return;
     // From Home's pill: Home still open.
     if (home != null && !home.mounted) return;
+    if (pick.startsWith('tab:')) {
+      _openDest(pick.substring(4), home: home);
+      return;
+    }
+    if (pick.startsWith('hold:')) {
+      unawaited(_moreTabMenu(pick.substring(5), home));
+      return;
+    }
     switch (pick) {
-      case 'recordings':
-        _pillGo(
-            home,
-            () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const RecordingsScreen())));
       case 'settings':
         _pillGo(home, _openSettings);
       case 'update':
@@ -5593,6 +5888,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   scope: _col0Scope,
                   subItems: _onDemandSubItems(),
                   subAnchorId: 'ondemand',
+                  controller: _pillController,
                   slotWidth: _compactUi ? 64 : (_largeUi ? 84 : 72),
                   trailing: PillBarStatus(showClock: prefs.showClock),
                   onDown: _leavePillDown,
@@ -7006,14 +7302,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// playlist), listed under the tabs it sits beside (Movies / TV Shows,
   /// all three switchable in Settings > General > Tabs). Parks a background
   /// live channel first, like entering Movies/TV Shows.
-  Widget _archiveRow(bool collapsed) => _SelectableRow(
-        icon: Icons.local_movies_outlined,
-        label: tr('Media Hub'),
-        selected: false,
-        collapsed: collapsed,
-        onTap: _openMediaHub,
-      );
-
   void _openMediaHub() {
     _returnToTv = true;
     _parkLiveChannel(resumeOnReturn: true);
@@ -7097,147 +7385,135 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }));
   }
 
-  /// [_tabFocusNodes]' key for the column's More row.
+  /// [_tabFocusNodes]' key for More's slot / row.
   static const _moreNodeKey = '#more';
 
-  /// The column's On Demand row and, with two or more choices, its choices
-  /// indented under it (always shown: calm, one row per choice), after the
-  /// TV row. OK on On Demand opens its default choice, hold OK picks that default; OK on a
-  /// choice opens it. The remote moves through them like any row of the
-  /// column; Right goes into the page.
-  List<Widget> _onDemandRows(bool collapsed) {
-    final prefs = context.watch<AppPreferences>();
-    final tabs = prefs.onDemandTabs;
-    final single = tabs.length == 1;
-    return [
-      // TV: its own tab, as before On Demand (owner, 2026-12-08).
-      if (!prefs.isTabHidden('TV'))
-        _SelectableRow(
-          icon: _tabIcons['TV']!,
-          label: _tabLabel('TV'),
-          selected: _tab == 'TV',
-          collapsed: collapsed,
-          focusNode: _tabFocusNode('TV'),
-          onTap: () => _onTabChanged('TV'),
-        ),
-      if (tabs.isNotEmpty)
-      HoldToActivate(
-        onTap: _openOnDemand,
-        onHold: single ? null : () => unawaited(_pickOnDemandDefault()),
+  /// The column's row for main tab [id]: OK opens it, hold OK = its menu
+  /// (Move, Move to More...), Move mode shows ▲ ▼ (taps move it too).
+  Widget _destRow(String id, ({IconData icon, String label}) spec,
+      bool collapsed) {
+    final moving = _movingTab == id;
+    void tap() => _movingTab != null ? _endTabMove() : _openDest(id);
+    void hold() => unawaited(_mainTabMenu(id));
+    return KeyedSubtree(
+      key: ValueKey('tab-row-$id'),
+      child: HoldToActivate(
+        onTap: tap,
+        onHold: _movingTab != null ? null : hold,
         child: _SelectableRow(
-          icon: Icons.video_library_outlined,
-          label: tr('On Demand'),
-          // With choices under it, the choice on screen is the selected
-          // row; alone, On Demand is that tab.
-          selected: single && _isOnDemandTab(_tab),
+          icon: spec.icon,
+          label: spec.label,
+          labelBuilder: id == 'sports'
+              ? (style) => SportsTrakName(style: style)
+              : null,
+          selected: moving || _destOnScreen(id) || (id == 'Home' && _tab == 'Home'),
           collapsed: collapsed,
-          focusNode: _onDemandNode(tabs),
-          onTap: _openOnDemand,
-          onLongPress: single ? null : () => unawaited(_pickOnDemandDefault()),
+          focusNode: _destNode(id),
+          onTap: tap,
+          onLongPress: _movingTab != null ? null : hold,
+          // On Demand: which section is open (its choices are folded).
+          subtitle: id == 'ondemand' &&
+                  _isOnDemandTab(_tab) &&
+                  _onDemandTabs.length > 1 &&
+                  !collapsed
+              ? Text(_onDemandLabel(_tab), style: const TextStyle(fontSize: 11))
+              : null,
+          trailing: moving
+              ? Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (final (icon, step) in const [
+                    (Icons.keyboard_arrow_up, -1),
+                    (Icons.keyboard_arrow_down, 1),
+                  ])
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _moveTab(step),
+                      child: Icon(icon, size: 20),
+                    ),
+                ])
+              : null,
         ),
       ),
-      if (!single)
-        for (final tab in tabs)
-          Padding(
-            padding: EdgeInsets.only(left: collapsed ? 0 : 18),
-            child: _SelectableRow(
-              icon: _tabIcons[tab]!,
-              label: _onDemandLabel(tab),
-              selected: _tab == tab,
-              collapsed: collapsed,
-              focusNode: _tabFocusNode(tab),
-              fontSize: 13,
-              onTap: () => _onTabChanged(tab),
-            ),
-          ),
-    ];
+    );
+  }
+
+  /// On Demand's choice rows, indented under it: folded unless the remote
+  /// is in them (OK on On Demand unfolds them with the remote on the
+  /// current one; owner's photo of 1243: "it isn't collapsible").
+  Widget _onDemandChoiceRows(bool collapsed) {
+    final tabs = _onDemandTabs;
+    if (tabs.length < 2) return const SizedBox.shrink();
+    return ValueListenableBuilder<bool>(
+      valueListenable: _onDemandRowsOpen,
+      builder: (context, open, _) => !open
+          ? const SizedBox.shrink()
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final tab in tabs)
+                Padding(
+                  padding: EdgeInsets.only(left: collapsed ? 0 : 18),
+                  child: _SelectableRow(
+                    icon: _tabIcons[tab]!,
+                    label: _onDemandLabel(tab),
+                    selected: _tab == tab,
+                    collapsed: collapsed,
+                    focusNode: _tabFocusNode(tab),
+                    fontSize: 13,
+                    onTap: () => _onTabChanged(tab),
+                  ),
+                ),
+            ]),
+    );
   }
 
   Widget _buildTabsColumn({required bool collapsed}) {
-    return ListView(
-      children: [
-        // Home: profiles strip + rows across the app (HomeScreen). It also
-        // replaced this column's profile row (owner, 2026-10-23).
-        if (!context.watch<AppPreferences>().homeHidden)
-          _SelectableRow(
-            icon: Icons.home_outlined,
-            label: tr('Home'),
-            selected: _tab == 'Home',
-            collapsed: collapsed,
-            focusNode: _tabFocusNode('Home'),
-            onTap: _openHome,
-          ),
-        _SelectableRow(
-          icon: Icons.search,
-          label: tr('Search'),
-          selected: false,
-          collapsed: collapsed,
-          onTap: _openSearch,
-        ),
-        // Windows only — requested directly, citing TiviMate's own
-        // multiview (works fine even on a Fire Stick) and that a Windows
-        // PC has far more headroom than any box this app otherwise
-        // targets. See DesktopMultiviewScreen's own doc comment for why
-        // this doesn't extend to mobile/TV: `media_kit`'s texture-based
-        // rendering is what actually makes several simultaneous players
-        // safe, and only Windows has that player at all.
-        // TiviMate's own multiview runs fine even on older Fire Sticks —
-        // requested directly, so this isn't Windows-only the way most of
-        // this session's other desktop-specific work has been. Windows
-        // keeps its mouse-driven, media_kit-backed screen; every other
-        // platform gets a separate, remote-first one built around
-        // video_player_hdr instead (there is no cross-platform video
-        // engine in this app — see pubspec.yaml's media_kit comment).
-        if (!context.watch<AppPreferences>().hideMultiview)
-          _SelectableRow(
-            icon: Icons.grid_view,
-            label: tr('Multiview'),
-            selected: false,
-            collapsed: collapsed,
-            onTap: _openMultiview,
-          ),
-        // Its own full-screen page (like Search), not a tab in these
-        // columns: league/day/game rows don't fit the groups -> content
-        // column model.
-        // Portrait phone: these live in the bottom tab bar instead.
-        if (!_compact) ...[
-          if (!context.watch<AppPreferences>().sportsTabHidden)
-            _SelectableRow(
-              icon: Icons.sports_hockey,
-              label: AppConstants.sportsTabName,
-              labelBuilder: (style) => SportsTrakName(style: style),
+    // Rebuilt with the viewer's tab switches and order.
+    context.watch<AppPreferences>();
+    return Focus(
+      // Listen-only (CLAUDE.md §10): Move mode's Up / Down.
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, event) {
+        if (_movingTab == null || event is KeyUpEvent) {
+          return KeyEventResult.ignored;
+        }
+        final key = event.logicalKey;
+        if (key == LogicalKeyboardKey.arrowUp ||
+            key == LogicalKeyboardKey.arrowDown) {
+          _moveTab(key == LogicalKeyboardKey.arrowUp ? -1 : 1);
+          return KeyEventResult.handled;
+        }
+        if (key == LogicalKeyboardKey.arrowLeft ||
+            key == LogicalKeyboardKey.arrowRight) {
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: ListView(
+        children: [
+          // The viewer's tabs in order (Settings > hold OK > Move), each
+          // row evenly spaced: no blank spacer rows (owner's photo of 1243).
+          for (final (id, spec) in _shownTabs()) ...[
+            _destRow(id, spec, collapsed),
+            if (id == 'ondemand') _onDemandChoiceRows(collapsed),
+          ],
+          // A thin line before More.
+          Divider(height: 9, color: _columnLineColor ?? Colors.white24),
+          // More (owner, 2026-12-08): Settings, the tabs moved there
+          // (Recordings by default), Update Content, Vesper AI, Sort groups,
+          // a computer's window rows and Exit, the top pill's same menu.
+          Builder(
+            builder: (rowContext) => _SelectableRow(
+              icon: Icons.more_horiz,
+              label: tr('More'),
               selected: false,
               collapsed: collapsed,
-              onTap: _openSports,
+              focusNode: _tabFocusNode(_moreNodeKey),
+              onTap: () => _movingTab != null
+                  ? _endTabMove()
+                  : _openPillMore(rowContext),
             ),
-          Divider(height: 16, color: _columnLineColor ?? Colors.white24),
-          ..._onDemandRows(collapsed),
-          if (!context.watch<AppPreferences>().hideArchive)
-            _archiveRow(collapsed),
-          if (!context.watch<AppPreferences>().musicTabHidden)
-            _SelectableRow(
-              icon: Icons.graphic_eq,
-              label: 'V-Musik',
-              selected: false,
-              collapsed: collapsed,
-              onTap: _openMusic,
-            ),
+          ),
         ],
-        Divider(height: 16, color: _columnLineColor ?? Colors.white24),
-        // More (owner, 2026-12-08): Recordings, Settings, Update
-        // Content, Vesper AI, Sort groups, a computer's window rows and
-        // Exit, the top pill's same menu.
-        Builder(
-          builder: (rowContext) => _SelectableRow(
-            icon: Icons.more_horiz,
-            label: tr('More'),
-            selected: false,
-            collapsed: collapsed,
-            focusNode: _tabFocusNode(_moreNodeKey),
-            onTap: () => _openPillMore(rowContext),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
