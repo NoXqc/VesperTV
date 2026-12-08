@@ -507,7 +507,7 @@ class EpgService extends ChangeNotifier {
       // Search's programme index, off the launch: a Fire Stick's first minute
       // is the next hours' slice (35 s) and then the guide update.
       unawaited(Future<void>.delayed(
-          const Duration(minutes: 3), _buildSearchIndexWhenIdle));
+          const Duration(minutes: 3), buildSearchIndexWhenIdle));
     } catch (e) {
       debugPrint('EpgService.init: $e');
     }
@@ -902,7 +902,7 @@ class EpgService extends ChangeNotifier {
       if (_searchIndexAfterUpdate) {
         _searchIndexAfterUpdate = false;
         unawaited(Future<void>.delayed(
-            const Duration(seconds: 10), _buildSearchIndexWhenIdle));
+            const Duration(seconds: 10), buildSearchIndexWhenIdle));
       }
       if (cue) updating.value = null;
       _syncLoadingGuide();
@@ -1211,9 +1211,6 @@ class EpgService extends ChangeNotifier {
     final until = now.add(ahead);
     try {
       final watch = Stopwatch()..start();
-      // A guide from before the search index: built now, once (instant when
-      // it is there); without it each search read the window's rows.
-      if (!_db.searchIndexReady) await _db.buildSearchIndex();
       final from = now.millisecondsSinceEpoch;
       final to = until.millisecondsSinceEpoch;
       // Titles starting with the first word first (the best rank), then the
@@ -1259,9 +1256,19 @@ class EpgService extends ChangeNotifier {
   /// after a guide update that runs now ends.
   bool _searchIndexAfterUpdate = false;
 
-  void _buildSearchIndexWhenIdle() {
+  /// Never during a guide update or the launch's work (PerfDiagnostics'
+  /// jobs: a minute later then), never from a search: the owner's first
+  /// search 40 s after a launch built it on top of the launch (LOG-XDMFCK:
+  /// a 21 s programme search). A guide without it is searched as is.
+  @visibleForTesting
+  void buildSearchIndexWhenIdle() {
     if (isLoading) {
       _searchIndexAfterUpdate = true;
+      return;
+    }
+    if (PerfDiagnostics.activeJobs.isNotEmpty) {
+      unawaited(Future<void>.delayed(
+          const Duration(minutes: 1), buildSearchIndexWhenIdle));
       return;
     }
     unawaited(_db.buildSearchIndex());

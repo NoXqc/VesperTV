@@ -175,6 +175,10 @@ class PerfDiagnostics {
   static final List<String> _marks = [];
   static final Set<String> _marked = {};
   static final List<String> _active = [];
+
+  /// The [task]s running now (launch work: epgInit, preload, sync...): an
+  /// index build waits while there are any (LOG-XDMFCK).
+  static List<String> get activeJobs => List.unmodifiable(_active);
   static int _startupMaxBuildMs = 0;
   static int _windowMaxBuildMs = 0;
 

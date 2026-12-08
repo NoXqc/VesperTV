@@ -199,10 +199,14 @@ void main() {
 
   const both = {'idx_vod_search', 'idx_series_search'};
 
-  test('opening makes no search index; the first search does', () async {
+  // LOG-XDMFCK (2026-12-08): a first search 40 s after a launch built them
+  // on top of the launch's work. Only main.dart's idle timer builds them.
+  test('opening and searching make no search index; the timer does', () async {
     await catalog.upsertVodCategory('p', 'Movies', [movie('1', 'Spider-Man')]);
     expect(await searchIndexes(), isEmpty, reason: 'not at open');
     expect(await catalog.searchVod('spider', ['p']), hasLength(1));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(await searchIndexes(), isEmpty, reason: 'not from a search');
     await catalog.buildSearchIndexes();
     expect(await searchIndexes(), both);
     expect(await catalog.searchVod('spider', ['p']), hasLength(1));

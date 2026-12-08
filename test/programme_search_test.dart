@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/epg_program.dart';
 import 'package:nox_iptv/services/epg_database.dart';
 import 'package:nox_iptv/services/epg_service.dart';
+import 'package:nox_iptv/services/perf_diagnostics.dart';
 import 'package:nox_iptv/services/programme_search.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/title_search.dart';
@@ -177,7 +178,9 @@ void main() {
       expect(await of('spider man'), ['Spider-Man']);
     });
 
-    test('a guide from before gets the search index on its first search',
+    // LOG-XDMFCK: a first search 40 s after a launch built it (9.6 s) on top
+    // of the launch's work. The search answers without it; the timer builds.
+    test('a guide from before: searched without the index, built by the timer',
         () async {
       await db.execute('DROP INDEX idx_programme_stop_start_title');
       await db.execute(
@@ -186,6 +189,14 @@ void main() {
           EpgService(StorageService(), database: EpgDatabase(database: db));
       final found = await fresh.searchProgrammes('hockey night');
       expect(found, hasLength(2));
+      Future<List<Object?>> indexes() async => [
+            for (final r in await db.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type = 'index'"))
+              r['name']
+          ];
+      expect(await indexes(), isNot(contains('idx_programme_stop_start_title')),
+          reason: 'a search builds nothing');
+      await EpgDatabase(database: db).buildSearchIndex();
       final names = [
         for (final r in await db
             .rawQuery("SELECT name FROM sqlite_master WHERE type = 'index'"))
@@ -193,6 +204,28 @@ void main() {
       ];
       expect(names, contains('idx_programme_stop_start_title'));
       expect(names, isNot(contains('idx_programme_stop_start')));
+    });
+
+    test('the timed build waits while the launch work runs', () async {
+      await db.execute('DROP INDEX idx_programme_stop_start_title');
+      final fresh =
+          EpgService(StorageService(), database: EpgDatabase(database: db));
+      Future<bool> built() async =>
+          (await db.rawQuery("SELECT 1 FROM sqlite_master WHERE name = "
+                  "'idx_programme_stop_start_title'"))
+              .isNotEmpty;
+      final launch = Completer<void>();
+      final job = PerfDiagnostics.task('preload', () => launch.future);
+      fresh.buildSearchIndexWhenIdle();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(await built(), isFalse, reason: 'a launch job runs');
+      launch.complete();
+      await job;
+      fresh.buildSearchIndexWhenIdle();
+      for (var i = 0; i < 20 && !await built(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(await built(), isTrue);
     });
 
     test('while a guide update writes, nothing is asked: the last answer',
