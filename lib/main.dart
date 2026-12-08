@@ -55,6 +55,7 @@ import 'services/app_exit.dart';
 import 'services/remote_buttons.dart';
 import 'services/channel_numbers.dart';
 import 'services/startup_jobs.dart';
+import 'services/user_activity.dart';
 import 'services/startup_quiet.dart';
 import 'services/launcher_channels.dart';
 import 'services/launcher_search.dart';
@@ -557,6 +558,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         waited < 10) {
       unawaited(Future<void>.delayed(const Duration(minutes: 1),
           () => _buildCatalogIndexesWhenIdle(waited + 1)));
+      return;
+    }
+    // The remote in use (Search, the guide): when it rests. Not counted in
+    // the ten minutes: a build in the viewer's hands is what stutters.
+    if (!UserActivity.restedFor(UserActivity.buildQuiet)) {
+      unawaited(Future<void>.delayed(const Duration(seconds: 30),
+          () => _buildCatalogIndexesWhenIdle(waited)));
       return;
     }
     unawaited(StartupJobs.run('searchIndex', _catalogDb.buildSearchIndexes));
@@ -1954,6 +1962,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       PerfDiagnostics.mark('ui');
       StartupQuiet.uiShown();
       StartupJobs.begin();
+      UserActivity.begin();
       // Started as the device's assistant (VoiceBridge.onIntent).
       unawaited(VoiceInput.instance.takeAssist().then((assist) {
         if (assist && mounted) {

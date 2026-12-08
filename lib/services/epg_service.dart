@@ -12,6 +12,7 @@ import '../models/epg_program.dart';
 import 'channel_name_events.dart';
 import 'perf_diagnostics.dart';
 import 'startup_jobs.dart';
+import 'user_activity.dart';
 import '../utils/constants.dart';
 import 'epg_database.dart';
 import 'epg_channel_info.dart';
@@ -1239,8 +1240,14 @@ class EpgService extends ChangeNotifier {
         _lastProgrammeSearch = (key: key, found: found);
         return found;
       }
-      // No title list yet: the sieve, over 48 hours at most (7 days cost
-      // ~2.5x per keystroke, 4x with no match).
+      // No title list yet (its one-time build is waiting for a quiet
+      // moment): on Android nothing, at once. The sieve took 6-7.6 s per
+      // search on a Fire Stick (LOG-EV8DPH). Elsewhere the sieve, over 48
+      // hours at most (7 days cost ~2.5x per keystroke, 4x with no match).
+      if (!sieveWithoutTitleList) {
+        debugPrint('EpgService: programme search waits for the title list');
+        return const [];
+      }
       final to = math.min(until.millisecondsSinceEpoch,
           now.add(const Duration(hours: 48)).millisecondsSinceEpoch);
       // Titles starting with the first word first (the best rank), then the
@@ -1280,6 +1287,10 @@ class EpgService extends ChangeNotifier {
 
   ({String key, List<EpgProgram> found})? _lastProgrammeSearch;
 
+  /// Whether a guide without its title list is searched the slow way.
+  @visibleForTesting
+  static bool sieveWithoutTitleList = kIsWeb || !Platform.isAndroid;
+
   /// [EpgDatabase.buildSearchIndex] (a guide saved before 2026-12-08),
   /// after a guide update that runs now ends.
   bool _searchIndexAfterUpdate = false;
@@ -1300,6 +1311,13 @@ class EpgService extends ChangeNotifier {
         waited < _maxIndexWaits) {
       unawaited(Future<void>.delayed(const Duration(minutes: 1),
           () => buildSearchIndexWhenIdle(waited + 1)));
+      return;
+    }
+    // The remote in use: when it rests (LOG-EV8DPH: built during a search,
+    // the guide's reads waited 10.8 s). Not counted in the cap above.
+    if (!UserActivity.restedFor(UserActivity.buildQuiet)) {
+      unawaited(Future<void>.delayed(
+          const Duration(seconds: 30), () => buildSearchIndexWhenIdle(waited)));
       return;
     }
     unawaited(_db.buildSearchIndex());
