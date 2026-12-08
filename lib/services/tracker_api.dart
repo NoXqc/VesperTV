@@ -57,8 +57,8 @@ class TrackerDeviceCode {
 /// IMDb id (Media Hub) and/or TMDB id (IPTV titles from the provider).
 class TrackedItem {
   const TrackedItem.movie(this.imdb, {this.tmdb})
-    : season = null,
-      episode = null;
+      : season = null,
+        episode = null;
   const TrackedItem.episode(
     this.imdb, {
     this.tmdb,
@@ -78,9 +78,9 @@ class TrackedItem {
   bool get hasIds => imdb != null || tmdb != null;
 
   Map<String, dynamic> get ids => {
-    if (imdb != null) 'imdb': imdb,
-    if (tmdb != null) 'tmdb': int.tryParse(tmdb!) ?? tmdb,
-  };
+        if (imdb != null) 'imdb': imdb,
+        if (tmdb != null) 'tmdb': int.tryParse(tmdb!) ?? tmdb,
+      };
 
   /// The body both services' scrobble endpoints take (Simkl copied
   /// Trakt's format).
@@ -178,9 +178,9 @@ class TrackerHistory {
     Map<String, Set<String>>? episodes,
     Set<String>? movies,
     List<PausedItem>? paused,
-  }) : episodes = episodes ?? {},
-       movies = movies ?? {},
-       paused = paused ?? [];
+  })  : episodes = episodes ?? {},
+        movies = movies ?? {},
+        paused = paused ?? [];
 
   /// Show key -> watched episodes as `season:number`.
   final Map<String, Set<String>> episodes;
@@ -188,9 +188,9 @@ class TrackerHistory {
   final List<PausedItem> paused;
 
   static List<String> keys({String? imdb, String? tmdb}) => [
-    if (imdb != null && imdb.isNotEmpty) 'imdb:$imdb',
-    if (tmdb != null && tmdb.isNotEmpty && tmdb != '0') 'tmdb:$tmdb',
-  ];
+        if (imdb != null && imdb.isNotEmpty) 'imdb:$imdb',
+        if (tmdb != null && tmdb.isNotEmpty && tmdb != '0') 'tmdb:$tmdb',
+      ];
 
   static List<String> _keysOf(Object? ids) => ids is Map
       ? keys(imdb: ids['imdb']?.toString(), tmdb: ids['tmdb']?.toString())
@@ -258,18 +258,18 @@ class TrackerApi {
   static bool isConfigured(TrackerKind k) => clientId(k).isNotEmpty;
 
   Map<String, String> _headers(TrackerKind k, [String? token]) => {
-    'Content-Type': 'application/json',
-    if (k == TrackerKind.trakt) ...{
-      'trakt-api-version': '2',
-      'trakt-api-key': kTraktClientId,
-    } else ...{
-      'simkl-api-key': kSimklClientId,
-      'app-name': 'vespertv',
-      'app-version': '1',
-      'User-Agent': 'VesperTV',
-    },
-    if (token != null) 'Authorization': 'Bearer $token',
-  };
+        'Content-Type': 'application/json',
+        if (k == TrackerKind.trakt) ...{
+          'trakt-api-version': '2',
+          'trakt-api-key': kTraktClientId,
+        } else ...{
+          'simkl-api-key': kSimklClientId,
+          'app-name': 'vespertv',
+          'app-version': '1',
+          'User-Agent': 'VesperTV',
+        },
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
 
   Object? _decode(http.Response r) {
     if (r.body.isEmpty) return null;
@@ -363,11 +363,9 @@ class TrackerApi {
   /// A token response as a login. Both services' tokens expire (Trakt: a
   /// day or more, Simkl V2: 7 days) and refresh with the client id alone.
   TrackerLogin _login(TrackerKind kind, Map<String, dynamic> j) {
-    final created =
-        (j['created_at'] as num?)?.toInt() ??
+    final created = (j['created_at'] as num?)?.toInt() ??
         DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final expiresIn =
-        (j['expires_in'] as num?)?.toInt() ??
+    final expiresIn = (j['expires_in'] as num?)?.toInt() ??
         (kind == TrackerKind.trakt ? 86400 : 604800);
     return TrackerLogin(
       kind: kind,
@@ -389,9 +387,8 @@ class TrackerApi {
           .timeout(_timeout);
       final j = _decode(r);
       final user = j is Map ? j['user'] : null;
-      final name = user is Map
-          ? (user['username'] ?? user['name'])?.toString()
-          : null;
+      final name =
+          user is Map ? (user['username'] ?? user['name'])?.toString() : null;
       if (name == null || name.isEmpty) return login;
       return TrackerLogin(
         kind: login.kind,
@@ -442,66 +439,66 @@ class TrackerApi {
   /// The rows an account gets. Ids are `{tracker}.{list}`; names are
   /// translated where they're shown.
   static List<ArchiveCatalog> catalogsFor(TrackerKind k) => switch (k) {
-    TrackerKind.trakt => const [
-      ArchiveCatalog(
-        type: ArchiveType.movie,
-        id: 'trakt.playback',
-        name: 'Continue watching on Trakt',
-      ),
-      ArchiveCatalog(
-        type: ArchiveType.series,
-        id: 'trakt.playback',
-        name: 'Continue watching on Trakt',
-      ),
-      ArchiveCatalog(
-        type: ArchiveType.movie,
-        id: 'trakt.watchlist',
-        name: 'Trakt watchlist',
-      ),
-      ArchiveCatalog(
-        type: ArchiveType.series,
-        id: 'trakt.watchlist',
-        name: 'Trakt watchlist',
-      ),
-      ArchiveCatalog(
-        type: ArchiveType.movie,
-        id: 'trakt.trending',
-        name: 'Trending on Trakt',
-      ),
-      ArchiveCatalog(
-        type: ArchiveType.series,
-        id: 'trakt.trending',
-        name: 'Trending on Trakt',
-      ),
-    ],
-    TrackerKind.simkl => const [
-      ArchiveCatalog(
-        type: ArchiveType.movie,
-        id: 'simkl.playback',
-        name: 'Continue watching on Simkl',
-      ),
-      ArchiveCatalog(
-        type: ArchiveType.series,
-        id: 'simkl.playback',
-        name: 'Continue watching on Simkl',
-      ),
-      ArchiveCatalog(
-        type: ArchiveType.series,
-        id: 'simkl.watching',
-        name: 'Watching on Simkl',
-      ),
-      ArchiveCatalog(
-        type: ArchiveType.movie,
-        id: 'simkl.plantowatch',
-        name: 'Simkl plan to watch',
-      ),
-      ArchiveCatalog(
-        type: ArchiveType.series,
-        id: 'simkl.plantowatch',
-        name: 'Simkl plan to watch',
-      ),
-    ],
-  };
+        TrackerKind.trakt => const [
+            ArchiveCatalog(
+              type: ArchiveType.movie,
+              id: 'trakt.playback',
+              name: 'Continue watching on Trakt',
+            ),
+            ArchiveCatalog(
+              type: ArchiveType.series,
+              id: 'trakt.playback',
+              name: 'Continue watching on Trakt',
+            ),
+            ArchiveCatalog(
+              type: ArchiveType.movie,
+              id: 'trakt.watchlist',
+              name: 'Trakt watchlist',
+            ),
+            ArchiveCatalog(
+              type: ArchiveType.series,
+              id: 'trakt.watchlist',
+              name: 'Trakt watchlist',
+            ),
+            ArchiveCatalog(
+              type: ArchiveType.movie,
+              id: 'trakt.trending',
+              name: 'Trending on Trakt',
+            ),
+            ArchiveCatalog(
+              type: ArchiveType.series,
+              id: 'trakt.trending',
+              name: 'Trending on Trakt',
+            ),
+          ],
+        TrackerKind.simkl => const [
+            ArchiveCatalog(
+              type: ArchiveType.movie,
+              id: 'simkl.playback',
+              name: 'Continue watching on Simkl',
+            ),
+            ArchiveCatalog(
+              type: ArchiveType.series,
+              id: 'simkl.playback',
+              name: 'Continue watching on Simkl',
+            ),
+            ArchiveCatalog(
+              type: ArchiveType.series,
+              id: 'simkl.watching',
+              name: 'Watching on Simkl',
+            ),
+            ArchiveCatalog(
+              type: ArchiveType.movie,
+              id: 'simkl.plantowatch',
+              name: 'Simkl plan to watch',
+            ),
+            ArchiveCatalog(
+              type: ArchiveType.series,
+              id: 'simkl.plantowatch',
+              name: 'Simkl plan to watch',
+            ),
+          ],
+      };
 
   /// One page of an account list. Simkl lists come whole (page 0 only).
   Future<List<ArchiveMeta>> fetchCatalog(
@@ -547,9 +544,8 @@ class TrackerApi {
           .replace(queryParameters: {'page': page, 'limit': '$_pageSize'});
     } else {
       if (skip > 0) return const [];
-      final status = catalog.id == 'simkl.watching'
-          ? 'watching'
-          : 'plantowatch';
+      final status =
+          catalog.id == 'simkl.watching' ? 'watching' : 'plantowatch';
       uri = Uri.parse(
         '$_simkl/sync/all-items/${movies ? 'movies' : 'shows'}/$status',
       );
@@ -564,16 +560,16 @@ class TrackerApi {
     final items = j is List
         ? j
         : j is Map
-        ? (j[movies ? 'movies' : 'shows'] as List? ?? const [])
-        : const [];
+            ? (j[movies ? 'movies' : 'shows'] as List? ?? const [])
+            : const [];
     final key = movies ? 'movie' : 'show';
     return [
       for (final it in items)
         if (it is Map && it[key] is Map)
           if (metaFor(
-                Map<String, dynamic>.from(it[key] as Map),
-                movies ? ArchiveType.movie : ArchiveType.series,
-              )
+            Map<String, dynamic>.from(it[key] as Map),
+            movies ? ArchiveType.movie : ArchiveType.series,
+          )
               case final m?)
             m,
     ];
@@ -732,14 +728,16 @@ class TrackerApi {
     ArchiveType type,
     String title,
     String? year,
-  ) => ArchiveMeta(
-    id: imdb,
-    type: type,
-    name: title,
-    year: year,
-    posterUrl: 'https://images.metahub.space/poster/medium/$imdb/img',
-    backgroundUrl: 'https://images.metahub.space/background/medium/$imdb/img',
-  );
+  ) =>
+      ArchiveMeta(
+        id: imdb,
+        type: type,
+        name: title,
+        year: year,
+        posterUrl: 'https://images.metahub.space/poster/medium/$imdb/img',
+        backgroundUrl:
+            'https://images.metahub.space/background/medium/$imdb/img',
+      );
 
   /// A tracker title as a Media Hub meta, by IMDb id (no IMDb id = left
   /// out: nothing could play or show it).
@@ -764,7 +762,8 @@ class TrackerApi {
     TrackerLogin login,
     String url, [
     Map<String, String>? query,
-  ]) async => _decode(await _get(login, url, query));
+  ]) async =>
+      _decode(await _get(login, url, query));
 
   Future<http.Response> _get(
     TrackerLogin login,
@@ -847,8 +846,8 @@ class TrackerApi {
     }
 
     void addMovie(Object? movie) => h.movies.addAll(
-      TrackerHistory._keysOf(movie is Map ? movie['ids'] : null),
-    );
+          TrackerHistory._keysOf(movie is Map ? movie['ids'] : null),
+        );
 
     if (login.kind == TrackerKind.trakt) {
       // Without extended=progress Trakt now leaves the seasons out, so no
@@ -876,10 +875,9 @@ class TrackerApi {
         login,
         '$_simkl/sync/all-items/movies/completed',
       );
-      for (final m
-          in (movies is Map
-              ? movies['movies'] as List? ?? const []
-              : const [])) {
+      for (final m in (movies is Map
+          ? movies['movies'] as List? ?? const []
+          : const [])) {
         if (m is Map) addMovie(m['movie']);
       }
     }
@@ -917,9 +915,8 @@ class TrackerApi {
           year: owner['year']?.toString(),
           season: isEpisode ? n(episode['season']) : null,
           // Simkl's docs show both `number` and `episode`.
-          episode: isEpisode
-              ? n(episode['number'] ?? episode['episode'])
-              : null,
+          episode:
+              isEpisode ? n(episode['number'] ?? episode['episode']) : null,
         ),
       );
     }
@@ -1026,8 +1023,7 @@ class TrackerApi {
             }),
           )
           .timeout(_timeout);
-      final ok =
-          r.statusCode == 201 ||
+      final ok = r.statusCode == 201 ||
           r.statusCode == 200 ||
           // Trakt answers 409 when the same stop was just sent: fine.
           r.statusCode == 409;
@@ -1035,8 +1031,8 @@ class TrackerApi {
         // Send log: what the tracker said to a pause / stop.
         debugPrint(
           'TrackerScrobble: ${login.kind.name} $action'
-          '${sent != action ? ' (sent as $sent)' : ''} '
-          '${progress.round()} % -> HTTP ${r.statusCode}',
+          '${sent != action ? ' (sent as $sent)' : ''} ${_what(item)} '
+          '${progress.toStringAsFixed(1)} % -> HTTP ${r.statusCode}',
         );
       }
       return ok;
@@ -1048,6 +1044,13 @@ class TrackerApi {
       return false;
     }
   }
+
+  /// [item] for the Send log: its ids, never a token.
+  static String _what(TrackedItem item) => [
+        if (item.imdb != null) item.imdb,
+        if (item.imdb == null && item.tmdb != null) 'tmdb ${item.tmdb}',
+        if (item.season != null) 'S${item.season}E${item.episode}',
+      ].join(' ');
 
   void close() => _client.close();
 }

@@ -77,7 +77,13 @@ class WatchTracker {
   /// (80 %+, both services' rule) or paused there.
   Future<void> stopped(
       String channelId, Duration position, Duration duration) async {
-    if (duration <= Duration.zero) return;
+    if (duration <= Duration.zero) {
+      // Send log: a tracked play the trackers never heard end.
+      if (_items.containsKey(channelId)) {
+        debugPrint('TrackerScrobble: stop skipped (no duration)');
+      }
+      return;
+    }
     final progress =
         (position.inMilliseconds / duration.inMilliseconds * 100).clamp(0, 100);
     await _report(
