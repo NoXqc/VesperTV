@@ -2607,6 +2607,8 @@ class PlaylistSession {
         final seriesList = seriesTodo.length >= _listMinCategories
             ? await _downloadList(api, 'get_series', stopped)
             : null;
+        // A pass that writes a lot goes without Search's indexes.
+        await catalogDb.beginBulkWrite();
         try {
           final maxConcurrent = _categoryConcurrency;
           // From a list on disk: no connection used, so two at a time
@@ -2664,6 +2666,7 @@ class PlaylistSession {
         } finally {
           await vodList?.dispose();
           await seriesList?.dispose();
+          await catalogDb.endBulkWrite();
         }
       }
       // Not a full sync when the server was down or it was stopped: try

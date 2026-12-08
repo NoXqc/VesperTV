@@ -123,4 +123,135 @@ void main() {
     expect(await catalog.searchVod('spiderman', ['p']), isEmpty);
     expect((await catalog.searchVod('batman', ['p'])).single.name, 'Batman');
   });
+
+  Channel film(String id, String name,
+          {required String category, String playlist = 'p'}) =>
+      Channel(
+          id: '$playlist::$id',
+          rawId: id,
+          playlistId: playlist,
+          name: name,
+          group: category,
+          url: 'https://example.test/$id',
+          onDemand: true);
+
+  test('matches come back by playlist, category and saved order, to the limit',
+      () async {
+    await catalog.upsertVodCategory('q', 'Action',
+        [film('1', 'War Zulu', category: 'Action', playlist: 'q')]);
+    await catalog.upsertVodCategory(
+        'p', 'Drama', [film('2', 'War Yankee', category: 'Drama')]);
+    await catalog.upsertVodCategory('p', 'Action', [
+      film('3', 'War Zebra', category: 'Action'),
+      film('4', 'Peace', category: 'Action'),
+      film('5', 'War Alpha', category: 'Action'),
+    ]);
+    Future<List<String>> names(int limit) async => [
+          for (final c
+              in await catalog.searchVod('war', ['p', 'q'], limit: limit))
+            c.name
+        ];
+    expect(
+        await names(200), ['War Zebra', 'War Alpha', 'War Yankee', 'War Zulu']);
+    expect(await names(3), ['War Zebra', 'War Alpha', 'War Yankee']);
+    expect((await catalog.searchVod('war', ['q'])).single.url,
+        'https://example.test/1');
+  });
+
+  test('search picks its titles off the index alone, and only it uses it',
+      () async {
+    await catalog.upsertVodCategory('p', 'Movies', [movie('1', 'Spider-Man')]);
+    await catalog.buildSearchIndexes();
+    final db = await databaseFactoryFfi.openDatabase(path);
+    Future<String> plan(String sql, List<Object?> args) async => [
+          for (final row in await db.rawQuery('EXPLAIN QUERY PLAN $sql', args))
+            row['detail']
+        ].join(' | ');
+    for (final (table, index) in [
+      ('vod_channels', 'idx_vod_search'),
+      ('series_items', 'idx_series_search'),
+    ]) {
+      final search = await plan(
+          CatalogDatabase.searchSql(table, words: 2, playlists: 2),
+          ['spider', 'man', 'p', 'q', 200]);
+      expect(search, contains('USING COVERING INDEX $index'));
+      expect(search, contains('USING INTEGER PRIMARY KEY'));
+      // Browse rows keep their order: no other query may take the index.
+      for (final other in [
+        'SELECT * FROM $table WHERE playlist_id = ?',
+        'SELECT * FROM $table WHERE playlist_id = ? AND category_name = ?',
+      ]) {
+        final p =
+            await plan(other, List.filled('?'.allMatches(other).length, 'p'));
+        expect(p, isNot(contains(index)), reason: other);
+      }
+    }
+  });
+
+  Future<Set<Object?>> searchIndexes() async {
+    final db = await databaseFactoryFfi.openDatabase(path);
+    return {
+      for (final r in await db.rawQuery("SELECT name FROM sqlite_master "
+          "WHERE type = 'index' AND name LIKE '%_search'"))
+        r['name']
+    };
+  }
+
+  const both = {'idx_vod_search', 'idx_series_search'};
+
+  test('opening makes no search index; the first search does', () async {
+    await catalog.upsertVodCategory('p', 'Movies', [movie('1', 'Spider-Man')]);
+    expect(await searchIndexes(), isEmpty, reason: 'not at open');
+    expect(await catalog.searchVod('spider', ['p']), hasLength(1));
+    await catalog.buildSearchIndexes();
+    expect(await searchIndexes(), both);
+    expect(await catalog.searchVod('spider', ['p']), hasLength(1));
+  });
+
+  test('a big write pass drops the indexes; the last pass to end makes them',
+      () async {
+    catalog.bulkWriteRows = 3;
+    await catalog.upsertVodCategory('p', 'Movies', [movie('1', 'Spider-Man')]);
+    await catalog.buildSearchIndexes();
+    await catalog.beginBulkWrite();
+    await catalog.beginBulkWrite();
+    await catalog.upsertVodCategory('p', 'A', [movie('2', 'Heat')]);
+    expect(await searchIndexes(), both, reason: 'not a lot yet');
+    await catalog.upsertVodCategory(
+        'p', 'B', [movie('3', 'Alien'), movie('4', 'Aliens')]);
+    expect(await searchIndexes(), isEmpty);
+    expect(await catalog.searchVod('alien', ['p']), hasLength(2),
+        reason: 'search goes on without them');
+    await catalog.buildSearchIndexes();
+    expect(await searchIndexes(), isEmpty, reason: 'not during a pass');
+    await catalog.endBulkWrite();
+    expect(await searchIndexes(), isEmpty, reason: 'one pass still open');
+    await catalog.endBulkWrite();
+    expect(await searchIndexes(), both);
+  });
+
+  test('a pass where nothing changed leaves the indexes alone', () async {
+    catalog.bulkWriteRows = 1;
+    final items = [movie('1', 'Spider-Man')];
+    expect(
+        await catalog.upsertVodCategory('p', 'Movies', items, sig: 's'), true);
+    await catalog.buildSearchIndexes();
+    await catalog.beginBulkWrite();
+    expect(
+        await catalog.upsertVodCategory('p', 'Movies', items, sig: 's'), false);
+    expect(await searchIndexes(), both);
+    await catalog.endBulkWrite();
+    expect(await searchIndexes(), both);
+  });
+
+  test('an index dropped by another instance: the search still answers',
+      () async {
+    await catalog.upsertVodCategory('p', 'Movies', [movie('1', 'Spider-Man')]);
+    await catalog.buildSearchIndexes();
+    final db = await databaseFactoryFfi.openDatabase(path);
+    await db.execute('DROP INDEX idx_vod_search');
+    expect(await catalog.searchVod('spider', ['p']), hasLength(1));
+    await catalog.buildSearchIndexes();
+    expect(await searchIndexes(), both);
+  });
 }

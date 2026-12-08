@@ -1301,6 +1301,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       unawaited(Future<void>.delayed(const Duration(seconds: 90), () {
         unawaited(_playlistManager.logCatalogSize().catchError((_) {}));
       }));
+      // Search's catalog indexes, once the UI is up (cold start never waits
+      // for them).
+      unawaited(Future<void>.delayed(
+          const Duration(seconds: 60), _catalogDb.buildSearchIndexes));
       // Automatic subtitles were tried in test +740 and scrapped (owner,
       // 2026-11-12): free the speech models that build downloaded (~140 MB
       // in the app's private folder, out of adb's reach on a release build).
