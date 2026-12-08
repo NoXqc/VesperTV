@@ -345,15 +345,19 @@ void main() {
       expect(EpgService.isXz(xz), isTrue);
       expect(EpgService.isXz(utf8.encode('<?xml version="1.0"?>')), isFalse);
       final s = await service();
-      await http.runWithClient(
-          () => s.refresh(_guideA, knownChannelIds: const {}),
-          () => MockClient((_) async => http.Response.bytes(xz, 200)));
+      // The unpacked files go in a folder of this test's own: the shared
+      // temp folder holds whatever else is running.
+      final temp = await Directory.systemTemp.createTemp('vesper_xz_test_');
+      addTearDown(() => temp.delete(recursive: true));
+      await IOOverrides.runZoned(
+          () => http.runWithClient(
+              () => s.refresh(_guideA, knownChannelIds: const {}),
+              () => MockClient((_) async => http.Response.bytes(xz, 200))),
+          getSystemTempDirectory: () => temp);
       expect(s.error, isNull);
       expect(await titles(), {'Telejornal'});
-      final left = Directory.systemTemp
-          .listSync()
-          .where((e) => e.path.contains('vesper_epg_'));
-      expect(left, isEmpty, reason: 'the unpacked files are deleted');
+      expect(temp.listSync(), isEmpty,
+          reason: 'the unpacked files are deleted');
     });
 
     test('a damaged .xz guide fails without touching the stored guide',
