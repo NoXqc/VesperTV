@@ -66,7 +66,7 @@ class _ArchivePostersScreenState extends State<ArchivePostersScreen> {
   }
 
   Future<void> _save(String value) async {
-    final pattern = value.trim();
+    final pattern = ArchivePosters.normalize(value);
     final messenger = ScaffoldMessenger.of(context);
     if (pattern.isNotEmpty &&
         !ArchivePosters.placeholders.any(pattern.contains)) {
@@ -92,8 +92,8 @@ class _ArchivePostersScreenState extends State<ArchivePostersScreen> {
     return SettingsScaffold(
       title: tr('Custom posters'),
       body: ListView(
-          // Sized to its rows: a floating panel hugs them.
-          shrinkWrap: true,
+        // Sized to its rows: a floating panel hugs them.
+        shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
           Text(tr(
