@@ -24,7 +24,13 @@ import 'external_player_open.dart';
 import '../services/playback_service.dart';
 import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
+import '../services/search_sort.dart';
 import '../services/search_title_groups.dart';
+import '../utils/catalog_year_filter.dart';
+import '../widgets/glass_filter_chip.dart';
+import '../widgets/glass_menu.dart';
+import '../widgets/hold_to_activate.dart';
+import '../widgets/tv_dialog_option.dart';
 import '../services/storage_service.dart';
 import '../utils/tv_theme.dart';
 import '../utils/title_search.dart';
@@ -188,6 +194,212 @@ class _SearchScreenState extends State<SearchScreen> {
   String _shown = '';
 
   static const _settleDelay = Duration(milliseconds: 350);
+
+  // ---- Sort and Year chips (Movies, TV Shows, Media Hub) ------------------
+  // cillfog (Discord, 2026-12-08) and the owner: "newer" or by years.
+
+  /// The categories with Sort / Year chips.
+  static const _chipViews = {'movies', 'shows', 'hub_movies', 'hub_shows'};
+
+  /// Sort per category, per viewer (saved).
+  Map<String, String> _sortIds = const {};
+
+  /// Year per category, kept for the app run (like Expand catalog's).
+  static final Map<String, CatalogYearFilter> _yearFilters = {};
+
+  /// The years of each category's matched titles (the Year menu's choices)
+  /// and the year filter in effect (null: none, or one keeping nothing for
+  /// these results, which is then not applied).
+  final Map<String, List<int?>> _matchedYears = {};
+  final Map<String, CatalogYearFilter?> _yearInEffect = {};
+
+  final Map<String, FocusNode> _chipNodes = {};
+  FocusNode _chipNode(String id) => _chipNodes.putIfAbsent(id, FocusNode.new);
+
+  SearchSort _sortOf(String view) => SearchSort.of(_sortIds[view]);
+
+  /// [items] after the category's Year and Sort, the same list object while
+  /// neither they nor the items change (the rows' grouping is kept by it).
+  final Map<String, (Object, SearchSort, CatalogYearFilter?, List<Object?>)>
+      _refined = {};
+
+  List<T> _refine<T>(String view, List<T> items,
+      {required String Function(T) name,
+      required int? Function(T) year,
+      DateTime? Function(T)? added}) {
+    final sort = _sortOf(view);
+    final years = [for (final i in items) year(i)];
+    _matchedYears[view] = years;
+    var filter = _yearFilters[view];
+    if (filter != null && !years.any(filter.keeps)) filter = null;
+    _yearInEffect[view] = filter;
+    final hit = _refined[view];
+    if (hit != null &&
+        identical(hit.$1, items) &&
+        hit.$2 == sort &&
+        hit.$3 == filter) {
+      return hit.$4.cast<T>();
+    }
+    final kept = keepCatalogYear(items, years, filter);
+    final out =
+        sortSearchResults(kept, sort, name: name, year: year, added: added);
+    _refined[view] = (items, sort, filter, out);
+    return out;
+  }
+
+  static int? _yearOfName(String name, DateTime? released) =>
+      searchTitleYear(name) ?? released?.year;
+
+  Future<void> _pickSort(String view) async {
+    final current = _sortOf(view);
+    final picked = await showGlassMenu<SearchSort>(
+      context: context,
+      builder: (dialogContext) => SwallowHeldActivate(
+        child: GlassMenuDialog(
+          title: Text(tr('Sort')),
+          maxWidth: 420,
+          children: [
+            for (final s in SearchSort.values)
+              TvDialogOption(
+                autofocus: s == current,
+                onPressed: () => Navigator.of(dialogContext).pop(s),
+                child: GlassMenuChoice(label: s.label, on: s == current),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || picked == null || picked == current) return;
+    final storage = context.read<StorageService>();
+    setState(() => _sortIds = {..._sortIds, view: picked.id});
+    unawaited(storage.setSearchSort(view, picked.id));
+  }
+
+  Future<void> _pickYear(String view) async {
+    final choices = catalogYearChoices(_matchedYears[view] ?? const []);
+    final current = _yearInEffect[view];
+    Widget section(String title) => Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+          child: Text(title,
+              style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white60)),
+        );
+    final picked = await showGlassMenu<({CatalogYearFilter? filter})>(
+      context: context,
+      builder: (dialogContext) {
+        Widget option(CatalogYearFilter? filter, String label, [int? count]) =>
+            TvDialogOption(
+              autofocus: filter == current,
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop((filter: filter)),
+              child: GlassMenuChoice(
+                  label: label,
+                  on: filter == current,
+                  detail: count == null ? null : '$count'),
+            );
+        return SwallowHeldActivate(
+          child: GlassMenuDialog(
+            title: Text(tr('Year')),
+            maxWidth: 420,
+            children: [
+              option(null, tr('All years')),
+              if (choices.decades.isNotEmpty) ...[
+                section(tr('Decade')),
+                for (final c in choices.decades)
+                  option(c.filter, c.filter.label, c.count),
+              ],
+              if (choices.years.isNotEmpty) ...[
+                section(tr('Year')),
+                for (final c in choices.years)
+                  option(c.filter, c.filter.label, c.count),
+              ] else
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(tr('These titles carry nothing to filter by.'),
+                      style: const TextStyle(color: Colors.white70)),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      final f = picked.filter;
+      if (f == null) {
+        _yearFilters.remove(view);
+      } else {
+        _yearFilters[view] = f;
+      }
+    });
+  }
+
+  /// The heading's Sort and Year chips after its Row / Grid switch; Left /
+  /// Right walk switch, Sort, Year.
+  List<Widget> _chips(_ResultRow row, int rowIndex) {
+    final view = row.view;
+    final sortNode = _chipNode('sort|$view'),
+        yearNode = _chipNode('year|$view');
+    KeyEventResult key(FocusNode? left, FocusNode? right, KeyEvent e) {
+      if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
+        return e.logicalKey == LogicalKeyboardKey.arrowLeft ||
+                e.logicalKey == LogicalKeyboardKey.arrowRight
+            ? KeyEventResult.handled
+            : KeyEventResult.ignored;
+      }
+      if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
+        left?.requestFocus();
+        return KeyEventResult.handled;
+      }
+      if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
+        right?.requestFocus();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+
+    final sort = _sortOf(view);
+    final year = _yearInEffect[view];
+    return [
+      Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (on) {
+          if (!on) return;
+          _focusedZone = rowIndex;
+          _ensureRowVisible(row.rowKey);
+        },
+        child: Wrap(spacing: 6 * _scale, children: [
+          GlassFilterChip(
+            focusNode: sortNode,
+            icon: Icons.sort,
+            label: sort == SearchSort.best ? tr('Sort') : sort.label,
+            maxLabelWidth: 180 * _scale,
+            selected: sort != SearchSort.best,
+            onSelect: () => unawaited(_pickSort(view)),
+            onKey: (e) => key(row.switchNode, yearNode, e),
+          ),
+          GlassFilterChip(
+            focusNode: yearNode,
+            icon: Icons.calendar_month,
+            label: year?.label ?? tr('Year'),
+            maxLabelWidth: 140 * _scale,
+            selected: year != null,
+            onSelect: () => unawaited(_pickYear(view)),
+            onKey: (e) => key(sortNode, null, e),
+          ),
+        ]),
+      ),
+    ];
+  }
+
+  bool _headingFocused(_ResultRow row) =>
+      row.switchNode.hasPrimaryFocus ||
+      (_chipViews.contains(row.view) &&
+          (_chipNode('sort|${row.view}').hasPrimaryFocus ||
+              _chipNode('year|${row.view}').hasPrimaryFocus));
   List<String> _recentSearches = [];
 
   /// Xtream Movies/TV Shows results, queried from [CatalogDatabase]
@@ -247,9 +459,8 @@ class _SearchScreenState extends State<SearchScreen> {
   /// row (owner on 1140: "for channels row should be default actually
   /// otherwise you can't see any other content"); List is the viewer's
   /// pick, remembered per category.
-  late Map<String, String> _views = context
-      .read<StorageService>()
-      .getSearchViews();
+  late Map<String, String> _views =
+      context.read<StorageService>().getSearchViews();
   bool _isList(String view) => (_views[view] ?? 'row') == 'list';
   void _setView(String view, bool list) {
     setState(() => _views = {..._views, view: list ? 'list' : 'row'});
@@ -330,7 +541,8 @@ class _SearchScreenState extends State<SearchScreen> {
   List<SearchTitleGroup<Channel>> _channelGroups(
     String row,
     List<Channel> items,
-  ) => _grouped(row, items, (c) => c.name, (c) => c.releaseDate?.year);
+  ) =>
+      _grouped(row, items, (c) => c.name, (c) => c.releaseDate?.year);
 
   /// -1 means the search field/suggestion pills, otherwise an index into
   /// whichever `_ResultRow` list [build] most recently produced — see
@@ -353,6 +565,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
     // Programme search asks the guide as the viewer types, never here
     // (reading every title at each open cost seconds on big guides).
+    _sortIds = context.read<StorageService>().getSearchSorts();
     try {
       _guide = context.read<EpgService>();
     } catch (_) {
@@ -390,6 +603,7 @@ class _SearchScreenState extends State<SearchScreen> {
     for (final node in [
       ..._rowNodes.values,
       ..._switchNodes.values,
+      ..._chipNodes.values,
       ..._itemNodes.values,
     ]) {
       node.dispose();
@@ -468,17 +682,15 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     _asking.add(kind);
     unawaited(
-      ask(query)
-          .catchError((Object e) {
-            debugPrint('Search: $kind failed: $e');
-          })
-          .whenComplete(() {
-            _asking.remove(kind);
-            final next = _waitingAsk.remove(kind);
-            if (next != null && mounted && next == _query.trim()) {
-              _askOneAtATime(kind, next, ask);
-            }
-          }),
+      ask(query).catchError((Object e) {
+        debugPrint('Search: $kind failed: $e');
+      }).whenComplete(() {
+        _asking.remove(kind);
+        final next = _waitingAsk.remove(kind);
+        if (next != null && mounted && next == _query.trim()) {
+          _askOneAtATime(kind, next, ask);
+        }
+      }),
     );
   }
 
@@ -641,9 +853,8 @@ class _SearchScreenState extends State<SearchScreen> {
     context.read<StorageService>().addRecentSearch(query).then((_) {
       if (mounted)
         setState(
-          () => _recentSearches = context
-              .read<StorageService>()
-              .getRecentSearches(),
+          () => _recentSearches =
+              context.read<StorageService>().getRecentSearches(),
         );
     });
   }
@@ -915,7 +1126,7 @@ class _SearchScreenState extends State<SearchScreen> {
       final row = rows[zone];
       // On the heading's Row / List switch: Down = this category's first
       // result, Up = the category above.
-      if (row.switchNode.hasPrimaryFocus) {
+      if (_headingFocused(row)) {
         if (delta > 0) {
           row.firstFocusNode.requestFocus();
         } else {
@@ -1039,13 +1250,11 @@ class _SearchScreenState extends State<SearchScreen> {
       (p) => _shown.isEmpty ? 0 : p.notifyCount,
     );
     final playlist = context.read<PlaylistManager>();
-    _scale =
-        (isDesktopTarget ? 1.26 : 1.0) *
+    _scale = (isDesktopTarget ? 1.26 : 1.0) *
         (context.select<AppPreferences, bool>((p) => p.largeUi) ? 1.2 : 1.0);
     final size = MediaQuery.sizeOf(context);
     _pageWidth = size.width;
-    _wideGrid =
-        context.select<AppPreferences, bool>((p) => p.wideCards) &&
+    _wideGrid = context.select<AppPreferences, bool>((p) => p.wideCards) &&
         !(size.width < 600 && size.height > size.width);
     final scheme = Theme.of(context).colorScheme;
     final q = _shown.toLowerCase();
@@ -1140,13 +1349,15 @@ class _SearchScreenState extends State<SearchScreen> {
                           : InputBorder.none,
                       contentPadding:
                           context.read<AppPreferences>().isTelevision
-                          ? const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            )
-                          : null,
+                              ? const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 10,
+                                )
+                              : null,
                       hintStyle: TextStyle(
-                        color: Theme.of(context).appBarTheme.foregroundColor
+                        color: Theme.of(context)
+                            .appBarTheme
+                            .foregroundColor
                             ?.withValues(alpha: 0.6),
                       ),
                     ),
@@ -1194,14 +1405,14 @@ class _SearchScreenState extends State<SearchScreen> {
                     Expanded(
                       child: q.isEmpty
                           ? (_recentSearches.isEmpty
-                                ? Center(
-                                    child: Text(
-                                      tr(
-                                        'Search Live TV, Movies, TV Shows & the Media Hub',
-                                      ),
+                              ? Center(
+                                  child: Text(
+                                    tr(
+                                      'Search Live TV, Movies, TV Shows & the Media Hub',
                                     ),
-                                  )
-                                : const SizedBox())
+                                  ),
+                                )
+                              : const SizedBox())
                           : _buildResultRows(rows),
                     ),
                   ],
@@ -1276,9 +1487,8 @@ class _SearchScreenState extends State<SearchScreen> {
     final search = TitleSearch(q);
     // With two or more playlists on, every card names its playlist.
     final enabled = playlist.shownProfiles;
-    _sourceNames = enabled.length > 1
-        ? {for (final p in enabled) p.id: p.name}
-        : null;
+    _sourceNames =
+        enabled.length > 1 ? {for (final p in enabled) p.id: p.name} : null;
 
     // visibleChannels, not the raw `channels` getter — that one bypasses
     // hidden-group/hidden-channel filtering entirely, which would otherwise
@@ -1295,9 +1505,15 @@ class _SearchScreenState extends State<SearchScreen> {
     final prefs = context.read<AppPreferences>();
     if (prefs.hideMoviesShows) return rows..addAll(_buildHubRows(rows.length));
 
-    final vodMatches = playlist.hasCatalogDb
+    final vodFound = playlist.hasCatalogDb
         ? _dbVodResults
         : _matching(playlist, 'vod', search);
+    final vodMatches = vodFound == null
+        ? null
+        : _refine('movies', vodFound,
+            name: (c) => c.name,
+            year: (c) => _yearOfName(c.name, c.releaseDate),
+            added: (c) => c.addedAt);
     if (!prefs.hideMovies && vodMatches != null && vodMatches.isNotEmpty) {
       rows.add(
         _buildTitleRow(
@@ -1312,7 +1528,13 @@ class _SearchScreenState extends State<SearchScreen> {
     if (prefs.hideShows) {
       // Settings > General hides TV Shows: no series row.
     } else if (playlist.hasCatalogDb) {
-      final seriesMatches = _dbSeriesResults;
+      final seriesFound = _dbSeriesResults;
+      final seriesMatches = seriesFound == null
+          ? null
+          : _refine('shows', seriesFound,
+              name: (s) => s.name,
+              year: (s) => _yearOfName(s.name, s.releaseDate),
+              added: (s) => s.addedAt);
       if (seriesMatches != null && seriesMatches.isNotEmpty) {
         rows.add(
           _buildSeriesRow(
@@ -1328,7 +1550,11 @@ class _SearchScreenState extends State<SearchScreen> {
         );
       }
     } else {
-      final seriesMatches = _matching(playlist, 'series', search);
+      final seriesMatches = _refine(
+          'shows', _matching(playlist, 'series', search),
+          name: (c) => c.name,
+          year: (c) => _yearOfName(c.name, c.releaseDate),
+          added: (c) => c.addedAt);
       if (seriesMatches.isNotEmpty) {
         rows.add(
           _buildTitleRow(
@@ -1350,11 +1576,18 @@ class _SearchScreenState extends State<SearchScreen> {
     final rows = <_ResultRow>[];
     final watch = ArchiveReadyWatch.instance;
     final hub = context.read<ArchiveService>();
-    for (final (id, label, all) in [
+    for (final (id, label, found) in [
       ('hub_movies', tr('Movies'), _hubMovies),
       ('hub_shows', tr('TV Shows'), _hubShows),
     ]) {
-      if (all.isEmpty) continue;
+      if (found.isEmpty) continue;
+      final all = _refine(id, found,
+          name: (e) => e.$2.name,
+          year: (e) =>
+              // "2019" or "2019-2023" (a show's run): its first year.
+              int.tryParse(
+                  (e.$2.year ?? '').trim().split(RegExp(r'\D')).first) ??
+              searchTitleYear(e.$2.name));
       final items = all.length > _hubRowMax ? all.sublist(0, _hubRowMax) : all;
       final rowIndex = firstIndex + rows.length;
       final rowKey = _rowKey(id);
@@ -1464,9 +1697,8 @@ class _SearchScreenState extends State<SearchScreen> {
   _ResultRow _buildChannelRow(int rowIndex, String label, List<Channel> items) {
     final rowKey = _rowKey('local_$label');
     if (_isList('live')) {
-      final shown = items.length > _listMax
-          ? items.sublist(0, _listMax)
-          : items;
+      final shown =
+          items.length > _listMax ? items.sublist(0, _listMax) : items;
       final nodes = [for (final c in shown) _itemNode('live|${c.id}')];
       final playlist = context.read<PlaylistManager>();
       return _ResultRow(
@@ -1514,8 +1746,8 @@ class _SearchScreenState extends State<SearchScreen> {
           cardPosterHeight: 64 * _scale,
           fit: BoxFit.contain,
           isFavorite: context.read<PlaylistManager>().isChannelFavorited(
-            items[i].id,
-          ),
+                items[i].id,
+              ),
           onToggleFavorite: () => _toggleChannelFavorite(items[i]),
           onTap: () => _openChannel(items[i]),
           onFocusGained: () {
@@ -1673,8 +1905,7 @@ class _SearchScreenState extends State<SearchScreen> {
       isFavorite: starred != null,
       onToggleFavorite: () => onHold(starred ?? group.first),
       onTap: onTap,
-      onFocusGained:
-          onFocused ??
+      onFocusGained: onFocused ??
           () {
             _focusedZone = rowIndex;
             _ensureRowVisible(rowKey);
@@ -1693,9 +1924,8 @@ class _SearchScreenState extends State<SearchScreen> {
     final rowKey = _rowKey('local_$label');
     final playlist = context.read<PlaylistManager>();
     if (_isList(view)) {
-      final shown = groups.length > _listMax
-          ? groups.sublist(0, _listMax)
-          : groups;
+      final shown =
+          groups.length > _listMax ? groups.sublist(0, _listMax) : groups;
       final nodes = [for (final g in shown) _itemNode('$view|${g.first.id}')];
       final columns = _gridColumns;
       return _ResultRow(
@@ -1780,9 +2010,8 @@ class _SearchScreenState extends State<SearchScreen> {
     final rowKey = _rowKey('series_$label');
     final playlist = context.read<PlaylistManager>();
     if (_isList('shows')) {
-      final shown = groups.length > _listMax
-          ? groups.sublist(0, _listMax)
-          : groups;
+      final shown =
+          groups.length > _listMax ? groups.sublist(0, _listMax) : groups;
       final nodes = [for (final g in shown) _itemNode('shows|${g.first.id}')];
       final columns = _gridColumns;
       return _ResultRow(
@@ -1899,70 +2128,84 @@ class _SearchScreenState extends State<SearchScreen> {
   /// A category's heading: its name, how many results, the Row / List
   /// switch (and the "Media Hub" section line above the first hub row).
   Widget _heading(_ResultRow row, int rowIndex) => Padding(
-    key: row.rowKey,
-    padding: const EdgeInsets.only(top: 4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (row.section != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-            child: Row(
-              children: [
-                Text(
-                  row.section!,
-                  textScaler: _labelScaler(context),
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+        key: row.rowKey,
+        padding: const EdgeInsets.only(top: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (row.section != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: Row(
+                  children: [
+                    Text(
+                      row.section!,
+                      textScaler: _labelScaler(context),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Divider(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.4),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Divider(
-                    color: Theme.of(context).colorScheme.primary
-                        .withValues(alpha: 0.4),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              // Wraps on a phone: the chips go under the name.
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    row.label,
+                    textScaler: _labelScaler(context),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Text(
+                    '${row.total}',
+                    textScaler: _labelScaler(context),
+                    style: const TextStyle(color: Colors.white54),
+                  ),
+                  const SizedBox(width: 14),
+                  SearchViewSwitch(
+                    focusNode: row.switchNode,
+                    list: row.list,
+                    // Channels and programmes list as lines, titles as grids.
+                    grid: row.view != 'live' && row.view != 'programmes',
+                    scale: _scale,
+                    onChanged: (list) => _setView(row.view, list),
+                    onFocusGained: () {
+                      _focusedZone = rowIndex;
+                      _ensureRowVisible(row.rowKey);
+                    },
+                    onRight: _chipViews.contains(row.view)
+                        ? () => _chipNode('sort|${row.view}').requestFocus()
+                        : null,
+                  ),
+                  if (_chipViews.contains(row.view)) ...[
+                    const SizedBox(width: 10),
+                    ..._chips(row, rowIndex),
+                  ],
+                ],
+              ),
             ),
-          ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              Text(
-                row.label,
-                textScaler: _labelScaler(context),
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '${row.total}',
-                textScaler: _labelScaler(context),
-                style: const TextStyle(color: Colors.white54),
-              ),
-              const SizedBox(width: 14),
-              SearchViewSwitch(
-                focusNode: row.switchNode,
-                list: row.list,
-                // Channels and programmes list as lines, titles as grids.
-                grid: row.view != 'live' && row.view != 'programmes',
-                scale: _scale,
-                onChanged: (list) => _setView(row.view, list),
-                onFocusGained: () {
-                  _focusedZone = rowIndex;
-                  _ensureRowVisible(row.rowKey);
-                },
-              ),
-            ],
-          ),
+            const SizedBox(height: 8),
+          ],
         ),
-        const SizedBox(height: 8),
-      ],
-    ),
-  );
+      );
 
   /// A grid's cards, one entry per line of [_ResultRow.columns] (the page's
   /// lazy list builds only the lines on screen). Left / Right are explicit:
@@ -1972,8 +2215,7 @@ class _SearchScreenState extends State<SearchScreen> {
   List<Widget> _gridLines(_ResultRow row) {
     final cols = row.columns;
     final count = row.children.length;
-    final height =
-        row.posterHeight +
+    final height = row.posterHeight +
         PosterCard.titleHeight *
             (_wideGrid ? PosterCard.wideStyleScale : 1) *
             _scale +
@@ -2079,8 +2321,7 @@ class _SearchScreenState extends State<SearchScreen> {
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: SizedBox(
-            height:
-                row.posterHeight +
+            height: row.posterHeight +
                 PosterCard.titleHeight * _scale +
                 12 +
                 (_sourceNames == null && !row.hasSource
@@ -2122,14 +2363,14 @@ class _WarmupLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (warming, done, total) = context
-        .select<PlaylistManager, (bool, int, int)>(
-          (p) => (
-            p.isXtream && p.isWarmingCatalog,
-            p.warmCatalogDone,
-            p.warmCatalogTotal,
-          ),
-        );
+    final (warming, done, total) =
+        context.select<PlaylistManager, (bool, int, int)>(
+      (p) => (
+        p.isXtream && p.isWarmingCatalog,
+        p.warmCatalogDone,
+        p.warmCatalogTotal,
+      ),
+    );
     if (!warming) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

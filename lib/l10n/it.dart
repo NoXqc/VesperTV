@@ -5546,6 +5546,9 @@ const Map<String, String> kIt = {
   'Playlists and Media Hub apart': 'Playlist e Media Hub separati',
   "Your playlists' movies and shows and the Media Hub's together in one row, or in two rows you can move or hide on their own. Just for this profile.":
       'I film e le serie delle tue playlist e quelli del Media Hub insieme in una riga, o in due righe che puoi spostare o nascondere separatamente. Solo per questo profilo.',
+  'Best match': 'Migliore corrispondenza',
+  'Newest first': 'Più recenti',
+  'Oldest first': 'Meno recenti',
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

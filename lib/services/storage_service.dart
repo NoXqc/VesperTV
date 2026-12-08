@@ -1440,6 +1440,23 @@ class StorageService {
     }
   }
 
+  /// Search's Sort chip per category (view id -> `SearchSort.id`).
+  Map<String, String> getSearchSorts() {
+    try {
+      final raw = _prefs.getString(_vk(AppConstants.keySearchSorts));
+      if (raw == null) return {};
+      return Map<String, String>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> setSearchSort(String view, String sort) {
+    final map = getSearchSorts()..[view] = sort;
+    return _prefs.setString(
+        _vk(AppConstants.keySearchSorts), jsonEncode(map));
+  }
+
   /// Media Hub's What's New slideshow (`HubSpotlight` at the top of Movies /
   /// TV Shows): per viewer, on by default.
   bool getHubWhatsNew() =>

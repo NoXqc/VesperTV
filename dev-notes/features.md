@@ -1588,3 +1588,28 @@ paused in VesperTV. Three parts:
   sent no TMDB id for (the TV doesn't look catalog movies up). A profile switch runs that profile's pass
   (`TrackerSync.viewerChanged`, 3 s later, the 5-minute history cache reused).
 Tests: trakt_movie_lookup_test (3), trakt_paused_continue_test (4).
+
+## Search: typing, ranking, Sort and Year (2026-12-08, Claude, `claude/search-typing`)
+Owner's work Fire Stick (1239, LOG-EV8DPH), cillfog (Discord suggestion "Add sorting / filtering to search", LOG-MCDWXJ) and
+the owner ("newer" or by years).
+- **Typing**: a keystroke only updates the field (`_query`); the results follow 350 ms after typing pauses (`_shown`,
+  `_applyQuery`). Before, each key rebuilt the page (every live channel ranked, every row built: 425-517 ms on the stick,
+  Fire OS's keyboard waiting on it) and asked the catalog 250 ms later (8 searches in 13 s, queueing). The catalog and the
+  guide are asked one at a time per kind (`_askOneAtATime`): words typed meanwhile wait, the newest only is asked.
+- **Ranking** (`CatalogDatabase._searchRows`): the candidates (row id + name key, off the search index alone, 5000 max) are
+  ranked before the cut: the title itself (`searchTier` 0: provider tags 4K / UHD / FHD / HDR / SUB / VOST / MULTI / IMAX /
+  3D / LATINO in front and a year at the end ignored), then starts with the words, then the words inside, the shorter name
+  first; only the best 2 x limit rows are read, and among them a whole word beats one inside another (`TitleSearch.rank`).
+  "War": "WAR", "4K: War (1983)", "War Games" first; "Swat": "S.W.A.T." first, "...takes watch" last. Two-letter language
+  tags aren't stripped (the key has no spaces: "en" would cut "Entourage"). PC, 184k movies: 13-26 ms (was 8-12 unranked).
+- **Sort / Year chips** on Movies, TV Shows and the Media Hub's two rows, after the Row / Grid switch (Wrap: they go under
+  the name on a phone). Sort (`SearchSort`, services/search_sort.dart): Best match / Newest first / Oldest first (the year in
+  the name, else the release date, then the added date; unknown last) / A to Z / Z to A, per viewer (`vesper_search_sorts`).
+  Year: Expand catalog's menu (`catalog_year_filter.dart`: All years, decades, years with counts), kept for the app run; a
+  kept year that keeps nothing of new results is left aside for them. Both apply to the matched set after the cut. Remote:
+  Right from the switch = Sort, Right = Year, Left back; Down from either = the results. 3 strings x 8 ("A to Z" / "Z to A"
+  reused). Not done: a playlist filter (cillfog's "not from my provider" titles came from sources merged into his
+  Dispatcharr, one playlist) and an exact / contains / fuzzy switch (the ranking covers it).
+- Also on this branch: one-time search index builds wait for the remote to rest 30 s (`UserActivity`); Android shows no
+  programmes (at once) until the guide's title list exists, instead of the 6-7 s sieve.
+Tests: search_lists_test (+4), catalog_search_test (+2), search_sort_test (4), programme_search_test (+2).
