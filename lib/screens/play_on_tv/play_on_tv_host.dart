@@ -196,7 +196,8 @@ class PlayOnTvHost {
   /// (starting music stops the live channel, as picking it here does).
   Future<PlayOnTvAnswer> _music(PlayOnTvMessage message, String from) async {
     final item = message.item;
-    if (!MusicPlayer.supported || storage.getHideMusic()) {
+    // Apple TV: through its V-Musik server (MusicCatalog.current).
+    if (!playOnTvMusicHere(hidden: storage.getHideMusic())) {
       return PlayOnTvAnswer(PlayOnTvResult.nomusic, title: item.title);
     }
     final plan = await resolvePlayOnTvMusic(item.music!,

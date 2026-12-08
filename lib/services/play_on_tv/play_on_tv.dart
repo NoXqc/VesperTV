@@ -10,7 +10,7 @@ import 'package:flutter/foundation.dart';
 import '../../utils/desktop_platform.dart';
 import '../cloud_sync_service.dart';
 import '../device_memory_service.dart' show DeviceTypeService;
-import '../music/music_player.dart' show MusicPlayer;
+import '../music/music_catalog.dart' show MusicCatalog;
 import '../phone_pairing_service.dart' show kRelayAppHeaders;
 import '../storage_service.dart';
 import 'play_on_tv_protocol.dart';
@@ -135,7 +135,7 @@ class PlayOnTv extends ChangeNotifier {
 
   /// Music only where V-Musik is, and only while its tab is shown.
   List<String> _features() => [
-        if (MusicPlayer.supported && !(_storage?.getHideMusic() ?? false))
+        if (playOnTvMusicHere(hidden: _storage?.getHideMusic() ?? false))
           kPlayOnTvMusicFeature
       ];
 
@@ -233,3 +233,10 @@ class _Trust implements PlayOnTvTrust {
     owner._changed();
   }
 }
+
+/// V-Musik plays on this device, for Play on TV (a phone sending, a TV
+/// taking music): its own V-Musik (Android, computers), or an iPhone /
+/// Apple TV while a V-Musik server is added in Media Hub
+/// ([MusicCatalog.available]); never while its tab is hidden ([hidden]).
+bool playOnTvMusicHere({bool hidden = false}) =>
+    MusicCatalog.available && !hidden;

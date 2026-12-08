@@ -1514,6 +1514,9 @@ VesperTV on this TV; an empty list (Apple TV, hidden tab) = Can't play music. Th
 and never posts music to a TV without the feature; an older TV that got it anyway refuses it (unknown kind). A new
 kind later: add a feature the same way. Tests: play_on_tv_music_test (8).
 
-**Apple (not done, The Senate).** iPhone sender: `musicCanPlayOnTv` also needs `MusicPlayer.supported` (false on
-iOS); the items, sheet and menus are shared. Apple TV receiver: `PlayOnTv._features` and `PlayOnTvHost._music` gate on
-`MusicPlayer.supported`; with a V-Musik server it could use `MusicCatalog.available` (resolve / play are shared).
+**Apple (`claude/vmusik-play-on-tv-apple`, The Senate):** `playOnTvMusicHere({hidden})` (play_on_tv.dart) =
+`MusicCatalog.available && !hidden`: its own V-Musik, or an iPhone / Apple TV while a V-Musik server is added in Media
+Hub. iPhone sender: `musicCanPlayOnTv` uses it (the items, sheet and menus are shared). Apple TV receiver:
+`PlayOnTv._features` lists music and `PlayOnTvHost._music` takes it under the same rule, resolved through
+`MusicCatalog.current` = the server's catalog. App Store word check (tools/appstore/check_apple_path.sh): clean.
+test/play_on_tv_music_apple_test.dart (2). Not run on an iPhone / Apple TV.

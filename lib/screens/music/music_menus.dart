@@ -37,8 +37,9 @@ Widget _option(String label, IconData icon, VoidCallback onPressed,
       ]),
     );
 
-/// A phone with its own V-Musik sends music to a TV (Play on TV).
-bool get musicCanPlayOnTv => PlayOnTv.canSend && MusicPlayer.supported;
+/// A phone with V-Musik sends music to a TV (Play on TV): its own, or an
+/// iPhone's from a V-Musik server added in Media Hub.
+bool get musicCanPlayOnTv => PlayOnTv.canSend && playOnTvMusicHere();
 
 /// Now playing's Play on TV: the queue as it is, from where the song is;
 /// the phone pauses once the TV plays.
