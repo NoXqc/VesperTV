@@ -16,6 +16,7 @@ import '../../models/viewer_profile.dart';
 import '../../utils/hls_playlist.dart';
 import '../music/music_catalog.dart';
 import '../music/music_models.dart';
+import '../music/music_proof.dart';
 import '../music/music_wire.dart';
 import '../storage_service.dart';
 import '../youtube_streams.dart' show YouTubeAudioStream;
@@ -82,6 +83,11 @@ class MusicServer extends ChangeNotifier {
   final _catalogs = <String, MusicCatalog>{};
   final _pages = <String, MusicPage>{};
   final _failures = <String, List<DateTime>>{};
+
+  /// `/VesperMusic/v1/prove` asks in the last minute, per address and in
+  /// all ([_prove]'s rate limit).
+  final _proves = <String, List<DateTime>>{};
+  final _provesAll = <DateTime>[];
 
   /// Why the server couldn't start (its port taken...), or null.
   String? error;
@@ -296,6 +302,9 @@ class MusicServer extends ChangeNotifier {
           return await response.close();
         case ('POST', 'users/authenticatebyname'):
           return await _signIn(request);
+        // No sign-in: the iPhone asks before it sends one (MusicProof).
+        case ('GET', 'vespermusic/v1/prove'):
+          return await _prove(request);
       }
       final session = _sessionOf(request);
       if (session == null) {
@@ -517,6 +526,46 @@ class MusicServer extends ChangeNotifier {
     });
   }
 
+  /// This box proves it issued a sign-in, without that sign-in being sent
+  /// ([MusicProof]): `n` = the iPhone's nonce, `t` = the sign-in's
+  /// [MusicProof.lookup] for that nonce. 429 past 20 asks a minute from one address (200
+  /// in all); 403 for a sign-in this box doesn't keep; else the answer.
+  Future<void> _prove(HttpRequest request) async {
+    final response = request.response;
+    final now = _now();
+    final cutoff = now.subtract(const Duration(minutes: 1));
+    final client = request.connectionInfo?.remoteAddress.address ?? '';
+    final mine = (_proves[client] ??= [])
+      ..removeWhere((t) => t.isBefore(cutoff));
+    _provesAll.removeWhere((t) => t.isBefore(cutoff));
+    if (mine.length >= 20 || _provesAll.length >= 200) {
+      response.statusCode = HttpStatus.tooManyRequests;
+      return response.close();
+    }
+    mine.add(now);
+    _provesAll.add(now);
+    if (_proves.length > 500) {
+      _proves.removeWhere((_, v) => v.every((t) => t.isBefore(cutoff)));
+    }
+    final q = request.uri.queryParameters;
+    final nonce = q['n'];
+    final id = q['t'];
+    if (!MusicProof.validNonce(nonce) || !MusicProof.validTokenId(id)) {
+      response.statusCode = HttpStatus.badRequest;
+      return response.close();
+    }
+    String? token;
+    for (final t in _mapOf('tk').keys) {
+      if (MusicProof.same(MusicProof.lookup(t, nonce!), id!)) token = t;
+    }
+    if (token == null) {
+      response.statusCode = HttpStatus.forbidden;
+      return response.close();
+    }
+    return _json(response,
+        {'id': serverId, 'p': MusicProof.answer(token, nonce!, serverId)});
+  }
+
   /// The newest 10 sign-ins of each profile (a device signing in again
   /// makes a new one: the oldest go).
   static Map<String, Object?> _keptTokens(Map<String, Object?> all) {
@@ -600,10 +649,16 @@ class MusicServer extends ChangeNotifier {
     try {
       final Object? answer = switch ((request.method, call)) {
         ('GET', 'info') => {
-            'v': 1,
+            // 2: answers /VesperMusic/v1/prove (MusicProof).
+            'v': 2,
             'name': _name,
             'signedIn': catalog.signedIn,
             'kids': session.profile.isRestricted,
+            // Where else this device answers (home network, Tailscale): the
+            // iPhone keeps them and moves when one stops answering.
+            'addrs': [
+              for (final a in await addresses()) 'http://${a.address}:$port'
+            ],
           },
         ('GET', 'home') => {'sh': MusicWire.shelves(await catalog.home())},
         ('GET', 'charts') => {'sh': MusicWire.shelves(await catalog.charts())},

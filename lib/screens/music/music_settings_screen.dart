@@ -176,7 +176,7 @@ class _MusicSettingsScreenState extends State<MusicSettingsScreen> {
             onTap: () => unawaited(_open(
                 const MusicServerSettingsScreen(), 'music-settings-server')),
           ),
-        if (AppPreferences.musicSupported)
+        if (AppPreferences.musicOpens)
           MusicSettingsSection(
             icon: Icons.tune,
             title: tr('App'),

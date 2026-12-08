@@ -5666,6 +5666,10 @@ const Map<String, String> kFr = {
       "Cet écran n'a pas pu lire. Appuyez sur OK pour Recharger ou Changer de chaîne.",
   "Only 4 screens fit this layout: the others were closed.":
       "Seuls 4 écrans tiennent dans cette disposition : les autres ont été fermés.",
+  // V-Musik server: Second address (Media Hub sources).
+  "Second address": "Deuxième adresse",
+  "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Utilisée quand la première adresse ne répond pas, comme l'adresse Tailscale du boîtier hors de la maison. Le boîtier l'ajoute lui-même quand il le peut.",
+  "That isn't a server address.": "Ce n'est pas une adresse de serveur.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

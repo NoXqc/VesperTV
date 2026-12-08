@@ -5474,6 +5474,10 @@ const Map<String, String> kUk = {
       "Цей екран не зміг відтворити. Натисніть OK, щоб Перезавантажити або Змінити канал.",
   "Only 4 screens fit this layout: the others were closed.":
       "У цьому макеті вміщується лише 4 екрани: інші закрито.",
+  // V-Musik server: Second address (Media Hub sources).
+  "Second address": "Друга адреса",
+  "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Використовується, коли перша адреса не відповідає, наприклад адреса Tailscale приставки поза домом. Приставка додає її сама, коли може.",
+  "That isn't a server address.": "Це не адреса сервера.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

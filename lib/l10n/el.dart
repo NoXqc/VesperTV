@@ -5619,6 +5619,10 @@ const Map<String, String> kEl = {
       "Αυτή η οθόνη δεν μπόρεσε να παίξει. Πατήστε OK για Επαναφόρτωση ή Αλλαγή καναλιού.",
   "Only 4 screens fit this layout: the others were closed.":
       "Σε αυτή τη διάταξη χωράνε μόνο 4 οθόνες: οι υπόλοιπες έκλεισαν.",
+  // V-Musik server: Second address (Media Hub sources).
+  "Second address": "Δεύτερη διεύθυνση",
+  "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Χρησιμοποιείται όταν η πρώτη διεύθυνση δεν απαντά, όπως η διεύθυνση Tailscale του box εκτός σπιτιού. Το box την προσθέτει μόνο του όταν μπορεί.",
+  "That isn't a server address.": "Αυτή δεν είναι διεύθυνση διακομιστή.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

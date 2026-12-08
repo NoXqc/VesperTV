@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:nox_iptv/models/viewer_profile.dart';
 import 'package:nox_iptv/services/music/music_catalog.dart';
 import 'package:nox_iptv/services/music/music_models.dart';
+import 'package:nox_iptv/services/music/music_proof.dart';
 import 'package:nox_iptv/services/music/music_server_catalog.dart';
 import 'package:nox_iptv/services/music/music_wire.dart';
 import 'package:nox_iptv/services/music_server/music_server.dart';
@@ -385,7 +386,51 @@ void main() {
     await music.home();
     expect(catalogs.keys, ['kid1']);
     expect(music.signedIn, isFalse);
-    expect((await music.info())!['kids'], isTrue);
+    final info = (await music.info())!;
+    expect(info['kids'], isTrue);
+    // Where else the box answers (home network, Tailscale), with its port:
+    // the iPhone keeps them as its second address.
+    expect(info['addrs'], isA<List>());
+    for (final a in info['addrs'] as List) {
+      expect(a, startsWith('http://'));
+      expect(a, endsWith(':${server.port}'));
+    }
+  });
+
+  // Julius / The Spartan's review (2026-12-07): the iPhone uses another
+  // address only once it proves to be this box, never sending the sign-in.
+  test('the box proves it issued a sign-in, without being sent it', () async {
+    final token = await signIn('Main', server.passwordFor('main'));
+    Future<http.Response> prove(String n, String t) =>
+        http.get(Uri.parse('${base()}/VesperMusic/v1/prove')
+            .replace(queryParameters: {'n': n, 't': t}));
+    final nonce = MusicProof.newNonce();
+    final ok = await prove(nonce, MusicProof.lookup(token, nonce));
+    expect(ok.statusCode, 200);
+    final json = jsonDecode(ok.body) as Map;
+    expect(json['id'], server.serverId);
+    expect(json['p'], MusicProof.answer(token, nonce, server.serverId));
+    // A sign-in it never gave: nothing.
+    expect((await prove(nonce, MusicProof.lookup('other', nonce))).statusCode,
+        403);
+    // A lookup made for another nonce finds nothing either.
+    expect(
+        (await prove(nonce, MusicProof.lookup(token, MusicProof.newNonce())))
+            .statusCode,
+        403);
+    expect((await prove('short', MusicProof.lookup(token, 'short'))).statusCode,
+        400);
+    // The new info says so (v2).
+    final music = ServerMusicCatalog(base: base(), token: token);
+    expect((await music.info())!['v'], 2);
+    // 20 asks a minute from one address.
+    var limited = false;
+    for (var i = 0; i < 25 && !limited; i++) {
+      limited =
+          (await prove(nonce, MusicProof.lookup(token, nonce))).statusCode ==
+              HttpStatus.tooManyRequests;
+    }
+    expect(limited, isTrue);
   });
 
   test('songs play through the box, pieces signed', () async {

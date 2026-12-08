@@ -557,6 +557,17 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         : ServerMusicCatalog(
             base: source.manifestUrl.split('#').first,
             token: login.token,
+            others: login.addresses,
+            // The box named another address (Tailscale): kept with the
+            // source for the next launch.
+            onAddresses: (others) => unawaited(_archiveService
+                .setMusicServerAddresses(source.manifestUrl, others)),
+            // Its other addresses are only used once they prove to be it.
+            serverId: login.serverId,
+            proves: login.proves,
+            onIdentity: (id, proves) => unawaited(
+                _archiveService.updateMusicServer(source.manifestUrl,
+                    serverId: id, proves: proves)),
             name: source.name,
             deviceId: login.deviceId,
           ));
@@ -1489,6 +1500,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // Apple: V-Musik follows Media Hub's V-Musik server (added as a
       // Jellyfin server); its tab shows while there is one.
       if (MusicPlayer.serverOnly) {
+        // Startup > Open on can be V-Musik while a V-Musik server is added.
+        AppPreferences.musicFromServer = true;
         // The lock screen, Control Center, AirPods and a car's buttons.
         AppleNowPlaying.attach(MusicPlayer.instance);
         // Likes and counted plays to the box's account when it has one.
@@ -1496,6 +1509,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         _archiveService.addListener(_useMusicServer);
         ServerMusicCatalog.changes.addListener(_preferences.musicSourceChanged);
         _useMusicServer();
+        // Back on screen: the box's address that answers now (left the
+        // home Wi-Fi, or came back to it).
+        _musicServerLifecycle = AppLifecycleListener(
+            onResume: () => unawaited(
+                ServerMusicCatalog.active?.recheck() ?? Future.value()));
       }
       AppExit.askFirst = () => _preferences.askBeforeExit;
       AppExit.hint = (message) => _scaffoldMessengerKey.currentState
@@ -1874,6 +1892,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         _startupLog('$player: a notification or launcher card opened the '
             'app${usesMediaKit ? ', cover dropped' : ''}');
         if (usesMediaKit) _resumeCover.value = false;
+      }
+      // Apple, Open on V-Musik: Media Hub's V-Musik server was read above
+      // (_useMusicServer, from the sources on disk) before the start route
+      // is decided here; without one it opens on the fallback.
+      if (MusicPlayer.serverOnly && _preferences.startSection == 'music') {
+        _startupLog('StartupRoute: Open on V-Musik, V-Musik server '
+            '${ServerMusicCatalog.active == null ? 'none: opens on ${_preferences.effectiveStartSection}' : 'ready'}');
       }
       setState(() => _ready = true);
       // Never mount a previous viewer's home, consume startup routes, or resume
@@ -2636,7 +2661,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               'hub': (_) => const ArchiveScreen(),
               'sports': (_) => const SportsScreen(),
               // Startup > Open on: V-Musik (owner, 2026-12-05).
-              if (!kAppStoreBinary && MusicPlayer.supported)
+              // Apple: from Media Hub's V-Musik server.
+              if ((!kAppStoreBinary && MusicPlayer.supported) ||
+                  MusicPlayer.serverOnly)
                 'music': (_) => const MusicScreen(),
             },
           ),

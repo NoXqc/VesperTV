@@ -1243,7 +1243,7 @@
     "id": "ffc07439eaef3abd",
     "category": "V-Musik",
     "title": "V-Musik on an iPhone or Apple TV",
-    "answer": "Add the TV box or computer that shares its V-Musik (above) like a Jellyfin server: its address, your profile's name and its password. The V-Musik tab then appears, with Home, New, Radio, Library, Search and Now playing as on the box, and the music plays from the box. Away from home, use the box's Tailscale address. Turning the server off in Media Hub hides the tab again. Not on an iPhone: signing in to an account, Import from Spotify, music videos and the equalizer.",
+    "answer": "Add the TV box or computer that shares its V-Musik (above) like a Jellyfin server: its address, your profile's name and its password. The V-Musik tab then appears, with Home, New, Radio, Library, Search and Now playing as on the box, and the music plays from the box. Away from home it needs Tailscale on the box and the iPhone. The iPhone keeps two addresses for the box, the home one and the Tailscale one, and uses whichever answers: the box sends its Tailscale address by itself (both on this version or newer), or type it in Media Hub sources > the box > Second address. Turning the server off in Media Hub hides the tab again. Not on an iPhone: signing in to an account, Import from Spotify, music videos and the equalizer.",
     "controls": "iPhone, iPad, Apple TV: Settings > Media Hub sources > Media servers > Jellyfin, Emby or Plex",
     "url": "https://vespertv.app/remote.html#V-Musik"
   },

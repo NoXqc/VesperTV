@@ -386,7 +386,7 @@ final List<_AiSetting> _aiSettings = [
       'The part of the app it opens on after the splash.',
       choices: [
         for (final (key, name) in AppPreferences.startSections)
-          if (key != 'music' || AppPreferences.musicSupported) (key, name)
+          if (key != 'music' || AppPreferences.musicOpens) (key, name)
       ],
       read: (b) => b.prefs.startSection,
       write: (b, v) async => b.prefs.setStartSection('$v'),

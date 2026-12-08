@@ -133,6 +133,42 @@ void main() {
     expect(hub.musicServer!.manifestUrl, music.manifestUrl);
   });
 
+  test('Second address: kept with the music server, never a plain one',
+      () async {
+    debugAppStoreBuild = true;
+    final music =
+        await MediaServerApi().connect(base(), 'Main', box.passwordFor('main'));
+    const movies = ArchiveSource(
+      manifestUrl: 'http://films.example#u1',
+      name: 'Films',
+      server: MediaServerLogin(
+          kind: MediaServerKind.jellyfin,
+          userId: 'u1',
+          token: 't',
+          deviceId: 'd'),
+    );
+    await storage
+        .setArchiveSourcesJson(jsonEncode([movies.toJson(), music.toJson()]));
+    final hub = ArchiveService(storage);
+    await hub.setMusicServerAddresses(
+        music.manifestUrl, ['http://100.101.1.2:8097']);
+    await hub.setMusicServerAddresses(
+        movies.manifestUrl, ['http://100.101.1.2:8097']);
+    final again = ArchiveService(storage);
+    expect(again.musicServer!.server!.addresses, ['http://100.101.1.2:8097']);
+    expect(again.sources.firstWhere((s) => s.name == 'Films').server!.addresses,
+        isEmpty);
+    // The box's own info names where it answers: the catalog learns them.
+    final catalog = ServerMusicCatalog(
+        base: base(),
+        token: (await MediaServerApi()
+                .connect(base(), 'Main', box.passwordFor('main')))
+            .server!
+            .token);
+    await catalog.info();
+    expect(catalog.addresses.first, base());
+  });
+
   test('Apple: V-Musik asks the box, and has no music without one', () async {
     debugAppStoreBuild = true;
     ServerMusicCatalog.use(null);

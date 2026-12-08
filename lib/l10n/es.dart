@@ -5643,6 +5643,10 @@ const Map<String, String> kEs = {
       "Esta pantalla no se pudo reproducir. Pulsa OK para Recargar o Cambiar de canal.",
   "Only 4 screens fit this layout: the others were closed.":
       "En esta disposición solo caben 4 pantallas: las demás se cerraron.",
+  // V-Musik server: Second address (Media Hub sources).
+  "Second address": "Segunda dirección",
+  "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Se usa cuando la primera dirección no responde, como la dirección Tailscale del receptor fuera de casa. El receptor la añade por sí mismo cuando puede.",
+  "That isn't a server address.": "Eso no es una dirección de servidor.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

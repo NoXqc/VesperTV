@@ -25,7 +25,34 @@ the address that asked; legal + App Review exposure; the owner's own rule "never
    TV's lower energy modes: a button to Energy modes; Fire TV: a softer note), and the page keeps that line under the
    switch.
 2. **Away from home**: Tailscale on the box and on the iPhone (same account). The page lists the box's Wi-Fi address and,
-   when it has one, its Tailscale address (100.64.0.0/10).
+   when it has one, its Tailscale address (100.64.0.0/10). **Two addresses** (owner, 2026-12-07: "the home address will be
+   useless" away; V-Musik server only, not other media servers): `MediaServerLogin.addresses` (json `addrs`) = the
+   source's other addresses. The box's `info` answers `addrs` (every home-network / Tailscale address + its port) and
+   `ServerMusicCatalog._learn` keeps the new ones (`onAddresses` -> `ArchiveService.setMusicServerAddresses`); Media Hub
+   sources > the server > **Second address** types one (`normalizeAddress`: `http://`, the first address's port). The
+   catalog asks the address in use; no answer at all (connect timeout 6 s, `IOClient`) = the first other address whose
+   `info` answers within 5 s takes over and the request goes again (`_send` / `_moveFrom`, one look at a time; song
+   links reset); back on screen `recheck()` (main.dart `_musicServerLifecycle`) moves to whichever answers first.
+   Send log `MusicServer: address N of M (Tailscale / home network) now (why)`, never the address.
+   **The token never goes to an address before it proves to be the box** (Julius / The Spartan's review, 2026-12-07: the
+   home address on a café's Wi-Fi is someone else's device): `_sameBox` sends `GET /VesperMusic/v1/prove?n=<nonce>&t=
+   <MusicProof.lookup(token, nonce)>` with no token (`t` = HMAC keyed by the token over the nonce: new with every ask,
+   so nothing links the phone across networks; the box tries its kept sign-ins); the box (public route, before the session check; 20 a minute per address,
+   200 in all; 403 for a sign-in it doesn't keep) answers `{id, p}` with `p` = HMAC-SHA256(token, "vmusik-prove|nonce|
+   id"); the iPhone checks it (and `id` = the kept `MediaServerLogin.serverId`) and only then uses the address. A box
+   from before the proof (401 / 404) is taken by its public id only on a home-network / Tailscale address and only while
+   none was ever seen proving (`MediaServerLogin.proves`, set from `info` v2: no downgrade). No id kept and no proof =
+   no other address. `serverId` is kept at sign-in (`MediaServerApi.connect`) or backfilled from the address in use's
+   public info (`_learnIdentity`, `onIdentity` -> `ArchiveService.updateMusicServer`). A POST (like, playlist) goes
+   again elsewhere only when it never connected (a lost answer may have been done); no address answering = requests
+   fail at once for 30 s (`_noneUntil`, cleared by `recheck` / a success). Open on V-Musik on Apple: the start route is decided after `_useMusicServer` read the
+   sources on disk (`_bootstrap`), Send log `StartupRoute: Open on V-Musik, V-Musik server ready / none`. **Known gap:**
+   a song playing when its
+   address dies stalls (its HLS pieces name the old address); the next song resolves on the new address.
+   test/vmusik_second_address_test.dart (13: right box, wrong HMAC, old box public vs home / Tailscale, no downgrade, no
+   id, one address, 30 s, POST lost answer / not connected, learning, resume, typed address, json), music_server_test
+   (+addrs, +prove: right, unknown sign-in, bad nonce, v2, rate limit), vmusik_server_mediahub_test (+1). Not run on a
+   device (Tailscale leg untested).
 3. **The iPhone / iPad / Apple TV**: Settings > Media Hub sources > Media servers > Jellyfin, Emby or Plex, the box's
    address + the login. `MediaServerApi.connect` sees `VesperMusic: 1` in `/System/Info/Public` and keeps it as a music
    server (`MediaServerLogin.music`, no catalogs; Media Hub's rows, search and streams never use it:

@@ -300,6 +300,9 @@ class MediaServerLogin {
     this.profileName,
     this.profileToken,
     this.music = false,
+    this.addresses = const [],
+    this.serverId,
+    this.proves = false,
   });
 
   final MediaServerKind kind;
@@ -323,6 +326,44 @@ class MediaServerLogin {
   /// shows (dev-notes/vmusik-server.md).
   final bool music;
 
+  /// A V-Musik server's other addresses (`http://host:port`), tried when
+  /// the source's own doesn't answer: the box's Tailscale address for away
+  /// from home (owner, 2026-12-07). The box sends its own
+  /// (`ServerMusicCatalog.info`), the viewer can type one (Media Hub
+  /// sources > the server > Second address).
+  final List<String> addresses;
+
+  /// A V-Musik server's id (its `/System/Info/Public` `Id`), kept from the
+  /// sign-in: another address is only used once it is the same box
+  /// (`ServerMusicCatalog`).
+  final String? serverId;
+
+  /// The box answers `/VesperMusic/v1/prove` (it proves it knows this
+  /// sign-in without the phone sending it). Once seen, an address that
+  /// can't prove it is never used (no fallback to the public id).
+  final bool proves;
+
+  MediaServerLogin withAddresses(List<String> addresses) =>
+      withMusic(addresses: addresses);
+
+  MediaServerLogin withMusic(
+          {List<String>? addresses, String? serverId, bool? proves}) =>
+      MediaServerLogin(
+        kind: kind,
+        userId: userId,
+        token: token,
+        deviceId: deviceId,
+        userName: userName,
+        refreshToken: refreshToken,
+        profileId: profileId,
+        profileName: profileName,
+        profileToken: profileToken,
+        music: music,
+        addresses: addresses ?? this.addresses,
+        serverId: serverId ?? this.serverId,
+        proves: proves ?? this.proves,
+      );
+
   MediaServerLogin withTokens(String token, String? refreshToken) =>
       MediaServerLogin(
         kind: kind,
@@ -335,6 +376,9 @@ class MediaServerLogin {
         profileName: profileName,
         profileToken: profileToken,
         music: music,
+        addresses: addresses,
+        serverId: serverId,
+        proves: proves,
       );
 
   Map<String, dynamic> toJson() => {
@@ -348,6 +392,9 @@ class MediaServerLogin {
         if (profileName != null) 'profileName': profileName,
         if (profileToken != null) 'profileToken': profileToken,
         if (music) 'music': true,
+        if (addresses.isNotEmpty) 'addrs': addresses,
+        if (serverId != null) 'sid': serverId,
+        if (proves) 'prv': true,
       };
 
   static MediaServerLogin? fromJson(Object? j) {
@@ -367,6 +414,12 @@ class MediaServerLogin {
       profileName: j['profileName']?.toString(),
       profileToken: j['profileToken']?.toString(),
       music: j['music'] == true,
+      addresses: [
+        for (final a in (j['addrs'] is List ? j['addrs'] as List : const []))
+          if (a is String && a.isNotEmpty) a,
+      ],
+      serverId: j['sid']?.toString(),
+      proves: j['prv'] == true,
     );
   }
 }

@@ -14,6 +14,7 @@ import '../../services/app_preferences.dart';
 import '../../services/archive_api_service.dart';
 import '../../services/archive_service.dart';
 import '../../services/hub_remote.dart';
+import '../../services/music/music_server_catalog.dart';
 import '../../services/storage_service.dart';
 import '../../services/stream_badges.dart';
 import '../../services/vesper_ai/mcp_bridge.dart';
@@ -1158,6 +1159,39 @@ class _SourceOptionsState extends State<_SourceOptions> {
     }
   }
 
+  /// Second address of a V-Musik server: typed here (an IP, a name, with or
+  /// without `http://` and the port: the first address's port is used).
+  /// Empty = none. The box also sends its own when it can.
+  Future<void> _editSecondAddress(ArchiveSource source) async {
+    final service = context.read<ArchiveService>();
+    final messenger = ScaffoldMessenger.of(context);
+    final login = source.server!;
+    final typed = await showGlassMenu<String>(
+      context: context,
+      builder: (_) => _SecondAddressDialog(
+          initial: login.addresses.isEmpty ? '' : login.addresses.first),
+    );
+    if (typed == null || !mounted) return;
+    final primary = source.manifestUrl.split('#').first;
+    if (typed.trim().isEmpty) {
+      await service.setMusicServerAddresses(source.manifestUrl, const []);
+      return;
+    }
+    final address = ServerMusicCatalog.normalizeAddress(typed, like: primary);
+    if (address == null) {
+      messenger.showSnackBar(
+          SnackBar(content: Text(tr("That isn't a server address."))));
+      return;
+    }
+    // The typed one first, then the ones the box sent.
+    await service.setMusicServerAddresses(source.manifestUrl, [
+      address,
+      for (final a in login.addresses)
+        if (a != address && a != primary) a,
+    ]);
+    debugPrint('MusicServer: second address set');
+  }
+
   Future<void> _remove(HubEntry e) async {
     final service = context.read<ArchiveService>();
     final storage = context.read<StorageService>();
@@ -1299,6 +1333,20 @@ class _SourceOptionsState extends State<_SourceOptions> {
               trailing: const SettingValue(),
               onTap: () => _viewUrl(url),
             ),
+          // A V-Musik server (owner, 2026-12-07): its address away from
+          // home, tried when the first one doesn't answer.
+          if (e.source case final source?
+              when source.isMusicServer && source.server != null)
+            SettingRow(
+              icon: Icons.alt_route,
+              title: tr('Second address'),
+              subtitle: source.server!.addresses.isEmpty
+                  ? tr('Not set')
+                  : source.server!.addresses.join(' · '),
+              subtitleMaxLines: 3,
+              trailing: const SettingValue(),
+              onTap: () => _editSecondAddress(source),
+            ),
           if (e.removable)
             SettingRow(
               icon: Icons.delete_outline,
@@ -1312,6 +1360,80 @@ class _SourceOptionsState extends State<_SourceOptions> {
       ),
     );
   }
+}
+
+/// The Second address dialog: one field, Save / Cancel. Pops the text
+/// (empty = none) or null.
+class _SecondAddressDialog extends StatefulWidget {
+  const _SecondAddressDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_SecondAddressDialog> createState() => _SecondAddressDialogState();
+}
+
+class _SecondAddressDialogState extends State<_SecondAddressDialog> {
+  late final _text = TextEditingController(text: widget.initial);
+  final _field = FocusNode(debugLabel: 'second-address');
+  final _save = FocusNode(debugLabel: 'second-address-save');
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _field.dispose();
+    _save.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GlassMenuDialog(
+        title: Text(tr('Second address')),
+        content: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                    tr("Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can."),
+                    style: const TextStyle(color: Colors.white70)),
+                const SizedBox(height: 12),
+                TvTextFieldGate(
+                  focusNode: _field,
+                  builder: (context, readOnly) => TextField(
+                    controller: _text,
+                    focusNode: _field,
+                    readOnly: readOnly,
+                    autofocus: true,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _save.requestFocus(),
+                    decoration: const InputDecoration(
+                      hintText: 'http://100.x.x.x:8097',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            focusNode: _save,
+            onPressed: () => Navigator.of(context).pop(_text.text),
+            child: Text(tr('Save')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Cancel')),
+          ),
+        ],
+      );
 }
 
 // ------------------------------------------------------------- adding

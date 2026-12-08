@@ -5488,6 +5488,10 @@ const Map<String, String> kPl = {
       "Ten ekran nie mógł odtworzyć. Naciśnij OK, aby Odświeżyć lub Zmienić kanał.",
   "Only 4 screens fit this layout: the others were closed.":
       "W tym układzie mieszczą się tylko 4 ekrany: pozostałe zostały zamknięte.",
+  // V-Musik server: Second address (Media Hub sources).
+  "Second address": "Drugi adres",
+  "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Używany, gdy pierwszy adres nie odpowiada, np. adres Tailscale dekodera poza domem. Dekoder dodaje go sam, gdy może.",
+  "That isn't a server address.": "To nie jest adres serwera.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

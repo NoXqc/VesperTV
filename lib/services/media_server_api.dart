@@ -104,8 +104,14 @@ class MediaServerApi {
   /// Finds the server at [input]: the address as typed, then with `/emby`.
   /// Returns its API base, kind, display name and whether it is a V-Musik
   /// server (a box sharing its V-Musik: dev-notes/vmusik-server.md).
-  Future<({String apiBase, MediaServerKind kind, String name, bool music})>
-      discover(String input) async {
+  Future<
+      ({
+        String apiBase,
+        MediaServerKind kind,
+        String name,
+        bool music,
+        String? id
+      })> discover(String input) async {
     final root = normalizeUrl(input);
     final bases = [
       root,
@@ -131,6 +137,7 @@ class MediaServerApi {
         kind: kind,
         name: name.isEmpty ? Uri.parse(base).host : name,
         music: info['VesperMusic'] == 1,
+        id: info['Id']?.toString(),
       );
     }
     throw ArchiveApiException('No Jellyfin or Emby server at $root');
@@ -168,6 +175,8 @@ class MediaServerApi {
       deviceId: deviceId,
       userName: (user as Map)['Name']?.toString() ?? userName,
       music: found.music,
+      // A V-Musik server's id: its other addresses must be the same box.
+      serverId: found.music ? (auth['ServerId']?.toString() ?? found.id) : null,
     );
     // A V-Musik server: music only, no movie or TV library (Apple's
     // V-Musik tab plays from it). Android and computers have V-Musik
