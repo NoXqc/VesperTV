@@ -1595,19 +1595,42 @@ class PlaylistSession {
   /// caller's load to finish.
   Future<void> ensureLiveChannelsLoaded() {
     if (!isXtream || liveChannels.isNotEmpty) return Future<void>.value();
-    // A refused account (401/403/429) is not asked again for a minute:
-    // every build retried it, ~100 requests in 40 s (LOG-8VZE3G, Trex
-    // outage), which can turn a provider's short block into a long one.
-    final wait = _liveRetryAfter;
-    if (liveChannelsFuture == null &&
-        wait != null &&
-        DateTime.now().isBefore(wait)) {
+    // A load that failed is not tried again at once: every build retried it,
+    // ~100 requests in 40 s for a refused account (LOG-8VZE3G, Trex outage,
+    // which can turn a provider's short block into a long one), 142 for a
+    // reply that couldn't be read (LOG-JREGT4).
+    final wait = liveRetryAfter;
+    if (liveChannelsFuture == null && wait != null && clock().isBefore(wait)) {
       return Future<void>.value();
     }
     return liveChannelsFuture ??= _loadLiveChannelsOnce();
   }
 
-  DateTime? _liveRetryAfter;
+  /// The wait after the first, second and every later failed load in a row.
+  static const _liveRetrySteps = [
+    Duration(seconds: 30),
+    Duration(minutes: 2),
+    Duration(minutes: 10),
+  ];
+
+  /// No new live load before this, after one that failed.
+  @visibleForTesting
+  DateTime? liveRetryAfter;
+  int _liveFailures = 0;
+
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
+
+  void _forgetLiveFailures() {
+    _liveFailures = 0;
+    liveRetryAfter = null;
+  }
+
+  /// A saved list that can't be read back: cut short or garbled.
+  static bool _isDamaged(Object e) =>
+      e is FormatException ||
+      e is TypeError ||
+      (e is FileSystemException && e.message.contains('decode'));
 
   Future<void> _loadLiveChannelsOnce() async {
     // Deliberately doesn't touch the shared `isLoading` above (used to,
@@ -1641,17 +1664,32 @@ class PlaylistSession {
       // The editor layer worked out on the isolate, for these edits.
       ({String edits, Set<String> hidden})? appliedThere;
       // Path, not contents — see StorageService.cacheFilePath.
-      final path = await storage
-          .cacheFilePath(_cacheName(AppConstants.cacheFileLiveChannels));
+      final name = _cacheName(AppConstants.cacheFileLiveChannels);
+      final path = await storage.cacheFilePath(name);
+      final sent = edits.encode();
+      ({
+        List<Channel> channels,
+        Set<String> hidden,
+        Map<String, String> keys
+      })? read;
       if (path != null) {
-        final sent = edits.encode();
-        final read = await compute(_readLiveChannelsFile, (path, sent));
+        try {
+          read = await compute(_readLiveChannelsFile, (path, sent));
+        } catch (e) {
+          if (!_isDamaged(e)) rethrow;
+          // It would fail the same way every time: fetched again instead.
+          debugPrint('PlaylistSession[${profile.id}]: the saved live list is '
+              'damaged (${e.runtimeType}), downloading it again');
+          await storage.deleteCacheFile(name);
+        }
+      }
+      if (read != null) {
         loaded = read.channels;
         rememberChannelCopyKeys(read.keys);
         appliedThere = (edits: sent, hidden: read.hidden);
         PerfDiagnostics.mark('liveDecoded');
         try {
-          liveListFetchedAt = await File(path).lastModified();
+          liveListFetchedAt = await File(path!).lastModified();
         } catch (_) {}
       } else {
         final api = xtreamApi;
@@ -1686,13 +1724,20 @@ class PlaylistSession {
         }
       });
       lastLoadSummary = {...?lastLoadSummary, 'tv': liveChannels.length};
+      _forgetLiveFailures();
     } catch (e) {
-      debugPrint(
-          'PlaylistSession[${profile.id}]: failed to load live channels: $e');
-      liveChannelsFuture = null; // allow a retry on the next access
-      if (RegExp(r'HTTP (401|403|429)').hasMatch('$e')) {
-        _liveRetryAfter = DateTime.now().add(const Duration(minutes: 1));
+      var wait =
+          _liveRetrySteps[math.min(_liveFailures, _liveRetrySteps.length - 1)];
+      _liveFailures++;
+      // A refused account waits a minute at least.
+      if (wait < const Duration(minutes: 1) &&
+          RegExp(r'HTTP (401|403|429)').hasMatch('$e')) {
+        wait = const Duration(minutes: 1);
       }
+      liveRetryAfter = clock().add(wait);
+      debugPrint('PlaylistSession[${profile.id}]: failed to load live '
+          'channels, not again for ${wait.inSeconds} s: $e');
+      liveChannelsFuture = null; // allow a retry on a later access
     } finally {
       onNotify();
     }
@@ -1870,6 +1915,8 @@ class PlaylistSession {
     try {
       final api = await _connectWithFallback();
       xtreamApi = api;
+      // Connected (an update by hand, say): the live list may be asked now.
+      _forgetLiveFailures();
       // Refreshed on every successful connect, not just once at add time —
       // a provider extending/changing an account's expiry should show
       // the current value on the next connect, not whatever it was when
