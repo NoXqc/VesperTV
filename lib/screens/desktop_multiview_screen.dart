@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/focus_look.dart';
 import '../utils/desktop_platform.dart';
 import '../models/channel.dart';
 import '../services/app_preferences.dart';
@@ -2976,9 +2977,21 @@ class _DesktopSwapPill extends StatefulWidget {
 
 class _DesktopSwapPillState extends State<_DesktopSwapPill>
     with SingleTickerProviderStateMixin {
+  // Focus style Quiet (FocusLook): no blink, the pill stays lit.
   late final _blink = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1300))
-    ..repeat(reverse: true);
+      vsync: this, duration: const Duration(milliseconds: 1300), value: 1);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (FocusLook.of(context)) {
+      _blink
+        ..stop()
+        ..value = 1;
+    } else if (!_blink.isAnimating) {
+      _blink.repeat(reverse: true);
+    }
+  }
 
   @override
   void dispose() {

@@ -1631,8 +1631,11 @@ Owner-approved ("less flashy"; some users want less glow). Settings > Appearance
   PosterCard, the TV home's `_SelectableRow` (tabs, live list) + `_GroupRow` (groups, live styles keep their rest frame),
   Timeline programme blocks, the player's options-row tiles, bar buttons and ring buttons.
 - **Not yet routed (Standard look still in Quiet):** screen-specific focus visuals in series / movie title pages,
-  Sports Trak cards, Search list tiles, Media Hub spotlight / rail, Home, Recordings, profile cards, Multiview. Pulsing
-  pills (RedZone, WATCHING, LIVE) were left as they are.
+  Sports Trak cards, Search list tiles, Media Hub spotlight / rail, Home, Recordings, profile cards, Multiview.
+- **Still in Quiet (`claude/quiet-pills`):** the decorations that loop never start their controller and keep their rest
+  frame: Sports RedZone's breathing, Multiview's SWAP blink (Android + computers / Apple, stays lit), the cast bubbles'
+  drift on title pages. The WATCHING / LIVE tags and the Sports hero / team glow have no looping animation in the code
+  (nothing to stop). The Vesper orb's pulse is left: it only runs while Vesper thinks (status, not decoration).
 - **Cost:** none added: a static shadow, no BackdropFilter, no repeating controllers; quiet decorations are consts.
 - **Graphite** palette (`graphite`): hand-built scheme like Dark / Gold (`CyberpunkPalette.surface` = charcoal
   `#1D2024`, surface containers / outlines in soft greys), accent dusty blue `#9BB0CC` (contrast 7+ on its surface),

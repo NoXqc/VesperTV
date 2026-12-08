@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../utils/focus_look.dart';
 import '../models/channel.dart';
 import '../services/app_preferences.dart';
 import '../services/channel_copy_fallback.dart';
@@ -3378,9 +3379,21 @@ class MultiviewSwapModePill extends StatefulWidget {
 
 class _SwapModePillState extends State<MultiviewSwapModePill>
     with SingleTickerProviderStateMixin {
+  // Focus style Quiet (FocusLook): no blink, the pill stays lit.
   late final _blink = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1300))
-    ..repeat(reverse: true);
+      vsync: this, duration: const Duration(milliseconds: 1300), value: 1);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (FocusLook.of(context)) {
+      _blink
+        ..stop()
+        ..value = 1;
+    } else if (!_blink.isAnimating) {
+      _blink.repeat(reverse: true);
+    }
+  }
 
   @override
   void dispose() {
