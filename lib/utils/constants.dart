@@ -785,6 +785,11 @@ class AppConstants {
   // Settings > Appearance > Home > What's New on Home (per viewer, off).
   static const String keyHomeWhatsNew = 'vesper_home_whats_new';
   static const String keyHomeContinueApart = 'vesper_home_continue_apart';
+  // When each movie / episode last started on this device (Continue
+  // Watching orders Trakt's paused movies among them); per viewer.
+  static const String keyPlayedAt = 'vesper_played_at';
+  // Trakt-paused movies taken off Continue Watching (id -> paused_at).
+  static const String keyTraktPausedHidden = 'vesper_trakt_paused_hidden';
 
   /// Media Hub's What's New slideshow at the top of Movies / TV Shows
   /// (per viewer, on; owner 2026-12-01: "a toggle to turn it on or off").

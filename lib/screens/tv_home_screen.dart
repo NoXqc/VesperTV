@@ -59,6 +59,7 @@ import '../services/playlist_manager.dart';
 import '../widgets/play_on_tv_sheet.dart';
 import '../services/user_groups.dart';
 import '../services/storage_service.dart';
+import '../services/tracker_sync.dart';
 import '../services/tuliprox.dart';
 import '../services/dispatcharr.dart';
 import '../widgets/dispatcharr_record.dart';
@@ -9132,6 +9133,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         for (final c in items)
           if (c.seriesId == null || seenSeries.add(c.seriesId!)) c
       ];
+    } else {
+      items = TrackerSync.instance.withPausedMovies(items, storage);
     }
 
     if (items.isEmpty) return null;

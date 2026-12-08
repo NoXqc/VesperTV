@@ -129,9 +129,11 @@ class TrackerSync {
           StorageService storage, Iterable<Channel> movies) =>
       applyToMovieIds(storage, [for (final c in movies) (c.id, c.tmdbId)]);
 
-  /// [applyToCatalog] for (channel id, TMDB id) pairs.
+  /// [applyToCatalog] for (channel id, TMDB id) pairs. [pausedOut] gets
+  /// every catalog movie a tracker holds as paused (id, the pause).
   Future<int> applyToMovieIds(
-      StorageService storage, Iterable<(String, String?)> movies) async {
+      StorageService storage, Iterable<(String, String?)> movies,
+      {List<(String, PausedItem)>? pausedOut}) async {
     final h = await history();
     if (h == null || (h.movies.isEmpty && h.paused.isEmpty)) return 0;
     var n = 0;
@@ -144,6 +146,7 @@ class TrackerSync {
       if (h.movieWatched(keys)) {
         if (await _markWatched(storage, id)) n++;
       } else if (h.pausedMovie(keys) case final p?) {
+        pausedOut?.add((id, p));
         if (await _resumeAt(storage, id, p.progress)) n++;
       }
     }
@@ -166,8 +169,11 @@ class TrackerSync {
       for (final c in playlist.visibleChannels(category: 'vod')) {
         movies.putIfAbsent(c.id, () => c.tmdbId);
       }
+      final paused = <(String, PausedItem)>[];
       final n = await applyToMovieIds(
-          storage, [for (final e in movies.entries) (e.key, e.value)]);
+          storage, [for (final e in movies.entries) (e.key, e.value)],
+          pausedOut: paused);
+      await keepPausedMovies(storage, playlist, paused);
       final h = _cached;
       debugPrint('TrackerSync: ${h?.movies.length ?? 0} watched film keys, '
           '${h?.episodes.length ?? 0} show keys from trackers; '
@@ -175,6 +181,104 @@ class TrackerSync {
     } catch (e) {
       debugPrint('TrackerSync: catalog sync failed: $e');
     }
+  }
+
+  // ---- Trakt's paused movies in Continue Watching -------------------------
+
+  /// The catalog movies the viewer's trackers hold as paused, newest pause
+  /// first (at most [_pausedMax]), the viewer can see: Home's and Movies'
+  /// Continue Watching show them among this device's own plays (cillfog,
+  /// Discord, 2026-12-08: paused on the phone, nothing on the TV). Made
+  /// once at the end of [syncCatalog], never while a page builds.
+  List<TrackerPausedMovie> pausedMoviesFor(String viewerId) =>
+      _pausedFor == viewerId ? _pausedMovies : const [];
+
+  /// Changes when [pausedMoviesFor]'s list does (Home redraws its rows).
+  final ValueNotifier<int> pausedMoviesChanged = ValueNotifier(0);
+
+  List<TrackerPausedMovie> _pausedMovies = const [];
+  String? _pausedFor;
+
+  @visibleForTesting
+  void debugSetPausedMovies(String viewer, List<TrackerPausedMovie> movies) {
+    _pausedMovies = movies;
+    _pausedFor = viewer;
+    pausedMoviesChanged.value++;
+  }
+
+  static const _pausedMax = 20;
+
+  @visibleForTesting
+  Future<void> keepPausedMovies(StorageService storage,
+      PlaylistManager playlist, List<(String, PausedItem)> paused) async {
+    final viewer = storage.getActiveViewerId();
+    final hidden = storage.getTraktPausedHidden();
+    final newest = [
+      for (final (id, p) in paused)
+        if (p.progress > 0 &&
+            p.progress < 95 &&
+            hidden[id] != p.pausedAt.millisecondsSinceEpoch)
+          (id, p)
+    ]..sort((a, b) => b.$2.pausedAt.compareTo(a.$2.pausedAt));
+    final byId = {for (final (id, p) in newest.take(_pausedMax)) id: p};
+    final visible = await playlist.visibleVodByIds(byId.keys.toList());
+    // Another profile came up meanwhile: not this list.
+    if (storage.getActiveViewerId() != viewer) return;
+    _pausedMovies = [
+      for (final c in visible)
+        TrackerPausedMovie(
+            channel: c,
+            pausedAt: byId[c.id]!.pausedAt,
+            progress: byId[c.id]!.progress / 100),
+    ];
+    _pausedFor = viewer;
+    pausedMoviesChanged.value++;
+    debugPrint('TrackerSync: ${_pausedMovies.length} paused catalog '
+        'movie(s) for Continue Watching (${paused.length} paused on trackers)');
+  }
+
+  /// The Movies tab's Continue Watching: [local] (this device's plays,
+  /// newest first) with [pausedMoviesFor]'s movies it doesn't hold, each
+  /// before the first play here older than its pause (a play from before
+  /// play times were kept counts as newer). Cheap: at most [_pausedMax].
+  List<Channel> withPausedMovies(List<Channel> local, StorageService storage) {
+    final paused = pausedMoviesFor(storage.getActiveViewerId());
+    if (paused.isEmpty) return local;
+    final playedAt = storage.getPlayedAt();
+    final here = {for (final c in local) c.id};
+    final out = [...local];
+    for (final m in paused) {
+      if (here.contains(m.channel.id) || storage.isFullyWatched(m.channel.id)) {
+        continue;
+      }
+      final when = m.pausedAt.millisecondsSinceEpoch;
+      var at = out.indexWhere((c) {
+        final t = playedAt[c.id];
+        return t != null && t < when;
+      });
+      if (at < 0) at = out.length;
+      out.insert(at, m.channel);
+      here.add(m.channel.id);
+    }
+    return out;
+  }
+
+  /// Takes [channelId] off Continue Watching until the tracker holds a
+  /// newer pause of it (hold OK > Remove from history).
+  Future<void> hidePausedMovie(StorageService storage, String channelId) async {
+    final movie =
+        _pausedMovies.where((m) => m.channel.id == channelId).firstOrNull;
+    if (movie == null) return;
+    final hidden = storage.getTraktPausedHidden()
+      ..[channelId] = movie.pausedAt.millisecondsSinceEpoch;
+    // The oldest go: a few hundred at most.
+    while (hidden.length > 200) {
+      hidden.remove(hidden.keys.first);
+    }
+    await storage.setTraktPausedHidden(hidden);
+    _pausedMovies =
+        _pausedMovies.where((m) => m.channel.id != channelId).toList();
+    pausedMoviesChanged.value++;
   }
 
   /// Marks [item] watched / unwatched on every connected account (the
@@ -242,4 +346,16 @@ class TrackerSync {
     }
     return true;
   }
+}
+
+/// A catalog movie paused on a tracker ([TrackerSync.pausedMoviesFor]).
+class TrackerPausedMovie {
+  const TrackerPausedMovie(
+      {required this.channel, required this.pausedAt, required this.progress});
+
+  final Channel channel;
+  final DateTime pausedAt;
+
+  /// 0-1.
+  final double progress;
 }

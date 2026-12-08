@@ -39,6 +39,7 @@ import '../widgets/play_on_tv_sheet.dart';
 import '../services/recording_service.dart';
 import '../services/remote_buttons.dart';
 import '../services/storage_service.dart';
+import '../services/tracker_sync.dart';
 import '../services/viewer_profile_service.dart';
 import '../utils/image_urls.dart';
 import '../utils/time_format.dart';
@@ -377,6 +378,8 @@ class _HomeScreenState extends State<HomeScreen> {
     } on ProviderNotFoundException {
       _episodeAlerts = null;
     }
+    // Trakt / Simkl's paused movies, found after the launch's catalog pass.
+    TrackerSync.instance.pausedMoviesChanged.addListener(_episodesChanged);
     _rowsConfig = HomeRows.load(context.read<StorageService>());
     HardwareKeyboard.instance.addHandler(_noteKey);
     RemoteButtons.instance.home = _onRemoteAction;
@@ -449,6 +452,7 @@ class _HomeScreenState extends State<HomeScreen> {
     WatchList.instance.changes.removeListener(_watchListChanged);
     HomeWallpaper.instance.changes.removeListener(_loadWallpaper);
     _episodeAlerts?.removeListener(_episodesChanged);
+    TrackerSync.instance.pausedMoviesChanged.removeListener(_episodesChanged);
     _hub?.removeListener(_hubChanged);
     _hubProgressRefresh?.cancel();
     _pageScroll.dispose();
@@ -767,7 +771,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final playback = context.read<PlaybackService>();
     final storage = context.read<StorageService>();
     final archive = context.read<ArchiveService>();
-    final items = <({int at, _HomeItem item})>[];
+    final items = <({num at, _HomeItem item})>[];
     final played = playback.recentlyPlayed;
 
     // "Notify me" shows (owner + Kal-el23, 2026-11-25: no New episodes row):
@@ -872,6 +876,48 @@ class _HomeScreenState extends State<HomeScreen> {
             imageUrl: c.backdropUrl ?? c.posterUrl ?? c.logoUrl,
             backdropUrl: c.backdropUrl,
             progress: storage.getWatchedFraction(c.id),
+            resume: c,
+            open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
+                builder: (_) => MovieDetailScreen(channel: c))),
+          )
+        ));
+      }
+    }
+
+    // Movies paused on Trakt / Simkl (another device, another app) that
+    // this device never played, by the time of their pause among this
+    // device's plays (cillfog, Discord, 2026-12-08). A play here wins.
+    if (playlists) {
+      final paused =
+          TrackerSync.instance.pausedMoviesFor(storage.getActiveViewerId());
+      final playedAt =
+          paused.isEmpty ? const <String, int>{} : storage.getPlayedAt();
+      final here = {for (final c in played) c.id};
+      for (final m in paused) {
+        final c = m.channel;
+        if (here.contains(c.id) || storage.isFullyWatched(c.id)) continue;
+        final when = m.pausedAt.millisecondsSinceEpoch;
+        // Before the first play here older than the pause; plays from
+        // before play times were kept count as newer.
+        num at = played.length;
+        for (var i = 0; i < played.length; i++) {
+          final t = playedAt[played[i].id];
+          if (t != null && t < when) {
+            at = i - 0.5;
+            break;
+          }
+        }
+        items.add((
+          at: at,
+          item: _HomeItem(
+            key: 'cw:${c.id}',
+            removeFromHistory: () =>
+                TrackerSync.instance.hidePausedMovie(storage, c.id),
+            title: c.name,
+            subtitle: tr('Movie'),
+            imageUrl: c.backdropUrl ?? c.posterUrl ?? c.logoUrl,
+            backdropUrl: c.backdropUrl,
+            progress: storage.getWatchedFraction(c.id) ?? m.progress,
             resume: c,
             open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
                 builder: (_) => MovieDetailScreen(channel: c))),

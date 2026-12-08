@@ -727,6 +727,10 @@ class PlaybackService extends ChangeNotifier {
 
   Future<void> _recordRecentlyPlayed(Channel channel) async {
     if (channel.transientPlayback) return;
+    if (!channel.isLive) {
+      unawaited(_storage.setPlayedAt(
+          channel.id, DateTime.now().millisecondsSinceEpoch));
+    }
     _recentlyPlayed.removeWhere((c) => c.id == channel.id);
     _recentlyPlayed.insert(0, channel);
     if (_recentlyPlayed.length > _maxRecentlyPlayed) {
