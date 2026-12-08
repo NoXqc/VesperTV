@@ -158,6 +158,50 @@ void main() {
     });
   });
 
+  group('a drop of more than half a big catalog', () {
+    final start = DateTime(2026, 12, 8, 10);
+
+    setUp(() async {
+      await catalog.upsertVodCategory('p', 'Keep',
+          [for (var i = 0; i < 200; i++) _movie('p', 'k$i', 'K $i', 'Keep')]);
+      for (final category in ['Old A', 'Old B']) {
+        await catalog.upsertVodCategory('p', category, [
+          for (var i = 0; i < 600; i++)
+            _movie('p', '$category$i', '$category $i', category)
+        ]);
+      }
+    });
+
+    Future<(int, int)> prune(Set<String> listed, Duration after) =>
+        catalog.pruneUnlistedCategories('vod_channels', 'p', listed,
+            now: start.add(after));
+
+    test('waits for a later load to say so too', () async {
+      expect(await prune({'Keep'}, Duration.zero), (0, 0));
+      // The same update again at once is no second opinion.
+      expect(await prune({'Keep'}, const Duration(minutes: 5)), (0, 0));
+      expect(await prune({'Keep'}, const Duration(hours: 3)), (1200, 2));
+      expect(await catalog.getVodCategory('p', 'Keep'), isNotEmpty);
+    });
+
+    test('a short answer followed by a whole one removes nothing', () async {
+      expect(await prune({'Keep'}, Duration.zero), (0, 0));
+      const whole = {'Keep', 'Old A', 'Old B'};
+      expect(await prune(whole, const Duration(hours: 1)), (0, 0));
+      // A second glitch, days later, starts over.
+      expect(await prune({'Keep'}, const Duration(days: 3)), (0, 0));
+      expect(await catalog.getVodCategory('p', 'Old A'), isNotEmpty);
+    });
+
+    test('only what both loads left out goes', () async {
+      expect(await prune({'Keep'}, Duration.zero), (0, 0));
+      // 'Old B' is back: 600 of 1400 is not more than half.
+      expect(
+          await prune({'Keep', 'Old B'}, const Duration(hours: 3)), (600, 1));
+      expect(await catalog.getVodCategory('p', 'Old B'), isNotEmpty);
+    });
+  });
+
   group('a content update', () {
     late HttpServer server;
     var vodCategoriesStatus = 200;

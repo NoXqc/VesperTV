@@ -1103,7 +1103,8 @@ class PlaylistManager extends ChangeNotifier {
       // showed "Select a channel to start watching" (owner, 2026-10-18).
       if (c != null &&
           isPlaylistEnabled(c.playlistId) &&
-          !_isHiddenForActiveViewer(c.playlistId, c.group)) {
+          !_isHiddenForActiveViewer(c.playlistId, c.group) &&
+          (listedVodCategories(c.playlistId)?.contains(c.group) ?? true)) {
         picked.add(c);
       }
       if (picked.length >= limit) break;
@@ -1188,7 +1189,9 @@ class PlaylistManager extends ChangeNotifier {
       final s = byId[id];
       if (s != null &&
           isPlaylistEnabled(s.playlistId) &&
-          !_isHiddenForActiveViewer(s.playlistId, s.categoryId)) {
+          !_isHiddenForActiveViewer(s.playlistId, s.categoryId) &&
+          (listedSeriesCategories(s.playlistId)?.contains(s.categoryId) ??
+              true)) {
         picked.add(s);
       }
       if (picked.length >= limit) break;
@@ -1460,13 +1463,19 @@ class PlaylistManager extends ChangeNotifier {
       final terms = _trendingTerms(service, items);
       final rows =
           await _catalogDb.vodTitleCandidates(terms, _enabledXtreamPlaylistIds);
+      final listed = <String, Set<String>?>{
+        for (final id in _enabledXtreamPlaylistIds) id: listedVodCategories(id),
+      };
       if (_storage.getActiveViewerId() != viewer) break;
       final picks = await matchTrending(
           items: items,
           terms: terms,
           rows: rows,
           claimed: matched.toSet(),
-          hidden: (r) => _isHiddenForActiveViewer(r.playlistId, r.group));
+          // A leftover copy never wins over a listed one.
+          hidden: (r) =>
+              _isHiddenForActiveViewer(r.playlistId, r.group) ||
+              !(listed[r.playlistId]?.contains(r.group) ?? true));
       for (final (:item, :row) in picks.take(target - matched.length)) {
         matched.add(row.id);
         // Stamps the canonical in-memory instance (if this item's
@@ -1516,13 +1525,20 @@ class PlaylistManager extends ChangeNotifier {
       final terms = _trendingTerms(service, items);
       final rows = await _catalogDb.seriesTitleCandidates(
           terms, _enabledXtreamPlaylistIds);
+      final listed = <String, Set<String>?>{
+        for (final id in _enabledXtreamPlaylistIds)
+          id: listedSeriesCategories(id),
+      };
       if (_storage.getActiveViewerId() != viewer) break;
       final picks = await matchTrending(
           items: items,
           terms: terms,
           rows: rows,
           claimed: matched.toSet(),
-          hidden: (r) => _isHiddenForActiveViewer(r.playlistId, r.group));
+          // A leftover copy never wins over a listed one.
+          hidden: (r) =>
+              _isHiddenForActiveViewer(r.playlistId, r.group) ||
+              !(listed[r.playlistId]?.contains(r.group) ?? true));
       for (final (:item, :row) in picks.take(target - matched.length)) {
         matched.add(row.id);
         final canonical = loaded[row.id];

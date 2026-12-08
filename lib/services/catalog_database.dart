@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -1079,6 +1080,11 @@ class CatalogDatabase {
     return true;
   }
 
+  /// [pruneUnlistedCategories] holds a bigger drop than this many titles
+  /// (and than half) back until it is seen again.
+  static const bigPrune = 1000;
+  static const pruneConfirmAfter = Duration(minutes: 30);
+
   /// Deletes [playlistId]'s rows in [table] (`vod_channels` /
   /// `series_items`) whose category isn't in [listed] (the provider's whole
   /// category list, just fetched), and those categories' `category_sigs`.
@@ -1089,8 +1095,17 @@ class CatalogDatabase {
   /// empty = nothing deleted (a provider answering an empty list is a
   /// fault, not "no categories"). Returns (rows removed, categories).
   /// Favourites, the watch list and history keep their own copies.
+  ///
+  /// A drop of more than half the titles or categories (and more than
+  /// [bigPrune] titles) is held back: a panel restarting mid-answer or a
+  /// backup server with a shorter list looks the same, and the rows' TMDB
+  /// dates and posters would be gone with them. Search and What's New show
+  /// only listed categories anyway. What a later load, [pruneConfirmAfter]
+  /// or more after the first, still doesn't list is removed then. [now]:
+  /// tests.
   Future<(int, int)> pruneUnlistedCategories(
-      String table, String playlistId, Set<String> listed) async {
+      String table, String playlistId, Set<String> listed,
+      {DateTime? now}) async {
     assert(table == 'vod_channels' || table == 'series_items');
     if (listed.isEmpty) return (0, 0);
     final db = await _database;
@@ -1098,13 +1113,52 @@ class CatalogDatabase {
         'SELECT category_name, COUNT(*) AS n FROM $table '
         'WHERE playlist_id = ? GROUP BY category_name',
         [playlistId]);
-    final gone = [
+    var gone = [
       for (final r in stored)
         if (!listed.contains(r['category_name'] as String))
           (r['category_name'] as String, r['n'] as int? ?? 0)
     ];
-    if (gone.isEmpty) return (0, 0);
     final kind = table == 'vod_channels' ? 'vod' : 'series';
+    final total = stored.fold<int>(0, (n, r) => n + (r['n'] as int? ?? 0));
+    final goneRows = gone.fold<int>(0, (n, g) => n + g.$2);
+    final big = goneRows > bigPrune &&
+        (goneRows * 2 > total || gone.length * 2 > stored.length);
+    await db.execute('CREATE TABLE IF NOT EXISTS prune_pending ('
+        'playlist_id TEXT NOT NULL, kind TEXT NOT NULL, '
+        'names TEXT NOT NULL, seen INTEGER NOT NULL, '
+        'PRIMARY KEY (playlist_id, kind))');
+    const mine = 'playlist_id = ? AND kind = ?';
+    if (big) {
+      final at = now ?? DateTime.now();
+      final pending = await db
+          .query('prune_pending', where: mine, whereArgs: [playlistId, kind]);
+      final first = pending.firstOrNull;
+      final since = first == null
+          ? null
+          : at.difference(
+              DateTime.fromMillisecondsSinceEpoch(first['seen'] as int));
+      if (since == null || since < pruneConfirmAfter) {
+        if (first == null) {
+          await db.insert('prune_pending', {
+            'playlist_id': playlistId,
+            'kind': kind,
+            'names': jsonEncode([for (final g in gone) g.$1]),
+            'seen': at.millisecondsSinceEpoch,
+          });
+        }
+        debugPrint('CatalogPrune: $table held back, the list drops $goneRows '
+            'of $total titles: removed if a later load says so too');
+        return (0, 0);
+      }
+      final before = (jsonDecode(first!['names'] as String) as List).toSet();
+      gone = [
+        for (final g in gone)
+          if (before.contains(g.$1)) g
+      ];
+    }
+    await db
+        .delete('prune_pending', where: mine, whereArgs: [playlistId, kind]);
+    if (gone.isEmpty) return (0, 0);
     writeGeneration++;
     await db.transaction((txn) async {
       // SQLite's variable limit: a few hundred names at a time.
