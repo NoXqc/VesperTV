@@ -18,20 +18,22 @@ const _accentable = 'aeiouycnszαεηιουωσ';
 /// The query is asked as the viewer types from this many letters on.
 const programmeSearchMinLetters = 3;
 
-/// SQL LIKE patterns that every title [search] can match passes (a cheap
+/// SQL patterns that every title [search] can match passes (a cheap
 /// first sieve in the database; [rankProgrammeTitles] decides). Built from
 /// the longest word: accentable letters become `_`, other letters stay
 /// (SQLite's LIKE ignores the case of ASCII letters only, so a word with
 /// other letters also comes as UPPER and Capitalized). A word that would
-/// keep fewer than 2 letters is matched as typed. Empty = nothing to ask.
-/// Missed by the sieve (the old in-memory match found them): a word typed
-/// across the title's punctuation ("spiderman" for "Spider-Man") and
-/// ß / æ / œ spelt out.
+/// keep fewer than 2 letters (école, été, idée), or may be written with
+/// œ / æ, comes as a GLOB pattern instead ([_globPatterns], a few times
+/// slower than LIKE). Empty = nothing to ask. Missed by the sieve (the old
+/// in-memory match found them): a word typed across the title's punctuation
+/// ("spiderman" for "Spider-Man": [EpgService.searchProgrammes] asks again
+/// with its start when nothing is found).
 ///
 /// [starts]: titles that start with the query's first word (the best rank,
 /// asked first so a common word's many other titles can't crowd them out of
 /// the sieve).
-List<String> programmeLikePatterns(TitleSearch search, {bool starts = false}) {
+List<String> programmeSievePatterns(TitleSearch search, {bool starts = false}) {
   if (search.compact.runes.length < programmeSearchMinLetters) return const [];
   var word = '';
   for (final t in search.terms) {
@@ -53,7 +55,10 @@ List<String> programmeLikePatterns(TitleSearch search, {bool starts = false}) {
       kept++;
     }
   }
-  final base = kept >= 2 ? loose.toString() : word;
+  if (kept < 2 || word.contains('oe') || word.contains('ae')) {
+    return _globPatterns(word, starts);
+  }
+  final base = loose.toString();
   final ascii = base.codeUnits.every((c) => c < 128);
   final forms = <String>{
     base,
@@ -61,6 +66,28 @@ List<String> programmeLikePatterns(TitleSearch search, {bool starts = false}) {
     if (!ascii) base.substring(0, 1).toUpperCase() + base.substring(1),
   };
   return [for (final f in forms) starts ? '$f%' : '%$f%'];
+}
+
+/// [word] letter by letter, each with its accented and capital forms
+/// (`[eEéÉ...]`), plus the same with œ / æ where the word spells them out.
+/// A GLOB pattern starts with `*` or `[`, which no LIKE pattern here does:
+/// that is how [EpgDatabase.titlesMatching] tells them apart. Words come
+/// from [TitleSearch]: letters and digits only, nothing to escape.
+List<String> _globPatterns(String word, bool starts) {
+  String of(String w) => [
+        for (final r in w.runes)
+          switch (String.fromCharCode(r)) {
+            'œ' => '[œŒ]',
+            'æ' => '[æÆ]',
+            final ch => '[${TitleSearch.formsOf(ch)}]',
+          }
+      ].join();
+  final spellings = <String>{
+    word,
+    word.replaceAll('oe', 'œ'),
+    word.replaceAll('ae', 'æ'),
+  };
+  return [for (final s in spellings) starts ? '${of(s)}*' : '*${of(s)}*'];
 }
 
 /// [titles] folded for [rankProgrammeTitles] (an isolate's job: a guide has

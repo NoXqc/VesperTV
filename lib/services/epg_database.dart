@@ -175,7 +175,7 @@ class EpgDatabase {
     // inside the index (13 s on the Homatics with stop alone, owner
     // 2026-11-19); "stop > x" queries use it like the old stop index.
     // + channel_id, title (2026-12-08): Search's programmes sieve the
-    // titles inside it too ([titlesLike]); channel_id before title keeps
+    // titles inside it too ([titlesMatching]); channel_id before title keeps
     // the slice's ORDER BY stop, start, channel_id answered by the index. A guide from before gets it from
     // [buildSearchIndex], off the launch.
     await db.execute(
@@ -188,7 +188,7 @@ class EpgDatabase {
 
   // ---- Search's index ---------------------------------------------------------
 
-  /// (stop, start, channel_id, title): [titlesLike] reads the titles of a window inside
+  /// (stop, start, channel_id, title): [titlesMatching] reads the titles of a window inside
   /// the index. Without the title each row of the window was looked up in
   /// the table: ~320 ms per keystroke on a PC for a 154k-programme guide,
   /// ~5 ms with it (test/benchmarks/programme_search_benchmark.dart).
@@ -342,17 +342,22 @@ class EpgDatabase {
   }
 
   /// Up to [limit] distinct titles on between [fromMs] and [toMs] that match
-  /// any of the LIKE [patterns] (`programmeLikePatterns`): Search's
+  /// any of the [patterns] (`programmeSievePatterns`: LIKE, or GLOB when it
+  /// starts with `*` or `[`): Search's
   /// programmes, asked as the viewer types, on the read connection. Ranked
   /// in Dart afterwards (`rankProgrammeTitles`). DISTINCT hands each title
   /// out as it is first seen, so the LIMIT ends the scan early.
-  Future<List<String>> titlesLike(List<String> patterns, int fromMs, int toMs,
+  Future<List<String>> titlesMatching(
+      List<String> patterns, int fromMs, int toMs,
       {int limit = 1000}) async {
     if (patterns.isEmpty || toMs <= fromMs) return const [];
-    final likes = List.filled(patterns.length, 'title LIKE ?').join(' OR ');
+    final matches = [
+      for (final p in patterns)
+        p.startsWith('*') || p.startsWith('[') ? 'title GLOB ?' : 'title LIKE ?'
+    ].join(' OR ');
     final rows = await _read(
         'SELECT DISTINCT title FROM programme '
-        'WHERE stop > ? AND start < ? AND ($likes) LIMIT ?',
+        'WHERE stop > ? AND start < ? AND ($matches) LIMIT ?',
         [fromMs, toMs, ...patterns, limit]);
     return [
       for (final r in rows)

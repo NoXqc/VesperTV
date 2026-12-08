@@ -6,7 +6,7 @@
 // (`SELECT DISTINCT title`): 4.6 s per open on the owner's Homatics
 // (LOG-R9AZZH), 241 s on a Fire Stick with a 715k-programme guide while a
 // guide update wrote (LOG-JREGT4). Now the database sieves titles with LIKE
-// as the viewer types (`programmeLikePatterns`, `EpgDatabase.titlesLike`).
+// as the viewer types (`programmeSievePatterns`, `EpgDatabase.titlesMatching`).
 //
 // Builds a ~700k-programme guide in WAL on disk, then:
 //   1. the old read (every title, folded) vs each keystroke's new query,
@@ -206,11 +206,11 @@ void main() {
           final w = Stopwatch()..start();
           final search = TitleSearch(q);
           final titles = {
-            ...await guide.titlesLike(
-                programmeLikePatterns(search, starts: true), now, until,
+            ...await guide.titlesMatching(
+                programmeSievePatterns(search, starts: true), now, until,
                 limit: 500),
-            ...await guide.titlesLike(
-                programmeLikePatterns(search), now, until),
+            ...await guide.titlesMatching(
+                programmeSievePatterns(search), now, until),
           }.toList();
           final sieveMs = w.elapsedMilliseconds;
           final picked =
@@ -252,8 +252,10 @@ void main() {
       unawaited(done.then((_) => finished = true));
       while (searching && !finished) {
         final w = Stopwatch()..start();
-        await guide.titlesLike(programmeLikePatterns(TitleSearch('hockey')),
-            now, now + 24 * _hour);
+        await guide.titlesMatching(
+            programmeSievePatterns(TitleSearch('hockey')),
+            now,
+            now + 24 * _hour);
         reads.add(w.elapsedMilliseconds);
         await Future<void>.delayed(const Duration(milliseconds: 300));
       }

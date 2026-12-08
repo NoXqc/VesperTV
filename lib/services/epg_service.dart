@@ -504,9 +504,10 @@ class EpgService extends ChangeNotifier {
       await _reloadCaches(launch: true);
       unawaited(
           Future<void>.delayed(const Duration(seconds: 25), _db.logStats));
-      // Search's programme index, off the launch's busy first minute.
+      // Search's programme index, off the launch: a Fire Stick's first minute
+      // is the next hours' slice (35 s) and then the guide update.
       unawaited(Future<void>.delayed(
-          const Duration(seconds: 60), _buildSearchIndexWhenIdle));
+          const Duration(minutes: 3), _buildSearchIndexWhenIdle));
     } catch (e) {
       debugPrint('EpgService.init: $e');
     }
@@ -1153,8 +1154,8 @@ class EpgService extends ChangeNotifier {
   /// come back normalized ([normalizeEpgId]).
   ///
   /// Asked as the viewer types ([programmeSearchMinLetters] letters on),
-  /// never when Search opens: the database sieves the titles with LIKE
-  /// ([programmeLikePatterns], at most [sieve] titles) on the read
+  /// never when Search opens: the database sieves the titles
+  /// ([programmeSievePatterns], at most [sieve] titles) on the read
   /// connection and Dart ranks those few. The whole guide's titles were read
   /// at every open before (2026-12-08: 4.6 s on the Homatics, 241 s on a
   /// Fire Stick with a 715k-programme guide during an update). While a guide
@@ -1166,7 +1167,7 @@ class EpgService extends ChangeNotifier {
       int limit = 300,
       int sieve = 1000}) async {
     final search = TitleSearch(query);
-    final patterns = programmeLikePatterns(search);
+    final patterns = programmeSievePatterns(search);
     if (patterns.isEmpty) return const [];
     final key = '${search.folded}|${ahead.inMinutes}|$maxTitles|$limit';
     if (isLoading) {
@@ -1186,13 +1187,23 @@ class EpgService extends ChangeNotifier {
       // Titles starting with the first word first (the best rank), then the
       // rest that hold the longest word.
       final titles = {
-        ...await _db.titlesLike(
-            programmeLikePatterns(search, starts: true), from, to,
+        ...await _db.titlesMatching(
+            programmeSievePatterns(search, starts: true), from, to,
             limit: sieve ~/ 2),
-        ...await _db.titlesLike(patterns, from, to, limit: sieve),
+        ...await _db.titlesMatching(patterns, from, to, limit: sieve),
       }.toList();
-      final picked = rankProgrammeTitles(search, prepareProgrammeTitles(titles),
+      var picked = rankProgrammeTitles(search, prepareProgrammeTitles(titles),
           max: maxTitles);
+      // Nothing, for a long word: it may be written apart in the guide
+      // ("spiderman" / "Spider-Man"). Sieve by its start, rank as typed.
+      if (picked.isEmpty && search.terms.first.runes.length >= 6) {
+        final start = String.fromCharCodes(search.terms.first.runes.take(4));
+        final more = await _db.titlesMatching(
+            programmeSievePatterns(TitleSearch(start)), from, to,
+            limit: sieve);
+        picked = rankProgrammeTitles(search, prepareProgrammeTitles(more),
+            max: maxTitles);
+      }
       final rows = picked.isEmpty
           ? const <EpgRow>[]
           : await _db.programmesTitled(
