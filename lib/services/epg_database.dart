@@ -186,6 +186,10 @@ class EpgDatabase {
 
   Future<void> open() async => _database;
 
+  /// The longest programme a window query expects (its stop bound past the
+  /// window's end): 2 days.
+  static const _longest = 2 * Duration.millisecondsPerDay;
+
   // ---- Search's index ---------------------------------------------------------
 
   /// (stop, start, channel_id, title): [titlesMatching] reads the titles of a window inside
@@ -299,7 +303,7 @@ class EpgDatabase {
     // the (stop, start, channel_id, title) index alone, then the
     // descriptions of only the programmes on now, looked up in the table's
     // own order (8 + 30 ms on that PC; test/benchmarks/epg_slice_benchmark).
-    final maxStop = toMs + 2 * Duration.millisecondsPerDay;
+    final maxStop = toMs + _longest;
     final rows = await _read(
         'SELECT channel_id, start, stop, title FROM programme '
         'WHERE stop > ? AND stop < ? AND start < ? '
@@ -373,10 +377,13 @@ class EpgDatabase {
       for (final p in patterns)
         p.startsWith('*') || p.startsWith('[') ? 'title GLOB ?' : 'title LIKE ?'
     ].join(' OR ');
+    // Bounded on stop like the next-hours slice (programmes up to 2 days
+    // long): a short window then scans that much of the index, not every
+    // programme to the guide's end.
     final rows = await _read(
         'SELECT DISTINCT title FROM programme '
-        'WHERE stop > ? AND start < ? AND ($matches) LIMIT ?',
-        [fromMs, toMs, ...patterns, limit]);
+        'WHERE stop > ? AND stop < ? AND start < ? AND ($matches) LIMIT ?',
+        [fromMs, toMs + _longest, toMs, ...patterns, limit]);
     return [
       for (final r in rows)
         if (r['title'] case final String t) t
@@ -397,11 +404,11 @@ class EpgDatabase {
     final rows = await _read(
         'SELECT p.channel_id, p.start, p.stop, p.title, p.descr FROM '
         '(SELECT channel_id, start FROM programme '
-        'WHERE stop > ? AND start < ? AND title IN ($marks) '
+        'WHERE stop > ? AND stop < ? AND start < ? AND title IN ($marks) '
         'ORDER BY start, channel_id LIMIT ?) k '
         'JOIN programme p ON p.channel_id = k.channel_id AND p.start = k.start '
         'ORDER BY p.start, p.channel_id',
-        [fromMs, toMs, ...titles, limit]);
+        [fromMs, toMs + _longest, toMs, ...titles, limit]);
     return [
       for (final r in rows)
         (

@@ -191,7 +191,7 @@ void main() {
     ];
 
     Future<void> keystrokes(String label) async {
-      for (final days in [1, 7]) {
+      for (final days in [1, 2, 7]) {
         final until = now + days * 24 * _hour;
         final old = Stopwatch()..start();
         final all = await db.rawQuery(

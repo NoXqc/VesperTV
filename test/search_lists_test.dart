@@ -56,7 +56,7 @@ class _Epg extends EpgService {
 
   @override
   Future<List<EpgProgram>> searchProgrammes(String query,
-      {Duration ahead = const Duration(days: 7),
+      {Duration ahead = const Duration(hours: 48),
       int maxTitles = 60,
       int limit = 300,
       int sieve = 1000}) async {

@@ -1164,8 +1164,12 @@ class EpgService extends ChangeNotifier {
   /// connection, and waits [updateSearchWait] (an update can run 20 minutes
   /// of every hour on a Fire Stick). Too slow, or no separate connection =
   /// the last answer to the same words, or none.
+  ///
+  /// [ahead] is 48 hours (was 7 days): a week costs about 2.5x the 48 h per
+  /// keystroke, 4x with no match (PC, 615k programmes: 58-115 ms vs 30-53;
+  /// a Fire Stick runs ~40x slower, LOG-XDMFCK).
   Future<List<EpgProgram>> searchProgrammes(String query,
-      {Duration ahead = const Duration(days: 7),
+      {Duration ahead = const Duration(hours: 48),
       int maxTitles = 60,
       int limit = 300,
       int sieve = 1000}) async {

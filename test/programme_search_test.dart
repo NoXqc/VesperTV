@@ -124,6 +124,8 @@ void main() {
         row('cbc.ca', day, hour * 2, 'Hockey Night in Canada'),
         // Past the week searched.
         row('cbc.ca', day * 9, hour * 2, 'Hockey Night in Canada'),
+        // In 3 days: past the 48 h searched by default (LOG-XDMFCK).
+        row('tsn.ca', day * 3, hour * 2, 'Coupe Grey'),
         row('tv5.fr', hour * 2, hour, 'Télématin'),
         row('tsn.ca', hour * 3, hour, 'SportsCentre'),
       ]);
@@ -261,6 +263,14 @@ void main() {
       slow.gate = null;
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(await beside.searchProgrammes('sportscentre'), hasLength(1));
+    });
+
+    test('48 hours ahead by default; a week when asked', () async {
+      expect(await epg.searchProgrammes('coupe grey'), isEmpty);
+      expect(
+          await epg.searchProgrammes('coupe grey',
+              ahead: const Duration(days: 7)),
+          hasLength(1));
     });
 
     test('limit: the soonest airings first', () async {
