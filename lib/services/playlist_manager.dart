@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'package:http/http.dart' as http;
 import '../models/channel.dart';
 import '../models/m3u_group.dart';
 import '../models/playlist_profile.dart';
@@ -32,6 +33,8 @@ import 'channel_copy_fallback.dart';
 import 'connection_check.dart';
 import 'playlist_edits.dart';
 import 'perf_diagnostics.dart';
+import 'trending_match.dart';
+import '../utils/title_search.dart';
 
 /// Holds every playlist's parsed catalog, group visibility, and the
 /// (per-viewer — see [applyActiveViewer]) favorites — a thin merge/dispatch
@@ -1083,12 +1086,25 @@ class PlaylistManager extends ChangeNotifier {
   /// any more (playlists switched since the weekly refresh): What's New fell
   /// back to "recently added" — on one provider, all anime (owner,
   /// 2026-10-18). Rebuild the list once per session, in the background.
-  bool _staleWhatsNewRefreshStarted = false;
+  final Set<String> _staleWhatsNewTried = {};
 
+  /// Once a day for each profile and set of playlists: switching to another
+  /// profile and back never matches the catalog again.
   void _refreshStaleWhatsNew(List<String> savedIds) {
-    if (savedIds.isEmpty || _staleWhatsNewRefreshStarted) return;
-    _staleWhatsNewRefreshStarted = true;
+    if (savedIds.isEmpty) return;
+    final built = _whatsNewBuiltFor();
+    if (_storage.getWhatsNewBuiltFor() == built ||
+        !_staleWhatsNewTried.add('${_storage.getActiveViewerId()}|$built')) {
+      return;
+    }
     unawaited(refreshWhatsNewTmdbIfDue(force: true));
+  }
+
+  /// Today and the playlists a What's New list is matched against.
+  String _whatsNewBuiltFor() {
+    final now = DateTime.now();
+    final playlists = _enabledXtreamPlaylistIds..sort();
+    return '${now.year}-${now.month}-${now.day}|${playlists.join(',')}';
   }
 
   Future<List<Channel>> whatsNewVod({int limit = 5}) async {
@@ -1233,7 +1249,7 @@ class PlaylistManager extends ChangeNotifier {
   ///
   /// Walks [TmdbEnrichmentService.fetchTrendingMovies]/[fetchTrendingSeries]
   /// page by page, matching each trending title against this catalog via
-  /// [CatalogDatabase.searchVod]/[searchSeries] (`_matchTrending`'s own
+  /// [CatalogDatabase.vodTitleCandidates] (`_matchTrendingVod`'s own
   /// doc comment has the match-then-stamp details), until [_curatedPoolSize]
   /// real matches are found per media type or trending data runs out.
   /// Wider than the 5 actually displayed — same reasoning as the
@@ -1256,6 +1272,14 @@ class PlaylistManager extends ChangeNotifier {
   /// screen to explain why.
   static const _curatedPoolSize = 10;
 
+  /// TMDB's answers in tests.
+  @visibleForTesting
+  http.Client? tmdbClient;
+
+  final Map<String, Future<void>> _whatsNewRunning = {};
+
+  /// Each profile has its own list (its hidden groups and playlists decide
+  /// it); one that never made one shows Main's.
   Future<void> refreshWhatsNewTmdbIfDue({bool force = false}) async {
     final key = _storage.getTmdbApiKey();
     if (key == null || key.isEmpty) return;
@@ -1266,15 +1290,30 @@ class PlaylistManager extends ChangeNotifier {
         return;
       }
     }
-    final service = TmdbEnrichmentService(_storage, _catalogDb);
-    final oldVod = _storage.getWhatsNewVodIds();
-    final oldSeries = _storage.getWhatsNewSeriesIds();
+    final viewer = _storage.getActiveViewerId();
+    return _whatsNewRunning[viewer] ??=
+        _rebuildWhatsNew(viewer, key).whenComplete(() {
+      _whatsNewRunning.remove(viewer);
+    });
+  }
+
+  Future<void> _rebuildWhatsNew(String viewer, String key) async {
+    if (_enabledXtreamPlaylistIds.isEmpty) return;
+    final built = _whatsNewBuiltFor();
+    final service =
+        TmdbEnrichmentService(_storage, _catalogDb, client: tmdbClient);
+    final oldVod = _storage.getOwnWhatsNewVodIds();
+    final oldSeries = _storage.getOwnWhatsNewSeriesIds();
     final trendingVod = <String, TmdbTrendingItem>{};
     final trendingSeries = <String, TmdbTrendingItem>{};
-    final vodIds =
-        await _matchTrendingVod(service, key, _curatedPoolSize, trendingVod);
+    final vodIds = await _matchTrendingVod(
+        service, key, viewer, _curatedPoolSize, trendingVod);
     final seriesIds = await _matchTrendingSeries(
-        service, key, _curatedPoolSize, trendingSeries);
+        service, key, viewer, _curatedPoolSize, trendingSeries);
+    // TMDB didn't answer: keep the list there is.
+    if (trendingVod.isEmpty && trendingSeries.isEmpty) return;
+    // Another profile came up meanwhile: its hidden groups aren't this one's.
+    if (_storage.getActiveViewerId() != viewer) return;
     final undone = await _undoWrongStamps(service, key,
         movies: oldVod.where((id) => !vodIds.contains(id)).toList(),
         shows: oldSeries.where((id) => !seriesIds.contains(id)).toList(),
@@ -1282,15 +1321,13 @@ class PlaylistManager extends ChangeNotifier {
         trendingShows: trendingSeries);
     debugPrint('WhatsNew: ${vodIds.length} movie(s), ${seriesIds.length} '
         'show(s) matched; $undone wrong earlier match(es) undone');
-    await _storage.setWhatsNewVodIds(vodIds);
-    await _storage.setWhatsNewSeriesIds(seriesIds);
-    await _storage.setWhatsNewTmdbLastRefreshed(DateTime.now());
+    await _storage.setWhatsNewVodIds(vodIds, viewerId: viewer);
+    await _storage.setWhatsNewSeriesIds(seriesIds, viewerId: viewer);
+    await _storage.setWhatsNewTmdbLastRefreshed(DateTime.now(),
+        viewerId: viewer);
+    await _storage.setWhatsNewBuiltFor(built, viewerId: viewer);
     notifyListeners();
   }
-
-  /// Catalog searches per trending title: wide enough that the real title
-  /// is among them when a common word ("The", "Steps") matches many.
-  static const _trendingSearchLimit = 40;
 
   /// The previous What's New titles that this pass didn't pick again were
   /// matched by the old first-search-hit rule, which stamped another film's
@@ -1358,73 +1395,65 @@ class PlaylistManager extends ChangeNotifier {
     return undone;
   }
 
-  /// Matches TMDB's weekly-trending movies against this catalog
-  /// (`searchVod`'s own LIKE search, scoped to the enabled playlists),
-  /// stamping real TMDB data onto whichever ones actually exist in it —
-  /// the match becomes the "What's New" item itself, so it plays exactly
-  /// like any other catalog entry (same URL/playlist), just one TMDB
-  /// confirms is actually trending. Walks trending pages (most-trending
-  /// first) until [target] real matches are found or TMDB runs out of
-  /// pages to offer; a hidden/restricted-viewer match is skipped in favor
-  /// of the next search result for the same title, not just dropped
-  /// outright, since a kid profile shouldn't see a shorter list purely
-  /// because its own group happens to carry a trending title too.
-  Future<List<String>> _matchTrendingVod(TmdbEnrichmentService service,
-      String apiKey, int target, Map<String, TmdbTrendingItem> seen) async {
+  /// Matches TMDB's weekly-trending movies against this catalog, one
+  /// catalog pass per page of trending titles, stamping real TMDB data onto
+  /// whichever ones actually exist in it — the match becomes the "What's
+  /// New" item itself, so it plays exactly like any other catalog entry
+  /// (same URL/playlist), just one TMDB confirms is actually trending. Walks
+  /// trending pages (most-trending first) until [target] real matches are
+  /// found or TMDB runs out of pages to offer; a hidden/restricted-viewer
+  /// copy is skipped in favor of another one of the same title, since a kid
+  /// profile shouldn't see a shorter list purely because its own group
+  /// happens to carry a trending title too.
+  Future<List<String>> _matchTrendingVod(
+      TmdbEnrichmentService service,
+      String apiKey,
+      String viewer,
+      int target,
+      Map<String, TmdbTrendingItem> seen) async {
     final matched = <String>[];
-    final seenTmdbIds = <String>{};
     final loaded = {for (final c in allCachedVod) c.id: c};
     for (var page = 1; page <= 3 && matched.length < target; page++) {
       final trending = await service.fetchTrendingMovies(apiKey, page: page);
       if (trending.isEmpty) break;
+      final items = [
+        for (final item in trending)
+          if (!seen.containsKey(item.tmdbId)) item
+      ];
       for (final item in trending) {
         seen[item.tmdbId] = item;
       }
-      for (final item in trending) {
-        if (matched.length >= target) break;
-        if (!seenTmdbIds.add(item.tmdbId)) continue;
-        final clean = service.cleanTitleForMatching(item.title);
-        if (clean.isEmpty) continue;
-        final results = await _catalogDb.searchVod(
-            clean, _enabledXtreamPlaylistIds,
-            limit: _trendingSearchLimit);
-        Channel? match;
-        for (final r in results) {
-          if (_isHiddenForActiveViewer(r.playlistId, r.group)) continue;
-          if (!TmdbEnrichmentService.sameTitle(
-              tmdbId: item.tmdbId,
-              tmdbTitle: item.title,
-              originalTitle: item.originalTitle,
-              tmdbYear: item.releaseDate?.year,
-              name: r.name,
-              otherTmdb: r.tmdbId,
-              otherDate: r.releaseDate)) {
-            continue;
-          }
-          match = r;
-          break;
-        }
-        if (match == null) continue;
-        matched.add(match.id);
+      final terms = _trendingTerms(service, items);
+      final rows =
+          await _catalogDb.vodTitleCandidates(terms, _enabledXtreamPlaylistIds);
+      if (_storage.getActiveViewerId() != viewer) break;
+      final picks = await matchTrending(
+          items: items,
+          terms: terms,
+          rows: rows,
+          claimed: matched.toSet(),
+          hidden: (r) => _isHiddenForActiveViewer(r.playlistId, r.group));
+      for (final (:item, :row) in picks.take(target - matched.length)) {
+        matched.add(row.id);
         // Stamps the canonical in-memory instance (if this item's
         // category happens to already be loaded) same as every other
         // TmdbEnrichmentService write — see _whatsNewVodCandidates' own
         // matching comment for why that matters — alongside persisting
         // it, rather than only ever writing to the DB.
-        final canonical = loaded[match.id] ?? match;
-        canonical.tmdbId = item.tmdbId;
-        unawaited(_catalogDb.setVodTmdbId(match.id, item.tmdbId));
+        final canonical = loaded[row.id];
+        canonical?.tmdbId = item.tmdbId;
+        unawaited(_catalogDb.setVodTmdbId(row.id, item.tmdbId));
         if (item.releaseDate != null) {
-          canonical.releaseDate = item.releaseDate;
-          unawaited(_catalogDb.setVodReleaseDate(match.id, item.releaseDate!));
+          canonical?.releaseDate = item.releaseDate;
+          unawaited(_catalogDb.setVodReleaseDate(row.id, item.releaseDate!));
         }
         if (item.posterUrl != null) {
-          canonical.posterUrl = item.posterUrl;
-          unawaited(_catalogDb.setVodPosterUrl(match.id, item.posterUrl!));
+          canonical?.posterUrl = item.posterUrl;
+          unawaited(_catalogDb.setVodPosterUrl(row.id, item.posterUrl!));
         }
         if (item.backdropUrl != null) {
-          canonical.backdropUrl = item.backdropUrl;
-          unawaited(_catalogDb.setVodBackdropUrl(match.id, item.backdropUrl!));
+          canonical?.backdropUrl = item.backdropUrl;
+          unawaited(_catalogDb.setVodBackdropUrl(row.id, item.backdropUrl!));
         }
       }
     }
@@ -1432,64 +1461,62 @@ class PlaylistManager extends ChangeNotifier {
   }
 
   /// See [_matchTrendingVod]'s doc comment — same idea for series.
-  Future<List<String>> _matchTrendingSeries(TmdbEnrichmentService service,
-      String apiKey, int target, Map<String, TmdbTrendingItem> seen) async {
+  Future<List<String>> _matchTrendingSeries(
+      TmdbEnrichmentService service,
+      String apiKey,
+      String viewer,
+      int target,
+      Map<String, TmdbTrendingItem> seen) async {
     final matched = <String>[];
-    final seenTmdbIds = <String>{};
     final loaded = {for (final s in allCachedSeries) s.id: s};
     for (var page = 1; page <= 3 && matched.length < target; page++) {
       final trending = await service.fetchTrendingSeries(apiKey, page: page);
       if (trending.isEmpty) break;
+      final items = [
+        for (final item in trending)
+          if (!seen.containsKey(item.tmdbId)) item
+      ];
       for (final item in trending) {
         seen[item.tmdbId] = item;
       }
-      for (final item in trending) {
-        if (matched.length >= target) break;
-        if (!seenTmdbIds.add(item.tmdbId)) continue;
-        final clean = service.cleanTitleForMatching(item.title);
-        if (clean.isEmpty) continue;
-        final results = await _catalogDb.searchSeries(
-            clean, _enabledXtreamPlaylistIds,
-            limit: _trendingSearchLimit);
-        XtreamSeries? match;
-        for (final r in results) {
-          if (_isHiddenForActiveViewer(r.playlistId, r.categoryId)) continue;
-          if (!TmdbEnrichmentService.sameTitle(
-              tmdbId: item.tmdbId,
-              tmdbTitle: item.title,
-              originalTitle: item.originalTitle,
-              tmdbYear: item.releaseDate?.year,
-              name: r.name,
-              otherTmdb: r.tmdbId,
-              otherDate: r.releaseDate)) {
-            continue;
-          }
-          match = r;
-          break;
-        }
-        if (match == null) continue;
-        matched.add(match.id);
-        final canonical = loaded[match.id] ?? match;
-        canonical.tmdbId = item.tmdbId;
-        unawaited(_catalogDb.setSeriesTmdbId(match.id, item.tmdbId));
+      final terms = _trendingTerms(service, items);
+      final rows = await _catalogDb.seriesTitleCandidates(
+          terms, _enabledXtreamPlaylistIds);
+      if (_storage.getActiveViewerId() != viewer) break;
+      final picks = await matchTrending(
+          items: items,
+          terms: terms,
+          rows: rows,
+          claimed: matched.toSet(),
+          hidden: (r) => _isHiddenForActiveViewer(r.playlistId, r.group));
+      for (final (:item, :row) in picks.take(target - matched.length)) {
+        matched.add(row.id);
+        final canonical = loaded[row.id];
+        canonical?.tmdbId = item.tmdbId;
+        unawaited(_catalogDb.setSeriesTmdbId(row.id, item.tmdbId));
         if (item.releaseDate != null) {
-          canonical.releaseDate = item.releaseDate;
-          unawaited(
-              _catalogDb.setSeriesReleaseDate(match.id, item.releaseDate!));
+          canonical?.releaseDate = item.releaseDate;
+          unawaited(_catalogDb.setSeriesReleaseDate(row.id, item.releaseDate!));
         }
         if (item.posterUrl != null) {
-          canonical.posterUrl = item.posterUrl;
-          unawaited(_catalogDb.setSeriesPosterUrl(match.id, item.posterUrl!));
+          canonical?.posterUrl = item.posterUrl;
+          unawaited(_catalogDb.setSeriesPosterUrl(row.id, item.posterUrl!));
         }
         if (item.backdropUrl != null) {
-          canonical.backdropUrl = item.backdropUrl;
-          unawaited(
-              _catalogDb.setSeriesBackdropUrl(match.id, item.backdropUrl!));
+          canonical?.backdropUrl = item.backdropUrl;
+          unawaited(_catalogDb.setSeriesBackdropUrl(row.id, item.backdropUrl!));
         }
       }
     }
     return matched;
   }
+
+  static List<List<String>> _trendingTerms(
+          TmdbEnrichmentService service, List<TmdbTrendingItem> items) =>
+      [
+        for (final item in items)
+          TitleSearch(service.cleanTitleForMatching(item.title)).terms
+      ];
 
   /// Keeps entries whose title states the current year, plus entries that
   /// state no year at all — providers label films consistently but often

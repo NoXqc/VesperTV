@@ -116,6 +116,7 @@ class AppConstants {
   /// display order.
   static const String keyWhatsNewVodIds = 'nox_whats_new_vod_ids';
   static const String keyWhatsNewSeriesIds = 'nox_whats_new_series_ids';
+  static const String keyWhatsNewBuiltFor = 'nox_whats_new_built_for';
   static const String keyFavorites = 'nox_favorites';
   static const String keyFavoriteSeries = 'nox_favorite_series';
   static const String keyHiddenGroups = 'nox_hidden_groups';
