@@ -1079,6 +1079,55 @@ class CatalogDatabase {
     return true;
   }
 
+  /// Deletes [playlistId]'s rows in [table] (`vod_channels` /
+  /// `series_items`) whose category isn't in [listed] (the provider's whole
+  /// category list, just fetched), and those categories' `category_sigs`.
+  /// One transaction. An Xtream category replace only rewrites the
+  /// categories the provider lists, so a category it stopped listing kept
+  /// its rows for ever: a trimmed Dispatcharr (135k movies to 21k) still
+  /// showed the old titles in Search (cillfog, 1242, LOG-2VLXYL). [listed]
+  /// empty = nothing deleted (a provider answering an empty list is a
+  /// fault, not "no categories"). Returns (rows removed, categories).
+  /// Favourites, the watch list and history keep their own copies.
+  Future<(int, int)> pruneUnlistedCategories(
+      String table, String playlistId, Set<String> listed) async {
+    assert(table == 'vod_channels' || table == 'series_items');
+    if (listed.isEmpty) return (0, 0);
+    final db = await _database;
+    final stored = await db.rawQuery(
+        'SELECT category_name, COUNT(*) AS n FROM $table '
+        'WHERE playlist_id = ? GROUP BY category_name',
+        [playlistId]);
+    final gone = [
+      for (final r in stored)
+        if (!listed.contains(r['category_name'] as String))
+          (r['category_name'] as String, r['n'] as int? ?? 0)
+    ];
+    if (gone.isEmpty) return (0, 0);
+    final kind = table == 'vod_channels' ? 'vod' : 'series';
+    writeGeneration++;
+    await db.transaction((txn) async {
+      // SQLite's variable limit: a few hundred names at a time.
+      for (var i = 0; i < gone.length; i += 400) {
+        final names = [
+          for (final g in gone.skip(i).take(400)) g.$1,
+        ];
+        final marks = List.filled(names.length, '?').join(', ');
+        await txn.rawDelete(
+            'DELETE FROM $table WHERE playlist_id = ? '
+            'AND category_name IN ($marks)',
+            [playlistId, ...names]);
+        if (_sigsReady) {
+          await txn.rawDelete(
+              'DELETE FROM category_sigs WHERE playlist_id = ? AND kind = ? '
+              'AND category_name IN ($marks)',
+              [playlistId, kind, ...names]);
+        }
+      }
+    });
+    return (gone.fold<int>(0, (n, g) => n + g.$2), gone.length);
+  }
+
   /// [orderBy]: `CatalogSort.orderBy` (the saved Expand catalog sort), so
   /// a [limit]ed browse row keeps the right titles.
   Future<List<Channel>> getVodCategory(String playlistId, String categoryName,
