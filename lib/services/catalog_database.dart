@@ -1039,10 +1039,19 @@ class CatalogDatabase {
     final db = await _database;
     final placeholders = List.filled(playlistIds.length, '?').join(', ');
     // instr, not LIKE: both sides are already folded, and it is much cheaper.
-    final any = wanted
-        .map((terms) =>
-            '(${terms.map((_) => 'instr(search_name, ?) > 0').join(' AND ')})')
-        .join(' OR ');
+    // A title of three letters or fewer ("It", "Us") is found inside a third
+    // of the catalog, every row of it read into memory (the search per title
+    // stopped at 40): only names a little longer than it (a year, a "EN -"
+    // or quality prefix) can be that title (matchTrending compares titleKey).
+    String test(List<String> terms) {
+      final joined = terms.join();
+      final words = terms.map((_) => 'instr(search_name, ?) > 0').join(' AND ');
+      return joined.runes.length <= 3
+          ? '($words AND length(search_name) <= ${joined.length + 16})'
+          : '($words)';
+    }
+
+    final any = wanted.map(test).join(' OR ');
     final rows = await db.query(
       table,
       columns: const [

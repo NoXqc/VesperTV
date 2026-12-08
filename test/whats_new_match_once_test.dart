@@ -93,6 +93,29 @@ void main() {
         ['10=p::4', '11=p::6', '13=p::5']);
   });
 
+  test(
+      'a title of two letters reads only short names, not a third of the catalog',
+      () async {
+    await _seed(catalog, [
+      _movie('1', 'It (2017)'),
+      _movie('2', 'Kitchen Nightmares USA'),
+      _movie('3', 'The City of Lost Children'),
+      _movie('4', 'EN - Us (2019)'),
+      _movie('5', 'Business Class'),
+    ]);
+    final rows = await catalog.vodTitleCandidates([
+      ['it'],
+      ['us'],
+    ], [
+      'p'
+    ]);
+    final ids = {for (final r in rows) r.id};
+    expect(ids, containsAll(['p::1', 'p::4']));
+    // Long names holding the letters stay in the database.
+    expect(ids, isNot(contains('p::2')));
+    expect(ids, isNot(contains('p::3')));
+  });
+
   test('a hidden copy gives way to another, and a row is used once', () async {
     await _seed(catalog, [
       _movie('1', 'Sinners (2025)', group: 'Adults'),
