@@ -123,4 +123,67 @@ void main() {
     expect(await catalog.searchVod('spiderman', ['p']), isEmpty);
     expect((await catalog.searchVod('batman', ['p'])).single.name, 'Batman');
   });
+
+  Channel film(String id, String name,
+          {required String category, String playlist = 'p'}) =>
+      Channel(
+          id: '$playlist::$id',
+          rawId: id,
+          playlistId: playlist,
+          name: name,
+          group: category,
+          url: 'https://example.test/$id',
+          onDemand: true);
+
+  test('matches come back by playlist, category and saved order, to the limit',
+      () async {
+    await catalog.upsertVodCategory('q', 'Action',
+        [film('1', 'War Zulu', category: 'Action', playlist: 'q')]);
+    await catalog.upsertVodCategory(
+        'p', 'Drama', [film('2', 'War Yankee', category: 'Drama')]);
+    await catalog.upsertVodCategory('p', 'Action', [
+      film('3', 'War Zebra', category: 'Action'),
+      film('4', 'Peace', category: 'Action'),
+      film('5', 'War Alpha', category: 'Action'),
+    ]);
+    Future<List<String>> names(int limit) async => [
+          for (final c
+              in await catalog.searchVod('war', ['p', 'q'], limit: limit))
+            c.name
+        ];
+    expect(
+        await names(200), ['War Zebra', 'War Alpha', 'War Yankee', 'War Zulu']);
+    expect(await names(3), ['War Zebra', 'War Alpha', 'War Yankee']);
+    expect((await catalog.searchVod('war', ['q'])).single.url,
+        'https://example.test/1');
+  });
+
+  test('search picks its titles off the index alone, and only it uses it',
+      () async {
+    await catalog.upsertVodCategory('p', 'Movies', [movie('1', 'Spider-Man')]);
+    final db = await databaseFactoryFfi.openDatabase(path);
+    Future<String> plan(String sql, List<Object?> args) async => [
+          for (final row in await db.rawQuery('EXPLAIN QUERY PLAN $sql', args))
+            row['detail']
+        ].join(' | ');
+    for (final (table, index) in [
+      ('vod_channels', 'idx_vod_search'),
+      ('series_items', 'idx_series_search'),
+    ]) {
+      final search = await plan(
+          CatalogDatabase.searchSql(table, words: 2, playlists: 2),
+          ['spider', 'man', 'p', 'q', 200]);
+      expect(search, contains('USING COVERING INDEX $index'));
+      expect(search, contains('USING INTEGER PRIMARY KEY'));
+      // Browse rows keep their order: no other query may take the index.
+      for (final other in [
+        'SELECT * FROM $table WHERE playlist_id = ?',
+        'SELECT * FROM $table WHERE playlist_id = ? AND category_name = ?',
+      ]) {
+        final p =
+            await plan(other, List.filled('?'.allMatches(other).length, 'p'));
+        expect(p, isNot(contains(index)), reason: other);
+      }
+    }
+  });
 }

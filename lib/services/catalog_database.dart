@@ -346,6 +346,11 @@ class CatalogDatabase {
       ('vod_channels', 'idx_vod_playlist_cat', 'playlist_id, category_name'),
       ('series_items', 'idx_series_playlist_cat', 'playlist_id, category_name'),
       ('m3u_episodes', 'idx_m3u_episodes_show', 'playlist_id, series_id'),
+      // Everything Search reads to pick its titles, so it never opens the
+      // rows it doesn't show (see `_searchRows`). The title key leads so no
+      // other query can use it: they'd come back in name order.
+      for (final MapEntry(key: table, value: index) in _searchIndexes.entries)
+        (table, index, 'search_name, playlist_id, category_name'),
     ]) {
       // Optional speed-up: a failure must never reach [_database]'s
       // catch, which would delete the whole catalog.
@@ -390,8 +395,26 @@ class CatalogDatabase {
       }
     }
     _sigsReady = await _createSigTable(db);
+    for (final MapEntry(key: table, value: index) in _searchIndexes.entries) {
+      try {
+        final has = await db.rawQuery(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+            [index]);
+        if (has.isNotEmpty) _indexedForSearch.add(table);
+      } catch (e) {
+        debugPrint('CatalogDatabase: $index not checked: $e');
+      }
+    }
     return db;
   }
+
+  static const _searchIndexes = {
+    'vod_channels': 'idx_vod_search',
+    'series_items': 'idx_series_search',
+  };
+
+  /// The tables whose search index exists.
+  final Set<String> _indexedForSearch = {};
 
   /// What each Xtream category's last saved download was made from
   /// (`category_sigs`, `PlaylistSession._rowsSig`): Update Content doesn't
@@ -986,16 +1009,39 @@ class CatalogDatabase {
       {int limit = 200}) async {
     final search = TitleSearch(query);
     if (playlistIds.isEmpty || search.isEmpty) return [];
-    final db = await _database;
-    final placeholders = List.filled(playlistIds.length, '?').join(', ');
-    final rows = await db.query(
-      'vod_channels',
-      where:
-          '${search.terms.map((_) => 'search_name LIKE ?').join(' AND ')} AND playlist_id IN ($placeholders)',
-      whereArgs: [...search.terms.map((term) => '%$term%'), ...playlistIds],
-      limit: limit,
-    );
+    final rows = await _searchRows('vod_channels', search, playlistIds, limit);
     return rows.map(_rowToChannel).toList();
+  }
+
+  /// The rows of [table] whose name holds every word of [search], in
+  /// playlist and category order, at most [limit]. Two steps in one
+  /// statement: the matching rowids come off the search index alone, then
+  /// only those rows are read. Reading every row to test its name took
+  /// 1.1 s idle and 6.6 s busy on a 131k-movie box (owner's Homatics).
+  Future<List<Map<String, Object?>>> _searchRows(String table,
+      TitleSearch search, List<String> playlistIds, int limit) async {
+    final db = await _database;
+    final sql = searchSql(table,
+        words: search.terms.length,
+        playlists: playlistIds.length,
+        indexed: _indexedForSearch.contains(table));
+    return db.rawQuery(sql, [...search.terms, ...playlistIds, limit]);
+  }
+
+  /// [_searchRows]'s statement: the words, the playlist ids, then the limit.
+  @visibleForTesting
+  static String searchSql(String table,
+      {required int words, required int playlists, bool indexed = true}) {
+    final index = indexed ? ' INDEXED BY ${_searchIndexes[table]}' : '';
+    // Both sides are already folded, so instr is all the matching there is.
+    final named = List.filled(words, 'instr(search_name, ?) > 0').join(' AND ');
+    final ids = List.filled(playlists, '?').join(', ');
+    // The + keeps SQLite off the playlist indexes, which lead to the rows.
+    const order = 'ORDER BY +playlist_id, +category_name, rowid';
+    return 'SELECT * FROM $table WHERE rowid IN ('
+        'SELECT rowid FROM $table$index '
+        'WHERE $named AND +playlist_id IN ($ids) '
+        '$order LIMIT ?) $order';
   }
 
   /// Looks up specific VOD items by their composite [Channel.id] —
@@ -1139,15 +1185,7 @@ class CatalogDatabase {
       {int limit = 200}) async {
     final search = TitleSearch(query);
     if (playlistIds.isEmpty || search.isEmpty) return [];
-    final db = await _database;
-    final placeholders = List.filled(playlistIds.length, '?').join(', ');
-    final rows = await db.query(
-      'series_items',
-      where:
-          '${search.terms.map((_) => 'search_name LIKE ?').join(' AND ')} AND playlist_id IN ($placeholders)',
-      whereArgs: [...search.terms.map((term) => '%$term%'), ...playlistIds],
-      limit: limit,
-    );
+    final rows = await _searchRows('series_items', search, playlistIds, limit);
     return rows.map(_rowToSeries).toList();
   }
 
