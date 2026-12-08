@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -292,7 +293,23 @@ class StorageService {
       await dir.create(recursive: true);
     }
     _cacheDir = dir;
+    unawaited(_dropLeftoverParts(dir));
     return dir;
+  }
+
+  /// A write cut off (app killed, box switched off) leaves its `.part`
+  /// beside the file ([_writeWhole]): gone at the next start. Only old ones:
+  /// a write of this run may be under way.
+  static Future<void> _dropLeftoverParts(Directory dir) async {
+    try {
+      final before = DateTime.now().subtract(const Duration(minutes: 10));
+      await for (final f in dir.list()) {
+        if (f is! File || !f.path.endsWith('.part')) continue;
+        if ((await f.lastModified()).isBefore(before)) await f.delete();
+      }
+    } catch (_) {
+      // Nothing to tidy, or the folder went meanwhile.
+    }
   }
 
   // --- Generic on-disk JSON cache -----------------------------------------
