@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../utils/title_search.dart';
 import 'app_database_open.dart';
 import 'perf_diagnostics.dart';
 
@@ -182,9 +183,140 @@ class EpgDatabase {
         'CREATE INDEX $_searchIndex ON programme(stop, start, channel_id, title)');
     await db.execute(
         'CREATE INDEX idx_programme_source ON programme(source_url, gen)');
+    await createTitleList(db);
   }
 
   Future<void> open() async => _database;
+
+  /// Search's programme titles (LOG-63BD76, owner's work Fire Stick,
+  /// 2026-12-08: one keystroke's LIKE sieve over the window's index entries
+  /// took 26 s). `title_list`: each title once, folded with no spaces
+  /// ([TitleSearch.key], what Search ranks by) and its last stop; remade
+  /// after every guide update ([rebuildTitleList]). A keystroke reads only
+  /// it, then the chosen titles' airings through (title, stop).
+  @visibleForTesting
+  static Future<void> createTitleList(DatabaseExecutor db) async {
+    await db.execute('CREATE TABLE IF NOT EXISTS title_list ('
+        'title TEXT PRIMARY KEY, joined TEXT NOT NULL, '
+        'last_stop INTEGER NOT NULL) WITHOUT ROWID');
+    await db.execute('CREATE INDEX IF NOT EXISTS $_titleIndex '
+        'ON programme(title, stop)');
+  }
+
+  static const _titleIndex = 'idx_programme_title';
+
+  /// `title_list` holds the guide (made since this build, and filled).
+  bool _titleListReady = false;
+
+  bool get titleListReady => _titleListReady;
+
+  /// Remakes `title_list` from the programmes, on the main connection (an
+  /// update's own work: [EpgService] calls it at the end of one, and
+  /// [buildSearchIndex] once for a guide from before). The titles are
+  /// folded off the UI isolate. Readers keep the old list until it commits.
+  Future<void> rebuildTitleList() async {
+    try {
+      final db = await _database;
+      final watch = Stopwatch()..start();
+      await createTitleList(db);
+      final rows = await db.rawQuery(
+          'SELECT title, MAX(stop) AS s FROM programme GROUP BY title');
+      final titles = [for (final r in rows) r['title'] as String];
+      final keys = titles.length < 2000
+          ? foldTitleKeys(titles)
+          : await compute(foldTitleKeys, titles);
+      final read = watch.elapsedMilliseconds;
+      await db.transaction((txn) async {
+        await txn.delete('title_list');
+        var batch = txn.batch();
+        for (var i = 0; i < titles.length; i++) {
+          batch.insert('title_list', {
+            'title': titles[i],
+            'joined': keys[i],
+            'last_stop': rows[i]['s'],
+          });
+          if (i % 2000 == 1999) {
+            await batch.commit(noResult: true);
+            batch = txn.batch();
+          }
+        }
+        await batch.commit(noResult: true);
+      });
+      _titleListReady = titles.isNotEmpty;
+      debugPrint('EpgDatabase: title list ${titles.length} titles in '
+          '${watch.elapsedMilliseconds} ms (read + fold $read ms)');
+    } catch (e) {
+      debugPrint('EpgDatabase: title list not made: $e');
+    }
+  }
+
+  /// Whether the (title, stop) index is there: a guide update then remakes
+  /// the title list at its end (made with the search index otherwise).
+  Future<bool> hasTitleIndex() async {
+    try {
+      return (await _read(
+              "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+              [_titleIndex]))
+          .isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether `title_list` exists and holds titles (checked once a run).
+  Future<bool> checkTitleList() async {
+    if (_titleListReady) return true;
+    try {
+      _titleListReady =
+          (await _read('SELECT 1 FROM title_list LIMIT 1')).isNotEmpty;
+    } catch (_) {
+      _titleListReady = false;
+    }
+    return _titleListReady;
+  }
+
+  /// Up to [limit] titles airing until at least [fromMs] whose folded key
+  /// holds every one of [terms] (folded words, [TitleSearch.terms]); those
+  /// starting with [compact] first, then the shorter. One pass over
+  /// `title_list`'s short strings, never the programmes.
+  Future<List<String>> titlesFromList(
+      List<String> terms, String compact, int fromMs,
+      {int limit = 1000}) async {
+    if (terms.isEmpty) return const [];
+    final has = List.filled(terms.length, 'instr(joined, ?) > 0').join(' AND ');
+    final rows = await _read(
+        'SELECT title FROM title_list WHERE last_stop > ? AND $has '
+        'ORDER BY substr(joined, 1, ?) = ? DESC, length(title) LIMIT ?',
+        [fromMs, ...terms, compact.length, compact, limit]);
+    return [for (final r in rows) r['title'] as String];
+  }
+
+  /// The airings of [titles] on between [fromMs] and [toMs], soonest first,
+  /// at most [limit], through (title, stop): a few seeks per title.
+  Future<List<EpgRow>> programmesOfTitles(
+      List<String> titles, int fromMs, int toMs,
+      {int limit = 300}) async {
+    if (titles.isEmpty || toMs <= fromMs) return const [];
+    final marks = List.filled(titles.length, '?').join(',');
+    final rows = await _read(
+        'SELECT p.channel_id, p.start, p.stop, p.title, p.descr FROM '
+        '(SELECT channel_id, start FROM programme INDEXED BY $_titleIndex '
+        'WHERE title IN ($marks) AND stop > ? AND start < ? '
+        'ORDER BY start, channel_id LIMIT ?) k '
+        'JOIN programme p ON p.channel_id = k.channel_id AND p.start = k.start '
+        'ORDER BY p.start, p.channel_id',
+        [...titles, fromMs, toMs, limit]);
+    return [
+      for (final r in rows)
+        (
+          channelId: r['channel_id'] as String,
+          startMs: r['start'] as int,
+          stopMs: r['stop'] as int,
+          title: r['title'] as String,
+          description: r['descr'] as String?,
+        )
+    ];
+  }
 
   /// The longest programme a window query expects (its stop bound past the
   /// window's end): 2 days.
@@ -220,6 +352,14 @@ class EpgDatabase {
                 '${watch.elapsedMilliseconds} ms');
           }
           _searchIndexReady = true;
+          // Search's title list, once for a guide from before it.
+          if (!await checkTitleList()) {
+            final watch = Stopwatch()..start();
+            await createTitleList(db);
+            debugPrint('EpgDatabase: title index built in '
+                '${watch.elapsedMilliseconds} ms');
+            await rebuildTitleList();
+          }
         } catch (e) {
           _searchIndexBuild = null;
           debugPrint('EpgDatabase: search index not built: $e');
@@ -839,3 +979,8 @@ List<EpgRow> filterSportsTitles((List<EpgRow>, List<String>, int, int) input) {
         r
   ];
 }
+
+/// [TitleSearch.key] of each title (folded, no spaces): an isolate's job for
+/// a big guide.
+List<String> foldTitleKeys(List<String> titles) =>
+    [for (final t in titles) TitleSearch.key(t)];

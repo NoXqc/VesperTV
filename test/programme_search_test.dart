@@ -30,6 +30,15 @@ class _SlowGuide extends EpgDatabase {
     await gate?.future;
     return super.titlesMatching(patterns, fromMs, toMs, limit: limit);
   }
+
+  @override
+  Future<List<String>> titlesFromList(
+      List<String> terms, String compact, int fromMs,
+      {int limit = 1000}) async {
+    asked++;
+    await gate?.future;
+    return super.titlesFromList(terms, compact, fromMs, limit: limit);
+  }
 }
 
 void main() {
@@ -94,6 +103,7 @@ void main() {
   group('on a real guide', () {
     late Database db;
     late EpgService epg;
+    late EpgDatabase titleList;
 
     setUp(() async {
       sqfliteFfiInit();
@@ -130,6 +140,9 @@ void main() {
         row('tsn.ca', hour * 3, hour, 'SportsCentre'),
       ]);
       await guide.finishSync(run);
+      // What the end of a guide update does.
+      await guide.rebuildTitleList();
+      titleList = guide;
       epg = EpgService(storage, database: guide);
     });
 
@@ -168,6 +181,8 @@ void main() {
           'gen': 0,
         });
       }
+      // An update remakes the title list at its end.
+      await titleList.rebuildTitleList();
       Future<List<String>> of(String q) async =>
           [for (final p in await epg.searchProgrammes(q)) p.title];
       expect(await of('ecole'), ['École en fête']);
@@ -265,12 +280,42 @@ void main() {
       expect(await beside.searchProgrammes('sportscentre'), hasLength(1));
     });
 
-    test('48 hours ahead by default; a week when asked', () async {
-      expect(await epg.searchProgrammes('coupe grey'), isEmpty);
+    // LOG-63BD76 (owner's work Fire Stick): one keystroke's sieve over the
+    // window's programmes took 26 s. The title list is all a keystroke reads.
+    test('title list: the week ahead, accents', () async {
+      expect(titleList.titleListReady, isTrue);
+      expect(await epg.searchProgrammes('coupe grey'), hasLength(1));
       expect(
-          await epg.searchProgrammes('coupe grey',
+          (await epg.searchProgrammes('TELEMATIN')).single.channelId, 'tv5.fr');
+      // Over: never listed.
+      expect(
+          await titleList.titlesFromList(
+              ['hockey'], 'hockey', DateTime.now().millisecondsSinceEpoch),
+          ['Hockey Night in Canada']);
+    });
+
+    test('no title list yet: the sieve, 48 hours at most', () async {
+      await db.delete('title_list');
+      final fresh =
+          EpgService(StorageService(), database: EpgDatabase(database: db));
+      expect(await fresh.searchProgrammes('hockey night'), hasLength(2));
+      expect(
+          await fresh.searchProgrammes('coupe grey',
               ahead: const Duration(days: 7)),
-          hasLength(1));
+          isEmpty,
+          reason: 'in 3 days: past the 48 hours of the sieve');
+    });
+
+    test('the title list keeps a title until its last airing ends', () async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final rows = await db.rawQuery(
+          "SELECT last_stop FROM title_list WHERE title = 'Télématin'");
+      expect(rows.single['last_stop'] as int, greaterThan(now));
+      expect(
+          await titleList.titlesFromList(['telematin'], 'telematin',
+              now + 10 * Duration.millisecondsPerHour),
+          isEmpty,
+          reason: 'its only airing ended by then');
     });
 
     test('limit: the soonest airings first', () async {
