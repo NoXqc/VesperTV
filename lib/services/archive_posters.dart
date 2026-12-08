@@ -12,12 +12,18 @@ class ArchivePosters {
 
   static const placeholders = ['{imdb_id}', '{tmdb_id}', '{type}'];
 
+  /// [pattern] with URL-encoded placeholders made plain: a link copied from a
+  /// browser says `%7Bimdb_id%7D` (owner, 2026-12-08: Save refused it).
+  static String normalize(String pattern) => pattern.trim().replaceAllMapped(
+      RegExp(r'%7B(imdb_id|tmdb_id|type)%7D', caseSensitive: false),
+      (m) => '{${m[1]!.toLowerCase()}}');
+
   /// [pattern] filled in for one title, or null (keep the source's poster)
   /// when it is off, has no placeholder, or the title lacks a value one of
   /// its placeholders needs.
   static String? apply(
       {required String? imdb, required String? tmdb, required String type}) {
-    final p = pattern.trim();
+    final p = normalize(pattern);
     if (p.isEmpty || !placeholders.any(p.contains)) return null;
     if (p.contains('{imdb_id}') && imdb == null) return null;
     if (p.contains('{tmdb_id}') && tmdb == null) return null;
