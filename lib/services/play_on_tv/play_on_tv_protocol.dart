@@ -80,6 +80,11 @@ enum PlayOnTvResult {
   /// The TV has no V-Musik for this profile (Apple TV, the tab hidden).
   nomusic,
 
+  /// VesperTV isn't ready to play: still starting, or no profile chosen yet
+  /// (Who's watching?, a locked profile's PIN). Nothing was asked or
+  /// remembered. A phone from before this reads it as [failed].
+  notready,
+
   // Only on the phone (never sent by a TV):
 
   /// VesperTV isn't open on the TV (the relay says so).

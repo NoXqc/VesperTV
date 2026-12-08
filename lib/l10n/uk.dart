@@ -5353,6 +5353,10 @@ const Map<String, String> kUk = {
   "{tv} can't play music": "{tv} не може відтворювати музику",
   "Can't play music": "Не відтворює музику",
   "Update VesperTV on this TV": "Оновіть VesperTV на цьому телевізорі",
+  'Pick a profile on the TV first, then try again.':
+      'Спершу виберіть профіль на телевізорі, а потім спробуйте ще раз.',
+  '{phone} wants to play something. Pick a profile first.':
+      '{phone} хоче щось відтворити. Спершу виберіть профіль.',
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

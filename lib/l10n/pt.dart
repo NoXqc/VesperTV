@@ -5535,6 +5535,10 @@ const Map<String, String> kPt = {
   "{tv} can't play music": "{tv} não consegue reproduzir música",
   "Can't play music": "Não reproduz música",
   "Update VesperTV on this TV": "Atualize o VesperTV nesta TV",
+  'Pick a profile on the TV first, then try again.':
+      'Escolha primeiro um perfil na TV e tente novamente.',
+  '{phone} wants to play something. Pick a profile first.':
+      '{phone} quer reproduzir algo. Escolha primeiro um perfil.',
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

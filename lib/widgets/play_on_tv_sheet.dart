@@ -58,6 +58,8 @@ String playOnTvResultText(PlayOnTvResult result, String tv) {
     PlayOnTvResult.unreachable => tr("Couldn't reach {tv}", args),
     PlayOnTvResult.nomusic => tr("{tv} can't play music", args),
     PlayOnTvResult.update => tr('Update VesperTV on this TV'),
+    PlayOnTvResult.notready =>
+      tr('Pick a profile on the TV first, then try again.'),
     PlayOnTvResult.busy ||
     PlayOnTvResult.failed =>
       tr("Couldn't play on {tv}", args),

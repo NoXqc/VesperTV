@@ -16,8 +16,9 @@ import 'play_on_tv_protocol.dart';
 typedef PlayOnTvHandler = Future<PlayOnTvAnswer>
     Function(PlayOnTvMessage message, {required String via});
 
-/// "Allow <phone> to play on this TV?" on screen: true = Allow.
-typedef PlayOnTvAsk = Future<bool> Function(String phoneName);
+/// "Allow <phone> to play on this TV?" on screen: true = Allow, false =
+/// Don't allow, null = no answer (nothing is remembered).
+typedef PlayOnTvAsk = Future<bool?> Function(String phoneName);
 
 /// The phones allowed on this TV (device-only storage).
 abstract interface class PlayOnTvTrust {
@@ -47,6 +48,9 @@ class PlayOnTvReceiver {
     required this.syncAccess,
     required this.handler,
     required this.askAllow,
+    this.ready = _always,
+    this.onNotReady,
+    this.askTimeout = const Duration(seconds: 75),
     required this.appHeaders,
     this.discoveryPort = kPlayOnTvDiscoveryPort,
     this.httpPort = kPlayOnTvHttpPort,
@@ -70,6 +74,15 @@ class PlayOnTvReceiver {
   final Future<PlayOnTvSyncAccess?> Function() syncAccess;
   final PlayOnTvHandler handler;
   final PlayOnTvAsk askAllow;
+
+  /// Whether VesperTV can play now: past the splash, a profile chosen.
+  final bool Function() ready;
+
+  /// A phone asked while not [ready] (at most one call in 10 s).
+  final void Function(String phoneName)? onNotReady;
+
+  /// The longest a question counts as open, whatever [askAllow] does.
+  final Duration askTimeout;
   final Map<String, String> appHeaders;
   final int discoveryPort, httpPort;
   final InternetAddress _bind;
@@ -78,6 +91,7 @@ class PlayOnTvReceiver {
 
   static void _print(String line) => debugPrint(line);
   static List<String>? _noFeatures() => const [];
+  static bool _always() => true;
 
   RawDatagramSocket? _udp;
   HttpServer? _http;
@@ -111,6 +125,7 @@ class PlayOnTvReceiver {
   final _blocked = <String, DateTime>{};
   bool _asking = false;
   final _askTimes = <DateTime>[];
+  DateTime? _toldNotReady;
 
   Future<void> start() async {
     if (_running) return;
@@ -346,6 +361,7 @@ class PlayOnTvReceiver {
     final keyText = req['pk'] as String;
     final allowed = trust.load();
     if (!allowed.any((a) => a.key == keyText)) {
+      if (!ready()) return _notReady(message.fromName);
       final verdict = await _askFor(keyText, message.fromName);
       if (verdict != null) return verdict;
     }
@@ -368,14 +384,26 @@ class PlayOnTvReceiver {
     }
     _askTimes.add(now);
     _asking = true;
-    bool ok;
+    bool? ok;
     try {
       log('PlayOnTv: asking the viewer about a new phone');
-      ok = await askAllow(phoneName.isEmpty ? 'Phone' : phoneName);
+      // Its own future: [askAllow]'s may be a Future<bool>, whose timeout
+      // can't give null.
+      Future<bool?> question() async =>
+          await askAllow(phoneName.isEmpty ? 'Phone' : phoneName);
+      ok = await question().timeout(askTimeout, onTimeout: () => null);
     } catch (_) {
-      ok = false;
+      ok = null;
     } finally {
       _asking = false;
+    }
+    // Taken down without an answer: nothing is remembered. Who's watching?
+    // taking over counts as not ready, and not as a question either.
+    if (ok == null) {
+      log('PlayOnTv: the question got no answer');
+      if (ready()) return const PlayOnTvAnswer(PlayOnTvResult.refused);
+      _askTimes.remove(now);
+      return _notReady(phoneName);
     }
     if (!ok) {
       _blocked[key] = DateTime.now().add(const Duration(minutes: 10));
@@ -393,6 +421,17 @@ class PlayOnTvReceiver {
     return null;
   }
 
+  PlayOnTvAnswer _notReady(String phoneName) {
+    log('PlayOnTv: not ready (no profile chosen yet)');
+    final now = DateTime.now();
+    final last = _toldNotReady;
+    if (last == null || now.difference(last).inSeconds >= 10) {
+      _toldNotReady = now;
+      onNotReady?.call(phoneName);
+    }
+    return const PlayOnTvAnswer(PlayOnTvResult.notready);
+  }
+
   Future<PlayOnTvAnswer> _handle(PlayOnTvMessage message,
       {required String via, required String trust}) async {
     if (_seen.contains(message.id)) {
@@ -400,6 +439,7 @@ class PlayOnTvReceiver {
     }
     _seen.add(message.id);
     if (_seen.length > 200) _seen.removeAt(0);
+    if (!ready()) return _notReady(message.fromName);
     log('PlayOnTv: ${message.item.kind.name} from a ${message.fromKind} '
         'via $via ($trust)');
     try {
