@@ -56,8 +56,11 @@ class _Playlist extends GuidePlaylist {
   @override
   Future<List<Channel>> visibleVodByIds(List<String> ids) async => [
         for (final id in ids)
-          if (movies[id] case final c? when !hidden.contains(id)) c
+          if (movies[id] case final c? when canSeeMovie(c)) c
       ];
+
+  @override
+  bool canSeeMovie(Channel movie) => !hidden.contains(movie.id);
 }
 
 Channel _movie(int id, String name) => Channel(
@@ -76,7 +79,7 @@ PausedItem _paused(DateTime at, {double progress = 40}) => PausedItem(
 void main() {
   final heat = _movie(5, 'Heat'), ronin = _movie(6, 'Ronin');
   final thief = _movie(7, 'Thief'), alien = _movie(8, 'Alien');
-  final now = DateTime(2026, 12, 8, 12);
+  final now = DateTime.now();
 
   Future<StorageService> storage() async {
     SharedPreferences.setMockInitialValues({});
@@ -191,6 +194,49 @@ void main() {
     expect(TrackerSync.instance.pausedMoviesFor(main), isEmpty);
     playlist.dispose();
     service.dispose();
+  });
+
+  test('Remove sticks for a movie played here; a later hidden group too',
+      () async {
+    final s = await storage();
+    final hidden = <String>{};
+    final playlist = _Playlist(
+        s,
+        {
+          for (final c in [ronin, thief]) c.id: c
+        },
+        hidden: hidden);
+    final playback = PlaybackService(s, playlist);
+    final sync = TrackerSync.instance;
+    final pauses = [
+      (ronin.id, _paused(now.subtract(const Duration(hours: 1)))),
+      (thief.id, _paused(now.subtract(const Duration(hours: 2)))),
+    ];
+    List<String> names() => [
+          for (final m in sync.pausedMoviesFor(s.getActiveViewerId()))
+            m.channel.name
+        ];
+    await sync.keepPausedMovies(s, playlist, pauses);
+    expect(names(), ['Ronin', 'Thief']);
+
+    // Hidden or locked after the pass.
+    hidden.add(thief.id);
+    expect(names(), ['Ronin']);
+    hidden.clear();
+
+    // Played here, then removed: its pause on the tracker stays away.
+    await playback.recordWatched(ronin);
+    await playback.removeFromHistory(ronin);
+    expect(names(), ['Thief']);
+    await sync.keepPausedMovies(s, playlist, pauses);
+    expect(names(), ['Thief']);
+
+    // Continue Watching cleared: none of the old pauses.
+    await playback.clearRecentlyPlayed(live: false);
+    await sync.keepPausedMovies(s, playlist, pauses);
+    expect(names(), isEmpty);
+    // No playback.dispose(): it calls the wake lock plugin, absent here.
+    playlist.dispose();
   });
 
   test('Movies: placed by the time of the pause; a play here wins', () async {

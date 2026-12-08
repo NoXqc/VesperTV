@@ -308,11 +308,15 @@ class PlaylistManager extends ChangeNotifier {
     return [
       for (final id in ids)
         if (byId[id] case final c?)
-          if (isPlaylistEnabled(c.playlistId) &&
-              !_isHiddenForActiveViewer(c.playlistId, c.group))
-            c,
+          if (canSeeMovie(c)) c,
     ];
   }
+
+  /// The viewer in use sees [movie]'s playlist and group (not hidden, not
+  /// locked, allowed on a kids profile).
+  bool canSeeMovie(Channel movie) =>
+      isPlaylistEnabled(movie.playlistId) &&
+      !_isHiddenForActiveViewer(movie.playlistId, movie.group);
 
   /// The profile in use turned [playlistId] off (its own list only; a
   /// playlist off for the household isn't on it). Recall lists and the

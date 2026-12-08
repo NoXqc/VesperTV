@@ -73,14 +73,25 @@ class WatchTracker {
   /// their show's page (ids and numbers come from it).
   Future<void> startedChannel(Channel channel) async {
     if (!_items.containsKey(channel.id)) {
-      final tmdb =
-          providerMovieTmdb(channel) ?? await _lookedUpMovieTmdb(channel);
+      var tmdb = providerMovieTmdb(channel);
+      if (tmdb == null) {
+        _endedWhileLooking.remove(channel.id);
+        tmdb = await (_looking[channel.id] = _lookedUpMovieTmdb(channel));
+        _looking.remove(channel.id);
+      }
       if (tmdb != null) {
         register(channel.id, TrackedItem.movie(null, tmdb: tmdb));
       }
+      // Closed or switched before TMDB answered: no "now watching" after
+      // the end ([stopped] reports where it stopped).
+      if (_endedWhileLooking.remove(channel.id)) return;
     }
     return started(channel.id);
   }
+
+  /// Lookups still running, and the plays that ended before theirs did.
+  final Map<String, Future<String?>> _looking = {};
+  final Set<String> _endedWhileLooking = {};
 
   /// A provider movie the provider sent no TMDB id for (cillfog, Discord,
   /// 2026-12-08: paused on the phone, nothing on Trakt): the single exact
@@ -100,7 +111,11 @@ class WatchTracker {
               id: 'iptv:${channel.id}',
               name: channel.name,
               type: ArchiveType.movie,
-              year: channel.releaseDate?.year.toString()),
+              // A year in the provider's title wins (the lookup reads it):
+              // a stored date can be another film's TMDB stamp.
+              year: RegExp(r'\((?:19|20)\d{2}\)').hasMatch(channel.name)
+                  ? null
+                  : channel.releaseDate?.year.toString()),
           key,
           L10n.code);
       _lookedUp[channel.id] = id;
@@ -137,6 +152,11 @@ class WatchTracker {
   /// (80 %+, both services' rule) or paused there.
   Future<void> stopped(
       String channelId, Duration position, Duration duration) async {
+    final looking = _looking[channelId];
+    if (looking != null) {
+      _endedWhileLooking.add(channelId);
+      await looking;
+    }
     if (duration <= Duration.zero) {
       // Send log: a tracked play the trackers never heard end.
       if (_items.containsKey(channelId)) {

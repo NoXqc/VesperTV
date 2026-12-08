@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -159,7 +160,14 @@ class TrackerSync {
   Future<void> syncCatalog(
       StorageService storage, PlaylistManager playlist) async {
     try {
-      if ((await _service?.trackerLogins())?.isEmpty ?? true) return;
+      if ((await _service?.trackerLogins())?.isEmpty ?? true) {
+        // Disconnected: none of its movies stay.
+        if (_pausedMovies.isNotEmpty) {
+          _pausedMovies = const [];
+          pausedMoviesChanged.value++;
+        }
+        return;
+      }
       // Every movie in the catalog database, not only the categories the
       // launch pre-load reached by now (it runs 20 s after the splash; a
       // big catalog takes minutes), plus loaded ones the database lacks.
@@ -190,8 +198,18 @@ class TrackerSync {
   /// Continue Watching show them among this device's own plays (cillfog,
   /// Discord, 2026-12-08: paused on the phone, nothing on the TV). Made
   /// once at the end of [syncCatalog], never while a page builds.
-  List<TrackerPausedMovie> pausedMoviesFor(String viewerId) =>
-      _pausedFor == viewerId ? _pausedMovies : const [];
+  List<TrackerPausedMovie> pausedMoviesFor(String viewerId) {
+    if (_pausedFor != viewerId) return const [];
+    final canSee = _canSee;
+    if (canSee == null) return _pausedMovies;
+    // Asked again: a group may have been hidden or locked since the pass.
+    return [
+      for (final m in _pausedMovies)
+        if (canSee(m.channel)) m
+    ];
+  }
+
+  bool Function(Channel)? _canSee;
 
   /// Changes when [pausedMoviesFor]'s list does (Home redraws its rows).
   final ValueNotifier<int> pausedMoviesChanged = ValueNotifier(0);
@@ -203,10 +221,15 @@ class TrackerSync {
   void debugSetPausedMovies(String viewer, List<TrackerPausedMovie> movies) {
     _pausedMovies = movies;
     _pausedFor = viewer;
+    _canSee = null;
     pausedMoviesChanged.value++;
   }
 
   static const _pausedMax = 20;
+
+  /// [StorageService.getTraktPausedHidden]'s entry for "Continue Watching
+  /// cleared": every pause up to then.
+  static const _allPaused = '*';
 
   @visibleForTesting
   Future<void> keepPausedMovies(StorageService storage,
@@ -217,7 +240,8 @@ class TrackerSync {
       for (final (id, p) in paused)
         if (p.progress > 0 &&
             p.progress < 95 &&
-            hidden[id] != p.pausedAt.millisecondsSinceEpoch)
+            p.pausedAt.millisecondsSinceEpoch >
+                math.max(hidden[id] ?? 0, hidden[_allPaused] ?? 0))
           (id, p)
     ]..sort((a, b) => b.$2.pausedAt.compareTo(a.$2.pausedAt));
     final byId = {for (final (id, p) in newest.take(_pausedMax)) id: p};
@@ -232,6 +256,7 @@ class TrackerSync {
             progress: byId[c.id]!.progress / 100),
     ];
     _pausedFor = viewer;
+    _canSee = playlist.canSeeMovie;
     pausedMoviesChanged.value++;
     debugPrint('TrackerSync: ${_pausedMovies.length} paused catalog '
         'movie(s) for Continue Watching (${paused.length} paused on trackers)');
@@ -277,20 +302,37 @@ class TrackerSync {
   }
 
   /// Takes [channelId] off Continue Watching until the tracker holds a
-  /// newer pause of it (hold OK > Remove from history).
+  /// pause newer than now (hold OK > Remove from history, for a play here
+  /// too: its own pause on the tracker would bring it straight back).
   Future<void> hidePausedMovie(StorageService storage, String channelId) async {
-    final movie =
-        _pausedMovies.where((m) => m.channel.id == channelId).firstOrNull;
-    if (movie == null) return;
+    final listed =
+        _pausedMovies.where((m) => m.channel.id == channelId).toList();
+    await _hidePaused(storage, channelId, listed);
+  }
+
+  /// Continue Watching cleared: no pause from before now comes back.
+  Future<void> hideAllPausedMovies(StorageService storage) =>
+      _hidePaused(storage, _allPaused, _pausedMovies);
+
+  Future<void> _hidePaused(
+      StorageService storage, String key, List<TrackerPausedMovie> gone) async {
+    // A box whose clock is behind: a pause on screen still counts as seen.
+    var at = DateTime.now().millisecondsSinceEpoch;
+    for (final m in gone) {
+      at = math.max(at, m.pausedAt.millisecondsSinceEpoch);
+    }
     final hidden = storage.getTraktPausedHidden()
-      ..[channelId] = movie.pausedAt.millisecondsSinceEpoch;
+      ..remove(key)
+      ..[key] = at;
     // The oldest go: a few hundred at most.
     while (hidden.length > 200) {
-      hidden.remove(hidden.keys.first);
+      hidden.remove(hidden.keys.firstWhere((k) => k != _allPaused));
     }
     await storage.setTraktPausedHidden(hidden);
+    if (gone.isEmpty) return;
+    final ids = {for (final m in gone) m.channel.id};
     _pausedMovies =
-        _pausedMovies.where((m) => m.channel.id != channelId).toList();
+        _pausedMovies.where((m) => !ids.contains(m.channel.id)).toList();
     pausedMoviesChanged.value++;
   }
 

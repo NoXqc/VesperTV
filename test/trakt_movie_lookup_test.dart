@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +50,7 @@ void main() {
   late List<Map<String, dynamic>> scrobbled;
   late String? key;
   late ArchiveService service;
+  Completer<void>? tmdbGate;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -60,6 +62,7 @@ void main() {
     final tmdb = MockClient((req) async {
       tmdbAsked.add(req.url.queryParameters['query'] ?? req.url.path);
       final query = req.url.queryParameters['query'];
+      await tmdbGate?.future;
       final results = switch (query) {
         'The Matrix' => [
             {
@@ -136,6 +139,20 @@ void main() {
     await WatchTracker.instance.startedChannel(own);
     expect(WatchTracker.instance.itemFor(own.id)?.tmdb, '348');
     expect(tmdbAsked, ['Twins']);
+  });
+
+  test('closed before TMDB answers: the pause is told, never a late start',
+      () async {
+    final gate = tmdbGate = Completer<void>();
+    final matrix = _movie('9', 'The Matrix (1999)');
+    final starting = WatchTracker.instance.startedChannel(matrix);
+    final stopping = WatchTracker.instance.stopped(
+        matrix.id, const Duration(minutes: 30), const Duration(minutes: 100));
+    gate.complete();
+    await Future.wait([starting, stopping]);
+    expect(scrobbled.map((s) => s['path']), ['/scrobble/pause']);
+    expect(scrobbled.single['progress'], 30.0);
+    tmdbGate = null;
   });
 
   test('only a provider movie is looked up', () {

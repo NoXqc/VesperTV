@@ -275,8 +275,8 @@ void main() {
     expect(fake.scrobbles['api.trakt.tv /scrobble/stop'], isNull);
     expect(fake.scrobbles['api.simkl.com /scrobble/pause'], isNotNull);
     expect(fake.scrobbles['api.simkl.com /scrobble/stop'], isNull);
-    // The same stop reported again (the players report on several paths)
-    // sends nothing: no second stop below 80 % reaches Trakt.
+    // The same pause reported again (the players report on several paths)
+    // sends nothing.
     int told() => fake.log.where((l) => l.contains('/scrobble/')).length;
     final before = told();
     await WatchTracker.instance.stopped(
