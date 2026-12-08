@@ -5623,6 +5623,9 @@ const Map<String, String> kEl = {
   "Second address": "Δεύτερη διεύθυνση",
   "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Χρησιμοποιείται όταν η πρώτη διεύθυνση δεν απαντά, όπως η διεύθυνση Tailscale του box εκτός σπιτιού. Το box την προσθέτει μόνο του όταν μπορεί.",
   "That isn't a server address.": "Αυτή δεν είναι διεύθυνση διακομιστή.",
+  "{tv} can't play music": "Το {tv} δεν μπορεί να παίξει μουσική",
+  "Can't play music": "Δεν παίζει μουσική",
+  "Update VesperTV on this TV": "Ενημερώστε το VesperTV σε αυτή την τηλεόραση",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

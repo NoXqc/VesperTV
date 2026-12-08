@@ -42,6 +42,7 @@ class PlayOnTvReceiver {
     required this.identity,
     required this.name,
     this.kind = 'tv',
+    this.features = _noFeatures,
     required this.trust,
     required this.syncAccess,
     required this.handler,
@@ -61,6 +62,10 @@ class PlayOnTvReceiver {
   /// 'computer'.
   final String Function() name;
   final String kind;
+
+  /// What this TV takes now ([kPlayOnTvMusicFeature]); null = send no list
+  /// (tests: an older build).
+  final List<String>? Function() features;
   final PlayOnTvTrust trust;
   final Future<PlayOnTvSyncAccess?> Function() syncAccess;
   final PlayOnTvHandler handler;
@@ -72,6 +77,7 @@ class PlayOnTvReceiver {
   final void Function(String line) log;
 
   static void _print(String line) => debugPrint(line);
+  static List<String>? _noFeatures() => const [];
 
   RawDatagramSocket? _udp;
   HttpServer? _http;
@@ -191,7 +197,8 @@ class PlayOnTvReceiver {
         name: name(),
         kind: kind,
         port: _http?.port ?? 0,
-        syncTag: access?.keys.tagFor(me.id) ?? '');
+        syncTag: access?.keys.tagFor(me.id) ?? '',
+        features: features());
   }
 
   Future<PlayOnTvSyncAccess?> _access() async {
@@ -294,6 +301,7 @@ class PlayOnTvReceiver {
       'pub': me.publicKeyText,
       if (access != null) 'st': access.keys.tagFor(me.id),
       'c': challenge,
+      if (features() case final list?) 'f': list,
     };
   }
 

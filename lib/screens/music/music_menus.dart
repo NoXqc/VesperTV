@@ -9,10 +9,13 @@ import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
 import '../../services/music/music_video.dart';
 import '../../services/music/spotify_import.dart';
+import '../../services/play_on_tv/play_on_tv.dart';
+import '../../services/play_on_tv/play_on_tv_music.dart';
 import '../../services/music/ytm_client.dart' show MusicUnavailable;
 import '../../widgets/glass_menu.dart';
 import '../../widgets/hold_to_activate.dart';
 import '../../widgets/mode_button.dart';
+import '../../widgets/play_on_tv_sheet.dart';
 import '../../widgets/top_notice_overlay.dart';
 import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/tv_text_field_gate.dart';
@@ -33,6 +36,23 @@ Widget _option(String label, IconData icon, VoidCallback onPressed,
         Expanded(child: Text(label)),
       ]),
     );
+
+/// A phone with its own V-Musik sends music to a TV (Play on TV).
+bool get musicCanPlayOnTv => PlayOnTv.canSend && MusicPlayer.supported;
+
+/// Now playing's Play on TV: the queue as it is, from where the song is;
+/// the phone pauses once the TV plays.
+Future<void> sendMusicQueueToTv(BuildContext context) async {
+  final player = MusicPlayer.instance;
+  final song = player.current;
+  if (song == null) return;
+  final answer = await showPlayOnTvSheet(context,
+      PlayOnTvMusicItems.queue(player.queue, player.index, player.from),
+      // Asked when sending: the song plays on while the TV is picked.
+      positionNow: () =>
+          player.current == song ? player.position.inMilliseconds : 0);
+  if (answer?.result == PlayOnTvResult.playing) await player.pause();
+}
 
 /// Hold OK / long press on a song: everything a music app does with one.
 /// [queueIndex]: the song's place in Up next; [playlistId]: the viewer's
@@ -78,6 +98,9 @@ Future<void> showSongMenu(BuildContext context, MusicTrack song,
           if (video != null)
             _option(tr('Watch the video'), Icons.smart_display_outlined,
                 () => Navigator.of(context).pop('video')),
+          if (musicCanPlayOnTv)
+            _option(tr('Play on TV'), Icons.cast,
+                () => Navigator.of(context).pop('tv')),
           if (library != null) ...[
             _option(
                 liked ? tr('Remove from Liked songs') : tr('Like'),
@@ -120,6 +143,12 @@ Future<void> showSongMenu(BuildContext context, MusicTrack song,
           from: tr('{title} radio', {'title': song.title}));
     case 'video':
       await watchMusicVideo(context, song);
+    case 'tv':
+      if (queueIndex != null && queueIndex == player.index) {
+        await sendMusicQueueToTv(context);
+      } else {
+        await showPlayOnTvSheet(context, PlayOnTvMusicItems.song(song));
+      }
     case 'like':
       await library?.setLiked(song, !liked);
     case 'playlist':

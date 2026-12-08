@@ -5478,6 +5478,9 @@ const Map<String, String> kUk = {
   "Second address": "Друга адреса",
   "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Використовується, коли перша адреса не відповідає, наприклад адреса Tailscale приставки поза домом. Приставка додає її сама, коли може.",
   "That isn't a server address.": "Це не адреса сервера.",
+  "{tv} can't play music": "{tv} не може відтворювати музику",
+  "Can't play music": "Не відтворює музику",
+  "Update VesperTV on this TV": "Оновіть VesperTV на цьому телевізорі",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

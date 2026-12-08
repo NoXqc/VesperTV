@@ -5647,6 +5647,9 @@ const Map<String, String> kEs = {
   "Second address": "Segunda dirección",
   "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Se usa cuando la primera dirección no responde, como la dirección Tailscale del receptor fuera de casa. El receptor la añade por sí mismo cuando puede.",
   "That isn't a server address.": "Eso no es una dirección de servidor.",
+  "{tv} can't play music": "{tv} no puede reproducir música",
+  "Can't play music": "No puede reproducir música",
+  "Update VesperTV on this TV": "Actualiza VesperTV en este televisor",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

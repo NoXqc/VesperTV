@@ -5492,6 +5492,9 @@ const Map<String, String> kPl = {
   "Second address": "Drugi adres",
   "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Używany, gdy pierwszy adres nie odpowiada, np. adres Tailscale dekodera poza domem. Dekoder dodaje go sam, gdy może.",
   "That isn't a server address.": "To nie jest adres serwera.",
+  "{tv} can't play music": "{tv} nie odtwarza muzyki",
+  "Can't play music": "Nie odtwarza muzyki",
+  "Update VesperTV on this TV": "Zaktualizuj VesperTV na tym telewizorze",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

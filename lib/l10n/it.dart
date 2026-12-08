@@ -5659,6 +5659,9 @@ const Map<String, String> kIt = {
   "Second address": "Secondo indirizzo",
   "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Usato quando il primo indirizzo non risponde, come l'indirizzo Tailscale del box fuori casa. Il box lo aggiunge da solo quando può.",
   "That isn't a server address.": "Questo non è un indirizzo di server.",
+  "{tv} can't play music": "{tv} non può riprodurre musica",
+  "Can't play music": "Non può riprodurre musica",
+  "Update VesperTV on this TV": "Aggiorna VesperTV su questa TV",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

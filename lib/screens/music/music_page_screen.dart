@@ -14,8 +14,10 @@ import '../../services/music/music_library.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
 import '../../services/music/music_catalog.dart';
+import '../../services/play_on_tv/play_on_tv_music.dart';
 import '../../utils/refined_finish.dart';
 import '../../widgets/glass_menu.dart';
+import '../../widgets/play_on_tv_sheet.dart';
 import '../../widgets/top_notice_overlay.dart';
 import '../../widgets/tv_dialog_option.dart';
 import 'music_menus.dart';
@@ -244,6 +246,23 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
       await MusicPlayer.instance
           .playSong(_songs.first, from: tr('{name} mix', {'name': _title}));
     }
+  }
+
+  /// A phone: this page on a TV (an artist's Mix, an album, a playlist).
+  Future<void> _playOnTv() async {
+    final item = _item;
+    await showPlayOnTvSheet(
+        context,
+        item == null
+            ? PlayOnTvMusicItems.list(_title, _songs)
+            : _isArtist
+                ? PlayOnTvMusicItems.mix(item.id, _title)
+                : PlayOnTvMusicItems.page(
+                    album: _numbered,
+                    id: item.id,
+                    params: item.params,
+                    title: _title,
+                    songs: _songs));
   }
 
   Future<void> _toggleSaved() async {
@@ -560,6 +579,9 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
                 saved ? tr('Saved') : tr('Follow'),
                 () => unawaited(_toggleSaved()),
                 lit: saved),
+          if (musicCanPlayOnTv)
+            round(library == null ? 2 : 3, Icons.cast, tr('Play on TV'),
+                () => unawaited(_playOnTv())),
         ],
       ),
       const SizedBox(height: 10),
@@ -717,6 +739,12 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
       ],
       if (_isArtist)
         (icon: Icons.radio, label: tr('Mix'), onTap: () => unawaited(_mix())),
+      if (musicCanPlayOnTv && !_mood && (_isArtist || _songs.isNotEmpty))
+        (
+          icon: Icons.cast,
+          label: tr('Play on TV'),
+          onTap: () => unawaited(_playOnTv())
+        ),
       if (_page?.allSongs case final all? when _isArtist)
         (
           icon: Icons.library_music,

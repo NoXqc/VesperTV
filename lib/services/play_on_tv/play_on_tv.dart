@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import '../../utils/desktop_platform.dart';
 import '../cloud_sync_service.dart';
 import '../device_memory_service.dart' show DeviceTypeService;
+import '../music/music_player.dart' show MusicPlayer;
 import '../phone_pairing_service.dart' show kRelayAppHeaders;
 import '../storage_service.dart';
 import 'play_on_tv_protocol.dart';
@@ -108,6 +109,7 @@ class PlayOnTv extends ChangeNotifier {
       identity: _identity,
       name: () => _name.isEmpty ? (isDesktop ? 'Computer' : 'TV') : _name,
       kind: isDesktop ? 'computer' : 'tv',
+      features: _features,
       trust: _Trust(this),
       syncAccess: _access,
       handler: (message, {required via}) async {
@@ -131,11 +133,17 @@ class PlayOnTv extends ChangeNotifier {
 
   void _syncChanged() => _receiver?.syncChanged();
 
-  ({String id, String? host, int? port})? _label() {
+  /// Music only where V-Musik is, and only while its tab is shown.
+  List<String> _features() => [
+        if (MusicPlayer.supported && !(_storage?.getHideMusic() ?? false))
+          kPlayOnTvMusicFeature
+      ];
+
+  ({String id, String? host, int? port, List<String> features})? _label() {
     final receiver = _receiver;
     final id = _identityId;
     if (receiver == null || !receiver.running || id == null) return null;
-    return (id: id, host: _lanHost, port: receiver.port);
+    return (id: id, host: _lanHost, port: receiver.port, features: _features());
   }
 
   String? _identityId;
@@ -190,6 +198,7 @@ class PlayOnTv extends ChangeNotifier {
             receiverId: d.label!.playId,
             lanHost: d.label!.lanHost,
             lanPort: d.label!.lanPort,
+            features: d.label!.features,
             online: d.playOnline,
           ),
     ];

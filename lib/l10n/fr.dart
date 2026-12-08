@@ -5670,6 +5670,9 @@ const Map<String, String> kFr = {
   "Second address": "Deuxième adresse",
   "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Utilisée quand la première adresse ne répond pas, comme l'adresse Tailscale du boîtier hors de la maison. Le boîtier l'ajoute lui-même quand il le peut.",
   "That isn't a server address.": "Ce n'est pas une adresse de serveur.",
+  "{tv} can't play music": "{tv} ne peut pas lire de musique",
+  "Can't play music": "Ne peut pas lire de musique",
+  "Update VesperTV on this TV": "Mettez à jour VesperTV sur ce téléviseur",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
