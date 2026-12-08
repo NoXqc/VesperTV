@@ -1396,6 +1396,50 @@ class StorageService {
   Future<void> setHomeContinueApart(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHomeContinueApart), value);
 
+  /// When each title last started here (ms), at most [_playedAtMax].
+  /// Decoded once per saved value (the Movies tab reads it while building).
+  Map<String, int> getPlayedAt() {
+    final raw = _prefs.getString(_vk(AppConstants.keyPlayedAt));
+    if (raw != _playedAtRaw) {
+      _playedAtRaw = raw;
+      _playedAt = Map.unmodifiable(_intMap(AppConstants.keyPlayedAt));
+    }
+    return _playedAt;
+  }
+
+  String? _playedAtRaw;
+  Map<String, int> _playedAt = const {};
+  Future<void> setPlayedAt(String channelId, int ms) {
+    final map = {...getPlayedAt()}..remove(channelId);
+    map[channelId] = ms;
+    while (map.length > _playedAtMax) {
+      map.remove(map.keys.first);
+    }
+    return _prefs.setString(_vk(AppConstants.keyPlayedAt), jsonEncode(map));
+  }
+
+  static const _playedAtMax = 300;
+
+  /// Trakt-paused movies taken off Continue Watching: id -> the paused_at
+  /// (ms) they were taken off at (a newer pause brings one back).
+  Map<String, int> getTraktPausedHidden() =>
+      _intMap(AppConstants.keyTraktPausedHidden);
+  Future<void> setTraktPausedHidden(Map<String, int> map) =>
+      _prefs.setString(_vk(AppConstants.keyTraktPausedHidden), jsonEncode(map));
+
+  Map<String, int> _intMap(String key) {
+    try {
+      final raw = _prefs.getString(_vk(key));
+      if (raw == null) return {};
+      return {
+        for (final e in (jsonDecode(raw) as Map).entries)
+          if (e.value is int) '${e.key}': e.value as int
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
   /// Media Hub's What's New slideshow (`HubSpotlight` at the top of Movies /
   /// TV Shows): per viewer, on by default.
   bool getHubWhatsNew() =>
@@ -2957,6 +3001,10 @@ class StorageService {
     AppConstants.keyWhatsNewVodIds,
     AppConstants.keyWhatsNewSeriesIds,
     AppConstants.keyWhatsNewBuiltFor,
+    // Continue Watching's play times and the Trakt-paused movies taken off
+    // it: this device's.
+    AppConstants.keyPlayedAt,
+    AppConstants.keyTraktPausedHidden,
     AppConstants.keyLastFullSyncAt,
     // TMDB programme pictures found on this device: a cache.
     AppConstants.keyProgrammeArtCache,

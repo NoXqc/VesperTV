@@ -272,7 +272,16 @@ void main() {
       'ids': {'imdb': 'tt0113277'}
     });
     expect(fake.scrobbles['api.trakt.tv /scrobble/pause']!['progress'], 30.0);
+    expect(fake.scrobbles['api.trakt.tv /scrobble/stop'], isNull);
     expect(fake.scrobbles['api.simkl.com /scrobble/pause'], isNotNull);
+    expect(fake.scrobbles['api.simkl.com /scrobble/stop'], isNull);
+    // The same pause reported again (the players report on several paths)
+    // sends nothing.
+    int told() => fake.log.where((l) => l.contains('/scrobble/')).length;
+    final before = told();
+    await WatchTracker.instance.stopped(
+        ch.id, const Duration(minutes: 31), const Duration(minutes: 100));
+    expect(told(), before);
     await WatchTracker.instance.stopped(
         ch.id, const Duration(minutes: 90), const Duration(minutes: 100));
     expect(fake.scrobbles['api.trakt.tv /scrobble/stop']!['progress'], 90.0);

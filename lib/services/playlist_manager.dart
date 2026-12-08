@@ -300,6 +300,27 @@ class PlaylistManager extends ChangeNotifier {
     return s != null && _shown(s);
   }
 
+  /// The movies of [ids] the viewer in use can see (playlist shown for them,
+  /// group not hidden), in [ids]' order: Trakt's paused movies in Continue
+  /// Watching (TrackerSync).
+  Future<List<Channel>> visibleVodByIds(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final rows = await _catalogDb.getVodByIds(ids);
+    final loaded = {for (final c in allCachedVod) c.id: c};
+    final byId = {for (final c in rows) c.id: loaded[c.id] ?? c};
+    return [
+      for (final id in ids)
+        if (byId[id] case final c?)
+          if (canSeeMovie(c)) c,
+    ];
+  }
+
+  /// The viewer in use sees [movie]'s playlist and group (not hidden, not
+  /// locked, allowed on a kids profile).
+  bool canSeeMovie(Channel movie) =>
+      isPlaylistEnabled(movie.playlistId) &&
+      !_isHiddenForActiveViewer(movie.playlistId, movie.group);
+
   /// The profile in use turned [playlistId] off (its own list only; a
   /// playlist off for the household isn't on it). Recall lists and the
   /// computers' / Apple's player (`desktopPlaylistOff`) leave its channels

@@ -40,6 +40,7 @@ import 'display_match.dart';
 import 'archive_service.dart';
 import 'archive_playback_sources.dart';
 import 'player_user_agent.dart';
+import 'tracker_sync.dart';
 import 'watch_tracker.dart';
 import 'vod_buffering.dart';
 import 'live_backup_servers.dart';
@@ -709,6 +710,9 @@ class PlaybackService extends ChangeNotifier {
             c.playlistId == channel.playlistId));
     await _storage.writeCacheFile(_recentlyPlayedCacheKeyForViewer,
         jsonEncode(_recentlyPlayed.map((c) => c.toJson()).toList()));
+    if (!channel.isLive && channel.seriesId == null) {
+      await TrackerSync.instance.hidePausedMovie(_storage, channel.id);
+    }
     notifyListeners();
   }
 
@@ -721,12 +725,19 @@ class PlaybackService extends ChangeNotifier {
       _recentlyPlayedCacheKeyForViewer,
       jsonEncode(_recentlyPlayed.map((c) => c.toJson()).toList()),
     );
-    if (!live) await _storage.clearPlaybackPositions();
+    if (!live) {
+      await _storage.clearPlaybackPositions();
+      await TrackerSync.instance.hideAllPausedMovies(_storage);
+    }
     notifyListeners();
   }
 
   Future<void> _recordRecentlyPlayed(Channel channel) async {
     if (channel.transientPlayback) return;
+    if (!channel.isLive) {
+      unawaited(_storage.setPlayedAt(
+          channel.id, DateTime.now().millisecondsSinceEpoch));
+    }
     _recentlyPlayed.removeWhere((c) => c.id == channel.id);
     _recentlyPlayed.insert(0, channel);
     if (_recentlyPlayed.length > _maxRecentlyPlayed) {

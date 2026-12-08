@@ -243,8 +243,14 @@ class TrackersScreen extends StatelessWidget {
       case 'profiles':
         final picked = await SourceProfiles.pick(context, ids);
         if (picked == null) return;
+        final storage = context.mounted ? context.read<StorageService>() : null;
+        final playlist =
+            context.mounted ? context.read<PlaylistManager>() : null;
         await service.setSourceProfiles([account.manifestUrl], picked);
         TrackerSync.instance.invalidate();
+        if (storage != null && playlist != null) {
+          unawaited(TrackerSync.instance.syncCatalog(storage, playlist));
+        }
       case 'another':
         await _connect(context, kind, onlyHere: true);
       case 'disconnect':
@@ -282,9 +288,12 @@ class TrackersScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true) {
+    if (ok == true && context.mounted) {
+      final storage = context.read<StorageService>();
+      final playlist = context.read<PlaylistManager>();
       await service.removeSource(account);
       TrackerSync.instance.invalidate();
+      unawaited(TrackerSync.instance.syncCatalog(storage, playlist));
     }
   }
 }

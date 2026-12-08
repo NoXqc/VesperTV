@@ -808,6 +808,14 @@
     "url": "https://vespertv.app/remote.html#Home"
   },
   {
+    "id": "95a4ddc2717bb934",
+    "category": "Home",
+    "title": "Movies you paused on another device (Trakt or Simkl)",
+    "answer": "With a Trakt or Simkl account connected, a movie from your playlists that you stopped part-way on another device or in another app shows in Continue Watching here too, in the order you watched things, and OK carries on where you stopped. It needs the movie in your playlist (the provider's TMDB id, or your own TMDB key so VesperTV can find it) and shows a few seconds after the app starts. A movie you also played on this device keeps this device's place. Hold OK, then Remove from history takes it off until you pause it again somewhere. Stop a movie after a few minutes at least: Trakt keeps no very short plays.",
+    "controls": "Home → Continue Watching · Movies → Continue Watching",
+    "url": "https://vespertv.app/remote.html#Home"
+  },
+  {
     "id": "10507b1ded4efaa9",
     "category": "Home",
     "title": "A show stays after you finish an episode",

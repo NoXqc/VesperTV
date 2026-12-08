@@ -839,6 +839,15 @@ class TrackerApi {
       ));
     }
     out.sort((a, b) => b.pausedAt.compareTo(a.pausedAt));
+    if (login.kind == TrackerKind.trakt) {
+      final movies = out.where((p) => p.type == ArchiveType.movie);
+      // Send log: what Trakt's paused list held (Continue watching on Trakt
+      // shows movies with an IMDb id only).
+      debugPrint('TraktPaused: movies ${movies.length} '
+          '(${movies.where((p) => p.imdb == null).length} without IMDb), '
+          'episodes ${out.length - movies.length} '
+          '(${playback is List ? playback.length : 0} items read)');
+    }
     return out;
   }
 
@@ -905,15 +914,34 @@ class TrackerApi {
               headers: _headers(login.kind, login.accessToken),
               body: jsonEncode({
                 ...item.toBody(),
-                'progress': double.parse(progress.toStringAsFixed(2)),
+                'progress': double.parse(progress.toStringAsFixed(2))
               }))
           .timeout(_timeout);
-      // Trakt answers 409 when the same stop was just sent: fine.
-      return r.statusCode == 201 || r.statusCode == 200 || r.statusCode == 409;
-    } catch (_) {
+      final ok = r.statusCode == 201 ||
+          r.statusCode == 200 ||
+          // Trakt answers 409 when the same stop was just sent: fine.
+          r.statusCode == 409;
+      if (action != 'start' || !ok) {
+        // Send log: what the tracker said to a pause / stop (Trakt keeps
+        // no progress under its minimum: a 30 s test saves nothing).
+        debugPrint('TrackerScrobble: ${login.kind.name} $action '
+            '${_what(item)} '
+            '${progress.toStringAsFixed(1)} % -> HTTP ${r.statusCode}');
+      }
+      return ok;
+    } catch (e) {
+      debugPrint('TrackerScrobble: ${login.kind.name} $action failed: '
+          '${e.runtimeType}');
       return false;
     }
   }
+
+  /// [item] for the Send log: its ids, never a token.
+  static String _what(TrackedItem item) => [
+        if (item.imdb != null) item.imdb,
+        if (item.imdb == null && item.tmdb != null) 'tmdb ${item.tmdb}',
+        if (item.season != null) 'S${item.season}E${item.episode}'
+      ].join(' ');
 
   void close() => _client.close();
 }
