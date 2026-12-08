@@ -1326,7 +1326,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _archiveService = ArchiveService(_storage)
         ..iptvStreams = HubIptvSources(_playlistManager).streams;
       // Trakt/Simkl scrobbling reads the connected accounts from here.
-      WatchTracker.instance.attach(_archiveService);
+      WatchTracker.instance
+          .attach(_archiveService, tmdbKey: _storage.getTmdbApiKey);
       TrackerSync.instance.attach(_archiveService);
       // "Notify me" on TV shows: checked at launch and every few hours.
       _episodeAlerts = EpisodeAlerts(_storage);

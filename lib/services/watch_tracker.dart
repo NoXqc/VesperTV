@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../l10n/l10n.dart';
+import '../models/archive_models.dart';
 import '../models/channel.dart';
+import 'archive_discovery_service.dart';
 import 'archive_service.dart';
 import 'tracker_api.dart';
 import 'tracker_sync.dart';
@@ -23,11 +26,23 @@ class WatchTracker {
   ArchiveService? _service;
   TrackerApi _api = TrackerApi();
 
-  /// Called once at startup (main.dart).
-  void attach(ArchiveService service, {TrackerApi? api}) {
+  /// Called once at startup (main.dart). [tmdbKey]: the viewer's TMDB key
+  /// (a provider movie without a TMDB id is looked up with it).
+  void attach(ArchiveService service,
+      {TrackerApi? api,
+      String? Function()? tmdbKey,
+      ArchiveDiscoveryService? lookup}) {
     _service = service;
     if (api != null) _api = api;
+    _tmdbKey = tmdbKey;
+    if (lookup != null) _lookup = lookup;
   }
+
+  String? Function()? _tmdbKey;
+  ArchiveDiscoveryService? _lookup;
+
+  /// [_lookedUpMovieTmdb]'s answers this run, by channel id (null = none).
+  final Map<String, String?> _lookedUp = {};
 
   final Map<String, TrackedItem> _items = {};
 
@@ -56,14 +71,59 @@ class WatchTracker {
   /// registered by its TMDB id, as the movie page does (owner, 2026-11-26:
   /// only plays started from the page were reported). Episodes still need
   /// their show's page (ids and numbers come from it).
-  Future<void> startedChannel(Channel channel) {
+  Future<void> startedChannel(Channel channel) async {
     if (!_items.containsKey(channel.id)) {
-      if (providerMovieTmdb(channel) case final tmdb?) {
+      final tmdb =
+          providerMovieTmdb(channel) ?? await _lookedUpMovieTmdb(channel);
+      if (tmdb != null) {
         register(channel.id, TrackedItem.movie(null, tmdb: tmdb));
       }
     }
     return started(channel.id);
   }
+
+  /// A provider movie the provider sent no TMDB id for (cillfog, Discord,
+  /// 2026-12-08: paused on the phone, nothing on Trakt): the single exact
+  /// title / year match on TMDB, with the viewer's own key, like a provider
+  /// show's page does. Only with a tracker connected; one lookup per movie
+  /// per run. Not stamped on the movie: a searched id isn't the provider's.
+  Future<String?> _lookedUpMovieTmdb(Channel channel) async {
+    if (!isProviderMovie(channel)) return null;
+    if (_lookedUp.containsKey(channel.id)) return _lookedUp[channel.id];
+    final key = (_tmdbKey?.call() ?? '').trim();
+    final service = _service;
+    if (key.isEmpty || service == null) return null;
+    if ((await service.trackerLogins()).isEmpty) return null;
+    try {
+      final id = await (_lookup ??= ArchiveDiscoveryService()).tmdbIdFor(
+          ArchiveMeta(
+              id: 'iptv:${channel.id}',
+              name: channel.name,
+              type: ArchiveType.movie,
+              year: channel.releaseDate?.year.toString()),
+          key,
+          L10n.code);
+      _lookedUp[channel.id] = id;
+      debugPrint('TrackerScrobble: movie without a TMDB id '
+          '${id == null ? 'not found on TMDB' : 'matched tmdb $id'}');
+      return id;
+    } catch (e) {
+      // Not remembered: the next play asks again.
+      debugPrint('TrackerScrobble: TMDB lookup failed: ${e.runtimeType}');
+      return null;
+    }
+  }
+
+  /// A provider's movie (Xtream or M3U), not a Media Hub title, an episode,
+  /// a live channel or a catch-up / trailer play.
+  @visibleForTesting
+  static bool isProviderMovie(Channel channel) =>
+      channel.playlistId != ArchiveService.playlistId &&
+      !channel.transientPlayback &&
+      !channel.isLive &&
+      channel.seriesId == null &&
+      !channel.rawId.startsWith('xt_ep_') &&
+      (channel.rawId.startsWith('xt_vod_') || channel.onDemand);
 
   /// An Xtream movie's own TMDB id (`get_vod_streams`), if it sent one.
   @visibleForTesting
