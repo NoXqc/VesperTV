@@ -5661,8 +5661,8 @@ const Map<String, String> kFrStreams = {
       "YouTube Music n'a pas répondu. Vérifiez la connexion et réessayez.",
   "YouTube Music didn't answer. Try again.":
       "YouTube Music n'a pas répondu. Réessayez.",
-  "YouTube is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot. Using a VPN? Try another server, or turn it off.":
-      "YouTube refuse ce réseau : il demande de confirmer que vous n'êtes pas un robot. Essayez un autre réseau, comme le partage de connexion de votre téléphone. Vous utilisez un VPN ? Essayez un autre serveur ou désactivez-le.",
+  "The music service is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot or a VPN. Already on a VPN? Try another server.":
+      "Le service de musique refuse ce réseau : il demande de confirmer que vous n'êtes pas un robot. Essayez un autre réseau, comme le partage de connexion de votre téléphone ou un VPN. Déjà sur un VPN ? Essayez un autre serveur.",
   "Removes the V-Musik tab (music from YouTube Music).":
       "Retire l'onglet V-Musik (la musique de YouTube Music).",
   "Spotify shows a playlist's first 100 songs: the rest weren't imported.":

@@ -5469,8 +5469,8 @@ const Map<String, String> kUkStreams = {
       "YouTube Music не відповідає. Перевірте з’єднання та спробуйте ще раз.",
   "YouTube Music didn't answer. Try again.":
       "YouTube Music не відповідає. Спробуйте ще раз.",
-  "YouTube is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot. Using a VPN? Try another server, or turn it off.":
-      "YouTube відхиляє цю мережу: просить підтвердити, що ви не бот. Спробуйте іншу мережу, наприклад точку доступу телефона. Користуєтеся VPN? Спробуйте інший сервер або вимкніть його.",
+  "The music service is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot or a VPN. Already on a VPN? Try another server.":
+      "Музичний сервіс відхиляє цю мережу: просить підтвердити, що ви не бот. Спробуйте іншу мережу, наприклад точку доступу телефона або VPN. Уже користуєтеся VPN? Спробуйте інший сервер.",
   "Removes the V-Musik tab (music from YouTube Music).":
       "Прибирає вкладку V-Musik (музика з YouTube Music).",
   "Spotify shows a playlist's first 100 songs: the rest weren't imported.":

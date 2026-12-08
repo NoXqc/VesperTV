@@ -713,7 +713,7 @@ class MusicPlayer extends ChangeNotifier {
         YouTubeStreams.instance.botCheck) {
       await pause();
       notice?.call(tr(
-          "YouTube is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot. Using a VPN? Try another server, or turn it off."));
+          "The music service is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot or a VPN. Already on a VPN? Try another server."));
       return;
     }
     final tries = _failures[song.videoId] ?? 0;
