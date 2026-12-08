@@ -350,20 +350,21 @@ class _HomeScreenState extends State<HomeScreen> {
   static bool _miniOff = false;
 
   EpisodeAlerts? _episodeAlerts;
+  bool? _continueApart;
 
   /// A check found a new episode (or a follow changed): redraw the two
   /// Continue Watching rows, where new episodes show.
   void _episodesChanged() {
     if (!mounted || _loading) return;
     final visible = _rowsConfig.visible;
-    final playlists = visible.contains(HomeRowKind.continueWatching);
-    final hub = visible.contains(HomeRowKind.hubContinue);
-    if (!playlists && !hub) return;
+    if (!visible.contains(HomeRowKind.continueWatching) &&
+        !visible.contains(HomeRowKind.hubContinue)) {
+      return;
+    }
     final rows = <HomeRowKind, _HomeRow?>{
-      for (final row in _rows) row.kind: row
+      for (final row in _rows) row.kind: row,
+      ..._continueRows(),
     };
-    if (playlists) rows[HomeRowKind.continueWatching] = _continueRow();
-    if (hub) rows[HomeRowKind.hubContinue] = _continueRow(hub: true);
     _apply(_loadId, rows, focusFirst: false, done: true);
   }
 
@@ -388,15 +389,16 @@ class _HomeScreenState extends State<HomeScreen> {
     _hub = context.read<ArchiveService?>()?..addListener(_hubChanged);
     _hubSig = _homeCollectionsSig();
     unawaited(_load(focusFirst: true));
-    // Media Hub's titles (posters, next episodes) feed its own row.
+    // Media Hub's titles (posters, next episodes) feed its row (or its
+    // cards in the one Continue Watching row).
     if (_rowsConfig.visible.contains(HomeRowKind.hubContinue)) {
       unawaited(
           context.read<ArchiveService>().refreshHistoryDetails(onProgress: () {
         if (!mounted) return;
         final rows = <HomeRowKind, _HomeRow?>{
-          for (final row in _rows) row.kind: row
+          for (final row in _rows) row.kind: row,
+          ..._continueRows(),
         };
-        rows[HomeRowKind.hubContinue] = _continueRow(hub: true);
         _apply(_loadId, rows, focusFirst: false, done: !_loading);
       }));
     }
@@ -407,7 +409,17 @@ class _HomeScreenState extends State<HomeScreen> {
     super.didChangeDependencies();
     // Apple TV: Home's mini player shows the guide's channel (never a cover).
     AppleTvRenderSize.markVideoRoute(ModalRoute.of(context));
-    final hidden = context.watch<AppPreferences>().hideProfiles;
+    final prefs = context.watch<AppPreferences>();
+    // Continue Watching as one row or two changed (Settings opened from
+    // Home's gear): redraw those rows.
+    final apart = prefs.homeContinueApart;
+    if (_continueApart != null && apart != _continueApart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _episodesChanged();
+      });
+    }
+    _continueApart = apart;
+    final hidden = prefs.hideProfiles;
     if (hidden != _profilesHidden) {
       _profilesHidden = hidden;
       if (_inProfiles || _rows.isEmpty) {
@@ -606,10 +618,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // The quick rows first, so the page is never empty while the guide /
     // catalog queries run.
     final quick = <HomeRowKind, _HomeRow?>{
-      if (visible.contains(HomeRowKind.continueWatching))
-        HomeRowKind.continueWatching: _continueRow(),
-      if (visible.contains(HomeRowKind.hubContinue))
-        HomeRowKind.hubContinue: _continueRow(hub: true),
+      ..._continueRows(),
       if (visible.contains(HomeRowKind.recentChannels))
         HomeRowKind.recentChannels: _recentRow(epg),
       if (visible.contains(HomeRowKind.watchList))
@@ -720,11 +729,41 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Continue Watching: the playlists' movies and episodes, or with [hub]
-  /// Media Hub's (add-ons, debrid, Jellyfin / Emby). One row until
-  /// 2026-12-06; Critical (Discord) wanted the playlists' on Home and the
-  /// Media Hub's apart, each one hidden or moved on its own.
-  _HomeRow? _continueRow({bool hub = false}) {
+  /// Home's Continue Watching rows by kind (null = no such row now).
+  /// Settings > Appearance > Home > Continue Watching: **One row** (the
+  /// default, the look before 2026-12-06 and the owner's pick, 2026-12-08)
+  /// or the playlists' and Media Hub's apart (Critical, Discord,
+  /// 2026-12-06). One row keeps both rows' saved settings: it holds the
+  /// playlists' cards when Continue Watching is shown and the Media Hub's
+  /// when its row is shown (a hidden one's cards stay out), and sits in
+  /// Continue Watching's place, else in the Media Hub row's.
+  Map<HomeRowKind, _HomeRow?> _continueRows() {
+    final visible = _rowsConfig.visible;
+    final playlists = visible.contains(HomeRowKind.continueWatching);
+    final hub = visible.contains(HomeRowKind.hubContinue);
+    if (context.read<AppPreferences>().homeContinueApart) {
+      return {
+        HomeRowKind.continueWatching:
+            playlists ? _continueRow(HomeRowKind.continueWatching) : null,
+        HomeRowKind.hubContinue: hub
+            ? _continueRow(HomeRowKind.hubContinue, playlists: false, hub: true)
+            : null,
+      };
+    }
+    final kind =
+        playlists ? HomeRowKind.continueWatching : HomeRowKind.hubContinue;
+    return {
+      HomeRowKind.continueWatching: null,
+      HomeRowKind.hubContinue: null,
+      if (playlists || hub)
+        kind: _continueRow(kind, playlists: playlists, hub: hub),
+    };
+  }
+
+  /// Continue Watching cards: the playlists' movies and episodes and / or
+  /// Media Hub's (add-ons, debrid, Jellyfin / Emby), in play order.
+  _HomeRow? _continueRow(HomeRowKind kind,
+      {bool playlists = true, bool hub = false}) {
     final playback = context.read<PlaybackService>();
     final storage = context.read<StorageService>();
     final archive = context.read<ArchiveService>();
@@ -758,17 +797,29 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Playlists' movies and episodes (one card per show), newest first.
     final seenSeries = <String>{};
-    for (var i = 0; !hub && i < played.length; i++) {
+    for (var i = 0; playlists && i < played.length; i++) {
       final c = played[i];
       if (c.isLive ||
           c.playlistId == ArchiveService.playlistId ||
-          storage.getLastPosition(c.id) <= 0 ||
-          storage.isFullyWatched(c.id)) {
+          storage.getLastPosition(c.id) <= 0) {
         continue;
       }
       final isEpisode = c.rawId.startsWith('xt_ep_');
+      final finished = storage.isFullyWatched(c.id);
+      // A finished movie leaves; a show stays while it has a later episode
+      // (Critical, Discord, 2026-12-08: finishing one took the show off
+      // Home while TV Shows kept it). Only what this run already knows (the
+      // show page's queue): none is fetched here, and a show whose last
+      // known episode was finished leaves.
+      if (finished && (!isEpisode || c.seriesId == null)) continue;
       if (isEpisode && c.seriesId != null) {
         if (!seenSeries.add('${c.playlistId}:${c.seriesId}')) continue;
+        final after = finished ? playback.episodeAfter(c) : null;
+        if (after != null && after.known && after.next == null) continue;
+        final nextCode = after?.next == null
+            ? null
+            : RegExp(r'^S(\d+)\s*E(\d+)', caseSensitive: false)
+                .firstMatch(after!.next!.name);
         final series = XtreamSeries(
           seriesId: c.seriesId!,
           playlistId: c.playlistId,
@@ -787,15 +838,25 @@ class _HomeScreenState extends State<HomeScreen> {
               await playback.removeFromHistory(c);
             },
             title: c.seriesName ?? c.name,
-            subtitle: notice != null ? _noticeLine(notice) : c.name,
+            subtitle: notice != null
+                ? _noticeLine(notice)
+                : !finished
+                    ? c.name
+                    : nextCode != null
+                        ? tr('Next: {p}', {
+                            'p':
+                                'S${int.parse(nextCode.group(1)!)} E${int.parse(nextCode.group(2)!)}'
+                          })
+                        : (c.seriesName ?? c.name),
             description: notice?.episodeTitle,
             tag: notice != null ? tr('NEW') : airsFor(showKey),
             tagHighlight: notice != null,
             imageUrl: c.backdropUrl ?? c.seriesCoverUrl ?? c.logoUrl,
             backdropUrl: c.backdropUrl,
-            progress: storage.getWatchedFraction(c.id),
+            progress: finished ? null : storage.getWatchedFraction(c.id),
             // A new episode is on the show page; this one is the old one.
-            resume: notice == null ? c : null,
+            // A finished one: OK opens the show page at the next one.
+            resume: notice == null && !finished ? c : null,
             open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
                 builder: (_) => SeriesDetailScreen(series: series))),
           )
@@ -885,7 +946,7 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final n in notices) {
       if (tagged.contains(n.showKey)) continue;
       final show = alerts?.show(n.showKey);
-      if (show == null || show.isMediaHub != hub) continue;
+      if (show == null || (show.isMediaHub ? !hub : !playlists)) continue;
       items.add((
         at: noticeAt[n.showKey]!,
         item: _HomeItem(
@@ -905,9 +966,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     items.sort((a, b) => a.at.compareTo(b.at));
     return _HomeRow(
-        hub ? HomeRowKind.hubContinue : HomeRowKind.continueWatching,
-        _CardShape.wide,
-        [for (final e in items.take(20)) e.item]);
+        kind, _CardShape.wide, [for (final e in items.take(20)) e.item]);
   }
 
   /// "S1 E3 is available" / "3 new episodes - S1 E3 is available".
@@ -1986,6 +2045,15 @@ class _HomeScreenState extends State<HomeScreen> {
         _rowsConfig.move(kind, choice == 'up' ? -1 : 1);
       case 'hide':
         _rowsConfig.setHidden(kind, true);
+        // One Continue Watching row holds both kinds' cards: hiding it
+        // hides both.
+        if (!context.read<AppPreferences>().homeContinueApart &&
+            (kind == HomeRowKind.continueWatching ||
+                kind == HomeRowKind.hubContinue)) {
+          _rowsConfig
+            ..setHidden(HomeRowKind.continueWatching, true)
+            ..setHidden(HomeRowKind.hubContinue, true);
+        }
       case 'edit':
         await _editRows();
         return;

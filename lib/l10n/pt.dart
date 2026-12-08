@@ -5543,6 +5543,10 @@ const Map<String, String> kPt = {
   "Programme pictures from TMDB": "Imagens dos programas do TMDB",
   "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
       "A janela de pré-visualização mostra a imagem do programa em vez do logótipo do canal quando nada está a ser reproduzido, tal como as gravações no servidor Dispatcharr. Encontradas com a sua chave TMDB, pelo título exato do programa.",
+  'One row': 'Uma fila',
+  'Playlists and Media Hub apart': 'Listas e Media Hub em separado',
+  "Your playlists' movies and shows and the Media Hub's together in one row, or in two rows you can move or hide on their own. Just for this profile.":
+      'Os filmes e séries das suas listas e os do Media Hub juntos numa fila, ou em duas filas que pode mover ou ocultar em separado. Só para este perfil.',
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

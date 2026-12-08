@@ -1332,6 +1332,14 @@ class StorageService {
   Future<void> setHomeWhatsNew(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHomeWhatsNew), value);
 
+  /// Home's Continue Watching: one row (false, the look before 2026-12-06
+  /// and the owner's pick) or the playlists' and Media Hub's apart. Per
+  /// viewer.
+  bool getHomeContinueApart() =>
+      _prefs.getBool(_vk(AppConstants.keyHomeContinueApart)) ?? false;
+  Future<void> setHomeContinueApart(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyHomeContinueApart), value);
+
   /// Media Hub's What's New slideshow (`HubSpotlight` at the top of Movies /
   /// TV Shows): per viewer, on by default.
   bool getHubWhatsNew() =>
