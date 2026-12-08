@@ -582,6 +582,21 @@ class PlaybackService extends ChangeNotifier {
   /// in [_upNextQueue] — the same way [nextUpChannel] already behaves.
   Channel? get previousUpChannel => _previousInQueue;
 
+  /// What the last show queue of this run (the show page's episodes) says
+  /// comes after [episode]: `known` false = the queue doesn't hold it (no
+  /// fetch is made); `next` null with `known` = it was the last one. Home's
+  /// Continue Watching keeps a show whose episode was finished while a
+  /// later one exists.
+  ({bool known, Channel? next}) episodeAfter(Channel episode) {
+    final queue = _upNextQueue;
+    final index = queue?.indexWhere((c) => c.id == episode.id) ?? -1;
+    if (queue == null || index < 0) return (known: false, next: null);
+    return (
+      known: true,
+      next: index + 1 < queue.length ? queue[index + 1] : null
+    );
+  }
+
   /// Set when the user dismisses the "Up Next" bubble — reset on every
   /// [play] call, so it only ever suppresses auto-advance for the episode
   /// it was dismissed on, not every episode after it.

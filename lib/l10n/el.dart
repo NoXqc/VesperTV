@@ -5506,6 +5506,10 @@ const Map<String, String> kEl = {
   "Programme pictures from TMDB": "Εικόνες προγραμμάτων από το TMDB",
   "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
       "Το πλαίσιο προεπισκόπησης δείχνει την εικόνα του προγράμματος αντί για το λογότυπο του καναλιού όταν δεν παίζει τίποτα, όπως και οι εγγραφές στον διακομιστή Dispatcharr. Βρίσκονται με το κλειδί σας TMDB, από τον ακριβή τίτλο του προγράμματος.",
+  'One row': 'Μία σειρά',
+  'Playlists and Media Hub apart': 'Λίστες και Media Hub χωριστά',
+  "Your playlists' movies and shows and the Media Hub's together in one row, or in two rows you can move or hide on their own. Just for this profile.":
+      'Οι ταινίες και οι σειρές των λιστών σας και του Media Hub μαζί σε μία σειρά, ή σε δύο σειρές που μετακινείτε ή κρύβετε χωριστά. Μόνο για αυτό το προφίλ.',
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

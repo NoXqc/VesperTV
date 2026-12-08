@@ -1549,3 +1549,22 @@ through `hdImageUrl` at the box's width, decoded at it.
 read path (and the light-update row hash), so it was left for later; when added, it should win over TMDB.
 Apple: the preview's art only shows in `_idlePreview`, i.e. with no mini-player controller, so no `PlaneVideo` /
 native-plane hole is mounted under it; it is plain Flutter on every platform. Not checked on a device.
+
+## Home Continue Watching: one row or two (2026-12-08, Claude, `claude/home-continue-merge`)
+Owner (via Julius): one row is the default again (the look before 2026-12-06); two rows are a choice. Settings >
+Appearance > Home > **Continue Watching**: One row / Playlists and Media Hub apart (`AppPreferences.homeContinueApart`,
+per viewer `vesper_home_continue_apart`, off; AI settings key `home_continue_rows` = `one` / `apart`).
+- `HomeScreen._continueRows()` builds both kinds for every caller (load, episode alerts, Media Hub details, a setting
+  change: `didChangeDependencies` watches it). One row = `_continueRow(kind, playlists:, hub:)` with both lists sorted by
+  `at` (play order, NEW notices first), no `hub_continue` row.
+- `HomeRows` order / hidden state stay as they are in both modes. One row: the playlists' cards when Continue Watching is
+  shown, the Media Hub's when Continue Watching · Media Hub is shown (a row hidden while they were apart keeps its
+  titles out), placed where Continue Watching is, else where the Media Hub row is. Hold OK > Hide this row in one-row
+  mode hides both kinds. Edit Home rows still lists both.
+- **A finished episode keeps its show** (Critical, Discord): `_continueRow` dropped any >= 95 % title; TV Shows' own row
+  keeps them. Now a finished movie drops, a finished episode keeps its show unless `PlaybackService.episodeAfter` (the
+  show page's queue from this run, no fetch) says it was the last; then the card says "Next: S1 E4" (code read from the
+  queued episode's `S1E4 — ...` name) and OK opens the show page (no resume of the finished one). Unknown (another run,
+  no queue) = the show stays under its name, like TV Shows. Media Hub (`ArchiveService.continueWatching`) already moved
+  to the next unfinished episode after the last finished one and drops a show only when every known episode is done:
+  no change there. test/home_continue_split_test.dart (+1; fails with the old skip).
