@@ -253,11 +253,16 @@ class EpgDatabase {
             'MAX(stop) FROM programme p WHERE p.title = title_list.title)');
         var batch = txn.batch();
         for (var i = 0; i < titles.length; i++) {
-          batch.insert('title_list', {
-            'title': titles[i],
-            'joined': keys[i],
-            'last_stop': rows[i]['s'],
-          });
+          // Replace: another remake (the one-time build beside an update's
+          // end) may have added it since the read above.
+          batch.insert(
+              'title_list',
+              {
+                'title': titles[i],
+                'joined': keys[i],
+                'last_stop': rows[i]['s'],
+              },
+              conflictAlgorithm: ConflictAlgorithm.replace);
           if (i % 2000 == 1999) {
             await batch.commit(noResult: true);
             batch = txn.batch();

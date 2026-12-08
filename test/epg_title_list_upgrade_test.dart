@@ -1,11 +1,34 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/epg_database.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   sqfliteFfiInit();
+
+  test('two remakes at once both go through', () async {
+    final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+    await EpgDatabase.createSchema(db);
+    final guide = EpgDatabase(database: db);
+    await db.insert('programme', {
+      'channel_id': 'a',
+      'start': 0,
+      'stop': 1000,
+      'title': 'News',
+      'source_url': 's',
+      'gen': 1,
+    });
+    final lines = <String>[];
+    final print = debugPrint;
+    debugPrint = (m, {wrapWidth}) => lines.add(m ?? '');
+    addTearDown(() => debugPrint = print);
+    await Future.wait([guide.rebuildTitleList(), guide.rebuildTitleList()]);
+    expect(lines.where((l) => l.contains('not made')), isEmpty);
+    expect(await guide.titlesFromList(['news'], 'news', 0), ['News']);
+    await db.close();
+  });
 
   // A guide saved before the title list has no `title_list` table. Asking it
   // there looked like a broken read connection: [EpgDatabase] dropped that
