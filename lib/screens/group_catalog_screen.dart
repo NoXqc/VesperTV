@@ -200,17 +200,17 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     }
   }
 
-  /// Each loaded title's year (its name's, else TMDB's), in the loaded
+  /// Each loaded title's year (its name's, the provider's, TMDB's), in the loaded
   /// list's order. The names are read once ([_nameYears]).
   List<int?> _years() => widget.category == 'vod'
       ? catalogYears(
           _vodItems,
           _nameYears ??= catalogNameYears(_vodItems, (c) => c.name),
-          (c) => c.releaseDate)
+          (c) => c.knownYear)
       : catalogYears(
           _seriesItems,
           _nameYears ??= catalogNameYears(_seriesItems, (s) => s.name),
-          (s) => s.releaseDate);
+          (s) => s.knownYear);
 
   /// What the grid shows: the Year choice's titles, in the Sort's order.
   List<Channel> _shownVod() => _sortedChannels(_yearFilter == null
@@ -878,19 +878,19 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
 }
 
 /// What the spotlight shows for one title. Its year is the one the Year
-/// menu goes by: the name's, else TMDB's.
+/// menu goes by: the name's, the provider's, then TMDB's.
 class _Spot {
   const _Spot(this.title, this.backdrop, this.year, this.rating);
 
   factory _Spot.vod(Channel c) => _Spot(
       cleanDisplayTitle(c.name),
       c.anyBackdropUrl,
-      searchTitleYear(c.name) ?? c.releaseDate?.year,
+      searchTitleYear(c.name) ?? c.knownYear,
       _ratingOf(c.rating));
   factory _Spot.series(XtreamSeries s) => _Spot(
       cleanDisplayTitle(s.name),
       s.anyBackdropUrl,
-      searchTitleYear(s.name) ?? s.releaseDate?.year,
+      searchTitleYear(s.name) ?? s.knownYear,
       _ratingOf(s.rating));
 
   final String title;

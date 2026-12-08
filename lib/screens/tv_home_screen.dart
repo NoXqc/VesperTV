@@ -9516,7 +9516,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         imageUrlOf: (c) => c.posterUrl ?? c.logoUrl,
         backdropUrlOf: (c) => c.anyBackdropUrl,
         ratingOf: (c) => c.rating,
-        yearOf: (c) => c.releaseDate?.year,
+        yearOf: (c) => c.knownYear,
         art: _whatsNewArt,
         ownBackdrop: _compact,
         // One get_vod_info per shown slide per session (cached) — brings
@@ -9866,7 +9866,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         imageUrlOf: (s) => s.posterUrl ?? s.coverUrl,
         backdropUrlOf: (s) => s.anyBackdropUrl,
         ratingOf: (s) => s.rating,
-        yearOf: (s) => s.releaseDate?.year,
+        yearOf: (s) => s.knownYear,
         art: _whatsNewArt,
         ownBackdrop: _compact,
         prefetch: playlist.getHeroSeriesDescription,

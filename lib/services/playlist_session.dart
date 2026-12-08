@@ -1515,11 +1515,16 @@ class PlaylistSession {
   /// ([source]: its MD5) plus what else a row holds (the stream links'
   /// server and account, this viewer's favourites). The same as last time =
   /// the category isn't rewritten (`CatalogDatabase.upsertVodCategory`).
+  static const _rowsSigVersion = '2';
+
   static String _rowsSig(XtreamApiService api, String source,
       String categoryName, Iterable<String> favorites) {
     final favs = favorites.toList()..sort();
     return md5
         .convert(utf8.encode([
+          // Bumped when the rows gain a field read from the same list
+          // (2: the provider's year): every category is written once more.
+          _rowsSigVersion,
           source,
           categoryName,
           api.server,

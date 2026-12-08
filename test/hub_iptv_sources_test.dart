@@ -176,8 +176,8 @@ void main() {
       expect(
           verdict(row('xt_vod_1', 'Violent Night', 'A', date: stamped), null),
           'other year');
-      expect(HubIptvSources.copyYear('Violent Night [2022]', stamped), 2022);
-      expect(HubIptvSources.copyYear('Violent Night', stamped), 1998);
+      expect(HubIptvSources.copyYear('Violent Night [2022]', stamped.year), 2022);
+      expect(HubIptvSources.copyYear('Violent Night', stamped.year), 1998);
       expect(HubIptvSources.copyYear('Violent Night', null), isNull);
     });
   });

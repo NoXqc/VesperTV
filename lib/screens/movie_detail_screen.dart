@@ -323,9 +323,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   List<String> _metaChips(bool watched) {
     final chips = <String>[];
-    final year = _details?.year ??
-        widget.channel.releaseDate?.year ??
-        yearFromTitle(widget.channel.name);
+    // The name's year, the provider's (get_vod_info, its list), TMDB's.
+    final year = yearFromTitle(widget.channel.name) ??
+        _details?.year ??
+        widget.channel.knownYear;
     if (year != null) chips.add('$year');
     final ms = _durationMs;
     if (ms != null) {
@@ -375,7 +376,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           title: widget.channel.name,
           series: false,
           tmdbId: widget.channel.tmdbId,
-          year: _details?.year ?? widget.channel.releaseDate?.year,
+          year: _details?.year ?? widget.channel.knownYear,
           entryNode: _castPortraitNode,
           onReturn: _playNode.requestFocus,
           discovery: widget.castDiscovery));

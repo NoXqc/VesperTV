@@ -72,7 +72,7 @@ class HubIptvSources {
             sameTitle.length < 8) {
           sameTitle.add('${c.rawId} ${why ?? 'kept'} '
               '(title year ${_yearInName(c.name) ?? '-'}, '
-              'date year ${c.releaseDate?.year ?? '-'})');
+              'date year ${c.knownYear ?? '-'})');
         }
       }
       // Counts only (no titles): why a title the Movies tab plays found no
@@ -95,7 +95,7 @@ class HubIptvSources {
               year: year,
               name: s.name,
               otherTmdb: s.tmdbId,
-              otherYear: copyYear(s.name, s.releaseDate)))
+              otherYear: copyYear(s.name, s.knownYear)))
             s,
       ].take(maxShows);
       final found = await Future.wait([
@@ -176,7 +176,7 @@ class HubIptvSources {
         year: year,
         name: copy.name,
         otherTmdb: copy.tmdbId,
-        otherYear: copyYear(copy.name, copy.releaseDate));
+        otherYear: copyYear(copy.name, copy.knownYear));
     if (why != null) return why;
     if (listed != null && !listed.contains(copy.group)) {
       return 'unlisted category';
@@ -185,11 +185,11 @@ class HubIptvSources {
   }
 
   /// A catalog title's year: the provider's own (in the title) first, then
-  /// the stored release date, which can be a TMDB stamp of another film
-  /// carried across content updates (`CatalogDatabase._keptValues`).
+  /// [known] (`knownYear`: the provider list's year, else the stored release
+  /// date, which can be a TMDB stamp of another film carried across content
+  /// updates, `CatalogDatabase._keptValues`).
   @visibleForTesting
-  static int? copyYear(String name, DateTime? releaseDate) =>
-      _yearInName(name) ?? releaseDate?.year;
+  static int? copyYear(String name, int? known) => _yearInName(name) ?? known;
 
   /// A year the provider put in brackets: "Violent Night (2022)".
   static int? _yearInName(String name) {

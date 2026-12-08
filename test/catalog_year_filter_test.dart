@@ -71,13 +71,13 @@ void main() {
     ];
     final nameYears = catalogNameYears(items, (c) => c.name);
     expect(nameYears, [1983, null, null, null]);
-    expect(catalogYears(items, nameYears, (c) => c.releaseDate),
+    expect(catalogYears(items, nameYears, (c) => c.knownYear),
         [1983, 1995, 2017, null]);
   });
 
   test('the menu: decades then years present, newest first, with counts', () {
     final years = catalogYears(_movies,
-        catalogNameYears(_movies, (c) => c.name), (c) => c.releaseDate);
+        catalogNameYears(_movies, (c) => c.name), (c) => c.knownYear);
     final choices = catalogYearChoices(years);
     expect([
       for (final c in choices.decades) (c.filter.label, c.count)
@@ -123,7 +123,7 @@ void main() {
 
   test('the Year choice first, then the Sort orders what it kept', () {
     final years = catalogYears(_movies,
-        catalogNameYears(_movies, (c) => c.name), (c) => c.releaseDate);
+        catalogNameYears(_movies, (c) => c.name), (c) => c.knownYear);
     List<String> shown(CatalogYearFilter? filter, CatalogSort sort) => _names(
         sortCatalogChannels(keepCatalogYear(_movies, years, filter), sort));
 

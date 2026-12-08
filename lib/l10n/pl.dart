@@ -547,6 +547,7 @@ const Map<String, String> kPl = {
   "Loading every title…": "Wczytywanie wszystkich tytułów…",
   "These titles carry nothing to filter by.":
       "Te tytuły nie mają nic do filtrowania.",
+  "Finding years…": "Szukanie lat…",
   "No titles match these filters.": "Żaden tytuł nie pasuje do tych filtrów.",
   "{n}s": "Lata {n}.",
   "Year": "Rok",

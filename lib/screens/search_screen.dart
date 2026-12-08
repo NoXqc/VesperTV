@@ -33,6 +33,7 @@ import '../widgets/glass_menu.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/tv_dialog_option.dart';
 import '../services/storage_service.dart';
+import '../services/tmdb_enrichment_service.dart';
 import '../utils/tv_theme.dart';
 import '../utils/title_search.dart';
 import '../widgets/title_hold_menu.dart';
@@ -249,8 +250,97 @@ class _SearchScreenState extends State<SearchScreen> {
     return out;
   }
 
-  static int? _yearOfName(String name, DateTime? released) =>
-      searchTitleYear(name) ?? released?.year;
+  /// The name's year, the provider's, then TMDB's ([known] = `knownYear`).
+  static int? _yearOfName(String name, int? known) =>
+      searchTitleYear(name) ?? known;
+
+  /// Results whose year TMDB is asked at most, per category and search.
+  static const _yearLookupMax = 200;
+
+  /// Categories whose TMDB years are being looked up ("Finding years…").
+  final Set<String> _findingYears = {};
+
+  /// Ticks when looked-up years came in, so an open Year menu counts again.
+  final ValueNotifier<int> _yearsTick = ValueNotifier(0);
+
+  /// The playlists' Movies / TV Shows results still without a year, looked
+  /// up on TMDB with the viewer's key (cillfog, 1241: Search never asked,
+  /// so his trimmed catalog had no years). Asked when the Year chip opens
+  /// or Sort Newest / Oldest is picked, never blocking: what's known shows
+  /// at once, and the rows and the menu follow each answer.
+  /// [TmdbEnrichmentService] skips what it asked in the last 30 days and
+  /// writes the answers to the catalog. The name's and the provider's years
+  /// still come first.
+  void _findYears(String view) {
+    if (view != 'movies' && view != 'shows') return;
+    if (_findingYears.contains(view)) return;
+    final StorageService storage;
+    final CatalogDatabase db;
+    try {
+      storage = context.read<StorageService>();
+      db = context.read<CatalogDatabase>();
+    } catch (_) {
+      return; // No catalog here (a test without one).
+    }
+    final key = storage.getTmdbApiKey();
+    if (key == null || key.isEmpty) return;
+    final items = _refined[view]?.$1;
+    if (items is! List) return;
+    final service = TmdbEnrichmentService(storage, db);
+    Future<void> Function()? run;
+    if (items is List<Channel>) {
+      final pending = [
+        for (final c in items)
+          if (_yearOfName(c.name, c.knownYear) == null) c,
+      ].take(_yearLookupMax).toList();
+      // M3U shows are Channels too: TMDB's TV lookup is for real shows.
+      if (pending.isNotEmpty && view == 'movies') {
+        run = () =>
+            service.enrichVod(pending, onProgress: _yearsProgress(view));
+      }
+    } else if (items is List<XtreamSeries>) {
+      final pending = [
+        for (final s in items)
+          if (_yearOfName(s.name, s.knownYear) == null) s,
+      ].take(_yearLookupMax).toList();
+      if (pending.isNotEmpty) {
+        run = () =>
+            service.enrichSeries(pending, onProgress: _yearsProgress(view));
+      }
+    }
+    if (run == null) return;
+    setState(() => _findingYears.add(view));
+    _yearsTick.value++;
+    unawaited(run().whenComplete(() {
+      if (!mounted) return;
+      setState(() {
+        _findingYears.remove(view);
+        _refined.remove(view);
+      });
+      _countYearsAgain();
+    }));
+  }
+
+  /// A lookup's progress: the rows and an open Year menu count again at
+  /// most every 400 ms (the answers land on the result objects in place).
+  void Function(int, int) _yearsProgress(String view) {
+    var last = DateTime.fromMillisecondsSinceEpoch(0);
+    return (done, total) {
+      if (!mounted || done >= total) return;
+      final now = DateTime.now();
+      if (now.difference(last) < const Duration(milliseconds: 400)) return;
+      last = now;
+      setState(() => _refined.remove(view));
+      _countYearsAgain();
+    };
+  }
+
+  /// After the page counted the years again (its next build), the Year
+  /// menu reads them.
+  void _countYearsAgain() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _yearsTick.value++;
+      });
 
   Future<void> _pickSort(String view) async {
     final current = _sortOf(view);
@@ -275,10 +365,13 @@ class _SearchScreenState extends State<SearchScreen> {
     final storage = context.read<StorageService>();
     setState(() => _sortIds = {..._sortIds, view: picked.id});
     unawaited(storage.setSearchSort(view, picked.id));
+    if (picked == SearchSort.newest || picked == SearchSort.oldest) {
+      _findYears(view);
+    }
   }
 
   Future<void> _pickYear(String view) async {
-    final choices = catalogYearChoices(_matchedYears[view] ?? const []);
+    _findYears(view);
     final current = _yearInEffect[view];
     Widget section(String title) => Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
@@ -301,29 +394,45 @@ class _SearchScreenState extends State<SearchScreen> {
                   on: filter == current,
                   detail: count == null ? null : '$count'),
             );
-        return SwallowHeldActivate(
-          child: GlassMenuDialog(
-            title: Text(tr('Year')),
-            maxWidth: 420,
-            children: [
-              option(null, tr('All years')),
-              if (choices.decades.isNotEmpty) ...[
-                section(tr('Decade')),
-                for (final c in choices.decades)
-                  option(c.filter, c.filter.label, c.count),
-              ],
-              if (choices.years.isNotEmpty) ...[
-                section(tr('Year')),
-                for (final c in choices.years)
-                  option(c.filter, c.filter.label, c.count),
-              ] else
-                Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Text(tr('These titles carry nothing to filter by.'),
-                      style: const TextStyle(color: Colors.white70)),
-                ),
-            ],
-          ),
+        // Counts again as TMDB's years come in ([_findYears]).
+        return ValueListenableBuilder<int>(
+          valueListenable: _yearsTick,
+          builder: (context, _, __) {
+            final choices =
+                catalogYearChoices(_matchedYears[view] ?? const []);
+            final finding = _findingYears.contains(view);
+            return SwallowHeldActivate(
+              child: GlassMenuDialog(
+                title: Text(tr('Year')),
+                maxWidth: 420,
+                children: [
+                  option(null, tr('All years')),
+                  if (finding)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                      child: Text(tr('Finding years…'),
+                          style: const TextStyle(color: Colors.white60)),
+                    ),
+                  if (choices.decades.isNotEmpty) ...[
+                    section(tr('Decade')),
+                    for (final c in choices.decades)
+                      option(c.filter, c.filter.label, c.count),
+                  ],
+                  if (choices.years.isNotEmpty) ...[
+                    section(tr('Year')),
+                    for (final c in choices.years)
+                      option(c.filter, c.filter.label, c.count),
+                  ] else if (!finding)
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Text(
+                          tr('These titles carry nothing to filter by.'),
+                          style: const TextStyle(color: Colors.white70)),
+                    ),
+                ],
+              ),
+            );
+          },
         );
       },
     );
@@ -543,7 +652,7 @@ class _SearchScreenState extends State<SearchScreen> {
     String row,
     List<Channel> items,
   ) =>
-      _grouped(row, items, (c) => c.name, (c) => c.releaseDate?.year);
+      _grouped(row, items, (c) => c.name, (c) => c.knownYear);
 
   /// -1 means the search field/suggestion pills, otherwise an index into
   /// whichever `_ResultRow` list [build] most recently produced — see
@@ -612,6 +721,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _searchFieldFocus.dispose();
     _recentFirstFocus.dispose();
     _resultsHolder.dispose();
+    _yearsTick.dispose();
     super.dispose();
   }
 
@@ -1521,7 +1631,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ? null
         : _refine('movies', vodFound,
             name: (c) => c.name,
-            year: (c) => _yearOfName(c.name, c.releaseDate),
+            year: (c) => _yearOfName(c.name, c.knownYear),
             added: (c) => c.addedAt);
     if (!prefs.hideMovies && vodMatches != null && vodMatches.isNotEmpty) {
       rows.add(
@@ -1542,7 +1652,7 @@ class _SearchScreenState extends State<SearchScreen> {
           ? null
           : _refine('shows', seriesFound,
               name: (s) => s.name,
-              year: (s) => _yearOfName(s.name, s.releaseDate),
+              year: (s) => _yearOfName(s.name, s.knownYear),
               added: (s) => s.addedAt);
       if (seriesMatches != null && seriesMatches.isNotEmpty) {
         rows.add(
@@ -1553,7 +1663,7 @@ class _SearchScreenState extends State<SearchScreen> {
               'series',
               seriesMatches,
               (s) => s.name,
-              (s) => s.releaseDate?.year,
+              (s) => s.knownYear,
             ),
           ),
         );
@@ -1562,7 +1672,7 @@ class _SearchScreenState extends State<SearchScreen> {
       final seriesMatches = _refine(
           'shows', _matching(playlist, 'series', search),
           name: (c) => c.name,
-          year: (c) => _yearOfName(c.name, c.releaseDate),
+          year: (c) => _yearOfName(c.name, c.knownYear),
           added: (c) => c.addedAt);
       if (seriesMatches.isNotEmpty) {
         rows.add(

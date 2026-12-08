@@ -543,6 +543,7 @@ const Map<String, String> kUk = {
   "Loading every title…": "Завантаження всіх назв…",
   "These titles carry nothing to filter by.":
       "У цих назв немає даних для фільтрування.",
+  "Finding years…": "Пошук років…",
   "No titles match these filters.": "Жодна назва не відповідає цим фільтрам.",
   "{n}s": "{n}-ті",
   "Year": "Рік",

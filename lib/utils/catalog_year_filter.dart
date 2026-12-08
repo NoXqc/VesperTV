@@ -9,8 +9,9 @@ import '../services/search_title_groups.dart';
 ///
 /// A title's year is the one in its provider's name ([searchTitleYear]:
 /// "Title (1984)", "Title [1984]", "Title - 1984"; "Blade Runner 2049" has
-/// none), else its TMDB release date (only with a TMDB key, once looked
-/// up). A title with neither is left out while a choice is on.
+/// none), else the year the provider's list gives it (`providerYear`), else
+/// its TMDB release date (only with a TMDB key, once looked up): the
+/// titles' `knownYear`. A title with none is left out while a choice is on.
 
 /// One Year menu choice: a decade ([isDecade]; 1980 = the 1980s) or a year.
 class CatalogYearFilter {
@@ -48,12 +49,12 @@ List<int?> catalogNameYears<T>(List<T> items, String Function(T item) name) =>
     [for (final item in items) searchTitleYear(name(item))];
 
 /// Each title's year: its name's ([nameYears], from [catalogNameYears]),
-/// else its TMDB release year. Cheap: no regex.
-List<int?> catalogYears<T>(List<T> items, List<int?> nameYears,
-        DateTime? Function(T item) released) =>
+/// else [known] (`knownYear`: the provider's year, else TMDB's). Cheap: no
+/// regex.
+List<int?> catalogYears<T>(
+        List<T> items, List<int?> nameYears, int? Function(T item) known) =>
     [
-      for (var i = 0; i < items.length; i++)
-        nameYears[i] ?? released(items[i])?.year,
+      for (var i = 0; i < items.length; i++) nameYears[i] ?? known(items[i]),
     ];
 
 /// [items] whose year ([years], same order) [filter] keeps; all of them

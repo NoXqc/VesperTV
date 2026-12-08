@@ -567,6 +567,7 @@ const Map<String, String> kFr = {
   'Loading every title…': "Chargement de tous les titres…",
   'These titles carry nothing to filter by.':
       "Ces titres n'ont rien pour filtrer.",
+  "Finding years…": "Recherche des années…",
   'No titles match these filters.': "Aucun titre ne correspond à ces filtres.",
   '{n}s': "Années {n}",
   'Year': "Année",

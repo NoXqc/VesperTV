@@ -11,6 +11,7 @@ import '../models/xtream_category.dart';
 import '../models/xtream_series.dart';
 import '../models/vod_details.dart';
 import '../l10n/l10n.dart';
+import '../utils/provider_year.dart';
 import '../utils/xtream.dart';
 import 'plain_reply.dart';
 import 'playlist_user_agent.dart';
@@ -710,6 +711,7 @@ List<Channel> _buildVodChannels(_VodStreamsArgs args) {
       tmdbId: (tmdbId != null && tmdbId.isNotEmpty && tmdbId != '0')
           ? tmdbId
           : null,
+      providerYear: providerYearOfItem(item),
       providerBackdropUrl: backdrops.isEmpty ? null : backdrops.first,
     );
   }).toList();
@@ -746,6 +748,7 @@ List<XtreamSeries> _buildSeriesItems(_SeriesArgs args) {
       tmdbId: (tmdbId != null && tmdbId.isNotEmpty && tmdbId != '0')
           ? tmdbId
           : null,
+      providerYear: providerYearOfItem(item),
       providerBackdropUrl: backdrops.isEmpty ? null : backdrops.first,
     );
   }).toList();
