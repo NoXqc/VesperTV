@@ -3977,6 +3977,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // Apple TV (no recording, no downloads): the Tuliprox server's
     // Recordings show in More once a server says its DVR is on (asked here
     // once a run; the Dispatcharr DVR just below).
+    // Apple TV: a move onto / off Watch's sub-pill rebuilds nothing, and
+    // Menu's "leave the app" must follow it ([_appleTvFocusMoved]).
+    if (isAppleTv) FocusManager.instance.addListener(_appleTvFocusMoved);
     if (RecordingService.serverRecordingsOnly) {
       Tuliprox.instance.serverDvr.addListener(_serverDvrChanged);
       DispatcharrDvr.instance.serverDvr.addListener(_serverDvrChanged);
@@ -4134,6 +4137,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (HomeScreen.rootPill.value == _homePill) {
       HomeScreen.rootPill.value = null;
     }
+    FocusManager.instance.removeListener(_appleTvFocusMoved);
     Tuliprox.instance.serverDvr.removeListener(_serverDvrChanged);
     DispatcharrDvr.instance.serverDvr.removeListener(_serverDvrChanged);
     RecordingService.instance.networkFolderSet
@@ -5932,6 +5936,20 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     return built;
   }
 
+  /// Apple TV: the remote's place on Watch's sub-pill when last reported.
+  bool _lastOnSubPill = false;
+
+  /// Apple TV: focus moved. Onto Watch's sub-pill (depth 0, no rebuild) Menu
+  /// must come to the app as Back (back to Watch), not leave it: the native
+  /// side decides before Flutter sees the press, so it's told now.
+  void _appleTvFocusMoved() {
+    if (!mounted) return;
+    final onSub = _onSubPill;
+    if (onSub == _lastOnSubPill) return;
+    _lastOnSubPill = onSub;
+    _reportAppleTvRoot();
+  }
+
   /// Apple TV: whether the Siri Remote's Menu should leave the app now, the
   /// way Back would from here ([_backToSportsOrExit]); AppleTvMenu.
   void _reportAppleTvRoot() {
@@ -5940,6 +5958,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         TickerMode.valuesOf(context).enabled &&
         !_compact &&
         _focusDepth == 0 &&
+        // Watch's sub-pill is depth 0 too, but Back goes to Watch first.
+        !_onSubPill &&
         _movingChannel == null &&
         _movingGroupKey == null &&
         !(context.read<AppPreferences>().sportsMode &&
