@@ -127,7 +127,8 @@ void main() {
   Future<void> pumpHome(WidgetTester t,
       {String tabs = 'pill',
       bool hideMovies = false,
-      bool hideShows = false}) async {
+      bool hideShows = false,
+      String initialTab = 'TV'}) async {
     tester = t;
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
@@ -166,17 +167,21 @@ void main() {
             // viewer).
             home: ValueListenableBuilder<int>(
                 valueListenable: viewerKey,
-                builder: (_, n, __) =>
-                    TvHomeScreen(key: ValueKey('viewer$n'))))));
+                builder: (_, n, __) => TvHomeScreen(
+                    key: ValueKey('viewer$n'), initialTab: initialTab)))));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sports'));
-    await tester.pumpAndSettle();
+    if (initialTab == 'TV') {
+      await tester.tap(find.text('Sports'));
+      await tester.pumpAndSettle();
+    }
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 16));
-    // The remote on Watch.
-    watchNode().requestFocus();
-    await tester.pumpAndSettle();
+    // The remote on Watch (another start tab: where the launch left it).
+    if (initialTab == 'TV') {
+      watchNode().requestFocus();
+      await tester.pumpAndSettle();
+    }
     addTearDown(() async {
       await playback.stop();
       await tester.pumpWidget(const SizedBox.shrink());
@@ -345,13 +350,46 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Down from another main slot: the sub-pill under it too',
+    testWidgets('Down from another main slot: straight into the page',
         (tester) async {
       await pumpHome(tester);
       await key(tester, LogicalKeyboardKey.arrowRight); // Media Hub
       expect(onWatch(), isFalse);
       await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedScope(), 'tv-col1');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('slides away: Down folds it, Up brings the sub-pill back',
+        (tester) async {
+      await pumpHome(tester, tabs: 'pill_auto');
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedScope(), 'tv-col1');
+      for (var i = 0; i < 6 && focused() != 'tv-tab-TV'; i++) {
+        await key(tester, LogicalKeyboardKey.arrowUp);
+      }
       expect(focused(), 'tv-tab-TV');
+      expect(tester.getSize(sub('TV')).height, greaterThan(0));
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      expect(onWatch(), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Search and More closed again: the remote is where it was',
+        (tester) async {
+      await pumpHome(tester);
+      FocusNode slot(String id) => Focus.of(tester.element(find.descendant(
+          of: find.byKey(ValueKey('top-pill-$id')),
+          matching: find.byType(Icon))));
+      for (final id in ['search', 'more']) {
+        slot(id).requestFocus();
+        await tester.pumpAndSettle();
+        await key(tester, LogicalKeyboardKey.select);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(slot(id).hasFocus, isTrue, reason: id);
+      }
       expect(tester.takeException(), isNull);
     });
 
@@ -508,6 +546,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('More closed again: the remote is back on More',
+        (tester) async {
+      await pumpHome(tester, tabs: 'column');
+      final more = Focus.of(tester.element(find.text('More')));
+      more.requestFocus();
+      await tester.pumpAndSettle();
+      await key(tester, LogicalKeyboardKey.select);
+      expect(find.text('Update Content'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(more.hasFocus, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('one choice: no choices under Watch', (tester) async {
       await pumpHome(tester, tabs: 'column', hideMovies: true, hideShows: true);
       expect(find.text('Movies'), findsNothing);
@@ -520,6 +572,15 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  for (final tabs in ['pill', 'column']) {
+    testWidgets('Open on = Movies ($tabs): the remote starts on Movies',
+        (tester) async {
+      await pumpHome(tester, tabs: tabs, initialTab: 'Movies');
+      expect(focused(), 'tv-tab-Movies');
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   test('the default choice is per profile', () async {
     SharedPreferences.setMockInitialValues({});

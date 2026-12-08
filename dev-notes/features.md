@@ -1655,7 +1655,7 @@ Search · Multiview · Sports Trak · **Watch** · Media Hub · V-Musik · **Mor
   choice left = Watch is that tab (it takes the tab's focus node, no sub-pill / children); none = no Watch.
 - **Top pill:** `TvTopPill.subItems` + `subAnchorId: 'watch'` = a smaller pill hung under Watch, centred on it
   (`CompositedTransformFollower`, no extra layout pass), in the same focus scope (`_col0Scope`, depth 0), shown while a
-  Watch choice is the tab on screen. Down from any main slot = the sub-pill's current choice, Down from it = the page
+  Watch choice is the tab on screen. Down from Watch = the sub-pill's current choice (from any other main slot: straight to the page, review 2026-12-08), Down from it = the page
   (`_leavePillDown`); Up from the page = the sub-pill (`_focusPill` / `_subPillNode`), Up from it = Watch, Up on the
   main pill = nothing; Left / Right stop at each pill's ends. Back: page -> groups -> sub-pill (`_moveColumnFocus`
   target 0) -> Watch (`_onSubPill`) -> exit as before. The choices use the tab nodes (`_tabFocusNode`), so every

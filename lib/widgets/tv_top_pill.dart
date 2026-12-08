@@ -1,6 +1,8 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -82,7 +84,7 @@ class TvTopPill extends StatefulWidget {
 
   /// A smaller pill hung under the main pill's [subAnchorId] slot, centred
   /// on it (owner, 2026-12-08: Watch's TV | Movies | Series), in the same
-  /// focus [scope]: the main pill's Down lands on its selected slot, its
+  /// focus [scope]: Down from [subAnchorId] lands on its selected slot, its
   /// Left / Right stop at its ends, its Up goes back to the anchor slot and
   /// its Down leaves the pill ([onDown]). Empty = none.
   final List<TvPillItem> subItems;
@@ -103,8 +105,14 @@ class _TvTopPillState extends State<TvTopPill> {
   /// Where the sub-pill hangs: the anchor slot's bottom centre.
   final _anchor = LayerLink();
 
-  /// The sub-pill's slots' height plus the gap above it.
-  static const subHeight = 48.0;
+  /// The room reserved for the sub-pill: its slots' height plus the gap
+  /// above it, taller with a bigger system text size (a fixed 48 let the
+  /// bar's ClipRect cut its bottom: iPad Dynamic Type, Android font scale).
+  /// 1.5 covers the label's line height.
+  static double subHeightFor(TextScaler scaler) =>
+      48 + math.max(0.0, scaler.scale(_subFontSize) - _subFontSize) * 1.5;
+
+  static const _subFontSize = 12.0;
 
   bool get _hasSub =>
       widget.subItems.isNotEmpty &&
@@ -197,8 +205,9 @@ class _TvTopPillState extends State<TvTopPill> {
     }
     if (key == LogicalKeyboardKey.arrowDown) {
       if (event is KeyDownEvent) {
-        // The sub-pill is what's under the main pill.
-        if (_hasSub) {
+        // The sub-pill hangs under its anchor only: from any other slot
+        // Down goes into the page, as without one.
+        if (_hasSub && at >= 0 && widget.items[at].id == widget.subAnchorId) {
           _focusSub();
         } else {
           widget.onDown?.call();
@@ -262,7 +271,7 @@ class _TvTopPillState extends State<TvTopPill> {
     return Stack(clipBehavior: Clip.none, children: [
       Column(mainAxisSize: MainAxisSize.min, children: [
         main,
-        const SizedBox(height: subHeight),
+        SizedBox(height: subHeightFor(MediaQuery.textScalerOf(context))),
       ]),
       Positioned(
         left: 0,
@@ -344,7 +353,7 @@ class _TvPillSlotState extends State<_TvPillSlot> {
             : item.selected
                 ? Colors.white
                 : Colors.white70,
-        fontSize: widget.small ? 12 : 11,
+        fontSize: widget.small ? _TvTopPillState._subFontSize : 11,
         fontWeight: lit ? FontWeight.w700 : FontWeight.w500,
       ),
     );
