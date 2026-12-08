@@ -1912,6 +1912,22 @@ class PlaylistSession {
     await storage.setPlaylists(updated);
   }
 
+  /// The catalog rows of categories the provider no longer lists, out
+  /// ([CatalogDatabase.pruneUnlistedCategories]): [listed] is the whole list
+  /// just fetched (a failed fetch throws before here; an empty one prunes
+  /// nothing). Never fails the load. (rows, categories) removed.
+  Future<(int, int)> _pruneUnlisted(
+      String table, List<XtreamCategory> listed) async {
+    if (listed.isEmpty) return (0, 0);
+    try {
+      return await catalogDb.pruneUnlistedCategories(
+          table, profile.id, {for (final c in listed) c.name});
+    } catch (e) {
+      debugPrint('CatalogPrune: $table skipped: $e');
+      return (0, 0);
+    }
+  }
+
   Future<void> loadFromXtream() async {
     _listLoading = true;
     error = null;
@@ -2004,6 +2020,7 @@ class PlaylistSession {
       vodCategoryIdByName
         ..clear()
         ..addEntries(vodCategories.map((c) => MapEntry(c.name, c.id)));
+      final prunedVod = await _pruneUnlisted('vod_channels', vodCategories);
       vodByCategoryName
           .removeWhere((name, _) => !vodCategoryIdByName.containsKey(name));
       await storage.writeCacheFile(
@@ -2022,6 +2039,13 @@ class PlaylistSession {
       seriesCategoryIdByName
         ..clear()
         ..addEntries(seriesCategories.map((c) => MapEntry(c.name, c.id)));
+      final prunedSeries =
+          await _pruneUnlisted('series_items', seriesCategories);
+      if (prunedVod.$2 + prunedSeries.$2 > 0) {
+        debugPrint('CatalogPrune: playlist ${profile.id}: removed '
+            '${prunedVod.$1} movies / ${prunedSeries.$1} shows in '
+            '${prunedVod.$2 + prunedSeries.$2} unlisted categories');
+      }
       seriesByCategoryName
           .removeWhere((name, _) => !seriesCategoryIdByName.containsKey(name));
       await storage.writeCacheFile(

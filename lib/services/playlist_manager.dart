@@ -1068,8 +1068,14 @@ class PlaylistManager extends ChangeNotifier {
     final canonical = rows.map((c) => loaded[c.id] ?? c).toList();
     // A restricted viewer's hidden groups never headline What's New — see
     // `_isHiddenForActiveViewer`'s doc comment.
-    final visible = canonical
-        .where((c) => !_isHiddenForActiveViewer(c.playlistId, c.group));
+    // Nor a category the provider no longer lists (its rows stay until a
+    // content update prunes them).
+    final listed = <String, Set<String>?>{};
+    final visible = canonical.where((c) =>
+        !_isHiddenForActiveViewer(c.playlistId, c.group) &&
+        ((listed[c.playlistId] ??= listedVodCategories(c.playlistId))
+                ?.contains(c.group) ??
+            true));
     return _thisYearOnly(visible, (c) => c.name)
         .where((c) => _notKnownStale(c.releaseDate))
         .toList();
@@ -1097,7 +1103,8 @@ class PlaylistManager extends ChangeNotifier {
       // showed "Select a channel to start watching" (owner, 2026-10-18).
       if (c != null &&
           isPlaylistEnabled(c.playlistId) &&
-          !_isHiddenForActiveViewer(c.playlistId, c.group)) {
+          !_isHiddenForActiveViewer(c.playlistId, c.group) &&
+          (listedVodCategories(c.playlistId)?.contains(c.group) ?? true)) {
         picked.add(c);
       }
       if (picked.length >= limit) break;
@@ -1158,8 +1165,13 @@ class PlaylistManager extends ChangeNotifier {
     // reasoning, same fix.
     final loaded = {for (final s in allCachedSeries) s.id: s};
     final canonical = rows.map((s) => loaded[s.id] ?? s).toList();
-    final visible = canonical
-        .where((s) => !_isHiddenForActiveViewer(s.playlistId, s.categoryId));
+    final listed = <String, Set<String>?>{};
+    final visible = canonical.where((s) =>
+        !_isHiddenForActiveViewer(s.playlistId, s.categoryId) &&
+        !GoneSeries.has(s.id) &&
+        ((listed[s.playlistId] ??= listedSeriesCategories(s.playlistId))
+                ?.contains(s.categoryId) ??
+            true));
     return _thisYearOnly(visible, (s) => s.name)
         .where((s) => _notKnownStale(s.releaseDate))
         .toList();
@@ -1177,7 +1189,9 @@ class PlaylistManager extends ChangeNotifier {
       final s = byId[id];
       if (s != null &&
           isPlaylistEnabled(s.playlistId) &&
-          !_isHiddenForActiveViewer(s.playlistId, s.categoryId)) {
+          !_isHiddenForActiveViewer(s.playlistId, s.categoryId) &&
+          (listedSeriesCategories(s.playlistId)?.contains(s.categoryId) ??
+              true)) {
         picked.add(s);
       }
       if (picked.length >= limit) break;
@@ -1449,13 +1463,19 @@ class PlaylistManager extends ChangeNotifier {
       final terms = _trendingTerms(service, items);
       final rows =
           await _catalogDb.vodTitleCandidates(terms, _enabledXtreamPlaylistIds);
+      final listed = <String, Set<String>?>{
+        for (final id in _enabledXtreamPlaylistIds) id: listedVodCategories(id),
+      };
       if (_storage.getActiveViewerId() != viewer) break;
       final picks = await matchTrending(
           items: items,
           terms: terms,
           rows: rows,
           claimed: matched.toSet(),
-          hidden: (r) => _isHiddenForActiveViewer(r.playlistId, r.group));
+          // A leftover copy never wins over a listed one.
+          hidden: (r) =>
+              _isHiddenForActiveViewer(r.playlistId, r.group) ||
+              !(listed[r.playlistId]?.contains(r.group) ?? true));
       for (final (:item, :row) in picks.take(target - matched.length)) {
         matched.add(row.id);
         // Stamps the canonical in-memory instance (if this item's
@@ -1505,13 +1525,20 @@ class PlaylistManager extends ChangeNotifier {
       final terms = _trendingTerms(service, items);
       final rows = await _catalogDb.seriesTitleCandidates(
           terms, _enabledXtreamPlaylistIds);
+      final listed = <String, Set<String>?>{
+        for (final id in _enabledXtreamPlaylistIds)
+          id: listedSeriesCategories(id),
+      };
       if (_storage.getActiveViewerId() != viewer) break;
       final picks = await matchTrending(
           items: items,
           terms: terms,
           rows: rows,
           claimed: matched.toSet(),
-          hidden: (r) => _isHiddenForActiveViewer(r.playlistId, r.group));
+          // A leftover copy never wins over a listed one.
+          hidden: (r) =>
+              _isHiddenForActiveViewer(r.playlistId, r.group) ||
+              !(listed[r.playlistId]?.contains(r.group) ?? true));
       for (final (:item, :row) in picks.take(target - matched.length)) {
         matched.add(row.id);
         final canonical = loaded[row.id];
@@ -2316,12 +2343,23 @@ class PlaylistManager extends ChangeNotifier {
   /// before [limit] is reached — same reasoning as [whatsNewVod]'s own
   /// over-fetch, just a smaller multiplier since this is an interactive,
   /// on-demand search, not a background job with time to spare.
+  /// Search's Movies: never a movie of a category the provider no longer
+  /// lists (`listedVodCategories`; a content update also prunes those rows,
+  /// `CatalogDatabase.pruneUnlistedCategories`, this covers the time before
+  /// one ran). cillfog, 1242: a trimmed Dispatcharr's old titles.
   Future<List<Channel>> searchVisibleVod(String query, List<String> playlistIds,
       {int limit = 200}) async {
-    final wider = _activeViewerRestricted ? limit * 3 : limit;
+    final listed = <String, Set<String>?>{
+      for (final id in playlistIds) id: listedVodCategories(id),
+    };
+    final filtered =
+        _activeViewerRestricted || listed.values.any((l) => l != null);
+    final wider = filtered ? limit * 3 : limit;
     final rows = await _catalogDb.searchVod(query, playlistIds, limit: wider);
     return rows
-        .where((c) => !_isHiddenForActiveViewer(c.playlistId, c.group))
+        .where((c) =>
+            !_isHiddenForActiveViewer(c.playlistId, c.group) &&
+            (listed[c.playlistId]?.contains(c.group) ?? true))
         .take(limit)
         .toList();
   }
@@ -2423,12 +2461,14 @@ class PlaylistManager extends ChangeNotifier {
   Future<List<XtreamSeries>> searchVisibleSeries(
       String query, List<String> playlistIds,
       {int limit = 200}) async {
-    final wider = _activeViewerRestricted ? limit * 3 : limit;
-    final rows =
-        await _catalogDb.searchSeries(query, playlistIds, limit: wider);
     final listed = <String, Set<String>?>{
       for (final id in playlistIds) id: listedSeriesCategories(id),
     };
+    final filtered =
+        _activeViewerRestricted || listed.values.any((l) => l != null);
+    final wider = filtered ? limit * 3 : limit;
+    final rows =
+        await _catalogDb.searchSeries(query, playlistIds, limit: wider);
     return rows
         .where((s) =>
             !_isHiddenForActiveViewer(s.playlistId, s.categoryId) &&
