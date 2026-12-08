@@ -197,7 +197,7 @@ void main() {
       });
     }
 
-    // Recordings is in More (owner, 2026-12-08: the Watch tab): the
+    // Recordings is in More (owner, 2026-12-08: On Demand): the
     // column's More row and the pill's More slot open the same menu.
     final item = find.byIcon(Icons.fiber_smart_record_outlined);
 

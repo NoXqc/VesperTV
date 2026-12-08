@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/widgets/tv_top_pill.dart';
 
-/// The Watch sub-pill hangs in room reserved under the main pill, and the
+/// On Demand's sub-pill hangs in room reserved under the main pill, and the
 /// TV home clips the bar there: a bigger system text size (iPad Dynamic
 /// Type, Android font scale) must still fit inside it.
 void main() {
@@ -25,16 +25,19 @@ void main() {
                       alignment: Alignment.topCenter,
                       child: TvTopPill(
                         scope: scope,
-                        items: [item('watch', selected: true)],
-                        subItems: [item('TV', selected: true), item('Movies')],
-                        subAnchorId: 'watch',
+                        items: [item('ondemand', selected: true)],
+                        subItems: [
+                          item('Movies', selected: true),
+                          item('Series')
+                        ],
+                        subAnchorId: 'ondemand',
                       ),
                     ),
                   ))));
       await tester.pumpAndSettle();
       final bar = tester.getRect(find.byType(TvTopPill));
       final slot =
-          tester.getRect(find.byKey(const ValueKey('top-sub-pill-TV')));
+          tester.getRect(find.byKey(const ValueKey('top-sub-pill-Movies')));
       expect(slot.bottom, lessThanOrEqualTo(bar.bottom));
       expect(tester.takeException(), isNull);
     });

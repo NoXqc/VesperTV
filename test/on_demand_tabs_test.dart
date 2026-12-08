@@ -646,6 +646,13 @@ void main() {
   });
 
   for (final tabs in ['pill', 'column']) {
+    testWidgets('Open on = Series ($tabs): the remote starts on Series',
+        (tester) async {
+      await pumpHome(tester, tabs: tabs, initialTab: 'TV Shows');
+      expect(focused(), 'tv-tab-TV Shows');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('Open on = Movies ($tabs): the remote starts on Movies',
         (tester) async {
       await pumpHome(tester, tabs: tabs, initialTab: 'Movies');

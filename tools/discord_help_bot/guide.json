@@ -899,7 +899,7 @@
     "id": "63ff9ed0f31de539",
     "category": "Movies & Shows",
     "title": "A Favourites tab for movies and shows",
-    "answer": "Off unless you turn it on. It adds a Favourites tab after TV Shows (under Watch on a TV, in a phone's bottom tabs and the Sports Mode rail) with a row of your favourite movies and a row of your favourite shows: the titles you starred, one row per playlist (or one A–Z row with Mix playlists in Favourites). Movies and TV Shows on its left jump to their row. OK opens the movie or show page; Hold OK opens the poster's menu, where Remove from Favourites takes it off the tab at once. Favourite channels stay in Live TV's Favourites group and the player's Favourites drawer. A hidden Movies or TV Shows tab keeps its row off this tab too. Just for this profile; every device.",
+    "answer": "Off unless you turn it on. It adds a Favourites tab after TV Shows (under On Demand on a TV, in a phone's bottom tabs and the Sports Mode rail) with a row of your favourite movies and a row of your favourite shows: the titles you starred, one row per playlist (or one A–Z row with Mix playlists in Favourites). Movies and TV Shows on its left jump to their row. OK opens the movie or show page; Hold OK opens the poster's menu, where Remove from Favourites takes it off the tab at once. Favourite channels stay in Live TV's Favourites group and the player's Favourites drawer. A hidden Movies or TV Shows tab keeps its row off this tab too. Just for this profile; every device.",
     "controls": "Settings > Appearance > Tabs > Favourites",
     "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
   },
