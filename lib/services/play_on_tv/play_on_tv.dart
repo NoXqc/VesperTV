@@ -43,6 +43,11 @@ class PlayOnTv extends ChangeNotifier {
   /// "Allow <phone> to play on this TV?" (play_on_tv_host.dart).
   PlayOnTvAsk? askAllow;
 
+  /// Whether VesperTV can play now (past the splash, a profile chosen), and
+  /// what to do when a phone asks while it can't. Set by the app.
+  bool Function()? ready;
+  void Function(String phoneName)? onNotReady;
+
   /// A TV box, an Apple TV or a computer: listens for phones.
   static bool get canReceive =>
       DeviceTypeService.television || isAppleTv || isDesktop;
@@ -117,7 +122,9 @@ class PlayOnTv extends ChangeNotifier {
         if (h == null) return const PlayOnTvAnswer(PlayOnTvResult.failed);
         return h(message, via: via);
       },
-      askAllow: (phone) async => await askAllow?.call(phone) ?? false,
+      askAllow: (phone) async => await askAllow?.call(phone),
+      ready: () => ready?.call() ?? true,
+      onNotReady: (phone) => onNotReady?.call(phone),
       appHeaders: kRelayAppHeaders,
     );
     if (_name.isEmpty) _name = await _sync?.deviceName() ?? '';

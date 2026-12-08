@@ -1601,6 +1601,18 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       PlayOnTv.instance
         ..handler = playOnTvHost.handle
         ..askAllow = playOnTvHost.askAllow
+        // The splash, Who's watching? and a locked profile's PIN: no
+        // question and nothing played until a profile is in.
+        ..ready = (() =>
+            _ready &&
+            _profileSelection == null &&
+            _navigatorKey.currentState != null)
+        ..onNotReady = (phone) {
+          if (_profileSelection == null) return;
+          TopNotice.show(tr(
+              '{phone} wants to play something. Pick a profile first.',
+              {'phone': phone.isEmpty ? tr('Phone') : phone}));
+        }
         ..attach(_storage, _cloudSync);
       _playOnTvLifecycle = AppLifecycleListener(
         onHide: PlayOnTv.instance.pause,
@@ -2624,6 +2636,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             supportedLocales: L10n.supportedLocales,
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
             theme: _appTheme(prefs.palette, prefs.isTelevision),
+            // Play on TV's "pick a profile first" shows here too.
+            builder: (context, child) => Stack(
+              children: [
+                if (child != null) child,
+                const TopNoticeOverlay(),
+              ],
+            ),
             home: StartupProfileScreen(onSelected: _finishProfileSelection),
           );
         }

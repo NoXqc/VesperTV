@@ -27,9 +27,9 @@ import '../../services/vesper_ai/watch_list.dart' show HubTitle;
 import '../../utils/desktop_platform.dart';
 import '../../widgets/pin_pad.dart';
 import '../../widgets/top_notice_overlay.dart';
-import '../../widgets/tv_dialog_option.dart';
 import '../desktop_player_screen.dart';
 import '../player_screen.dart';
+import 'play_on_tv_allow.dart';
 
 /// The TV side of Play on TV in the app: finds what a phone sent in this
 /// TV's own playlists ([resolvePlayOnTv]) and plays it the way picking it
@@ -65,7 +65,7 @@ class PlayOnTvHost {
     final item = message.item;
     final from = message.fromName.isEmpty ? tr('Phone') : message.fromName;
     if (navigatorKey.currentState == null) {
-      return const PlayOnTvAnswer(PlayOnTvResult.failed);
+      return const PlayOnTvAnswer(PlayOnTvResult.notready);
     }
     if (item.kind == PlayOnTvKind.hub) return _hub(message, from);
     if (item.kind == PlayOnTvKind.music) return _music(message, from);
@@ -233,46 +233,11 @@ class PlayOnTvHost {
       duration: const Duration(seconds: 4));
 
   /// "Allow <phone> to play on this TV?": Allow (focused, OK) remembers the
-  /// phone; Don't allow, Back or a minute without an answer = no.
-  Future<bool> askAllow(String phone) async {
+  /// phone, Don't allow says no for a while; see [showPlayOnTvAllow].
+  Future<bool?> askAllow(String phone) async {
     final context = navigatorKey.currentContext;
-    if (context == null || !context.mounted) return false;
-    final answer = showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.black.withValues(alpha: 0.92),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-              color:
-                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)),
-        ),
-        title: Row(children: [
-          Icon(Icons.cast, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 10),
-          Flexible(child: Text(tr('Play on TV'))),
-        ]),
-        content:
-            Text(tr('Allow {phone} to play on this TV?', {'phone': phone})),
-        actions: [
-          TvDialogOption(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(tr("Don't allow")),
-          ),
-          TvDialogOption(
-            autofocus: true,
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(tr('Allow')),
-          ),
-        ],
-      ),
-    );
-    return await answer.timeout(const Duration(minutes: 1), onTimeout: () {
-          final nav = navigatorKey.currentState;
-          if (nav != null && nav.canPop()) nav.pop(false);
-          return false;
-        }) ??
-        false;
+    if (context == null || !context.mounted) return null;
+    return showPlayOnTvAllow(context, phone);
   }
 }
 

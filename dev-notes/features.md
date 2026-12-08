@@ -1520,3 +1520,11 @@ Hub. iPhone sender: `musicCanPlayOnTv` uses it (the items, sheet and menus are s
 `PlayOnTv._features` lists music and `PlayOnTvHost._music` takes it under the same rule, resolved through
 `MusicCatalog.current` = the server's catalog. App Store word check (tools/appstore/check_apple_path.sh): clean.
 test/play_on_tv_music_apple_test.dart (2). Not run on an iPhone / Apple TV.
+
+**Not ready (2026-12-07, cillfog).** A request on Who's watching? had no app navigator, so `askAllow` answered no and
+the phone was blocked 10 min (until a restart, to the viewer). Now: `PlayOnTv.ready` (main.dart: past the splash, a
+profile chosen, the navigator there) false = result `notready` (older phones read it as failed), nothing asked,
+remembered or counted; the selector shows "{phone} wants to play something. Pick a profile first." (it has its own
+`TopNoticeOverlay`). The question (`play_on_tv_allow.dart`) answers true / false / null: only Don't allow blocks. Back,
+a minute, the app leaving the screen or the page disposed = null (a disposed dialog never completes `showDialog`'s own
+future, so its State completes it); the receiver also gives up after 75 s. test/play_on_tv_not_ready_test.dart (11).

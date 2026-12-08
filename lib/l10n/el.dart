@@ -5626,6 +5626,10 @@ const Map<String, String> kEl = {
   "{tv} can't play music": "Το {tv} δεν μπορεί να παίξει μουσική",
   "Can't play music": "Δεν παίζει μουσική",
   "Update VesperTV on this TV": "Ενημερώστε το VesperTV σε αυτή την τηλεόραση",
+  'Pick a profile on the TV first, then try again.':
+      'Διαλέξτε πρώτα ένα προφίλ στην τηλεόραση και δοκιμάστε ξανά.',
+  '{phone} wants to play something. Pick a profile first.':
+      'Το {phone} θέλει να παίξει κάτι. Διαλέξτε πρώτα ένα προφίλ.',
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
