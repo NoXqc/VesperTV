@@ -323,10 +323,10 @@ class _SearchScreenState extends State<SearchScreen> {
     unawaited(playlist
         .ensureLiveChannelsLoaded()
         .then((_) => _foldLiveNames(playlist)));
-    // The guide's titles for programme search, read while the keyboard
-    // opens; let go when the page closes.
+    // Programme search asks the guide as the viewer types, never here
+    // (reading every title at each open cost seconds on big guides).
     try {
-      _guide = context.read<EpgService>()..warmProgrammeSearch();
+      _guide = context.read<EpgService>();
     } catch (_) {
       _guide = null; // No guide here (a test without one).
     }
@@ -357,7 +357,6 @@ class _SearchScreenState extends State<SearchScreen> {
   void dispose() {
     _searchDebounce?.cancel();
     _programmeDebounce?.cancel();
-    _guide?.releaseProgrammeSearch();
     _hubDebounce?.cancel();
     _hubPublish?.cancel();
     for (final node in [
@@ -390,7 +389,8 @@ class _SearchScreenState extends State<SearchScreen> {
           const Duration(milliseconds: 500), () => _runHubSearch(trimmed));
     }
     _programmeDebounce?.cancel();
-    if (trimmed.isEmpty) {
+    // From 3 letters on (programmeLikePatterns): fewer = no guide query.
+    if (TitleSearch(trimmed).compact.runes.length < programmeSearchMinLetters) {
       _programmes = null;
     } else {
       _programmeDebounce = Timer(const Duration(milliseconds: 400),
@@ -580,7 +580,10 @@ class _SearchScreenState extends State<SearchScreen> {
   /// each on the first of the viewer's channels showing that guide channel.
   Future<void> _runProgrammeSearch(String query) async {
     final epg = _guide;
-    if (!mounted || query.isEmpty || epg == null) return;
+    if (!mounted || epg == null) return;
+    if (TitleSearch(query).compact.runes.length < programmeSearchMinLetters) {
+      return;
+    }
     final playlist = context.read<PlaylistManager>();
     final found = await epg.searchProgrammes(query);
     if (!mounted || _query.trim() != query) return;

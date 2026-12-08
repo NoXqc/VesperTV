@@ -73,3 +73,41 @@ hours" on both devices (it syncs; the last update time and the guide itself don'
 - Tests: test/epg_light_update_test.dart (9) + the existing guide tests (priority, filters, catch-up, hourly, free
   guides, M3U header guides, launch slice).
 
+
+## Search's programmes: asked as you type, on an index (2026-12-08, `claude/programme-search-fast`)
+Programme search (`claude/programme-search`, 2026-12-06) read every title of the next 7 days when Search opened
+(`EpgService.warmProgrammeSearch` -> `SELECT DISTINCT title`) and matched them in Dart. Measured: Homatics 4.6 s per
+Search open (LOG-R9AZZH); Fire Stick, 715k-programme guide during a guide update: "50128 programme titles for search in
+241157 ms" plus 78 "database has been locked" (LOG-JREGT4).
+- **Nothing when Search opens.** The Programmes row asks from 3 letters on (`programmeSearchMinLetters`), 400 ms after
+  typing pauses (as before). test/search_lists_test.dart "opening Search asks the guide nothing; 3 letters do".
+- **A LIKE sieve in SQL, ranked in Dart.** `programmeLikePatterns` (programme_search.dart): the query's first word as
+  "starts with" (up to 500 titles, the best rank first) + its longest word as "contains" (up to 1000), accentable
+  letters (aeiouycnsz + Greek vowels) as `_`, non-ASCII words also UPPER / Capitalized (SQLite's LIKE folds ASCII case
+  only). `EpgDatabase.titlesLike` (DISTINCT ... LIMIT, read connection), then `rankProgrammeTitles` on those few, then
+  `programmesTitled` picks the airings' keys inside the index and reads only those rows (one query read every row of
+  the window for `descr` first: ~330 ms at 154k).
+- **Index `idx_programme_stop_start_title` = (stop, start, channel_id, title)** replaces (stop, start): every query that
+  used it keeps its plan (channel_id before title keeps the launch slice's `ORDER BY stop, start, channel_id` sort-free:
+  test/epg_launch_slice_test.dart); title inside makes the sieve a covering scan. New guides get it in `createSchema`; a
+  guide from before builds it once (`EpgDatabase.buildSearchIndex`: CREATE, then DROP the old one) 60 s after launch,
+  after a running guide update, or on the first programme search, whichever comes first. Log `EpgDatabase: search index
+  built in N ms`.
+- **Never during a guide update** (`EpgService.isLoading`): the last answer for the same words, else none, no wait.
+- Window stays now -> +7 days (cheap with the index).
+- Known differences from the in-memory match: a word typed across the title's punctuation ("spiderman" for
+  "Spider-Man"), ß / æ / œ spelt out; and with more matching titles than the sieve holds (500 starting with the word,
+  1000 containing it), it keeps the soonest-ending ones where the old code kept the shortest names.
+
+PC benchmark (`test/benchmarks/programme_search_benchmark.dart`, synthetic: 615,485 programmes, 2800 channels, 8 days,
+WAL on disk; a quiet run):
+
+| | old: read at each Search open | each keystroke, no index | each keystroke, with the index |
+|---|---|---|---|
+| now -> +24 h | 44,374 titles, 1832 ms | ~1.9 s (3.5 s no hit) | 30-43 ms |
+| now -> +7 days | 227,546 titles, 2852 ms | ~2.0 s (3.4 s no hit) | 55-68 ms |
+
+Building the index on that guide: 398 ms (PC). A guide update on its own isolate + connection (Android's writer vs its
+read connection), 40 batches of 1000 rows: median 6 ms / max 13 ms with the old index, 8 / 12 ms with the new one, and
+8 / 12 ms while a search runs every 300 ms (searches 4 ms meanwhile): typing doesn't hold an update up. Box numbers: not
+measured yet (Send log `EpgService: programme search N titles sieved, K kept, A airings in X ms`).

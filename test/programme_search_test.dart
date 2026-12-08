@@ -43,6 +43,19 @@ void main() {
       expect(rankProgrammeTitles(TitleSearch('новини'), titles), ['НОВИНИ']);
     });
 
+    // 2026-12-08: asked as the viewer types, a LIKE sieve in the database.
+    test('LIKE patterns: the longest word, accents loose, 3 letters on', () {
+      List<String> of(String q) => programmeLikePatterns(TitleSearch(q));
+      expect(of('ho'), isEmpty);
+      expect(of('   '), isEmpty);
+      expect(of('hockey night'), ['%h__k__%']);
+      expect(of('TELEMATIN'), ['%t_l_m_t__%']);
+      // Too few letters left: as typed.
+      expect(of('eau'), ['%eau%']);
+      // Not ASCII: LIKE only ignores ASCII case, so the cases come too.
+      expect(of('новини'), ['%новини%', '%НОВИНИ%', '%Новини%']);
+    });
+
     test('on now: from its start to its end', () {
       final now = DateTime(2026, 12, 6, 21);
       EpgProgram at(int startMin, int stopMin) => EpgProgram(
@@ -109,6 +122,37 @@ void main() {
       expect(tele.single.channelId, 'tv5.fr');
       expect(await epg.searchProgrammes('cricket'), isEmpty);
       expect(await epg.searchProgrammes('   '), isEmpty);
+    });
+
+    test('a guide from before gets the search index on its first search',
+        () async {
+      await db.execute('DROP INDEX idx_programme_stop_start_title');
+      await db.execute(
+          'CREATE INDEX idx_programme_stop_start ON programme(stop, start)');
+      final fresh =
+          EpgService(StorageService(), database: EpgDatabase(database: db));
+      final found = await fresh.searchProgrammes('hockey night');
+      expect(found, hasLength(2));
+      final names = [
+        for (final r in await db
+            .rawQuery("SELECT name FROM sqlite_master WHERE type = 'index'"))
+          r['name']
+      ];
+      expect(names, contains('idx_programme_stop_start_title'));
+      expect(names, isNot(contains('idx_programme_stop_start')));
+    });
+
+    test('while a guide update writes, nothing is asked: the last answer',
+        () async {
+      final before = await epg.searchProgrammes('hockey night');
+      expect(before, hasLength(2));
+      epg.isLoading = true;
+      expect(await epg.searchProgrammes('hockey night'), hasLength(2),
+          reason: 'the same words: the last answer');
+      expect(await epg.searchProgrammes('sportscentre'), isEmpty,
+          reason: 'other words: none, no wait');
+      epg.isLoading = false;
+      expect(await epg.searchProgrammes('sportscentre'), hasLength(1));
     });
 
     test('limit: the soonest airings first', () async {

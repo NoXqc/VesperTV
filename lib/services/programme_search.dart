@@ -11,6 +11,58 @@ import '../utils/title_search.dart';
 // script: SQLite's LIKE only ignores the case of ASCII letters), then only
 // the matching titles' airings are read (EpgService.searchProgrammes).
 
+/// Letters a title may carry with an accent the viewer doesn't type (é, ç,
+/// ñ, š, Greek tonos...): in a LIKE pattern each is one `_` (any one letter).
+const _accentable = 'aeiouycnszαεηιουωσ';
+
+/// The query is asked as the viewer types from this many letters on.
+const programmeSearchMinLetters = 3;
+
+/// SQL LIKE patterns that every title [search] can match passes (a cheap
+/// first sieve in the database; [rankProgrammeTitles] decides). Built from
+/// the longest word: accentable letters become `_`, other letters stay
+/// (SQLite's LIKE ignores the case of ASCII letters only, so a word with
+/// other letters also comes as UPPER and Capitalized). A word that would
+/// keep fewer than 2 letters is matched as typed. Empty = nothing to ask.
+/// Missed by the sieve (the old in-memory match found them): a word typed
+/// across the title's punctuation ("spiderman" for "Spider-Man") and
+/// ß / æ / œ spelt out.
+///
+/// [starts]: titles that start with the query's first word (the best rank,
+/// asked first so a common word's many other titles can't crowd them out of
+/// the sieve).
+List<String> programmeLikePatterns(TitleSearch search, {bool starts = false}) {
+  if (search.compact.runes.length < programmeSearchMinLetters) return const [];
+  var word = '';
+  for (final t in search.terms) {
+    if (starts) {
+      word = t;
+      break;
+    }
+    if (t.runes.length > word.runes.length) word = t;
+  }
+  if (word.isEmpty) return const [];
+  final loose = StringBuffer();
+  var kept = 0;
+  for (final r in word.runes) {
+    final ch = String.fromCharCode(r);
+    if (_accentable.contains(ch)) {
+      loose.write('_');
+    } else {
+      loose.write(ch);
+      kept++;
+    }
+  }
+  final base = kept >= 2 ? loose.toString() : word;
+  final ascii = base.codeUnits.every((c) => c < 128);
+  final forms = <String>{
+    base,
+    if (!ascii) base.toUpperCase(),
+    if (!ascii) base.substring(0, 1).toUpperCase() + base.substring(1),
+  };
+  return [for (final f in forms) starts ? '$f%' : '%$f%'];
+}
+
 /// [titles] folded for [rankProgrammeTitles] (an isolate's job: a guide has
 /// tens of thousands of titles).
 List<(String, FoldedTitle)> prepareProgrammeTitles(List<String> titles) =>
