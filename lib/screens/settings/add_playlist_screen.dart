@@ -847,6 +847,11 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
         if (_hasTunnelPicker) _tunnelFocus,
       ];
 
+  /// The guide field's Done: the pickers under it first. Fire OS reports
+  /// Back on its keyboard as Done too.
+  void _leaveGuideField() =>
+      (_pickers.firstOrNull ?? _addButtonFocus).requestFocus();
+
   /// Up / Down from a picker, and the picker scrolled into view.
   Widget _pickerKeys(FocusNode node, Widget picker) {
     void step(int delta) {
@@ -948,6 +953,9 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       _saving = true;
       _failure = null;
     });
+    // A new add that leaves no playlist behind takes its DNS choice away.
+    PlaylistManager? manager;
+    String? newId;
     try {
       final mode = _effectiveMode;
       final isEditing = _editingProfile != null;
@@ -1057,6 +1065,10 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
       // The playlist's DNS and WireGuard tunnel before its first request: a
       // provider blocked here loads through them.
       final dns = PlaylistDns.instance;
+      if (!isEditing) {
+        manager = playlist;
+        newId = playlistId;
+      }
       if (PlaylistDns.supported &&
           mode != 'file' &&
           dns.choiceFor(playlistId) != _dnsChoice) {
@@ -1139,10 +1151,6 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
         // be destroyed just because a credential change didn't verify.
         setState(() => _failure = playlist.error);
         if (!isEditing) await playlist.removePlaylist(playlistId);
-        if (!isEditing &&
-            dns.choiceFor(playlistId) != PlaylistDnsChoice.system) {
-          await dns.setChoice(playlistId, PlaylistDnsChoice.system);
-        }
         // Removing the failed playlist deleted its copy: pick it again.
         if (!isEditing && _pickedKept && mounted) {
           setState(() => _picked = null);
@@ -1191,8 +1199,19 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     } finally {
+      await _dropUnusedDns(manager, newId);
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// [newId]'s DNS choice, when that add left no playlist (refused, or
+  /// something threw before it was saved).
+  Future<void> _dropUnusedDns(PlaylistManager? manager, String? newId) async {
+    if (manager == null || newId == null) return;
+    final dns = PlaylistDns.instance;
+    if (dns.choiceFor(newId) == PlaylistDnsChoice.system) return;
+    if (manager.profiles.any((p) => p.id == newId)) return;
+    await dns.setChoice(newId, PlaylistDnsChoice.system);
   }
 
   /// [m3u] as an Xtream playlist when its link is an Xtream panel's
@@ -1538,8 +1557,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                     ),
                                     keyboardType: TextInputType.url,
                                     textInputAction: TextInputAction.done,
-                                    onSubmitted: (_) =>
-                                        _addButtonFocus.requestFocus(),
+                                    onSubmitted: (_) => _leaveGuideField(),
                                   ),
                                 ),
                                 ..._dnsPicker(),
@@ -1708,8 +1726,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                     ),
                                     keyboardType: TextInputType.url,
                                     textInputAction: TextInputAction.done,
-                                    onSubmitted: (_) =>
-                                        _addButtonFocus.requestFocus(),
+                                    onSubmitted: (_) => _leaveGuideField(),
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -1795,8 +1812,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                     ),
                                     keyboardType: TextInputType.url,
                                     textInputAction: TextInputAction.done,
-                                    onSubmitted: (_) =>
-                                        _addButtonFocus.requestFocus(),
+                                    onSubmitted: (_) => _leaveGuideField(),
                                   ),
                                 ),
                                 const SizedBox(height: 4),

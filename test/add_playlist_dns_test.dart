@@ -4,6 +4,7 @@
 // Add Playlist's DNS picker (owner, 2026-12-08): set before the first
 // request, kept by Edit login, reachable with the remote.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -47,6 +48,9 @@ class _Manager extends PlaylistManager {
   final seen = <String>[];
   String? failure;
 
+  /// [addPlaylist] throws before saving.
+  bool broken = false;
+
   String _way(String id) => '${PlaylistDns.instance.choiceFor(id).name} '
       '${PlaylistDns.instance.debugPlaylistOn('provider.test') == id}';
 
@@ -68,6 +72,7 @@ class _Manager extends PlaylistManager {
       null;
   @override
   Future<void> addPlaylist(PlaylistProfile profile) async {
+    if (broken) throw const FileSystemException('disk full');
     entries.add(profile);
     seen.add('add ${_way(profile.id)}');
   }
@@ -212,6 +217,46 @@ void main() {
     await save(tester, 'Add Playlist');
     expect(manager.entries, isEmpty);
     expect(storage.getPlaylistDns(), isEmpty);
+    await close(tester, services);
+  });
+
+  testWidgets('an add that throws leaves no DNS choice behind', (tester) async {
+    final (manager, services) = await open(tester, prefill: typed());
+    XtreamSwitch.debugCheck =
+        (server, user, password, id) async => throw const SocketException('x');
+    manager.broken = true;
+    await choose(tester, 'Google (8.8.8.8)');
+    // The save's own error has nowhere to go but the zone.
+    final errors = <Object>[];
+    await runZonedGuarded(() async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Add Playlist'));
+      await tester.pumpAndSettle();
+    }, (error, stack) => errors.add(error));
+    expect(errors.single, isA<FileSystemException>());
+    expect(manager.entries, isEmpty);
+    expect(storage.getPlaylistDns(), isEmpty);
+    // The form is ready for another try.
+    expect(
+        tester
+            .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Add Playlist'))
+            .onPressed,
+        isNotNull);
+    await close(tester, services);
+  });
+
+  testWidgets('Done on the guide field lands on the DNS picker',
+      (tester) async {
+    final (_, services) = await open(tester);
+    await tester.tap(find.widgetWithText(TextField, 'EPG (XMLTV) URL'));
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(
+        FocusManager.instance.primaryFocus!.context!
+            .findAncestorWidgetOfExactType<
+                DropdownButtonFormField<PlaylistDnsChoice>>(),
+        isNotNull);
     await close(tester, services);
   });
 
