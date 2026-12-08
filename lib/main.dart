@@ -1369,6 +1369,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _viewerProfileService = ViewerProfileService(
           _storage, _playlistManager, _playbackService, onViewerChanged: () {
         _preferences.reloadPaletteForViewer();
+        // Trakt / Simkl: this profile's paused movies in Continue Watching.
+        unawaited(
+            TrackerSync.instance.viewerChanged(_storage, _playlistManager));
         // V-Musik: the new profile's own queue and settings, and its own
         // YouTube Music sign-in (V-Musik settings).
         if (!kAppStoreBinary && MusicPlayer.supported) {

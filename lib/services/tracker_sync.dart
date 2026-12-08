@@ -237,6 +237,19 @@ class TrackerSync {
         'movie(s) for Continue Watching (${paused.length} paused on trackers)');
   }
 
+  /// Another profile came up: its own paused movies (and its resume
+  /// points / marks), [delay] after the switch so the new profile's pages
+  /// draw first. Reuses [history]'s 5-minute cache: no Trakt / Simkl
+  /// request when the profile's accounts were read lately.
+  Future<void> viewerChanged(StorageService storage, PlaylistManager playlist,
+      {Duration delay = const Duration(seconds: 3)}) async {
+    final viewer = storage.getActiveViewerId();
+    await Future<void>.delayed(delay);
+    // Switched again meanwhile: that switch runs its own.
+    if (storage.getActiveViewerId() != viewer) return;
+    await syncCatalog(storage, playlist);
+  }
+
   /// The Movies tab's Continue Watching: [local] (this device's plays,
   /// newest first) with [pausedMoviesFor]'s movies it doesn't hold, each
   /// before the first play here older than its pause (a play from before

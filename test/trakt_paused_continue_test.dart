@@ -1,5 +1,9 @@
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:nox_iptv/services/archive_api_service.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +46,12 @@ class _Playlist extends GuidePlaylist {
   _Playlist(super.storage, this.movies, {this.hidden = const {}});
   final Map<String, Channel> movies;
   final Set<String> hidden;
+
+  @override
+  Future<List<(String, String)>> catalogMovieTmdbIds() async => [
+        for (final c in movies.values)
+          if (c.tmdbId case final t?) (c.id, t)
+      ];
 
   @override
   Future<List<Channel>> visibleVodByIds(List<String> ids) async => [
@@ -109,6 +119,78 @@ void main() {
     ]);
     expect(names(), ['Ronin']);
     playlist.dispose();
+  });
+
+  test('a profile switch runs the pass again, from the fresh history',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final s = await storage();
+    var reads = 0;
+    final trakt = MockClient((req) async {
+      if (req.url.path == '/sync/playback') {
+        reads++;
+        return http.Response(
+            jsonEncode(req.url.queryParameters['page'] == '1'
+                ? [
+                    {
+                      'progress': 40.0,
+                      'paused_at': now.toIso8601String(),
+                      'type': 'movie',
+                      'movie': {
+                        'title': 'Ronin',
+                        'ids': {'tmdb': 8195, 'trakt': 1}
+                      }
+                    }
+                  ]
+                : []),
+            200);
+      }
+      return http.Response('[]', 200);
+    });
+    final api = TrackerApi(client: trakt);
+    final service = ArchiveService(s,
+        api: ArchiveApiService(client: trakt), cache: _Cache(), trackers: api);
+    TrackerSync.instance.attach(service, api: api);
+    TrackerSync.instance.invalidate();
+    await service.addTracker(
+        const TrackerLogin(kind: TrackerKind.trakt, accessToken: 'TA'));
+    final withId = Channel(
+        id: ronin.id,
+        rawId: ronin.rawId,
+        playlistId: 'p',
+        name: 'Ronin',
+        group: 'Movies',
+        url: ronin.url,
+        tmdbId: '8195');
+    final playlist = _Playlist(s, {withId.id: withId});
+    // The Media Hub's own rows read Trakt after an account is added.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    reads = 0;
+    TrackerSync.instance.invalidate();
+    await TrackerSync.instance.syncCatalog(s, playlist);
+    final oneRead = reads; // its pages
+    expect(oneRead, greaterThan(0));
+    TrackerSync.instance.debugSetPausedMovies('nobody', const []);
+
+    await TrackerSync.instance.viewerChanged(s, playlist, delay: Duration.zero);
+    expect(reads, oneRead, reason: 'the history read a moment ago is reused');
+    expect(
+        TrackerSync.instance
+            .pausedMoviesFor(s.getActiveViewerId())
+            .map((m) => m.channel.name),
+        ['Ronin']);
+
+    // Switched again before the pass: that switch runs its own.
+    TrackerSync.instance.debugSetPausedMovies('nobody', const []);
+    final pending = TrackerSync.instance
+        .viewerChanged(s, playlist, delay: const Duration(milliseconds: 50));
+    final main = s.getActiveViewerId();
+    await s.setActiveViewerId('another');
+    await pending;
+    await s.setActiveViewerId(main);
+    expect(TrackerSync.instance.pausedMoviesFor(main), isEmpty);
+    playlist.dispose();
+    service.dispose();
   });
 
   test('Movies: placed by the time of the pause; a play here wins', () async {
