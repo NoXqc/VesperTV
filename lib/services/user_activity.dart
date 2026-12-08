@@ -35,6 +35,18 @@ class UserActivity {
     }
   }
 
+  /// Something the keys above don't see: an on-screen keyboard takes the
+  /// remote for itself, only the typed text reaches the app.
+  static void note() => _last = DateTime.now();
+
+  /// Whether a one-time build still waits after [waits] tries: while the
+  /// remote is in use, but not for ever.
+  static bool holdBuild(int waits) =>
+      waits < maxBuildWaits && !restedFor(buildQuiet);
+
+  /// 30 s apart: half an hour.
+  static const maxBuildWaits = 60;
+
   /// No key or touch for [quiet] (true before [begin] and in tests).
   static bool restedFor(Duration quiet) {
     final last = _last;

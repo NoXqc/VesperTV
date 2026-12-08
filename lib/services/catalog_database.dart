@@ -1209,7 +1209,12 @@ class CatalogDatabase {
   Future<List<Map<String, Object?>>> _searchRows(String table,
       TitleSearch search, List<String> playlistIds, int limit) async {
     final db = await _database;
-    final args = [...search.terms, ...playlistIds, _searchCandidates];
+    final args = [
+      ...search.terms,
+      ...playlistIds,
+      search.compact,
+      _searchCandidates,
+    ];
     Future<List<Map<String, Object?>>> ask(bool indexed) => db.rawQuery(
         searchCandidatesSql(table,
             words: search.terms.length,
@@ -1247,17 +1252,25 @@ class CatalogDatabase {
     final place = {for (final (i, id) in keep.indexed) id: i};
     // Among those, a word that starts where the query does beats one found
     // inside another word ("Swat" vs "...takes watch"), as Search ranks.
-    int wordRank(Map<String, Object?> r) =>
-        search.rank(r['name'] as String? ?? '') ?? 4;
-    rows.sort((a, b) {
-      final ta = searchTier(a['search_name'] as String, search),
-          tb = searchTier(b['search_name'] as String, search);
+    final ranked = [
+      for (final r in rows)
+        (
+          row: r,
+          word: search.rank(r['name'] as String? ?? '') ?? 4,
+          tier: searchTier(r['search_name'] as String, search),
+          place: place[r['search_rowid']]!,
+        )
+    ];
+    // The key has no spaces, so "Subway" looks like a tagged "way": a query
+    // found only inside a word is never the title itself or its start.
+    int tierOf(int tier, int word) => word >= 2 && tier < 2 ? 2 : tier;
+    ranked.sort((a, b) {
+      final ta = tierOf(a.tier, a.word), tb = tierOf(b.tier, b.word);
       if (ta != tb) return ta - tb;
-      final wa = wordRank(a), wb = wordRank(b);
-      if (wa != wb) return wa - wb;
-      return place[a['search_rowid']]! - place[b['search_rowid']]!;
+      if (a.word != b.word) return a.word - b.word;
+      return a.place - b.place;
     });
-    return rows.take(limit).toList();
+    return [for (final r in ranked.take(limit)) r.row];
   }
 
   /// How many matches a search ranks (the index's own rows: name keys and
@@ -1337,7 +1350,12 @@ class CatalogDatabase {
   }
 
   /// The candidates of a search: row id and name key of the rows whose name
-  /// holds every word, off the search index alone.
+  /// holds every word, off the search index alone. The arguments: the
+  /// words, the playlist ids, the words joined, the limit.
+  ///
+  /// The ones starting with the words (or after a short tag) come first,
+  /// shortest first: the index is in name order, so a plain LIMIT on a
+  /// common word kept only the A's and lost "War" itself.
   @visibleForTesting
   static String searchCandidatesSql(String table,
       {required int words, required int playlists, bool indexed = true}) {
@@ -1345,7 +1363,9 @@ class CatalogDatabase {
     final named = List.filled(words, 'instr(search_name, ?) > 0').join(' AND ');
     final ids = List.filled(playlists, '?').join(', ');
     return 'SELECT rowid AS r, search_name AS k FROM $table$index '
-        'WHERE $named AND +playlist_id IN ($ids) LIMIT ?';
+        'WHERE $named AND +playlist_id IN ($ids) '
+        'ORDER BY instr(search_name, ?) NOT BETWEEN 1 AND 7, '
+        'length(search_name) LIMIT ?';
   }
 
   /// Looks up specific VOD items by their composite [Channel.id] —

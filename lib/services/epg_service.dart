@@ -1302,7 +1302,7 @@ class EpgService extends ChangeNotifier {
   /// A job that never ends (a sync server that stopped answering) holds it
   /// back [_maxIndexWaits] minutes at most.
   @visibleForTesting
-  void buildSearchIndexWhenIdle([int waited = 0]) {
+  void buildSearchIndexWhenIdle([int waited = 0, int held = 0]) {
     if (isLoading) {
       _searchIndexAfterUpdate = true;
       return;
@@ -1310,14 +1310,14 @@ class EpgService extends ChangeNotifier {
     if ((PerfDiagnostics.activeJobs.isNotEmpty || StartupJobs.launching) &&
         waited < _maxIndexWaits) {
       unawaited(Future<void>.delayed(const Duration(minutes: 1),
-          () => buildSearchIndexWhenIdle(waited + 1)));
+          () => buildSearchIndexWhenIdle(waited + 1, held)));
       return;
     }
-    // The remote in use: when it rests (LOG-EV8DPH: built during a search,
-    // the guide's reads waited 10.8 s). Not counted in the cap above.
-    if (!UserActivity.restedFor(UserActivity.buildQuiet)) {
-      unawaited(Future<void>.delayed(
-          const Duration(seconds: 30), () => buildSearchIndexWhenIdle(waited)));
+    // The remote in use: when it rests, half an hour at most (LOG-EV8DPH:
+    // built during a search, the guide's reads waited 10.8 s).
+    if (UserActivity.holdBuild(held)) {
+      unawaited(Future<void>.delayed(const Duration(seconds: 30),
+          () => buildSearchIndexWhenIdle(waited, held + 1)));
       return;
     }
     unawaited(_db.buildSearchIndex());

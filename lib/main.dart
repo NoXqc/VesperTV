@@ -549,7 +549,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// while the launch's work (PerfDiagnostics' jobs) or a guide update runs,
   /// a minute later instead. The owner's first search 40 s after a launch
   /// built them on top of that work: an 8.5 s search (LOG-XDMFCK).
-  void _buildCatalogIndexesWhenIdle([int waited = 0]) {
+  void _buildCatalogIndexesWhenIdle([int waited = 0, int held = 0]) {
     // Ten minutes at most: a job that never ends must not leave Search
     // without its indexes.
     if ((PerfDiagnostics.activeJobs.isNotEmpty ||
@@ -557,14 +557,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             _epgService.isLoading) &&
         waited < 10) {
       unawaited(Future<void>.delayed(const Duration(minutes: 1),
-          () => _buildCatalogIndexesWhenIdle(waited + 1)));
+          () => _buildCatalogIndexesWhenIdle(waited + 1, held)));
       return;
     }
-    // The remote in use (Search, the guide): when it rests. Not counted in
-    // the ten minutes: a build in the viewer's hands is what stutters.
-    if (!UserActivity.restedFor(UserActivity.buildQuiet)) {
+    // The remote in use (Search, the guide): when it rests, half an hour at
+    // most. A build in the viewer's hands is what stutters.
+    if (UserActivity.holdBuild(held)) {
       unawaited(Future<void>.delayed(const Duration(seconds: 30),
-          () => _buildCatalogIndexesWhenIdle(waited)));
+          () => _buildCatalogIndexesWhenIdle(waited, held + 1)));
       return;
     }
     unawaited(StartupJobs.run('searchIndex', _catalogDb.buildSearchIndexes));

@@ -522,6 +522,19 @@ void main() {
     await done(tester);
   });
 
+  testWidgets("the keyboard's search key doesn't wait for the pause",
+      (tester) async {
+    await pump(tester, programmes: true, text: null);
+    await tester.enterText(find.byType(TextField), 'tsn');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(epg.asked, ['tsn']);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(epg.asked, ['tsn'], reason: 'asked once');
+    await done(tester);
+  });
+
   testWidgets('a slow answer: words typed meanwhile wait, the newest only',
       (tester) async {
     await pump(tester, programmes: true, text: null);

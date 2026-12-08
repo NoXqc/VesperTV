@@ -269,6 +269,14 @@ void main() {
       UserActivity.debugNote(null);
     });
 
+    test('a remote that never rests holds the build half an hour at most', () {
+      UserActivity.note();
+      expect(UserActivity.holdBuild(0), isTrue);
+      expect(UserActivity.holdBuild(UserActivity.maxBuildWaits), isFalse);
+      UserActivity.debugNote(null);
+      expect(UserActivity.holdBuild(0), isFalse);
+    });
+
     // LOG-EV8DPH: before its title list, each search sieved 6-7.6 s.
     test('Android without the title list yet: nothing, at once', () async {
       await db.delete('title_list');

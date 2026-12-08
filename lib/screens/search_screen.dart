@@ -26,6 +26,7 @@ import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../services/search_sort.dart';
 import '../services/search_title_groups.dart';
+import '../services/user_activity.dart';
 import '../utils/catalog_year_filter.dart';
 import '../widgets/glass_filter_chip.dart';
 import '../widgets/glass_menu.dart';
@@ -220,30 +221,31 @@ class _SearchScreenState extends State<SearchScreen> {
 
   /// [items] after the category's Year and Sort, the same list object while
   /// neither they nor the items change (the rows' grouping is kept by it).
-  final Map<String, (Object, SearchSort, CatalogYearFilter?, List<Object?>)>
-      _refined = {};
+  final Map<String, (Object, SearchSort, CatalogYearFilter?, Object)> _refined =
+      {};
 
   List<T> _refine<T>(String view, List<T> items,
       {required String Function(T) name,
       required int? Function(T) year,
       DateTime? Function(T)? added}) {
     final sort = _sortOf(view);
-    final years = [for (final i in items) year(i)];
-    _matchedYears[view] = years;
-    var filter = _yearFilters[view];
-    if (filter != null && !years.any(filter.keeps)) filter = null;
-    _yearInEffect[view] = filter;
+    final picked = _yearFilters[view];
     final hit = _refined[view];
     if (hit != null &&
         identical(hit.$1, items) &&
         hit.$2 == sort &&
-        hit.$3 == filter) {
-      return hit.$4.cast<T>();
+        hit.$3 == picked) {
+      return hit.$4 as List<T>;
     }
+    final years = [for (final i in items) year(i)];
+    _matchedYears[view] = years;
+    var filter = picked;
+    if (filter != null && !years.any(filter.keeps)) filter = null;
+    _yearInEffect[view] = filter;
     final kept = keepCatalogYear(items, years, filter);
     final out =
         sortSearchResults(kept, sort, name: name, year: year, added: added);
-    _refined[view] = (items, sort, filter, out);
+    _refined[view] = (items, sort, picked, out);
     return out;
   }
 
@@ -419,7 +421,6 @@ class _SearchScreenState extends State<SearchScreen> {
   /// on (the viewer's own channels only: a hidden one never shows); null =
   /// not searched yet for this text.
   List<(EpgProgram, Channel)>? _programmes;
-  Timer? _programmeDebounce;
   EpgService? _guide;
 
   /// Media Hub matches (its sources' search + loaded rows, Other left out),
@@ -597,7 +598,6 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
-    _programmeDebounce?.cancel();
     _hubDebounce?.cancel();
     _hubPublish?.cancel();
     for (final node in [
@@ -623,10 +623,10 @@ class _SearchScreenState extends State<SearchScreen> {
   void _onQueryChanged(String value) {
     final wasEmpty = _query.isEmpty;
     _query = value;
+    UserActivity.note();
     // The clear button shows / goes.
     if (wasEmpty != value.isEmpty) setState(() {});
     _searchDebounce?.cancel();
-    _programmeDebounce?.cancel();
     _hubDebounce?.cancel();
     final trimmed = value.trim();
     if (trimmed.isEmpty) {
@@ -634,6 +634,15 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
     _searchDebounce = Timer(_settleDelay, () => _applyQuery(trimmed));
+  }
+
+  /// The keyboard's search key: the results now, not after the pause.
+  void _submit(String value) {
+    _recordSearch(value);
+    final trimmed = value.trim();
+    if (trimmed == _shown) return;
+    _searchDebounce?.cancel();
+    _applyQuery(trimmed);
   }
 
   /// Typing paused on [trimmed]: the page shows it, and the catalog, the
@@ -864,7 +873,6 @@ class _SearchScreenState extends State<SearchScreen> {
     _controller.selection = TextSelection.collapsed(offset: query.length);
     _query = query;
     _searchDebounce?.cancel();
-    _programmeDebounce?.cancel();
     _hubDebounce?.cancel();
     _applyQuery(query.trim());
   }
@@ -1366,7 +1374,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       fontSize: 18,
                     ),
                     onChanged: _onQueryChanged,
-                    onSubmitted: _recordSearch,
+                    onSubmitted: _submit,
                     onTap: () => _focusedZone = -1,
                   ),
                 ),
@@ -1390,6 +1398,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           _shown = '';
                           _dbVodResults = null;
                           _dbSeriesResults = null;
+                          _programmes = null;
                           _clearHub();
                         });
                       },

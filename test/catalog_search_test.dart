@@ -174,7 +174,7 @@ void main() {
     ]) {
       final search = await plan(
           CatalogDatabase.searchCandidatesSql(table, words: 2, playlists: 2),
-          ['spider', 'man', 'p', 'q', 200]);
+          ['spider', 'man', 'p', 'q', 'spiderman', 200]);
       expect(search, contains('USING COVERING INDEX $index'));
       // Browse rows keep their order: no other query may take the index.
       for (final other in [
@@ -219,6 +219,31 @@ void main() {
     final swat = await names('swat');
     expect(swat.first, 'S.W.A.T. (2017)');
     expect(swat.last, 'The Night Shift takes watch');
+  });
+
+  // The index is in name order: a plain cut at 5000 kept "Award..." and
+  // lost "WAR" and "War Games" behind it.
+  test('a word in thousands of names still finds the title itself', () async {
+    await catalog.upsertVodCategory('p', 'Films', [
+      for (var i = 0; i < 5200; i++)
+        film('a$i', 'Award Ceremony Number $i', category: 'Films'),
+      film('g', 'War Games', category: 'Films'),
+      film('w', 'WAR', category: 'Films'),
+      film('k', 'MULTI | War (1983)', category: 'Films'),
+    ]);
+    await catalog.buildSearchIndexes();
+    final found = await catalog.searchVod('war', ['p']);
+    expect([for (final c in found.take(3)) c.name],
+        ['WAR', 'MULTI | War (1983)', 'War Games']);
+  });
+
+  test('a word that only ends like the query is not the title', () async {
+    await catalog.upsertVodCategory('p', 'Films', [
+      film('s', 'Subway', category: 'Films'),
+      film('t', 'The Way', category: 'Films'),
+    ]);
+    final found = await catalog.searchVod('way', ['p']);
+    expect([for (final c in found) c.name], ['The Way', 'Subway']);
   });
 
   test('a search tier per name key', () {
