@@ -68,7 +68,8 @@ apple builds to be compatible and not assume a android code will just work".
      --ref <branch> -f testflight=false`): Swift is only compiled there. Every push to main runs the iPhone and Mac
      builds (ios-build.yml, macos-build.yml): check they pass.
   4. Say what was only tested on Android.
-- **Builds:** a Homatics APK for each change as before; **one bigger Apple TV test build after 1-5 Android-tested
+- **Builds (owner, 2026-12-07): never an APK per feature or fix.** When 3-4 features are ready, ask him: "build one to
+  test internally, cut a test release, or wait?" (he also asks "where do we stand" and decides). **One bigger Apple TV test build after 1-5 Android-tested
   features** (owner: an Apple TV build is 20-40 min, one per change isn't worth it), with the list of what's in it so
   he tests everything at once. Install on Game Room (atvloadly IPA URL, dev-notes/apple-tv.md "Sideloading") only when
   he says.
@@ -612,6 +613,7 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (team leader), 2026-12-07 - test build 1.0.76-dev.1236** (owner: "When this is done cut a test release. Use the help bot to announce"): Android pre-release from main = `claude/merge-next` (sessions Julius Ceasar / The Spartan / The Senate / SONNET the soldier): l10n texts out of the Streams maps + guard (46 x 8 were English on Apple), #39 watch list merged by title in sync, #42 Xtream "Filter error, bad data" = retry uncompressed (`PlainReply`), #37 Apple TV bar Down, Honduras league, Logos only centred, Multiview 9 screens (Apple: 6), Edit login keeps the profile (`PlaylistProfile.withLogin`), playback speed 0.75-3x (`PlaybackSpeed`, both stacks, never live), help bot search + site texts, V-Musik second address (HMAC proof, `/VesperMusic/v1/prove`), V-Musik Play on TV (Android + Apple with a V-Musik server), App Store build without YouTube / Spotify words (check_binary bans them; iPhone trailer embed allowed), Play on TV "not ready" before a profile is chosen (cillfog lock-out), TMDB programme pictures in the idle preview + Dispatcharr recording cards (`ProgrammeArt`, viewer's key only). iOS CI on merge-next 147f82e7 passed check_binary. Not box-tested. Next build > 1236.
 - **Claude, 2026-12-07 - test build 1.0.76-dev.1231** (owner: "Deploy the vps then cut the test build"): Android pre-release from main = Apple's V-Musik server + saved line ids (`claude/test-1225`), Live pause LIVE tag only after going back (`claude/live-own-delay`), Open on leaving isn't a crash (`claude/start-guard-leave`), per-playlist User agent (`claude/playlist-user-agent`), Android TV launcher search (`claude/launcher-search`), Play on TV from a phone (`claude/play-on-tv`; its relay routes deployed on the VPS the same day, both smoke runs passed). Analyze 16, 4148 tests. Next build > 1231.
 - **Claude (android session), 2026-12-07 - Live pause: the channel's own delay is live (`claude/live-own-delay`, worktree
   `VesperTV-claude-livedelay`, from main 9a8762b3, uncommitted):** owner (Homatics, Live buffer off, "other customers" too):
