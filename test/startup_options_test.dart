@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/services/music/music_server_catalog.dart';
+import 'package:nox_iptv/utils/app_store.dart';
 import 'package:nox_iptv/models/playlist_profile.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -75,6 +77,29 @@ void main() {
     expect(prefs.availableStartSections.map((s) => s.$1),
         isNot(contains('music')));
     prefs.setHideMusic(false);
+
+    // Apple: only while a V-Musik server is added in Media Hub (owner,
+    // 2026-12-07: no Open on V-Musik on the iPhone with the box added).
+    debugAppStoreBuild = true; // an iPhone: no V-Musik of its own
+    AppPreferences.musicSupported = false;
+    AppPreferences.musicFromServer = true;
+    addTearDown(() {
+      debugAppStoreBuild = null;
+      AppPreferences.musicFromServer = false;
+      ServerMusicCatalog.use(null);
+    });
+    ServerMusicCatalog.use(null);
+    expect(prefs.availableStartSections.map((s) => s.$1),
+        isNot(contains('music')));
+    expect(prefs.effectiveStartSection, 'tv');
+    ServerMusicCatalog.use(
+        ServerMusicCatalog(base: 'http://box.example:8097', token: 't'));
+    expect(prefs.availableStartSections.map((s) => s.$1), contains('music'));
+    expect(prefs.effectiveStartSection, 'music');
+    ServerMusicCatalog.use(null);
+    debugAppStoreBuild = null;
+    AppPreferences.musicFromServer = false;
+    AppPreferences.musicSupported = true;
 
     // This device only: sync leaves it out (a Transfer or backup takes it).
     final synced = storage.exportForSync();

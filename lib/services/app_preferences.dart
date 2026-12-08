@@ -508,11 +508,21 @@ class AppPreferences extends ChangeNotifier {
   /// never on Apple or in App Store builds).
   static bool musicSupported = false;
 
+  /// Apple (iPhone, iPad, Apple TV): V-Musik plays from a V-Musik server
+  /// added in Media Hub (set by main.dart).
+  static bool musicFromServer = false;
+
+  /// V-Musik can be opened here: its own (Android, computers), or Apple's
+  /// while a V-Musik server is added (owner, 2026-12-07: no "Open on
+  /// V-Musik" on the iPhone with the box added).
+  static bool get musicOpens =>
+      musicSupported || (musicFromServer && MusicCatalog.available);
+
   /// [startSections] this device can open on (V-Musik only where it
-  /// exists and isn't hidden).
+  /// opens and isn't hidden).
   List<(String, String)> get availableStartSections => [
         for (final s in startSections)
-          if (s.$1 != 'music' || (musicSupported && !hideMusic)) s
+          if (s.$1 != 'music' || (musicOpens && !hideMusic)) s
       ];
 
   /// [startSection] unless what it names is hidden.
@@ -523,7 +533,7 @@ class AppPreferences extends ChangeNotifier {
         'series' when hideShows => fallbackStartSection,
         'hub' when hideArchive => fallbackStartSection,
         'sports' when sportsTabHidden => fallbackStartSection,
-        'music' when !musicSupported || hideMusic => fallbackStartSection,
+        'music' when !musicOpens || hideMusic => fallbackStartSection,
         final s => s,
       };
 

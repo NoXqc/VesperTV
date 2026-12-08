@@ -1494,6 +1494,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // Apple: V-Musik follows Media Hub's V-Musik server (added as a
       // Jellyfin server); its tab shows while there is one.
       if (MusicPlayer.serverOnly) {
+        // Startup > Open on can be V-Musik while a V-Musik server is added.
+        AppPreferences.musicFromServer = true;
         // The lock screen, Control Center, AirPods and a car's buttons.
         AppleNowPlaying.attach(MusicPlayer.instance);
         // Likes and counted plays to the box's account when it has one.
@@ -2646,7 +2648,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               'hub': (_) => const ArchiveScreen(),
               'sports': (_) => const SportsScreen(),
               // Startup > Open on: V-Musik (owner, 2026-12-05).
-              if (!kAppStoreBinary && MusicPlayer.supported)
+              // Apple: from Media Hub's V-Musik server.
+              if ((!kAppStoreBinary && MusicPlayer.supported) ||
+                  MusicPlayer.serverOnly)
                 'music': (_) => const MusicScreen(),
             },
           ),
