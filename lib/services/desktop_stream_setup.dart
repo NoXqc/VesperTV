@@ -623,16 +623,17 @@ final _aetherRateAsks = Expando<int>('aetherRateAsk');
 /// `rate` does), so a paused engine (a `play: false` open, a source switch
 /// while paused) gets it at its next play ([sendRateWhenPlaying]).
 Future<void> _aetherRate(Player player, double speed,
-    {bool force = false}) async {
+    {bool force = false, bool startsPlaying = false}) async {
   final ask = (_aetherRateAsks[player] ?? 0) + 1;
   _aetherRateAsks[player] = ask;
-  final held = !player.state.playing;
+  final held = !player.state.playing && !startsPlaying;
   final sent = await sendRateWhenPlaying(
     speed: speed,
     current: player.state.rate,
     playing: player.state.playing,
     playingStream: player.stream.playing,
     force: force,
+    startsPlaying: startsPlaying,
     stillWanted: () => _aetherRateAsks[player] == ask,
     setRate: (r) => _applyRate(player, r),
   );
@@ -646,7 +647,10 @@ Future<void> _aetherRate(Player player, double speed,
 /// [playing], else at the first `true` on [playingStream] (nothing when the
 /// player closes first, or [stillWanted] says a newer rate took over).
 /// Nothing when it already runs at [speed] unless [force] (an engine that
-/// may not keep its rate across loads). Returns whether it was sent.
+/// may not keep its rate across loads). [startsPlaying]: an open that plays
+/// anyway (`play: true`), so the rate goes at once: waiting for `playing`
+/// let a live channel opened after a 2x film run fast for an instant.
+/// Returns whether it was sent.
 @visibleForTesting
 Future<bool> sendRateWhenPlaying({
   required double speed,
@@ -656,9 +660,10 @@ Future<bool> sendRateWhenPlaying({
   required bool Function() stillWanted,
   required Future<void> Function(double rate) setRate,
   bool force = false,
+  bool startsPlaying = false,
 }) async {
   if (speed == current && !force) return false;
-  if (!playing) {
+  if (!playing && !startsPlaying) {
     try {
       await playingStream.firstWhere((p) => p);
     } catch (_) {
@@ -779,9 +784,11 @@ Future<void> openDesktopStream(Player player, Channel channel,
     await _openAether(player, channel, openUrl, headers,
         live: live, start: start, play: play);
     // AetherEngine: the rate after the load (whether the engine keeps one
-    // across loads isn't known: a picked speed is always sent again), and
-    // only once it plays (a paused open stays paused).
-    unawaited(_aetherRate(player, speed, force: speed != PlaybackSpeed.normal));
+    // across loads isn't known: a picked speed is always sent again); at
+    // once for an open that plays, at its first play for a paused one (it
+    // stays paused).
+    unawaited(_aetherRate(player, speed,
+        force: speed != PlaybackSpeed.normal, startsPlaying: play));
     return;
   }
   // mpv keeps `speed` between files: this one's before it opens.

@@ -71,16 +71,26 @@ void main() {
     setUp(() => engine = _FakeEngine());
     tearDown(() => engine.close());
 
-    Future<bool> send(double speed, {bool force = false, int? ask}) =>
+    Future<bool> send(double speed,
+            {bool force = false, int? ask, bool startsPlaying = false}) =>
         sendRateWhenPlaying(
           speed: speed,
           current: engine.rate,
           playing: engine.playing,
           playingStream: engine.playingStream,
           force: force,
+          startsPlaying: startsPlaying,
           stillWanted: () => ask == null || ask == engine.asks,
           setRate: engine.setRate,
         );
+
+    test('an open that plays: 1x at once, before the first frame', () async {
+      // A 2x film, then a live channel opens (play: true): not a moment at
+      // 2x waiting for `playing`.
+      engine.rate = 2.0;
+      expect(await send(1.0, startsPlaying: true), isTrue);
+      expect(engine.rates, [1.0]);
+    });
 
     test('paused: held until it plays, then sent', () async {
       final sent = send(2.0, force: true);

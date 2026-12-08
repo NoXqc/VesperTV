@@ -1491,6 +1491,7 @@ highlights). Options-row tile `speed` (also the phone pill's More and remote arr
   live after that). AetherEngine: the rate after the load, a picked one always sent (whether the engine keeps it across
   loads isn't known), and never to a paused engine (AVPlayer's `rate` starts a player; unknown for the engine): a
   `play: false` open or a pick while paused is held and sent at its first play (`sendRateWhenPlaying`, a newer rate
-  takes over a held one). No passthrough notice there (Android only). test/desktop_playback_speed_test.dart (9, 5 with a fake engine whose rate change starts it). Not run
+  takes over a held one); an open that plays (`play: true`) sends it at once (`startsPlaying`: waiting for `playing`
+  let a live channel after a 2x film run fast for an instant). No passthrough notice there (Android only). test/desktop_playback_speed_test.dart (10, 6 with a fake engine whose rate change starts it). Not run
   on a device: mpv's 3x on an Apple TV, AetherEngine's rate (Swift: `engine.setRate`, only compiled on CI).
 - test/playback_speed_test.dart.
