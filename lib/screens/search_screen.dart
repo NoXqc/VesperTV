@@ -61,6 +61,15 @@ import '../utils/hub_title_order.dart';
 /// content type is visible at once now, the same way a modern TV app's
 /// search results page reads.
 class SearchScreen extends StatefulWidget {
+  /// Tests: the TMDB lookup behind the Year chip.
+  @visibleForTesting
+  static TmdbEnrichmentService Function(StorageService, CatalogDatabase)?
+      debugYearService;
+
+  /// Tests: the Year picks kept for the app run.
+  @visibleForTesting
+  static void debugForgetYears() => _SearchScreenState._yearFilters.clear();
+
   const SearchScreen({
     super.key,
     required this.initialScope,
@@ -286,7 +295,10 @@ class _SearchScreenState extends State<SearchScreen> {
     if (key == null || key.isEmpty) return;
     final items = _refined[view]?.$1;
     if (items is! List) return;
-    final service = TmdbEnrichmentService(storage, db);
+    final service = (SearchScreen.debugYearService ??
+        TmdbEnrichmentService.new)(storage, db);
+    // Search closed, or other results on screen: no more asking.
+    bool stop() => !mounted || !identical(_refined[view]?.$1, items);
     Future<void> Function()? run;
     if (items is List<Channel>) {
       final pending = [
@@ -295,8 +307,12 @@ class _SearchScreenState extends State<SearchScreen> {
       ].take(_yearLookupMax).toList();
       // M3U shows are Channels too: TMDB's TV lookup is for real shows.
       if (pending.isNotEmpty && view == 'movies') {
-        run = () =>
-            service.enrichVod(pending, onProgress: _yearsProgress(view));
+        run = () => service.enrichVod(pending,
+            stop: stop,
+            onProgress: _yearsProgress(
+                view,
+                () =>
+                    [for (final c in items) _yearOfName(c.name, c.knownYear)]));
       }
     } else if (items is List<XtreamSeries>) {
       final pending = [
@@ -304,8 +320,12 @@ class _SearchScreenState extends State<SearchScreen> {
           if (_yearOfName(s.name, s.knownYear) == null) s,
       ].take(_yearLookupMax).toList();
       if (pending.isNotEmpty) {
-        run = () =>
-            service.enrichSeries(pending, onProgress: _yearsProgress(view));
+        run = () => service.enrichSeries(pending,
+            stop: stop,
+            onProgress: _yearsProgress(
+                view,
+                () =>
+                    [for (final s in items) _yearOfName(s.name, s.knownYear)]));
       }
     }
     if (run == null) return;
@@ -315,30 +335,34 @@ class _SearchScreenState extends State<SearchScreen> {
       if (!mounted) return;
       setState(() {
         _findingYears.remove(view);
+        // The answers landed on the results in place: filter, sort and
+        // group them again (an unchanged list keeps its old cards).
         _refined.remove(view);
+        _titleGroups.remove(view == 'movies' ? 'vod' : 'series');
       });
       _countYearsAgain();
     }));
   }
 
-  /// A lookup's progress: the rows and an open Year menu count again at
-  /// most every 400 ms (the answers land on the result objects in place).
-  void Function(int, int) _yearsProgress(String view) {
+  /// A lookup's progress: an open Year menu counts again at most every
+  /// 400 ms. The page waits for the end: rebuilding it each time is slow on
+  /// a weak box, and the cards would move under the remote.
+  void Function(int, int) _yearsProgress(
+      String view, List<int?> Function() years) {
     var last = DateTime.fromMillisecondsSinceEpoch(0);
     return (done, total) {
       if (!mounted || done >= total) return;
       final now = DateTime.now();
       if (now.difference(last) < const Duration(milliseconds: 400)) return;
       last = now;
-      setState(() => _refined.remove(view));
-      _countYearsAgain();
+      _matchedYears[view] = years();
+      _yearsTick.value++;
     };
   }
 
   /// After the page counted the years again (its next build), the Year
   /// menu reads them.
-  void _countYearsAgain() =>
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+  void _countYearsAgain() => WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _yearsTick.value++;
       });
 
@@ -386,6 +410,7 @@ class _SearchScreenState extends State<SearchScreen> {
       builder: (dialogContext) {
         Widget option(CatalogYearFilter? filter, String label, [int? count]) =>
             TvDialogOption(
+              key: ValueKey(filter ?? 'all'),
               autofocus: filter == current,
               onPressed: () =>
                   Navigator.of(dialogContext).pop((filter: filter)),
@@ -398,8 +423,7 @@ class _SearchScreenState extends State<SearchScreen> {
         return ValueListenableBuilder<int>(
           valueListenable: _yearsTick,
           builder: (context, _, __) {
-            final choices =
-                catalogYearChoices(_matchedYears[view] ?? const []);
+            final choices = catalogYearChoices(_matchedYears[view] ?? const []);
             final finding = _findingYears.contains(view);
             return SwallowHeldActivate(
               child: GlassMenuDialog(

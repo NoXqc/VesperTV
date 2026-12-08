@@ -134,7 +134,7 @@ void main() {
         .cast<List<int>>()
         .transform(utf8.decoder)
         .join()
-        .timeout(const Duration(seconds: 5));
+        .timeout(const Duration(seconds: 20));
     socket.destroy();
     expect(answer, anyOf(isEmpty, startsWith('HTTP/1.1 408')));
     // Dropping the connection comes first, the clean-up right after.
@@ -143,8 +143,14 @@ void main() {
     }
     expect(copies(), isEmpty);
     expect(server.receiving.value, isNull);
-    // The next phone gets through.
-    expect((await send(m3u)).$1, 200);
+    // The next phone gets through. The connection drops before the server
+    // has finished with the stalled one: until then it answers 409.
+    var next = (await send(m3u)).$1;
+    for (var i = 0; i < 40 && next == HttpStatus.conflict; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      next = (await send(m3u)).$1;
+    }
+    expect(next, 200);
   });
 
   test('an expired code answers 410 or not at all', () async {

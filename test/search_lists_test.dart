@@ -13,6 +13,7 @@ import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/tmdb_enrichment_service.dart';
 import 'package:nox_iptv/widgets/glass_filter_chip.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:nox_iptv/widgets/search_list_tiles.dart';
@@ -24,16 +25,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// database).
 class _Playlists extends PlaylistManager {
   _Playlists(super.storage, super.catalogDb,
-      {this.live = 3, this.vod = 1, this.years = const []});
+      {this.live = 3, this.vod = 1, this.years = const [], this.vodNames});
+
+  /// The movies' names, when a test needs its own.
+  final List<String>? vodNames;
   final int live;
   final int vod;
 
   /// Movie names with these years ("TSN Film A (1984)"; null = none).
   final List<int?> years;
+
+  /// With [vodNames], the same channels each time (as the real lists are).
+  final _kept = <String, List<Channel>>{};
+
   @override
   List<Channel> visibleChannels(
           {String? playlistId, String? groupTitle, required String category}) =>
-      [
+      vodNames == null
+          ? _make(category)
+          : _kept.putIfAbsent(category, () => _make(category));
+
+  List<Channel> _make(String category) => [
         for (var i = 1;
             i <= (category == 'tv' ? live : (category == 'vod' ? vod : 1));
             i++)
@@ -41,14 +53,16 @@ class _Playlists extends PlaylistManager {
               id: '$category$i',
               rawId: '$category$i',
               playlistId: 'p',
-              name: category == 'tv'
-                  ? 'TSN $i'
-                  : category == 'vod' && years.isNotEmpty
-                      ? 'TSN Film ${String.fromCharCode(64 + i)}'
-                          '${years[i - 1] == null ? '' : ' (${years[i - 1]})'}'
-                      : (category == 'vod' && vod > 1
-                          ? 'TSN Film ${i <= 26 ? String.fromCharCode(64 + i) : 'Z${String.fromCharCode(38 + i)}'}'
-                          : 'TSN Story $category'),
+              name: category == 'vod' && vodNames != null
+                  ? vodNames![i - 1]
+                  : category == 'tv'
+                      ? 'TSN $i'
+                      : category == 'vod' && years.isNotEmpty
+                          ? 'TSN Film ${String.fromCharCode(64 + i)}'
+                              '${years[i - 1] == null ? '' : ' (${years[i - 1]})'}'
+                          : (category == 'vod' && vod > 1
+                              ? 'TSN Film ${i <= 26 ? String.fromCharCode(64 + i) : 'Z${String.fromCharCode(38 + i)}'}'
+                              : 'TSN Story $category'),
               group: category,
               url: 'https://example.test/$category$i')
       ];
@@ -113,6 +127,18 @@ class _Epg extends EpgService {
       stop: _at.add(const Duration(minutes: 90)));
 }
 
+/// TMDB says 1999 for everything.
+class _Years extends TmdbEnrichmentService {
+  _Years(super.storage, super.db);
+  @override
+  Future<void> enrichVod(List<Channel> items,
+      {void Function(int, int)? onProgress, bool Function()? stop}) async {
+    for (final c in items) {
+      c.releaseDate = DateTime(1999);
+    }
+  }
+}
+
 void main() {
   late StorageService storage;
   late AppPreferences prefs;
@@ -129,6 +155,7 @@ void main() {
       bool programmes = false,
       String? text = 'tsn',
       List<int?> years = const [],
+      List<String>? vodNames,
       Size size = const Size(1280, 1600)}) async {
     SharedPreferences.setMockInitialValues({});
     storage = StorageService();
@@ -138,8 +165,13 @@ void main() {
     prefs.isTelevision = tv;
     if (wide) prefs.setWideCards(true);
     await storage.setSearchViews(views);
-    playlists = _Playlists(storage, CatalogDatabase(),
-        live: live, vod: years.isNotEmpty ? years.length : vod, years: years);
+    final catalog = CatalogDatabase();
+    if (vodNames != null) await storage.setTmdbApiKey('key');
+    playlists = _Playlists(storage, catalog,
+        live: live,
+        vod: vodNames?.length ?? (years.isNotEmpty ? years.length : vod),
+        years: years,
+        vodNames: vodNames);
     hub = ArchiveService(storage);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -147,6 +179,7 @@ void main() {
     await tester.pumpWidget(MultiProvider(
         providers: [
           Provider<StorageService>.value(value: storage),
+          Provider<CatalogDatabase>.value(value: catalog),
           ChangeNotifierProvider<AppPreferences>.value(value: prefs),
           ChangeNotifierProvider<PlaylistManager>.value(value: playlists),
           ChangeNotifierProvider<ArchiveService>.value(value: hub),
@@ -586,6 +619,26 @@ void main() {
     await tester.tap(find.text('1990s'));
     await tester.pumpAndSettle();
     expect(films(), ['TSN Film C (1999)']);
+    await done(tester);
+  });
+
+  testWidgets('years from TMDB regroup the cards (Best match, no filter)',
+      (tester) async {
+    SearchScreen.debugYearService = _Years.new;
+    addTearDown(() => SearchScreen.debugYearService = null);
+    // The Year picked in an earlier test is kept for the app run.
+    SearchScreen.debugForgetYears();
+    await pump(tester, vodNames: ['TSN Film', 'TSN Film (1999)']);
+    int films() => tester
+        .widgetList<PosterCard>(find.byType(PosterCard))
+        .where((p) => p.title.startsWith('TSN Film'))
+        .length;
+    expect(films(), 2, reason: 'undated apart from dated');
+    await tester.tap(find.widgetWithText(GlassFilterChip, 'Year').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All years'));
+    await tester.pumpAndSettle();
+    expect(films(), 1);
     await done(tester);
   });
 

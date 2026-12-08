@@ -99,7 +99,8 @@ class TmdbEnrichmentService {
   /// time. [onProgress] fires after every title (hit or miss), so a caller
   /// can show real "X of Y" progress.
   Future<void> enrichVod(List<Channel> items,
-      {void Function(int done, int total)? onProgress}) async {
+      {void Function(int done, int total)? onProgress,
+      bool Function()? stop}) async {
     final key = _storage.getTmdbApiKey();
     final now = _now();
     final pending = items
@@ -110,7 +111,7 @@ class TmdbEnrichmentService {
       onProgress?.call(0, 0);
       return;
     }
-    await _enrich(pending, 'movies', items.length, onProgress, (c) async {
+    await _enrich(pending, 'movies', items.length, onProgress, stop, (c) async {
       final art = await _lookup(c.name, c.tmdbId, key, isMovie: true);
       final at = _now().millisecondsSinceEpoch;
       if (art?.releaseDate case final d?) c.releaseDate = d;
@@ -130,7 +131,8 @@ class TmdbEnrichmentService {
 
   /// Same as [enrichVod] for series (`/tv/{id}`, `first_air_date`).
   Future<void> enrichSeries(List<XtreamSeries> items,
-      {void Function(int done, int total)? onProgress}) async {
+      {void Function(int done, int total)? onProgress,
+      bool Function()? stop}) async {
     final key = _storage.getTmdbApiKey();
     final now = _now();
     final pending = items
@@ -141,7 +143,7 @@ class TmdbEnrichmentService {
       onProgress?.call(0, 0);
       return;
     }
-    await _enrich(pending, 'shows', items.length, onProgress, (s) async {
+    await _enrich(pending, 'shows', items.length, onProgress, stop, (s) async {
       final art = await _lookup(s.name, s.tmdbId, key, isMovie: false);
       final at = _now().millisecondsSinceEpoch;
       if (art?.releaseDate case final d?) s.releaseDate = d;
@@ -161,17 +163,18 @@ class TmdbEnrichmentService {
 
   /// Runs [one] over [pending] with [_concurrency] workers; [one] is true
   /// when TMDB had the title and throws when TMDB didn't answer. One Send
-  /// log line at the end.
+  /// log line at the end. [stop] true: no further titles are asked.
   Future<void> _enrich<T>(
       List<T> pending,
       String what,
       int shown,
       void Function(int done, int total)? onProgress,
+      bool Function()? stop,
       Future<bool> Function(T item) one) async {
     final watch = Stopwatch()..start();
     var next = 0, done = 0, found = 0, missing = 0, failed = 0;
     Future<void> worker() async {
-      while (next < pending.length) {
+      while (next < pending.length && !(stop?.call() ?? false)) {
         final item = pending[next++];
         try {
           (await one(item)) ? found++ : missing++;
