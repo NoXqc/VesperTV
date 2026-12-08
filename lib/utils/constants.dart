@@ -835,6 +835,10 @@ class AppConstants {
   /// Per viewer; Main retains its original unsuffixed key.
   static const String keyPaletteId = 'nox_palette_id';
   static const String keyRefinedFinish = 'vesper_refined_finish';
+
+  /// Settings > Appearance > Look > Focus style (per viewer): 'standard' or
+  /// 'quiet' (`FocusLook`).
+  static const String keyFocusStyle = 'vesper_focus_style';
   static const String keyViewerPalettesMigrated =
       'vesper_viewer_palettes_migrated';
 
@@ -1071,6 +1075,16 @@ class AppConstants {
     // "Game Boy" look on real hardware, not gold. It's purely the
     // wordmark's gradient shine; `primary` (the base gold) drives every
     // focus/selected/badge surface.
+    // Owner, 2026-12-08 ("less flashy"): charcoal and soft grey surfaces, a
+    // muted dusty-blue accent that stays readable on dark. Hand-built like
+    // Dark / Gold (`surface`), so no seeded hue creeps in.
+    CyberpunkPalette(
+      id: 'graphite',
+      label: 'Graphite',
+      primary: Color(0xFF9BB0CC),
+      secondary: Color(0xFF66778F),
+      surface: Color(0xFF1D2024),
+    ),
     CyberpunkPalette(
       id: 'dark_gold',
       label: 'Dark / Gold',

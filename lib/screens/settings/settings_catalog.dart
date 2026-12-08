@@ -419,6 +419,19 @@ class SettingsCatalog {
                   'Glossy surfaces, reflections and blur. Uses more graphics resources.'),
               value: prefs.refinedFinish,
               onChanged: prefs.setRefinedFinish),
+          // Owner, 2026-12-08: a "less flashy" look (FocusLook).
+          SettingsChoice(
+              id: 'focus_style',
+              icon: Icons.center_focus_weak,
+              title: tr('Focus style'),
+              help: tr(
+                  'How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.'),
+              options: [
+                SettingsOption('standard', tr('Standard')),
+                SettingsOption('quiet', tr('Quiet')),
+              ],
+              selected: prefs.quietFocus ? 'quiet' : 'standard',
+              onPick: (v) => prefs.setQuietFocus(v == 'quiet')),
           SettingsToggle(
               id: 'minimalist',
               icon: Icons.crop_square,

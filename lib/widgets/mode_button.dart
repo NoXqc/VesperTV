@@ -1,3 +1,4 @@
+import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 import 'package:flutter/material.dart';
 
@@ -55,19 +56,35 @@ class _ModeButtonState extends State<ModeButton> {
     // `scheme.primary` already resolves to white (see
     // `buildPaletteColorScheme`), so no palette-specific branching is
     // needed here at all.
-    final focusForeground = scheme.primary;
+    // Focus style Quiet (FocusLook): tint + off-white outline + white text
+    // on focus, a side bar for the selected choice, no glow.
+    final quiet = FocusLook.of(context);
+    final focusForeground = FocusLook.focusedText(context, scheme.primary);
     final borderSide = _focused
-        ? BorderSide(color: scheme.primary, width: 2)
+        ? (quiet
+            ? const BorderSide(
+                color: FocusLook.outline, width: FocusLook.outlineWidth)
+            : BorderSide(color: scheme.primary, width: 2))
         : BorderSide(
-            color: widget.selected ? scheme.primary : scheme.outline,
-            width: widget.selected ? 1.5 : 1);
+            color: widget.selected && !quiet ? scheme.primary : scheme.outline,
+            width: widget.selected && !quiet ? 1.5 : 1);
     return Container(
       // Always present (even with an empty shadow list) rather than
       // conditionally wrapped — MinimalGlassFocus's own doc comment has
       // the full story on why changing a focus widget's ancestor shape
       // between builds corrupts its FocusNode on real hardware; the same
       // rule applies here, one level up.
-      decoration: RefinedFinish.decorate(
+      decoration: quiet
+          ? (_focused
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  color: FocusLook.tint)
+              : widget.selected
+                  ? FocusLook.selectedBar(scheme.primary,
+                      base: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8)))
+                  : BoxDecoration(borderRadius: BorderRadius.circular(8)))
+          : RefinedFinish.decorate(
           context,
           BoxDecoration(
             borderRadius: BorderRadius.circular(8),
@@ -111,6 +128,7 @@ class _ModeButtonState extends State<ModeButton> {
             focusNode: widget.focusNode,
             autofocus: widget.autofocus,
             borderRadius: BorderRadius.circular(8),
+            focusColor: quiet ? Colors.transparent : null,
             onTap: widget.onTap,
             onFocusChange: (f) => setState(() => _focused = f),
             child: Padding(
@@ -127,7 +145,10 @@ class _ModeButtonState extends State<ModeButton> {
                     // `buildPaletteColorScheme`'s own doc comment for why
                     // (Habs: white contour/text, blue icons).
                     Icon(widget.icon,
-                        size: 18, color: _focused ? scheme.tertiary : null),
+                        size: 18,
+                        color: _focused
+                            ? FocusLook.focusedText(context, scheme.tertiary)
+                            : null),
                     const SizedBox(width: 8),
                   ],
                   Flexible(

@@ -1251,6 +1251,12 @@ const Map<String, String> kUk = {
   "Red": "Червоний",
   "Blue": "Синій",
   "Dark / Gold": "Темний / Золотий",
+  "Graphite": "Графіт",
+  "Focus style": "Стиль фокуса",
+  "Standard": "Стандартний",
+  "Quiet": "Стриманий",
+  "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
+      "Як виглядає вибраний елемент. Стриманий: легке підняття з тонким контуром і світлим відтінком, без сяйва й золотої рамки, без Вишуканого оформлення. Лише для цього профілю.",
   "Cleared — TMDB sorting is now off": "Очищено — сортування TMDB вимкнено",
   "Saved — key verified with TMDB ✓": "Збережено — ключ перевірено в TMDB ✓",
   "Saved, but TMDB rejected this key — double-check it's correct":

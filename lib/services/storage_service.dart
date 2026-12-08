@@ -1710,6 +1710,12 @@ class StorageService {
   Future<void> setRefinedFinish(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyRefinedFinish), value);
 
+  /// See [AppConstants.keyFocusStyle]; Standard unless set.
+  bool getQuietFocus() =>
+      _prefs.getString(_vk(AppConstants.keyFocusStyle)) == 'quiet';
+  Future<void> setQuietFocus(bool quiet) => _prefs.setString(
+      _vk(AppConstants.keyFocusStyle), quiet ? 'quiet' : 'standard');
+
   String getPaletteId() =>
       _prefs.getString(_vk(AppConstants.keyPaletteId)) ??
       AppConstants.cyberpunkPalettes.first.id;

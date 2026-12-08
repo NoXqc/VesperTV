@@ -4,6 +4,7 @@ import '../services/music/music_player.dart';
 import '../widgets/programme_art_view.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/group_multi_pick.dart';
+import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 import 'dart:async';
 import 'dart:io';
@@ -5871,7 +5872,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     return Theme(
       data: RefinedFinish.apply(
           ThemeData(colorScheme: darkScheme, useMaterial3: true),
-          prefs.refinedFinish),
+          prefs.refinedFinish,
+          quiet: prefs.quietFocus),
       // Back walks out one column at a time — content -> groups -> tabs —
       // and only exits the app from the tabs column (it used to exit
       // straight from anywhere, including deep inside the guide).
@@ -10162,16 +10164,22 @@ class _SelectableRowState extends State<_SelectableRow> {
     final isPlaying = widget.selected && !_focused;
     final unfocusedColor =
         isPlaying ? Colors.transparent : Colors.white.withValues(alpha: 0.04);
-    final focusedForeground = scheme.primary;
+    // Focus style Quiet (FocusLook): tint + off-white outline + white text
+    // on focus, the selected / playing row's mark is a side bar.
+    final quiet = FocusLook.of(context);
+    final focusedForeground = FocusLook.focusedText(context, scheme.primary);
     final foregroundColor = _focused
         ? focusedForeground
-        : (isPlaying ? scheme.primary : Colors.white);
+        : (isPlaying && !quiet ? scheme.primary : Colors.white);
     // `scheme.tertiary` — a dedicated icon/symbol-glyph accent, separate
     // from the text/border/gradient accent (`scheme.primary`) — see
     // `buildPaletteColorScheme`'s own doc comment for why (Habs: white
     // contour/text, blue icons).
-    final iconColor =
-        (_focused || isPlaying) ? scheme.tertiary : Colors.white70;
+    final iconColor = quiet
+        ? (_focused || isPlaying ? Colors.white : Colors.white70)
+        : (_focused || isPlaying)
+            ? scheme.tertiary
+            : Colors.white70;
     final leadingWidget = widget.leading ??
         Icon(widget.icon, color: iconColor, size: _rowIconSize);
     // Compact UI: one size smaller than the row's own (14 = body text).
@@ -10185,7 +10193,17 @@ class _SelectableRowState extends State<_SelectableRow> {
         // below has the full story on why changing a focus widget's
         // ancestor shape between builds corrupts its FocusNode on real
         // hardware; the same rule applies one level up, here.
-        decoration: RefinedFinish.decorate(
+        decoration: quiet
+            ? (_focused
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    color: FocusLook.tint)
+                : widget.selected
+                    ? FocusLook.selectedBar(scheme.primary,
+                        base: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8)))
+                    : BoxDecoration(borderRadius: BorderRadius.circular(8)))
+            : RefinedFinish.decorate(
             context,
             BoxDecoration(
               borderRadius: BorderRadius.circular(8),
@@ -10244,14 +10262,19 @@ class _SelectableRowState extends State<_SelectableRow> {
               // live focus state itself, since that state no longer has a
               // solid fill of its own to lean on.
               side: _focused
-                  ? BorderSide(color: scheme.primary, width: 2.5)
-                  : widget.selected
+                  ? (quiet
+                      ? const BorderSide(
+                          color: FocusLook.outline,
+                          width: FocusLook.outlineWidth)
+                      : BorderSide(color: scheme.primary, width: 2.5))
+                  : widget.selected && !quiet
                       ? BorderSide(color: scheme.primary, width: 1.5)
                       : BorderSide.none,
             ),
             child: InkWell(
               focusNode: widget.focusNode,
               borderRadius: BorderRadius.circular(8),
+              focusColor: quiet ? Colors.transparent : null,
               onTap: widget.onTap,
               onLongPress: widget.onLongPress,
               onFocusChange: (f) {
@@ -10261,7 +10284,8 @@ class _SelectableRowState extends State<_SelectableRow> {
               },
               child: _StyledRowBox(
                   liveStyleId: widget.liveStyleId,
-                  animate: _focused,
+                  // Quiet: live styles keep their rest frame.
+                  animate: _focused && !quiet,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
                     gradient: widget.tint == null || _focused
@@ -10703,7 +10727,9 @@ class _GroupRowState extends State<_GroupRow> {
     // "Favourites" pseudo-entry and the sidebar tabs go through
     // `_SelectableRow`; every actual group from the playlist renders
     // through here instead).
-    final focusedForeground = scheme.primary;
+    // Focus style Quiet (FocusLook): see _SelectableRow.
+    final quiet = FocusLook.of(context);
+    final focusedForeground = FocusLook.focusedText(context, scheme.primary);
     // Focused or merely selected, both are border-only now (see `side:`
     // below) rather than a filled block — see `_SelectableRow`'s doc
     // comment for the full story.
@@ -10721,7 +10747,9 @@ class _GroupRowState extends State<_GroupRow> {
     // from the text/border/gradient accent (`focusedForeground`) — see
     // `buildPaletteColorScheme`'s own doc comment for why (Habs: white
     // contour/text, blue icons).
-    final iconColor = highlighted ? scheme.tertiary : Colors.white70;
+    final iconColor = highlighted
+        ? (quiet ? Colors.white : scheme.tertiary)
+        : Colors.white70;
 
     // Compact UI: one size smaller (see _SelectableRow).
     final fontSize = _compactUi ? (widget.fontSize ?? 14) - 1 : widget.fontSize;
@@ -10764,7 +10792,18 @@ class _GroupRowState extends State<_GroupRow> {
               // comment just below has the full story on why changing a
               // focus widget's ancestor shape between builds corrupts its
               // FocusNode on real hardware.
-              decoration: RefinedFinish.decorate(
+              decoration: quiet && !widget.moving
+                  ? (_focused
+                      ? BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          color: FocusLook.tint)
+                      : widget.selected
+                          ? FocusLook.selectedBar(scheme.primary,
+                              base: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8)))
+                          : BoxDecoration(
+                              borderRadius: BorderRadius.circular(8)))
+                  : RefinedFinish.decorate(
                   context,
                   BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
@@ -10807,8 +10846,12 @@ class _GroupRowState extends State<_GroupRow> {
                     side: widget.moving
                         ? BorderSide(color: scheme.tertiary, width: 3)
                         : _focused
-                            ? BorderSide(color: scheme.primary, width: 2.5)
-                            : widget.selected
+                            ? (quiet
+                                ? const BorderSide(
+                                    color: FocusLook.outline,
+                                    width: FocusLook.outlineWidth)
+                                : BorderSide(color: scheme.primary, width: 2.5))
+                            : widget.selected && !quiet
                                 ? BorderSide(color: scheme.primary, width: 1.5)
                                 : BorderSide.none,
                   ),
@@ -10817,7 +10860,8 @@ class _GroupRowState extends State<_GroupRow> {
                   // shape whatever the colour.
                   child: _StyledRowBox(
                     liveStyleId: widget.moving ? null : widget.liveStyleId,
-                    animate: _focused,
+                    // Quiet: live styles keep their rest frame.
+                    animate: _focused && !quiet,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
                       gradient: tint == null ? null : groupColorFade(tint),
@@ -15634,6 +15678,10 @@ class _ProgramBlockState extends State<_ProgramBlock> {
     // the gradient was blending toward the focus-text white instead of
     // the actual brand red before this split existed).
     final gradientAccent = scheme.primaryContainer;
+    // Focus style Quiet (FocusLook): the focused cell gets the tint, the
+    // off-white outline and white text; no sheen, no glow.
+    final quiet = FocusLook.of(context);
+    final focusText = FocusLook.focusedText(context, accent);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1),
       // Same HoldToActivate-over-InkWell shape as the plain live list's
@@ -15707,7 +15755,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         color: _focused
-                            ? accent
+                            ? focusText
                             : widget.program == null
                                 ? Colors.white54
                                 : widget.ended
@@ -15739,7 +15787,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                           context,
                           BoxDecoration(
                             color: _focused
-                                ? null
+                                ? (quiet ? FocusLook.tint : null)
                                 : widget.isNow
                                     ? (widget.translucent
                                         // Preserve the original cell contrast at
@@ -15754,7 +15802,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                             // Same real diagonal sheen as `_SelectableRow`'s own focus
                             // fix — see its doc comment for why a flat `black87` fill
                             // photographed as more "filled" than it read live.
-                            gradient: _focused
+                            gradient: _focused && !quiet
                                 ? LinearGradient(
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
@@ -15773,7 +15821,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                             // turn transparent black into a black line).
                             border: Border.all(
                               color: _focused
-                                  ? accent
+                                  ? (quiet ? FocusLook.outline : accent)
                                   : _columnLineColor?.a == 0
                                       ? Colors.transparent
                                       : widget.isNow
@@ -15785,7 +15833,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                               width: _focused ? 2 : (widget.isNow ? 1.5 : 1),
                             ),
                             borderRadius: BorderRadius.circular(6),
-                            boxShadow: GlassBlur.shadows(_focused
+                            boxShadow: GlassBlur.shadows(_focused && !quiet
                                 ? [
                                     BoxShadow(
                                         color: accent.withValues(alpha: 0.5),

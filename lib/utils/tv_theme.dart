@@ -1,3 +1,4 @@
+import 'focus_look.dart';
 import 'refined_finish.dart';
 
 import 'package:flutter/material.dart';
@@ -55,6 +56,30 @@ ColorScheme buildPaletteColorScheme(
       // since gold has no highlight substitute to diverge from.
       tertiary: palette.primary,
       surface: isDark ? Colors.black : Colors.white,
+      surfaceTint: Colors.transparent,
+    );
+  }
+  if (palette.surface case final surface?) {
+    // Graphite: charcoal surfaces, soft grey lines, a muted accent.
+    final base = isDark ? const ColorScheme.dark() : const ColorScheme.light();
+    return base.copyWith(
+      primary: palette.primary,
+      onPrimary: const Color(0xFF12161C),
+      primaryContainer: palette.primary,
+      onPrimaryContainer: palette.primary,
+      secondary: palette.secondary,
+      onSecondary: Colors.white,
+      secondaryContainer: palette.secondary.withValues(alpha: 0.22),
+      onSecondaryContainer: palette.primary,
+      tertiary: palette.primary,
+      surface: isDark ? surface : Colors.white,
+      surfaceContainerLowest: isDark ? const Color(0xFF16181B) : null,
+      surfaceContainerLow: isDark ? const Color(0xFF212428) : null,
+      surfaceContainer: isDark ? const Color(0xFF26292E) : null,
+      surfaceContainerHigh: isDark ? const Color(0xFF2C3035) : null,
+      surfaceContainerHighest: isDark ? const Color(0xFF33373D) : null,
+      outline: isDark ? const Color(0xFF6B7178) : null,
+      outlineVariant: isDark ? const Color(0xFF3E4248) : null,
       surfaceTint: Colors.transparent,
     );
   }
@@ -177,7 +202,12 @@ class MinimalGlassFocus extends StatelessWidget {
             // rule 13, 2026-11-13.
             child: active
                 ? DecoratedBox(
-                    decoration: BoxDecoration(
+                    // Focus style Quiet never gets here with Refined finish
+                    // on (RefinedFinish.apply turns it off), but a caller
+                    // passing `active` itself gets the quiet row.
+                    decoration: FocusLook.of(context)
+                        ? FocusLook.row(BorderRadius.circular(borderRadius))
+                        : BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.07),
                       borderRadius: BorderRadius.circular(borderRadius),
                       border: Border.all(
@@ -212,7 +242,8 @@ Widget withTvThemeIfNeeded(BuildContext context, WidgetBuilder builder) {
               AppConstants.tvLayoutWidthThreshold);
   if (!isTv) return Builder(builder: builder);
   return Theme(
-      data: tvThemeFor(prefs.palette, prefs.refinedFinish),
+      data: tvThemeFor(prefs.palette, prefs.refinedFinish,
+          quiet: prefs.quietFocus),
       child: Builder(builder: builder));
 }
 
@@ -221,17 +252,18 @@ Widget withTvThemeIfNeeded(BuildContext context, WidgetBuilder builder) {
 /// memo missed too) and `Theme` rebuilt everything under it on every
 /// setState of Sports Trak, the player, Search, title pages (CLAUDE.md §10
 /// "Frame cost on weak boxes" (2)).
-ThemeData tvThemeFor(CyberpunkPalette palette, bool refinedFinish) {
-  final key = (palette, refinedFinish);
+ThemeData tvThemeFor(CyberpunkPalette palette, bool refinedFinish,
+    {bool quiet = false}) {
+  final key = (palette, refinedFinish, quiet);
   final cached = _tvThemes[key];
   if (cached != null) return cached;
   if (_tvThemes.length >= 16) _tvThemes.clear();
-  return _tvThemes[key] = _tvTheme(palette, refinedFinish);
+  return _tvThemes[key] = _tvTheme(palette, refinedFinish, quiet);
 }
 
-final _tvThemes = <(CyberpunkPalette, bool), ThemeData>{};
+final _tvThemes = <(CyberpunkPalette, bool, bool), ThemeData>{};
 
-ThemeData _tvTheme(CyberpunkPalette palette, bool refinedFinish) {
+ThemeData _tvTheme(CyberpunkPalette palette, bool refinedFinish, bool quiet) {
   // The Minimalist palette deliberately does NOT seed the app's whole
   // ColorScheme from its own primary/secondary the way every other
   // palette does — those two colors are reserved for the wordmark alone
@@ -294,7 +326,8 @@ ThemeData _tvTheme(CyberpunkPalette palette, bool refinedFinish) {
         iconButtonTheme:
             IconButtonThemeData(style: _tvButtonStyle(scheme, isIcon: true)),
       ),
-      refinedFinish);
+      refinedFinish,
+      quiet: quiet);
 }
 
 /// Every palette now gets the same border + accent-colored text focus

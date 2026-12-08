@@ -1313,6 +1313,12 @@ const Map<String, String> kIt = {
   'Red': "Rosso",
   'Blue': "Blu",
   'Dark / Gold': "Nero / Oro",
+  "Graphite": "Grafite",
+  "Focus style": "Stile del focus",
+  "Standard": "Standard",
+  "Quiet": "Discreto",
+  "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
+      "Come appare l'elemento selezionato. Discreto: si solleva appena con un contorno sottile e una tinta leggera, senza bagliore né anello dorato, e senza Finitura raffinata. Solo per questo profilo.",
 
   // ── TMDB ─────────────────────────────────────────────────────────────
   'Cleared — TMDB sorting is now off':

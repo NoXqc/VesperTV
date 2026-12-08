@@ -716,6 +716,16 @@ class AppPreferences extends ChangeNotifier {
 
   bool refinedFinish = false;
 
+  /// Focus style Quiet (`FocusLook`): no glow / gold ring, a light lift and
+  /// tint instead. Per viewer.
+  bool quietFocus = false;
+
+  void setQuietFocus(bool value) {
+    quietFocus = value;
+    _storage.setQuietFocus(value);
+    notifyListeners();
+  }
+
   void setRefinedFinish(bool value) {
     refinedFinish = value;
     _storage.setRefinedFinish(value);
@@ -724,6 +734,7 @@ class AppPreferences extends ChangeNotifier {
 
   Future<void> init() async {
     refinedFinish = _storage.getRefinedFinish();
+    quietFocus = _storage.getQuietFocus();
     showClock = _storage.getShowClock();
     playerClock = _storage.getPlayerClock();
     palette = _paletteById(_storage.getPaletteId());
@@ -818,6 +829,7 @@ class AppPreferences extends ChangeNotifier {
   void reloadPaletteForViewer() {
     palette = _paletteById(_storage.getPaletteId());
     refinedFinish = _storage.getRefinedFinish();
+    quietFocus = _storage.getQuietFocus();
     guideViewMode = _storage.getGuideViewMode();
     guideFullVideo = _storage.getGuideFullVideo();
     guideExpanded = _storage.getGuideExpanded();

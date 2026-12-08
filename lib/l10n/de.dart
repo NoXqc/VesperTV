@@ -1257,6 +1257,12 @@ const Map<String, String> kDe = {
   "Red": "Rot",
   "Blue": "Blau",
   "Dark / Gold": "Dunkel / Gold",
+  "Graphite": "Graphit",
+  "Focus style": "Fokus-Stil",
+  "Standard": "Standard",
+  "Quiet": "Dezent",
+  "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
+      "Wie das ausgewählte Element angezeigt wird. Dezent: leicht angehoben mit dünnem Rahmen und heller Tönung, ohne Leuchten oder goldenen Ring und ohne Verfeinerte Optik. Nur für dieses Profil.",
   "Cleared — TMDB sorting is now off":
       "Entfernt – TMDB-Sortierung ist jetzt aus",
   "Saved — key verified with TMDB ✓":

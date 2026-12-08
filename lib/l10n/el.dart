@@ -1281,6 +1281,12 @@ const Map<String, String> kEl = {
   "Red": "Κόκκινο",
   "Blue": "Μπλε",
   "Dark / Gold": "Σκούρο / Χρυσό",
+  "Graphite": "Γραφίτης",
+  "Focus style": "Στυλ εστίασης",
+  "Standard": "Κανονικό",
+  "Quiet": "Διακριτικό",
+  "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
+      "Πώς εμφανίζεται το επιλεγμένο στοιχείο. Διακριτικό: ελαφριά ανύψωση με λεπτό περίγραμμα και ανοιχτή απόχρωση, χωρίς λάμψη ή χρυσό δαχτυλίδι και χωρίς Εκλεπτυσμένο φινίρισμα. Μόνο για αυτό το προφίλ.",
   "Cleared — TMDB sorting is now off":
       "Καθαρίστηκε — η ταξινόμηση TMDB είναι πλέον ανενεργή",
   "Saved — key verified with TMDB ✓":

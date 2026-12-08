@@ -1613,3 +1613,32 @@ the owner ("newer" or by years).
 - Also on this branch: one-time search index builds wait for the remote to rest 30 s (`UserActivity`); Android shows no
   programmes (at once) until the guide's title list exists, instead of the 6-7 s sieve.
 Tests: search_lists_test (+4), catalog_search_test (+2), search_sort_test (4), programme_search_test (+2).
+
+## Focus style Quiet + Graphite (2026-12-08, `claude/quiet-focus`)
+Owner-approved ("less flashy"; some users want less glow). Settings > Appearance > Look > **Focus style**: Standard
+(as before) / Quiet. Per viewer (`vesper_focus_style` via `_vk`, reloaded by `reloadPaletteForViewer`), AI settings key
+`focus_style`. One shared Dart look for every platform.
+- **One switch point:** `FocusLook` (lib/utils/focus_look.dart), a ThemeExtension put on every theme by
+  `RefinedFinish.apply(base, refined, quiet:)` (root theme in main.dart, the TV home's theme, `tvThemeFor`, which caches
+  per palette + finish + focus style). Quiet forces `RefinedFinish` off (no gloss / bevel / reflection) and gives the
+  filled / outlined / text / icon buttons a quiet focus style. Widgets read `FocusLook.of(context)` and the helpers:
+  `zoom` (cards at most 1.03), `duration` (focus animations at most 120 ms), `curve` (ease-out, no overshoot),
+  `focusedText` (white instead of the accent), `card` (2 px off-white outline at 60 % + one static dark shadow),
+  `row` (white tint ~13 % + outline), `selectedBar` (a painted 3 px accent bar at the start side: a rounded box
+  can't take a one-sided border).
+- **Widgets routed through it:** TvMenuTile (tint via ListTile's focusColor: a coloured box above a ListTile asserts),
+  ModeButton, TvDialogOption, glass / roll-down menu rows (`GlassMenuSurface.rowDecoration`), MinimalGlassFocus,
+  PosterCard, the TV home's `_SelectableRow` (tabs, live list) + `_GroupRow` (groups, live styles keep their rest frame),
+  Timeline programme blocks, the player's options-row tiles, bar buttons and ring buttons.
+- **Not yet routed (Standard look still in Quiet):** screen-specific focus visuals in series / movie title pages,
+  Sports Trak cards, Search list tiles, Media Hub spotlight / rail, Home, Recordings, profile cards, Multiview.
+- **Still in Quiet (`claude/quiet-pills`):** the decorations that loop never start their controller and keep their rest
+  frame: Sports RedZone's breathing, Multiview's SWAP blink (Android + computers / Apple, stays lit), the cast bubbles'
+  drift on title pages. The WATCHING / LIVE tags and the Sports hero / team glow have no looping animation in the code
+  (nothing to stop). The Vesper orb's pulse is left: it only runs while Vesper thinks (status, not decoration).
+- **Cost:** none added: a static shadow, no BackdropFilter, no repeating controllers; quiet decorations are consts.
+- **Graphite** palette (`graphite`): hand-built scheme like Dark / Gold (`CyberpunkPalette.surface` = charcoal
+  `#1D2024`, surface containers / outlines in soft greys), accent dusty blue `#9BB0CC` (contrast 7+ on its surface),
+  secondary `#66778F`. In the registry, Settings' Theme color, the AI `theme` choices, 8 languages.
+- Contrast checked in tests (focus_style_test): outline vs page 6.7:1 on Dark / Gold, 6.1:1 on Graphite; white text
+  on the tint > 10:1. Not checked on a TV from 3 m yet.
