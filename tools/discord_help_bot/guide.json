@@ -72,6 +72,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "19bcf782b4cc7a33",
+    "category": "Live TV",
+    "title": "Sort and filter what Search found",
+    "answer": "Movies and TV Shows (yours and the Media Hub's) list the best matches first: the title itself, then titles that start with what you typed, then the rest. Beside each category's Row / Grid switch, Sort orders them Best match, Newest first, Oldest first, A to Z or Z to A (kept for your profile), and Year keeps one decade or one year, with how many titles each has. Remote: Right from the switch to Sort, then Year; Down goes to the results.",
+    "controls": "Search › Movies / TV Shows › Sort · Year",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "fbdb5516422d7758",
     "category": "Live TV",
     "title": "Find a show in the TV guide",

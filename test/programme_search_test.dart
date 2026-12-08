@@ -5,6 +5,7 @@ import 'package:nox_iptv/models/epg_program.dart';
 import 'package:nox_iptv/services/epg_database.dart';
 import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/perf_diagnostics.dart';
+import 'package:nox_iptv/services/user_activity.dart';
 import 'package:nox_iptv/services/programme_search.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/title_search.dart';
@@ -243,6 +244,47 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
       expect(await built(), isTrue);
+    });
+
+    // LOG-EV8DPH: built while the owner used Search, the title index held
+    // guide reads 10.8 s.
+    test('the one-time build waits for the remote to rest', () async {
+      await db.execute('DROP INDEX idx_programme_stop_start_title');
+      final fresh =
+          EpgService(StorageService(), database: EpgDatabase(database: db));
+      Future<bool> built() async =>
+          (await db.rawQuery("SELECT 1 FROM sqlite_master WHERE name = "
+                  "'idx_programme_stop_start_title'"))
+              .isNotEmpty;
+      UserActivity.debugNote(DateTime.now());
+      fresh.buildSearchIndexWhenIdle();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(await built(), isFalse, reason: 'a key a moment ago');
+      UserActivity.debugNote(DateTime.now().subtract(UserActivity.buildQuiet));
+      fresh.buildSearchIndexWhenIdle();
+      for (var i = 0; i < 20 && !await built(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(await built(), isTrue);
+      UserActivity.debugNote(null);
+    });
+
+    test('a remote that never rests holds the build half an hour at most', () {
+      UserActivity.note();
+      expect(UserActivity.holdBuild(0), isTrue);
+      expect(UserActivity.holdBuild(UserActivity.maxBuildWaits), isFalse);
+      UserActivity.debugNote(null);
+      expect(UserActivity.holdBuild(0), isFalse);
+    });
+
+    // LOG-EV8DPH: before its title list, each search sieved 6-7.6 s.
+    test('Android without the title list yet: nothing, at once', () async {
+      await db.delete('title_list');
+      final fresh =
+          EpgService(StorageService(), database: EpgDatabase(database: db));
+      EpgService.sieveWithoutTitleList = false;
+      addTearDown(() => EpgService.sieveWithoutTitleList = true);
+      expect(await fresh.searchProgrammes('hockey night'), isEmpty);
     });
 
     test('while a guide update writes, nothing is asked: the last answer',

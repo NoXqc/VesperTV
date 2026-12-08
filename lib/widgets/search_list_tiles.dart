@@ -456,9 +456,13 @@ class SearchViewSwitch extends StatefulWidget {
     required this.scale,
     this.onFocusGained,
     this.grid = false,
+    this.onRight,
   });
 
   final FocusNode focusNode;
+
+  /// Right: the heading's next control (Search's Sort chip), if any.
+  final VoidCallback? onRight;
 
   /// The second view: a list (false) or a poster grid (true) when [list].
   final bool list;
@@ -482,6 +486,12 @@ class _SearchViewSwitchState extends State<SearchViewSwitch> {
         key == LogicalKeyboardKey.gameButtonA;
     if (ok) {
       if (event is KeyDownEvent) widget.onChanged(!widget.list);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight &&
+        widget.onRight != null &&
+        event is KeyDownEvent) {
+      widget.onRight!();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowLeft ||

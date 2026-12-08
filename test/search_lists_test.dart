@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +13,7 @@ import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/widgets/glass_filter_chip.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:nox_iptv/widgets/search_list_tiles.dart';
 import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
@@ -20,9 +23,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// [live] TSN channels; [vod] movies and one show (M3U, no catalog
 /// database).
 class _Playlists extends PlaylistManager {
-  _Playlists(super.storage, super.catalogDb, {this.live = 3, this.vod = 1});
+  _Playlists(super.storage, super.catalogDb,
+      {this.live = 3, this.vod = 1, this.years = const []});
   final int live;
   final int vod;
+
+  /// Movie names with these years ("TSN Film A (1984)"; null = none).
+  final List<int?> years;
   @override
   List<Channel> visibleChannels(
           {String? playlistId, String? groupTitle, required String category}) =>
@@ -36,9 +43,12 @@ class _Playlists extends PlaylistManager {
               playlistId: 'p',
               name: category == 'tv'
                   ? 'TSN $i'
-                  : (category == 'vod' && vod > 1
-                      ? 'TSN Film ${i <= 26 ? String.fromCharCode(64 + i) : 'Z${String.fromCharCode(38 + i)}'}'
-                      : 'TSN Story $category'),
+                  : category == 'vod' && years.isNotEmpty
+                      ? 'TSN Film ${String.fromCharCode(64 + i)}'
+                          '${years[i - 1] == null ? '' : ' (${years[i - 1]})'}'
+                      : (category == 'vod' && vod > 1
+                          ? 'TSN Film ${i <= 26 ? String.fromCharCode(64 + i) : 'Z${String.fromCharCode(38 + i)}'}'
+                          : 'TSN Story $category'),
               group: category,
               url: 'https://example.test/$category$i')
       ];
@@ -51,8 +61,12 @@ class _Epg extends EpgService {
   final bool programmes;
   final _at = DateTime.now();
 
-  /// Programme searches asked of the guide.
+  /// Programme searches asked of the guide, and their words.
   int calls = 0;
+  final asked = <String>[];
+
+  /// Holds every answer until completed (a slow guide).
+  Completer<void>? gate;
 
   @override
   Future<List<EpgProgram>> searchProgrammes(String query,
@@ -61,6 +75,8 @@ class _Epg extends EpgService {
       int limit = 300,
       int sieve = 1000}) async {
     calls++;
+    asked.add(query);
+    await gate?.future;
     return !programmes || !query.toLowerCase().contains('tsn')
         ? const []
         : [
@@ -112,6 +128,7 @@ void main() {
       bool wide = false,
       bool programmes = false,
       String? text = 'tsn',
+      List<int?> years = const [],
       Size size = const Size(1280, 1600)}) async {
     SharedPreferences.setMockInitialValues({});
     storage = StorageService();
@@ -121,7 +138,8 @@ void main() {
     prefs.isTelevision = tv;
     if (wide) prefs.setWideCards(true);
     await storage.setSearchViews(views);
-    playlists = _Playlists(storage, CatalogDatabase(), live: live, vod: vod);
+    playlists = _Playlists(storage, CatalogDatabase(),
+        live: live, vod: years.isNotEmpty ? years.length : vod, years: years);
     hub = ArchiveService(storage);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -140,6 +158,8 @@ void main() {
             home: const SearchScreen(initialScope: 'all'))));
     if (text != null) {
       await tester.enterText(find.byType(TextField), text);
+      // Results follow the text once typing pauses.
+      await tester.pump(const Duration(milliseconds: 400));
     }
     await tester.pumpAndSettle();
   }
@@ -399,6 +419,8 @@ void main() {
         // On TV the field takes typing after OK (TvTextFieldGate).
         await press(tester, LogicalKeyboardKey.select);
         await tester.enterText(find.byType(TextField), 'tsn');
+        // Results follow the text once typing pauses.
+        await tester.pump(const Duration(milliseconds: 400));
         await tester.pumpAndSettle();
         // The keyboard closes (Back on the remote): the field is read-only
         // again and Down goes to the results.
@@ -472,11 +494,126 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(epg.calls, 0, reason: 'nothing typed');
     await tester.enterText(find.byType(TextField), 'ts');
+    // Results follow the text once typing pauses.
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(epg.calls, 0, reason: 'two letters');
     await tester.enterText(find.byType(TextField), 'tsn');
+    // Results follow the text once typing pauses.
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(epg.calls, 1);
+    await done(tester);
+  });
+
+  // LOG-EV8DPH (owner's work Fire Stick, 2026-12-08): every keystroke
+  // rebuilt the page (425-517 ms) and asked the catalog again, queries
+  // queueing up behind each other.
+  testWidgets('typing quickly asks once, when typing pauses', (tester) async {
+    await pump(tester, programmes: true, text: null);
+    for (final t in ['t', 'ts', 'tsn', 'tsn h', 'tsn ho']) {
+      await tester.enterText(find.byType(TextField), t);
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(epg.asked, isEmpty, reason: 'still typing');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(epg.asked, ['tsn ho']);
+    await done(tester);
+  });
+
+  testWidgets("the keyboard's search key doesn't wait for the pause",
+      (tester) async {
+    await pump(tester, programmes: true, text: null);
+    await tester.enterText(find.byType(TextField), 'tsn');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(epg.asked, ['tsn']);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(epg.asked, ['tsn'], reason: 'asked once');
+    await done(tester);
+  });
+
+  testWidgets('a slow answer: words typed meanwhile wait, the newest only',
+      (tester) async {
+    await pump(tester, programmes: true, text: null);
+    final gate = epg.gate = Completer<void>();
+    Future<void> typeAndPause(String t) async {
+      await tester.enterText(find.byType(TextField), t);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await typeAndPause('tsn');
+    await typeAndPause('tsn h');
+    await typeAndPause('tsn ho');
+    expect(epg.asked, ['tsn'], reason: 'one at a time');
+    epg.gate = null;
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(epg.asked, ['tsn', 'tsn ho'], reason: 'the newest words only');
+    await done(tester);
+  });
+
+  // cillfog (Discord) and the owner, 2026-12-08: sort the results, filter
+  // them by years.
+  testWidgets('Movies: Sort and Year chips; newest first, a decade',
+      (tester) async {
+    await pump(tester, years: [1984, 2019, 1999, null]);
+    expect(find.byType(GlassFilterChip), findsNWidgets(4),
+        reason: 'Movies and TV Shows each: Sort, Year');
+    List<String> films() => [
+          for (final p
+              in tester.widgetList<PosterCard>(find.byType(PosterCard)))
+            if (p.title.startsWith('TSN Film')) p.title
+        ];
+    expect(films(), hasLength(4));
+
+    await tester.tap(find.widgetWithText(GlassFilterChip, 'Sort').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Newest first'));
+    await tester.pumpAndSettle();
+    expect(films(), [
+      'TSN Film B (2019)',
+      'TSN Film C (1999)',
+      'TSN Film A (1984)',
+      'TSN Film D',
+    ]);
+    expect(storage.getSearchSorts()['movies'], 'newest');
+
+    await tester.tap(find.widgetWithText(GlassFilterChip, 'Year').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1990s'));
+    await tester.pumpAndSettle();
+    expect(films(), ['TSN Film C (1999)']);
+    await done(tester);
+  });
+
+  testWidgets('the remote: switch, Sort, Year; Down = the results',
+      (tester) async {
+    await pump(tester, years: [1984, 2019]);
+    final sw = tester
+        .widgetList<SearchViewSwitch>(find.byType(SearchViewSwitch))
+        .elementAt(1); // Live TV's first, then Movies'
+    sw.focusNode.requestFocus();
+    await tester.pumpAndSettle();
+    String chip() {
+      final f = FocusManager.instance.primaryFocus;
+      final c = f?.context?.findAncestorWidgetOfExactType<GlassFilterChip>();
+      return c?.label ?? '?';
+    }
+
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(chip(), 'Sort');
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(chip(), 'Year');
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(chip(), 'Sort');
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(sw.focusNode.hasPrimaryFocus, isTrue);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(), startsWith('TSN Film'));
     await done(tester);
   });
 

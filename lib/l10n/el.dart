@@ -5510,6 +5510,9 @@ const Map<String, String> kEl = {
   'Playlists and Media Hub apart': 'Λίστες και Media Hub χωριστά',
   "Your playlists' movies and shows and the Media Hub's together in one row, or in two rows you can move or hide on their own. Just for this profile.":
       'Οι ταινίες και οι σειρές των λιστών σας και του Media Hub μαζί σε μία σειρά, ή σε δύο σειρές που μετακινείτε ή κρύβετε χωριστά. Μόνο για αυτό το προφίλ.',
+  'Best match': 'Καλύτερη αντιστοιχία',
+  'Newest first': 'Νεότερα πρώτα',
+  'Oldest first': 'Παλαιότερα πρώτα',
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

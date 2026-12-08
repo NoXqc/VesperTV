@@ -5557,6 +5557,9 @@ const Map<String, String> kFr = {
   'Playlists and Media Hub apart': 'Listes de lecture et Media Hub séparés',
   "Your playlists' movies and shows and the Media Hub's together in one row, or in two rows you can move or hide on their own. Just for this profile.":
       'Les films et séries de vos listes de lecture et ceux du Media Hub ensemble dans une rangée, ou dans deux rangées que vous pouvez déplacer ou masquer séparément. Seulement pour ce profil.',
+  'Best match': 'Meilleure correspondance',
+  'Newest first': 'Plus récents',
+  'Oldest first': 'Plus anciens',
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

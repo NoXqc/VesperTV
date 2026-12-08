@@ -55,6 +55,7 @@ import 'services/app_exit.dart';
 import 'services/remote_buttons.dart';
 import 'services/channel_numbers.dart';
 import 'services/startup_jobs.dart';
+import 'services/user_activity.dart';
 import 'services/startup_quiet.dart';
 import 'services/launcher_channels.dart';
 import 'services/launcher_search.dart';
@@ -548,7 +549,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// while the launch's work (PerfDiagnostics' jobs) or a guide update runs,
   /// a minute later instead. The owner's first search 40 s after a launch
   /// built them on top of that work: an 8.5 s search (LOG-XDMFCK).
-  void _buildCatalogIndexesWhenIdle([int waited = 0]) {
+  void _buildCatalogIndexesWhenIdle([int waited = 0, int held = 0]) {
     // Ten minutes at most: a job that never ends must not leave Search
     // without its indexes.
     if ((PerfDiagnostics.activeJobs.isNotEmpty ||
@@ -556,7 +557,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             _epgService.isLoading) &&
         waited < 10) {
       unawaited(Future<void>.delayed(const Duration(minutes: 1),
-          () => _buildCatalogIndexesWhenIdle(waited + 1)));
+          () => _buildCatalogIndexesWhenIdle(waited + 1, held)));
+      return;
+    }
+    // The remote in use (Search, the guide): when it rests, half an hour at
+    // most. A build in the viewer's hands is what stutters.
+    if (UserActivity.holdBuild(held)) {
+      unawaited(Future<void>.delayed(const Duration(seconds: 30),
+          () => _buildCatalogIndexesWhenIdle(waited, held + 1)));
       return;
     }
     unawaited(StartupJobs.run('searchIndex', _catalogDb.buildSearchIndexes));
@@ -1954,6 +1962,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       PerfDiagnostics.mark('ui');
       StartupQuiet.uiShown();
       StartupJobs.begin();
+      UserActivity.begin();
       // Started as the device's assistant (VoiceBridge.onIntent).
       unawaited(VoiceInput.instance.takeAssist().then((assist) {
         if (assist && mounted) {

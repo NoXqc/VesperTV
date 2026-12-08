@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/xtream_series.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/utils/title_search.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -135,7 +136,7 @@ void main() {
           url: 'https://example.test/$id',
           onDemand: true);
 
-  test('matches come back by playlist, category and saved order, to the limit',
+  test('equal matches: the shorter name, then catalog order, to the limit',
       () async {
     await catalog.upsertVodCategory('q', 'Action',
         [film('1', 'War Zulu', category: 'Action', playlist: 'q')]);
@@ -152,8 +153,8 @@ void main() {
             c.name
         ];
     expect(
-        await names(200), ['War Zebra', 'War Alpha', 'War Yankee', 'War Zulu']);
-    expect(await names(3), ['War Zebra', 'War Alpha', 'War Yankee']);
+        await names(200), ['War Zulu', 'War Zebra', 'War Alpha', 'War Yankee']);
+    expect(await names(3), ['War Zulu', 'War Zebra', 'War Alpha']);
     expect((await catalog.searchVod('war', ['q'])).single.url,
         'https://example.test/1');
   });
@@ -172,10 +173,9 @@ void main() {
       ('series_items', 'idx_series_search'),
     ]) {
       final search = await plan(
-          CatalogDatabase.searchSql(table, words: 2, playlists: 2),
-          ['spider', 'man', 'p', 'q', 200]);
+          CatalogDatabase.searchCandidatesSql(table, words: 2, playlists: 2),
+          ['spider', 'man', 'p', 'q', 'spiderman', 200]);
       expect(search, contains('USING COVERING INDEX $index'));
-      expect(search, contains('USING INTEGER PRIMARY KEY'));
       // Browse rows keep their order: no other query may take the index.
       for (final other in [
         'SELECT * FROM $table WHERE playlist_id = ?',
@@ -186,6 +186,77 @@ void main() {
         expect(p, isNot(contains(index)), reason: other);
       }
     }
+  });
+
+  // cillfog (Discord, 2026-12-08): "War" in TV Shows gave 200 hits in
+  // catalog order; "WAR" wasn't in the first 150. "Swat" found "...takes
+  // watch" first. Ranked before the cut now.
+  test('the title itself first, then what starts with it, words before parts',
+      () async {
+    await catalog.upsertVodCategory('p', 'Docs', [
+      for (var i = 0; i < 300; i++)
+        film('d$i', '4K: Impossible Escapes: Civil War $i', category: 'Docs'),
+      film('h', 'Halo 4: Forward Unto Dawn', category: 'Docs'),
+      film('o', 'Award Night', category: 'Docs'),
+    ]);
+    await catalog.upsertVodCategory('p', 'Films', [
+      film('w', 'WAR', category: 'Films'),
+      film('k', '4K: War (1983)', category: 'Films'),
+      film('g', 'War Games', category: 'Films'),
+      film('t', 'The Night Shift takes watch', category: 'Films'),
+      film('s', 'S.W.A.T. (2017)', category: 'Films'),
+    ]);
+    await catalog.buildSearchIndexes();
+    Future<List<String>> names(String q, {int limit = 200}) async => [
+          for (final c in await catalog.searchVod(q, ['p'], limit: limit))
+            c.name
+        ];
+    final war = await names('war', limit: 150);
+    expect(war.take(3), ['WAR', '4K: War (1983)', 'War Games']);
+    // A whole word before one inside another word.
+    expect(war.indexOf('4K: Impossible Escapes: Civil War 0'),
+        lessThan(war.indexOf('Award Night').let((i) => i < 0 ? 999 : i)));
+    final swat = await names('swat');
+    expect(swat.first, 'S.W.A.T. (2017)');
+    expect(swat.last, 'The Night Shift takes watch');
+  });
+
+  // The index is in name order: a plain cut at 5000 kept "Award..." and
+  // lost "WAR" and "War Games" behind it.
+  test('a word in thousands of names still finds the title itself', () async {
+    await catalog.upsertVodCategory('p', 'Films', [
+      for (var i = 0; i < 5200; i++)
+        film('a$i', 'Award Ceremony Number $i', category: 'Films'),
+      film('g', 'War Games', category: 'Films'),
+      film('w', 'WAR', category: 'Films'),
+      film('k', 'MULTI | War (1983)', category: 'Films'),
+    ]);
+    await catalog.buildSearchIndexes();
+    final found = await catalog.searchVod('war', ['p']);
+    expect([for (final c in found.take(3)) c.name],
+        ['WAR', 'MULTI | War (1983)', 'War Games']);
+  });
+
+  test('a word that only ends like the query is not the title', () async {
+    await catalog.upsertVodCategory('p', 'Films', [
+      film('s', 'Subway', category: 'Films'),
+      film('t', 'The Way', category: 'Films'),
+    ]);
+    final found = await catalog.searchVod('way', ['p']);
+    expect([for (final c in found) c.name], ['The Way', 'Subway']);
+  });
+
+  test('a search tier per name key', () {
+    int tier(String name, String q) =>
+        CatalogDatabase.searchTier(TitleSearch.key(name), TitleSearch(q));
+    expect(tier('WAR', 'war'), 0);
+    expect(tier('4K: War (1983)', 'war'), 0);
+    expect(tier('SUB - War', 'war'), 0);
+    expect(tier('War Games', 'war'), 1);
+    expect(tier('Civil War', 'war'), 2);
+    expect(tier('Award', 'war'), 2);
+    // A title that only looks like a tag stays itself.
+    expect(tier('Entourage', 'tourage'), 2);
   });
 
   Future<Set<Object?>> searchIndexes() async {
@@ -258,4 +329,8 @@ void main() {
     await catalog.buildSearchIndexes();
     expect(await searchIndexes(), both);
   });
+}
+
+extension<T> on T {
+  R let<R>(R Function(T) f) => f(this);
 }

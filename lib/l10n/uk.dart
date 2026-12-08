@@ -5365,6 +5365,9 @@ const Map<String, String> kUk = {
   'Playlists and Media Hub apart': 'Плейлисти й Media Hub окремо',
   "Your playlists' movies and shows and the Media Hub's together in one row, or in two rows you can move or hide on their own. Just for this profile.":
       'Фільми й серіали ваших плейлистів і Media Hub разом в одному ряду або у двох рядах, які можна окремо переміщати чи приховувати. Лише для цього профілю.',
+  'Best match': 'Найкращий збіг',
+  'Newest first': 'Спершу новіші',
+  'Oldest first': 'Спершу старіші',
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -786,6 +786,8 @@ class AppConstants {
   // Settings > Appearance > Home > What's New on Home (per viewer, off).
   static const String keyHomeWhatsNew = 'vesper_home_whats_new';
   static const String keyHomeContinueApart = 'vesper_home_continue_apart';
+  // Search's Sort chip per category (view id -> SearchSort id); per viewer.
+  static const String keySearchSorts = 'vesper_search_sorts';
   // When each movie / episode last started on this device (Continue
   // Watching orders Trakt's paused movies among them); per viewer.
   static const String keyPlayedAt = 'vesper_played_at';
