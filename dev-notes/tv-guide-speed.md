@@ -93,7 +93,9 @@ Search open (LOG-R9AZZH); Fire Stick, 715k-programme guide during a guide update
   guide from before builds it once (`EpgDatabase.buildSearchIndex`: CREATE, then DROP the old one) 3 min after launch,
   after a running guide update, or on the first programme search, whichever comes first. Log `EpgDatabase: search index
   built in N ms`.
-- **Never during a guide update** (`EpgService.isLoading`): the last answer for the same words, else none, no wait.
+- **During a guide update** (`EpgService.isLoading`): Android asks on the read connection (WAL: the writer isn't
+  held up) and waits 3 s (`updateSearchWait`), one search at a time, never building the index then. Too slow, or no
+  separate connection (Apple, computers) = the last answer for the same words, else none.
 - Window stays now -> +7 days (cheap with the index).
 - **GLOB where LIKE can't** (review, same day): a word with fewer than 2 letters left after the `_` (ecole, ete,
   idee, genies) was asked as typed and found nothing accented; such words, and ones with oe / ae, get a GLOB of each
