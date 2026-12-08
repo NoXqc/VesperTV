@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/services/search_sort.dart';
 import 'package:nox_iptv/services/search_title_groups.dart';
+import 'package:nox_iptv/utils/catalog_year_filter.dart';
 import 'package:nox_iptv/utils/display_title.dart';
 
 class _Copy {
@@ -187,15 +189,91 @@ void main() {
       expect([for (final g in groups) g.year], [1984, 2021, null]);
     });
 
-    test('a copy with no year joins when the others share one year', () {
+    test('a copy with no year stays apart from dated copies', () {
       final groups = _group(const [
         _Copy('4K: Avatar'),
         _Copy('Avatar (2009)'),
       ]);
       expect(_names(groups), [
-        ['4K: Avatar', 'Avatar (2009)'],
+        ['4K: Avatar'],
+        ['Avatar (2009)'],
       ]);
-      expect(groups.single.displayTitle, 'Avatar (2009)');
+      expect([for (final g in groups) g.displayTitle],
+          ['Avatar', 'Avatar (2009)']);
+    });
+
+    test('...and joins when its catalog year is the same', () {
+      final groups = _group(const [
+        _Copy('4K: You Can See Everything (2026)'),
+        _Copy('You Can See Everything', 2026),
+      ]);
+      expect(_names(groups), [
+        ['4K: You Can See Everything (2026)', 'You Can See Everything'],
+      ]);
+      expect(groups.single.displayTitle, 'You Can See Everything (2026)');
+    });
+
+    test('copies with no year at all still group', () {
+      final groups = _group(const [_Copy('4K: Avatar'), _Copy('Avatar')]);
+      expect(_names(groups), [
+        ['4K: Avatar', 'Avatar'],
+      ]);
+      expect(groups.single.year, isNull);
+    });
+
+    group("cillfog's WAR (LOG-D536X5)", () {
+      // TV Shows: the 2026 Sky anthology (no year in its name) and a
+      // 1983 movie the provider also lists as a show.
+      List<_Copy> shows(int? warYear) => [
+            _Copy('WAR', warYear),
+            const _Copy('4K: War (1983)'),
+          ];
+      int? yearOf(_Copy c) => searchTitleYear(c.name) ?? c.year;
+
+      List<SearchTitleGroup<_Copy>> refine(
+          List<_Copy> items, CatalogYearFilter? year, SearchSort sort) {
+        final kept =
+            keepCatalogYear(items, [for (final c in items) yearOf(c)], year);
+        return _group(
+            sortSearchResults(kept, sort, name: (c) => c.name, year: yearOf));
+      }
+
+      for (final warYear in [null, 2026]) {
+        test('two cards, never "War (1983) · 2 sources" (WAR year $warYear)',
+            () {
+          final groups = refine(shows(warYear), null, SearchSort.best);
+          expect(_names(groups), [
+            ['WAR'],
+            ['4K: War (1983)'],
+          ]);
+          expect([for (final g in groups) g.year], [warYear, 1983]);
+        });
+
+        test('Year 1980s: only the 1983 copy, as its own card', () {
+          final groups = refine(shows(warYear),
+              const CatalogYearFilter.decade(1980), SearchSort.best);
+          expect(_names(groups), [
+            ['4K: War (1983)'],
+          ]);
+          expect(groups.single.displayTitle, 'War (1983)');
+        });
+
+        test('Sort oldest: each card keeps its own year', () {
+          final groups = refine(shows(warYear), null, SearchSort.oldest);
+          expect(groups, hasLength(2));
+          final byName = {for (final g in groups) g.first.name: g.year};
+          expect(byName, {'WAR': warYear, '4K: War (1983)': 1983});
+        });
+      }
+
+      test('Year 2020s keeps the 2026 show when its year is known', () {
+        final groups = refine(
+            shows(2026), const CatalogYearFilter.decade(2020), SearchSort.best);
+        expect(_names(groups), [
+          ['WAR'],
+        ]);
+        expect(groups.single.displayTitle, 'WAR (2026)');
+      });
     });
 
     test("the catalog's release year counts when the name has none", () {

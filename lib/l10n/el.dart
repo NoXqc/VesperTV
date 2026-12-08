@@ -506,6 +506,8 @@ const Map<String, String> kEl = {
   "Play": "Αναπαραγωγή",
   "Restart": "Από την αρχή",
   "Failed to load episodes.": "Η φόρτωση των επεισοδίων απέτυχε.",
+  "Your provider has no episodes for this show. If it is also in Movies, play it from there.":
+      "Ο πάροχός σας δεν έχει επεισόδια για αυτή τη σειρά. Αν υπάρχει και στις Ταινίες, παίξτε την από εκεί.",
   "No episodes found.": "Δεν βρέθηκαν επεισόδια.",
   "Season {season}": "Σεζόν {season}",
   "Expand catalog": "Επέκταση καταλόγου",

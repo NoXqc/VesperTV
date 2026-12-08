@@ -1,5 +1,6 @@
 import '../widgets/glass_menu.dart';
 import '../widgets/detail_trailer.dart';
+import '../services/gone_series.dart';
 import '../services/app_preferences.dart';
 import '../widgets/trailer_button.dart';
 import '../widgets/next_episode_air_date.dart';
@@ -148,6 +149,9 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   SeriesEpisodesResult? _data;
   bool _failed = false;
 
+  /// The provider has no episodes for this show (get_series_info 404).
+  bool _gone = false;
+
   List<int> _seasons = const [];
 
   /// Every episode across all seasons, in order — the auto-advance queue.
@@ -213,6 +217,11 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       index, () => FocusNode(debugLabel: 'episode-$index'));
 
   bool get _loaded => _data != null;
+
+  String get _failedText => _gone
+      ? tr(
+          "Your provider has no episodes for this show. If it is also in Movies, play it from there.")
+      : tr('Failed to load episodes.');
   SeriesDetails? get _details => _data?.details;
 
   @override
@@ -281,7 +290,12 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       unawaited(_syncTrackers(result));
     } catch (e) {
       debugPrint('SeriesDetailScreen: load failed: $e');
-      if (mounted) setState(() => _failed = true);
+      if (mounted) {
+        setState(() {
+          _failed = true;
+          _gone = e is SeriesGoneError;
+        });
+      }
     }
   }
 
@@ -1514,7 +1528,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: pad),
           child: Text(
-            _failed ? tr('Failed to load episodes.') : tr('No episodes found.'),
+            _failed ? _failedText : tr('No episodes found.'),
             style: TextStyle(color: Colors.white70, fontSize: 14 * s),
           ),
         ),
@@ -1740,9 +1754,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                _failed
-                    ? tr('Failed to load episodes.')
-                    : tr('No episodes found.'),
+                _failed ? _failedText : tr('No episodes found.'),
                 style: const TextStyle(color: Colors.white70),
               ),
             ),

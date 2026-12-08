@@ -20,6 +20,7 @@ import '../utils/catalog_sort.dart';
 import '../utils/channel_name_matching.dart';
 import '../utils/constants.dart';
 import 'catalog_database.dart';
+import 'gone_series.dart';
 import 'channel_name_events.dart';
 import 'm3u_import.dart';
 import 'm3u_parser.dart';
@@ -3320,12 +3321,16 @@ class PlaylistSession {
     if (categoryName != null && isGroupLockedNow(categoryName)) {
       return const [];
     }
-    if (categoryName != null)
-      return seriesByCategoryName[categoryName] ?? const [];
-    return seriesByCategoryName.entries
-        .where((e) => !hiddenGroups.contains(e.key))
-        .expand((e) => e.value)
-        .toList();
+    if (categoryName != null) {
+      return GoneSeries.without(
+          seriesByCategoryName[categoryName] ?? const [], (s) => s.id);
+    }
+    return GoneSeries.without(
+        seriesByCategoryName.entries
+            .where((e) => !hiddenGroups.contains(e.key))
+            .expand((e) => e.value)
+            .toList(),
+        (s) => s.id);
   }
 
   /// Hold OK > Colour…: [colorId] null = no colour.

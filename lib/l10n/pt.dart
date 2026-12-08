@@ -512,6 +512,8 @@ const Map<String, String> kPt = {
   'Play': "Reproduzir",
   'Restart': "Recomeçar",
   'Failed to load episodes.': "Falha ao carregar os episódios.",
+  "Your provider has no episodes for this show. If it is also in Movies, play it from there.":
+      "O seu fornecedor não tem episódios desta série. Se também estiver em Filmes, reproduza-a a partir daí.",
   'No episodes found.': "Nenhum episódio encontrado.",
   'Season {season}': "Temporada {season}",
   'Expand catalog': "Expandir catálogo",

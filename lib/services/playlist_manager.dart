@@ -17,6 +17,8 @@ import '../utils/constants.dart';
 import '../utils/favorite_live_sort.dart';
 import '../utils/group_colors.dart';
 import 'catalog_database.dart';
+import 'gone_series.dart';
+import 'xtream_api_service.dart' show XtreamHttpError;
 import 'content_updates.dart';
 import 'channel_name_events.dart';
 import 'epg_service.dart';
@@ -2406,14 +2408,32 @@ class PlaylistManager extends ChangeNotifier {
     return names.isEmpty ? null : names;
   }
 
+  /// [listedVodCategories] for TV Shows: the series categories the
+  /// provider lists now (`XtreamSeries.categoryId` is the category name).
+  Set<String>? listedSeriesCategories(String playlistId) {
+    final session = _sessionFor(playlistId);
+    if (session == null || !session.isXtream) return null;
+    final names = {for (final c in session.seriesCategories) c.name};
+    return names.isEmpty ? null : names;
+  }
+
+  /// Search's TV Shows: never a show of a category the provider no longer
+  /// lists (its rows stay in the catalog database) nor one whose episodes
+  /// the provider answered 404 for this run ([GoneSeries]).
   Future<List<XtreamSeries>> searchVisibleSeries(
       String query, List<String> playlistIds,
       {int limit = 200}) async {
     final wider = _activeViewerRestricted ? limit * 3 : limit;
     final rows =
         await _catalogDb.searchSeries(query, playlistIds, limit: wider);
+    final listed = <String, Set<String>?>{
+      for (final id in playlistIds) id: listedSeriesCategories(id),
+    };
     return rows
-        .where((s) => !_isHiddenForActiveViewer(s.playlistId, s.categoryId))
+        .where((s) =>
+            !_isHiddenForActiveViewer(s.playlistId, s.categoryId) &&
+            !GoneSeries.has(s.id) &&
+            (listed[s.playlistId]?.contains(s.categoryId) ?? true))
         .take(limit)
         .toList();
   }
@@ -4668,13 +4688,24 @@ class PlaylistManager extends ChangeNotifier {
     if (session == null)
       return Future.value(
           (episodes: <int, List<Channel>>{}, plot: null, details: null));
-    return session
-        .loadSeriesEpisodes(series, plotOnly: plotOnly)
-        .then((result) {
+    return session.loadSeriesEpisodes(series, plotOnly: plotOnly).then(
+        (result) {
       // get_series_info's fanart — the hero/carousel backdrop for this
       // show from now on, persisted so it isn't refetched next launch.
       _stampSeriesImages(series, result.details);
       return result;
+    }, onError: (Object e, StackTrace st) {
+      // The provider lists the show but has no episodes for it (a movie
+      // listed under TV Shows too): out of the rows and Search this run.
+      if (e is XtreamHttpError && e.statusCode == 404) {
+        if (GoneSeries.add(series.id)) {
+          debugPrint('GoneSeries: get_series_info 404 for series '
+              '${series.seriesId}, left out of TV Shows this run');
+          notifyListeners();
+        }
+        Error.throwWithStackTrace(SeriesGoneError(e), st);
+      }
+      Error.throwWithStackTrace(e, st);
     });
   }
 

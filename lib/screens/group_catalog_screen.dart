@@ -7,6 +7,7 @@ import '../models/xtream_series.dart';
 import '../services/app_preferences.dart';
 import '../services/catalog_database.dart';
 import '../services/external_player.dart';
+import '../services/gone_series.dart';
 import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../services/search_title_groups.dart';
@@ -173,7 +174,9 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
         _loading = false;
       });
     } else {
-      final items = await db.getSeriesCategory(widget.playlistId, widget.title);
+      final items = GoneSeries.without(
+          await db.getSeriesCategory(widget.playlistId, widget.title),
+          (s) => s.id);
       if (!mounted) return;
       setState(() {
         _seriesItems = items;

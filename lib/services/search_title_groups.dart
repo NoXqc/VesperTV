@@ -154,12 +154,15 @@ class SearchTitleGroup<T> {
 
 /// [items] (one search row's IPTV results, in search order) as one group
 /// per title, ordered by each group's first copy. Copies group when their
-/// [searchTitleKey] and year match; a copy without a year joins the
-/// title's copies when they all have the same year (or none), and stays
-/// apart when they have different years ("Dune (1984)", "Dune (2021)",
-/// "Dune": three results). [yearOf] gives a year when the name has none
-/// (the catalog's release date). Cheap: two regex passes per name, meant
-/// for the results shown, never a whole catalog.
+/// [searchTitleKey] and year match. Copies without a year group together,
+/// apart from any dated copy: "WAR" (a 2026 show, no year anywhere) and
+/// "4K: War (1983)" are two results, never one "War (1983)" whose year
+/// the undated copy may not have (cillfog, LOG-D536X5, 1240: the Year
+/// filter then showed a 1983 card for 2020s). [yearOf] gives a year when
+/// the name has none (the catalog's release date), so an undated name
+/// whose catalog year matches still joins. A card's year is always its
+/// copies'. Cheap: two regex passes per name, meant for the results
+/// shown, never a whole catalog.
 List<SearchTitleGroup<T>> groupSearchTitles<T>(
   List<T> items, {
   required String Function(T item) nameOf,
@@ -182,14 +185,6 @@ List<SearchTitleGroup<T>> groupSearchTitles<T>(
     }
   }
   for (final bucket in buckets.values) {
-    final distinct = {
-      for (final i in bucket)
-        if (years[i] != null) years[i],
-    };
-    if (distinct.length <= 1) {
-      groups.add(bucket);
-      continue;
-    }
     final byYear = <int?, List<int>>{};
     for (final i in bucket) {
       (byYear[years[i]] ??= []).add(i);

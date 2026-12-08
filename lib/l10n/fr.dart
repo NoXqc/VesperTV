@@ -515,6 +515,8 @@ const Map<String, String> kFr = {
   'Play': "Lire",
   'Restart': "Recommencer",
   'Failed to load episodes.': "Échec du chargement des épisodes.",
+  "Your provider has no episodes for this show. If it is also in Movies, play it from there.":
+      "Votre fournisseur n'a aucun épisode pour cette série. Si elle est aussi dans Films, lancez-la de là.",
   'No episodes found.': "Aucun épisode trouvé.",
   'Season {season}': "Saison {season}",
   'Expand catalog': "Catalogue complet",
