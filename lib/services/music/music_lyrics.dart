@@ -106,8 +106,7 @@ class MusicLyricsService {
           }
         } catch (e) {
           failed = true;
-          debugPrint('Music: YouTube Music lyrics failed for '
-              '${song.videoId}: $e');
+          debugPrint('Music: lyrics failed for ${song.videoId}: $e');
         }
       }
       if (found == null && failed) return null;

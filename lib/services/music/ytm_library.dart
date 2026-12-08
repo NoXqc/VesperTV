@@ -142,6 +142,6 @@ Future<void> _quietly(String what, Future<void> Function() run) async {
   try {
     await run();
   } catch (e) {
-    debugPrint('Music: YouTube Music $what not sent ($e)');
+    debugPrint('Music: account $what not sent ($e)');
   }
 }

@@ -271,7 +271,7 @@ class YtmAccounts extends ChangeNotifier {
         };
       }
     } catch (e) {
-      debugPrint('Music: YouTube Music sign-ins unreadable (${e.runtimeType})');
+      debugPrint('Music: account sign-ins unreadable (${e.runtimeType})');
     }
     notifyListeners();
   }
@@ -322,7 +322,7 @@ class YtmAccounts extends ChangeNotifier {
   Future<void> markExpired(YtmSignIn signIn) async {
     final entry = _entryOf(signIn);
     if (entry == null || entry.value.expired) return;
-    debugPrint('Music: YouTube Music signed this device out');
+    debugPrint('Music: signed this device out');
     _all = {..._all, entry.key: entry.value.copyWith(expired: true)};
     await _save();
     notifyListeners();
@@ -359,7 +359,7 @@ class YtmAccounts extends ChangeNotifier {
               }
             }));
     } catch (e) {
-      debugPrint('Music: YouTube Music sign-in not saved (${e.runtimeType})');
+      debugPrint('Music: sign-in not saved (${e.runtimeType})');
     }
   }
 

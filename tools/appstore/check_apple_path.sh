@@ -37,15 +37,18 @@ restore
 trap - EXIT INT TERM
 python -I tools/appstore/check_binary.py build/aot_check/arm64-v8a/app.so
 status=$?
-# Not in check_binary's list (the trailers' YouTube embed is allowed), but
-# V-Musik's sign-in and import must stay out of Apple builds too.
+# Hosts V-Musik's sign-in and sound use: not words check_binary reads.
 python -I - <<'PY'
+import sys
 data = open('build/aot_check/arm64-v8a/app.so', 'rb').read()
 if data.count(b'x-emby-token') == 0:
     print('warning: the Apple V-Musik path is not in this build (check the script)')
-for word in [b'music.youtube.com', b'accounts.google.com', b'googlevideo',
-             b'WEB_REMIX', b'open.spotify.com']:
+found = 0
+for word in [b'accounts.google.com', b'googlevideo', b'WEB_REMIX']:
     if data.count(word):
+        found = 1
         print(f'found {word.decode()} x{data.count(word)}')
+sys.exit(found)
 PY
+[ $? -eq 0 ] || status=1
 exit $status

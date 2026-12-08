@@ -118,7 +118,7 @@ abstract class MusicCatalog {
 /// What V-Musik's players open for a song: the box's copy of it on Apple
 /// ([ServerMusicCatalog.audio]), YouTube's own elsewhere. The engines'
 /// default (`MusicResolver`).
-Future<YouTubeAudioStream?> resolveMusicAudio(String videoId) {
+Future<MusicAudioStream?> resolveMusicAudio(String videoId) {
   if (kAppStoreBinary || !MusicPlayer.supported) {
     return ServerMusicCatalog.active?.audio(videoId) ?? Future.value();
   }

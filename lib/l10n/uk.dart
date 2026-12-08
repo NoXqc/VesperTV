@@ -2100,8 +2100,6 @@ const Map<String, String> kUk = {
   "Trailers": "Трейлери",
   "Play trailers automatically on movie and show pages":
       "Автоматично відтворювати трейлери на сторінках фільмів і серіалів",
-  "On Fire TV sticks, a trailer that needs YouTube's own player plays full screen.":
-      "На Fire TV Stick трейлер, якому потрібен плеєр YouTube, відтворюється на весь екран.",
   "Trailers on Media Hub cards": "Трейлери на картках Media Hub",
   "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Wide cards on).":
       "Коли ви зупиняєтеся на назві в рядах і колекціях Media Hub, її картка розширюється і відтворює трейлер зі звуком (Розгорнути колекцію: з широкими картками).",
@@ -3395,10 +3393,6 @@ const Map<String, String> kUk = {
   "Nothing arrived. If you pressed a button, your device keeps it for itself.":
       "Нічого не надійшло. Якщо ви натиснули кнопку, ваш пристрій залишає її собі.",
   "Buttons your box keeps": "Кнопки, які пристрій залишає собі",
-  "On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.":
-      "Увімк.: {app} може вивчити кнопки на кшталт TV, YouTube чи Prime. Поза {app} вони виконують свою звичайну роль.",
-  "Off: to use buttons like TV, YouTube or Prime, turn on \"{name}\" in Android's Accessibility settings.":
-      "Вимк.: щоб використовувати кнопки на кшталт TV, YouTube чи Prime, увімкніть «{name}» у налаштуваннях спеціальних можливостей Android.",
   "If Android says it is a restricted setting":
       "Якщо Android каже, що це обмежене налаштування",
   "Open {app}'s App info, allow restricted settings, then turn it on again.":
@@ -3822,8 +3816,6 @@ const Map<String, String> kUk = {
   "Allow {app} to install apps on the next screen, then come back and press this again.":
       "Дозвольте {app} встановлювати застосунки на наступному екрані, потім поверніться й натисніть тут ще раз.",
   "Downloading…": "Завантаження…",
-  "To use buttons like TV, YouTube or Prime, add the free \"{name}\" add-on, a small separate app. Press OK to download and install it.":
-      "Щоб користуватися кнопками TV, YouTube чи Prime, додайте безкоштовний додаток «{name}» — невеликий окремий застосунок. Натисніть OK, щоб завантажити й установити його.",
   "A recording on the Tuliprox server failed.":
       "Запис на сервері Tuliprox не вдався.",
   "A recording on the Tuliprox server is ready.":
@@ -3945,8 +3937,6 @@ const Map<String, String> kUk = {
   // Media Hub: a source that found torrent links only (no debrid service).
 
   // Trailers: YouTube's bot check refused this connection (a VPN).
-  "YouTube won't play trailers on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "YouTube не відтворює трейлери на цьому з’єднанні: просить підтвердити, що ти не бот. Користуєшся VPN? Спробуй інший сервер або вимкни його.",
 
   // Live group styles + the Favourites / History / Catch-up hold menu (2026-11-26).
   "Live styles…": "Анімовані стилі…",
@@ -4584,26 +4574,14 @@ const Map<String, String> kUk = {
       "Новий плейлист",
   "Added to {name}":
       "Додано до: {name}",
-  "Import from Spotify":
-      "Імпорт зі Spotify",
-  "A public Spotify playlist or album: its songs are found on YouTube Music and saved as your playlist.":
-      "Публічний плейлист або альбом зі Spotify: його пісні знаходяться в YouTube Music і зберігаються як ваш плейлист.",
   "Send the link from your phone":
       "Надіслати посилання з телефона",
   "Type the link":
       "Ввести посилання",
-  "Spotify link":
-      "Посилання на Spotify",
-  "Spotify playlist or album link":
-      "Посилання на плейлист або альбом у Spotify",
-  "That isn't a Spotify playlist or album link.":
-      "Це не посилання на плейлист чи альбом у Spotify.",
   "Reading the playlist…":
       "Читання плейлиста…",
   "Finding songs: {done} of {total}":
       "Пошук пісень: {done} з {total}",
-  "Couldn't read that Spotify link. Is the playlist public?":
-      "Не вдалося прочитати це посилання Spotify. Плейлист публічний?",
   "{name}: {found} of {total} songs found":
       "{name}: знайдено {found} з {total} пісень",
   "Playing from":
@@ -4630,8 +4608,6 @@ const Map<String, String> kUk = {
       "Зупиниться через {minutes} хв",
   "Same loudness for every song":
       "Однакова гучність усіх пісень",
-  "Turns loud songs down to YouTube Music's level.":
-      "Робить гучні пісні тихішими, до рівня YouTube Music.",
   "Keep playing similar songs":
       "Далі грати схожі пісні",
   "When an album or playlist ends, a radio of its last song carries on.":
@@ -4650,8 +4626,6 @@ const Map<String, String> kUk = {
       "Виконавець",
   "Length {time}":
       "Тривалість {time}",
-  "From YouTube Music.":
-      "З YouTube Music.",
   "Liked songs":
       "Улюблені пісні",
   "{name} mix":
@@ -4738,25 +4712,15 @@ const Map<String, String> kUk = {
       "Збережені альбоми",
   "Saved playlists":
       "Збережені плейлисти",
-  "YouTube Music didn't answer. Check the connection and try again.":
-      "YouTube Music не відповідає. Перевірте з’єднання та спробуйте ще раз.",
-  "YouTube Music didn't answer. Try again.":
-      "YouTube Music не відповідає. Спробуйте ще раз.",
-  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "YouTube не відтворює музику через це з’єднання: просить підтвердити, що ви не бот. Користуєтеся VPN? Спробуйте інший сервер або вимкніть його.",
   "Couldn't play {title}.":
       "Не вдалося відтворити «{title}».",
   "3 songs in a row couldn't play, so the music is paused. Check the connection, then press Play.":
       "Не вдалося відтворити 3 пісні поспіль, тому музику призупинено. Перевірте з’єднання й натисніть «Відтворити».",
-  "Removes the V-Musik tab (music from YouTube Music).":
-      "Прибирає вкладку V-Musik (музика з YouTube Music).",
   "Hide V-Musik":
       "Сховати V-Musik",
   "Hides V-Musik (music).":
       "Ховає V-Musik (музику).",
   // V-Musik (2026-12-04).
-  "Spotify shows a playlist's first 100 songs: the rest weren't imported.":
-      "Spotify показує лише перші 100 пісень плейлиста: решту не імпортовано.",
   // V-Musik (2026-12-04).
   "About":
       "Про виконавця",
@@ -4928,12 +4892,8 @@ const Map<String, String> kUk = {
       "Ви увійшли як {name}.",
   "This device has no Wi-Fi address, so a phone can't reach it.":
       "Цей пристрій не має адреси Wi-Fi, тому телефон не може до нього підключитися.",
-  "Signed out of YouTube Music on this device.":
-      "Ви вийшли з YouTube Music на цьому пристрої.",
   "V-Musik settings":
       "Налаштування V-Musik",
-  "YouTube Music account":
-      "Обліковий запис YouTube Music",
   "Merge the bars when scrolling":
       "Об'єднувати панелі під час прокручування",
   "Like Square: scrolled down, the player and the tabs become one bar. Its Home button brings the tabs back; the top of the page shows both again.":
@@ -4944,30 +4904,16 @@ const Map<String, String> kUk = {
       "На iPhone скористайтеся кнопкою Увійти на цьому телевізорі.",
   "The sign-in stays on this device, for this profile only. It never goes into sync, backups, Transfer or Send log, and never to VesperTV.":
       "Вхід залишається на цьому пристрої, лише для цього профілю. Він ніколи не потрапляє в синхронізацію, резервні копії, Перенесення чи Надіслати журнал і ніколи не надсилається до VesperTV.",
-  "Signed in to YouTube Music":
-      "Виконано вхід у YouTube Music",
-  "Add songs played here to my YouTube history":
-      "Додавати пісні, відтворені тут, до моєї історії YouTube",
-  "YouTube Music's own Quick picks then learn from what you play in V-Musik.":
-      "Тоді Швидкий вибір у YouTube Music вчиться з того, що ви слухаєте у V-Musik.",
   "Sign out":
       "Вийти",
   "Sign in on this TV":
       "Увійти на цьому телевізорі",
   "Sign in with Google":
       "Увійти через Google",
-  "YouTube Music signed this device out. Sign in again to see your own music.":
-      "YouTube Music завершив сеанс на цьому пристрої. Увійдіть знову, щоб бачити свою музику.",
-  "Optional: sign in to see your own Quick picks and mixes, liked songs, playlists, albums and artists from YouTube Music.":
-      "Необов'язково: увійдіть, щоб бачити власний Швидкий вибір і мікси, улюблені пісні, плейлисти, альбоми та виконавців з YouTube Music.",
-  "Checking with YouTube Music…":
-      "Перевірка в YouTube Music…",
   "The TV didn't take it. Open Use your phone on the TV again and scan its new QR.":
       "Телевізор не прийняв це. Знову відкрийте Використати телефон на телевізорі та скануйте його новий QR.",
   "Couldn't reach {tv}. Is this phone on the same Wi-Fi?":
       "Не вдалося зв'язатися з {tv}. Цей телефон у тій самій мережі Wi-Fi?",
-  "Sign in to YouTube Music for {tv}":
-      "Увійдіть у YouTube Music для {tv}",
   "Done: {name} is signed in on {tv}.":
       "Готово: вхід для {name} виконано на {tv}.",
   "Your Google sign-in goes straight to the TV over your Wi-Fi. This phone keeps nothing.":
@@ -4976,64 +4922,28 @@ const Map<String, String> kUk = {
       "Цей пристрій не може показати сторінку входу Google.",
   "Sending to {tv}…":
       "Надсилання на {tv}…",
-  "Link YouTube Music on {tv}":
-      "Підключіть YouTube Music на {tv}",
   "Open VesperTV on this phone and sign in with Google there. The sign-in goes straight to the TV over your Wi-Fi.":
       "Відкрийте VesperTV на цьому телефоні та увійдіть там у Google. Вхід надходить прямо на телевізор через ваш Wi-Fi.",
   "Open VesperTV":
       "Відкрити VesperTV",
   "VesperTV isn't on this phone. Install it, or use Sign in on this TV.":
       "VesperTV немає на цьому телефоні. Установіть його або скористайтеся кнопкою Увійти на цьому телевізорі.",
-  "Your YouTube Music playlists":
-      "Ваші плейлисти YouTube Music",
-  "Your YouTube Music albums":
-      "Ваші альбоми YouTube Music",
-  "Artists you follow on YouTube Music":
-      "Виконавці, на яких ви підписані в YouTube Music",
-  "YouTube Music account, bars, sound":
-      "Обліковий запис YouTube Music, панелі, звук",
   // Startup > Open on: V-Musik (2026-12-05).
   "No channel plays at start: music and live TV never play together.":
       "Під час запуску канал не вмикається: музика й ефір ніколи не грають одночасно.",
   // V-Musik: Import from Spotify, Open VesperTV on V-Musik (2026-12-05).
-  "Your whole library, one playlist, or through YouTube Music":
-      "Уся ваша бібліотека, один плейлист або через YouTube Music",
   "Open VesperTV on V-Musik":
       "Відкривати VesperTV у V-Musik",
   "This device only (never synced). No channel plays at start.":
       "Лише цей пристрій (ніколи не синхронізується). Під час запуску жоден канал не відтворюється.",
-  "Importing from Spotify: {n} of {total}":
-      "Імпорт зі Spotify: {n} з {total}",
-  "Your whole Spotify library":
-      "Уся ваша бібліотека Spotify",
-  "Liked Songs, every playlist, saved albums and artists, from Spotify's own data download.":
-      "Улюблені пісні, усі плейлисти, збережені альбоми та виконавці, з власного завантаження даних Spotify.",
   "One playlist or album":
       "Один плейлист або альбом",
   "A public playlist's or album's link.":
       "Посилання на публічний плейлист або альбом.",
-  "Through your YouTube Music account":
-      "Через ваш обліковий запис YouTube Music",
-  "A transfer service copies Spotify to YouTube Music; sign in here and it shows in Library.":
-      "Служба перенесення копіює Spotify до YouTube Music; увійдіть тут, і це з'явиться в Бібліотеці.",
-  "That isn't Spotify's data download. Pick the ZIP from Spotify's email.":
-      "Це не завантаження даних Spotify. Виберіть ZIP з листа від Spotify.",
   "This device can't open a file picker.":
       "Цей пристрій не може відкрити вибір файлу.",
-  "V-Musik finds every song on YouTube Music and fills your Library: Liked Songs, playlists, saved albums and artists. Nothing is sent to VesperTV, and no Spotify sign-in is needed.":
-      "V-Musik знаходить кожну пісню в YouTube Music і наповнює вашу Бібліотеку: улюблені пісні, плейлисти, збережені альбоми та виконавців. Нічого не надсилається до VesperTV, а входити в Spotify не потрібно.",
-  "1. Ask Spotify for your data":
-      "1. Попросіть у Spotify свої дані",
-  "On spotify.com: Account > Privacy > Download your data. Tick Account data and ask for it. Spotify emails you a link when it's ready; it can take a few days.":
-      "На spotify.com: Account > Privacy > Download your data. Позначте Account data і надішліть запит. Spotify надішле вам посилання електронною поштою, коли все буде готове; це може зайняти кілька днів.",
-  "Spotify's privacy page":
-      "Сторінка конфіденційності Spotify",
   "2. Bring the file here":
       "2. Принесіть файл сюди",
-  "Scan this with your phone, on the same Wi-Fi, and pick the ZIP from Spotify's email.":
-      "Відскануйте це телефоном, у тій самій мережі Wi-Fi, і виберіть ZIP з листа від Spotify.",
-  "The ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
-      "ZIP з листа від Spotify (my_spotify_data.zip) або файли JSON усередині нього.",
   "Send it from my phone":
       "Надіслати з мого телефону",
   "Choose the file":
@@ -5048,62 +4958,28 @@ const Map<String, String> kUk = {
       "Збережені альбоми ({n})",
   "Artists you follow ({n})":
       "Виконавці, на яких ви підписані ({n})",
-  "Start my Quick picks from what I played on Spotify":
-      "Побудувати мій Швидкий вибір на тому, що відтворювалося у Spotify",
-  "Also add them to my YouTube Music account":
-      "Додати їх також до мого облікового запису YouTube Music",
-  "Liked Songs and playlists, so the YouTube Music app has them too.":
-      "Улюблені пісні та плейлисти, щоб вони були й у застосунку YouTube Music.",
-  "Each song is looked up on YouTube Music, so a big library takes a while ({n} songs). You can leave this page: it carries on while VesperTV is open.":
-      "Кожна пісня шукається в YouTube Music, тому велика бібліотека потребує часу ({n} пісень). Ви можете залишити цю сторінку: імпорт триває, поки VesperTV відкритий.",
-  "Finding your songs on YouTube Music: {n} of {total}":
-      "Пошук ваших пісень у YouTube Music: {n} з {total}",
   "Finding your albums and artists: {n} of {total}":
       "Пошук ваших альбомів і виконавців: {n} з {total}",
   "Saving to your library…":
       "Збереження у вашій бібліотеці…",
-  "Adding to your YouTube Music account: {n} of {total}":
-      "Додавання до вашого облікового запису YouTube Music: {n} з {total}",
   "You can leave this page: it carries on while VesperTV is open.":
       "Ви можете залишити цю сторінку: імпорт триває, поки VesperTV відкритий.",
   "Stop (nothing is added)":
       "Стоп (нічого не буде додано)",
-  "{found} of {total} songs found on YouTube Music.":
-      "Знайдено {found} з {total} пісень у YouTube Music.",
   "Added: {liked} liked songs, {playlists} playlists, {saved} albums and artists.":
       "Додано: {liked} улюблених пісень, {playlists} плейлистів, {saved} альбомів і виконавців.",
-  "Your Quick picks start from what you played on Spotify.":
-      "Ваш Швидкий вибір починається з того, що ви слухали у Spotify.",
-  "On your YouTube Music account: {liked} liked songs, {playlists} playlists.":
-      "У вашому обліковому записі YouTube Music: {liked} улюблених пісень, {playlists} плейлистів.",
-  "YouTube Music stopped answering part way. Import the same file again later: only what's missing is added.":
-      "YouTube Music перестав відповідати на півдорозі. Імпортуйте той самий файл пізніше: додається лише те, чого бракує.",
   "Import another file":
       "Імпортувати інший файл",
-  "Not found on YouTube Music ({n})":
-      "Не знайдено в YouTube Music ({n})",
   "…and {n} more.":
       "…і ще {n}.",
-  "1. Copy Spotify to YouTube Music":
-      "1. Скопіюйте Spotify до YouTube Music",
-  "A transfer service such as TuneMyMusic or Soundiiz copies your Spotify playlists and liked songs to your YouTube Music account. Do it on your phone or computer. Their free plans copy a limited number of songs.":
-      "Служба перенесення, як-от TuneMyMusic або Soundiiz, копіює ваші плейлисти та улюблені пісні зі Spotify до вашого облікового запису YouTube Music. Зробіть це на телефоні або комп'ютері. Їхні безкоштовні плани копіюють обмежену кількість пісень.",
-  "2. Sign in to YouTube Music here":
-      "2. Увійдіть тут у YouTube Music",
   "3. Open Library":
       "3. Відкрийте Бібліотеку",
-  "Your YouTube Music playlists, albums and artists show in Library, with Liked Music among the playlists.":
-      "Ваші плейлисти, альбоми та виконавці YouTube Music з'являться в Бібліотеці, а серед плейлистів — улюблені пісні.",
   "Sending…":
       "Надсилання…",
   "Sent. Carry on on the TV.":
       "Надіслано. Продовжуйте на телевізорі.",
   "It didn't arrive. Is this phone on the same Wi-Fi?":
       "Не дійшло. Цей телефон у тій самій мережі Wi-Fi?",
-  "Send your Spotify data to {tv}":
-      "Надіслати ваші дані Spotify на {tv}",
-  "Pick the ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
-      "Виберіть ZIP з листа від Spotify (my_spotify_data.zip) або файли JSON усередині нього.",
   // Settings > Appearance > Tabs > Favourites (2026-12-05).
   "Adds a tab with your favourite movies and shows.":
       "Додає вкладку з улюбленими фільмами й серіалами.",
@@ -5129,8 +5005,6 @@ const Map<String, String> kUk = {
       "Застосунок ШІ хоче зберегти {count} альбомів і виконавців у вашій Бібліотеці V-Musik.",
   "An AI app wants to remove {count} albums and artists from your V-Musik library.":
       "Застосунок ШІ хоче видалити {count} альбомів і виконавців з вашої Бібліотеки V-Musik.",
-  "Signed out by YouTube Music: sign in again":
-      "YouTube Music вийшов з вашого облікового запису: увійдіть знову",
   "Optional: your own Quick picks, playlists and library":
       "Необов’язково: ваш Швидкий вибір, плейлисти та бібліотека",
   "Sound, equalizer and what plays next":
@@ -5201,8 +5075,6 @@ const Map<String, String> kUk = {
       "Історія прослуховування: {n} відтворень",
   "Queue":
       "Черга",
-  "V-Musik downloads no songs: they play from YouTube Music.":
-      "V-Musik не завантажує пісні: вони грають з YouTube Music.",
   "Cleaning up":
       "Очищення",
   "Covers and listening history":
@@ -5532,4 +5404,133 @@ const Map<String, String> kUkStreams = {
   "Opening the usenet file…": "Відкриття файлу usenet…",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Нові цифрові релізи фільмів і серіалів у Media Hub, з будь-яким доповненням, що відтворює назви з IMDb. Працює з каталогом Cinemeta або без нього.",
+  // V-Musik's account and import, and Android-only YouTube texts.
+  "On Fire TV sticks, a trailer that needs YouTube's own player plays full screen.":
+      "На Fire TV Stick трейлер, якому потрібен плеєр YouTube, відтворюється на весь екран.",
+  "On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.":
+      "Увімк.: {app} може вивчити кнопки на кшталт TV, YouTube чи Prime. Поза {app} вони виконують свою звичайну роль.",
+  "Off: to use buttons like TV, YouTube or Prime, turn on \"{name}\" in Android's Accessibility settings.":
+      "Вимк.: щоб використовувати кнопки на кшталт TV, YouTube чи Prime, увімкніть «{name}» у налаштуваннях спеціальних можливостей Android.",
+  "To use buttons like TV, YouTube or Prime, add the free \"{name}\" add-on, a small separate app. Press OK to download and install it.":
+      "Щоб користуватися кнопками TV, YouTube чи Prime, додайте безкоштовний додаток «{name}» — невеликий окремий застосунок. Натисніть OK, щоб завантажити й установити його.",
+  "YouTube won't play trailers on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
+      "YouTube не відтворює трейлери на цьому з’єднанні: просить підтвердити, що ти не бот. Користуєшся VPN? Спробуй інший сервер або вимкни його.",
+  "Import from Spotify":
+      "Імпорт зі Spotify",
+  "A public Spotify playlist or album: its songs are found on YouTube Music and saved as your playlist.":
+      "Публічний плейлист або альбом зі Spotify: його пісні знаходяться в YouTube Music і зберігаються як ваш плейлист.",
+  "Spotify link":
+      "Посилання на Spotify",
+  "Spotify playlist or album link":
+      "Посилання на плейлист або альбом у Spotify",
+  "That isn't a Spotify playlist or album link.":
+      "Це не посилання на плейлист чи альбом у Spotify.",
+  "Couldn't read that Spotify link. Is the playlist public?":
+      "Не вдалося прочитати це посилання Spotify. Плейлист публічний?",
+  "Turns loud songs down to YouTube Music's level.":
+      "Робить гучні пісні тихішими, до рівня YouTube Music.",
+  "From YouTube Music.":
+      "З YouTube Music.",
+  "YouTube Music didn't answer. Check the connection and try again.":
+      "YouTube Music не відповідає. Перевірте з’єднання та спробуйте ще раз.",
+  "YouTube Music didn't answer. Try again.":
+      "YouTube Music не відповідає. Спробуйте ще раз.",
+  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
+      "YouTube не відтворює музику через це з’єднання: просить підтвердити, що ви не бот. Користуєтеся VPN? Спробуйте інший сервер або вимкніть його.",
+  "Removes the V-Musik tab (music from YouTube Music).":
+      "Прибирає вкладку V-Musik (музика з YouTube Music).",
+  "Spotify shows a playlist's first 100 songs: the rest weren't imported.":
+      "Spotify показує лише перші 100 пісень плейлиста: решту не імпортовано.",
+  "Signed out of YouTube Music on this device.":
+      "Ви вийшли з YouTube Music на цьому пристрої.",
+  "YouTube Music account":
+      "Обліковий запис YouTube Music",
+  "Signed in to YouTube Music":
+      "Виконано вхід у YouTube Music",
+  "Add songs played here to my YouTube history":
+      "Додавати пісні, відтворені тут, до моєї історії YouTube",
+  "YouTube Music's own Quick picks then learn from what you play in V-Musik.":
+      "Тоді Швидкий вибір у YouTube Music вчиться з того, що ви слухаєте у V-Musik.",
+  "YouTube Music signed this device out. Sign in again to see your own music.":
+      "YouTube Music завершив сеанс на цьому пристрої. Увійдіть знову, щоб бачити свою музику.",
+  "Optional: sign in to see your own Quick picks and mixes, liked songs, playlists, albums and artists from YouTube Music.":
+      "Необов'язково: увійдіть, щоб бачити власний Швидкий вибір і мікси, улюблені пісні, плейлисти, альбоми та виконавців з YouTube Music.",
+  "Checking with YouTube Music…":
+      "Перевірка в YouTube Music…",
+  "Sign in to YouTube Music for {tv}":
+      "Увійдіть у YouTube Music для {tv}",
+  "Link YouTube Music on {tv}":
+      "Підключіть YouTube Music на {tv}",
+  "Your YouTube Music playlists":
+      "Ваші плейлисти YouTube Music",
+  "Your YouTube Music albums":
+      "Ваші альбоми YouTube Music",
+  "Artists you follow on YouTube Music":
+      "Виконавці, на яких ви підписані в YouTube Music",
+  "YouTube Music account, bars, sound":
+      "Обліковий запис YouTube Music, панелі, звук",
+  "Your whole library, one playlist, or through YouTube Music":
+      "Уся ваша бібліотека, один плейлист або через YouTube Music",
+  "Importing from Spotify: {n} of {total}":
+      "Імпорт зі Spotify: {n} з {total}",
+  "Your whole Spotify library":
+      "Уся ваша бібліотека Spotify",
+  "Liked Songs, every playlist, saved albums and artists, from Spotify's own data download.":
+      "Улюблені пісні, усі плейлисти, збережені альбоми та виконавці, з власного завантаження даних Spotify.",
+  "Through your YouTube Music account":
+      "Через ваш обліковий запис YouTube Music",
+  "A transfer service copies Spotify to YouTube Music; sign in here and it shows in Library.":
+      "Служба перенесення копіює Spotify до YouTube Music; увійдіть тут, і це з'явиться в Бібліотеці.",
+  "That isn't Spotify's data download. Pick the ZIP from Spotify's email.":
+      "Це не завантаження даних Spotify. Виберіть ZIP з листа від Spotify.",
+  "V-Musik finds every song on YouTube Music and fills your Library: Liked Songs, playlists, saved albums and artists. Nothing is sent to VesperTV, and no Spotify sign-in is needed.":
+      "V-Musik знаходить кожну пісню в YouTube Music і наповнює вашу Бібліотеку: улюблені пісні, плейлисти, збережені альбоми та виконавців. Нічого не надсилається до VesperTV, а входити в Spotify не потрібно.",
+  "1. Ask Spotify for your data":
+      "1. Попросіть у Spotify свої дані",
+  "On spotify.com: Account > Privacy > Download your data. Tick Account data and ask for it. Spotify emails you a link when it's ready; it can take a few days.":
+      "На spotify.com: Account > Privacy > Download your data. Позначте Account data і надішліть запит. Spotify надішле вам посилання електронною поштою, коли все буде готове; це може зайняти кілька днів.",
+  "Spotify's privacy page":
+      "Сторінка конфіденційності Spotify",
+  "Scan this with your phone, on the same Wi-Fi, and pick the ZIP from Spotify's email.":
+      "Відскануйте це телефоном, у тій самій мережі Wi-Fi, і виберіть ZIP з листа від Spotify.",
+  "The ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "ZIP з листа від Spotify (my_spotify_data.zip) або файли JSON усередині нього.",
+  "Start my Quick picks from what I played on Spotify":
+      "Побудувати мій Швидкий вибір на тому, що відтворювалося у Spotify",
+  "Also add them to my YouTube Music account":
+      "Додати їх також до мого облікового запису YouTube Music",
+  "Liked Songs and playlists, so the YouTube Music app has them too.":
+      "Улюблені пісні та плейлисти, щоб вони були й у застосунку YouTube Music.",
+  "Each song is looked up on YouTube Music, so a big library takes a while ({n} songs). You can leave this page: it carries on while VesperTV is open.":
+      "Кожна пісня шукається в YouTube Music, тому велика бібліотека потребує часу ({n} пісень). Ви можете залишити цю сторінку: імпорт триває, поки VesperTV відкритий.",
+  "Finding your songs on YouTube Music: {n} of {total}":
+      "Пошук ваших пісень у YouTube Music: {n} з {total}",
+  "Adding to your YouTube Music account: {n} of {total}":
+      "Додавання до вашого облікового запису YouTube Music: {n} з {total}",
+  "{found} of {total} songs found on YouTube Music.":
+      "Знайдено {found} з {total} пісень у YouTube Music.",
+  "Your Quick picks start from what you played on Spotify.":
+      "Ваш Швидкий вибір починається з того, що ви слухали у Spotify.",
+  "On your YouTube Music account: {liked} liked songs, {playlists} playlists.":
+      "У вашому обліковому записі YouTube Music: {liked} улюблених пісень, {playlists} плейлистів.",
+  "YouTube Music stopped answering part way. Import the same file again later: only what's missing is added.":
+      "YouTube Music перестав відповідати на півдорозі. Імпортуйте той самий файл пізніше: додається лише те, чого бракує.",
+  "Not found on YouTube Music ({n})":
+      "Не знайдено в YouTube Music ({n})",
+  "1. Copy Spotify to YouTube Music":
+      "1. Скопіюйте Spotify до YouTube Music",
+  "A transfer service such as TuneMyMusic or Soundiiz copies your Spotify playlists and liked songs to your YouTube Music account. Do it on your phone or computer. Their free plans copy a limited number of songs.":
+      "Служба перенесення, як-от TuneMyMusic або Soundiiz, копіює ваші плейлисти та улюблені пісні зі Spotify до вашого облікового запису YouTube Music. Зробіть це на телефоні або комп'ютері. Їхні безкоштовні плани копіюють обмежену кількість пісень.",
+  "2. Sign in to YouTube Music here":
+      "2. Увійдіть тут у YouTube Music",
+  "Your YouTube Music playlists, albums and artists show in Library, with Liked Music among the playlists.":
+      "Ваші плейлисти, альбоми та виконавці YouTube Music з'являться в Бібліотеці, а серед плейлистів — улюблені пісні.",
+  "Send your Spotify data to {tv}":
+      "Надіслати ваші дані Spotify на {tv}",
+  "Pick the ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "Виберіть ZIP з листа від Spotify (my_spotify_data.zip) або файли JSON усередині нього.",
+  "Signed out by YouTube Music: sign in again":
+      "YouTube Music вийшов з вашого облікового запису: увійдіть знову",
+  "V-Musik downloads no songs: they play from YouTube Music.":
+      "V-Musik не завантажує пісні: вони грають з YouTube Music.",
 };

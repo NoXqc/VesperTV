@@ -576,7 +576,7 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
     MusicLibrary.instance?.addListener(_changed);
     YtmAccounts.instance.addListener(_accountChanged);
     YtmLibrary.instance.addListener(_changed);
-    SpotifyLibraryImport.instance.addListener(_changed);
+    if (!kAppStoreBinary) SpotifyLibraryImport.instance.addListener(_changed);
     unawaited(YtmLibrary.instance.load());
   }
 
@@ -585,7 +585,9 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
     MusicLibrary.instance?.removeListener(_changed);
     YtmAccounts.instance.removeListener(_accountChanged);
     YtmLibrary.instance.removeListener(_changed);
-    SpotifyLibraryImport.instance.removeListener(_changed);
+    if (!kAppStoreBinary) {
+      SpotifyLibraryImport.instance.removeListener(_changed);
+    }
     _search.dispose();
     _searchNode.dispose();
     super.dispose();
@@ -688,10 +690,10 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
         ),
     ];
     final accent = Theme.of(context).colorScheme.primary;
-    final spotify = SpotifyLibraryImport.instance;
+    final spotify = kAppStoreBinary ? null : SpotifyLibraryImport.instance;
     return [
       // A Spotify library import running (V-Musik > Import from Spotify).
-      if (spotify.running)
+      if (spotify != null && spotify.running)
         (
           'spotify-import',
           Padding(

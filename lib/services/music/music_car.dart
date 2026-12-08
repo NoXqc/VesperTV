@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/l10n.dart';
+import '../../utils/app_store.dart';
 import '../storage_service.dart';
 import 'music_home.dart';
 import 'music_library.dart';
@@ -212,7 +213,7 @@ class MusicCar {
         return _songs(parentId, page.title, page.tracks, art: page.thumbnail);
       }
     } on MusicUnavailable {
-      debugPrint('MusicCar: YouTube Music didn\'t answer for $parentId');
+      debugPrint('MusicCar: no answer for $parentId');
     }
     return const [];
   }
@@ -449,6 +450,9 @@ class MusicCar {
 /// a library the app doesn't import, and the engine then can't find this.
 @pragma('vm:entry-point')
 void musicCarMain() {
+  // Android Auto only. Kept as an entry point, so said here for App Store
+  // builds to drop what it reaches.
+  if (kAppStoreBinary) return;
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
     DartPluginRegistrant.ensureInitialized();

@@ -12,7 +12,7 @@ import 'package:nox_iptv/services/music/music_server_catalog.dart';
 import 'package:nox_iptv/services/music/music_wire.dart';
 import 'package:nox_iptv/services/music_server/music_server.dart';
 import 'package:nox_iptv/services/storage_service.dart';
-import 'package:nox_iptv/services/youtube_streams.dart' show YouTubeAudioStream;
+import 'package:nox_iptv/services/youtube_streams.dart' show MusicAudioStream;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// V-Musik server (owner, 2026-12-06: "use this box as a V-Musik server.
@@ -203,7 +203,7 @@ void main() {
       storage: storage,
       profiles: () => profiles,
       catalogFor: (id) => catalogs.putIfAbsent(id, () => _Catalog(id)),
-      audio: (id) async => YouTubeAudioStream(
+      audio: (id) async => MusicAudioStream(
         playlist:
             Uri.parse('http://127.0.0.1:${upstream.port}/hls/$id/index.m3u8'),
         until: DateTime.now().add(const Duration(hours: 5)),

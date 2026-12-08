@@ -92,7 +92,7 @@ class MusicHome {
     final owner = music is ServerMusicCatalog
         ? 'box:${music.base}|${music.token}'
         : account?.key ?? '';
-    final youtube = _youtubeHome(refresh, owner);
+    final youtube = _serviceHome(refresh, owner);
     final moods = _moodList();
     if (account != null || music is ServerMusicCatalog) {
       // Signed in: the account's own Home (YouTube Music's Quick picks know
@@ -115,7 +115,7 @@ class MusicHome {
     );
   }
 
-  Future<List<MusicShelf>> _youtubeHome(bool refresh, String owner) async {
+  Future<List<MusicShelf>> _serviceHome(bool refresh, String owner) async {
     final kept = _youtube?.owner == owner ? _youtube : null;
     // The account's Home changes with what it plays: kept 15 minutes.
     final keep = owner.isEmpty || (owner.startsWith('box:') && !_ytm.signedIn)

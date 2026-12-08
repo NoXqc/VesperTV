@@ -37,8 +37,8 @@ class YouTubeTrailerStream {
 /// byte 1,050,000, then 403), a minute of a song. The Vision Pro client's HLS
 /// pieces all answer, to the last one (trailers play the same way).
 @immutable
-class YouTubeAudioStream {
-  const YouTubeAudioStream({
+class MusicAudioStream {
+  const MusicAudioStream({
     required this.playlist,
     required this.until,
     this.gainDb = 0,
@@ -328,15 +328,15 @@ class YouTubeStreams {
     }
   }
 
-  final _audio = <String, YouTubeAudioStream?>{};
+  final _audio = <String, MusicAudioStream?>{};
   final _audioMissUntil = <String, DateTime>{};
-  final _audioPending = <String, Future<YouTubeAudioStream?>>{};
+  final _audioPending = <String, Future<MusicAudioStream?>>{};
 
   /// A song's sound (V-Musik), or null: no stream, the song needs an
   /// account, or YouTube's bot check refused this connection ([botCheck]).
   /// Kept until 15 minutes before YouTube's links run out; "none" 2
   /// minutes; one lookup per song at a time.
-  Future<YouTubeAudioStream?> resolveAudio(String videoId) {
+  Future<MusicAudioStream?> resolveAudio(String videoId) {
     // App Store builds: no V-Musik, and no YouTube player API in the binary.
     if (kAppStoreBinary) return Future.value();
     if (!RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(videoId)) {
@@ -351,7 +351,7 @@ class YouTubeStreams {
       final watch = Stopwatch()..start();
       var outcome = 'no answer';
       String? reason;
-      YouTubeAudioStream? stream;
+      MusicAudioStream? stream;
       try {
         final client = _clients.firstWhere((c) => c.key == 'visionos');
         final answer = await _player(videoId, client, await _visitorId())
@@ -377,7 +377,7 @@ class YouTubeStreams {
                 6 * 3600;
             final seconds = int.tryParse(
                 '${(data['videoDetails'] as Map?)?['lengthSeconds'] ?? ''}');
-            stream = YouTubeAudioStream(
+            stream = MusicAudioStream(
               playlist: rendition.playlist,
               saverPlaylist: audioSaverRenditionOf(text, master),
               until: _now().add(Duration(seconds: math.max(600, lasts - 900))),

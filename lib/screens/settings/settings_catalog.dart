@@ -1416,7 +1416,7 @@ class SettingsCatalog {
               title: tr('Automatic trailers'),
               help: [
                 tr('Play available trailers automatically with sound on IPTV and Media Hub movie and show pages.'),
-                if (Platform.isAndroid)
+                if (!kAppStoreBinary && Platform.isAndroid)
                   tr("On Fire TV sticks, a trailer that needs YouTube's own player plays full screen."),
               ].join(' '),
               value: prefs.autoTrailers,

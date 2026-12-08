@@ -1127,7 +1127,7 @@ final List<VesperTool> vesperTools = [
     },
   ),
   _mediaHubTool,
-  _musicTool,
+  if (!kAppStoreBinary) _musicTool,
   VesperTool(
     name: 'guide',
     description:
@@ -1205,9 +1205,10 @@ final List<VesperTool> vesperTools = [
     name: 'open',
     description: 'Open a part of the app on the TV: tv (live channels), guide, '
         'movies, series, home, hub (Media Hub; with a query it searches the '
-        'Media Hub for that title), sports (Sports Trak), music (V-Musik, '
-        'music from YouTube Music; with a query it searches songs, artists and '
-        'albums there), '
+        'Media Hub for that title), sports (Sports Trak), '
+        '${kAppStoreBinary ? 'music (V-Musik), ' : 'music (V-Musik, '
+            'music from YouTube Music; with a query it searches songs, artists '
+            'and albums there), '}'
         'search (with a query; lists every match in the playlists and the '
         'Media Hub for the viewer to pick), '
         'group (a live TV category by name, e.g. "PPV" or "Live Events", '

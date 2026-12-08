@@ -2164,8 +2164,6 @@ const Map<String, String> kEl = {
   "Trailers": "Τρέιλερ",
   "Play trailers automatically on movie and show pages":
       "Αυτόματη αναπαραγωγή τρέιλερ στις σελίδες ταινιών και σειρών",
-  "On Fire TV sticks, a trailer that needs YouTube's own player plays full screen.":
-      "Στα Fire TV Stick, ένα τρέιλερ που χρειάζεται τον player του YouTube παίζει σε πλήρη οθόνη.",
   "Trailers on Media Hub cards": "Τρέιλερ στις κάρτες του Media Hub",
   "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Wide cards on).":
       "Όταν μένετε σε έναν τίτλο στις σειρές και τις συλλογές του Media Hub, η κάρτα του μεγαλώνει και παίζει το τρέιλερ, με ήχο (Επέκταση συλλογής: με τις Φαρδιές κάρτες).",
@@ -3518,10 +3516,6 @@ const Map<String, String> kEl = {
   "Nothing arrived. If you pressed a button, your device keeps it for itself.":
       "Δεν έφτασε τίποτα. Αν πατήσατε κάποιο κουμπί, η συσκευή σας το κρατά για τον εαυτό της.",
   "Buttons your box keeps": "Κουμπιά που κρατά το κουτί σας",
-  "On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.":
-      "Ενεργό: το {app} μπορεί να μάθει κουμπιά όπως TV, YouTube ή Prime. Έξω από το {app} κάνουν τη συνηθισμένη τους δουλειά.",
-  "Off: to use buttons like TV, YouTube or Prime, turn on \"{name}\" in Android's Accessibility settings.":
-      "Ανενεργό: για να χρησιμοποιήσετε κουμπιά όπως TV, YouTube ή Prime, ενεργοποιήστε το «{name}» στις ρυθμίσεις προσβασιμότητας του Android.",
   "If Android says it is a restricted setting":
       "Αν το Android πει ότι είναι περιορισμένη ρύθμιση",
   "Open {app}'s App info, allow restricted settings, then turn it on again.":
@@ -3962,8 +3956,6 @@ const Map<String, String> kEl = {
   "Allow {app} to install apps on the next screen, then come back and press this again.":
       "Επιτρέψτε στο {app} να εγκαθιστά εφαρμογές στην επόμενη οθόνη, μετά επιστρέψτε και πατήστε ξανά εδώ.",
   "Downloading…": "Λήψη…",
-  "To use buttons like TV, YouTube or Prime, add the free \"{name}\" add-on, a small separate app. Press OK to download and install it.":
-      "Για να χρησιμοποιήσετε κουμπιά όπως TV, YouTube ή Prime, προσθέστε το δωρεάν πρόσθετο «{name}», μια μικρή ξεχωριστή εφαρμογή. Πατήστε OK για λήψη και εγκατάσταση.",
   "A recording on the Tuliprox server failed.":
       "Μια εγγραφή στον διακομιστή Tuliprox απέτυχε.",
   "A recording on the Tuliprox server is ready.":
@@ -4086,8 +4078,6 @@ const Map<String, String> kEl = {
   // Media Hub: a source that found torrent links only (no debrid service).
 
   // Trailers: YouTube's bot check refused this connection (a VPN).
-  "YouTube won't play trailers on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "Το YouTube δεν παίζει τρέιλερ σε αυτή τη σύνδεση: ζητά να επιβεβαιώσεις ότι δεν είσαι bot. Χρησιμοποιείς VPN; Δοκίμασε άλλον διακομιστή ή απενεργοποίησέ το.",
 
   // Live group styles + the Favourites / History / Catch-up hold menu (2026-11-26).
   "Live styles…": "Κινούμενα στυλ…",
@@ -4727,26 +4717,14 @@ const Map<String, String> kEl = {
       "Νέα λίστα",
   "Added to {name}":
       "Προστέθηκε: {name}",
-  "Import from Spotify":
-      "Εισαγωγή από το Spotify",
-  "A public Spotify playlist or album: its songs are found on YouTube Music and saved as your playlist.":
-      "Μια δημόσια λίστα ή ένα άλμπουμ του Spotify: τα τραγούδια βρίσκονται στο YouTube Music και αποθηκεύονται ως δική σας λίστα.",
   "Send the link from your phone":
       "Αποστολή του συνδέσμου από το κινητό σας",
   "Type the link":
       "Πληκτρολόγηση του συνδέσμου",
-  "Spotify link":
-      "Σύνδεσμος Spotify",
-  "Spotify playlist or album link":
-      "Σύνδεσμος λίστας ή άλμπουμ του Spotify",
-  "That isn't a Spotify playlist or album link.":
-      "Αυτός δεν είναι σύνδεσμος λίστας ή άλμπουμ του Spotify.",
   "Reading the playlist…":
       "Ανάγνωση της λίστας…",
   "Finding songs: {done} of {total}":
       "Αναζήτηση τραγουδιών: {done} από {total}",
-  "Couldn't read that Spotify link. Is the playlist public?":
-      "Δεν ήταν δυνατή η ανάγνωση αυτού του συνδέσμου Spotify. Είναι δημόσια η λίστα;",
   "{name}: {found} of {total} songs found":
       "{name}: βρέθηκαν {found} από {total} τραγούδια",
   "Playing from":
@@ -4773,8 +4751,6 @@ const Map<String, String> kEl = {
       "Σταματά σε {minutes} λεπ.",
   "Same loudness for every song":
       "Ίδια ένταση για κάθε τραγούδι",
-  "Turns loud songs down to YouTube Music's level.":
-      "Χαμηλώνει τα δυνατά τραγούδια στο επίπεδο του YouTube Music.",
   "Keep playing similar songs":
       "Συνέχεια με παρόμοια τραγούδια",
   "When an album or playlist ends, a radio of its last song carries on.":
@@ -4793,8 +4769,6 @@ const Map<String, String> kEl = {
       "Καλλιτέχνης",
   "Length {time}":
       "Διάρκεια {time}",
-  "From YouTube Music.":
-      "Από το YouTube Music.",
   "Liked songs":
       "Αγαπημένα τραγούδια",
   "{name} mix":
@@ -4879,25 +4853,15 @@ const Map<String, String> kEl = {
       "Αποθηκευμένα άλμπουμ",
   "Saved playlists":
       "Αποθηκευμένες λίστες",
-  "YouTube Music didn't answer. Check the connection and try again.":
-      "Το YouTube Music δεν απάντησε. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά.",
-  "YouTube Music didn't answer. Try again.":
-      "Το YouTube Music δεν απάντησε. Δοκιμάστε ξανά.",
-  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "Το YouTube δεν παίζει μουσική σε αυτή τη σύνδεση: ζητά επιβεβαίωση ότι δεν είστε bot. Χρησιμοποιείτε VPN; Δοκιμάστε άλλον διακομιστή ή απενεργοποιήστε το.",
   "Couldn't play {title}.":
       "Δεν ήταν δυνατή η αναπαραγωγή του «{title}».",
   "3 songs in a row couldn't play, so the music is paused. Check the connection, then press Play.":
       "3 τραγούδια στη σειρά δεν ήταν δυνατό να αναπαραχθούν, οπότε η μουσική σταμάτησε προσωρινά. Ελέγξτε τη σύνδεση και πατήστε Αναπαραγωγή.",
-  "Removes the V-Musik tab (music from YouTube Music).":
-      "Αφαιρεί την καρτέλα V-Musik (μουσική από το YouTube Music).",
   "Hide V-Musik":
       "Απόκρυψη V-Musik",
   "Hides V-Musik (music).":
       "Αποκρύπτει το V-Musik (μουσική).",
   // V-Musik (2026-12-04).
-  "Spotify shows a playlist's first 100 songs: the rest weren't imported.":
-      "Το Spotify δείχνει μόνο τα πρώτα 100 τραγούδια μιας λίστας: τα υπόλοιπα δεν εισήχθησαν.",
   // V-Musik (2026-12-04).
   "About":
       "Σχετικά",
@@ -5073,12 +5037,8 @@ const Map<String, String> kEl = {
       "Συνδεθήκατε ως {name}.",
   "This device has no Wi-Fi address, so a phone can't reach it.":
       "Αυτή η συσκευή δεν έχει διεύθυνση Wi-Fi, οπότε ένα κινητό δεν μπορεί να τη βρει.",
-  "Signed out of YouTube Music on this device.":
-      "Αποσυνδεθήκατε από το YouTube Music σε αυτή τη συσκευή.",
   "V-Musik settings":
       "Ρυθμίσεις V-Musik",
-  "YouTube Music account":
-      "Λογαριασμός YouTube Music",
   "Merge the bars when scrolling":
       "Συγχώνευση των γραμμών κατά την κύλιση",
   "Like Square: scrolled down, the player and the tabs become one bar. Its Home button brings the tabs back; the top of the page shows both again.":
@@ -5089,30 +5049,16 @@ const Map<String, String> kEl = {
       "Σε iPhone, χρησιμοποιήστε το Σύνδεση σε αυτή την τηλεόραση.",
   "The sign-in stays on this device, for this profile only. It never goes into sync, backups, Transfer or Send log, and never to VesperTV.":
       "Η σύνδεση μένει σε αυτή τη συσκευή, μόνο για αυτό το προφίλ. Δεν μπαίνει ποτέ στον Συγχρονισμό, στα αντίγραφα ασφαλείας, στη Μεταφορά ή στην Αποστολή αρχείου καταγραφής, ούτε φτάνει ποτέ στο VesperTV.",
-  "Signed in to YouTube Music":
-      "Συνδεθήκατε στο YouTube Music",
-  "Add songs played here to my YouTube history":
-      "Προσθήκη των τραγουδιών που παίζονται εδώ στο ιστορικό μου στο YouTube",
-  "YouTube Music's own Quick picks then learn from what you play in V-Musik.":
-      "Οι Γρήγορες επιλογές του ίδιου του YouTube Music μαθαίνουν τότε από ό,τι παίζετε στο V-Musik.",
   "Sign out":
       "Αποσύνδεση",
   "Sign in on this TV":
       "Σύνδεση σε αυτή την τηλεόραση",
   "Sign in with Google":
       "Σύνδεση με Google",
-  "YouTube Music signed this device out. Sign in again to see your own music.":
-      "Το YouTube Music αποσύνδεσε αυτή τη συσκευή. Συνδεθείτε ξανά για να δείτε τη δική σας μουσική.",
-  "Optional: sign in to see your own Quick picks and mixes, liked songs, playlists, albums and artists from YouTube Music.":
-      "Προαιρετικά: συνδεθείτε για να δείτε τις δικές σας Γρήγορες επιλογές και μίξεις, τα αγαπημένα τραγούδια, τις λίστες αναπαραγωγής, τα άλμπουμ και τους καλλιτέχνες σας από το YouTube Music.",
-  "Checking with YouTube Music…":
-      "Έλεγχος με το YouTube Music…",
   "The TV didn't take it. Open Use your phone on the TV again and scan its new QR.":
       "Η τηλεόραση δεν το έλαβε. Ανοίξτε ξανά το Χρήση του κινητού σας στην τηλεόραση και σαρώστε το νέο QR της.",
   "Couldn't reach {tv}. Is this phone on the same Wi-Fi?":
       "Δεν ήταν δυνατή η επικοινωνία με το {tv}. Είναι αυτό το κινητό στο ίδιο Wi-Fi;",
-  "Sign in to YouTube Music for {tv}":
-      "Σύνδεση στο YouTube Music για το {tv}",
   "Done: {name} is signed in on {tv}.":
       "Έτοιμο: ο λογαριασμός {name} συνδέθηκε στο {tv}.",
   "Your Google sign-in goes straight to the TV over your Wi-Fi. This phone keeps nothing.":
@@ -5121,64 +5067,28 @@ const Map<String, String> kEl = {
       "Αυτή η συσκευή δεν μπορεί να εμφανίσει τη σελίδα σύνδεσης της Google.",
   "Sending to {tv}…":
       "Αποστολή στο {tv}…",
-  "Link YouTube Music on {tv}":
-      "Σύνδεση του YouTube Music στο {tv}",
   "Open VesperTV on this phone and sign in with Google there. The sign-in goes straight to the TV over your Wi-Fi.":
       "Ανοίξτε το VesperTV σε αυτό το κινητό και συνδεθείτε εκεί στη Google. Η σύνδεση πηγαίνει απευθείας στην τηλεόραση μέσω του Wi-Fi σας.",
   "Open VesperTV":
       "Άνοιγμα του VesperTV",
   "VesperTV isn't on this phone. Install it, or use Sign in on this TV.":
       "Το VesperTV δεν είναι σε αυτό το κινητό. Εγκαταστήστε το ή χρησιμοποιήστε το Σύνδεση σε αυτή την τηλεόραση.",
-  "Your YouTube Music playlists":
-      "Οι λίστες αναπαραγωγής σας στο YouTube Music",
-  "Your YouTube Music albums":
-      "Τα άλμπουμ σας στο YouTube Music",
-  "Artists you follow on YouTube Music":
-      "Καλλιτέχνες που ακολουθείτε στο YouTube Music",
-  "YouTube Music account, bars, sound":
-      "Λογαριασμός YouTube Music, γραμμές, ήχος",
   // Startup > Open on: V-Musik (2026-12-05).
   "No channel plays at start: music and live TV never play together.":
       "Κανένα κανάλι δεν παίζει στην εκκίνηση: η μουσική και η ζωντανή TV δεν παίζουν ποτέ μαζί.",
   // V-Musik: Import from Spotify, Open VesperTV on V-Musik (2026-12-05).
-  "Your whole library, one playlist, or through YouTube Music":
-      "Ολόκληρη η βιβλιοθήκη σας, μία λίστα ή μέσω του YouTube Music",
   "Open VesperTV on V-Musik":
       "Άνοιγμα του VesperTV στο V-Musik",
   "This device only (never synced). No channel plays at start.":
       "Μόνο σε αυτή τη συσκευή (δεν συγχρονίζεται ποτέ). Κανένα κανάλι δεν παίζει στην εκκίνηση.",
-  "Importing from Spotify: {n} of {total}":
-      "Εισαγωγή από το Spotify: {n} από {total}",
-  "Your whole Spotify library":
-      "Ολόκληρη η βιβλιοθήκη σας στο Spotify",
-  "Liked Songs, every playlist, saved albums and artists, from Spotify's own data download.":
-      "Αγαπημένα τραγούδια, όλες οι λίστες, αποθηκευμένα άλμπουμ και καλλιτέχνες, από τη λήψη δεδομένων του ίδιου του Spotify.",
   "One playlist or album":
       "Μία λίστα ή ένα άλμπουμ",
   "A public playlist's or album's link.":
       "Ο σύνδεσμος μιας δημόσιας λίστας ή ενός δημόσιου άλμπουμ.",
-  "Through your YouTube Music account":
-      "Μέσω του λογαριασμού σας στο YouTube Music",
-  "A transfer service copies Spotify to YouTube Music; sign in here and it shows in Library.":
-      "Μια υπηρεσία μεταφοράς αντιγράφει το Spotify στο YouTube Music· συνδεθείτε εδώ και εμφανίζεται στη Βιβλιοθήκη.",
-  "That isn't Spotify's data download. Pick the ZIP from Spotify's email.":
-      "Αυτό δεν είναι η λήψη δεδομένων του Spotify. Επιλέξτε το ZIP από το email του Spotify.",
   "This device can't open a file picker.":
       "Αυτή η συσκευή δεν μπορεί να ανοίξει επιλογέα αρχείων.",
-  "V-Musik finds every song on YouTube Music and fills your Library: Liked Songs, playlists, saved albums and artists. Nothing is sent to VesperTV, and no Spotify sign-in is needed.":
-      "Το V-Musik βρίσκει κάθε τραγούδι στο YouTube Music και γεμίζει τη Βιβλιοθήκη σας: αγαπημένα τραγούδια, λίστες, αποθηκευμένα άλμπουμ και καλλιτέχνες. Τίποτα δεν στέλνεται στο VesperTV και δεν χρειάζεται σύνδεση στο Spotify.",
-  "1. Ask Spotify for your data":
-      "1. Ζητήστε τα δεδομένα σας από το Spotify",
-  "On spotify.com: Account > Privacy > Download your data. Tick Account data and ask for it. Spotify emails you a link when it's ready; it can take a few days.":
-      "Στο spotify.com: Account > Privacy > Download your data. Επιλέξτε Account data και ζητήστε τα. Το Spotify σας στέλνει σύνδεσμο με email όταν είναι έτοιμα· μπορεί να χρειαστούν μερικές ημέρες.",
-  "Spotify's privacy page":
-      "Σελίδα απορρήτου του Spotify",
   "2. Bring the file here":
       "2. Φέρτε το αρχείο εδώ",
-  "Scan this with your phone, on the same Wi-Fi, and pick the ZIP from Spotify's email.":
-      "Σαρώστε αυτό με το τηλέφωνό σας, στο ίδιο Wi-Fi, και επιλέξτε το ZIP από το email του Spotify.",
-  "The ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
-      "Το ZIP από το email του Spotify (my_spotify_data.zip), ή τα αρχεία JSON που περιέχει.",
   "Send it from my phone":
       "Αποστολή από το τηλέφωνό μου",
   "Choose the file":
@@ -5193,62 +5103,28 @@ const Map<String, String> kEl = {
       "Αποθηκευμένα άλμπουμ ({n})",
   "Artists you follow ({n})":
       "Καλλιτέχνες που ακολουθείτε ({n})",
-  "Start my Quick picks from what I played on Spotify":
-      "Οι Γρήγορες επιλογές μου να ξεκινούν από ό,τι άκουσα στο Spotify",
-  "Also add them to my YouTube Music account":
-      "Προσθήκη και στον λογαριασμό μου στο YouTube Music",
-  "Liked Songs and playlists, so the YouTube Music app has them too.":
-      "Αγαπημένα τραγούδια και λίστες, ώστε να τα έχει και η εφαρμογή YouTube Music.",
-  "Each song is looked up on YouTube Music, so a big library takes a while ({n} songs). You can leave this page: it carries on while VesperTV is open.":
-      "Κάθε τραγούδι αναζητείται στο YouTube Music, οπότε μια μεγάλη βιβλιοθήκη παίρνει χρόνο ({n} τραγούδια). Μπορείτε να φύγετε από αυτή τη σελίδα: συνεχίζει όσο το VesperTV είναι ανοιχτό.",
-  "Finding your songs on YouTube Music: {n} of {total}":
-      "Αναζήτηση των τραγουδιών σας στο YouTube Music: {n} από {total}",
   "Finding your albums and artists: {n} of {total}":
       "Αναζήτηση των άλμπουμ και των καλλιτεχνών σας: {n} από {total}",
   "Saving to your library…":
       "Αποθήκευση στη βιβλιοθήκη σας…",
-  "Adding to your YouTube Music account: {n} of {total}":
-      "Προσθήκη στον λογαριασμό σας στο YouTube Music: {n} από {total}",
   "You can leave this page: it carries on while VesperTV is open.":
       "Μπορείτε να φύγετε από αυτή τη σελίδα: συνεχίζει όσο το VesperTV είναι ανοιχτό.",
   "Stop (nothing is added)":
       "Διακοπή (δεν προστίθεται τίποτα)",
-  "{found} of {total} songs found on YouTube Music.":
-      "Βρέθηκαν {found} από {total} τραγούδια στο YouTube Music.",
   "Added: {liked} liked songs, {playlists} playlists, {saved} albums and artists.":
       "Προστέθηκαν: {liked} αγαπημένα τραγούδια, {playlists} λίστες, {saved} άλμπουμ και καλλιτέχνες.",
-  "Your Quick picks start from what you played on Spotify.":
-      "Οι Γρήγορες επιλογές σας ξεκινούν από ό,τι ακούσατε στο Spotify.",
-  "On your YouTube Music account: {liked} liked songs, {playlists} playlists.":
-      "Στον λογαριασμό σας στο YouTube Music: {liked} αγαπημένα τραγούδια, {playlists} λίστες.",
-  "YouTube Music stopped answering part way. Import the same file again later: only what's missing is added.":
-      "Το YouTube Music σταμάτησε να απαντά στη μέση. Εισαγάγετε ξανά το ίδιο αρχείο αργότερα: προστίθεται μόνο ό,τι λείπει.",
   "Import another file":
       "Εισαγωγή άλλου αρχείου",
-  "Not found on YouTube Music ({n})":
-      "Δεν βρέθηκαν στο YouTube Music ({n})",
   "…and {n} more.":
       "…και {n} ακόμη.",
-  "1. Copy Spotify to YouTube Music":
-      "1. Αντιγράψτε το Spotify στο YouTube Music",
-  "A transfer service such as TuneMyMusic or Soundiiz copies your Spotify playlists and liked songs to your YouTube Music account. Do it on your phone or computer. Their free plans copy a limited number of songs.":
-      "Μια υπηρεσία μεταφοράς όπως το TuneMyMusic ή το Soundiiz αντιγράφει τις λίστες και τα αγαπημένα τραγούδια σας από το Spotify στον λογαριασμό σας στο YouTube Music. Κάντε το από το τηλέφωνο ή τον υπολογιστή σας. Τα δωρεάν πακέτα τους αντιγράφουν περιορισμένο αριθμό τραγουδιών.",
-  "2. Sign in to YouTube Music here":
-      "2. Συνδεθείτε εδώ στο YouTube Music",
   "3. Open Library":
       "3. Ανοίξτε τη Βιβλιοθήκη",
-  "Your YouTube Music playlists, albums and artists show in Library, with Liked Music among the playlists.":
-      "Οι λίστες, τα άλμπουμ και οι καλλιτέχνες σας στο YouTube Music εμφανίζονται στη Βιβλιοθήκη, με τα αγαπημένα τραγούδια ανάμεσα στις λίστες.",
   "Sending…":
       "Αποστολή…",
   "Sent. Carry on on the TV.":
       "Στάλθηκε. Συνεχίστε στην τηλεόραση.",
   "It didn't arrive. Is this phone on the same Wi-Fi?":
       "Δεν έφτασε. Είναι αυτό το τηλέφωνο στο ίδιο Wi-Fi;",
-  "Send your Spotify data to {tv}":
-      "Αποστολή των δεδομένων σας Spotify στο {tv}",
-  "Pick the ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
-      "Επιλέξτε το ZIP από το email του Spotify (my_spotify_data.zip), ή τα αρχεία JSON που περιέχει.",
   // Settings > Appearance > Tabs > Favourites (2026-12-05).
   "Adds a tab with your favourite movies and shows.":
       "Προσθέτει μια καρτέλα με τις αγαπημένες σας ταινίες και σειρές.",
@@ -5274,8 +5150,6 @@ const Map<String, String> kEl = {
       "Μια εφαρμογή AI θέλει να αποθηκεύσει {count} άλμπουμ και καλλιτέχνες στη Βιβλιοθήκη V-Musik σας.",
   "An AI app wants to remove {count} albums and artists from your V-Musik library.":
       "Μια εφαρμογή AI θέλει να αφαιρέσει {count} άλμπουμ και καλλιτέχνες από τη Βιβλιοθήκη V-Musik σας.",
-  "Signed out by YouTube Music: sign in again":
-      "Το YouTube Music σας αποσύνδεσε: συνδεθείτε ξανά",
   "Optional: your own Quick picks, playlists and library":
       "Προαιρετικό: οι δικές σας Γρήγορες επιλογές, λίστες και βιβλιοθήκη",
   "Sound, equalizer and what plays next":
@@ -5346,8 +5220,6 @@ const Map<String, String> kEl = {
       "Ιστορικό ακρόασης: {n} αναπαραγωγές",
   "Queue":
       "Ουρά",
-  "V-Musik downloads no songs: they play from YouTube Music.":
-      "Το V-Musik δεν κατεβάζει τραγούδια: παίζουν από το YouTube Music.",
   "Cleaning up":
       "Καθαρισμός",
   "Covers and listening history":
@@ -5677,4 +5549,133 @@ const Map<String, String> kElStreams = {
   "Opening the usenet file…": "Άνοιγμα του αρχείου usenet…",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Οι νέες ψηφιακές κυκλοφορίες ταινιών και σειρών στο Media Hub, με οποιοδήποτε πρόσθετο αναπαράγει τίτλους IMDb. Λειτουργεί με ή χωρίς τον κατάλογο Cinemeta.",
+  // V-Musik's account and import, and Android-only YouTube texts.
+  "On Fire TV sticks, a trailer that needs YouTube's own player plays full screen.":
+      "Στα Fire TV Stick, ένα τρέιλερ που χρειάζεται τον player του YouTube παίζει σε πλήρη οθόνη.",
+  "On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.":
+      "Ενεργό: το {app} μπορεί να μάθει κουμπιά όπως TV, YouTube ή Prime. Έξω από το {app} κάνουν τη συνηθισμένη τους δουλειά.",
+  "Off: to use buttons like TV, YouTube or Prime, turn on \"{name}\" in Android's Accessibility settings.":
+      "Ανενεργό: για να χρησιμοποιήσετε κουμπιά όπως TV, YouTube ή Prime, ενεργοποιήστε το «{name}» στις ρυθμίσεις προσβασιμότητας του Android.",
+  "To use buttons like TV, YouTube or Prime, add the free \"{name}\" add-on, a small separate app. Press OK to download and install it.":
+      "Για να χρησιμοποιήσετε κουμπιά όπως TV, YouTube ή Prime, προσθέστε το δωρεάν πρόσθετο «{name}», μια μικρή ξεχωριστή εφαρμογή. Πατήστε OK για λήψη και εγκατάσταση.",
+  "YouTube won't play trailers on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
+      "Το YouTube δεν παίζει τρέιλερ σε αυτή τη σύνδεση: ζητά να επιβεβαιώσεις ότι δεν είσαι bot. Χρησιμοποιείς VPN; Δοκίμασε άλλον διακομιστή ή απενεργοποίησέ το.",
+  "Import from Spotify":
+      "Εισαγωγή από το Spotify",
+  "A public Spotify playlist or album: its songs are found on YouTube Music and saved as your playlist.":
+      "Μια δημόσια λίστα ή ένα άλμπουμ του Spotify: τα τραγούδια βρίσκονται στο YouTube Music και αποθηκεύονται ως δική σας λίστα.",
+  "Spotify link":
+      "Σύνδεσμος Spotify",
+  "Spotify playlist or album link":
+      "Σύνδεσμος λίστας ή άλμπουμ του Spotify",
+  "That isn't a Spotify playlist or album link.":
+      "Αυτός δεν είναι σύνδεσμος λίστας ή άλμπουμ του Spotify.",
+  "Couldn't read that Spotify link. Is the playlist public?":
+      "Δεν ήταν δυνατή η ανάγνωση αυτού του συνδέσμου Spotify. Είναι δημόσια η λίστα;",
+  "Turns loud songs down to YouTube Music's level.":
+      "Χαμηλώνει τα δυνατά τραγούδια στο επίπεδο του YouTube Music.",
+  "From YouTube Music.":
+      "Από το YouTube Music.",
+  "YouTube Music didn't answer. Check the connection and try again.":
+      "Το YouTube Music δεν απάντησε. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά.",
+  "YouTube Music didn't answer. Try again.":
+      "Το YouTube Music δεν απάντησε. Δοκιμάστε ξανά.",
+  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
+      "Το YouTube δεν παίζει μουσική σε αυτή τη σύνδεση: ζητά επιβεβαίωση ότι δεν είστε bot. Χρησιμοποιείτε VPN; Δοκιμάστε άλλον διακομιστή ή απενεργοποιήστε το.",
+  "Removes the V-Musik tab (music from YouTube Music).":
+      "Αφαιρεί την καρτέλα V-Musik (μουσική από το YouTube Music).",
+  "Spotify shows a playlist's first 100 songs: the rest weren't imported.":
+      "Το Spotify δείχνει μόνο τα πρώτα 100 τραγούδια μιας λίστας: τα υπόλοιπα δεν εισήχθησαν.",
+  "Signed out of YouTube Music on this device.":
+      "Αποσυνδεθήκατε από το YouTube Music σε αυτή τη συσκευή.",
+  "YouTube Music account":
+      "Λογαριασμός YouTube Music",
+  "Signed in to YouTube Music":
+      "Συνδεθήκατε στο YouTube Music",
+  "Add songs played here to my YouTube history":
+      "Προσθήκη των τραγουδιών που παίζονται εδώ στο ιστορικό μου στο YouTube",
+  "YouTube Music's own Quick picks then learn from what you play in V-Musik.":
+      "Οι Γρήγορες επιλογές του ίδιου του YouTube Music μαθαίνουν τότε από ό,τι παίζετε στο V-Musik.",
+  "YouTube Music signed this device out. Sign in again to see your own music.":
+      "Το YouTube Music αποσύνδεσε αυτή τη συσκευή. Συνδεθείτε ξανά για να δείτε τη δική σας μουσική.",
+  "Optional: sign in to see your own Quick picks and mixes, liked songs, playlists, albums and artists from YouTube Music.":
+      "Προαιρετικά: συνδεθείτε για να δείτε τις δικές σας Γρήγορες επιλογές και μίξεις, τα αγαπημένα τραγούδια, τις λίστες αναπαραγωγής, τα άλμπουμ και τους καλλιτέχνες σας από το YouTube Music.",
+  "Checking with YouTube Music…":
+      "Έλεγχος με το YouTube Music…",
+  "Sign in to YouTube Music for {tv}":
+      "Σύνδεση στο YouTube Music για το {tv}",
+  "Link YouTube Music on {tv}":
+      "Σύνδεση του YouTube Music στο {tv}",
+  "Your YouTube Music playlists":
+      "Οι λίστες αναπαραγωγής σας στο YouTube Music",
+  "Your YouTube Music albums":
+      "Τα άλμπουμ σας στο YouTube Music",
+  "Artists you follow on YouTube Music":
+      "Καλλιτέχνες που ακολουθείτε στο YouTube Music",
+  "YouTube Music account, bars, sound":
+      "Λογαριασμός YouTube Music, γραμμές, ήχος",
+  "Your whole library, one playlist, or through YouTube Music":
+      "Ολόκληρη η βιβλιοθήκη σας, μία λίστα ή μέσω του YouTube Music",
+  "Importing from Spotify: {n} of {total}":
+      "Εισαγωγή από το Spotify: {n} από {total}",
+  "Your whole Spotify library":
+      "Ολόκληρη η βιβλιοθήκη σας στο Spotify",
+  "Liked Songs, every playlist, saved albums and artists, from Spotify's own data download.":
+      "Αγαπημένα τραγούδια, όλες οι λίστες, αποθηκευμένα άλμπουμ και καλλιτέχνες, από τη λήψη δεδομένων του ίδιου του Spotify.",
+  "Through your YouTube Music account":
+      "Μέσω του λογαριασμού σας στο YouTube Music",
+  "A transfer service copies Spotify to YouTube Music; sign in here and it shows in Library.":
+      "Μια υπηρεσία μεταφοράς αντιγράφει το Spotify στο YouTube Music· συνδεθείτε εδώ και εμφανίζεται στη Βιβλιοθήκη.",
+  "That isn't Spotify's data download. Pick the ZIP from Spotify's email.":
+      "Αυτό δεν είναι η λήψη δεδομένων του Spotify. Επιλέξτε το ZIP από το email του Spotify.",
+  "V-Musik finds every song on YouTube Music and fills your Library: Liked Songs, playlists, saved albums and artists. Nothing is sent to VesperTV, and no Spotify sign-in is needed.":
+      "Το V-Musik βρίσκει κάθε τραγούδι στο YouTube Music και γεμίζει τη Βιβλιοθήκη σας: αγαπημένα τραγούδια, λίστες, αποθηκευμένα άλμπουμ και καλλιτέχνες. Τίποτα δεν στέλνεται στο VesperTV και δεν χρειάζεται σύνδεση στο Spotify.",
+  "1. Ask Spotify for your data":
+      "1. Ζητήστε τα δεδομένα σας από το Spotify",
+  "On spotify.com: Account > Privacy > Download your data. Tick Account data and ask for it. Spotify emails you a link when it's ready; it can take a few days.":
+      "Στο spotify.com: Account > Privacy > Download your data. Επιλέξτε Account data και ζητήστε τα. Το Spotify σας στέλνει σύνδεσμο με email όταν είναι έτοιμα· μπορεί να χρειαστούν μερικές ημέρες.",
+  "Spotify's privacy page":
+      "Σελίδα απορρήτου του Spotify",
+  "Scan this with your phone, on the same Wi-Fi, and pick the ZIP from Spotify's email.":
+      "Σαρώστε αυτό με το τηλέφωνό σας, στο ίδιο Wi-Fi, και επιλέξτε το ZIP από το email του Spotify.",
+  "The ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "Το ZIP από το email του Spotify (my_spotify_data.zip), ή τα αρχεία JSON που περιέχει.",
+  "Start my Quick picks from what I played on Spotify":
+      "Οι Γρήγορες επιλογές μου να ξεκινούν από ό,τι άκουσα στο Spotify",
+  "Also add them to my YouTube Music account":
+      "Προσθήκη και στον λογαριασμό μου στο YouTube Music",
+  "Liked Songs and playlists, so the YouTube Music app has them too.":
+      "Αγαπημένα τραγούδια και λίστες, ώστε να τα έχει και η εφαρμογή YouTube Music.",
+  "Each song is looked up on YouTube Music, so a big library takes a while ({n} songs). You can leave this page: it carries on while VesperTV is open.":
+      "Κάθε τραγούδι αναζητείται στο YouTube Music, οπότε μια μεγάλη βιβλιοθήκη παίρνει χρόνο ({n} τραγούδια). Μπορείτε να φύγετε από αυτή τη σελίδα: συνεχίζει όσο το VesperTV είναι ανοιχτό.",
+  "Finding your songs on YouTube Music: {n} of {total}":
+      "Αναζήτηση των τραγουδιών σας στο YouTube Music: {n} από {total}",
+  "Adding to your YouTube Music account: {n} of {total}":
+      "Προσθήκη στον λογαριασμό σας στο YouTube Music: {n} από {total}",
+  "{found} of {total} songs found on YouTube Music.":
+      "Βρέθηκαν {found} από {total} τραγούδια στο YouTube Music.",
+  "Your Quick picks start from what you played on Spotify.":
+      "Οι Γρήγορες επιλογές σας ξεκινούν από ό,τι ακούσατε στο Spotify.",
+  "On your YouTube Music account: {liked} liked songs, {playlists} playlists.":
+      "Στον λογαριασμό σας στο YouTube Music: {liked} αγαπημένα τραγούδια, {playlists} λίστες.",
+  "YouTube Music stopped answering part way. Import the same file again later: only what's missing is added.":
+      "Το YouTube Music σταμάτησε να απαντά στη μέση. Εισαγάγετε ξανά το ίδιο αρχείο αργότερα: προστίθεται μόνο ό,τι λείπει.",
+  "Not found on YouTube Music ({n})":
+      "Δεν βρέθηκαν στο YouTube Music ({n})",
+  "1. Copy Spotify to YouTube Music":
+      "1. Αντιγράψτε το Spotify στο YouTube Music",
+  "A transfer service such as TuneMyMusic or Soundiiz copies your Spotify playlists and liked songs to your YouTube Music account. Do it on your phone or computer. Their free plans copy a limited number of songs.":
+      "Μια υπηρεσία μεταφοράς όπως το TuneMyMusic ή το Soundiiz αντιγράφει τις λίστες και τα αγαπημένα τραγούδια σας από το Spotify στον λογαριασμό σας στο YouTube Music. Κάντε το από το τηλέφωνο ή τον υπολογιστή σας. Τα δωρεάν πακέτα τους αντιγράφουν περιορισμένο αριθμό τραγουδιών.",
+  "2. Sign in to YouTube Music here":
+      "2. Συνδεθείτε εδώ στο YouTube Music",
+  "Your YouTube Music playlists, albums and artists show in Library, with Liked Music among the playlists.":
+      "Οι λίστες, τα άλμπουμ και οι καλλιτέχνες σας στο YouTube Music εμφανίζονται στη Βιβλιοθήκη, με τα αγαπημένα τραγούδια ανάμεσα στις λίστες.",
+  "Send your Spotify data to {tv}":
+      "Αποστολή των δεδομένων σας Spotify στο {tv}",
+  "Pick the ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "Επιλέξτε το ZIP από το email του Spotify (my_spotify_data.zip), ή τα αρχεία JSON που περιέχει.",
+  "Signed out by YouTube Music: sign in again":
+      "Το YouTube Music σας αποσύνδεσε: συνδεθείτε ξανά",
+  "V-Musik downloads no songs: they play from YouTube Music.":
+      "Το V-Musik δεν κατεβάζει τραγούδια: παίζουν από το YouTube Music.",
 };

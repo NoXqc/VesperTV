@@ -17,6 +17,7 @@ import '../services/music/music_player.dart';
 import '../services/playback_service.dart';
 import '../services/trailer_service.dart';
 import '../services/youtube_streams.dart';
+import '../utils/app_store.dart';
 import '../utils/route_observer.dart';
 import 'top_notice_overlay.dart';
 import 'youtube_platform_view.dart';
@@ -607,6 +608,7 @@ class TrailerVideoState extends State<TrailerVideo> {
 /// block. Media Hub cards right away (nothing else is tried there), title
 /// pages once YouTube's own player gave up too.
 void tellIfYouTubeBlocked() {
+  if (kAppStoreBinary) return;
   if (!YouTubeStreams.instance.takeBotNotice()) return;
   debugPrint("Trailer: told the viewer about YouTube's bot check");
   TopNotice.show(youTubeBotCheckMessage(),

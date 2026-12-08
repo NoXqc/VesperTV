@@ -2206,8 +2206,6 @@ const Map<String, String> kEs = {
   "Trailers": "Tráilers",
   "Play trailers automatically on movie and show pages":
       "Reproducción automática de tráilers en las páginas de películas y series",
-  "On Fire TV sticks, a trailer that needs YouTube's own player plays full screen.":
-      "En los Fire TV Stick, un tráiler que necesita el reproductor de YouTube se reproduce a pantalla completa.",
   "Trailers on Media Hub cards": "Tráileres en las tarjetas del Media Hub",
   "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Wide cards on).":
       "Al quedarte en un título de las filas y colecciones del Media Hub, su tarjeta se ensancha y reproduce el tráiler, con sonido (Colección completa: con Tarjetas anchas).",
@@ -3552,10 +3550,6 @@ const Map<String, String> kEs = {
   "Nothing arrived. If you pressed a button, your device keeps it for itself.":
       "No llegó nada. Si pulsaste un botón, tu dispositivo se lo reserva.",
   "Buttons your box keeps": "Botones que se queda tu equipo",
-  "On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.":
-      "Activado: {app} puede aprender botones como TV, YouTube o Prime. Fuera de {app} siguen haciendo lo de siempre.",
-  "Off: to use buttons like TV, YouTube or Prime, turn on \"{name}\" in Android's Accessibility settings.":
-      "Desactivado: para usar botones como TV, YouTube o Prime, activa «{name}» en los ajustes de accesibilidad de Android.",
   "If Android says it is a restricted setting":
       "Si Android dice que es un ajuste restringido",
   "Open {app}'s App info, allow restricted settings, then turn it on again.":
@@ -3989,8 +3983,6 @@ const Map<String, String> kEs = {
   "Allow {app} to install apps on the next screen, then come back and press this again.":
       "Permite que {app} instale aplicaciones en la siguiente pantalla, luego vuelve y pulsa aquí otra vez.",
   "Downloading…": "Descargando…",
-  "To use buttons like TV, YouTube or Prime, add the free \"{name}\" add-on, a small separate app. Press OK to download and install it.":
-      "Para usar botones como TV, YouTube o Prime, añade el complemento gratuito «{name}», una pequeña app aparte. Pulsa OK para descargarlo e instalarlo.",
   "A recording on the Tuliprox server failed.":
       "Falló una grabación en el servidor Tuliprox.",
   "A recording on the Tuliprox server is ready.":
@@ -4112,8 +4104,6 @@ const Map<String, String> kEs = {
   // Media Hub: a source that found torrent links only (no debrid service).
 
   // Trailers: YouTube's bot check refused this connection (a VPN).
-  "YouTube won't play trailers on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "YouTube no reproduce tráilers en esta conexión: pide confirmar que no eres un bot. ¿Usas una VPN? Prueba otro servidor o desactívala.",
 
   // Live group styles + the Favourites / History / Catch-up hold menu (2026-11-26).
   "Live styles…": "Estilos animados…",
@@ -4752,26 +4742,14 @@ const Map<String, String> kEs = {
       "Nueva lista",
   "Added to {name}":
       "Añadido a {name}",
-  "Import from Spotify":
-      "Importar desde Spotify",
-  "A public Spotify playlist or album: its songs are found on YouTube Music and saved as your playlist.":
-      "Una lista o un álbum público de Spotify: sus canciones se buscan en YouTube Music y se guardan como tu lista.",
   "Send the link from your phone":
       "Enviar el enlace desde tu móvil",
   "Type the link":
       "Escribir el enlace",
-  "Spotify link":
-      "Enlace de Spotify",
-  "Spotify playlist or album link":
-      "Enlace de una lista o un álbum de Spotify",
-  "That isn't a Spotify playlist or album link.":
-      "Eso no es un enlace de una lista o un álbum de Spotify.",
   "Reading the playlist…":
       "Leyendo la lista…",
   "Finding songs: {done} of {total}":
       "Buscando canciones: {done} de {total}",
-  "Couldn't read that Spotify link. Is the playlist public?":
-      "No se pudo leer ese enlace de Spotify. ¿La lista es pública?",
   "{name}: {found} of {total} songs found":
       "{name}: {found} de {total} canciones encontradas",
   "Playing from":
@@ -4798,8 +4776,6 @@ const Map<String, String> kEs = {
       "Se detiene en {minutes} min",
   "Same loudness for every song":
       "Mismo volumen para todas las canciones",
-  "Turns loud songs down to YouTube Music's level.":
-      "Baja las canciones más fuertes al nivel de YouTube Music.",
   "Keep playing similar songs":
       "Seguir con canciones similares",
   "When an album or playlist ends, a radio of its last song carries on.":
@@ -4818,8 +4794,6 @@ const Map<String, String> kEs = {
       "Artista",
   "Length {time}":
       "Duración {time}",
-  "From YouTube Music.":
-      "De YouTube Music.",
   "Liked songs":
       "Canciones que te gustan",
   "{name} mix":
@@ -4904,25 +4878,15 @@ const Map<String, String> kEs = {
       "Álbumes guardados",
   "Saved playlists":
       "Listas guardadas",
-  "YouTube Music didn't answer. Check the connection and try again.":
-      "YouTube Music no respondió. Comprueba la conexión y vuelve a intentarlo.",
-  "YouTube Music didn't answer. Try again.":
-      "YouTube Music no respondió. Vuelve a intentarlo.",
-  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "YouTube no reproduce música en esta conexión: pide confirmar que no eres un bot. ¿Usas una VPN? Prueba otro servidor o desactívala.",
   "Couldn't play {title}.":
       "No se pudo reproducir {title}.",
   "3 songs in a row couldn't play, so the music is paused. Check the connection, then press Play.":
       "No se pudieron reproducir 3 canciones seguidas, así que la música está en pausa. Comprueba la conexión y pulsa Reproducir.",
-  "Removes the V-Musik tab (music from YouTube Music).":
-      "Quita la pestaña V-Musik (música de YouTube Music).",
   "Hide V-Musik":
       "Ocultar V-Musik",
   "Hides V-Musik (music).":
       "Oculta V-Musik (música).",
   // V-Musik (2026-12-04).
-  "Spotify shows a playlist's first 100 songs: the rest weren't imported.":
-      "Spotify muestra las primeras 100 canciones de una lista: el resto no se importó.",
   // V-Musik (2026-12-04).
   "About":
       "Acerca de",
@@ -5096,12 +5060,8 @@ const Map<String, String> kEs = {
       "Sesión iniciada como {name}.",
   "This device has no Wi-Fi address, so a phone can't reach it.":
       "Este dispositivo no tiene dirección Wi-Fi, así que un teléfono no puede conectarse.",
-  "Signed out of YouTube Music on this device.":
-      "Sesión cerrada en YouTube Music en este dispositivo.",
   "V-Musik settings":
       "Ajustes de V-Musik",
-  "YouTube Music account":
-      "Cuenta de YouTube Music",
   "Merge the bars when scrolling":
       "Unir las barras al desplazar",
   "Like Square: scrolled down, the player and the tabs become one bar. Its Home button brings the tabs back; the top of the page shows both again.":
@@ -5112,30 +5072,16 @@ const Map<String, String> kEs = {
       "En un iPhone, usa Iniciar sesión en esta TV.",
   "The sign-in stays on this device, for this profile only. It never goes into sync, backups, Transfer or Send log, and never to VesperTV.":
       "El inicio de sesión se queda en este dispositivo, solo para este perfil. Nunca entra en la sincronización, las copias de seguridad, la Transferencia ni Enviar registro, y nunca llega a VesperTV.",
-  "Signed in to YouTube Music":
-      "Sesión iniciada en YouTube Music",
-  "Add songs played here to my YouTube history":
-      "Añadir las canciones reproducidas aquí a mi historial de YouTube",
-  "YouTube Music's own Quick picks then learn from what you play in V-Musik.":
-      "Las Selecciones rápidas de YouTube Music aprenden entonces de lo que reproduces en V-Musik.",
   "Sign out":
       "Cerrar sesión",
   "Sign in on this TV":
       "Iniciar sesión en esta TV",
   "Sign in with Google":
       "Iniciar sesión con Google",
-  "YouTube Music signed this device out. Sign in again to see your own music.":
-      "YouTube Music cerró la sesión de este dispositivo. Vuelve a iniciar sesión para ver tu propia música.",
-  "Optional: sign in to see your own Quick picks and mixes, liked songs, playlists, albums and artists from YouTube Music.":
-      "Opcional: inicia sesión para ver tus propias Selecciones rápidas y mixes, canciones que te gustan, listas, álbumes y artistas de YouTube Music.",
-  "Checking with YouTube Music…":
-      "Comprobando con YouTube Music…",
   "The TV didn't take it. Open Use your phone on the TV again and scan its new QR.":
       "La TV no lo ha recibido. Abre de nuevo Usar tu teléfono en la TV y escanea su nuevo QR.",
   "Couldn't reach {tv}. Is this phone on the same Wi-Fi?":
       "No se pudo conectar con {tv}. ¿Está este teléfono en el mismo Wi-Fi?",
-  "Sign in to YouTube Music for {tv}":
-      "Inicia sesión en YouTube Music para {tv}",
   "Done: {name} is signed in on {tv}.":
       "Listo: {name} ha iniciado sesión en {tv}.",
   "Your Google sign-in goes straight to the TV over your Wi-Fi. This phone keeps nothing.":
@@ -5144,64 +5090,28 @@ const Map<String, String> kEs = {
       "Este dispositivo no puede mostrar la página de inicio de sesión de Google.",
   "Sending to {tv}…":
       "Enviando a {tv}…",
-  "Link YouTube Music on {tv}":
-      "Vincular YouTube Music en {tv}",
   "Open VesperTV on this phone and sign in with Google there. The sign-in goes straight to the TV over your Wi-Fi.":
       "Abre VesperTV en este teléfono e inicia sesión en Google allí. El inicio de sesión va directo a la TV por tu Wi-Fi.",
   "Open VesperTV":
       "Abrir VesperTV",
   "VesperTV isn't on this phone. Install it, or use Sign in on this TV.":
       "VesperTV no está en este teléfono. Instálalo o usa Iniciar sesión en esta TV.",
-  "Your YouTube Music playlists":
-      "Tus listas de YouTube Music",
-  "Your YouTube Music albums":
-      "Tus álbumes de YouTube Music",
-  "Artists you follow on YouTube Music":
-      "Artistas que sigues en YouTube Music",
-  "YouTube Music account, bars, sound":
-      "Cuenta de YouTube Music, barras, sonido",
   // Startup > Open on: V-Musik (2026-12-05).
   "No channel plays at start: music and live TV never play together.":
       "Ningún canal se reproduce al iniciar: la música y la TV en vivo nunca suenan a la vez.",
   // V-Musik: Import from Spotify, Open VesperTV on V-Musik (2026-12-05).
-  "Your whole library, one playlist, or through YouTube Music":
-      "Toda tu biblioteca, una sola lista o a través de YouTube Music",
   "Open VesperTV on V-Musik":
       "Abrir VesperTV en V-Musik",
   "This device only (never synced). No channel plays at start.":
       "Solo en este dispositivo (nunca se sincroniza). Ningún canal se reproduce al iniciar.",
-  "Importing from Spotify: {n} of {total}":
-      "Importando desde Spotify: {n} de {total}",
-  "Your whole Spotify library":
-      "Toda tu biblioteca de Spotify",
-  "Liked Songs, every playlist, saved albums and artists, from Spotify's own data download.":
-      "Canciones que te gustan, todas las listas, álbumes guardados y artistas, de la descarga de datos de Spotify.",
   "One playlist or album":
       "Una lista o un álbum",
   "A public playlist's or album's link.":
       "El enlace de una lista o un álbum público.",
-  "Through your YouTube Music account":
-      "A través de tu cuenta de YouTube Music",
-  "A transfer service copies Spotify to YouTube Music; sign in here and it shows in Library.":
-      "Un servicio de transferencia copia Spotify a YouTube Music; inicia sesión aquí y aparece en la Biblioteca.",
-  "That isn't Spotify's data download. Pick the ZIP from Spotify's email.":
-      "Eso no es la descarga de datos de Spotify. Elige el ZIP del correo de Spotify.",
   "This device can't open a file picker.":
       "Este dispositivo no puede abrir un selector de archivos.",
-  "V-Musik finds every song on YouTube Music and fills your Library: Liked Songs, playlists, saved albums and artists. Nothing is sent to VesperTV, and no Spotify sign-in is needed.":
-      "V-Musik encuentra cada canción en YouTube Music y rellena tu Biblioteca: canciones que te gustan, listas, álbumes guardados y artistas. No se envía nada a VesperTV y no hace falta iniciar sesión en Spotify.",
-  "1. Ask Spotify for your data":
-      "1. Pide tus datos a Spotify",
-  "On spotify.com: Account > Privacy > Download your data. Tick Account data and ask for it. Spotify emails you a link when it's ready; it can take a few days.":
-      "En spotify.com: Account > Privacy > Download your data. Marca Account data y pídelos. Spotify te envía un enlace por correo cuando estén listos; puede tardar unos días.",
-  "Spotify's privacy page":
-      "Página de privacidad de Spotify",
   "2. Bring the file here":
       "2. Trae el archivo aquí",
-  "Scan this with your phone, on the same Wi-Fi, and pick the ZIP from Spotify's email.":
-      "Escanea esto con tu teléfono, en el mismo Wi-Fi, y elige el ZIP del correo de Spotify.",
-  "The ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
-      "El ZIP del correo de Spotify (my_spotify_data.zip), o los archivos JSON que contiene.",
   "Send it from my phone":
       "Enviarlo desde mi teléfono",
   "Choose the file":
@@ -5216,62 +5126,28 @@ const Map<String, String> kEs = {
       "Álbumes guardados ({n})",
   "Artists you follow ({n})":
       "Artistas que sigues ({n})",
-  "Start my Quick picks from what I played on Spotify":
-      "Basar mis Selecciones rápidas en lo que escuché en Spotify",
-  "Also add them to my YouTube Music account":
-      "Añadirlos también a mi cuenta de YouTube Music",
-  "Liked Songs and playlists, so the YouTube Music app has them too.":
-      "Canciones que te gustan y listas, para que la app de YouTube Music también las tenga.",
-  "Each song is looked up on YouTube Music, so a big library takes a while ({n} songs). You can leave this page: it carries on while VesperTV is open.":
-      "Cada canción se busca en YouTube Music, así que una biblioteca grande tarda un rato ({n} canciones). Puedes salir de esta página: sigue mientras VesperTV esté abierto.",
-  "Finding your songs on YouTube Music: {n} of {total}":
-      "Buscando tus canciones en YouTube Music: {n} de {total}",
   "Finding your albums and artists: {n} of {total}":
       "Buscando tus álbumes y artistas: {n} de {total}",
   "Saving to your library…":
       "Guardando en tu biblioteca…",
-  "Adding to your YouTube Music account: {n} of {total}":
-      "Añadiendo a tu cuenta de YouTube Music: {n} de {total}",
   "You can leave this page: it carries on while VesperTV is open.":
       "Puedes salir de esta página: sigue mientras VesperTV esté abierto.",
   "Stop (nothing is added)":
       "Detener (no se añade nada)",
-  "{found} of {total} songs found on YouTube Music.":
-      "{found} de {total} canciones encontradas en YouTube Music.",
   "Added: {liked} liked songs, {playlists} playlists, {saved} albums and artists.":
       "Añadido: {liked} canciones que te gustan, {playlists} listas, {saved} álbumes y artistas.",
-  "Your Quick picks start from what you played on Spotify.":
-      "Tus Selecciones rápidas parten de lo que escuchaste en Spotify.",
-  "On your YouTube Music account: {liked} liked songs, {playlists} playlists.":
-      "En tu cuenta de YouTube Music: {liked} canciones que te gustan, {playlists} listas.",
-  "YouTube Music stopped answering part way. Import the same file again later: only what's missing is added.":
-      "YouTube Music dejó de responder a medias. Importa el mismo archivo más tarde: solo se añade lo que falta.",
   "Import another file":
       "Importar otro archivo",
-  "Not found on YouTube Music ({n})":
-      "No encontradas en YouTube Music ({n})",
   "…and {n} more.":
       "…y {n} más.",
-  "1. Copy Spotify to YouTube Music":
-      "1. Copia Spotify a YouTube Music",
-  "A transfer service such as TuneMyMusic or Soundiiz copies your Spotify playlists and liked songs to your YouTube Music account. Do it on your phone or computer. Their free plans copy a limited number of songs.":
-      "Un servicio de transferencia como TuneMyMusic o Soundiiz copia tus listas de Spotify y canciones que te gustan a tu cuenta de YouTube Music. Hazlo en tu teléfono u ordenador. Sus planes gratuitos copian un número limitado de canciones.",
-  "2. Sign in to YouTube Music here":
-      "2. Inicia sesión aquí en YouTube Music",
   "3. Open Library":
       "3. Abre la Biblioteca",
-  "Your YouTube Music playlists, albums and artists show in Library, with Liked Music among the playlists.":
-      "Tus listas, álbumes y artistas de YouTube Music aparecen en la Biblioteca, con las canciones que te gustan entre las listas.",
   "Sending…":
       "Enviando…",
   "Sent. Carry on on the TV.":
       "Enviado. Sigue en la TV.",
   "It didn't arrive. Is this phone on the same Wi-Fi?":
       "No llegó. ¿Está este teléfono en el mismo Wi-Fi?",
-  "Send your Spotify data to {tv}":
-      "Enviar tus datos de Spotify a {tv}",
-  "Pick the ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
-      "Elige el ZIP del correo de Spotify (my_spotify_data.zip), o los archivos JSON que contiene.",
   // Settings > Appearance > Tabs > Favourites (2026-12-05).
   "Adds a tab with your favourite movies and shows.":
       "Añade una pestaña con tus películas y series favoritas.",
@@ -5297,8 +5173,6 @@ const Map<String, String> kEs = {
       "Una app de IA quiere guardar {count} álbumes y artistas en tu Biblioteca de V-Musik.",
   "An AI app wants to remove {count} albums and artists from your V-Musik library.":
       "Una app de IA quiere quitar {count} álbumes y artistas de tu Biblioteca de V-Musik.",
-  "Signed out by YouTube Music: sign in again":
-      "YouTube Music ha cerrado tu sesión: vuelve a iniciarla",
   "Optional: your own Quick picks, playlists and library":
       "Opcional: tus Selecciones rápidas, listas y biblioteca",
   "Sound, equalizer and what plays next":
@@ -5369,8 +5243,6 @@ const Map<String, String> kEs = {
       "Historial de escucha: {n} reproducciones",
   "Queue":
       "Cola",
-  "V-Musik downloads no songs: they play from YouTube Music.":
-      "V-Musik no descarga canciones: se reproducen desde YouTube Music.",
   "Cleaning up":
       "Limpieza",
   "Covers and listening history":
@@ -5701,4 +5573,133 @@ const Map<String, String> kEsStreams = {
   "Opening the usenet file…": "Abriendo el archivo de usenet…",
   "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog.":
       "Los nuevos estrenos digitales de películas y series en el Media Hub, con cualquier complemento que reproduzca títulos de IMDb. Funciona con o sin el catálogo de Cinemeta.",
+  // V-Musik's account and import, and Android-only YouTube texts.
+  "On Fire TV sticks, a trailer that needs YouTube's own player plays full screen.":
+      "En los Fire TV Stick, un tráiler que necesita el reproductor de YouTube se reproduce a pantalla completa.",
+  "On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.":
+      "Activado: {app} puede aprender botones como TV, YouTube o Prime. Fuera de {app} siguen haciendo lo de siempre.",
+  "Off: to use buttons like TV, YouTube or Prime, turn on \"{name}\" in Android's Accessibility settings.":
+      "Desactivado: para usar botones como TV, YouTube o Prime, activa «{name}» en los ajustes de accesibilidad de Android.",
+  "To use buttons like TV, YouTube or Prime, add the free \"{name}\" add-on, a small separate app. Press OK to download and install it.":
+      "Para usar botones como TV, YouTube o Prime, añade el complemento gratuito «{name}», una pequeña app aparte. Pulsa OK para descargarlo e instalarlo.",
+  "YouTube won't play trailers on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
+      "YouTube no reproduce tráilers en esta conexión: pide confirmar que no eres un bot. ¿Usas una VPN? Prueba otro servidor o desactívala.",
+  "Import from Spotify":
+      "Importar desde Spotify",
+  "A public Spotify playlist or album: its songs are found on YouTube Music and saved as your playlist.":
+      "Una lista o un álbum público de Spotify: sus canciones se buscan en YouTube Music y se guardan como tu lista.",
+  "Spotify link":
+      "Enlace de Spotify",
+  "Spotify playlist or album link":
+      "Enlace de una lista o un álbum de Spotify",
+  "That isn't a Spotify playlist or album link.":
+      "Eso no es un enlace de una lista o un álbum de Spotify.",
+  "Couldn't read that Spotify link. Is the playlist public?":
+      "No se pudo leer ese enlace de Spotify. ¿La lista es pública?",
+  "Turns loud songs down to YouTube Music's level.":
+      "Baja las canciones más fuertes al nivel de YouTube Music.",
+  "From YouTube Music.":
+      "De YouTube Music.",
+  "YouTube Music didn't answer. Check the connection and try again.":
+      "YouTube Music no respondió. Comprueba la conexión y vuelve a intentarlo.",
+  "YouTube Music didn't answer. Try again.":
+      "YouTube Music no respondió. Vuelve a intentarlo.",
+  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
+      "YouTube no reproduce música en esta conexión: pide confirmar que no eres un bot. ¿Usas una VPN? Prueba otro servidor o desactívala.",
+  "Removes the V-Musik tab (music from YouTube Music).":
+      "Quita la pestaña V-Musik (música de YouTube Music).",
+  "Spotify shows a playlist's first 100 songs: the rest weren't imported.":
+      "Spotify muestra las primeras 100 canciones de una lista: el resto no se importó.",
+  "Signed out of YouTube Music on this device.":
+      "Sesión cerrada en YouTube Music en este dispositivo.",
+  "YouTube Music account":
+      "Cuenta de YouTube Music",
+  "Signed in to YouTube Music":
+      "Sesión iniciada en YouTube Music",
+  "Add songs played here to my YouTube history":
+      "Añadir las canciones reproducidas aquí a mi historial de YouTube",
+  "YouTube Music's own Quick picks then learn from what you play in V-Musik.":
+      "Las Selecciones rápidas de YouTube Music aprenden entonces de lo que reproduces en V-Musik.",
+  "YouTube Music signed this device out. Sign in again to see your own music.":
+      "YouTube Music cerró la sesión de este dispositivo. Vuelve a iniciar sesión para ver tu propia música.",
+  "Optional: sign in to see your own Quick picks and mixes, liked songs, playlists, albums and artists from YouTube Music.":
+      "Opcional: inicia sesión para ver tus propias Selecciones rápidas y mixes, canciones que te gustan, listas, álbumes y artistas de YouTube Music.",
+  "Checking with YouTube Music…":
+      "Comprobando con YouTube Music…",
+  "Sign in to YouTube Music for {tv}":
+      "Inicia sesión en YouTube Music para {tv}",
+  "Link YouTube Music on {tv}":
+      "Vincular YouTube Music en {tv}",
+  "Your YouTube Music playlists":
+      "Tus listas de YouTube Music",
+  "Your YouTube Music albums":
+      "Tus álbumes de YouTube Music",
+  "Artists you follow on YouTube Music":
+      "Artistas que sigues en YouTube Music",
+  "YouTube Music account, bars, sound":
+      "Cuenta de YouTube Music, barras, sonido",
+  "Your whole library, one playlist, or through YouTube Music":
+      "Toda tu biblioteca, una sola lista o a través de YouTube Music",
+  "Importing from Spotify: {n} of {total}":
+      "Importando desde Spotify: {n} de {total}",
+  "Your whole Spotify library":
+      "Toda tu biblioteca de Spotify",
+  "Liked Songs, every playlist, saved albums and artists, from Spotify's own data download.":
+      "Canciones que te gustan, todas las listas, álbumes guardados y artistas, de la descarga de datos de Spotify.",
+  "Through your YouTube Music account":
+      "A través de tu cuenta de YouTube Music",
+  "A transfer service copies Spotify to YouTube Music; sign in here and it shows in Library.":
+      "Un servicio de transferencia copia Spotify a YouTube Music; inicia sesión aquí y aparece en la Biblioteca.",
+  "That isn't Spotify's data download. Pick the ZIP from Spotify's email.":
+      "Eso no es la descarga de datos de Spotify. Elige el ZIP del correo de Spotify.",
+  "V-Musik finds every song on YouTube Music and fills your Library: Liked Songs, playlists, saved albums and artists. Nothing is sent to VesperTV, and no Spotify sign-in is needed.":
+      "V-Musik encuentra cada canción en YouTube Music y rellena tu Biblioteca: canciones que te gustan, listas, álbumes guardados y artistas. No se envía nada a VesperTV y no hace falta iniciar sesión en Spotify.",
+  "1. Ask Spotify for your data":
+      "1. Pide tus datos a Spotify",
+  "On spotify.com: Account > Privacy > Download your data. Tick Account data and ask for it. Spotify emails you a link when it's ready; it can take a few days.":
+      "En spotify.com: Account > Privacy > Download your data. Marca Account data y pídelos. Spotify te envía un enlace por correo cuando estén listos; puede tardar unos días.",
+  "Spotify's privacy page":
+      "Página de privacidad de Spotify",
+  "Scan this with your phone, on the same Wi-Fi, and pick the ZIP from Spotify's email.":
+      "Escanea esto con tu teléfono, en el mismo Wi-Fi, y elige el ZIP del correo de Spotify.",
+  "The ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "El ZIP del correo de Spotify (my_spotify_data.zip), o los archivos JSON que contiene.",
+  "Start my Quick picks from what I played on Spotify":
+      "Basar mis Selecciones rápidas en lo que escuché en Spotify",
+  "Also add them to my YouTube Music account":
+      "Añadirlos también a mi cuenta de YouTube Music",
+  "Liked Songs and playlists, so the YouTube Music app has them too.":
+      "Canciones que te gustan y listas, para que la app de YouTube Music también las tenga.",
+  "Each song is looked up on YouTube Music, so a big library takes a while ({n} songs). You can leave this page: it carries on while VesperTV is open.":
+      "Cada canción se busca en YouTube Music, así que una biblioteca grande tarda un rato ({n} canciones). Puedes salir de esta página: sigue mientras VesperTV esté abierto.",
+  "Finding your songs on YouTube Music: {n} of {total}":
+      "Buscando tus canciones en YouTube Music: {n} de {total}",
+  "Adding to your YouTube Music account: {n} of {total}":
+      "Añadiendo a tu cuenta de YouTube Music: {n} de {total}",
+  "{found} of {total} songs found on YouTube Music.":
+      "{found} de {total} canciones encontradas en YouTube Music.",
+  "Your Quick picks start from what you played on Spotify.":
+      "Tus Selecciones rápidas parten de lo que escuchaste en Spotify.",
+  "On your YouTube Music account: {liked} liked songs, {playlists} playlists.":
+      "En tu cuenta de YouTube Music: {liked} canciones que te gustan, {playlists} listas.",
+  "YouTube Music stopped answering part way. Import the same file again later: only what's missing is added.":
+      "YouTube Music dejó de responder a medias. Importa el mismo archivo más tarde: solo se añade lo que falta.",
+  "Not found on YouTube Music ({n})":
+      "No encontradas en YouTube Music ({n})",
+  "1. Copy Spotify to YouTube Music":
+      "1. Copia Spotify a YouTube Music",
+  "A transfer service such as TuneMyMusic or Soundiiz copies your Spotify playlists and liked songs to your YouTube Music account. Do it on your phone or computer. Their free plans copy a limited number of songs.":
+      "Un servicio de transferencia como TuneMyMusic o Soundiiz copia tus listas de Spotify y canciones que te gustan a tu cuenta de YouTube Music. Hazlo en tu teléfono u ordenador. Sus planes gratuitos copian un número limitado de canciones.",
+  "2. Sign in to YouTube Music here":
+      "2. Inicia sesión aquí en YouTube Music",
+  "Your YouTube Music playlists, albums and artists show in Library, with Liked Music among the playlists.":
+      "Tus listas, álbumes y artistas de YouTube Music aparecen en la Biblioteca, con las canciones que te gustan entre las listas.",
+  "Send your Spotify data to {tv}":
+      "Enviar tus datos de Spotify a {tv}",
+  "Pick the ZIP from Spotify's email (my_spotify_data.zip), or the JSON files inside it.":
+      "Elige el ZIP del correo de Spotify (my_spotify_data.zip), o los archivos JSON que contiene.",
+  "Signed out by YouTube Music: sign in again":
+      "YouTube Music ha cerrado tu sesión: vuelve a iniciarla",
+  "V-Musik downloads no songs: they play from YouTube Music.":
+      "V-Musik no descarga canciones: se reproducen desde YouTube Music.",
 };

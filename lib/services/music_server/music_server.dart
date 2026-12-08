@@ -19,11 +19,11 @@ import '../music/music_models.dart';
 import '../music/music_proof.dart';
 import '../music/music_wire.dart';
 import '../storage_service.dart';
-import '../youtube_streams.dart' show YouTubeAudioStream;
+import '../youtube_streams.dart' show MusicAudioStream;
 import 'music_server_keep_awake.dart';
 
 /// A song's sound as the box's own V-Musik opens it.
-typedef MusicServerAudio = Future<YouTubeAudioStream?> Function(String id);
+typedef MusicServerAudio = Future<MusicAudioStream?> Function(String id);
 
 /// V-Musik settings > V-Musik server: this box or computer shares its
 /// V-Musik with VesperTV on an iPhone, iPad or Apple TV, which has no
