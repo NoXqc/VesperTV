@@ -87,3 +87,13 @@ deleted, a per-connection limit gets a 2nd connection (bytes still in order), a 
 it ("no gain"), too little space, loopback. `test/vod_stall_log_test.dart`: the log lines.
 +954 (one connection) box-tested: on, but the 80 Mbit/s file's source gave 41-65: froze. +955 adds
 the connections and the handover.
+
+## Closing a connection under a read (2026-12-07, LOG-R9AZZH)
+`stopWorkersLocked` / `closeLater` close a worker's connection from another thread to end a blocked
+read. media3's sources are not made for that: the read that returns next can throw a
+NullPointerException (`DefaultBandwidthMeter.onBytesTransferred`, the `DataSpec` already null), which
+ended the app on the owner's Homatics. A RuntimeException from open / read is a failed connection
+(quiet after a stop, else retried: note `NullPointerException, retry 1 ...`), and nothing leaves a
+worker thread (`workerDied`: note `worker stopped: X`, the reader gets an IOException, its next open
+starts over). `ReadAheadDataSource` starts no thread; the closer thread already catches everything.
+ReadAheadTest +4: stop and seek during a blocked read, a RuntimeException retried, an Error.
