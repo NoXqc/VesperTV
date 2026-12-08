@@ -1737,11 +1737,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // already be correct, so there's no way to let the UI go up first
       // this time.
       await _playlistManager.init();
-      if (Platform.isAndroid) {
-        // A playlist added or edited: its servers' DNS; a playlist removed
-        // leaves its WireGuard tunnel.
+      if (PlaylistDns.supported) {
+        // A playlist added or edited: its servers' DNS (Android, Apple TV,
+        // iPhone); a playlist removed leaves its WireGuard tunnel.
         _playlistManager.addListener(() {
           PlaylistDns.instance.notePlaylists(_playlistManager.profiles);
+          if (!PlaylistWireGuard.supported) return;
           unawaited(PlaylistWireGuard.instance
               .keepPlaylists(_playlistManager.profiles.map((p) => p.id)));
         });
@@ -2784,8 +2785,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           // remove the toggle". No `darkTheme`/`themeMode` at all, so
           // there's nothing for a system-level light-mode change to flip.
           theme: RefinedFinish.apply(
-              _appTheme(prefs.palette, prefs.isTelevision),
-              prefs.refinedFinish,
+              _appTheme(prefs.palette, prefs.isTelevision), prefs.refinedFinish,
               quiet: prefs.quietFocus),
           routes: {Navigator.defaultRouteName: _buildTvRoot},
         );

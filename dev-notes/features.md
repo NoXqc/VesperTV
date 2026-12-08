@@ -1033,6 +1033,14 @@ headers, order, DoH JSON), native StreamDnsTest (5), playlist_dns_relay_test (10
 HLS variants / keys / maps / segments on another host, redirect to another host, the player leaving frees the provider,
 wrong token / session, what never goes through it, System after a miss = `auto`, the rewrite).
 
+**In Add Playlist too (2026-12-08, `claude/add-playlist-dns`)**, owner: "add the DNS option when adding a playlist":
+the same field (`widgets/playlist_dns_field.dart`) under the guide address (and above the WireGuard tunnel), not for File.
+Saved and the profile's hosts noted before the first request (Xtream login check, M3U download, guide); a failed add
+clears it; Edit login shows and keeps it. A short link whose redirect leads to another server is looked up by the
+system for that login check (the M3U download that follows uses the playlist's DNS for every host). Also: the app notes
+a playlist added or edited while running on Apple TV / iPhone now (it only did on Android, so a DNS choice waited for
+a restart there), and the remote reaches the pickers with Down from the guide field (WireGuard's was jumped over).
+
 ## Logos only (2026-12-04, Claude, `claude/hub-wide-ready`)
 Owner: "Can we add a option to hide channel names keeping the logos only", then "narrower and logo is the way. Build it".
 Settings > Appearance > Live TV > **Logos only** (`AppPreferences.guideLogosOnly`, per viewer `vesper_guide_logos_only`,
