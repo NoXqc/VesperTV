@@ -907,17 +907,10 @@ class TrackerApi {
   /// Best effort: a failure is only returned, never thrown.
   Future<bool> scrobble(TrackerLogin login, TrackedItem item, String action,
       double progress) async {
-    final trakt = login.kind == TrackerKind.trakt;
-    final base = trakt ? _trakt : _simkl;
-    // Trakt: a pause goes as a stop. Its stop below 80 % saves the playback
-    // progress exactly as a pause did, and /scrobble/pause was reported
-    // removed (Firecore, 2025-12): VesperTV's paused movies never reached
-    // Trakt's Continue watching (Critical, cillfog, 2026-12-08), while
-    // shows, read from Up Next, still showed.
-    final sent = trakt && action == 'pause' ? 'stop' : action;
+    final base = login.kind == TrackerKind.trakt ? _trakt : _simkl;
     try {
       final r = await _client
-          .post(Uri.parse('$base/scrobble/$sent'),
+          .post(Uri.parse('$base/scrobble/$action'),
               headers: _headers(login.kind, login.accessToken),
               body: jsonEncode({
                 ...item.toBody(),
@@ -929,9 +922,10 @@ class TrackerApi {
           // Trakt answers 409 when the same stop was just sent: fine.
           r.statusCode == 409;
       if (action != 'start' || !ok) {
-        // Send log: what the tracker said to a pause / stop.
-        debugPrint('TrackerScrobble: ${login.kind.name} $action'
-            '${sent != action ? ' (sent as $sent)' : ''} ${_what(item)} '
+        // Send log: what the tracker said to a pause / stop (Trakt keeps
+        // no progress under its minimum: a 30 s test saves nothing).
+        debugPrint('TrackerScrobble: ${login.kind.name} $action '
+            '${_what(item)} '
             '${progress.toStringAsFixed(1)} % -> HTTP ${r.statusCode}');
       }
       return ok;

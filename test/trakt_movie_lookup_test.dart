@@ -111,7 +111,7 @@ void main() {
     });
     await WatchTracker.instance.stopped(
         matrix.id, const Duration(minutes: 30), const Duration(minutes: 100));
-    expect(scrobbled.last['path'], '/scrobble/stop');
+    expect(scrobbled.last['path'], '/scrobble/pause');
     expect(scrobbled.last['progress'], 30.0);
 
     // The next play of it asks TMDB nothing.

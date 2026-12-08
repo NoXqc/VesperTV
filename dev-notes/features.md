@@ -1572,10 +1572,9 @@ per viewer `vesper_home_continue_apart`, off; AI settings key `home_continue_row
 ## Trakt / Simkl: paused movies in Continue Watching (2026-12-08, Claude, `claude/trakt-paused-movies`)
 cillfog + Critical (Discord): a movie paused on the phone never reached the TV; Trakt's Continue watching had no movies
 paused in VesperTV. Three parts:
-- **Pause as stop** (`TrackerApi.scrobble`): Trakt pauses go to `/scrobble/stop` (below 80 % Trakt saves the progress as a
-  pause did; `/scrobble/pause` was reported removed 2025-12). Simkl unchanged. Send log `TrackerScrobble: <tracker> <action>
-  [(sent as stop)] <ids> N % -> HTTP x`, `TrackerScrobble: stop skipped (no duration)`, `TraktPaused: movies N (M without
-  IMDb), episodes K`.
+- **Nothing saved was Trakt's minimum progress, not a bug**: cillfog's ~30 s tests stayed under it; 2+ minutes showed in
+  Trakt's Continue Watching and the Media Hub row (`/scrobble/pause` works). Send log `TrackerScrobble: <tracker> <action>
+  <ids> N % -> HTTP x`, `TrackerScrobble: stop skipped (no duration)`, `TraktPaused: movies N (M without IMDb), episodes K`.
 - **A provider movie without a TMDB id** (`WatchTracker.startedChannel` -> `_lookedUpMovieTmdb`): with a tracker connected
   and the viewer's TMDB key, the single exact title / year match (`ArchiveDiscoveryService.tmdbIdFor`, as provider shows'
   pages), once per movie per run; never stamped on the movie.
@@ -1586,5 +1585,6 @@ paused in VesperTV. Three parts:
   first play here older than its pause: play times are kept from this build on (`vesper_played_at`, per viewer, device-only,
   300 newest; a play from before counts as newer). A play here wins; Remove from history hides one until a newer pause
   (`vesper_trakt_paused_hidden`, device-only). Computed once per pass, never in build. Not: episodes; a movie the provider
-  sent no TMDB id for (the TV doesn't look catalog movies up); another profile's list after a switch (the next launch's pass).
-Tests: tracker_test / trakt_continue_test updated, trakt_movie_lookup_test (3), trakt_paused_continue_test (3).
+  sent no TMDB id for (the TV doesn't look catalog movies up). A profile switch runs that profile's pass
+  (`TrackerSync.viewerChanged`, 3 s later, the 5-minute history cache reused).
+Tests: trakt_movie_lookup_test (3), trakt_paused_continue_test (4).
