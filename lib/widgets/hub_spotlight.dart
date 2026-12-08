@@ -13,6 +13,7 @@ import '../services/hub_digital_releases.dart';
 import '../utils/desktop_platform.dart' show isIosTarget;
 import '../utils/image_urls.dart';
 import '../utils/refined_finish.dart';
+import 'baked_backdrop.dart';
 import 'card_trailer.dart';
 import 'hd_network_image.dart';
 import 'ink_layer.dart';
@@ -414,6 +415,30 @@ class _Frame extends StatelessWidget {
       );
 }
 
+/// The slide's dark side and foot (see [_Slide]).
+const List<Decoration> _scrim = [
+  BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [Color(0xE6000000), Color(0x80000000), Color(0x00000000)],
+      stops: [0.0, 0.45, 0.8],
+    ),
+  ),
+  BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0x00000000), Color(0xB3000000)],
+      stops: [0.55, 1.0],
+    ),
+  ),
+];
+
+const List<Shadow> _textShadow = [
+  Shadow(color: Color(0xCC000000), offset: Offset(0, 1.5)),
+];
+
 class _Slide extends StatelessWidget {
   const _Slide({
     super.key,
@@ -441,7 +466,10 @@ class _Slide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final backdrop = meta.backgroundUrl ?? meta.posterUrl;
-    final shadow = [const Shadow(blurRadius: 8)];
+    // Sharp (no blur): a blurred shadow under every glyph was drawn again
+    // on each frame of a slide's fade; the dark side of the slide is under
+    // the text anyway.
+    const shadow = _textShadow;
     return LayoutBuilder(builder: (context, c) {
       // A narrow slide (a phone, a small window): the text runs wider.
       final textWidth = c.maxWidth * (c.maxWidth < 600 ? 0.9 : 0.55);
@@ -459,31 +487,11 @@ class _Slide extends StatelessWidget {
               errorWidget: (_) => const SizedBox.shrink(),
             ),
           if (video case final video?) video,
-          // Plain gradients only (weak boxes): dark behind the text.
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Color(0xE6000000),
-                  Color(0x80000000),
-                  Color(0x00000000)
-                ],
-                stops: [0.0, 0.45, 0.8],
-              ),
-            ),
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x00000000), Color(0xB3000000)],
-                stops: [0.55, 1.0],
-              ),
-            ),
-          ),
+          // Dark behind the text: the two gradients baked into one small
+          // image (BakedBackdrop, CLAUDE.md §10 rule 19). Drawn live they
+          // cost most of each frame on the Homatics while a slide fades
+          // (Home ~50 ms a frame, 2026-12-08).
+          const BakedBackdrop(layers: _scrim),
           Positioned(
             left: 28 * scale,
             top: 18 * scale,
@@ -561,7 +569,7 @@ class _Title extends StatelessWidget {
             fontSize: 40 * scale,
             height: 1.05,
             fontWeight: FontWeight.w800,
-            shadows: GlassBlur.shadows(const [Shadow(blurRadius: 10)])));
+            shadows: GlassBlur.shadows(_textShadow)));
     final logo = meta.logoUrl;
     if (logo == null) return name;
     final width = (maxWidth * 0.75).clamp(120.0, 460.0 * scale);

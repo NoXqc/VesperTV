@@ -124,9 +124,12 @@ class _CollectionTileState extends State<CollectionTile> {
                           )
                         else
                           fallback,
-                        // Only the moving tile decodes its frames.
+                        // Only the moving tile decodes its frames, on its
+                        // own layer: each new frame repainted the whole row
+                        // (and Home's page layer) around it (2026-12-08).
                         if (moving)
-                          HdNetworkImage(
+                          RepaintBoundary(
+                              child: HdNetworkImage(
                             key: ValueKey(folder.focusUrl),
                             url: folder.focusUrl!,
                             kind: ImageKind.backdrop,
@@ -134,7 +137,7 @@ class _CollectionTileState extends State<CollectionTile> {
                             decodeWidth: decode,
                             fadeInDuration: const Duration(milliseconds: 200),
                             errorWidget: (_) => const SizedBox.shrink(),
-                          ),
+                          )),
                       ],
                     ),
                   ),
