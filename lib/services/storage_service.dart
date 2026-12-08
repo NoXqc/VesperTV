@@ -659,27 +659,48 @@ class StorageService {
   /// `PlaylistManager.refreshWhatsNewTmdbIfDue`'s doc comment. Null means
   /// never (a freshly-added key, or TMDB sorting never used at all).
   DateTime? getWhatsNewTmdbLastRefreshed() {
-    final raw = _prefs.getString(AppConstants.keyWhatsNewTmdbLastRefreshed);
+    final raw =
+        _prefs.getString(_vk(AppConstants.keyWhatsNewTmdbLastRefreshed)) ??
+            _prefs.getString(AppConstants.keyWhatsNewTmdbLastRefreshed);
     return raw == null ? null : DateTime.tryParse(raw);
   }
 
-  Future<void> setWhatsNewTmdbLastRefreshed(DateTime time) => _prefs.setString(
-        AppConstants.keyWhatsNewTmdbLastRefreshed,
+  Future<void> setWhatsNewTmdbLastRefreshed(DateTime time,
+          {String? viewerId}) =>
+      _prefs.setString(
+        _vk(AppConstants.keyWhatsNewTmdbLastRefreshed, viewerId: viewerId),
         time.toIso8601String(),
       );
 
   /// See `AppConstants.keyWhatsNewVodIds`'s doc comment. Empty (not null)
   /// when never refreshed yet — callers treat that as "nothing curated
-  /// yet", same as any other empty list.
+  /// yet". Per profile; one that never made its own list reads Main's.
   List<String> getWhatsNewVodIds() =>
-      _prefs.getStringList(AppConstants.keyWhatsNewVodIds) ?? [];
-  Future<void> setWhatsNewVodIds(List<String> ids) =>
-      _prefs.setStringList(AppConstants.keyWhatsNewVodIds, ids);
+      _prefs.getStringList(_vk(AppConstants.keyWhatsNewVodIds)) ??
+      _prefs.getStringList(AppConstants.keyWhatsNewVodIds) ??
+      [];
+  List<String> getOwnWhatsNewVodIds() =>
+      _prefs.getStringList(_vk(AppConstants.keyWhatsNewVodIds)) ?? [];
+  Future<void> setWhatsNewVodIds(List<String> ids, {String? viewerId}) =>
+      _prefs.setStringList(
+          _vk(AppConstants.keyWhatsNewVodIds, viewerId: viewerId), ids);
 
   List<String> getWhatsNewSeriesIds() =>
-      _prefs.getStringList(AppConstants.keyWhatsNewSeriesIds) ?? [];
-  Future<void> setWhatsNewSeriesIds(List<String> ids) =>
-      _prefs.setStringList(AppConstants.keyWhatsNewSeriesIds, ids);
+      _prefs.getStringList(_vk(AppConstants.keyWhatsNewSeriesIds)) ??
+      _prefs.getStringList(AppConstants.keyWhatsNewSeriesIds) ??
+      [];
+  List<String> getOwnWhatsNewSeriesIds() =>
+      _prefs.getStringList(_vk(AppConstants.keyWhatsNewSeriesIds)) ?? [];
+  Future<void> setWhatsNewSeriesIds(List<String> ids, {String? viewerId}) =>
+      _prefs.setStringList(
+          _vk(AppConstants.keyWhatsNewSeriesIds, viewerId: viewerId), ids);
+
+  /// The day and playlists this profile's list was last matched against.
+  String? getWhatsNewBuiltFor() =>
+      _prefs.getString(_vk(AppConstants.keyWhatsNewBuiltFor));
+  Future<void> setWhatsNewBuiltFor(String value, {String? viewerId}) =>
+      _prefs.setString(
+          _vk(AppConstants.keyWhatsNewBuiltFor, viewerId: viewerId), value);
 
   bool getTime24h() => _prefs.getBool(AppConstants.keyTime24h) ?? true;
   Future<void> setTime24h(bool value) =>
@@ -2872,9 +2893,6 @@ class StorageService {
     AppConstants.keyPinFailCount,
     AppConstants.keyPinLockedUntil,
     AppConstants.keyFavoritesDbReconciled,
-    AppConstants.keyWhatsNewTmdbLastRefreshed,
-    AppConstants.keyWhatsNewVodIds,
-    AppConstants.keyWhatsNewSeriesIds,
     AppConstants.keyCloudTransfer,
     AppConstants.keySplashGreeting,
     AppConstants.keySkippedUpdateVersion,
@@ -2899,6 +2917,11 @@ class StorageService {
   /// whole 325 KB snapshot, and each upload froze the remote ~1 s (owner's
   /// Formuler, LOG-9CQQJ4).
   static const _transferSkipPrefixes = [
+    // What's New's matches: each device and profile makes its own.
+    AppConstants.keyWhatsNewTmdbLastRefreshed,
+    AppConstants.keyWhatsNewVodIds,
+    AppConstants.keyWhatsNewSeriesIds,
+    AppConstants.keyWhatsNewBuiltFor,
     AppConstants.keyLastFullSyncAt,
     // TMDB programme pictures found on this device: a cache.
     AppConstants.keyProgrammeArtCache,
@@ -2976,9 +2999,6 @@ class StorageService {
     AppConstants.keyEpgLastUpdated,
     AppConstants.keyPinFailCount,
     AppConstants.keyPinLockedUntil,
-    AppConstants.keyWhatsNewTmdbLastRefreshed,
-    AppConstants.keyWhatsNewVodIds,
-    AppConstants.keyWhatsNewSeriesIds,
     AppConstants.keyCloudTransfer,
     AppConstants.keyLastAutoBackup,
     AppConstants.keyContentUpdatesNextDue,

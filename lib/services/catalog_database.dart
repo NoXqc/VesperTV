@@ -10,6 +10,17 @@ import '../utils/title_search.dart';
 import 'app_database_open.dart';
 import 'perf_diagnostics.dart';
 
+/// A catalog title as What's New's matching needs it.
+typedef TitleCandidate = ({
+  String id,
+  String playlistId,
+  String group,
+  String name,
+  String searchName,
+  String? tmdbId,
+  DateTime? releaseDate,
+});
+
 /// Local database of VOD/series catalog items, keyed by category — the
 /// on-disk replacement for what used to be one JSON file per category.
 ///
@@ -996,6 +1007,78 @@ class CatalogDatabase {
       limit: limit,
     );
     return rows.map(_rowToChannel).toList();
+  }
+
+  /// What's New's search for a whole page of trending titles in one pass:
+  /// every row whose name holds all the words of at least one of [titles]
+  /// (each a [TitleSearch.terms]), with only what matching needs. A
+  /// [searchVod] per title read the whole table each time: ~50 of them,
+  /// ~1.1 s each, after a profile switch on 131k movies (owner's Homatics,
+  /// LOG-R9AZZH).
+  Future<List<TitleCandidate>> vodTitleCandidates(
+          List<List<String>> titles, List<String> playlistIds) =>
+      PerfDiagnostics.timed('vodTitleCandidates',
+          () => _titleCandidates('vod_channels', titles, playlistIds));
+
+  /// See [vodTitleCandidates] — same for series ([TitleCandidate.group] is
+  /// the category).
+  Future<List<TitleCandidate>> seriesTitleCandidates(
+          List<List<String>> titles, List<String> playlistIds) =>
+      PerfDiagnostics.timed('seriesTitleCandidates',
+          () => _titleCandidates('series_items', titles, playlistIds));
+
+  Future<List<TitleCandidate>> _titleCandidates(
+      String table, List<List<String>> titles, List<String> playlistIds) async {
+    // Eight words are plenty to narrow a title down, and keep the statement
+    // under old Android's limit on parameters.
+    final wanted = [
+      for (final terms in titles)
+        if (terms.isNotEmpty) terms.take(8).toList()
+    ];
+    if (playlistIds.isEmpty || wanted.isEmpty) return [];
+    final db = await _database;
+    final placeholders = List.filled(playlistIds.length, '?').join(', ');
+    // instr, not LIKE: both sides are already folded, and it is much cheaper.
+    // A title of three letters or fewer ("It", "Us") is found inside a third
+    // of the catalog, every row of it read into memory (the search per title
+    // stopped at 40): only names a little longer than it (a year, a "EN -"
+    // or quality prefix) can be that title (matchTrending compares titleKey).
+    String test(List<String> terms) {
+      final joined = terms.join();
+      final words = terms.map((_) => 'instr(search_name, ?) > 0').join(' AND ');
+      return joined.runes.length <= 3
+          ? '($words AND length(search_name) <= ${joined.length + 16})'
+          : '($words)';
+    }
+
+    final any = wanted.map(test).join(' OR ');
+    final rows = await db.query(
+      table,
+      columns: const [
+        'id',
+        'playlist_id',
+        'category_name',
+        'name',
+        'search_name',
+        'tmdb_id',
+        'release_date',
+      ],
+      where: 'playlist_id IN ($placeholders) AND ($any)',
+      whereArgs: [...playlistIds, for (final terms in wanted) ...terms],
+    );
+    return rows.map((row) {
+      final date = row['release_date'] as int?;
+      return (
+        id: row['id'] as String,
+        playlistId: row['playlist_id'] as String,
+        group: row['category_name'] as String,
+        name: row['name'] as String,
+        searchName: row['search_name'] as String,
+        tmdbId: row['tmdb_id'] as String?,
+        releaseDate:
+            date != null ? DateTime.fromMillisecondsSinceEpoch(date) : null,
+      );
+    }).toList();
   }
 
   /// Looks up specific VOD items by their composite [Channel.id] —
