@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import 'startup_quiet.dart';
+
 /// The heavy work of the first minutes after launch, one job at a time, and
 /// not while the remote is being used. On the owner's Fire Stick (1238,
 /// LOG-63BD76) the catalog pre-load, a live list refresh, the sports channel
@@ -53,6 +55,19 @@ class StartupJobs {
   /// The UI is up and the launch isn't over yet. False before [begin] (and in
   /// tests that never call it): nothing waits then.
   static bool get launching => _began && !settled.value;
+
+  /// The launch's catalog pre-load with Fast startup: after the quiet period
+  /// and the guide's first read (30 s at most), in its own turn. Nothing to
+  /// await: the splash never waits for it, nor for the guide.
+  static void preloadBehindUi({
+    required Future<void> Function() guide,
+    required Future<void> Function() preload,
+  }) {
+    unawaited(StartupQuiet.after(const Duration(seconds: 2)).then((_) async {
+      await guide().timeout(const Duration(seconds: 30)).catchError((_) {});
+      await run('preload', preload);
+    }));
+  }
 
   /// The real UI is on screen.
   static void begin() {

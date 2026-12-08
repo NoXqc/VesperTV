@@ -148,3 +148,5 @@ LOG-63BD76 (idle, indexes built).
   is the 300 airings' reads. On the stick: expect the list scan in milliseconds and the airings in well under a second; the
   index build once (~15-30 s, idle) and ~5-10 s more per guide update for the list. Box numbers: Send log `EpgService:
   programme search (title list) ...` and `EpgDatabase: title list N titles in X ms`.
+
+`title_list` keeps each title's folded key between updates (only new titles are folded), so a change to `TitleSearch`'s folding needs the table emptied once (or its rows would keep the old keys).

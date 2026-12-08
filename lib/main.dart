@@ -1782,8 +1782,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       var syncBehind = false;
       if (_playlistManager.needsFullSync()) {
         // "Update automatically" on every due playlist: no question.
-        final confirmed =
-            _playlistManager.dueSyncIsAutomatic() || await _confirmAutoSync();
+        var confirmed = _playlistManager.dueSyncIsAutomatic();
+        if (!confirmed) {
+          // Marked: the viewer's answer time is not the splash's own work.
+          PerfDiagnostics.mark('updateAsked');
+          confirmed = await _confirmAutoSync();
+          PerfDiagnostics.mark('updateAnswered');
+        }
         if (confirmed) {
           didSync = true;
           if (_preferences.backgroundSync) {
@@ -1844,16 +1849,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // TV Shows groups filled in one by one after each cold launch).
       final catalogDb = _playlistManager.hasCatalogDb;
       if (!didSync && catalogDb && fast) {
-        unawaited(
-            StartupQuiet.after(const Duration(seconds: 2)).then((_) async {
-          // The guide's first read (begun on the splash) goes first.
-          await _epgService
-              .init()
-              .timeout(const Duration(seconds: 30))
-              .catchError((_) {});
-          await StartupJobs.run(
-              'preload', () => _preloadCatalogs(gentle: true));
-        }));
+        StartupJobs.preloadBehindUi(
+            guide: _epgService.init,
+            preload: () => _preloadCatalogs(gentle: true));
       } else if (!didSync && catalogDb) {
         await _preloadCatalogs();
       }
@@ -1957,7 +1955,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       setState(() => _ready = true);
       // Never mount a previous viewer's home, consume startup routes, or resume
       // playback until the selected viewer and their appearance are applied.
-      if (selection != null) await selection.future;
+      if (selection != null) {
+        await selection.future;
+        PerfDiagnostics.mark('profilePicked');
+      }
       if (!mounted) return;
       PerfDiagnostics.mark('ui');
       StartupQuiet.uiShown();
