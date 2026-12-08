@@ -160,6 +160,24 @@ void main() {
     });
   });
 
+  // LOG-63BD76: Search reads the title list an update leaves behind.
+  test('an update remakes the title list Search reads', () async {
+    final service = await hourly([
+      (url: 'http://one/x.xml', knownChannelIds: const <String>{}),
+    ]);
+    await http.runWithClient(service.refreshAll,
+        () => MockClient((r) async => http.Response(feed('a.us'), 200)));
+    final titles = [
+      for (final r
+          in await db.rawQuery('SELECT title FROM title_list ORDER BY title'))
+        r['title']
+    ];
+    expect(titles, ['a.us -1', 'a.us 0', 'a.us 1', 'a.us 2']);
+    expect(epgDb.titleListReady, isTrue);
+    expect((await service.searchProgrammes('a.us 2')).single.title, 'a.us 2');
+    service.dispose();
+  });
+
   group('updating cue state', () {
     test('which guide an update is on, then nothing', () async {
       final service = await hourly([

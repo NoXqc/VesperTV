@@ -543,6 +543,22 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// (registered first), which then waits for the pick.
   /// Apple: V-Musik plays from this profile's V-Musik server in Media Hub
   /// (a box or computer sharing its V-Musik), or has none.
+  /// Search's catalog indexes (seconds on a big catalog on a stick): not
+  /// while the launch's work (PerfDiagnostics' jobs) or a guide update runs,
+  /// a minute later instead. The owner's first search 40 s after a launch
+  /// built them on top of that work: an 8.5 s search (LOG-XDMFCK).
+  void _buildCatalogIndexesWhenIdle([int waited = 0]) {
+    // Ten minutes at most: a job that never ends must not leave Search
+    // without its indexes.
+    if ((PerfDiagnostics.activeJobs.isNotEmpty || _epgService.isLoading) &&
+        waited < 10) {
+      unawaited(Future<void>.delayed(const Duration(minutes: 1),
+          () => _buildCatalogIndexesWhenIdle(waited + 1)));
+      return;
+    }
+    unawaited(_catalogDb.buildSearchIndexes());
+  }
+
   void _useMusicServer() {
     final source = _archiveService.musicServer;
     final login = source?.server;
@@ -1301,10 +1317,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       unawaited(Future<void>.delayed(const Duration(seconds: 90), () {
         unawaited(_playlistManager.logCatalogSize().catchError((_) {}));
       }));
-      // Search's catalog indexes, once the UI is up (cold start never waits
-      // for them).
+      // Search's catalog indexes, well after the launch's own work (cold
+      // start never waits for them; never during it either: LOG-XDMFCK).
       unawaited(Future<void>.delayed(
-          const Duration(seconds: 60), _catalogDb.buildSearchIndexes));
+          const Duration(minutes: 3), _buildCatalogIndexesWhenIdle));
       // Automatic subtitles were tried in test +740 and scrapped (owner,
       // 2026-11-12): free the speech models that build downloaded (~140 MB
       // in the app's private folder, out of adb's reach on a release build).

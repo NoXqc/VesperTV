@@ -119,3 +119,32 @@ Building the index on that guide: 398 ms (PC). A guide update on its own isolate
 read connection), 40 batches of 1000 rows: median 6 ms / max 13 ms with the old index, 8 / 12 ms with the new one, and
 8 / 12 ms while a search runs every 300 ms (searches 4 ms meanwhile): typing doesn't hold an update up. Box numbers: not
 measured yet (Send log `EpgService: programme search N titles sieved, K kept, A airings in X ms`).
+
+## Fire Stick round: the next-hours slice, index builds, a title list for Search (2026-12-08, `claude/guide-slice-speed`)
+Owner's work Fire Stick 4K Max (1238): LOG-XDMFCK (6,092 channels, 239k programmes, 184k movies, 61k shows) and
+LOG-63BD76 (idle, indexes built).
+- **Next-hours slice** (`EpgDatabase.programmesBetween`, launch + every 15 min): `epg soon` 20.7 s at launch, 7-14 s per
+  reload, guide reads waiting 1-4 s behind it. Not the scan bound or the paging (EXPLAIN: one range on stop, keys alone 8 ms
+  on a PC): the one query naming `descr` read the table row of every programme in the stop window before testing its
+  start. Now two steps: the slice off the (stop, start, channel_id, title) index alone, then the descriptions of only what's
+  on now, looked up in table order. PC, 6,092 channels / 337k programmes: 450 -> 45 ms; same rows as the old query
+  (test/epg_launch_slice_test.dart compares them). test/benchmarks/epg_slice_benchmark.dart.
+- **Index builds**: the owner's first search 40 s after a launch built the catalog indexes (6.3 + 3.1 s) and the guide's
+  (9.6 s) on top of the launch's work: an 8.5 s show search, a 21.4 s programme search. Now a search never builds; the catalog
+  timer is 3 minutes like the guide's, and both wait a minute at a time while `PerfDiagnostics.activeJobs` (epgInit,
+  preload, sync...) or a guide update run.
+- **Title list** (LOG-63BD76: "6 titles sieved ... 10 airings in 26035 ms", no update running: the LIKE sieve over the
+  window's index entries, ~400x the PC there). `title_list` (title, folded key with no spaces = `TitleSearch.key`, last
+  stop), remade at the end of every guide update on its connection (`rebuildTitleList`: GROUP BY title off the new
+  (title, stop) index, folded on an isolate, one transaction; readers keep the old list until it commits), and once for an
+  existing guide by `buildSearchIndex` (idle-gated as above). A keystroke: `instr` over the list's short strings (each
+  folded word in the key: accents, any script, "spiderman" = "Spider-Man"), titles starting with the words first, then
+  `rankProgrammeTitles`, then the 60 titles' airings through (title, stop). Window back to 7 days (its length no longer
+  costs). No list yet = the old sieve over 48 hours at most (search queries now also bounded on stop: 24 h 22-37 ms, 48 h
+  30-53, 7 days 58-115 per keystroke on 615k).
+  PC (test/benchmarks/title_list_benchmark.dart, ~22k titles): 243k programmes: list 1-16 ms per keystroke vs sieve 21-39;
+  718k: list 1-13 ms vs sieve 56-100. List remade in ~210 ms; index + list built once in 354 / 685 ms. The (title, stop)
+  index adds ~18 % to a first full write and 0-5 % to later updates (epg_sync_benchmark). The list's scan is ~1 ms; the rest
+  is the 300 airings' reads. On the stick: expect the list scan in milliseconds and the airings in well under a second; the
+  index build once (~15-30 s, idle) and ~5-10 s more per guide update for the list. Box numbers: Send log `EpgService:
+  programme search (title list) ...` and `EpgDatabase: title list N titles in X ms`.

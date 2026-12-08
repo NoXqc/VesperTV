@@ -1224,10 +1224,9 @@ class CatalogDatabase {
         debugPrint('CatalogSearch: searching without the index: $e');
       }
     }
-    final rows = await ask(false);
-    // The first search of a run may come before the delayed build.
-    unawaited(buildSearchIndexes());
-    return rows;
+    // No build from here: a first search right after a launch made them on
+    // top of the launch's work (LOG-XDMFCK); main.dart's timer does.
+    return ask(false);
   }
 
   /// [_searchRows]'s statement: the words, the playlist ids, then the limit.

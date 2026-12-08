@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../utils/title_search.dart';
 import 'app_database_open.dart';
 import 'perf_diagnostics.dart';
 
@@ -77,6 +78,16 @@ class EpgDatabase {
     final reader = _reader ?? await (_readerOpening ??= _openReader());
     return reader ?? main;
   }
+
+  /// Tests (Android only has a read connection of its own).
+  @visibleForTesting
+  set debugReader(Database reader) {
+    _reader = reader;
+    _readerOff = false;
+  }
+
+  @visibleForTesting
+  bool get debugReaderOff => _readerOff;
 
   Future<Database?> _openReader() async {
     try {
@@ -182,9 +193,162 @@ class EpgDatabase {
         'CREATE INDEX $_searchIndex ON programme(stop, start, channel_id, title)');
     await db.execute(
         'CREATE INDEX idx_programme_source ON programme(source_url, gen)');
+    await createTitleList(db);
   }
 
   Future<void> open() async => _database;
+
+  /// Search's programme titles (LOG-63BD76, owner's work Fire Stick,
+  /// 2026-12-08: one keystroke's LIKE sieve over the window's index entries
+  /// took 26 s). `title_list`: each title once, folded with no spaces
+  /// ([TitleSearch.key], what Search ranks by) and its last stop; remade
+  /// after every guide update ([rebuildTitleList]). A keystroke reads only
+  /// it, then the chosen titles' airings through (title, stop).
+  @visibleForTesting
+  static Future<void> createTitleList(DatabaseExecutor db) async {
+    await db.execute('CREATE TABLE IF NOT EXISTS title_list ('
+        'title TEXT PRIMARY KEY, joined TEXT NOT NULL, '
+        'last_stop INTEGER NOT NULL) WITHOUT ROWID');
+    await db.execute('CREATE INDEX IF NOT EXISTS $_titleIndex '
+        'ON programme(title, stop)');
+  }
+
+  static const _titleIndex = 'idx_programme_title';
+
+  /// `title_list` holds the guide (made since this build, and filled).
+  bool _titleListReady = false;
+
+  bool get titleListReady => _titleListReady;
+
+  /// Remakes `title_list` from the programmes, on the main connection (an
+  /// update's own work: [EpgService] calls it at the end of one, and
+  /// [buildSearchIndex] once for a guide from before). The titles are
+  /// folded off the UI isolate. Readers keep the old list until it commits.
+  ///
+  /// After the first time only the titles new since the last update come
+  /// into Dart (to be folded): the rest is SQL on the connection (titles
+  /// gone are removed, each title's last stop read again through (title,
+  /// stop)). Reading and folding the whole list on the UI isolate cost
+  /// ~74 ms on a PC, 1-3 s on a Fire Stick, after every update.
+  Future<void> rebuildTitleList() async {
+    try {
+      final db = await _database;
+      final watch = Stopwatch()..start();
+      await createTitleList(db);
+      // New titles only (all of them the first time), folded off the UI
+      // isolate when there are many.
+      final rows = await db.rawQuery(
+          'SELECT p.title, MAX(p.stop) AS s FROM programme p '
+          'WHERE NOT EXISTS (SELECT 1 FROM title_list t WHERE t.title = p.title) '
+          'GROUP BY p.title');
+      final titles = [for (final r in rows) r['title'] as String];
+      final keys = titles.length < 2000
+          ? foldTitleKeys(titles)
+          : await compute(foldTitleKeys, titles);
+      final read = watch.elapsedMilliseconds;
+      await db.transaction((txn) async {
+        await txn.execute('DELETE FROM title_list WHERE NOT EXISTS '
+            '(SELECT 1 FROM programme p WHERE p.title = title_list.title)');
+        await txn.execute('UPDATE title_list SET last_stop = (SELECT '
+            'MAX(stop) FROM programme p WHERE p.title = title_list.title)');
+        var batch = txn.batch();
+        for (var i = 0; i < titles.length; i++) {
+          batch.insert('title_list', {
+            'title': titles[i],
+            'joined': keys[i],
+            'last_stop': rows[i]['s'],
+          });
+          if (i % 2000 == 1999) {
+            await batch.commit(noResult: true);
+            batch = txn.batch();
+          }
+        }
+        await batch.commit(noResult: true);
+      });
+      _titleListReady =
+          (await db.rawQuery('SELECT 1 FROM title_list LIMIT 1')).isNotEmpty;
+      debugPrint('EpgDatabase: title list +${titles.length} new titles in '
+          '${watch.elapsedMilliseconds} ms (new read + fold $read ms)');
+    } catch (e) {
+      debugPrint('EpgDatabase: title list not made: $e');
+    }
+  }
+
+  /// Whether the (title, stop) index is there: a guide update then remakes
+  /// the title list at its end (made with the search index otherwise).
+  Future<bool> hasTitleIndex() async {
+    try {
+      return (await _read(
+              "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+              [_titleIndex]))
+          .isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether `title_list` exists and holds titles (checked once a run).
+  Future<bool> checkTitleList() async {
+    if (_titleListReady) return true;
+    try {
+      // The table first: a query on a missing one looks like a broken read
+      // connection to [_read], which then drops it for the rest of the run.
+      _titleListReady = (await _read("SELECT 1 FROM sqlite_master "
+                  "WHERE type = 'table' AND name = 'title_list'"))
+              .isNotEmpty &&
+          (await _read('SELECT 1 FROM title_list LIMIT 1')).isNotEmpty;
+    } catch (_) {
+      _titleListReady = false;
+    }
+    return _titleListReady;
+  }
+
+  /// Up to [limit] titles airing until at least [fromMs] whose folded key
+  /// holds every one of [terms] (folded words, [TitleSearch.terms]); those
+  /// starting with [compact] first, then the shorter. One pass over
+  /// `title_list`'s short strings, never the programmes.
+  Future<List<String>> titlesFromList(
+      List<String> terms, String compact, int fromMs,
+      {int limit = 1000}) async {
+    if (terms.isEmpty) return const [];
+    final has = List.filled(terms.length, 'instr(joined, ?) > 0').join(' AND ');
+    final rows = await _read(
+        'SELECT title FROM title_list WHERE last_stop > ? AND $has '
+        'ORDER BY substr(joined, 1, ?) = ? DESC, length(title) LIMIT ?',
+        [fromMs, ...terms, compact.length, compact, limit]);
+    return [for (final r in rows) r['title'] as String];
+  }
+
+  /// The airings of [titles] on between [fromMs] and [toMs], soonest first,
+  /// at most [limit], through (title, stop): a few seeks per title.
+  Future<List<EpgRow>> programmesOfTitles(
+      List<String> titles, int fromMs, int toMs,
+      {int limit = 300}) async {
+    if (titles.isEmpty || toMs <= fromMs) return const [];
+    final marks = List.filled(titles.length, '?').join(',');
+    final rows = await _read(
+        'SELECT p.channel_id, p.start, p.stop, p.title, p.descr FROM '
+        '(SELECT channel_id, start FROM programme INDEXED BY $_titleIndex '
+        'WHERE title IN ($marks) AND stop > ? AND start < ? '
+        'ORDER BY start, channel_id LIMIT ?) k '
+        'JOIN programme p ON p.channel_id = k.channel_id AND p.start = k.start '
+        'ORDER BY p.start, p.channel_id',
+        [...titles, fromMs, toMs, limit]);
+    return [
+      for (final r in rows)
+        (
+          channelId: r['channel_id'] as String,
+          startMs: r['start'] as int,
+          stopMs: r['stop'] as int,
+          title: r['title'] as String,
+          description: r['descr'] as String?,
+        )
+    ];
+  }
+
+  /// The longest programme a window query expects (its stop bound past the
+  /// window's end): 2 days.
+  static const _longest = 2 * Duration.millisecondsPerDay;
 
   // ---- Search's index ---------------------------------------------------------
 
@@ -216,6 +380,14 @@ class EpgDatabase {
                 '${watch.elapsedMilliseconds} ms');
           }
           _searchIndexReady = true;
+          // Search's title list, once for a guide from before it.
+          if (!await checkTitleList()) {
+            final watch = Stopwatch()..start();
+            await createTitleList(db);
+            debugPrint('EpgDatabase: title index built in '
+                '${watch.elapsedMilliseconds} ms');
+            await rebuildTitleList();
+          }
         } catch (e) {
           _searchIndexBuild = null;
           debugPrint('EpgDatabase: search index not built: $e');
@@ -288,51 +460,69 @@ class EpgDatabase {
     // 13-16 s on the Homatics with ~8000 channels (owner, 2026-11-19), and
     // the time was the data, not the search: so descriptions only for
     // what's on at [fromMs] (the info cards and the player bar show them;
-    // a guide row loads its own full rows), and pages in the (stop, start)
-    // index's own order, so a guide row's query gets its turn between two
-    // pages instead of after the whole slice. Bounded on stop too
-    // (programmes up to 2 days long).
+    // a guide row loads its own full rows). Bounded on stop too (programmes
+    // up to 2 days long).
+    //
+    // Two steps (owner's work Fire Stick, LOG-XDMFCK, 2026-12-08: 20.7 s at
+    // launch and 7-14 s every 15 minutes, 6,092 channels, 239k
+    // programmes). One query naming `descr` read the table row of every
+    // programme in the stop window before testing its start (~13k reads
+    // scattered over the table: 330 ms on a PC). Now the slice comes off
+    // the (stop, start, channel_id, title) index alone, then the
+    // descriptions of only the programmes on now, looked up in the table's
+    // own order (8 + 30 ms on that PC; test/benchmarks/epg_slice_benchmark).
+    //
+    // In pages, in the index's own order: each reply is decoded on the UI
+    // isolate, and a guide row's query gets its turn between two of them.
+    final maxStop = toMs + _longest;
     const page = 3000;
-    final result = <String, List<EpgRow>>{};
-    final maxStop = toMs + 2 * Duration.millisecondsPerDay;
-    int? lastStop, lastStart;
-    String? lastId;
+    final rows = <Map<String, Object?>>[];
+    Map<String, Object?>? last;
     while (true) {
-      final rows = await _read(
-        'SELECT channel_id, start, stop, title, '
-        'CASE WHEN start <= ? THEN descr END AS descr FROM programme '
-        'WHERE stop > ? AND stop < ? AND start < ? '
-        '${lastStop == null ? '' : 'AND (stop > ? OR (stop = ? AND (start > ? '
-            'OR (start = ? AND channel_id > ?)))) '}'
-        'ORDER BY stop, start, channel_id LIMIT $page',
-        [
-          fromMs,
-          fromMs,
-          maxStop,
-          toMs,
-          if (lastStop != null) ...[
-            lastStop,
-            lastStop,
-            lastStart,
-            lastStart,
-            lastId
-          ],
-        ],
-      );
-      for (final r in rows) {
-        final id = r['channel_id'] as String;
-        (result[id] ??= []).add((
-          channelId: id,
-          startMs: r['start'] as int,
-          stopMs: r['stop'] as int,
-          title: r['title'] as String,
-          description: r['descr'] as String?,
-        ));
-      }
-      if (rows.length < page) break;
-      lastStop = rows.last['stop'] as int;
-      lastStart = rows.last['start'] as int;
-      lastId = rows.last['channel_id'] as String;
+      final next = await _read(
+          'SELECT channel_id, start, stop, title FROM programme '
+          'WHERE stop > ? AND stop < ? AND start < ? '
+          '${last == null ? '' : 'AND (stop > ? OR (stop = ? AND (start > ? '
+              'OR (start = ? AND channel_id > ?)))) '}'
+          'ORDER BY stop, start, channel_id LIMIT $page',
+          [
+            last == null ? fromMs : (last['stop'] as int) - 1,
+            maxStop,
+            toMs,
+            if (last != null) ...[
+              last['stop'],
+              last['stop'],
+              last['start'],
+              last['start'],
+              last['channel_id'],
+            ],
+          ]);
+      rows.addAll(next);
+      if (next.length < page) break;
+      last = next.last;
+    }
+    final described = <String, String>{};
+    for (final r in await _read(
+        'SELECT p.channel_id, p.start, p.descr FROM '
+        '(SELECT channel_id, start FROM programme '
+        'WHERE stop > ? AND stop < ? AND start <= ? '
+        'ORDER BY channel_id, start) k '
+        'JOIN programme p ON p.channel_id = k.channel_id AND p.start = k.start '
+        'WHERE p.descr IS NOT NULL',
+        [fromMs, maxStop, fromMs])) {
+      described['${r['channel_id']}\u0000${r['start']}'] = r['descr'] as String;
+    }
+    final result = <String, List<EpgRow>>{};
+    for (final r in rows) {
+      final id = r['channel_id'] as String;
+      final start = r['start'] as int;
+      (result[id] ??= []).add((
+        channelId: id,
+        startMs: start,
+        stopMs: r['stop'] as int,
+        title: r['title'] as String,
+        description: start <= fromMs ? described['$id\u0000$start'] : null,
+      ));
     }
     return result;
   }
@@ -379,10 +569,13 @@ class EpgDatabase {
       for (final p in patterns)
         p.startsWith('*') || p.startsWith('[') ? 'title GLOB ?' : 'title LIKE ?'
     ].join(' OR ');
+    // Bounded on stop like the next-hours slice (programmes up to 2 days
+    // long): a short window then scans that much of the index, not every
+    // programme to the guide's end.
     final rows = await _read(
         'SELECT DISTINCT title FROM programme '
-        'WHERE stop > ? AND start < ? AND ($matches) LIMIT ?',
-        [fromMs, toMs, ...patterns, limit]);
+        'WHERE stop > ? AND stop < ? AND start < ? AND ($matches) LIMIT ?',
+        [fromMs, toMs + _longest, toMs, ...patterns, limit]);
     return [
       for (final r in rows)
         if (r['title'] case final String t) t
@@ -403,11 +596,11 @@ class EpgDatabase {
     final rows = await _read(
         'SELECT p.channel_id, p.start, p.stop, p.title, p.descr FROM '
         '(SELECT channel_id, start FROM programme '
-        'WHERE stop > ? AND start < ? AND title IN ($marks) '
+        'WHERE stop > ? AND stop < ? AND start < ? AND title IN ($marks) '
         'ORDER BY start, channel_id LIMIT ?) k '
         'JOIN programme p ON p.channel_id = k.channel_id AND p.start = k.start '
         'ORDER BY p.start, p.channel_id',
-        [fromMs, toMs, ...titles, limit]);
+        [fromMs, toMs + _longest, toMs, ...titles, limit]);
     return [
       for (final r in rows)
         (
@@ -838,3 +1031,8 @@ List<EpgRow> filterSportsTitles((List<EpgRow>, List<String>, int, int) input) {
         r
   ];
 }
+
+/// [TitleSearch.key] of each title (folded, no spaces): an isolate's job for
+/// a big guide.
+List<String> foldTitleKeys(List<String> titles) =>
+    [for (final t in titles) TitleSearch.key(t)];

@@ -90,4 +90,37 @@ void main() {
         'same guide:     old $o2 ms, new $n2 ms ($r2)\n'
         'window +3 h:    old $o3 ms, new $n3 ms ($r3)');
   }, timeout: const Timeout(Duration(minutes: 20)));
+
+  // 2026-12-08 (LOG-63BD76): Search's (title, stop) index, one more index
+  // every update writes. Same updates with and without it.
+  test('what the title index adds to an update', () async {
+    final first = guide(0);
+    final shifted = guide(2);
+    Future<(int, int, int)> run(bool titleIndex) async {
+      final (db, epg) = await open(titleIndex ? 'with' : 'without');
+      if (!titleIndex) await db.execute('DROP INDEX idx_programme_title');
+      Future<void> update(List<EpgRow> rows, {int? keepFrom}) async {
+        final run = epg.startSync('g',
+            keepFrom: keepFrom == null ? null : (_) => keepFrom);
+        for (var i = 0; i < rows.length; i += 1000) {
+          await epg.syncBatch(run,
+              rows.sublist(i, i + 1000 > rows.length ? rows.length : i + 1000));
+        }
+        await epg.finishSync(run);
+      }
+
+      return (
+        await timed(() => update(first)),
+        await timed(() => update(first)),
+        await timed(() => update(shifted, keepFrom: base + 2 * 90 * 60000)),
+      );
+    }
+
+    final without = await run(false);
+    final with_ = await run(true);
+    debugPrint('rows ${first.length}, without / with the title index:\n'
+        'first update: ${without.$1} / ${with_.$1} ms\n'
+        'same guide:   ${without.$2} / ${with_.$2} ms\n'
+        'window +3 h:  ${without.$3} / ${with_.$3} ms');
+  }, timeout: const Timeout(Duration(minutes: 20)));
 }

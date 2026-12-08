@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io';
 import 'dart:isolate';
 
@@ -507,7 +508,7 @@ class EpgService extends ChangeNotifier {
       // Search's programme index, off the launch: a Fire Stick's first minute
       // is the next hours' slice (35 s) and then the guide update.
       unawaited(Future<void>.delayed(
-          const Duration(minutes: 3), _buildSearchIndexWhenIdle));
+          const Duration(minutes: 3), buildSearchIndexWhenIdle));
     } catch (e) {
       debugPrint('EpgService.init: $e');
     }
@@ -894,6 +895,9 @@ class EpgService extends ChangeNotifier {
           lastUpdated = DateTime.now();
           await _storage.setEpgLastUpdated(lastUpdated!);
         }
+        // Search's title list, on the update's own connection (a guide
+        // without the title index gets both from buildSearchIndexWhenIdle).
+        if (await _db.hasTitleIndex()) await _db.rebuildTitleList();
       }
       await _reloadCaches();
     } finally {
@@ -902,7 +906,7 @@ class EpgService extends ChangeNotifier {
       if (_searchIndexAfterUpdate) {
         _searchIndexAfterUpdate = false;
         unawaited(Future<void>.delayed(
-            const Duration(seconds: 10), _buildSearchIndexWhenIdle));
+            const Duration(seconds: 10), buildSearchIndexWhenIdle));
       }
       if (cue) updating.value = null;
       _syncLoadingGuide();
@@ -1164,6 +1168,12 @@ class EpgService extends ChangeNotifier {
   /// connection, and waits [updateSearchWait] (an update can run 20 minutes
   /// of every hour on a Fire Stick). Too slow, or no separate connection =
   /// the last answer to the same words, or none.
+  ///
+  /// With the title list ([EpgDatabase.titlesFromList], made after each
+  /// guide update) a keystroke reads only that list and the chosen titles'
+  /// airings, whatever [ahead] is: the 26 s keystroke on a Fire Stick
+  /// (LOG-63BD76) sieved the window's programmes. Without it yet (a guide
+  /// from before, until the background build): the sieve over 48 hours.
   Future<List<EpgProgram>> searchProgrammes(String query,
       {Duration ahead = const Duration(days: 7),
       int maxTitles = 60,
@@ -1211,11 +1221,27 @@ class EpgService extends ChangeNotifier {
     final until = now.add(ahead);
     try {
       final watch = Stopwatch()..start();
-      // A guide from before the search index: built now, once (instant when
-      // it is there); without it each search read the window's rows.
-      if (!_db.searchIndexReady) await _db.buildSearchIndex();
       final from = now.millisecondsSinceEpoch;
-      final to = until.millisecondsSinceEpoch;
+      if (await _db.checkTitleList()) {
+        final titles = await _db
+            .titlesFromList(search.terms, search.compact, from, limit: sieve);
+        final picked = rankProgrammeTitles(
+            search, prepareProgrammeTitles(titles),
+            max: maxTitles);
+        final rows = await _db.programmesOfTitles(
+            picked, from, until.millisecondsSinceEpoch,
+            limit: limit);
+        final found = rows.map(_toProgram).toList();
+        debugPrint('EpgService: programme search (title list) '
+            '${titles.length} titles, ${picked.length} kept, ${found.length} '
+            'airings in ${watch.elapsedMilliseconds} ms');
+        _lastProgrammeSearch = (key: key, found: found);
+        return found;
+      }
+      // No title list yet: the sieve, over 48 hours at most (7 days cost
+      // ~2.5x per keystroke, 4x with no match).
+      final to = math.min(until.millisecondsSinceEpoch,
+          now.add(const Duration(hours: 48)).millisecondsSinceEpoch);
       // Titles starting with the first word first (the best rank), then the
       // rest that hold the longest word.
       final titles = {
@@ -1238,9 +1264,7 @@ class EpgService extends ChangeNotifier {
       }
       final rows = picked.isEmpty
           ? const <EpgRow>[]
-          : await _db.programmesTitled(
-              picked, now.millisecondsSinceEpoch, until.millisecondsSinceEpoch,
-              limit: limit);
+          : await _db.programmesTitled(picked, from, to, limit: limit);
       final found = rows.map(_toProgram).toList();
       debugPrint('EpgService: programme search ${titles.length} titles '
           'sieved, ${picked.length} kept, ${found.length} airings in '
@@ -1259,13 +1283,27 @@ class EpgService extends ChangeNotifier {
   /// after a guide update that runs now ends.
   bool _searchIndexAfterUpdate = false;
 
-  void _buildSearchIndexWhenIdle() {
+  /// Never during a guide update or the launch's work (PerfDiagnostics'
+  /// jobs: a minute later then), never from a search: the owner's first
+  /// search 40 s after a launch built it on top of the launch (LOG-XDMFCK:
+  /// a 21 s programme search). A guide without it is searched as is.
+  /// A job that never ends (a sync server that stopped answering) holds it
+  /// back [_maxIndexWaits] minutes at most.
+  @visibleForTesting
+  void buildSearchIndexWhenIdle([int waited = 0]) {
     if (isLoading) {
       _searchIndexAfterUpdate = true;
       return;
     }
+    if (PerfDiagnostics.activeJobs.isNotEmpty && waited < _maxIndexWaits) {
+      unawaited(Future<void>.delayed(const Duration(minutes: 1),
+          () => buildSearchIndexWhenIdle(waited + 1)));
+      return;
+    }
     unawaited(_db.buildSearchIndex());
   }
+
+  static const _maxIndexWaits = 10;
 
   /// Programmes starting between [from] and [to] whose title contains any
   /// of [terms] — see [EpgDatabase.programmesStartingWithTitle]. Channel ids

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/epg_program.dart';
 import 'package:nox_iptv/services/epg_database.dart';
 import 'package:nox_iptv/services/epg_service.dart';
+import 'package:nox_iptv/services/perf_diagnostics.dart';
 import 'package:nox_iptv/services/programme_search.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/title_search.dart';
@@ -28,6 +29,15 @@ class _SlowGuide extends EpgDatabase {
     asked++;
     await gate?.future;
     return super.titlesMatching(patterns, fromMs, toMs, limit: limit);
+  }
+
+  @override
+  Future<List<String>> titlesFromList(
+      List<String> terms, String compact, int fromMs,
+      {int limit = 1000}) async {
+    asked++;
+    await gate?.future;
+    return super.titlesFromList(terms, compact, fromMs, limit: limit);
   }
 }
 
@@ -93,6 +103,7 @@ void main() {
   group('on a real guide', () {
     late Database db;
     late EpgService epg;
+    late EpgDatabase titleList;
 
     setUp(() async {
       sqfliteFfiInit();
@@ -123,10 +134,15 @@ void main() {
         row('cbc.ca', day, hour * 2, 'Hockey Night in Canada'),
         // Past the week searched.
         row('cbc.ca', day * 9, hour * 2, 'Hockey Night in Canada'),
+        // In 3 days: past the 48 h searched by default (LOG-XDMFCK).
+        row('tsn.ca', day * 3, hour * 2, 'Coupe Grey'),
         row('tv5.fr', hour * 2, hour, 'Télématin'),
         row('tsn.ca', hour * 3, hour, 'SportsCentre'),
       ]);
       await guide.finishSync(run);
+      // What the end of a guide update does.
+      await guide.rebuildTitleList();
+      titleList = guide;
       epg = EpgService(storage, database: guide);
     });
 
@@ -165,6 +181,8 @@ void main() {
           'gen': 0,
         });
       }
+      // An update remakes the title list at its end.
+      await titleList.rebuildTitleList();
       Future<List<String>> of(String q) async =>
           [for (final p in await epg.searchProgrammes(q)) p.title];
       expect(await of('ecole'), ['École en fête']);
@@ -177,7 +195,9 @@ void main() {
       expect(await of('spider man'), ['Spider-Man']);
     });
 
-    test('a guide from before gets the search index on its first search',
+    // LOG-XDMFCK: a first search 40 s after a launch built it (9.6 s) on top
+    // of the launch's work. The search answers without it; the timer builds.
+    test('a guide from before: searched without the index, built by the timer',
         () async {
       await db.execute('DROP INDEX idx_programme_stop_start_title');
       await db.execute(
@@ -186,6 +206,14 @@ void main() {
           EpgService(StorageService(), database: EpgDatabase(database: db));
       final found = await fresh.searchProgrammes('hockey night');
       expect(found, hasLength(2));
+      Future<List<Object?>> indexes() async => [
+            for (final r in await db.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type = 'index'"))
+              r['name']
+          ];
+      expect(await indexes(), isNot(contains('idx_programme_stop_start_title')),
+          reason: 'a search builds nothing');
+      await EpgDatabase(database: db).buildSearchIndex();
       final names = [
         for (final r in await db
             .rawQuery("SELECT name FROM sqlite_master WHERE type = 'index'"))
@@ -193,6 +221,28 @@ void main() {
       ];
       expect(names, contains('idx_programme_stop_start_title'));
       expect(names, isNot(contains('idx_programme_stop_start')));
+    });
+
+    test('the timed build waits while the launch work runs', () async {
+      await db.execute('DROP INDEX idx_programme_stop_start_title');
+      final fresh =
+          EpgService(StorageService(), database: EpgDatabase(database: db));
+      Future<bool> built() async =>
+          (await db.rawQuery("SELECT 1 FROM sqlite_master WHERE name = "
+                  "'idx_programme_stop_start_title'"))
+              .isNotEmpty;
+      final launch = Completer<void>();
+      final job = PerfDiagnostics.task('preload', () => launch.future);
+      fresh.buildSearchIndexWhenIdle();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(await built(), isFalse, reason: 'a launch job runs');
+      launch.complete();
+      await job;
+      fresh.buildSearchIndexWhenIdle();
+      for (var i = 0; i < 20 && !await built(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(await built(), isTrue);
     });
 
     test('while a guide update writes, nothing is asked: the last answer',
@@ -228,6 +278,80 @@ void main() {
       slow.gate = null;
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(await beside.searchProgrammes('sportscentre'), hasLength(1));
+    });
+
+    // LOG-63BD76 (owner's work Fire Stick): one keystroke's sieve over the
+    // window's programmes took 26 s. The title list is all a keystroke reads.
+    test('title list: the week ahead, accents', () async {
+      expect(titleList.titleListReady, isTrue);
+      expect(await epg.searchProgrammes('coupe grey'), hasLength(1));
+      expect(
+          (await epg.searchProgrammes('TELEMATIN')).single.channelId, 'tv5.fr');
+      // Over: never listed.
+      expect(
+          await titleList.titlesFromList(
+              ['hockey'], 'hockey', DateTime.now().millisecondsSinceEpoch),
+          ['Hockey Night in Canada']);
+    });
+
+    test('no title list yet: the sieve, 48 hours at most', () async {
+      await db.delete('title_list');
+      final fresh =
+          EpgService(StorageService(), database: EpgDatabase(database: db));
+      expect(await fresh.searchProgrammes('hockey night'), hasLength(2));
+      expect(
+          await fresh.searchProgrammes('coupe grey',
+              ahead: const Duration(days: 7)),
+          isEmpty,
+          reason: 'in 3 days: past the 48 hours of the sieve');
+    });
+
+    test('a later update: new titles in, gone ones out, stops read again',
+        () async {
+      final t = DateTime.now().millisecondsSinceEpoch;
+      await db
+          .delete('programme', where: 'title = ?', whereArgs: ['Télématin']);
+      await db.insert('programme', {
+        'channel_id': 'new.ca',
+        'start': t + 3600000,
+        'stop': t + 7200000,
+        'title': 'Brand New Show',
+        'source_url': 'u',
+        'gen': 0,
+      });
+      final later = t + 30 * Duration.millisecondsPerDay;
+      await db.insert('programme', {
+        'channel_id': 'tsn.ca',
+        'start': later - 3600000,
+        'stop': later,
+        'title': 'SportsCentre',
+        'source_url': 'u',
+        'gen': 0,
+      });
+      await titleList.rebuildTitleList();
+      final list = {
+        for (final r in await db
+            .rawQuery('SELECT title, joined, last_stop FROM title_list'))
+          r['title']: r
+      };
+      expect(list.keys, contains('Brand New Show'));
+      expect(list['Brand New Show']!['joined'], 'brandnewshow');
+      expect(list.keys, isNot(contains('Télématin')));
+      expect(list['SportsCentre']!['last_stop'], later);
+      expect(
+          (await epg.searchProgrammes('brand new')).single.channelId, 'new.ca');
+    });
+
+    test('the title list keeps a title until its last airing ends', () async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final rows = await db.rawQuery(
+          "SELECT last_stop FROM title_list WHERE title = 'Télématin'");
+      expect(rows.single['last_stop'] as int, greaterThan(now));
+      expect(
+          await titleList.titlesFromList(['telematin'], 'telematin',
+              now + 10 * Duration.millisecondsPerHour),
+          isEmpty,
+          reason: 'its only airing ended by then');
     });
 
     test('limit: the soonest airings first', () async {
