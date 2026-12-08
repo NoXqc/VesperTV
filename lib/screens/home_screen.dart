@@ -1,3 +1,4 @@
+import '../widgets/baked_backdrop.dart';
 import '../widgets/native_video_hole.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/tv_top_pill.dart';
@@ -2589,76 +2590,81 @@ class _Backdrop extends StatelessWidget {
     } else {
       child = const SizedBox.expand(key: ValueKey('none'));
     }
+    // The darkening over the art, baked into one small image per look
+    // (BakedBackdrop, CLAUDE.md §10 rule 19): two full-screen gradients
+    // drawn live cost most of Home's ~50 ms frames on the Homatics
+    // (2026-12-08, What's New on Home).
+    final List<Decoration> scrim = wall != null
+        ? _wallScrim
+        : glow
+            ? _glowScrim
+            : _artScrim;
     return Stack(fit: StackFit.expand, children: [
       AnimatedSwitcher(
         duration: cut ? Duration.zero : const Duration(milliseconds: 450),
         switchInCurve: Curves.easeOut,
         child: child,
       ),
-      if (wall != null) ...const [
-        // The picture stays visible; the hero text and the rows stay
-        // readable over it.
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [Color(0xB3000000), Color(0x00000000)],
-              stops: [0, 0.6],
-            ),
-          ),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0x40000000),
-                Color(0x00000000),
-                Color(0x99000000),
-                Color(0xE6000000)
-              ],
-              stops: [0, 0.25, 0.55, 1],
-            ),
-          ),
-        ),
-      ] else if (glow) ...const [
-        // The glow fills the hero and fades out before the rows.
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00000000), Color(0x00000000), Colors.black],
-              stops: [0, 0.3, 0.66],
-            ),
-          ),
-        ),
-      ] else ...const [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [Colors.black, Color(0xCC000000), Color(0x33000000)],
-              stops: [0.25, 0.5, 1],
-            ),
-          ),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x66000000), Colors.transparent, Colors.black],
-              stops: [0, 0.3, 0.68],
-            ),
-          ),
-        ),
-      ],
+      BakedBackdrop(layers: scrim),
     ]);
   }
+
+  // The picture stays visible; the hero text and the rows stay readable
+  // over it.
+  static const List<Decoration> _wallScrim = [
+    BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [Color(0xB3000000), Color(0x00000000)],
+        stops: [0, 0.6],
+      ),
+    ),
+    BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Color(0x40000000),
+          Color(0x00000000),
+          Color(0x99000000),
+          Color(0xE6000000)
+        ],
+        stops: [0, 0.25, 0.55, 1],
+      ),
+    ),
+  ];
+
+  // The glow fills the hero and fades out before the rows.
+  static const List<Decoration> _glowScrim = [
+    BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0x00000000), Color(0x00000000), Colors.black],
+        stops: [0, 0.3, 0.66],
+      ),
+    ),
+  ];
+
+  static const List<Decoration> _artScrim = [
+    BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [Colors.black, Color(0xCC000000), Color(0x33000000)],
+        stops: [0.25, 0.5, 1],
+      ),
+    ),
+    BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0x66000000), Colors.transparent, Colors.black],
+        stops: [0, 0.3, 0.68],
+      ),
+    ),
+  ];
 }
 
 /// A live channel's banner when there is no wallpaper (owner, 2026-11-10,
@@ -2716,32 +2722,32 @@ class _ChannelGlowState extends State<_ChannelGlow> {
             ? LogoColors.glow(colors[1]).withValues(alpha: 0.4)
             : (colors.isEmpty ? accent : LogoColors.glow(colors.first))
                 .withValues(alpha: 0.18);
-    const duration = Duration(milliseconds: 600);
     // Nothing known yet (first channel loading): no glow rather than a
-    // flash of the theme colour.
-    Color clear(Color? c) => c ?? const Color(0x00000000);
-    return Stack(fit: StackFit.expand, children: [
-      AnimatedContainer(
-        duration: duration,
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: const Alignment(-0.7, -1.0),
-            radius: 1.25,
-            colors: [clear(first), clear(first?.withValues(alpha: 0))],
-          ),
+    // flash of the theme colour. Baked (BakedBackdrop): the two full-screen
+    // radial gradients were drawn live every frame; a new channel's colours
+    // now crossfade from the last ones' image.
+    if (first == null || second == null) return const SizedBox.expand();
+    final layers = <Decoration>[
+      BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(-0.7, -1.0),
+          radius: 1.25,
+          colors: [first, first.withValues(alpha: 0)],
         ),
       ),
-      AnimatedContainer(
-        duration: duration,
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: const Alignment(0.45, -1.1),
-            radius: 1.0,
-            colors: [clear(second), clear(second?.withValues(alpha: 0))],
-          ),
+      BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(0.45, -1.1),
+          radius: 1.0,
+          colors: [second, second.withValues(alpha: 0)],
         ),
       ),
-    ]);
+    ];
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 600),
+      child:
+          BakedBackdrop(key: ValueKey(Object.hashAll(layers)), layers: layers),
+    );
   }
 }
 
@@ -3162,20 +3168,22 @@ class _GameBackdrop extends StatelessWidget {
           Widget side(SportsTeam t, Alignment glowAt) {
             final glow = _teamColor(t.color);
             return Expanded(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: glow == null
-                      ? null
-                      : RadialGradient(
-                          center: glowAt,
-                          radius: 0.9,
-                          colors: [
-                            glow.withValues(alpha: 0.35),
-                            glow.withValues(alpha: 0)
-                          ],
-                        ),
-                ),
-                child: Center(
+              child: Stack(fit: StackFit.expand, children: [
+                // Baked (BakedBackdrop): a live radial gradient per side.
+                if (glow != null)
+                  BakedBackdrop(layers: [
+                    BoxDecoration(
+                      gradient: RadialGradient(
+                        center: glowAt,
+                        radius: 0.9,
+                        colors: [
+                          glow.withValues(alpha: 0.35),
+                          glow.withValues(alpha: 0)
+                        ],
+                      ),
+                    ),
+                  ]),
+                Center(
                   child: SizedBox.square(
                     dimension: logoSize,
                     child: t.logoUrl == null
@@ -3190,7 +3198,7 @@ class _GameBackdrop extends StatelessWidget {
                           ),
                   ),
                 ),
-              ),
+              ]),
             );
           }
 
