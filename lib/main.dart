@@ -547,10 +547,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// while the launch's work (PerfDiagnostics' jobs) or a guide update runs,
   /// a minute later instead. The owner's first search 40 s after a launch
   /// built them on top of that work: an 8.5 s search (LOG-XDMFCK).
-  void _buildCatalogIndexesWhenIdle() {
-    if (PerfDiagnostics.activeJobs.isNotEmpty || _epgService.isLoading) {
-      unawaited(Future<void>.delayed(
-          const Duration(minutes: 1), _buildCatalogIndexesWhenIdle));
+  void _buildCatalogIndexesWhenIdle([int waited = 0]) {
+    // Ten minutes at most: a job that never ends must not leave Search
+    // without its indexes.
+    if ((PerfDiagnostics.activeJobs.isNotEmpty || _epgService.isLoading) &&
+        waited < 10) {
+      unawaited(Future<void>.delayed(const Duration(minutes: 1),
+          () => _buildCatalogIndexesWhenIdle(waited + 1)));
       return;
     }
     unawaited(_catalogDb.buildSearchIndexes());

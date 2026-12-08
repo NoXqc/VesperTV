@@ -72,6 +72,26 @@ void main() {
     expect(plan, isNot(contains('TEMP B-TREE')));
   });
 
+  test('a slice of several pages comes whole, each programme once', () async {
+    // 7,500 channels ending and starting together: the pages break between
+    // rows only the channel id tells apart.
+    await epg.insertBatch([
+      for (var i = 0; i < 7500; i++)
+        (
+          channelId: 'p$i',
+          startMs: now - hour,
+          stopMs: now + hour,
+          title: 'on $i',
+          description: i == 7000 ? 'far down' : null,
+        )
+    ], 'src', 1);
+    final slice = await epg.programmesBetween(now, now + 4 * hour);
+    final paged = slice.entries.where((e) => e.key.startsWith('p'));
+    expect(paged.length, 7500);
+    expect(paged.every((e) => e.value.length == 1), isTrue);
+    expect(slice['p7000']!.single.description, 'far down');
+  });
+
   test('descriptions only for what is on now', () async {
     await epg.insertBatch([
       (

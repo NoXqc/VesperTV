@@ -1287,19 +1287,23 @@ class EpgService extends ChangeNotifier {
   /// jobs: a minute later then), never from a search: the owner's first
   /// search 40 s after a launch built it on top of the launch (LOG-XDMFCK:
   /// a 21 s programme search). A guide without it is searched as is.
+  /// A job that never ends (a sync server that stopped answering) holds it
+  /// back [_maxIndexWaits] minutes at most.
   @visibleForTesting
-  void buildSearchIndexWhenIdle() {
+  void buildSearchIndexWhenIdle([int waited = 0]) {
     if (isLoading) {
       _searchIndexAfterUpdate = true;
       return;
     }
-    if (PerfDiagnostics.activeJobs.isNotEmpty) {
-      unawaited(Future<void>.delayed(
-          const Duration(minutes: 1), buildSearchIndexWhenIdle));
+    if (PerfDiagnostics.activeJobs.isNotEmpty && waited < _maxIndexWaits) {
+      unawaited(Future<void>.delayed(const Duration(minutes: 1),
+          () => buildSearchIndexWhenIdle(waited + 1)));
       return;
     }
     unawaited(_db.buildSearchIndex());
   }
+
+  static const _maxIndexWaits = 10;
 
   /// Programmes starting between [from] and [to] whose title contains any
   /// of [terms] — see [EpgDatabase.programmesStartingWithTitle]. Channel ids

@@ -79,6 +79,16 @@ class EpgDatabase {
     return reader ?? main;
   }
 
+  /// Tests (Android only has a read connection of its own).
+  @visibleForTesting
+  set debugReader(Database reader) {
+    _reader = reader;
+    _readerOff = false;
+  }
+
+  @visibleForTesting
+  bool get debugReaderOff => _readerOff;
+
   Future<Database?> _openReader() async {
     try {
       final path = _path;
@@ -267,7 +277,11 @@ class EpgDatabase {
   Future<bool> checkTitleList() async {
     if (_titleListReady) return true;
     try {
-      _titleListReady =
+      // The table first: a query on a missing one looks like a broken read
+      // connection to [_read], which then drops it for the rest of the run.
+      _titleListReady = (await _read("SELECT 1 FROM sqlite_master "
+                  "WHERE type = 'table' AND name = 'title_list'"))
+              .isNotEmpty &&
           (await _read('SELECT 1 FROM title_list LIMIT 1')).isNotEmpty;
     } catch (_) {
       _titleListReady = false;
@@ -443,12 +457,36 @@ class EpgDatabase {
     // the (stop, start, channel_id, title) index alone, then the
     // descriptions of only the programmes on now, looked up in the table's
     // own order (8 + 30 ms on that PC; test/benchmarks/epg_slice_benchmark).
+    //
+    // In pages, in the index's own order: each reply is decoded on the UI
+    // isolate, and a guide row's query gets its turn between two of them.
     final maxStop = toMs + _longest;
-    final rows = await _read(
-        'SELECT channel_id, start, stop, title FROM programme '
-        'WHERE stop > ? AND stop < ? AND start < ? '
-        'ORDER BY stop, start, channel_id',
-        [fromMs, maxStop, toMs]);
+    const page = 3000;
+    final rows = <Map<String, Object?>>[];
+    Map<String, Object?>? last;
+    while (true) {
+      final next = await _read(
+          'SELECT channel_id, start, stop, title FROM programme '
+          'WHERE stop > ? AND stop < ? AND start < ? '
+          '${last == null ? '' : 'AND (stop > ? OR (stop = ? AND (start > ? '
+              'OR (start = ? AND channel_id > ?)))) '}'
+          'ORDER BY stop, start, channel_id LIMIT $page',
+          [
+            last == null ? fromMs : (last['stop'] as int) - 1,
+            maxStop,
+            toMs,
+            if (last != null) ...[
+              last['stop'],
+              last['stop'],
+              last['start'],
+              last['start'],
+              last['channel_id'],
+            ],
+          ]);
+      rows.addAll(next);
+      if (next.length < page) break;
+      last = next.last;
+    }
     final described = <String, String>{};
     for (final r in await _read(
         'SELECT p.channel_id, p.start, p.descr FROM '
