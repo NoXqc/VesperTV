@@ -306,6 +306,42 @@ void main() {
           reason: 'in 3 days: past the 48 hours of the sieve');
     });
 
+    test('a later update: new titles in, gone ones out, stops read again',
+        () async {
+      final t = DateTime.now().millisecondsSinceEpoch;
+      await db
+          .delete('programme', where: 'title = ?', whereArgs: ['Télématin']);
+      await db.insert('programme', {
+        'channel_id': 'new.ca',
+        'start': t + 3600000,
+        'stop': t + 7200000,
+        'title': 'Brand New Show',
+        'source_url': 'u',
+        'gen': 0,
+      });
+      final later = t + 30 * Duration.millisecondsPerDay;
+      await db.insert('programme', {
+        'channel_id': 'tsn.ca',
+        'start': later - 3600000,
+        'stop': later,
+        'title': 'SportsCentre',
+        'source_url': 'u',
+        'gen': 0,
+      });
+      await titleList.rebuildTitleList();
+      final list = {
+        for (final r in await db
+            .rawQuery('SELECT title, joined, last_stop FROM title_list'))
+          r['title']: r
+      };
+      expect(list.keys, contains('Brand New Show'));
+      expect(list['Brand New Show']!['joined'], 'brandnewshow');
+      expect(list.keys, isNot(contains('Télématin')));
+      expect(list['SportsCentre']!['last_stop'], later);
+      expect(
+          (await epg.searchProgrammes('brand new')).single.channelId, 'new.ca');
+    });
+
     test('the title list keeps a title until its last airing ends', () async {
       final now = DateTime.now().millisecondsSinceEpoch;
       final rows = await db.rawQuery(

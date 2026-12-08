@@ -20,14 +20,61 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 const _hour = 3600 * 1000;
 
 final _words = [
-  'Hockey', 'Night', 'Canada', 'News', 'Morning', 'Live', 'World', 'Cup',
-  'Football', 'Weather', 'Cooking', 'Detective', 'Murder', 'Mystery', 'Wild',
-  'Planet', 'Ocean', 'Travel', 'Market', 'Business', 'Report', 'Sports',
-  'Centre', 'Tonight', 'Show', 'Family', 'Comedy', 'Drama', 'Doctor',
-  'Police', 'Garden', 'House', 'Télématin', 'Journal', 'Météo', 'Fútbol',
-  'Noticias', 'НОВИНИ', 'Спорт', 'Ειδήσεις', 'Tagesschau', 'Champions',
-  'League', 'Basketball', 'Tennis', 'Golf', 'Racing', 'Classic', 'Movie',
-  'Spider-Man', 'Kitchen', 'Island', 'Love', 'Survivor', 'Hunters',
+  'Hockey',
+  'Night',
+  'Canada',
+  'News',
+  'Morning',
+  'Live',
+  'World',
+  'Cup',
+  'Football',
+  'Weather',
+  'Cooking',
+  'Detective',
+  'Murder',
+  'Mystery',
+  'Wild',
+  'Planet',
+  'Ocean',
+  'Travel',
+  'Market',
+  'Business',
+  'Report',
+  'Sports',
+  'Centre',
+  'Tonight',
+  'Show',
+  'Family',
+  'Comedy',
+  'Drama',
+  'Doctor',
+  'Police',
+  'Garden',
+  'House',
+  'Télématin',
+  'Journal',
+  'Météo',
+  'Fútbol',
+  'Noticias',
+  'НОВИНИ',
+  'Спорт',
+  'Ειδήσεις',
+  'Tagesschau',
+  'Champions',
+  'League',
+  'Basketball',
+  'Tennis',
+  'Golf',
+  'Racing',
+  'Classic',
+  'Movie',
+  'Spider-Man',
+  'Kitchen',
+  'Island',
+  'Love',
+  'Survivor',
+  'Hunters',
 ];
 
 void main() {
@@ -81,8 +128,15 @@ void main() {
       }
       final guide = EpgDatabase(database: db);
       final epg = EpgService(storage, database: guide);
-      const queries = ['hoc', 'hockey', 'hockey night', 'telematin',
-          'новини', 'spiderman', 'xyzzy'];
+      const queries = [
+        'hoc',
+        'hockey',
+        'hockey night',
+        'telematin',
+        'новини',
+        'spiderman',
+        'xyzzy'
+      ];
 
       Future<String> type([EpgService? via]) async {
         final out = <String>[];
@@ -97,9 +151,21 @@ void main() {
       final w = Stopwatch()..start();
       await guide.buildSearchIndex();
       final build = w.elapsedMilliseconds;
-      final count =
-          (await db.rawQuery('SELECT COUNT(*) AS n FROM title_list'))
-              .single['n'];
+      final count = (await db.rawQuery('SELECT COUNT(*) AS n FROM title_list'))
+          .single['n'];
+      // An update that brought 200 new titles: only those come into Dart.
+      final add = db.batch();
+      for (var i = 0; i < 200; i++) {
+        add.insert('programme', {
+          'channel_id': 'new$i',
+          'start': now + i,
+          'stop': now + _hour + i,
+          'title': 'Brand new title $i',
+          'source_url': 'g',
+          'gen': 2,
+        });
+      }
+      await add.commit(noResult: true);
       final w2 = Stopwatch()..start();
       await guide.rebuildTitleList();
       final rebuild = w2.elapsedMilliseconds;
@@ -109,7 +175,7 @@ void main() {
           await type(EpgService(storage, database: EpgDatabase(database: db)));
       // ignore: avoid_print
       print('$rows programmes, $count titles: title index + list built '
-          'in $build ms (the list alone, after an update: $rebuild ms)\n'
+          'in $build ms (the list after an update with 200 new titles: $rebuild ms)\n'
           '  title list: $listed\n'
           '  sieve, 48 h: $sieve');
       await db.close();

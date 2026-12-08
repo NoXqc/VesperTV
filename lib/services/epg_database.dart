@@ -224,20 +224,33 @@ class EpgDatabase {
   /// update's own work: [EpgService] calls it at the end of one, and
   /// [buildSearchIndex] once for a guide from before). The titles are
   /// folded off the UI isolate. Readers keep the old list until it commits.
+  ///
+  /// After the first time only the titles new since the last update come
+  /// into Dart (to be folded): the rest is SQL on the connection (titles
+  /// gone are removed, each title's last stop read again through (title,
+  /// stop)). Reading and folding the whole list on the UI isolate cost
+  /// ~74 ms on a PC, 1-3 s on a Fire Stick, after every update.
   Future<void> rebuildTitleList() async {
     try {
       final db = await _database;
       final watch = Stopwatch()..start();
       await createTitleList(db);
+      // New titles only (all of them the first time), folded off the UI
+      // isolate when there are many.
       final rows = await db.rawQuery(
-          'SELECT title, MAX(stop) AS s FROM programme GROUP BY title');
+          'SELECT p.title, MAX(p.stop) AS s FROM programme p '
+          'WHERE NOT EXISTS (SELECT 1 FROM title_list t WHERE t.title = p.title) '
+          'GROUP BY p.title');
       final titles = [for (final r in rows) r['title'] as String];
       final keys = titles.length < 2000
           ? foldTitleKeys(titles)
           : await compute(foldTitleKeys, titles);
       final read = watch.elapsedMilliseconds;
       await db.transaction((txn) async {
-        await txn.delete('title_list');
+        await txn.execute('DELETE FROM title_list WHERE NOT EXISTS '
+            '(SELECT 1 FROM programme p WHERE p.title = title_list.title)');
+        await txn.execute('UPDATE title_list SET last_stop = (SELECT '
+            'MAX(stop) FROM programme p WHERE p.title = title_list.title)');
         var batch = txn.batch();
         for (var i = 0; i < titles.length; i++) {
           batch.insert('title_list', {
@@ -252,9 +265,10 @@ class EpgDatabase {
         }
         await batch.commit(noResult: true);
       });
-      _titleListReady = titles.isNotEmpty;
-      debugPrint('EpgDatabase: title list ${titles.length} titles in '
-          '${watch.elapsedMilliseconds} ms (read + fold $read ms)');
+      _titleListReady =
+          (await db.rawQuery('SELECT 1 FROM title_list LIMIT 1')).isNotEmpty;
+      debugPrint('EpgDatabase: title list +${titles.length} new titles in '
+          '${watch.elapsedMilliseconds} ms (new read + fold $read ms)');
     } catch (e) {
       debugPrint('EpgDatabase: title list not made: $e');
     }
