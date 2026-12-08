@@ -1,5 +1,6 @@
 import 'baked_backdrop.dart';
 import 'glass_menu.dart';
+import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -391,10 +392,24 @@ class _RedZonePillState extends State<RedZonePill>
   // controller repeating forever drew a frame 60 times a second while
   // Sports Trak was open (CLAUDE.md §10 "Frame cost on weak boxes" (1)).
   // An even count ends at rest (passes alternate up and down).
+  // Focus style Quiet (FocusLook): never breathes, its rest frame stays.
   late final AnimationController _pulse = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 2400))
-    ..repeat(reverse: true, count: 6);
+      vsync: this, duration: const Duration(milliseconds: 2400));
   late bool _focused = widget.focusNode.hasFocus;
+  bool _greeted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (FocusLook.of(context)) {
+      _pulse
+        ..stop()
+        ..value = 0;
+    } else if (!_greeted) {
+      _greeted = true;
+      _pulse.repeat(reverse: true, count: 6);
+    }
+  }
 
   @override
   void dispose() {
@@ -419,7 +434,7 @@ class _RedZonePillState extends State<RedZonePill>
             onFocusChange: (f) {
               setState(() => _focused = f);
               if (f) {
-                _pulse.repeat(reverse: true);
+                if (!FocusLook.of(context)) _pulse.repeat(reverse: true);
                 widget.onFocus();
               } else {
                 _pulse.reverse();

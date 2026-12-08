@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 
 /// Floating name bubbles for a title's cast, drawn over a detail page's
@@ -84,10 +85,17 @@ class _CastBubblesState extends State<CastBubbles>
   late final _drift =
       AnimationController(vsync: this, duration: const Duration(seconds: 7));
 
+  /// Focus style Quiet (FocusLook): the bubbles stay where they are.
+  bool get _still => FocusLook.of(context);
+
   @override
-  void initState() {
-    super.initState();
-    if (widget.visible) _drift.repeat();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_still) {
+      _drift.stop();
+    } else if (widget.visible && !_drift.isAnimating) {
+      _drift.repeat();
+    }
   }
 
   @override
@@ -95,7 +103,7 @@ class _CastBubblesState extends State<CastBubbles>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.visible == widget.visible) return;
     if (widget.visible) {
-      if (!_drift.isAnimating) _drift.repeat();
+      if (!_drift.isAnimating && !_still) _drift.repeat();
       _show.forward();
     } else {
       _show.reverse();
