@@ -299,14 +299,32 @@ class StorageService {
 
   Future<void> writeCacheFile(String name, String content) async {
     final dir = await _ensureCacheDir();
-    final file = File('${dir.path}/$name.json');
     try {
-      await file.writeAsString(content);
+      await _writeWhole(dir, name, content);
     } on PathNotFoundException {
       // Android can clear the cache folder while the app runs (MIBOX4,
       // LOG-V5ET8S: every recently_played write failed until restart).
       await dir.create(recursive: true);
+      await _writeWhole(dir, name, content);
+    }
+  }
+
+  static int _cacheWrites = 0;
+
+  /// Whole or not at all: written beside the file and renamed over it, so a
+  /// box switched off mid-write, or a read during the write, never meets
+  /// half a file.
+  Future<void> _writeWhole(Directory dir, String name, String content) async {
+    final file = File('${dir.path}/$name.json');
+    final part = File('${dir.path}/~${DateTime.now().microsecondsSinceEpoch}'
+        '-${_cacheWrites++}.part');
+    await part.writeAsString(content, flush: true);
+    try {
+      await part.rename(file.path);
+    } on FileSystemException {
+      // Windows refuses while a reader holds the old file open.
       await file.writeAsString(content);
+      await part.delete();
     }
   }
 
