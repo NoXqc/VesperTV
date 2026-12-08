@@ -565,6 +565,7 @@ const Map<String, String> kIt = {
   'Loading every title…': "Caricamento di tutti i titoli…",
   'These titles carry nothing to filter by.':
       "Questi titoli non hanno nulla da filtrare.",
+  "Finding years…": "Ricerca degli anni…",
   'No titles match these filters.':
       "Nessun titolo corrisponde a questi filtri.",
   '{n}s': "Anni {n}",

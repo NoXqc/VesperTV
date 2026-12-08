@@ -564,6 +564,7 @@ const Map<String, String> kPt = {
   'Loading every title…': "A carregar todos os títulos…",
   'These titles carry nothing to filter by.':
       "Estes títulos não têm nada por onde filtrar.",
+  "Finding years…": "A procurar os anos…",
   'No titles match these filters.':
       "Nenhum título corresponde a estes filtros.",
   '{n}s': "{n} s",

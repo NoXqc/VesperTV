@@ -109,7 +109,7 @@ class CatalogDatabase {
   Future<Database> _open(String path) async {
     final db = await openAppDatabase(
       path,
-      version: 11,
+      version: 12,
       // Write-ahead log: a commit appends to one file instead of copying
       // each page to a rollback journal first and syncing both - fewer
       // flash writes and syncs for a big import (a 1.28M-entry M3U
@@ -151,6 +151,7 @@ class CatalogDatabase {
             series_cover_url TEXT,
             tmdb_id TEXT,
             release_date INTEGER,
+            provider_year INTEGER,
             poster_url TEXT,
             backdrop_url TEXT,
             provider_poster_url TEXT,
@@ -178,6 +179,7 @@ class CatalogDatabase {
             added_at INTEGER,
             tmdb_id TEXT,
             release_date INTEGER,
+            provider_year INTEGER,
             poster_url TEXT,
             backdrop_url TEXT,
             provider_backdrop_url TEXT,
@@ -345,6 +347,14 @@ class CatalogDatabase {
               db, 'vod_channels', 'tmdb_checked', 'INTEGER');
           await _addColumnIfMissing(
               db, 'series_items', 'tmdb_checked', 'INTEGER');
+        }
+        if (oldVersion < 12) {
+          // The provider's own year (utils/provider_year.dart); filled in
+          // at the next content update (PlaylistSession._rowsSig).
+          await _addColumnIfMissing(
+              db, 'vod_channels', 'provider_year', 'INTEGER');
+          await _addColumnIfMissing(
+              db, 'series_items', 'provider_year', 'INTEGER');
         }
       },
     );
@@ -683,6 +693,7 @@ class CatalogDatabase {
         'series_cover_url': c.seriesCoverUrl,
         'tmdb_id': c.tmdbId,
         'release_date': c.releaseDate?.millisecondsSinceEpoch,
+        'provider_year': c.providerYear,
         'poster_url': c.posterUrl,
         'backdrop_url': c.backdropUrl,
         'provider_poster_url': c.providerPosterUrl,
@@ -725,6 +736,7 @@ class CatalogDatabase {
       releaseDate: releaseDate != null
           ? DateTime.fromMillisecondsSinceEpoch(releaseDate)
           : null,
+      providerYear: row['provider_year'] as int?,
       posterUrl: row['poster_url'] as String?,
       backdropUrl: row['backdrop_url'] as String?,
       providerPosterUrl: row['provider_poster_url'] as String?,
@@ -752,6 +764,7 @@ class CatalogDatabase {
         'added_at': s.addedAt?.millisecondsSinceEpoch,
         'tmdb_id': s.tmdbId,
         'release_date': s.releaseDate?.millisecondsSinceEpoch,
+        'provider_year': s.providerYear,
         'poster_url': s.posterUrl,
         'backdrop_url': s.backdropUrl,
         'provider_backdrop_url': s.providerBackdropUrl,
@@ -985,6 +998,7 @@ class CatalogDatabase {
       releaseDate: releaseDate != null
           ? DateTime.fromMillisecondsSinceEpoch(releaseDate)
           : null,
+      providerYear: row['provider_year'] as int?,
       posterUrl: row['poster_url'] as String?,
       backdropUrl: row['backdrop_url'] as String?,
       providerBackdropUrl: row['provider_backdrop_url'] as String?,

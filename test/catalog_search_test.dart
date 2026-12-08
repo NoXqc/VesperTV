@@ -114,7 +114,10 @@ void main() {
             .single['name'],
         'Spider-Man: Homecoming');
     // 11: tmdb_checked (TMDB lookups remembered, 2026-11-26).
-    expect(await db.getVersion(), 11);
+    // 12: provider_year (the provider list's own year, 2026-12-08).
+    expect(await db.getVersion(), 12);
+    final columns = await db.rawQuery('PRAGMA table_info(series_items)');
+    expect(columns.map((c) => c['name']), contains('provider_year'));
   });
 
   test('catalog replacement refreshes normalized keys with the real title',

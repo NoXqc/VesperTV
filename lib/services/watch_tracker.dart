@@ -115,7 +115,7 @@ class WatchTracker {
               // a stored date can be another film's TMDB stamp.
               year: RegExp(r'\((?:19|20)\d{2}\)').hasMatch(channel.name)
                   ? null
-                  : channel.releaseDate?.year.toString()),
+                  : channel.knownYear?.toString()),
           key,
           L10n.code);
       _lookedUp[channel.id] = id;

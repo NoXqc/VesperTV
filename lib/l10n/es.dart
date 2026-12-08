@@ -565,6 +565,7 @@ const Map<String, String> kEs = {
   'Loading every title…': "Cargando todos los títulos…",
   'These titles carry nothing to filter by.':
       "Estos títulos no traen nada para filtrar.",
+  "Finding years…": "Buscando los años…",
   'No titles match these filters.': "Ningún título coincide con estos filtros.",
   '{n}s': "Años {n}",
   'Year': "Año",

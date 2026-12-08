@@ -13,6 +13,7 @@ class XtreamSeries {
     this.addedAt,
     this.tmdbId,
     this.releaseDate,
+    this.providerYear,
     this.posterUrl,
     this.backdropUrl,
     this.providerBackdropUrl,
@@ -75,6 +76,17 @@ class XtreamSeries {
   /// See `Channel.tmdbCheckedMs`.
   int? tmdbCheckedMs;
 
+  /// The year the provider's own list gives this title (`year`,
+  /// `releaseDate`, `release_date`; `providerYearOf`), null when it gives
+  /// none. Kept apart from the TMDB [releaseDate] (TMDB enrichment and
+  /// What's New read that one).
+  int? providerYear;
+
+  /// The title's year without its name: the provider's, else TMDB's. The
+  /// year in the name comes first wherever one is shown or filtered
+  /// (`searchTitleYear(name) ?? knownYear`).
+  int? get knownYear => providerYear ?? releaseDate?.year;
+
   /// Hero background order: TMDB backdrop, then the provider's.
   String? get anyBackdropUrl {
     for (final u in [backdropUrl, providerBackdropUrl]) {
@@ -98,6 +110,7 @@ class XtreamSeries {
         'addedAt': addedAt?.millisecondsSinceEpoch,
         'tmdbId': tmdbId,
         'releaseDate': releaseDate?.millisecondsSinceEpoch,
+        if (providerYear != null) 'providerYear': providerYear,
         'posterUrl': posterUrl,
         'backdropUrl': backdropUrl,
         'providerBackdropUrl': providerBackdropUrl,
@@ -120,6 +133,7 @@ class XtreamSeries {
         releaseDate: json['releaseDate'] is int
             ? DateTime.fromMillisecondsSinceEpoch(json['releaseDate'] as int)
             : null,
+        providerYear: json['providerYear'] as int?,
         posterUrl: json['posterUrl'] as String?,
         backdropUrl: json['backdropUrl'] as String?,
         providerBackdropUrl: json['providerBackdropUrl'] as String?,

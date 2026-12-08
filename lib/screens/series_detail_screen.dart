@@ -331,7 +331,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   name: widget.series.name,
                   type: ArchiveType.series,
                   year:
-                      (result.details?.year ?? widget.series.releaseDate?.year)
+                      (result.details?.year ?? widget.series.knownYear)
                           ?.toString()),
               key,
               L10n.code);
@@ -980,9 +980,10 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   }
 
   int? get _year =>
+      // The name's year, the provider's (get_series_info, its list), TMDB's.
+      yearFromTitle(widget.series.name) ??
       _details?.year ??
-      widget.series.releaseDate?.year ??
-      yearFromTitle(widget.series.name);
+      widget.series.knownYear;
 
   String? get _rating {
     final r = _details?.rating ?? widget.series.rating;
@@ -1041,7 +1042,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
           title: widget.series.name,
           series: true,
           tmdbId: widget.series.tmdbId,
-          year: _details?.year ?? widget.series.releaseDate?.year,
+          year: _details?.year ?? widget.series.knownYear,
           entryNode: _discoveryNode,
           onReturn: onReturn,
           discovery: widget.castDiscovery);

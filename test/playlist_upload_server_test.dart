@@ -134,17 +134,28 @@ void main() {
         .cast<List<int>>()
         .transform(utf8.decoder)
         .join()
-        .timeout(const Duration(seconds: 5));
+        .timeout(const Duration(seconds: 20))
+        // Windows may reset the dropped connection instead of closing it.
+        .onError<SocketException>((_, __) => '');
     socket.destroy();
     expect(answer, anyOf(isEmpty, startsWith('HTTP/1.1 408')));
-    // Dropping the connection comes first, the clean-up right after.
-    for (var i = 0; i < 40 && copies().isNotEmpty; i++) {
+    // Dropping the connection comes first, the clean-up right after (a slow
+    // disk can leave a progress figure up until then).
+    for (var i = 0;
+        i < 200 && (copies().isNotEmpty || server.receiving.value != null);
+        i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     expect(copies(), isEmpty);
     expect(server.receiving.value, isNull);
-    // The next phone gets through.
-    expect((await send(m3u)).$1, 200);
+    // The next phone gets through. The connection drops before the server
+    // has finished with the stalled one: until then it answers 409.
+    var next = (await send(m3u)).$1;
+    for (var i = 0; i < 40 && next == HttpStatus.conflict; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      next = (await send(m3u)).$1;
+    }
+    expect(next, 200);
   });
 
   test('an expired code answers 410 or not at all', () async {

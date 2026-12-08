@@ -543,6 +543,7 @@ const Map<String, String> kDe = {
   "Loading every title…": "Alle Titel werden geladen…",
   "These titles carry nothing to filter by.":
       "Diese Titel haben nichts zum Filtern.",
+  "Finding years…": "Jahre werden gesucht…",
   "No titles match these filters.": "Keine Titel passen zu diesen Filtern.",
   "{n}s": "{n}er",
   "Year": "Jahr",

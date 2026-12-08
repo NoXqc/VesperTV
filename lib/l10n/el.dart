@@ -559,6 +559,7 @@ const Map<String, String> kEl = {
   "Loading every title…": "Φόρτωση όλων των τίτλων…",
   "These titles carry nothing to filter by.":
       "Αυτοί οι τίτλοι δεν έχουν τίποτα για φιλτράρισμα.",
+  "Finding years…": "Αναζήτηση ετών…",
   "No titles match these filters.":
       "Κανένας τίτλος δεν ταιριάζει με αυτά τα φίλτρα.",
   "{n}s": "Δεκαετία {n}",
