@@ -5549,6 +5549,10 @@ const Map<String, String> kFr = {
       "Choisissez d'abord un profil sur le téléviseur, puis réessayez.",
   '{phone} wants to play something. Pick a profile first.':
       "{phone} veut lancer quelque chose. Choisissez d'abord un profil.",
+  // Programme pictures from TMDB (2026-12-07).
+  "Programme pictures from TMDB": "Images des émissions de TMDB",
+  "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
+      "La fenêtre d'aperçu montre l'image de l'émission au lieu du logo de la chaîne quand rien ne joue, tout comme les enregistrements sur le serveur Dispatcharr. Trouvées avec votre clé TMDB, par le titre exact de l'émission.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

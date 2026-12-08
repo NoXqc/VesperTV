@@ -5538,6 +5538,10 @@ const Map<String, String> kIt = {
       'Scegli prima un profilo sulla TV, poi riprova.',
   '{phone} wants to play something. Pick a profile first.':
       '{phone} vuole riprodurre qualcosa. Scegli prima un profilo.',
+  // Programme pictures from TMDB (2026-12-07).
+  "Programme pictures from TMDB": "Immagini dei programmi da TMDB",
+  "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
+      "Il riquadro di anteprima mostra l'immagine del programma al posto del logo del canale quando non è in riproduzione nulla, e così le registrazioni sul server Dispatcharr. Trovate con la tua chiave TMDB, dal titolo esatto del programma.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

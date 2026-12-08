@@ -1,3 +1,6 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import '../widgets/programme_art_view.dart';
+import '../services/programme_art.dart';
 import '../widgets/glass_menu.dart';
 import 'dart:async';
 
@@ -868,6 +871,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     for (final rule in rules) {
       add((focus) => _RecordingCard(
             entry: _dispatcharrRuleEntry(at, rule, now),
+            artTitle: rule.title,
             autofocus: focus,
             status: _dispatcharrRuleStatus(at, rule, now),
             onTap: () => _dispatcharrRuleMenu(at, rule),
@@ -877,6 +881,8 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     for (final rule in at.weekly) {
       add((focus) => _RecordingCard(
             entry: _dispatcharrWeeklyEntry(at, rule, now),
+            artTitle:
+                _dispatcharrArtTitle(_dispatcharrWeeklyEntry(at, rule, now)),
             autofocus: focus,
             status: _dispatcharrWeeklyStatus(at, rule, now),
             onTap: () => _dispatcharrWeeklyMenu(at, rule),
@@ -886,6 +892,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     for (final r in [...running, ...coming, ...past]) {
       add((focus) => _RecordingCard(
             entry: _dispatcharrEntry(at, r, now),
+            artTitle: r.title.isEmpty ? null : r.title,
             autofocus: focus,
             status: _dispatcharrStatus(r, now),
             onTap: () => _dispatcharrOpen(at, r),
@@ -907,6 +914,11 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
       ),
     );
   }
+
+  /// The programme title a card's TMDB picture is looked up by: none when
+  /// the card only names its channel.
+  static String? _dispatcharrArtTitle(RecordingEntry e) =>
+      e.title.isEmpty || e.title == e.channelName ? null : e.title;
 
   /// A Dispatcharr recording drawn like a channel recording.
   RecordingEntry _dispatcharrEntry(
@@ -1578,6 +1590,7 @@ class _RecordingCard extends StatefulWidget {
     required this.onTap,
     required this.onHold,
     this.autofocus = false,
+    this.artTitle,
   });
 
   final RecordingEntry entry;
@@ -1585,6 +1598,10 @@ class _RecordingCard extends StatefulWidget {
   final VoidCallback onTap;
   final VoidCallback onHold;
   final bool autofocus;
+
+  /// The programme whose TMDB picture fills the card (Dispatcharr server
+  /// cards, ProgrammeArtBuilder); null = the channel logo as before.
+  final String? artTitle;
 
   // Same size as a Sports Trak game card.
   static const double width = 268;
@@ -1599,6 +1616,12 @@ class _RecordingCardState extends State<_RecordingCard> {
 
   @override
   Widget build(BuildContext context) {
+    final title = widget.artTitle;
+    if (title == null) return _card(context, null);
+    return ProgrammeArtBuilder(title: title, builder: _card);
+  }
+
+  Widget _card(BuildContext context, ProgrammeArtImage? art) {
     final scheme = Theme.of(context).colorScheme;
     final r = widget.entry;
     final rec = r.state == RecState.recording;
@@ -1630,35 +1653,48 @@ class _RecordingCardState extends State<_RecordingCard> {
       ]);
     }
 
-    final body = r.isChannel
-        ? Row(children: [
-            SportsLogo(
-                url: r.channelLogo,
-                size: 52,
-                fallback: r.channelName.isEmpty
-                    ? 'TV'
-                    : r.channelName.substring(0, 1),
-                color: null),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(r.program.isEmpty ? tr('Live channel') : r.program,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 15,
-                      height: 1.2,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white)),
-            ),
-          ])
-        : r.team2.isEmpty
-            // Golf / racing: one line, the event.
-            ? teamLine(r.logo, r.team1, r.abbr1, r.color1)
-            : Column(children: [
-                teamLine(r.logo, r.team1, r.abbr1, r.color1),
-                const SizedBox(height: 4),
-                teamLine(r.logo2, r.team2, r.abbr2, r.color2, joiner: 'vs'),
-              ]);
+    final body = r.isChannel && art != null
+        // The picture shows the programme: its words, the logo in a corner.
+        ? Text(r.program.isEmpty ? tr('Live channel') : r.program,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 15,
+                height: 1.2,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                shadows: GlassBlur.shadows(
+                    const [Shadow(blurRadius: 6, color: Colors.black)])))
+        : r.isChannel
+            ? Row(children: [
+                SportsLogo(
+                    url: r.channelLogo,
+                    size: 52,
+                    fallback: r.channelName.isEmpty
+                        ? 'TV'
+                        : r.channelName.substring(0, 1),
+                    color: null),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                      r.program.isEmpty ? tr('Live channel') : r.program,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 15,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white)),
+                ),
+              ])
+            : r.team2.isEmpty
+                // Golf / racing: one line, the event.
+                ? teamLine(r.logo, r.team1, r.abbr1, r.color1)
+                : Column(children: [
+                    teamLine(r.logo, r.team1, r.abbr1, r.color1),
+                    const SizedBox(height: 4),
+                    teamLine(r.logo2, r.team2, r.abbr2, r.color2, joiner: 'vs'),
+                  ]);
 
     return Padding(
       padding: const EdgeInsets.only(right: 12, top: 4, bottom: 8),
@@ -1679,7 +1715,7 @@ class _RecordingCardState extends State<_RecordingCard> {
             child: Container(
               width: _RecordingCard.width,
               height: _RecordingCard.height,
-              padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+              clipBehavior: art == null ? Clip.none : Clip.antiAlias,
               decoration: BoxDecoration(
                 color: _focused ? null : Colors.white.withValues(alpha: 0.07),
                 gradient: _focused ? sportsFocusSheen(scheme) : null,
@@ -1699,55 +1735,102 @@ class _RecordingCardState extends State<_RecordingCard> {
                       ]
                     : null),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    Flexible(
-                      child: Text(
-                          (r.isChannel ? r.channelName : r.league)
-                              .toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 11,
-                              letterSpacing: 1,
-                              color: Colors.white54)),
+              child: Stack(children: [
+                if (art != null) ...[
+                  Positioned.fill(
+                    child: CachedNetworkImage(
+                      imageUrl: art.backdropUrl((_RecordingCard.width *
+                              MediaQuery.devicePixelRatioOf(context))
+                          .round()),
+                      fit: BoxFit.cover,
+                      // Decoded at the card's size (CLAUDE.md §10 (6)).
+                      memCacheWidth: (_RecordingCard.width *
+                              MediaQuery.devicePixelRatioOf(context))
+                          .round(),
+                      placeholder: (_, __) => const SizedBox.shrink(),
+                      errorWidget: (_, __, ___) => const SizedBox.shrink(),
                     ),
-                    const SizedBox(width: 6),
-                    if (r.seriesId.isNotEmpty)
-                      const Padding(
-                        padding: EdgeInsets.only(right: 4),
-                        child: Icon(Icons.event_repeat,
-                            size: 13, color: Colors.white54),
+                  ),
+                  // A card-sized shade so the words stay readable.
+                  const Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [Color(0xCC000000), Color(0x66000000)],
+                        ),
                       ),
-                    if (rec)
-                      Container(
-                        width: 8,
-                        height: 8,
-                        margin: const EdgeInsets.only(right: 5),
-                        decoration: const BoxDecoration(
-                            shape: BoxShape.circle, color: Colors.redAccent),
-                      ),
-                    Text(widget.status,
-                        maxLines: 1,
-                        style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color:
-                                rec || bad ? Colors.redAccent : Colors.white)),
-                  ]),
-                  const Spacer(),
-                  body,
-                  const Spacer(),
-                  if (!r.isChannel && r.channelName.isNotEmpty)
-                    Text(r.channelName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11.5, color: Colors.white54)),
+                    ),
+                  ),
+                  if (r.channelLogo != null)
+                    Positioned(
+                      right: 10,
+                      bottom: 8,
+                      child: SportsLogo(
+                          url: r.channelLogo,
+                          size: 24,
+                          fallback: r.channelName.isEmpty
+                              ? 'TV'
+                              : r.channelName.substring(0, 1),
+                          color: null),
+                    ),
                 ],
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Flexible(
+                          child: Text(
+                              (r.isChannel ? r.channelName : r.league)
+                                  .toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  letterSpacing: 1,
+                                  color: Colors.white54)),
+                        ),
+                        const SizedBox(width: 6),
+                        if (r.seriesId.isNotEmpty)
+                          const Padding(
+                            padding: EdgeInsets.only(right: 4),
+                            child: Icon(Icons.event_repeat,
+                                size: 13, color: Colors.white54),
+                          ),
+                        if (rec)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.only(right: 5),
+                            decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.redAccent),
+                          ),
+                        Text(widget.status,
+                            maxLines: 1,
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: rec || bad
+                                    ? Colors.redAccent
+                                    : Colors.white)),
+                      ]),
+                      const Spacer(),
+                      body,
+                      const Spacer(),
+                      if (!r.isChannel && r.channelName.isNotEmpty)
+                        Text(r.channelName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 11.5, color: Colors.white54)),
+                    ],
+                  ),
+                ),
+              ]),
             ),
           ),
         )),

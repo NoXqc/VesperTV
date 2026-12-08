@@ -280,6 +280,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "cf428d282ade8a27",
+    "category": "Live TV",
+    "title": "Programme pictures in the preview",
+    "answer": "With your own TMDB key (Settings > Media Hub > TMDB), the preview box shows the programme's picture, with its title logo, instead of the channel logo when nothing plays, and recordings on the Dispatcharr server show it on their cards with the channel logo small in a corner. The picture is found by the programme's exact title, a TV show first, then a film; news, paid programming, empty listings and games keep the logo. On by default once a key is added, per profile; without a key the switch isn't shown and nothing changes.",
+    "controls": "Settings > Appearance > Live TV > Programme pictures from TMDB",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "187c642ccbf204ee",
     "category": "Live TV",
     "title": "Recently added channels",

@@ -5357,6 +5357,10 @@ const Map<String, String> kUk = {
       'Спершу виберіть профіль на телевізорі, а потім спробуйте ще раз.',
   '{phone} wants to play something. Pick a profile first.':
       '{phone} хоче щось відтворити. Спершу виберіть профіль.',
+  // Programme pictures from TMDB (2026-12-07).
+  "Programme pictures from TMDB": "Зображення програм із TMDB",
+  "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
+      "Вікно попереднього перегляду показує зображення програми замість логотипа каналу, коли нічого не відтворюється, так само й записи на сервері Dispatcharr. Знаходяться за вашим ключем TMDB, за точною назвою програми.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

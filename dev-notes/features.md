@@ -1528,3 +1528,24 @@ remembered or counted; the selector shows "{phone} wants to play something. Pick
 `TopNoticeOverlay`). The question (`play_on_tv_allow.dart`) answers true / false / null: only Don't allow blocks. Back,
 a minute, the app leaving the screen or the page disposed = null (a disposed dialog never completes `showDialog`'s own
 future, so its State completes it); the receiver also gives up after 75 s. test/play_on_tv_not_ready_test.dart (11).
+### Programme pictures from TMDB (2026-12-07, `claude/tmdb-programme-art`)
+.r.o.m.a.n. (Discord, "Benefits all platforms", mockups). With the viewer's own TMDB key only (no embedded key; no key =
+the old look, nothing asked). Settings > Appearance > Live TV > **Programme pictures from TMDB** (per viewer
+`vesper_programme_art`, on by default, hidden without a key; copied with the Home / guide profile keys). Shown in the
+preview box when nothing plays (`_idlePreview`: the Timeline's highlighted programme, else the one on now; backdrop +
+TMDB's title logo, else the title) and on Dispatcharr server recording cards (`_RecordingCard.artTitle`: backdrop behind
+the words, channel logo small in a corner). `services/programme_art.dart` (`ProgrammeArt`): `lookupTitle` drops "New" /
+"Live" tags and skips generic listings (News, Paid Programming, No program data, Movie, sign-off, idle event names) and
+games (`isGame`: vs / v / @); `_match` = TMDB search/tv then search/movie, exact folded title (`TitleSearch.fold`, name or
+original name), then the same without the episode part (`withoutEpisode`: "Deadliest Catch: Runaway Train"); a "(1995)"
+in the title must agree within a year; two exact matches = the more popular. One search per title, 3 at a time, 429 =
+everyone waits Retry-After; the logo (`/images`, en then no language) only where a logo shows. Cache by folded title,
+misses too: memory + `vesper_programme_art_cache` (device-only, `_transferSkipPrefixes`), 30 days, 3000 max; a failed
+request is retried after 10 min. `widgets/programme_art_view.dart`: `ProgrammeArtBuilder` (own `select` on the switch:
+nothing on the TV tab's signature) + `ProgrammeArtPreview`. Box-sized shades only (no full-screen gradient). Images
+through `hdImageUrl` at the box's width, decoded at it.
+**Guide `<icon>` not used:** XMLTV programmes can carry an `<icon src>`, but `xmltv_parser.dart` reads icons only for
+`<channel>` and `EpgProgram` / `EpgDatabase` have no column for one. Storing it = parser + model + a schema bump + every
+read path (and the light-update row hash), so it was left for later; when added, it should win over TMDB.
+Apple: the preview's art only shows in `_idlePreview`, i.e. with no mini-player controller, so no `PlaneVideo` /
+native-plane hole is mounted under it; it is plain Flutter on every platform. Not checked on a device.
