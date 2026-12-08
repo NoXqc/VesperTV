@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/epg_program.dart';
 import 'package:nox_iptv/services/epg_database.dart';
@@ -12,6 +14,23 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 /// search for programs when doing a search like on Tivimate"): the guide's
 /// titles folded and matched like channel names, then those titles' airings
 /// on now or to come.
+/// A guide whose title reads wait for [gate], as behind a big update.
+class _SlowGuide extends EpgDatabase {
+  _SlowGuide(Database db) : super(database: db);
+
+  Completer<void>? gate;
+  int asked = 0;
+
+  @override
+  Future<List<String>> titlesMatching(
+      List<String> patterns, int fromMs, int toMs,
+      {int limit = 1000}) async {
+    asked++;
+    await gate?.future;
+    return super.titlesMatching(patterns, fromMs, toMs, limit: limit);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -187,6 +206,28 @@ void main() {
           reason: 'other words: none, no wait');
       epg.isLoading = false;
       expect(await epg.searchProgrammes('sportscentre'), hasLength(1));
+    });
+
+    test('during an update, a separate read connection still answers',
+        () async {
+      final slow = _SlowGuide(db)..debugReadsApart = true;
+      final beside = EpgService(StorageService(), database: slow)
+        ..updateSearchWait = const Duration(milliseconds: 200)
+        ..isLoading = true;
+      expect(await beside.searchProgrammes('hockey night'), hasLength(2));
+
+      // Too slow: the last answer for those words, or none.
+      final gate = slow.gate = Completer<void>();
+      expect(await beside.searchProgrammes('hockey night'), hasLength(2));
+      expect(await beside.searchProgrammes('sportscentre'), isEmpty);
+      final asked = slow.asked;
+      expect(await beside.searchProgrammes('sportscentre'), isEmpty);
+      expect(slow.asked, asked, reason: 'one at a time');
+
+      gate.complete();
+      slow.gate = null;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(await beside.searchProgrammes('sportscentre'), hasLength(1));
     });
 
     test('limit: the soonest airings first', () async {

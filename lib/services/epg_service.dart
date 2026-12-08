@@ -1158,9 +1158,12 @@ class EpgService extends ChangeNotifier {
   /// ([programmeSievePatterns], at most [sieve] titles) on the read
   /// connection and Dart ranks those few. The whole guide's titles were read
   /// at every open before (2026-12-08: 4.6 s on the Homatics, 241 s on a
-  /// Fire Stick with a 715k-programme guide during an update). While a guide
-  /// update writes, nothing is asked: the last answer to the same words, or
-  /// none.
+  /// Fire Stick with a 715k-programme guide during an update).
+  ///
+  /// While a guide update writes: on Android it still asks, on the read
+  /// connection, and waits [updateSearchWait] (an update can run 20 minutes
+  /// of every hour on a Fire Stick). Too slow, or no separate connection =
+  /// the last answer to the same words, or none.
   Future<List<EpgProgram>> searchProgrammes(String query,
       {Duration ahead = const Duration(days: 7),
       int maxTitles = 60,
@@ -1170,11 +1173,38 @@ class EpgService extends ChangeNotifier {
     final patterns = programmeSievePatterns(search);
     if (patterns.isEmpty) return const [];
     final key = '${search.folded}|${ahead.inMinutes}|$maxTitles|$limit';
-    if (isLoading) {
-      final last = _lastProgrammeSearch;
+    Future<List<EpgProgram>> ask() =>
+        _askProgrammes(search, key, ahead, maxTitles, limit, sieve);
+    if (!isLoading) return ask();
+    List<EpgProgram> lastAnswer() {
       debugPrint('EpgService: programme search waits for the guide update');
+      final last = _lastProgrammeSearch;
       return last != null && last.key == key ? last.found : const [];
     }
+
+    // One at a time: a slow one also holds up the guide's own reads on
+    // that connection. One whose time ran out while waiting isn't started.
+    final waited = Stopwatch()..start();
+    final asked = _searchBesideUpdate.then((_) async {
+      if (waited.elapsed >= updateSearchWait ||
+          !await _db.canSearchBesideWrites()) {
+        return lastAnswer();
+      }
+      return ask();
+    });
+    _searchBesideUpdate = asked;
+    return asked.timeout(updateSearchWait, onTimeout: lastAnswer);
+  }
+
+  /// How long a programme search waits for its answer during a guide update.
+  @visibleForTesting
+  Duration updateSearchWait = const Duration(seconds: 3);
+
+  Future<Object?> _searchBesideUpdate = Future.value();
+
+  Future<List<EpgProgram>> _askProgrammes(TitleSearch search, String key,
+      Duration ahead, int maxTitles, int limit, int sieve) async {
+    final patterns = programmeSievePatterns(search);
     final now = DateTime.now();
     final until = now.add(ahead);
     try {

@@ -225,6 +225,30 @@ class EpgDatabase {
   /// Whether [buildSearchIndex] is done (or the guide was made with it).
   bool get searchIndexReady => _searchIndexReady;
 
+  @visibleForTesting
+  bool? debugReadsApart;
+
+  /// Whether Search can ask while a guide update writes: guide reads have
+  /// their own connection (Android) and the search index is there (never
+  /// built beside an update: building writes).
+  Future<bool> canSearchBesideWrites() async {
+    try {
+      final apart =
+          debugReadsApart ?? !identical(await _readDb, await _database);
+      if (!apart) return false;
+      if (!_searchIndexReady) {
+        _searchIndexReady = (await _read(
+                "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+                [_searchIndex]))
+            .isNotEmpty;
+      }
+      return _searchIndexReady;
+    } catch (e) {
+      debugPrint('EpgDatabase: no search beside the update: $e');
+      return false;
+    }
+  }
+
   /// Every programme for [channelIds] that hasn't ended before [minStopMs],
   /// ordered by channel then start. Chunked to stay under SQLite's bound
   /// parameter limit.
