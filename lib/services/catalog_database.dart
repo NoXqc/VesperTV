@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -1208,41 +1209,143 @@ class CatalogDatabase {
   Future<List<Map<String, Object?>>> _searchRows(String table,
       TitleSearch search, List<String> playlistIds, int limit) async {
     final db = await _database;
-    final args = [...search.terms, ...playlistIds, limit];
+    final args = [...search.terms, ...playlistIds, _searchCandidates];
     Future<List<Map<String, Object?>>> ask(bool indexed) => db.rawQuery(
-        searchSql(table,
+        searchCandidatesSql(table,
             words: search.terms.length,
             playlists: playlistIds.length,
             indexed: indexed),
         args);
-    if (_indexedForSearch.contains(table)) {
-      try {
-        return await ask(true);
-      } catch (e) {
+    List<Map<String, Object?>> candidates;
+    try {
+      if (!_indexedForSearch.contains(table)) throw StateError('no index');
+      candidates = await ask(true);
+    } catch (e) {
+      if (_indexedForSearch.remove(table)) {
         // Dropped by another instance (an update with the app closed).
-        _indexedForSearch.remove(table);
         debugPrint('CatalogSearch: searching without the index: $e');
       }
+      // No build from here: a first search right after a launch made them
+      // on top of the launch's work (LOG-XDMFCK); main.dart's timer does.
+      candidates = await ask(false);
     }
-    // No build from here: a first search right after a launch made them on
-    // top of the launch's work (LOG-XDMFCK); main.dart's timer does.
-    return ask(false);
+    // Best first before the cut (cillfog, Discord, 2026-12-08: "War" gave
+    // 200 hits in catalog order and the show "WAR" wasn't among the first
+    // 150), then the rows of the best few only.
+    final keep = rankSearchCandidates(
+        [for (final c in candidates) (c['r'] as int, c['k'] as String)], search,
+        keep: limit * 2);
+    if (keep.isEmpty) return const [];
+    final rows = <Map<String, Object?>>[];
+    for (var i = 0; i < keep.length; i += 500) {
+      final part = keep.sublist(i, math.min(i + 500, keep.length));
+      rows.addAll(await db.rawQuery(
+          'SELECT rowid AS search_rowid, * FROM $table WHERE rowid IN '
+          '(${List.filled(part.length, '?').join(', ')})',
+          part));
+    }
+    final place = {for (final (i, id) in keep.indexed) id: i};
+    // Among those, a word that starts where the query does beats one found
+    // inside another word ("Swat" vs "...takes watch"), as Search ranks.
+    int wordRank(Map<String, Object?> r) =>
+        search.rank(r['name'] as String? ?? '') ?? 4;
+    rows.sort((a, b) {
+      final ta = searchTier(a['search_name'] as String, search),
+          tb = searchTier(b['search_name'] as String, search);
+      if (ta != tb) return ta - tb;
+      final wa = wordRank(a), wb = wordRank(b);
+      if (wa != wb) return wa - wb;
+      return place[a['search_rowid']]! - place[b['search_rowid']]!;
+    });
+    return rows.take(limit).toList();
   }
 
-  /// [_searchRows]'s statement: the words, the playlist ids, then the limit.
+  /// How many matches a search ranks (the index's own rows: name keys and
+  /// row ids only).
+  static const _searchCandidates = 5000;
+
+  /// Tags a provider puts before a title ("4K: War", "SUB - War", "EN| War"):
+  /// left out when judging an exact title or one that starts with the
+  /// query. Folded and joined, as [TitleSearch.key] has them.
+  // Only tags that rarely start a word: the key has no spaces left, so a
+  // two-letter language ("en") would cut "Entourage" into "tourage".
+  static const _titleTags = [
+    '4k',
+    'uhd',
+    'fhd',
+    'hdr',
+    'sub',
+    'subs',
+    'vost',
+    'vostfr',
+    'multi',
+    'imax',
+    '3d',
+    'latino',
+  ];
+
+  static final _trailingYear = RegExp(r'(19|20)\d\d$');
+
+  /// [key] without its provider tags in front and a year at its end.
+  static String _coreKey(String key, int queryLength) {
+    var core = key;
+    for (var pass = 0; pass < 2; pass++) {
+      String? cut;
+      for (final tag in _titleTags) {
+        if (core.startsWith(tag) && core.length - tag.length >= queryLength) {
+          if (cut == null || tag.length > cut.length) cut = tag;
+        }
+      }
+      if (cut == null) break;
+      core = core.substring(cut.length);
+    }
+    if (core.length - 4 >= queryLength) {
+      core = core.replaceFirst(_trailingYear, '');
+    }
+    return core;
+  }
+
+  /// 0: the title itself ("War", "4K: War (1983)"); 1: it starts with the
+  /// words; 2: the words together inside it; 3: the words apart.
   @visibleForTesting
-  static String searchSql(String table,
+  static int searchTier(String key, TitleSearch search) {
+    final q = search.compact;
+    final core = _coreKey(key, q.length);
+    if (core == q || key == q) return 0;
+    if (core.startsWith(q) || key.startsWith(q)) return 1;
+    if (key.contains(q)) return 2;
+    return 3;
+  }
+
+  /// The row ids of [candidates] ((row id, name key)) best first: by
+  /// [searchTier], then the shorter name, then catalog order. At most
+  /// [keep].
+  @visibleForTesting
+  static List<int> rankSearchCandidates(
+      List<(int, String)> candidates, TitleSearch search,
+      {required int keep}) {
+    final q = search.compact.length;
+    final scored = [
+      for (final (id, key) in candidates)
+        (searchTier(key, search), _coreKey(key, q).length, id)
+    ]..sort((a, b) {
+        if (a.$1 != b.$1) return a.$1 - b.$1;
+        if (a.$2 != b.$2) return a.$2 - b.$2;
+        return a.$3 - b.$3;
+      });
+    return [for (final s in scored.take(keep)) s.$3];
+  }
+
+  /// The candidates of a search: row id and name key of the rows whose name
+  /// holds every word, off the search index alone.
+  @visibleForTesting
+  static String searchCandidatesSql(String table,
       {required int words, required int playlists, bool indexed = true}) {
     final index = indexed ? ' INDEXED BY ${_searchIndexes[table]}' : '';
-    // Both sides are already folded, so instr is all the matching there is.
     final named = List.filled(words, 'instr(search_name, ?) > 0').join(' AND ');
     final ids = List.filled(playlists, '?').join(', ');
-    // The + keeps SQLite off the playlist indexes, which lead to the rows.
-    const order = 'ORDER BY +playlist_id, +category_name, rowid';
-    return 'SELECT * FROM $table WHERE rowid IN ('
-        'SELECT rowid FROM $table$index '
-        'WHERE $named AND +playlist_id IN ($ids) '
-        '$order LIMIT ?) $order';
+    return 'SELECT rowid AS r, search_name AS k FROM $table$index '
+        'WHERE $named AND +playlist_id IN ($ids) LIMIT ?';
   }
 
   /// Looks up specific VOD items by their composite [Channel.id] —
