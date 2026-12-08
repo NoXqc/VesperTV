@@ -98,7 +98,7 @@ abstract class MusicEngine {
 }
 
 /// A song's sound for an engine: YouTube's audio-only HLS (all platforms).
-typedef MusicResolver = Future<YouTubeAudioStream?> Function(String videoId);
+typedef MusicResolver = Future<MusicAudioStream?> Function(String videoId);
 
 /// What the platform's player holds and does now: a Dart taking V-Musik
 /// over while it plays (Android Auto started it from V-Musik's own Dart,

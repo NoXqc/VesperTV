@@ -4,6 +4,18 @@ part of 'vesper_tools.dart';
 // served by the app, so it always matches what this TV's version can do.
 // Keep each topic in step with its tool. English only (it's for the model).
 
+// App Store builds have no V-Musik tool, and never name its service.
+const _overviewMusic = kAppStoreBinary
+    ? ''
+    : '''
+- music: V-Musik, the music tab (YouTube Music): search, play songs /
+  albums / artists / playlists, pause / next, the queue, likes, the
+  viewer's own playlists, including making one ("a 30-song road trip
+  playlist like Zach Bryan"), and saving albums / artists to the Library
+  (many at once, from a backup too). Read topic "music" first for
+  playlists and saving.
+''';
+
 /// Topic -> manual text (public for the docs-in-step test).
 const vesperHelpTopics = <String, String>{
   'overview': '''
@@ -42,13 +54,7 @@ VesperTV tools act on the viewer's TV right now.
   what its name claims.
 - network_folder: the shared folder (SMB) for recordings and downloads:
   get / set (tested before saving) / clear; the password is never shown.
-- music: V-Musik, the music tab (YouTube Music): search, play songs /
-  albums / artists / playlists, pause / next, the queue, likes, the
-  viewer's own playlists, including making one ("a 30-song road trip
-  playlist like Zach Bryan"), and saving albums / artists to the Library
-  (many at once, from a backup too). Read topic "music" first for
-  playlists and saving.
-- settings: read or change the app's settings (playback, startup, look and
+$_overviewMusic- settings: read or change the app's settings (playback, startup, look and
   language, guide, tabs, Sports Trak); clear histories (searches and
   channels, Continue Watching, Media Hub, the watch list); update_guide
   reloads the TV guide. action list first: only its keys can be set, with
@@ -331,7 +337,8 @@ sports_today league "NBA" -> groups action channels group "NBA League Pass"
 -> for each game without a viewer_pick / guide / channel_name match, find
 the feed whose name or guide names both teams -> game_channel with those
 picks -> report.''',
-  'music': '''
+  if (!kAppStoreBinary)
+    'music': '''
 V-MUSIK (tool music)
 
 V-Musik is the app's music tab: songs from YouTube Music, played on this

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/remote_buttons.dart';
+import '../../utils/app_store.dart';
 import '../../utils/constants.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_dialog_option.dart';
@@ -280,9 +281,11 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
               title: tr('Buttons your box keeps'),
               subtitle: _installing
                   ? tr('Downloading…')
-                  : tr(
-                      'To use buttons like TV, YouTube or Prime, add the free "{name}" add-on, a small separate app. Press OK to download and install it.',
-                      {'name': '${AppConstants.appName} remote buttons'}),
+                  : kAppStoreBinary
+                      ? ''
+                      : tr(
+                          'To use buttons like TV, YouTube or Prime, add the free "{name}" add-on, a small separate app. Press OK to download and install it.',
+                          {'name': '${AppConstants.appName} remote buttons'}),
               onTap: _installAddon,
             ),
           ] else if (_boxKeys case final box?) ...[
@@ -292,15 +295,17 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
                   ? Icons.check_circle_outline
                   : Icons.settings_accessibility,
               title: tr('Buttons your box keeps'),
-              subtitle: box.connected
-                  ? tr(
-                      'On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.',
-                      {
-                          'app': AppConstants.appName
-                        })
-                  : tr(
-                      'Off: to use buttons like TV, YouTube or Prime, turn on "{name}" in Android\'s Accessibility settings.',
-                      {'name': '${AppConstants.appName} remote buttons'}),
+              subtitle: kAppStoreBinary
+                  ? ''
+                  : box.connected
+                      ? tr(
+                          'On: {app} can learn buttons like TV, YouTube or Prime. They keep their usual job outside {app}.',
+                          {
+                              'app': AppConstants.appName
+                            })
+                      : tr(
+                          'Off: to use buttons like TV, YouTube or Prime, turn on "{name}" in Android\'s Accessibility settings.',
+                          {'name': '${AppConstants.appName} remote buttons'}),
               onTap: RemoteKeys.openSettings,
             ),
             if (!box.connected)

@@ -139,10 +139,29 @@ by the compiler:
   Stremio-related string left (allowed in check_binary.py). Dropping it too
   needs another metadata source for Trakt / Simkl titles (owner's call).
 
+**YouTube and Spotify (2026-12-07).** Owner: "We never mention YouTube" in
+V-Musik on Apple. The build passed the check above and still held "YouTube
+Music" 358 times (V-Musik's account, import and settings texts, the AI music
+tool and its help, log lines, class names). Now:
+
+- 64 keys naming YouTube or Spotify live in the Streams maps (every language).
+- The AI `music` tool, its vesper_help topic and the `open` tool's wording,
+  Android Auto's `musicCarMain` (an entry point keeps all it reaches unless it
+  says `if (kAppStoreBinary) return;`) and the Spotify import's progress row
+  are gated.
+- A log line or a class name shared with the V-Musik server path must not name
+  the service (`MusicAudioStream`, was `YouTubeAudioStream`).
+- The one exception: the trailers' player on iPhone is YouTube's embedded one.
+  Its code names, hosts and three texts ("Open in YouTube"...) are the only
+  "youtube" allowed (`TRAILER_CODE` / `TRAILER_TEXTS` in check_binary.py). A
+  new text or name there fails the check until it is added on purpose.
+
 **Proof:** `tools/appstore/check_binary.py <Runner.app>` reads the app's
 Dart code (App.framework/App), executable, Info.plists and Flutter text
 assets and fails on torrent, debrid, TorBox, Premiumize, usenet, NZB,
-Easynews, Stremio, AIOStreams, infoHash, `magnet:?` or `/youtubei/`. The
+Easynews, Stremio, AIOStreams, infoHash, `magnet:?`, `/youtubei/`, YouTube
+(except the trailer player) or Spotify. `tools/appstore/check_apple_path.sh`
+builds the V-Musik server path Apple really takes and runs the same check. The
 workflows run it after each release build and before any TestFlight upload.
 Without a Mac (the same Dart compiler and tree shaking, 40 s):
 

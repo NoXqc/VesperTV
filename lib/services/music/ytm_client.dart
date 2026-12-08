@@ -143,14 +143,14 @@ class YtmClient implements MusicCatalog {
       // The sign-in itself was refused: V-Musik is signed out from now on
       // (V-Musik settings ask to sign in again); a page still shows,
       // signed out.
-      debugPrint('Music: YouTube Music $endpoint refused the sign-in');
+      debugPrint('Music: $endpoint refused the sign-in');
       if (as != null) throw const MusicUnavailable('signed out');
       _expired(account);
       if (needsAccount) throw const MusicUnavailable('signed out');
       return _call(endpoint, body, query: query, signedOut: true);
     }
     if (response.statusCode != 200) {
-      debugPrint('Music: YouTube Music $endpoint HTTP ${response.statusCode}');
+      debugPrint('Music: $endpoint HTTP ${response.statusCode}');
       throw MusicUnavailable('HTTP ${response.statusCode}');
     }
     final Object? data;
@@ -197,7 +197,7 @@ class YtmClient implements MusicCatalog {
     } on MusicUnavailable {
       rethrow;
     } catch (e) {
-      debugPrint('Music: YouTube Music $endpoint answer unreadable: $e');
+      debugPrint('Music: $endpoint answer unreadable: $e');
       throw const MusicUnavailable('unreadable');
     }
   }

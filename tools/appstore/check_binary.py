@@ -2,7 +2,12 @@
 # Copyright (C) 2026 VesperTV contributors
 # SPDX-License-Identifier: GPL-3.0-only
 """Fails when an App Store build still names torrent / debrid / usenet /
-Stremio-add-on services or YouTube's own player API.
+Stremio-add-on services, YouTube's own player API, YouTube or Spotify.
+
+V-Musik on Apple never names the services it comes from (owner,
+2026-12-06: "We never mention YouTube"). The one exception is the trailers'
+player on iPhone, which is YouTube's own embedded one: its code names and its
+three texts are allowed, nothing else.
 
 App Review rejected Apple TV 921 and 929 (Guideline 2.5.19, 2026-11-24)
 "based on code in the submitted binary": the iPhone / Apple TV builds only
@@ -48,7 +53,33 @@ WORDS = [
     ('infohash', re.compile(r'info_?hash', re.I)),
     ('magnet link', re.compile(r'magnet:\?', re.I)),
     ('youtube player api', re.compile(r'/youtubei/', re.I)),
+    ('youtube music', re.compile(r'youtube[ _-]?music|music\.youtube', re.I)),
+    ('youtube', re.compile(r'youtube', re.I)),
+    ('spotify', re.compile(r'spotify', re.I)),
 ]
+
+# The trailers' own player (YouTube's embedded one, allowed on the App
+# Store): taken out of a string before it is read for "youtube" alone.
+TRAILER_CODE = re.compile(
+    r'_?YouTube(?:EmbedDocument|PlatformView(?:State)?|PlayerScreen(?:State)?'
+    r'|Streams|TrailerStream|Event)'
+    r'|onYouTubeIframeAPIReady|playYouTubeVideo|Invalid YouTube video id'
+    r'|Trailer: file failed, YouTube player instead'
+    r'|(?<![\w.])(?:www\.|m\.)?youtube(?:-nocookie)?\.com'
+    r'|youtube_(?:embed|playback|player_screen|streams|platform_view)\.dart'
+    r'|_local/youtube\.html|youtube-remote|youtube_trailer|youtube_webview'
+    r'|youtube file|_youtube@\d+|(?:TrailerService|TrailerVideoState)\._youtube'
+    # A local build's own folder name.
+    r'|file:///\S*dart_plugin_registrant\.dart'
+    r'|^(?:youtube|YOUTUBE)$')
+
+# The trailer player's texts, in English and every language (read from the
+# l10n maps, so a translation can't drift from this list).
+TRAILER_TEXTS = (
+    'YouTube playback needs Android System WebView or Microsoft Edge WebView2.',
+    'YouTube could not play this video ({code}).',
+    'Open in YouTube',
+)
 
 # Kept on purpose: Cinemeta, the public movie / show metadata service behind
 # the Trakt / Simkl title pages on Apple (no streams, no add-on). Owner's
@@ -63,6 +94,33 @@ def strings_of(data):
         yield m.group().decode('ascii')
     for m in re.finditer(rb'(?:[\x20-\x7e]\x00){4,}', data):
         yield m.group().decode('utf-16le')
+
+
+def trailer_text_bytes():
+    """[TRAILER_TEXTS] and their translations as a binary holds them, the
+    longest first."""
+    texts = set(TRAILER_TEXTS)
+    l10n = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        '..', '..', 'lib', 'l10n')
+    literal = r'''(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')'''
+    for name in sorted(os.listdir(l10n)) if os.path.isdir(l10n) else []:
+        with open(os.path.join(l10n, name), encoding='utf-8') as f:
+            source = f.read()
+        for key in TRAILER_TEXTS:
+            m = re.search(r'["\']%s["\']\s*:\s*((?:%s\s*)+),'
+                          % (re.escape(key), literal), source)
+            if m:
+                texts.add(''.join(
+                    re.sub(r'\\(.)', r'\1', part[1:-1])
+                    for part in re.findall(literal, m.group(1))))
+    out = set()
+    for text in texts:
+        for encoding in ('utf-8', 'latin-1', 'utf-16le'):
+            try:
+                out.add(text.encode(encoding))
+            except UnicodeEncodeError:
+                pass
+    return sorted(out, key=len, reverse=True)
 
 
 def files_of(path):
@@ -114,17 +172,22 @@ def main(paths):
         return 2
     hits = []
     read = 0
+    allowed_texts = trailer_text_bytes()
     for path in paths:
         try:
             for label, data in files_of(path):
                 read += 1
                 seen = set()
+                for allowed in allowed_texts:
+                    data = data.replace(allowed, b'\x01')
                 for s in strings_of(data):
                     text = s
                     for ok in ALLOWED:
                         text = text.replace(ok, '')
                     for word, pattern in WORDS:
-                        if pattern.search(text) and (word, s) not in seen:
+                        read_as = (TRAILER_CODE.sub('', text)
+                                   if word == 'youtube' else text)
+                        if pattern.search(read_as) and (word, s) not in seen:
                             seen.add((word, s))
                             hits.append((label, word, s))
         except (OSError, KeyError) as e:
@@ -135,9 +198,9 @@ def main(paths):
         return 2
     if not hits:
         print('check_binary: %d file(s), none names a torrent / debrid / '
-              'usenet / add-on service' % read)
+              'usenet / add-on service, YouTube or Spotify' % read)
         return 0
-    print('check_binary: App Review words in the build (Guideline 2.5.19):')
+    print('check_binary: words an App Store build must not hold:')
     for label, word, s in hits[:200]:
         print('  %s: [%s] %s' % (os.path.basename(label), word, s[:160]))
     print('%d string(s). Leave that code out of App Store builds with '

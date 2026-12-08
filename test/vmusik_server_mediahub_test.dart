@@ -11,7 +11,7 @@ import 'package:nox_iptv/services/music/music_models.dart';
 import 'package:nox_iptv/services/music/music_server_catalog.dart';
 import 'package:nox_iptv/services/music_server/music_server.dart';
 import 'package:nox_iptv/services/storage_service.dart';
-import 'package:nox_iptv/services/youtube_streams.dart' show YouTubeAudioStream;
+import 'package:nox_iptv/services/youtube_streams.dart' show MusicAudioStream;
 import 'package:nox_iptv/utils/app_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,7 +53,7 @@ void main() {
             createdAt: DateTime(2026)),
       ],
       catalogFor: (_) => _Catalog(),
-      audio: (id) async => YouTubeAudioStream(
+      audio: (id) async => MusicAudioStream(
           playlist: Uri.parse('http://127.0.0.1:1/$id.m3u8'),
           until: DateTime.now().add(const Duration(hours: 1)),
           gainDb: -2),

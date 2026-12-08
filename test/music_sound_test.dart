@@ -452,7 +452,7 @@ void main() {
 
     test('Data saver picks the smaller rendition when a song opens', () async {
       var saver = false;
-      final stream = YouTubeAudioStream(
+      final stream = MusicAudioStream(
           playlist: Uri.parse('https://m.test/itag/234/i.m3u8'),
           saverPlaylist: Uri.parse('https://m.test/itag/233/i.m3u8'),
           until: DateTime(2030));
@@ -544,7 +544,7 @@ void main() {
       expect(audio.saverPlaylist.toString(), contains('/itag/233/'));
       expect(audio.playlistFor(saver: true).toString(), contains('/itag/233/'));
       expect(audio.playlistFor(saver: false), audio.playlist);
-      final only = YouTubeAudioStream(
+      final only = MusicAudioStream(
           playlist: Uri.parse('https://m.test/234'), until: DateTime(2030));
       expect(only.playlistFor(saver: true), only.playlist,
           reason: 'no smaller one listed: the song plays anyway');

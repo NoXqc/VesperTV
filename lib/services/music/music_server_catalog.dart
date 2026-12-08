@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
-import '../youtube_streams.dart' show YouTubeAudioStream;
+import '../youtube_streams.dart' show MusicAudioStream;
 import 'music_catalog.dart';
 import 'music_library.dart';
 import 'music_models.dart';
@@ -621,21 +621,21 @@ class ServerMusicCatalog implements MusicCatalog {
 
   // --- The songs ---------------------------------------------------------------
 
-  final _audio = <String, YouTubeAudioStream>{};
+  final _audio = <String, MusicAudioStream>{};
   final _audioMissUntil = <String, DateTime>{};
-  final _audioPending = <String, Future<YouTubeAudioStream?>>{};
+  final _audioPending = <String, Future<MusicAudioStream?>>{};
 
   /// What a player opens for [videoId]: the box's copy of the song (its HLS
   /// audio playlist, every piece fetched by the box), with the song's
   /// loudness levelling. Kept until shortly before the box's links run
   /// out; "none" 2 minutes; one lookup per song at a time.
-  Future<YouTubeAudioStream?> audio(String videoId) {
+  Future<MusicAudioStream?> audio(String videoId) {
     final kept = _audio[videoId];
     if (kept != null && kept.until.isAfter(_now())) return Future.value(kept);
     final miss = _audioMissUntil[videoId];
     if (miss != null && miss.isAfter(_now())) return Future.value();
     return _audioPending.putIfAbsent(videoId, () async {
-      YouTubeAudioStream? stream;
+      MusicAudioStream? stream;
       try {
         final json = _map(
             await _get('audio', {'v': videoId}, const Duration(seconds: 10)));
@@ -656,7 +656,7 @@ class ServerMusicCatalog implements MusicCatalog {
 
   /// The box's answer as what the players open: its playlist links with
   /// this sign-in's token (the players add no headers).
-  YouTubeAudioStream? _streamOf(Map json) {
+  MusicAudioStream? _streamOf(Map json) {
     Uri? link(Object? path) {
       if (path is! String || path.isEmpty) return null;
       final uri = Uri.parse('$base$path');
@@ -669,7 +669,7 @@ class ServerMusicCatalog implements MusicCatalog {
     final until = json['x'];
     final gain = json['g'];
     final seconds = json['d'];
-    return YouTubeAudioStream(
+    return MusicAudioStream(
       playlist: playlist,
       saverPlaylist: link(json['us']),
       until: until is int
