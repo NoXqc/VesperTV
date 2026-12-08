@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:nox_iptv/models/viewer_profile.dart';
 import 'package:nox_iptv/services/music/music_catalog.dart';
 import 'package:nox_iptv/services/music/music_models.dart';
+import 'package:nox_iptv/services/music/music_proof.dart';
 import 'package:nox_iptv/services/music/music_server_catalog.dart';
 import 'package:nox_iptv/services/music/music_wire.dart';
 import 'package:nox_iptv/services/music_server/music_server.dart';
@@ -394,6 +395,34 @@ void main() {
       expect(a, startsWith('http://'));
       expect(a, endsWith(':${server.port}'));
     }
+  });
+
+  // Julius / The Spartan's review (2026-12-07): the iPhone uses another
+  // address only once it proves to be this box, never sending the sign-in.
+  test('the box proves it issued a sign-in, without being sent it', () async {
+    final token = await signIn('Main', server.passwordFor('main'));
+    Future<http.Response> prove(String n, String t) =>
+        http.get(Uri.parse('${base()}/VesperMusic/v1/prove')
+            .replace(queryParameters: {'n': n, 't': t}));
+    final nonce = MusicProof.newNonce();
+    final ok = await prove(nonce, MusicProof.tokenId(token));
+    expect(ok.statusCode, 200);
+    final json = jsonDecode(ok.body) as Map;
+    expect(json['id'], server.serverId);
+    expect(json['p'], MusicProof.answer(token, nonce, server.serverId));
+    // A sign-in it never gave: nothing.
+    expect((await prove(nonce, MusicProof.tokenId('other'))).statusCode, 403);
+    expect((await prove('short', MusicProof.tokenId(token))).statusCode, 400);
+    // The new info says so (v2).
+    final music = ServerMusicCatalog(base: base(), token: token);
+    expect((await music.info())!['v'], 2);
+    // 20 asks a minute from one address.
+    var limited = false;
+    for (var i = 0; i < 25 && !limited; i++) {
+      limited = (await prove(nonce, MusicProof.tokenId(token))).statusCode ==
+          HttpStatus.tooManyRequests;
+    }
+    expect(limited, isTrue);
   });
 
   test('songs play through the box, pieces signed', () async {

@@ -144,17 +144,30 @@ class ArchiveService extends ChangeNotifier {
   /// A V-Musik server's other addresses ([MediaServerLogin.addresses]):
   /// typed in its Media Hub options, or sent by the box itself.
   Future<void> setMusicServerAddresses(
-      String manifestUrl, List<String> addresses) async {
+          String manifestUrl, List<String> addresses) =>
+      updateMusicServer(manifestUrl, addresses: addresses);
+
+  /// What a V-Musik server's catalog learned about it: its other
+  /// [addresses], its [serverId], that it [proves] itself
+  /// ([MediaServerLogin]).
+  Future<void> updateMusicServer(String manifestUrl,
+      {List<String>? addresses, String? serverId, bool? proves}) async {
     final source = _storedSources
         .where((s) => s.manifestUrl == manifestUrl && s.isMusicServer)
         .firstOrNull;
     final login = source?.server;
     if (source == null || login == null) return;
-    if (listEquals(login.addresses, addresses)) return;
+    if ((addresses == null || listEquals(login.addresses, addresses)) &&
+        (serverId == null || serverId == login.serverId) &&
+        (proves == null || proves == login.proves)) {
+      return;
+    }
     await _saveSources([
       for (final x in _storedSources)
         x.manifestUrl == manifestUrl
-            ? x.copyWith(server: login.withAddresses(addresses))
+            ? x.copyWith(
+                server: login.withMusic(
+                    addresses: addresses, serverId: serverId, proves: proves))
             : x,
     ]);
   }

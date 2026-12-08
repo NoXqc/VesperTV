@@ -562,6 +562,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             // source for the next launch.
             onAddresses: (others) => unawaited(_archiveService
                 .setMusicServerAddresses(source.manifestUrl, others)),
+            // Its other addresses are only used once they prove to be it.
+            serverId: login.serverId,
+            proves: login.proves,
+            onIdentity: (id, proves) => unawaited(
+                _archiveService.updateMusicServer(source.manifestUrl,
+                    serverId: id, proves: proves)),
             name: source.name,
             deviceId: login.deviceId,
           ));

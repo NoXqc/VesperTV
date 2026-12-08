@@ -14,6 +14,7 @@ import 'music_catalog.dart';
 import 'music_library.dart';
 import 'music_models.dart';
 import 'music_player.dart';
+import 'music_proof.dart';
 import 'music_wire.dart';
 
 /// V-Musik's music from a V-Musik server: a box or computer at home with
@@ -32,6 +33,9 @@ class ServerMusicCatalog implements MusicCatalog {
     required this.token,
     List<String> others = const [],
     this.onAddresses,
+    this.serverId,
+    this.proves = false,
+    this.onIdentity,
     this.name = '',
     String deviceId = 'vespertv',
     http.Client? client,
@@ -99,6 +103,9 @@ class ServerMusicCatalog implements MusicCatalog {
       // Its addresses may have changed (Second address, the box's own).
       now._addOthers(catalog._bases.skip(1));
       now.onAddresses = catalog.onAddresses;
+      now.onIdentity = catalog.onIdentity;
+      now.serverId ??= catalog.serverId;
+      now.proves = now.proves || catalog.proves;
       return;
     }
     changes.value = catalog;
@@ -142,6 +149,17 @@ class ServerMusicCatalog implements MusicCatalog {
   /// Addresses the box named that the source didn't keep yet: the source
   /// keeps them ([ArchiveService.setMusicServerAddresses], main.dart).
   void Function(List<String> others)? onAddresses;
+
+  /// The box's id ([MediaServerLogin.serverId]): another address is only
+  /// used once it is this box ([_sameBox]).
+  String? serverId;
+
+  /// The box proves itself ([MusicProof]); once seen, an address that
+  /// doesn't is never used ([MediaServerLogin.proves]).
+  bool proves;
+
+  /// The id / proof support learned from the box: kept with the source.
+  void Function(String? serverId, bool proves)? onIdentity;
 
   final String token;
 
@@ -210,53 +228,79 @@ class ServerMusicCatalog implements MusicCatalog {
         (on) => _client.post(_uri(path, null, on),
             headers: {..._headers, 'content-type': 'application/json'},
             body: jsonEncode(body)),
-        _timeout);
+        _timeout,
+        post: true);
     return _answer(response, path);
   }
 
-  /// [request] on the address in use; no answer at all (not an error page)
-  /// with another address known = the first of the others that answers
-  /// takes over and the request goes again there.
-  Future<http.Response> _send(
-      String path,
-      Future<http.Response> Function(String on) request,
-      Duration timeout) async {
+  /// No address answered: requests fail at once until then ([_send]), not
+  /// after a connect timeout and a look at every address each time.
+  DateTime? _noneUntil;
+  static const _noneFor = Duration(seconds: 30);
+
+  /// [request] on the address in use; no answer with another address known
+  /// = the first other address that proves to be this box ([_sameBox])
+  /// takes over and the request goes again there. A [post] (a like, a
+  /// playlist) goes again only when it never reached the box (no
+  /// connection): one whose answer was lost may have been done already.
+  Future<http.Response> _send(String path,
+      Future<http.Response> Function(String on) request, Duration timeout,
+      {bool post = false}) async {
+    final none = _noneUntil;
+    if (none != null && none.isAfter(_now())) {
+      throw const MusicUnavailable('no connection');
+    }
     final tried = base;
     Object failure;
     try {
-      return await request(tried).timeout(timeout);
+      final r = await request(tried).timeout(timeout);
+      _noneUntil = null;
+      return r;
     } catch (e) {
       failure = e;
     }
-    if (_bases.length > 1 && await _moveFrom(tried)) {
-      try {
-        return await request(base).timeout(timeout);
-      } catch (e) {
-        failure = e;
+    final again = !post || _notConnected(failure);
+    if (_bases.length > 1 && again) {
+      if (await _moveFrom(tried)) {
+        try {
+          final r = await request(base).timeout(timeout);
+          _noneUntil = null;
+          return r;
+        } catch (e) {
+          failure = e;
+        }
+      } else {
+        _noneUntil = _now().add(_noneFor);
       }
     }
     debugPrint('MusicServer: $path failed (${failure.runtimeType})');
     throw const MusicUnavailable('no connection');
   }
 
+  /// No connection was made (nothing reached the box): the connect itself
+  /// failed or timed out. A response that never came is a timeout, not this.
+  static bool _notConnected(Object e) =>
+      e is SocketException || e is http.ClientException || e is HttpException;
+
   /// How long another address gets to answer ([_moveFrom], [recheck]).
   static const _probeTimeout = Duration(seconds: 5);
 
   Future<bool>? _moving;
 
-  /// [failed] gave no answer: the first other address that does takes
-  /// over (one look at a time; a request that failed on the old address
-  /// after another already moved just goes again).
+  /// [failed] gave no answer: the first other address that proves to be
+  /// this box takes over (one look at a time; a request that failed on the
+  /// old address after another already moved just goes again).
   Future<bool> _moveFrom(String failed) {
     if (base != failed) return Future.value(true);
     return _moving ??= () async {
       try {
-        final found = await _firstAnswering([
+        final found = await _firstSameBox([
           for (final b in _bases)
             if (b != failed) b
         ]);
         if (found == null) {
-          debugPrint('MusicServer: no address of ${_bases.length} answers');
+          debugPrint('MusicServer: no other address of ${_bases.length} '
+              'is this box');
           return false;
         }
         _useAddress(found, 'the one in use gave no answer');
@@ -267,31 +311,90 @@ class ServerMusicCatalog implements MusicCatalog {
     }();
   }
 
-  /// Back on screen (main.dart): the first address that answers now (the
-  /// iPhone may have left the home Wi-Fi, or come back to it).
+  /// Back on screen (main.dart): the first address that proves to be this
+  /// box now (the iPhone may have left the home Wi-Fi, or come back to it).
   Future<void> recheck() async {
     if (_bases.length < 2) return;
-    final found = await _firstAnswering(_bases);
-    if (found != null && found != base) _useAddress(found, 'answered first');
+    final found = await _firstSameBox(_bases);
+    if (found == null) return;
+    _noneUntil = null;
+    if (found != base) _useAddress(found, 'proved first');
   }
 
-  /// The first of [bases] whose `info` answers 200, or null.
-  Future<String?> _firstAnswering(List<String> bases) {
+  /// The first of [bases] that proves to be this box ([_sameBox]), or null.
+  Future<String?> _firstSameBox(List<String> bases) {
     if (bases.isEmpty) return Future.value();
     final done = Completer<String?>();
     var left = bases.length;
     for (final b in bases) {
-      _client
-          .get(_uri('info', null, b), headers: _headers)
-          .timeout(_probeTimeout)
-          .then<void>((r) {
-        if (r.statusCode == 200 && !done.isCompleted) done.complete(b);
+      _sameBox(b).then<void>((same) {
+        if (same && !done.isCompleted) done.complete(b);
       }, onError: (Object _) {}).whenComplete(() {
         if (--left == 0 && !done.isCompleted) done.complete(null);
       });
     }
     return done.future;
   }
+
+  /// [b] is this box, asked without this sign-in's token (it never goes to
+  /// an address before that address is proven): the box answers
+  /// `/VesperMusic/v1/prove` with an HMAC keyed by the token
+  /// ([MusicProof]). A box from before the proof (401 / 404 there, and none
+  /// ever seen: [proves]) is taken by its public id, the one kept at
+  /// sign-in, and only on a home network / Tailscale address.
+  Future<bool> _sameBox(String b) async {
+    final nonce = MusicProof.newNonce();
+    final http.Response r;
+    try {
+      r = await _client
+          .get(Uri.parse('$b/VesperMusic/v1/prove').replace(queryParameters: {
+            'n': nonce,
+            't': MusicProof.tokenId(token),
+          }))
+          .timeout(_probeTimeout);
+    } catch (_) {
+      return false;
+    }
+    if (r.statusCode == 200) {
+      Map json;
+      try {
+        json = _map(jsonDecode(utf8.decode(r.bodyBytes)));
+      } catch (_) {
+        return false;
+      }
+      final id = json['id'], proof = json['p'];
+      if (id is! String || proof is! String) return false;
+      final known = serverId;
+      if (known != null && id != known) return false;
+      final ok = MusicProof.same(proof, MusicProof.answer(token, nonce, id));
+      if (!ok) {
+        debugPrint('MusicServer: ${_kindOf(b)} address answered a wrong '
+            'proof (not this box)');
+      }
+      return ok;
+    }
+    if ((r.statusCode == 401 || r.statusCode == 404) && !proves) {
+      final known = serverId;
+      if (known == null || !_homeOrTailscale(b)) {
+        debugPrint('MusicServer: ${_kindOf(b)} address can\'t prove it is '
+            'this box (an older box${known == null ? ', its id not known' : ''})');
+        return false;
+      }
+      try {
+        final pub = await _client
+            .get(Uri.parse('$b/System/Info/Public'))
+            .timeout(_probeTimeout);
+        if (pub.statusCode != 200) return false;
+        final json = _map(jsonDecode(utf8.decode(pub.bodyBytes)));
+        return json['VesperMusic'] == 1 && json['Id'] == known;
+      } catch (_) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  static bool _homeOrTailscale(String base) => _kindOf(base) != _otherKind;
 
   void _useAddress(String b, String why) {
     final i = _bases.indexOf(b);
@@ -303,6 +406,8 @@ class ServerMusicCatalog implements MusicCatalog {
     debugPrint('MusicServer: address ${i + 1} of ${_bases.length} '
         '(${_kindOf(b)}) now ($why)');
   }
+
+  static const _otherKind = 'a name or another address';
 
   /// For the Send log (no address): Tailscale, home network or other.
   static String _kindOf(String base) {
@@ -317,7 +422,7 @@ class ServerMusicCatalog implements MusicCatalog {
         return 'home network';
       }
     }
-    return 'a name or another address';
+    return _otherKind;
   }
 
   void _addOthers(Iterable<String> others) {
@@ -336,10 +441,39 @@ class ServerMusicCatalog implements MusicCatalog {
       final json = await _get('info');
       if (json is! Map) return null;
       _learn(json['addrs']);
+      await _learnIdentity(json);
       return json;
     } on MusicUnavailable {
       return null;
     }
+  }
+
+  /// The address in use answered this sign-in: it is the box. Its id (a
+  /// source added before ids were kept) and that it proves itself
+  /// (`info` v2) are kept ([onIdentity]).
+  Future<void> _learnIdentity(Map info) async {
+    final v = info['v'];
+    final provesNow = v is int && v >= 2;
+    var changed = false;
+    if (provesNow && !proves) {
+      proves = true;
+      changed = true;
+    }
+    if (serverId == null) {
+      try {
+        final pub = await _client
+            .get(Uri.parse('$base/System/Info/Public'))
+            .timeout(_probeTimeout);
+        final id = pub.statusCode == 200
+            ? _map(jsonDecode(utf8.decode(pub.bodyBytes)))['Id']
+            : null;
+        if (id is String && id.isNotEmpty) {
+          serverId = id;
+          changed = true;
+        }
+      } catch (_) {}
+    }
+    if (changed) onIdentity?.call(serverId, proves);
   }
 
   /// The addresses the box answers on (its home network, Tailscale): the

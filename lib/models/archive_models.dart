@@ -301,6 +301,8 @@ class MediaServerLogin {
     this.profileToken,
     this.music = false,
     this.addresses = const [],
+    this.serverId,
+    this.proves = false,
   });
 
   final MediaServerKind kind;
@@ -331,7 +333,22 @@ class MediaServerLogin {
   /// sources > the server > Second address).
   final List<String> addresses;
 
-  MediaServerLogin withAddresses(List<String> addresses) => MediaServerLogin(
+  /// A V-Musik server's id (its `/System/Info/Public` `Id`), kept from the
+  /// sign-in: another address is only used once it is the same box
+  /// (`ServerMusicCatalog`).
+  final String? serverId;
+
+  /// The box answers `/VesperMusic/v1/prove` (it proves it knows this
+  /// sign-in without the phone sending it). Once seen, an address that
+  /// can't prove it is never used (no fallback to the public id).
+  final bool proves;
+
+  MediaServerLogin withAddresses(List<String> addresses) =>
+      withMusic(addresses: addresses);
+
+  MediaServerLogin withMusic(
+          {List<String>? addresses, String? serverId, bool? proves}) =>
+      MediaServerLogin(
         kind: kind,
         userId: userId,
         token: token,
@@ -342,7 +359,9 @@ class MediaServerLogin {
         profileName: profileName,
         profileToken: profileToken,
         music: music,
-        addresses: addresses,
+        addresses: addresses ?? this.addresses,
+        serverId: serverId ?? this.serverId,
+        proves: proves ?? this.proves,
       );
 
   MediaServerLogin withTokens(String token, String? refreshToken) =>
@@ -358,6 +377,8 @@ class MediaServerLogin {
         profileToken: profileToken,
         music: music,
         addresses: addresses,
+        serverId: serverId,
+        proves: proves,
       );
 
   Map<String, dynamic> toJson() => {
@@ -372,6 +393,8 @@ class MediaServerLogin {
         if (profileToken != null) 'profileToken': profileToken,
         if (music) 'music': true,
         if (addresses.isNotEmpty) 'addrs': addresses,
+        if (serverId != null) 'sid': serverId,
+        if (proves) 'prv': true,
       };
 
   static MediaServerLogin? fromJson(Object? j) {
@@ -395,6 +418,8 @@ class MediaServerLogin {
         for (final a in (j['addrs'] is List ? j['addrs'] as List : const []))
           if (a is String && a.isNotEmpty) a,
       ],
+      serverId: j['sid']?.toString(),
+      proves: j['prv'] == true,
     );
   }
 }
