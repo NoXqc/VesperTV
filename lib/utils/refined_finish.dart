@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'desktop_platform.dart' show isAppleTv;
+import 'focus_look.dart';
 
 /// Reversible glass finish. Existing stable focus wrappers supply bounded blur;
 /// decorations preserve geometry and never sample or reconfigure native video.
@@ -92,26 +93,33 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
   @override
   int get hashCode => enabled.hashCode;
 
-  static final _applied = <(ThemeData, bool), ThemeData>{};
+  static final _applied = <(ThemeData, bool, bool), ThemeData>{};
 
   /// [base] with the finish. The same inputs give the same ThemeData object:
   /// the button styles below hold closures, which never compare equal, so a
   /// fresh theme on every build made `Theme` rebuild everything under it
   /// (the TV home screen's own Theme: a 1.2 s frame on a group change on the
   /// Homatics, 2026-11-12).
-  static ThemeData apply(ThemeData base, bool enabled) {
-    final key = (base, enabled);
+  ///
+  /// [quiet] = Focus style Quiet ([FocusLook]): the finish stays off (no
+  /// gloss, bevel or reflection), buttons take the quiet focus, and every
+  /// widget under the theme reads [FocusLook.of].
+  static ThemeData apply(ThemeData base, bool enabled, {bool quiet = false}) {
+    final key = (base, enabled, quiet);
     final cached = _applied[key];
     if (cached != null) return cached;
     if (_applied.length >= 16) _applied.clear();
-    return _applied[key] = _apply(base, enabled);
+    return _applied[key] = _apply(base, enabled && !quiet, quiet);
   }
 
-  static ThemeData _apply(ThemeData base, bool enabled) {
+  static ThemeData _apply(ThemeData base, bool enabled, bool quiet) {
     final result = base.copyWith(extensions: [
-      ...base.extensions.values.where((value) => value is! RefinedFinish),
+      ...base.extensions.values
+          .where((value) => value is! RefinedFinish && value is! FocusLook),
       RefinedFinish(enabled: enabled),
+      FocusLook(quiet: quiet),
     ]);
+    if (quiet) return _quietButtons(result);
     if (!enabled) return result;
     const panel = Color(0xEE24272D);
     return result.copyWith(
@@ -131,6 +139,44 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
           style: _button(base.textButtonTheme.style, base.colorScheme)),
       iconButtonTheme: IconButtonThemeData(
           style: _button(base.iconButtonTheme.style, base.colorScheme)),
+    );
+  }
+
+  /// Quiet: a focused button gets the light tint, white text and a thin
+  /// off-white outline; no accent fill, border or glow.
+  static ThemeData _quietButtons(ThemeData base) => base.copyWith(
+        focusColor: FocusLook.tint,
+        filledButtonTheme:
+            FilledButtonThemeData(style: _quiet(base.filledButtonTheme.style)),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+            style: _quiet(base.outlinedButtonTheme.style)),
+        textButtonTheme:
+            TextButtonThemeData(style: _quiet(base.textButtonTheme.style)),
+        iconButtonTheme:
+            IconButtonThemeData(style: _quiet(base.iconButtonTheme.style)),
+      );
+
+  static ButtonStyle _quiet(ButtonStyle? original) {
+    bool on(Set<WidgetState> s) =>
+        s.contains(WidgetState.focused) && !s.contains(WidgetState.disabled);
+    return (original ?? const ButtonStyle()).copyWith(
+      backgroundColor: WidgetStateProperty.resolveWith((s) => on(s)
+          ? FocusLook.tint
+          : original?.backgroundColor?.resolve(s)),
+      foregroundColor: WidgetStateProperty.resolveWith((s) => on(s)
+          ? FocusLook.text
+          : original?.foregroundColor?.resolve(s)),
+      iconColor: WidgetStateProperty.resolveWith(
+          (s) => on(s) ? FocusLook.text : original?.iconColor?.resolve(s)),
+      side: WidgetStateProperty.resolveWith((s) => on(s)
+          ? const BorderSide(color: FocusLook.outline, width: 1.5)
+          : original?.side?.resolve(s)),
+      overlayColor: WidgetStateProperty.resolveWith((s) => on(s)
+          ? Colors.transparent
+          : original?.overlayColor?.resolve(s)),
+      elevation: WidgetStateProperty.resolveWith(
+          (s) => on(s) ? 0 : original?.elevation?.resolve(s)),
+      shadowColor: const WidgetStatePropertyAll(Colors.transparent),
     );
   }
 

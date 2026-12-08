@@ -1,3 +1,4 @@
+import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 import 'glass_menu.dart';
 import 'package:flutter/material.dart';
@@ -134,7 +135,10 @@ class _TvMenuTileState extends State<TvMenuTile> {
     // favor of this — its `scheme.primary` already resolves to white
     // (see `buildPaletteColorScheme`), so no palette-specific branching
     // is needed here at all.
-    final focusForeground = scheme.primary;
+    // Focus style Quiet: white, not the accent (FocusLook).
+    final quiet = FocusLook.of(context);
+    final focusForeground = FocusLook.focusedText(context, scheme.primary);
+    final iconFocus = FocusLook.focusedText(context, scheme.tertiary);
     final compact = CompactMenus.of(context);
     // Its own layer and its own Material: ListTile's focus ink is painted by
     // the nearest Material (a whole menu or page), so each step redrew every
@@ -153,7 +157,17 @@ class _TvMenuTileState extends State<TvMenuTile> {
                       focused: _focused,
                       radius: 8,
                       quiet: GlassMenuSurface.quietRows(context))
-                  : RefinedFinish.decorate(
+                  : quiet
+                      // The tint is ListTile's own focusColor (it paints on
+                      // the Material above; a coloured box would hide it).
+                      ? (_focused
+                          ? BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                  color: FocusLook.outline,
+                                  width: FocusLook.outlineWidth))
+                          : BoxDecoration(borderRadius: BorderRadius.circular(8)))
+                      : RefinedFinish.decorate(
                       context,
                       BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
@@ -201,8 +215,11 @@ class _TvMenuTileState extends State<TvMenuTile> {
                   autofocus: widget.autofocus,
                   enabled: widget.enabled,
                   // On glass the row's outline shows focus: no theme wash under it.
-                  focusColor:
-                      GlassMenuSurface.of(context) ? Colors.transparent : null,
+                  focusColor: GlassMenuSurface.of(context)
+                      ? Colors.transparent
+                      : quiet
+                          ? FocusLook.tint
+                          : null,
                   onFocusChange: (f) {
                     setState(() => _focused = f);
                     if (f) _revealSoon();
@@ -232,7 +249,7 @@ class _TvMenuTileState extends State<TvMenuTile> {
                   trailing: widget.trailing ??
                       Icon(Icons.chevron_right,
                           size: compact ? 20 : null,
-                          color: _focused ? scheme.tertiary : null),
+                          color: _focused ? iconFocus : null),
                   onTap: widget.enabled ? widget.onTap : null,
                 ),
               ),

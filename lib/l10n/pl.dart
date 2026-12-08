@@ -1256,6 +1256,12 @@ const Map<String, String> kPl = {
   "Red": "Czerwony",
   "Blue": "Niebieski",
   "Dark / Gold": "Ciemny / Złoty",
+  "Graphite": "Grafit",
+  "Focus style": "Styl zaznaczenia",
+  "Standard": "Standardowy",
+  "Quiet": "Stonowany",
+  "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
+      "Jak wygląda zaznaczony element. Stonowany: lekkie uniesienie z cienkim obrysem i delikatnym odcieniem, bez poświaty i złotej ramki oraz bez Dopracowanego wykończenia. Tylko dla tego profilu.",
   "Cleared — TMDB sorting is now off":
       "Wyczyszczono — sortowanie TMDB jest wyłączone",
   "Saved — key verified with TMDB ✓": "Zapisano — klucz zweryfikowany w TMDB ✓",

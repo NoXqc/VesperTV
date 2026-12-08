@@ -1312,6 +1312,12 @@ const Map<String, String> kPt = {
   'Red': "Vermelho",
   'Blue': "Azul",
   'Dark / Gold': "Escuro / Dourado",
+  "Graphite": "Grafite",
+  "Focus style": "Estilo do foco",
+  "Standard": "Padrão",
+  "Quiet": "Discreto",
+  "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
+      "Como o elemento selecionado aparece. Discreto: um ligeiro relevo com um contorno fino e um tom suave, sem brilho nem anel dourado, e sem Acabamento refinado. Só para este perfil.",
 
   // ── TMDB ─────────────────────────────────────────────────────────────
   'Cleared — TMDB sorting is now off':

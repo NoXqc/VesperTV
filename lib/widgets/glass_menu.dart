@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 import 'ink_layer.dart';
 
@@ -260,13 +261,23 @@ class GlassMenuSurface extends StatelessWidget {
 
   /// [quiet]: an idle row draws nothing (long Settings lists), only the
   /// focused / selected one gets the glass.
-  static BoxDecoration rowDecoration(BuildContext context,
+  static Decoration rowDecoration(BuildContext context,
       {required bool focused,
       bool selected = false,
       double radius = 10,
       bool quiet = false}) {
     final accent = Theme.of(context).colorScheme.primary;
     final lit = focused || selected;
+    if (FocusLook.of(context)) {
+      // Focus style Quiet: the tint + outline on focus, a side bar for the
+      // selected row, nothing on the others (same 2 px border throughout).
+      final shape = BorderRadius.circular(radius);
+      if (focused) return FocusLook.row(shape, width: 2);
+      final idle = BoxDecoration(
+          borderRadius: shape,
+          border: Border.all(color: Colors.transparent, width: 2));
+      return selected ? FocusLook.selectedBar(accent, base: idle) : idle;
+    }
     if (quiet && !lit) {
       // Same border width as the lit row, so focus never shifts the text.
       return BoxDecoration(

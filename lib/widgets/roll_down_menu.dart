@@ -1,3 +1,4 @@
+import '../utils/focus_look.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -283,7 +284,12 @@ class _RollDownMenuButtonState extends State<_RollDownMenuButton> {
                 child: Row(
                   children: [
                     Icon(item.selected ? Icons.check : item.icon,
-                        size: 20, color: lit ? scheme.primary : Colors.white70),
+                        size: 20,
+                        color: _focused
+                            ? FocusLook.focusedText(context, scheme.primary)
+                            : lit
+                                ? scheme.primary
+                                : Colors.white70),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -365,7 +371,9 @@ class _RollDownActionButtonState extends State<_RollDownActionButton> {
                     ? widget.icon
                     : Icons.chevron_right,
                 size: 20,
-                color: _focused ? scheme.primary : Colors.white54),
+                color: _focused
+                    ? FocusLook.focusedText(context, scheme.primary)
+                    : Colors.white54),
             if (_focused) ...[
               const SizedBox(width: 6),
               Text(widget.label,

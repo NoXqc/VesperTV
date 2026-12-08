@@ -84,7 +84,9 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedTitle(), 'Theme color');
 
-    // Another section folds the first.
+    // Another section folds the first (scrolled to: Look is a long section).
+    await tester.ensureVisible(header('Live TV'));
+    await tester.pumpAndSettle();
     await tester.tap(header('Live TV'));
     await tester.pumpAndSettle();
     expect(find.text('Theme color'), findsNothing);

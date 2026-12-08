@@ -1,3 +1,4 @@
+import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 
 import 'dart:async';
@@ -285,6 +286,7 @@ class _PosterCardState extends State<PosterCard> {
 
   @override
   Widget build(BuildContext context) {
+    final quiet = FocusLook.of(context);
     final scheme = Theme.of(context).colorScheme;
     final wide = widget.wideWidth != null;
     final cardWidth = widget.wideWidth ?? widget.cardWidth;
@@ -361,10 +363,14 @@ class _PosterCardState extends State<PosterCard> {
           // as noticeably weaker; this restores a similarly visible glow.
           // A wide card zooms less: 10 % of its width ran over both
           // neighbours.
-          scale: _focused
-              ? (wide || widget.wideStyle ? 1.04 : 1.10)
-              : (_hovered ? 1.05 : 1.0),
-          duration: const Duration(milliseconds: 150),
+          // Focus style Quiet: a slight lift (FocusLook.maxZoom).
+          scale: FocusLook.zoom(
+              context,
+              _focused
+                  ? (wide || widget.wideStyle ? 1.04 : 1.10)
+                  : (_hovered ? 1.05 : 1.0)),
+          duration:
+              FocusLook.duration(context, const Duration(milliseconds: 150)),
           curve: Curves.easeOut,
           child: SizedBox(
             width: cardWidth,
@@ -378,7 +384,19 @@ class _PosterCardState extends State<PosterCard> {
                   foregroundDecoration: RefinedFinish.artworkRim(
                       context, BorderRadius.circular(10),
                       focused: _focused),
-                  decoration: RefinedFinish.decorate(
+                  // Focus style Quiet: off-white outline + a soft shadow.
+                  decoration: quiet
+                      ? (_focused
+                          ? FocusLook.card(BorderRadius.circular(10))
+                              .copyWith(color: Colors.grey.shade900)
+                          : BoxDecoration(
+                              color: Colors.grey.shade900,
+                              borderRadius: BorderRadius.circular(10),
+                              border: _hovered
+                                  ? Border.all(
+                                      color: Colors.white70, width: 1.5)
+                                  : null))
+                      : RefinedFinish.decorate(
                       context,
                       BoxDecoration(
                         color: Colors.grey.shade900,
@@ -688,7 +706,9 @@ class _PosterCardState extends State<PosterCard> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: _focused ? scheme.primary : Colors.white,
+                        color: _focused
+                            ? FocusLook.focusedText(context, scheme.primary)
+                            : Colors.white,
                         fontSize: 11 * scale,
                         fontWeight:
                             _focused ? FontWeight.bold : FontWeight.normal,

@@ -1,3 +1,4 @@
+import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 import 'player_options_order.dart';
 import 'dart:async';
@@ -1854,6 +1855,8 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     final focused = _focused;
+    // Focus style Quiet (FocusLook): tint + off-white outline.
+    final quiet = FocusLook.of(context);
     return Focus(
       focusNode: widget.focusNode,
       onKeyEvent: _onKey,
@@ -1875,11 +1878,13 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
               shape: widget.round ? BoxShape.circle : BoxShape.rectangle,
               borderRadius: widget.round ? null : BorderRadius.circular(10),
               color: focused
-                  ? Color.lerp(Colors.black, accent, 0.25)
+                  ? (quiet
+                      ? FocusLook.tint
+                      : Color.lerp(Colors.black, accent, 0.25))
                   : Colors.transparent,
               border: Border.all(
                   color: focused
-                      ? accent
+                      ? (quiet ? FocusLook.outline : accent)
                       : widget.round
                           ? Colors.transparent
                           : Colors.white38,
@@ -3728,6 +3733,9 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
   /// label that turns the accent colour too.
   Widget _buildTile(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
+    // Focus style Quiet (FocusLook): a light tint and an off-white ring
+    // instead of the accent-filled circle and its glow; white label.
+    final quiet = FocusLook.of(context);
     return InkWell(
       focusNode: _focusNode,
       onTap: widget.onPressed,
@@ -3740,15 +3748,21 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
+              duration: FocusLook.duration(
+                  context, const Duration(milliseconds: 140)),
               width: 36,
               height: 36,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: _focused ? accent : Colors.white.withValues(alpha: 0.06),
+                color: _focused
+                    ? (quiet ? FocusLook.tint : accent)
+                    : Colors.white.withValues(alpha: 0.06),
                 border: Border.all(
-                    color: _focused ? accent : Colors.white38, width: 1),
-                boxShadow: GlassBlur.shadows(_focused
+                    color: _focused
+                        ? (quiet ? FocusLook.outline : accent)
+                        : Colors.white38,
+                    width: _focused && quiet ? FocusLook.outlineWidth : 1),
+                boxShadow: GlassBlur.shadows(_focused && !quiet
                     ? [
                         BoxShadow(
                             color: accent.withValues(alpha: 0.45),
@@ -3757,7 +3771,8 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
                     : null),
               ),
               child: Icon(widget.icon,
-                  color: _focused ? Colors.black : Colors.white, size: 18),
+                  color: _focused && !quiet ? Colors.black : Colors.white,
+                  size: 18),
             ),
             const SizedBox(height: 4),
             Text(
@@ -3766,7 +3781,7 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
-                  color: _focused ? accent : Colors.white,
+                  color: _focused ? FocusLook.focusedText(context, accent) : Colors.white,
                   fontSize: 10,
                   fontWeight: _focused ? FontWeight.w700 : FontWeight.w500),
             ),
@@ -4425,7 +4440,9 @@ class _SkipButtonState extends State<SkipHoldButton> {
           // (Habs: white contour, blue icons).
           child: SkipIcon(
               forward: widget.forward,
-              color: _focused ? scheme.tertiary : Colors.white,
+              color: _focused
+                  ? FocusLook.focusedText(context, scheme.tertiary)
+                  : Colors.white,
               size: widget.iconSize),
         ),
       ),
@@ -4438,6 +4455,16 @@ class _SkipButtonState extends State<SkipHoldButton> {
 /// bar has one focus highlight.
 Decoration _ringDecoration(BuildContext context, bool focused) {
   final scheme = Theme.of(context).colorScheme;
+  // Focus style Quiet (FocusLook): tint + off-white ring, no glow.
+  if (FocusLook.of(context)) {
+    return BoxDecoration(
+        shape: BoxShape.circle,
+        color: focused ? FocusLook.tint : Colors.transparent,
+        border: focused
+            ? Border.all(
+                color: FocusLook.outline, width: FocusLook.outlineWidth)
+            : null);
+  }
   return RefinedFinish.decorate(
       context,
       BoxDecoration(
@@ -4526,7 +4553,7 @@ class _RingIconButtonState extends State<RingIconButton> {
               decoration: _ringDecoration(context, _focused),
               child: Icon(widget.icon,
                   color: _focused && rest == Colors.white
-                      ? scheme.tertiary
+                      ? FocusLook.focusedText(context, scheme.tertiary)
                       : rest),
             ),
           ),

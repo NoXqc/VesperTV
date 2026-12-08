@@ -102,6 +102,7 @@ const _themes = [
   ('aqua', 'aqua'),
   ('red', 'red'),
   ('blue', 'blue'),
+  ('graphite', 'graphite'),
   ('dark_gold', 'dark_gold'),
 ];
 
@@ -520,6 +521,17 @@ final List<_AiSetting> _aiSettings = [
       (b) => b.prefs.frostedTabBar,
       (b, on) => b.prefs.setFrostedTabBar(on),
       phoneOnly: true),
+  // Owner, 2026-12-08: a "less flashy" look (FocusLook).
+  _AiSetting(
+      'focus_style',
+      'look',
+      'Focus style',
+      'How the selected item shows (this profile): standard = the accent '
+          'ring and glow; quiet = a slight lift, a thin off-white outline and '
+          'a light tint, no glow, no Refined finish.',
+      choices: const [('standard', 'Standard'), ('quiet', 'Quiet')],
+      read: (b) => b.prefs.quietFocus ? 'quiet' : 'standard',
+      write: (b, v) async => b.prefs.setQuietFocus(v == 'quiet')),
   _switch(
       'refined_finish',
       'look',

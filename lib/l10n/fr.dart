@@ -1317,6 +1317,12 @@ const Map<String, String> kFr = {
   'Red': "Rouge",
   'Blue': "Bleu",
   'Dark / Gold': "Noir / Or",
+  "Graphite": "Graphite",
+  "Focus style": "Style du focus",
+  "Standard": "Standard",
+  "Quiet": "Discret",
+  "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
+      "Comment l'élément sélectionné apparaît. Discret : un léger relief avec un contour fin et une teinte légère, sans halo ni anneau doré, et sans Finition raffinée. Pour ce profil seulement.",
 
   // ── TMDB ─────────────────────────────────────────────────────────────
   'Cleared — TMDB sorting is now off': "Effacée — le tri TMDB est désactivé",
