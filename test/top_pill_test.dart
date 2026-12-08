@@ -184,14 +184,17 @@ void main() {
     await pumpHome(tester);
     expect(find.byType(TvTopPill), findsOneWidget);
     // The tabs column's rows are the pill's slots now; Settings is in More.
-    // The content tabs are Watch's choices, in the sub-pill under it.
-    expect(find.byKey(const ValueKey('top-pill-watch')), findsOneWidget);
-    expect(find.byKey(const ValueKey('top-sub-pill-watch:TV')), findsOneWidget);
+    // TV is a main slot; Movies / Series are On Demand's choices (its
+    // sub-pill, only while one of them is on screen).
+    expect(find.byKey(const ValueKey('top-pill-TV')), findsOneWidget);
+    expect(find.byKey(const ValueKey('top-pill-ondemand')), findsOneWidget);
+    expect(find.byKey(const ValueKey('top-sub-pill-ondemand:Movies')),
+        findsNothing);
     expect(find.byKey(const ValueKey('top-pill-more')), findsOneWidget);
     expect(find.byKey(const ValueKey('top-pill-settings')), findsNothing);
     expect(inPill(), isTrue);
 
-    // Down (from the sub-pill, where the TV tab is): into the groups.
+    // Down from the TV slot: into the groups.
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedScope(), 'tv-col1');
     // Left: no column there any more.
@@ -253,7 +256,7 @@ void main() {
     expect(find.byType(TvTopPill), findsNothing);
     // The tabs column is back (its rows, not pill slots); Update Content is
     // in its More row.
-    expect(find.text('Watch'), findsOneWidget);
+    expect(find.text('On Demand'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);
     expect(find.text('Update Content'), findsNothing);
     expect(find.byKey(const ValueKey('top-pill-more')), findsNothing);

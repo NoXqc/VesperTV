@@ -2575,44 +2575,47 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   static String _tabLabel(String tab) =>
       tab == _favouritesTab ? tr('Favourites') : tr(tab);
 
-  // ---- Watch (owner, 2026-12-08, from his mockup) -------------------------
-  // The main tabs are Home · Search · Multiview · Sports Trak · Watch ·
-  // Media Hub · V-Musik · More, in both Main tabs styles. Watch holds the
-  // content tabs ([_tabs] still shown: TV, Movies, Series, the opt-in
-  // Favourites tab): the top pill hangs them in a sub-pill under Watch, the
-  // left column lists them indented under it. Their ids never change.
+  // ---- On Demand (owner, 2026-12-08) --------------------------------------
+  // The main tabs are Home · Search · Multiview · Sports Trak · TV · On
+  // Demand · Media Hub · V-Musik · More, in both Main tabs styles ("users
+  // prefer having TV separated to keep it easier and more natural. So TV its
+  // own button and On Demand for movies and series"). On Demand holds Movies,
+  // Series (the TV Shows tab) and the opt-in Favourites tab: the top pill
+  // hangs them in a sub-pill under On Demand, the left column lists them
+  // indented under it. Their ids never change.
 
-  /// A content tab, one of Watch's choices.
-  static bool _isWatchTab(String tab) => _tabs.contains(tab);
+  /// One of On Demand's choices (Movies, TV Shows, the Favourites tab).
+  static bool _isOnDemandTab(String tab) =>
+      tab == 'Movies' || tab == 'TV Shows' || tab == _favouritesTab;
 
-  /// Watch's choices still shown (Settings > Appearance > Tabs).
-  List<String> get _watchTabs => context.read<AppPreferences>().watchTabs;
+  /// On Demand's choices still shown (Settings > Appearance > Tabs).
+  List<String> get _onDemandTabs => context.read<AppPreferences>().onDemandTabs;
 
-  /// Watch's own node; with one choice left Watch IS that tab (no
+  /// On Demand's own node; with one choice left On Demand IS that tab (no
   /// sub-pill), so it takes the tab's node and every "focus the tab" path
   /// lands on it.
-  FocusNode _watchNode(List<String> tabs) => tabs.length == 1
+  FocusNode _onDemandNode(List<String> tabs) => tabs.length == 1
       ? _tabFocusNode(tabs.single)
-      : _tabFocusNode(_watchNodeKey);
+      : _tabFocusNode(_onDemandNodeKey);
 
-  /// [_tabFocusNodes]' key for Watch's own node (never a tab id).
-  static const _watchNodeKey = '#watch';
+  /// [_tabFocusNodes]' key for On Demand's own node (never a tab id).
+  static const _onDemandNodeKey = '#ondemand';
 
-  /// A Watch choice's name: "Series" for the TV Shows tab (owner: shorter);
+  /// An On Demand choice's name: "Series" for the TV Shows tab (owner: shorter);
   /// everywhere else the app keeps "TV Shows". Its own key (an empty
   /// `{tab}`, so English reads "Series"): `tr('Series')` is one title's kind
   /// ("Movie" / "Series" on Media Hub cards), singular in most languages.
-  static String _watchLabel(String tab) => tab == 'TV Shows'
+  static String _onDemandLabel(String tab) => tab == 'TV Shows'
       ? tr('Series{tab}', const {'tab': ''})
       : _tabLabel(tab);
 
-  /// OK on Watch: its default choice (hold OK picks it, [_pickWatchDefault]).
-  /// The remote stays on Watch.
-  void _openWatch() {
-    final tab = context.read<AppPreferences>().watchOpens;
+  /// OK on On Demand: its default choice (hold OK picks it,
+  /// [_pickOnDemandDefault]). The remote stays on On Demand.
+  void _openOnDemand() {
+    final tab = context.read<AppPreferences>().onDemandOpens;
     if (tab == null) return;
     if (_tab != tab) _onTabChanged(tab);
-    final node = _watchNode(_watchTabs);
+    final node = _onDemandNode(_onDemandTabs);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _focusNodeBuilt(node) && !node.hasFocus) {
         node.requestFocus();
@@ -2620,12 +2623,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     });
   }
 
-  /// Hold OK on Watch: which choice OK on Watch opens (per profile).
-  Future<void> _pickWatchDefault() async {
+  /// Hold OK on On Demand: which choice OK on it opens (per profile).
+  Future<void> _pickOnDemandDefault() async {
     final prefs = context.read<AppPreferences>();
-    final tabs = prefs.watchTabs;
+    final tabs = prefs.onDemandTabs;
     if (tabs.length < 2) return;
-    final current = prefs.watchOpens;
+    final current = prefs.onDemandOpens;
     final picked = await showGlassMenu<String>(
       context: context,
       builder: (dialogContext) => SwallowHeldActivate(
@@ -2640,7 +2643,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 child: Row(children: [
                   Icon(_tabIcons[tab], size: 18),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(_watchLabel(tab))),
+                  Expanded(child: Text(_onDemandLabel(tab))),
                   if (tab == current)
                     const Icon(Icons.check, size: 18, color: Colors.white),
                 ]),
@@ -2650,20 +2653,20 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       ),
     );
     if (!mounted || picked == null) return;
-    prefs.setWatchDefault(picked);
+    prefs.setOnDemandDefault(picked);
   }
 
-  /// The top pill's Watch choices (the sub-pill): only while a choice is
+  /// The top pill's On Demand choices (the sub-pill): only while a choice is
   /// the tab on screen and there are two or more.
-  List<TvPillItem> _watchSubItems() {
-    final tabs = _watchTabs;
-    if (!_topPill || tabs.length < 2 || !_isWatchTab(_tab)) return const [];
+  List<TvPillItem> _onDemandSubItems() {
+    final tabs = _onDemandTabs;
+    if (!_topPill || tabs.length < 2 || !_isOnDemandTab(_tab)) return const [];
     return [
       for (final tab in tabs)
         TvPillItem(
-          id: 'watch:$tab',
+          id: 'ondemand:$tab',
           icon: _tabIcons[tab]!,
-          label: _watchLabel(tab),
+          label: _onDemandLabel(tab),
           selected: _tab == tab,
           focusNode: _tabFocusNode(tab),
           onTap: (_) {
@@ -2682,16 +2685,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// The sub-pill's current choice, when it's built: where Up from the
   /// page and Back from the groups land with the top pill.
   FocusNode? get _subPillNode {
-    if (_watchSubItems().isEmpty) return null;
+    if (_onDemandSubItems().isEmpty) return null;
     final node = _tabFocusNode(_tab);
     return _focusNodeBuilt(node) ? node : null;
   }
 
   /// The remote is on one of the sub-pill's choices.
   bool get _onSubPill {
-    if (_watchSubItems().isEmpty) return false;
+    if (_onDemandSubItems().isEmpty) return false;
     final primary = FocusManager.instance.primaryFocus;
-    return _watchTabs.any((t) => identical(_tabFocusNodes[t], primary));
+    return _onDemandTabs.any((t) => identical(_tabFocusNodes[t], primary));
   }
 
   /// Settings > Appearance > Tabs > What's New off.
@@ -3794,9 +3797,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       return;
     }
     if (_focusDepth == 0) {
-      // The sub-pill: back to Watch in the main pill first.
+      // The sub-pill: back to On Demand in the main pill first.
       if (_onSubPill) {
-        _watchNode(_watchTabs).requestFocus();
+        _onDemandNode(_onDemandTabs).requestFocus();
         return;
       }
       _backToSportsOrExit();
@@ -3847,7 +3850,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         (_timelineGuideKey.currentState?.focusEntry() ?? false)) {
       return;
     }
-    // Top pill with Watch on screen: Back from the groups lands on the
+    // Top pill with On Demand on screen: Back from the groups lands on the
     // sub-pill's choice (content -> groups -> sub-pill -> main tabs).
     if (target == 0) {
       final sub = _subPillNode;
@@ -3977,7 +3980,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // Apple TV (no recording, no downloads): the Tuliprox server's
     // Recordings show in More once a server says its DVR is on (asked here
     // once a run; the Dispatcharr DVR just below).
-    // Apple TV: a move onto / off Watch's sub-pill rebuilds nothing, and
+    // Apple TV: a move onto / off On Demand's sub-pill rebuilds nothing, and
     // Menu's "leave the app" must follow it ([_appleTvFocusMoved]).
     if (isAppleTv) FocusManager.instance.addListener(_appleTvFocusMoved);
     if (RecordingService.serverRecordingsOnly) {
@@ -5323,7 +5326,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   void _focusPill() {
     if (_focusDepth > 0) _pillReturnDepth = _focusDepth;
-    // Watch on screen: the sub-pill (it's what sits above the page).
+    // On Demand on screen: the sub-pill (it's what sits above the page).
     final sub = _subPillNode;
     if (sub != null) {
       sub.requestFocus();
@@ -5417,22 +5420,33 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             icon: Icons.sports_hockey,
             label: AppConstants.sportsTabName,
             onTap: (_) => go(_openSports)),
-      if (prefs.watchTabs case final watch when watch.isNotEmpty)
+      if (!prefs.isTabHidden('TV'))
         TvPillItem(
-          id: 'watch',
-          icon: Icons.smart_display_outlined,
-          label: tr('Watch'),
-          selected: !onHome && _isWatchTab(_tab),
-          focusNode: onHome ? null : _watchNode(watch),
+          id: 'TV',
+          icon: _tabIcons['TV']!,
+          label: _tabLabel('TV'),
+          selected: !onHome && _tab == 'TV',
+          focusNode: onHome ? null : _tabFocusNode('TV'),
+          onTap: (_) => go(() => openTab('TV')),
+        ),
+      if (prefs.onDemandTabs case final onDemand when onDemand.isNotEmpty)
+        TvPillItem(
+          id: 'ondemand',
+          icon: Icons.video_library_outlined,
+          label: tr('On Demand'),
+          twoLines: true,
+          selected: !onHome && _isOnDemandTab(_tab),
+          focusNode: onHome ? null : _onDemandNode(onDemand),
           onTap: (_) => go(onHome
               ? () {
-                  final tab = prefs.watchOpens;
+                  final tab = prefs.onDemandOpens;
                   if (tab != null) openTab(tab);
                 }
-              : _openWatch),
+              : _openOnDemand),
           // One choice left: nothing to pick, a hold is a press.
-          onHold:
-              watch.length < 2 ? null : (_) => unawaited(_pickWatchDefault()),
+          onHold: onDemand.length < 2
+              ? null
+              : (_) => unawaited(_pickOnDemandDefault()),
         ),
       if (!prefs.hideArchive)
         TvPillItem(
@@ -5470,7 +5484,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   List<RollDownMenuItem<String>> _pillMoreItems({required bool onHome}) {
     final prefs = context.read<AppPreferences>();
     return [
-      // Recordings moved out of the main tabs (owner, 2026-12-08: Watch).
+      // Recordings moved out of the main tabs (owner, 2026-12-08).
       if (RecordingService.downloadsSupported && !prefs.hideRecordings)
         RollDownMenuItem(
             value: 'recordings',
@@ -5577,8 +5591,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 child: TvTopPill(
                   items: _pillItems(),
                   scope: _col0Scope,
-                  subItems: _watchSubItems(),
-                  subAnchorId: 'watch',
+                  subItems: _onDemandSubItems(),
+                  subAnchorId: 'ondemand',
                   slotWidth: _compactUi ? 64 : (_largeUi ? 84 : 72),
                   trailing: PillBarStatus(showClock: prefs.showClock),
                   onDown: _leavePillDown,
@@ -5938,11 +5952,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     return built;
   }
 
-  /// Apple TV: the remote's place on Watch's sub-pill when last reported.
+  /// Apple TV: the remote's place on On Demand's sub-pill when last reported.
   bool _lastOnSubPill = false;
 
-  /// Apple TV: focus moved. Onto Watch's sub-pill (depth 0, no rebuild) Menu
-  /// must come to the app as Back (back to Watch), not leave it: the native
+  /// Apple TV: focus moved. Onto On Demand's sub-pill (depth 0, no rebuild) Menu
+  /// must come to the app as Back (back to On Demand), not leave it: the native
   /// side decides before Flutter sees the press, so it's told now.
   void _appleTvFocusMoved() {
     if (!mounted) return;
@@ -5960,7 +5974,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         TickerMode.valuesOf(context).enabled &&
         !_compact &&
         _focusDepth == 0 &&
-        // Watch's sub-pill is depth 0 too, but Back goes to Watch first.
+        // On Demand's sub-pill is depth 0 too, but Back goes to it first.
         !_onSubPill &&
         _movingChannel == null &&
         _movingGroupKey == null &&
@@ -7086,29 +7100,40 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// [_tabFocusNodes]' key for the column's More row.
   static const _moreNodeKey = '#more';
 
-  /// The column's Watch row and, with two or more choices, its choices
-  /// indented under it (always shown: calm, one row per choice). OK on
-  /// Watch opens its default choice, hold OK picks that default; OK on a
+  /// The column's On Demand row and, with two or more choices, its choices
+  /// indented under it (always shown: calm, one row per choice), after the
+  /// TV row. OK on On Demand opens its default choice, hold OK picks that default; OK on a
   /// choice opens it. The remote moves through them like any row of the
   /// column; Right goes into the page.
-  List<Widget> _watchRows(bool collapsed) {
-    final tabs = context.watch<AppPreferences>().watchTabs;
-    if (tabs.isEmpty) return const [];
+  List<Widget> _onDemandRows(bool collapsed) {
+    final prefs = context.watch<AppPreferences>();
+    final tabs = prefs.onDemandTabs;
     final single = tabs.length == 1;
     return [
-      HoldToActivate(
-        onTap: _openWatch,
-        onHold: single ? null : () => unawaited(_pickWatchDefault()),
-        child: _SelectableRow(
-          icon: Icons.smart_display_outlined,
-          label: tr('Watch'),
-          // With choices under it, the choice on screen is the selected
-          // row; alone, Watch is that tab.
-          selected: single && _isWatchTab(_tab),
+      // TV: its own tab, as before On Demand (owner, 2026-12-08).
+      if (!prefs.isTabHidden('TV'))
+        _SelectableRow(
+          icon: _tabIcons['TV']!,
+          label: _tabLabel('TV'),
+          selected: _tab == 'TV',
           collapsed: collapsed,
-          focusNode: _watchNode(tabs),
-          onTap: _openWatch,
-          onLongPress: single ? null : () => unawaited(_pickWatchDefault()),
+          focusNode: _tabFocusNode('TV'),
+          onTap: () => _onTabChanged('TV'),
+        ),
+      if (tabs.isNotEmpty)
+      HoldToActivate(
+        onTap: _openOnDemand,
+        onHold: single ? null : () => unawaited(_pickOnDemandDefault()),
+        child: _SelectableRow(
+          icon: Icons.video_library_outlined,
+          label: tr('On Demand'),
+          // With choices under it, the choice on screen is the selected
+          // row; alone, On Demand is that tab.
+          selected: single && _isOnDemandTab(_tab),
+          collapsed: collapsed,
+          focusNode: _onDemandNode(tabs),
+          onTap: _openOnDemand,
+          onLongPress: single ? null : () => unawaited(_pickOnDemandDefault()),
         ),
       ),
       if (!single)
@@ -7117,7 +7142,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             padding: EdgeInsets.only(left: collapsed ? 0 : 18),
             child: _SelectableRow(
               icon: _tabIcons[tab]!,
-              label: _watchLabel(tab),
+              label: _onDemandLabel(tab),
               selected: _tab == tab,
               collapsed: collapsed,
               focusNode: _tabFocusNode(tab),
@@ -7186,7 +7211,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onTap: _openSports,
             ),
           Divider(height: 16, color: _columnLineColor ?? Colors.white24),
-          ..._watchRows(collapsed),
+          ..._onDemandRows(collapsed),
           if (!context.watch<AppPreferences>().hideArchive)
             _archiveRow(collapsed),
           if (!context.watch<AppPreferences>().musicTabHidden)
@@ -7199,7 +7224,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             ),
         ],
         Divider(height: 16, color: _columnLineColor ?? Colors.white24),
-        // More (owner, 2026-12-08: Watch): Recordings, Settings, Update
+        // More (owner, 2026-12-08): Recordings, Settings, Update
         // Content, Vesper AI, Sort groups, a computer's window rows and
         // Exit, the top pill's same menu.
         Builder(

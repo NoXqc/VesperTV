@@ -21,6 +21,7 @@ class TvPillItem {
     this.selected = false,
     this.focusNode,
     this.onHold,
+    this.twoLines = false,
   });
 
   /// Stable id ('TV', 'search', 'more'...): keys the slot and its focus node.
@@ -34,9 +35,13 @@ class TvPillItem {
   /// tab" works in both styles); null = the pill makes its own.
   final FocusNode? focusNode;
 
-  /// Hold OK (remote) / long press: a menu for the slot (Watch: its
+  /// Hold OK (remote) / long press: a menu for the slot (On Demand: its
   /// default choice). Null = a hold is a press.
   final void Function(BuildContext slotContext)? onHold;
+
+  /// The label may take two lines in the slot's width ("On / Demand", the
+  /// owner's sketch) instead of shrinking to fit one.
+  final bool twoLines;
 }
 
 /// Home's own copy of the TV home's pill (Home is a page over it): its
@@ -83,7 +88,7 @@ class TvTopPill extends StatefulWidget {
   final double slotWidth;
 
   /// A smaller pill hung under the main pill's [subAnchorId] slot, centred
-  /// on it (owner, 2026-12-08: Watch's TV | Movies | Series), in the same
+  /// on it (owner, 2026-12-08: On Demand's Movies | Series), in the same
   /// focus [scope]: Down from [subAnchorId] lands on its selected slot, its
   /// Left / Right stop at its ends, its Up goes back to the anchor slot and
   /// its Down leaves the pill ([onDown]). Empty = none.
@@ -413,8 +418,16 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                         const SizedBox(height: 2),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: FittedBox(
-                              fit: BoxFit.scaleDown, child: labelText),
+                          child: item.twoLines
+                              // The slot's width; one line when it fits.
+                              ? Text(item.label,
+                                  maxLines: 2,
+                                  textAlign: TextAlign.center,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: labelText.style!
+                                      .copyWith(fontSize: 10.5, height: 1.05))
+                              : FittedBox(
+                                  fit: BoxFit.scaleDown, child: labelText),
                         ),
                       ],
                     ),
@@ -424,7 +437,7 @@ class _TvPillSlotState extends State<_TvPillSlot> {
       ),
     );
     final onHold = item.onHold;
-    // A held OK = the slot's menu (Watch), a press = the slot.
+    // A held OK = the slot's menu (On Demand), a press = the slot.
     return onHold == null
         ? slot
         : HoldToActivate(

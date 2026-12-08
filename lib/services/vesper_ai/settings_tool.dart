@@ -712,30 +712,24 @@ final List<_AiSetting> _aiSettings = [
           'favourite shows (this profile). Off by default.',
       (b) => b.prefs.showFavouritesTab,
       (b, on) => b.prefs.setShowFavouritesTab(on)),
-  // Owner, 2026-12-08: the Watch tab (TV / Movies / Series).
+  // Owner, 2026-12-08: the On Demand tab (Movies / Series).
   _AiSetting(
-      'watch_default',
+      'on_demand_default',
       'tabs',
-      'Watch opens on',
-      'What OK on the Watch tab opens (this profile): TV, Movies, Series '
+      'On Demand opens on',
+      'What OK on the On Demand tab opens (this profile): Movies, Series '
           '(TV Shows) or the Favourites tab when it is on.',
       choices: const [
-        ('tv', 'TV'),
         ('movies', 'Movies'),
         ('series', 'Series'),
         ('favourites', 'Favourites'),
       ],
-      read: (b) => switch (b.prefs.watchOpens ?? b.prefs.watchDefault) {
-            'Movies' => 'movies',
-            'TV Shows' => 'series',
-            AppPreferences.favouritesTab => 'favourites',
-            _ => 'tv',
-          },
-      write: (b, v) async => b.prefs.setWatchDefault(switch ('$v') {
-            'movies' => 'Movies',
+      read: (b) => AppPreferences.onDemandIdOf(
+          b.prefs.onDemandOpens ?? b.prefs.onDemandDefault),
+      write: (b, v) async => b.prefs.setOnDemandDefault(switch ('$v') {
             'series' => 'TV Shows',
             'favourites' => AppPreferences.favouritesTab,
-            _ => 'TV',
+            _ => 'Movies',
           })),
   _switch(
       'hide_whats_new',

@@ -216,12 +216,15 @@ void main() {
     expect(favouritesRow(), findsNothing);
     prefs.setMainTabs('pill');
     await tester.pumpAndSettle();
-    // Watch's choices (the sub-pill): no Favourites.
-    expect(find.byKey(const ValueKey('top-sub-pill-watch:TV Shows')),
+    // On Demand's choices (the sub-pill, shown on one of them): no
+    // Favourites.
+    await tester.tap(find.byKey(const ValueKey('top-pill-ondemand')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('top-sub-pill-ondemand:TV Shows')),
         findsOneWidget);
     expect(
         find.byKey(const ValueKey(
-            'top-sub-pill-watch:${AppPreferences.favouritesTab}')),
+            'top-sub-pill-ondemand:${AppPreferences.favouritesTab}')),
         findsNothing);
   });
 
@@ -243,19 +246,21 @@ void main() {
     expect(favouritesRow(), findsNothing);
   });
 
-  testWidgets("top pill: its slot after Series, in Watch's sub-pill",
+  testWidgets("top pill: its slot after Series, in On Demand's sub-pill",
       (tester) async {
     await pumpHome(tester, tabs: 'pill');
+    await tester.tap(find.byKey(const ValueKey('top-pill-ondemand')));
+    await tester.pumpAndSettle();
     final slot = find.byKey(
-        const ValueKey('top-sub-pill-watch:${AppPreferences.favouritesTab}'));
+        const ValueKey('top-sub-pill-ondemand:${AppPreferences.favouritesTab}'));
     expect(slot, findsOneWidget);
     expect(
         tester
             .getTopLeft(
-                find.byKey(const ValueKey('top-sub-pill-watch:TV Shows')))
+                find.byKey(const ValueKey('top-sub-pill-ondemand:TV Shows')))
             .dx,
         lessThan(tester.getTopLeft(slot).dx));
-    // Under the main pill (Watch's sub-pill), not one of its slots.
+    // Under the main pill (On Demand's sub-pill), not one of its slots.
     expect(
         tester.getTopLeft(slot).dy,
         greaterThan(
