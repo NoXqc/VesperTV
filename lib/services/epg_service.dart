@@ -1192,7 +1192,9 @@ class EpgService extends ChangeNotifier {
       }
       return ask();
     });
-    _searchBesideUpdate = asked;
+    // A failed search must not fail every later one in the chain.
+    _searchBesideUpdate =
+        asked.then<Object?>((_) => null, onError: (_) => null);
     return asked.timeout(updateSearchWait, onTimeout: lastAnswer);
   }
 
