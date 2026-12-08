@@ -2596,7 +2596,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       : _tabFocusNode(_watchNodeKey);
 
   /// [_tabFocusNodes]' key for Watch's own node (never a tab id).
-  static const _watchNodeKey = '\u0000watch';
+  static const _watchNodeKey = '#watch';
 
   /// A Watch choice's name: "Series" for the TV Shows tab (owner: shorter);
   /// everywhere else the app keeps "TV Shows". Its own key (an empty
@@ -5430,7 +5430,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   if (tab != null) openTab(tab);
                 }
               : _openWatch),
-          onHold: (_) => unawaited(_pickWatchDefault()),
+          // One choice left: nothing to pick, a hold is a press.
+          onHold:
+              watch.length < 2 ? null : (_) => unawaited(_pickWatchDefault()),
         ),
       if (!prefs.hideArchive)
         TvPillItem(
@@ -7082,7 +7084,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   /// [_tabFocusNodes]' key for the column's More row.
-  static const _moreNodeKey = '\u0000more';
+  static const _moreNodeKey = '#more';
 
   /// The column's Watch row and, with two or more choices, its choices
   /// indented under it (always shown: calm, one row per choice). OK on
