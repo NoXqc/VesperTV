@@ -5483,8 +5483,8 @@ const Map<String, String> kPlStreams = {
       "YouTube Music nie odpowiada. Sprawdź połączenie i spróbuj ponownie.",
   "YouTube Music didn't answer. Try again.":
       "YouTube Music nie odpowiada. Spróbuj ponownie.",
-  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "YouTube nie odtwarza muzyki przy tym połączeniu: prosi o potwierdzenie, że nie jesteś botem. Używasz VPN? Spróbuj innego serwera albo go wyłącz.",
+  "YouTube is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot. Using a VPN? Try another server, or turn it off.":
+      "YouTube odrzuca tę sieć: prosi o potwierdzenie, że nie jesteś botem. Spróbuj innej sieci, na przykład hotspotu z telefonu. Używasz VPN? Spróbuj innego serwera albo go wyłącz.",
   "Removes the V-Musik tab (music from YouTube Music).":
       "Usuwa kartę V-Musik (muzyka z YouTube Music).",
   "Spotify shows a playlist's first 100 songs: the rest weren't imported.":

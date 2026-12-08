@@ -5650,8 +5650,8 @@ const Map<String, String> kItStreams = {
       "YouTube Music non ha risposto. Controlla la connessione e riprova.",
   "YouTube Music didn't answer. Try again.":
       "YouTube Music non ha risposto. Riprova.",
-  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "YouTube non riproduce musica su questa connessione: chiede di confermare che non sei un bot. Usi una VPN? Prova un altro server o disattivala.",
+  "YouTube is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot. Using a VPN? Try another server, or turn it off.":
+      "YouTube rifiuta questa rete: chiede di confermare che non sei un bot. Prova un'altra rete, come l'hotspot del telefono. Usi una VPN? Prova un altro server o disattivala.",
   "Removes the V-Musik tab (music from YouTube Music).":
       "Rimuove la scheda V-Musik (musica da YouTube Music).",
   "Spotify shows a playlist's first 100 songs: the rest weren't imported.":

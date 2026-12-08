@@ -5614,8 +5614,8 @@ const Map<String, String> kElStreams = {
       "Το YouTube Music δεν απάντησε. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά.",
   "YouTube Music didn't answer. Try again.":
       "Το YouTube Music δεν απάντησε. Δοκιμάστε ξανά.",
-  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "Το YouTube δεν παίζει μουσική σε αυτή τη σύνδεση: ζητά επιβεβαίωση ότι δεν είστε bot. Χρησιμοποιείτε VPN; Δοκιμάστε άλλον διακομιστή ή απενεργοποιήστε το.",
+  "YouTube is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot. Using a VPN? Try another server, or turn it off.":
+      "Το YouTube απορρίπτει αυτό το δίκτυο: ζητά επιβεβαίωση ότι δεν είστε bot. Δοκιμάστε άλλο δίκτυο, όπως το hotspot του κινητού σας. Χρησιμοποιείτε VPN; Δοκιμάστε άλλον διακομιστή ή απενεργοποιήστε το.",
   "Removes the V-Musik tab (music from YouTube Music).":
       "Αφαιρεί την καρτέλα V-Musik (μουσική από το YouTube Music).",
   "Spotify shows a playlist's first 100 songs: the rest weren't imported.":

@@ -5638,8 +5638,8 @@ const Map<String, String> kEsStreams = {
       "YouTube Music no respondió. Comprueba la conexión y vuelve a intentarlo.",
   "YouTube Music didn't answer. Try again.":
       "YouTube Music no respondió. Vuelve a intentarlo.",
-  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "YouTube no reproduce música en esta conexión: pide confirmar que no eres un bot. ¿Usas una VPN? Prueba otro servidor o desactívala.",
+  "YouTube is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot. Using a VPN? Try another server, or turn it off.":
+      "YouTube rechaza esta red: pide confirmar que no eres un bot. Prueba otra red, como el punto de acceso de tu teléfono. ¿Usas una VPN? Prueba otro servidor o desactívala.",
   "Removes the V-Musik tab (music from YouTube Music).":
       "Quita la pestaña V-Musik (música de YouTube Music).",
   "Spotify shows a playlist's first 100 songs: the rest weren't imported.":

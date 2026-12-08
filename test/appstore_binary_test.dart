@@ -95,7 +95,7 @@ const _streamsAllowed = {
   'From YouTube Music.',
   'YouTube Music didn\'t answer. Check the connection and try again.',
   'YouTube Music didn\'t answer. Try again.',
-  'YouTube won\'t play music on this connection: it asks to confirm you\'re not a bot. Using a VPN? Try another server, or turn it off.',
+  'YouTube is refusing this network: it asks to confirm you\'re not a bot. Try another network, like your phone\'s hotspot. Using a VPN? Try another server, or turn it off.',
   'Removes the V-Musik tab (music from YouTube Music).',
   'Spotify shows a playlist\'s first 100 songs: the rest weren\'t imported.',
   'Signed out of YouTube Music on this device.',

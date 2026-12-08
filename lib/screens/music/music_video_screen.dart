@@ -277,7 +277,7 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
     if (_closing) return;
     TopNotice.show(YouTubeStreams.instance.botCheck
         ? tr(
-            "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.")
+            "YouTube is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot. Using a VPN? Try another server, or turn it off.")
         : tr("Couldn't play the video."));
     _close();
   }

@@ -5546,8 +5546,8 @@ const Map<String, String> kDeStreams = {
       "YouTube Music hat nicht geantwortet. Prüfe die Verbindung und versuche es erneut.",
   "YouTube Music didn't answer. Try again.":
       "YouTube Music hat nicht geantwortet. Versuche es erneut.",
-  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "YouTube spielt auf dieser Verbindung keine Musik ab: Es will bestätigt haben, dass du kein Bot bist. Nutzt du ein VPN? Versuche einen anderen Server oder schalte es aus.",
+  "YouTube is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot. Using a VPN? Try another server, or turn it off.":
+      "YouTube lehnt dieses Netzwerk ab: Es will bestätigt haben, dass du kein Bot bist. Versuche ein anderes Netzwerk, etwa den Hotspot deines Handys. Nutzt du ein VPN? Versuche einen anderen Server oder schalte es aus.",
   "Removes the V-Musik tab (music from YouTube Music).":
       "Entfernt den Tab V-Musik (Musik von YouTube Music).",
   "Spotify shows a playlist's first 100 songs: the rest weren't imported.":
