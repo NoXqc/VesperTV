@@ -152,10 +152,10 @@ class PlaylistManager extends ChangeNotifier {
   /// After startup: checks now and every 10 minutes. A TV box is rarely
   /// cold-started (Back > Exit only hides the app), so a launch-time check
   /// alone would almost never run there.
-  void startEventChannelRefresh() {
+  Future<void> startEventChannelRefresh() {
     _eventRefreshTimer ??= Timer.periodic(const Duration(minutes: 10),
         (_) => unawaited(refreshEventChannelsIfStale()));
-    unawaited(refreshEventChannelsIfStale());
+    return refreshEventChannelsIfStale();
   }
 
   /// One playlist at a time, only while the app is on screen (no downloads

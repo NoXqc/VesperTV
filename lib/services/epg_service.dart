@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import '../models/epg_program.dart';
 import 'channel_name_events.dart';
 import 'perf_diagnostics.dart';
+import 'startup_jobs.dart';
 import '../utils/constants.dart';
 import 'epg_database.dart';
 import 'epg_channel_info.dart';
@@ -1295,7 +1296,8 @@ class EpgService extends ChangeNotifier {
       _searchIndexAfterUpdate = true;
       return;
     }
-    if (PerfDiagnostics.activeJobs.isNotEmpty && waited < _maxIndexWaits) {
+    if ((PerfDiagnostics.activeJobs.isNotEmpty || StartupJobs.launching) &&
+        waited < _maxIndexWaits) {
       unawaited(Future<void>.delayed(const Duration(minutes: 1),
           () => buildSearchIndexWhenIdle(waited + 1)));
       return;

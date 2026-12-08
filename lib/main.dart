@@ -54,6 +54,7 @@ import 'services/held_ok_repeat.dart';
 import 'services/app_exit.dart';
 import 'services/remote_buttons.dart';
 import 'services/channel_numbers.dart';
+import 'services/startup_jobs.dart';
 import 'services/startup_quiet.dart';
 import 'services/launcher_channels.dart';
 import 'services/launcher_search.dart';
@@ -550,13 +551,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   void _buildCatalogIndexesWhenIdle([int waited = 0]) {
     // Ten minutes at most: a job that never ends must not leave Search
     // without its indexes.
-    if ((PerfDiagnostics.activeJobs.isNotEmpty || _epgService.isLoading) &&
+    if ((PerfDiagnostics.activeJobs.isNotEmpty ||
+            StartupJobs.launching ||
+            _epgService.isLoading) &&
         waited < 10) {
       unawaited(Future<void>.delayed(const Duration(minutes: 1),
           () => _buildCatalogIndexesWhenIdle(waited + 1)));
       return;
     }
-    unawaited(_catalogDb.buildSearchIndexes());
+    unawaited(StartupJobs.run('searchIndex', _catalogDb.buildSearchIndexes));
   }
 
   void _useMusicServer() {
@@ -1314,9 +1317,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         'catalog': _playlistManager.pingCatalog,
         'epg': _epgService.pingDatabase,
       });
-      unawaited(Future<void>.delayed(const Duration(seconds: 90), () {
-        unawaited(_playlistManager.logCatalogSize().catchError((_) {}));
-      }));
+      unawaited(Future<void>.delayed(const Duration(seconds: 90)).then((_) =>
+          StartupJobs.run('catalogSize', _playlistManager.logCatalogSize)));
       // Search's catalog indexes, well after the launch's own work (cold
       // start never waits for them; never during it either: LOG-XDMFCK).
       unawaited(Future<void>.delayed(
@@ -1834,8 +1836,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // TV Shows groups filled in one by one after each cold launch).
       final catalogDb = _playlistManager.hasCatalogDb;
       if (!didSync && catalogDb && fast) {
-        unawaited(StartupQuiet.after(const Duration(seconds: 2))
-            .then((_) => _preloadCatalogs(gentle: true)));
+        unawaited(
+            StartupQuiet.after(const Duration(seconds: 2)).then((_) async {
+          // The guide's first read (begun on the splash) goes first.
+          await _epgService
+              .init()
+              .timeout(const Duration(seconds: 30))
+              .catchError((_) {});
+          await StartupJobs.run(
+              'preload', () => _preloadCatalogs(gentle: true));
+        }));
       } else if (!didSync && catalogDb) {
         await _preloadCatalogs();
       }
@@ -1943,6 +1953,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       if (!mounted) return;
       PerfDiagnostics.mark('ui');
       StartupQuiet.uiShown();
+      StartupJobs.begin();
       // Started as the device's assistant (VoiceBridge.onIntent).
       unawaited(VoiceInput.instance.takeAssist().then((assist) {
         if (assist && mounted) {
@@ -1986,12 +1997,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // Trakt/Simkl: movies watched or paused elsewhere get their mark /
       // resume point (a no-op without an account). Late, off the busy
       // first seconds after the splash.
-      unawaited(Future<void>.delayed(const Duration(seconds: 20)).then(
-          (_) => TrackerSync.instance.syncCatalog(_storage, _playlistManager)));
+      unawaited(Future<void>.delayed(const Duration(seconds: 20)).then((_) =>
+          StartupJobs.run(
+              'trackers',
+              () => TrackerSync.instance
+                  .syncCatalog(_storage, _playlistManager))));
       // Weekly automatic backup when switched on (Settings > Backup &
       // restore); a no-op otherwise.
-      unawaited(Future<void>.delayed(const Duration(seconds: 40))
-          .then((_) => BackupService(_storage).maybeAutoBackup()));
+      unawaited(Future<void>.delayed(const Duration(seconds: 40)).then((_) =>
+          StartupJobs.run(
+              'backup', () => BackupService(_storage).maybeAutoBackup())));
       // Recordings: states of anything that ran while the app was closed,
       // then the auto-recorded team's next games (needs the guide).
       // Windows: downloads only (DesktopRecorder), resumed here. Apple TV /
@@ -2002,14 +2017,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             .then((_) => RecordingService.instance.init()));
       }
       if (RecordingService.supported) {
-        unawaited(Future<void>.delayed(const Duration(seconds: 60))
-            .then((_) => _refreshAutoRecordings()));
+        unawaited(Future<void>.delayed(const Duration(seconds: 60)).then(
+            (_) => StartupJobs.run('autoRecordings', _refreshAutoRecordings)));
         unawaited(
             Future<void>.delayed(const Duration(seconds: 75)).then((_) async {
           if (!mounted) return;
           _seriesGuideStamp = _epgService.lastUpdated;
           _epgService.addListener(_guideUpdatedForSeries);
-          await _refreshSeriesRecordings();
+          await StartupJobs.run('seriesRecordings', _refreshSeriesRecordings);
         }));
       }
       unawaited(() async {
@@ -2017,11 +2032,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         PerfDiagnostics.mark('playbackInit');
         // The launcher's rows as of now (the last session may have ended
         // before it could send them), after the launch's busy seconds.
-        unawaited(StartupQuiet.after(const Duration(seconds: 20))
-            .then((_) => LauncherChannels.instance.publish()));
+        unawaited(StartupQuiet.after(const Duration(seconds: 20)).then((_) =>
+            StartupJobs.run(
+                'launcherRows', () => LauncherChannels.instance.publish())));
         // The launcher search's index, once the lists have settled.
-        unawaited(StartupQuiet.after(const Duration(seconds: 45))
-            .then((_) => LauncherSearch.instance.refresh()));
+        unawaited(StartupQuiet.after(const Duration(seconds: 45)).then((_) =>
+            StartupJobs.run(
+                'launcherSearch', () => LauncherSearch.instance.refresh())));
         await Future.wait([
           _autoResumeLastChannel(),
           PerfDiagnostics.task('epgInit', _epgService.init),
@@ -2042,12 +2059,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         // comment for why this is a launch-time due-check rather than an
         // in-process weekly timer.
         await StartupQuiet.after(const Duration(seconds: 10));
-        await _playlistManager.refreshWhatsNewTmdbIfDue();
+        await StartupJobs.run(
+            'whatsNewTmdb', _playlistManager.refreshWhatsNewTmdbIfDue);
         // Event channels ("NBA 01: ... @ 7 Nov 04:58 PM ET") are renamed
         // daily: their live list is fetched again when it's over an hour
         // old, now and every 10 minutes while the app is on screen.
         await StartupQuiet.after(const Duration(seconds: 14));
-        _playlistManager.startEventChannelRefresh();
+        await StartupJobs.run(
+            'liveRefresh', _playlistManager.startEventChannelRefresh);
       }());
     } catch (e) {
       // Surfaces any unexpected startup failure as a retryable screen

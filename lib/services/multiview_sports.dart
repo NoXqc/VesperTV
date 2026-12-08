@@ -82,6 +82,10 @@ class MultiviewSports {
         favoriteLeagueId: storage.getSportsFavoriteLeague());
   }
 
+  /// Tests: stands in for the scores feed and the channel match.
+  @visibleForTesting
+  static Future<List<LiveGameChannel>> Function(bool match)? debugGames;
+
   /// Last time each game was seen live or upcoming this session.
   static final Map<String, DateTime> _lastUnfinished = {};
 
@@ -170,6 +174,8 @@ class MultiviewSports {
     required bool liveOnly,
     bool match = true,
   }) async {
+    final fake = debugGames;
+    if (fake != null) return fake(match);
     final list = leagues(storage);
     if (list.isEmpty) return const [];
     final games = (await SportsService.instance
