@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -51,8 +53,12 @@ class _Epg extends EpgService {
   final bool programmes;
   final _at = DateTime.now();
 
-  /// Programme searches asked of the guide.
+  /// Programme searches asked of the guide, and their words.
   int calls = 0;
+  final asked = <String>[];
+
+  /// Holds every answer until completed (a slow guide).
+  Completer<void>? gate;
 
   @override
   Future<List<EpgProgram>> searchProgrammes(String query,
@@ -61,6 +67,8 @@ class _Epg extends EpgService {
       int limit = 300,
       int sieve = 1000}) async {
     calls++;
+    asked.add(query);
+    await gate?.future;
     return !programmes || !query.toLowerCase().contains('tsn')
         ? const []
         : [
@@ -140,6 +148,8 @@ void main() {
             home: const SearchScreen(initialScope: 'all'))));
     if (text != null) {
       await tester.enterText(find.byType(TextField), text);
+      // Results follow the text once typing pauses.
+      await tester.pump(const Duration(milliseconds: 400));
     }
     await tester.pumpAndSettle();
   }
@@ -399,6 +409,8 @@ void main() {
         // On TV the field takes typing after OK (TvTextFieldGate).
         await press(tester, LogicalKeyboardKey.select);
         await tester.enterText(find.byType(TextField), 'tsn');
+        // Results follow the text once typing pauses.
+        await tester.pump(const Duration(milliseconds: 400));
         await tester.pumpAndSettle();
         // The keyboard closes (Back on the remote): the field is read-only
         // again and Down goes to the results.
@@ -472,11 +484,51 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(epg.calls, 0, reason: 'nothing typed');
     await tester.enterText(find.byType(TextField), 'ts');
+    // Results follow the text once typing pauses.
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(epg.calls, 0, reason: 'two letters');
     await tester.enterText(find.byType(TextField), 'tsn');
+    // Results follow the text once typing pauses.
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(epg.calls, 1);
+    await done(tester);
+  });
+
+  // LOG-EV8DPH (owner's work Fire Stick, 2026-12-08): every keystroke
+  // rebuilt the page (425-517 ms) and asked the catalog again, queries
+  // queueing up behind each other.
+  testWidgets('typing quickly asks once, when typing pauses', (tester) async {
+    await pump(tester, programmes: true, text: null);
+    for (final t in ['t', 'ts', 'tsn', 'tsn h', 'tsn ho']) {
+      await tester.enterText(find.byType(TextField), t);
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(epg.asked, isEmpty, reason: 'still typing');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(epg.asked, ['tsn ho']);
+    await done(tester);
+  });
+
+  testWidgets('a slow answer: words typed meanwhile wait, the newest only',
+      (tester) async {
+    await pump(tester, programmes: true, text: null);
+    final gate = epg.gate = Completer<void>();
+    Future<void> typeAndPause(String t) async {
+      await tester.enterText(find.byType(TextField), t);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await typeAndPause('tsn');
+    await typeAndPause('tsn h');
+    await typeAndPause('tsn ho');
+    expect(epg.asked, ['tsn'], reason: 'one at a time');
+    epg.gate = null;
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(epg.asked, ['tsn', 'tsn ho'], reason: 'the newest words only');
     await done(tester);
   });
 
