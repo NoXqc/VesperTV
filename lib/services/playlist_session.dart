@@ -2475,6 +2475,7 @@ class PlaylistSession {
   /// when it ran to the end ([stop]: see [refreshAllCategories]).
   Future<bool> runFullCatalogSync({bool Function()? stop}) async {
     if (!isXtream) return false;
+    GoneSeries.forget(profile.id);
     await loadFromXtream();
     if (stop?.call() ?? false) return false;
     return refreshAllCategories(stop: stop);

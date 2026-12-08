@@ -4693,6 +4693,7 @@ class PlaylistManager extends ChangeNotifier {
       // get_series_info's fanart — the hero/carousel backdrop for this
       // show from now on, persisted so it isn't refetched next launch.
       _stampSeriesImages(series, result.details);
+      if (GoneSeries.remove(series.id)) notifyListeners();
       return result;
     }, onError: (Object e, StackTrace st) {
       // The provider lists the show but has no episodes for it (a movie

@@ -46,6 +46,17 @@ void main() {
         ['WAR']);
   });
 
+  test('a hidden show comes back: it loads again, or its playlist updates', () {
+    GoneSeries.add(_show(1, 'WAR').id);
+    GoneSeries.add('p2::series_1');
+    expect(GoneSeries.remove(_show(1, 'WAR').id), isTrue);
+    expect(GoneSeries.remove(_show(1, 'WAR').id), isFalse);
+    GoneSeries.add(_show(1, 'WAR').id);
+    GoneSeries.forget('p');
+    expect(GoneSeries.has(_show(1, 'WAR').id), isFalse);
+    expect(GoneSeries.has('p2::series_1'), isTrue, reason: 'another playlist');
+  });
+
   for (final (gone, text) in [
     (
       true,

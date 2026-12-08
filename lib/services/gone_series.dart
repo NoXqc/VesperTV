@@ -6,7 +6,9 @@
 /// under TV Shows; its movie copy plays). Kept for the app run: the TV
 /// Shows rows, Expand catalog and Search leave them out after the first
 /// try, and the show page says why instead of "Failed to load episodes".
-/// Never saved: the provider may fix its list, and the next run tries again.
+/// Never saved: the provider may fix its list. A show comes back when it
+/// loads again (Favourites, Continue Watching), when its playlist is
+/// updated, or at the next run (an Android TV box can keep one for days).
 library;
 
 class GoneSeries {
@@ -19,6 +21,13 @@ class GoneSeries {
 
   /// True when [id] is new.
   static bool add(String id) => _ids.add(id);
+
+  /// It loaded after all. True when it was gone.
+  static bool remove(String id) => _ids.remove(id);
+
+  /// Update Content: [playlistId]'s shows are tried again.
+  static void forget(String playlistId) =>
+      _ids.removeWhere((id) => id.startsWith('$playlistId::'));
 
   static bool get isEmpty => _ids.isEmpty;
 
