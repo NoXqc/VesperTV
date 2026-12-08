@@ -2064,6 +2064,14 @@
     "url": "https://vespertv.app/remote.html#Sync"
   },
   {
+    "id": "98bd43b20e7cc233",
+    "category": "Sync",
+    "title": "Play your music on the TV",
+    "answer": "Search on your phone and send it to the TV: a song (then songs like it), an album, a playlist, your Liked songs or an artist's Mix. From Now playing the whole queue goes (a very long one is cut to about 150 songs) and the song goes on where it was; the phone pauses. The TV opens V-Musik and plays it with its own V-Musik, so a Kids profile there only gets what its own search would show. TVs that can't play music (Apple TV, a hidden V-Musik tab) say so and nothing is sent; an older VesperTV asks you to update it.",
+    "controls": "Phone, V-Musik: hold a song > Play on TV · Play on TV on an album, playlist or artist page · Now playing ⋯ > Play on TV ANDROID PHONES",
+    "url": "https://vespertv.app/remote.html#Sync"
+  },
+  {
     "id": "64e150edfad0f0f7",
     "category": "Sync",
     "title": "Let phones play on this TV",

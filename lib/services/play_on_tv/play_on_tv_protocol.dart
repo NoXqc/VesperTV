@@ -8,6 +8,8 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as hash;
 import 'package:cryptography/cryptography.dart';
 
+import '../music/music_models.dart' show MusicArtistRef, MusicTrack;
+
 /// **Play on TV** (owner + Discord, 2026-12-07: "Play on TV option from a
 /// phone. Using same wifi or maybe with syncd devices"): a phone picks a
 /// live channel, a movie, an episode or a Media Hub title, picks a TV by
@@ -38,8 +40,22 @@ const int kPlayOnTvHttpPort = 47632;
 
 const int kPlayOnTvVersion = 1;
 
+/// A TV's features, as its beacon, `hello` and sync label list them: what
+/// it takes beyond the first Play on TV build's kinds. A TV with no list at
+/// all is that first build; a list without a feature can't do it. A phone
+/// never sends a kind the TV doesn't list.
+const String kPlayOnTvMusicFeature = 'music';
+
+/// A feature list as sent ([kPlayOnTvMusicFeature]); null = none sent.
+List<String>? playOnTvFeatures(Object? json) => json is List
+    ? [
+        for (final f in json.take(16))
+          if (f is String) f
+      ]
+    : null;
+
 /// What a phone sends: the kinds a TV knows how to find.
-enum PlayOnTvKind { live, movie, episode, show, hub }
+enum PlayOnTvKind { live, movie, episode, show, hub, music }
 
 /// What the TV did with a message. [name] is the wire code.
 enum PlayOnTvResult {
@@ -61,13 +77,19 @@ enum PlayOnTvResult {
   /// Something else went wrong on the TV.
   failed,
 
+  /// The TV has no V-Musik for this profile (Apple TV, the tab hidden).
+  nomusic,
+
   // Only on the phone (never sent by a TV):
 
   /// VesperTV isn't open on the TV (the relay says so).
   offline,
 
   /// Neither the Wi-Fi nor the relay reached the TV.
-  unreachable;
+  unreachable,
+
+  /// The TV's VesperTV is too old for what was picked: not sent.
+  update;
 
   static PlayOnTvResult parse(Object? code) => PlayOnTvResult.values
       .firstWhere((r) => r.name == code, orElse: () => PlayOnTvResult.failed);
@@ -142,6 +164,124 @@ class PlayOnTvHubRef {
   }
 }
 
+/// What of V-Musik a phone sends: a song (then its radio), the queue as it
+/// is, a list of the phone's own, an album or YouTube Music playlist, or an
+/// artist's Mix.
+enum PlayOnTvMusicType { song, queue, list, album, playlist, mix }
+
+/// V-Musik's part of a [PlayOnTvItem]: ids and titles (and each song's
+/// cover address), never a sound's address: the TV asks its own V-Musik.
+class PlayOnTvMusic {
+  const PlayOnTvMusic(
+      {required this.type,
+      this.title = '',
+      this.id = '',
+      this.params,
+      this.tracks = const [],
+      this.index = 0});
+
+  final PlayOnTvMusicType type;
+
+  /// The list's, album's or artist's name (the TV's "Playing from").
+  final String title;
+
+  /// An album's / playlist's / artist's browse id (and its params).
+  final String id;
+  final String? params;
+
+  /// The song, the queue or the list; an album's or playlist's songs too,
+  /// for one only the phone's account can open.
+  final List<MusicTrack> tracks;
+
+  /// Where [tracks] starts (the queue's playing song).
+  final int index;
+
+  /// The most the songs may take: the relay takes 16 KB a message.
+  static const budget = 12000;
+
+  /// [tracks] cut to what one message holds, keeping [index]'s song, what
+  /// follows it, then what came before. Every song kept goes with its id,
+  /// title and artist; the nearest ones with their cover and album too
+  /// while there's room. The TV's radio carries on after the last one.
+  static ({List<MusicTrack> tracks, int index}) fit(
+      List<MusicTrack> tracks, int index,
+      {int budget = PlayOnTvMusic.budget}) {
+    if (tracks.isEmpty) return (tracks: const <MusicTrack>[], index: 0);
+    final at = index.clamp(0, tracks.length - 1);
+    int size(MusicTrack t) => utf8.encode(jsonEncode(t.toJson())).length + 1;
+    String cut(String s) => s.length > 80 ? s.substring(0, 80) : s;
+    final kept = <int, MusicTrack>{};
+    var used = 0;
+    final order = [
+      for (var i = at; i < tracks.length; i++) i,
+      for (var i = at - 1; i >= 0; i--) i,
+    ];
+    for (final (n, i) in order.indexed) {
+      final t = tracks[i];
+      final small = MusicTrack(
+          videoId: t.videoId,
+          title: cut(t.title),
+          artists: [
+            if (t.artists.isNotEmpty) MusicArtistRef(cut(t.artistLine))
+          ],
+          duration: t.duration);
+      // The playing song and the next few go whole whatever the length.
+      final pick = n < 12 && used + size(t) <= budget ? t : small;
+      if (used + size(pick) > budget) break;
+      used += size(pick);
+      kept[i] = pick;
+    }
+    for (final i in order) {
+      final small = kept[i];
+      if (small == null || identical(small, tracks[i])) continue;
+      final extra = size(tracks[i]) - size(small);
+      if (used + extra > budget) continue;
+      used += extra;
+      kept[i] = tracks[i];
+    }
+    final places = kept.keys.toList()..sort();
+    return (
+      tracks: [for (final i in places) kept[i]!],
+      index: places.indexOf(at).clamp(0, places.length),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+        'y': type.name,
+        if (title.isNotEmpty) 't': title,
+        if (id.isNotEmpty) 'i': id,
+        if (params != null) 'p': params,
+        if (tracks.isNotEmpty) 's': [for (final t in tracks) t.toJson()],
+        if (index > 0) 'x': index,
+      };
+
+  static PlayOnTvMusic? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final type =
+        PlayOnTvMusicType.values.where((t) => t.name == json['y']).firstOrNull;
+    if (type == null) return null;
+    final id = json['i'] is String ? json['i'] as String : '';
+    final songs = json['s'];
+    final tracks = <MusicTrack>[
+      if (songs is List)
+        for (final s in songs.take(500))
+          if (MusicTrack.fromJson(s) case final track?) track
+    ];
+    final byId = type == PlayOnTvMusicType.album ||
+        type == PlayOnTvMusicType.playlist ||
+        type == PlayOnTvMusicType.mix;
+    if (byId ? id.isEmpty : tracks.isEmpty) return null;
+    final index = _int(json['x']);
+    return PlayOnTvMusic(
+        type: type,
+        title: json['t'] is String ? json['t'] as String : '',
+        id: id,
+        params: json['p'] is String ? json['p'] as String : null,
+        tracks: tracks,
+        index: index >= 0 && index < tracks.length ? index : 0);
+  }
+}
+
 /// One thing to play, named so the TV can find its own copy: the playlist
 /// ([PlayOnTvPlaylistRef]) + the provider's raw id, with the name, group
 /// and season / episode numbers when that fails. Never a stream address:
@@ -158,6 +298,7 @@ class PlayOnTvItem {
     this.season = 0,
     this.episode = 0,
     this.hub,
+    this.music,
   });
 
   final PlayOnTvKind kind;
@@ -179,6 +320,7 @@ class PlayOnTvItem {
   /// 0 = not known.
   final int season, episode;
   final PlayOnTvHubRef? hub;
+  final PlayOnTvMusic? music;
 
   /// What the TV and the phone call it in their notices.
   String get title =>
@@ -201,6 +343,7 @@ class PlayOnTvItem {
         if (season > 0) 'se': season,
         if (episode > 0) 'ep': episode,
         if (hub != null) 'h': hub!.toJson(),
+        if (music != null) 'mu': music!.toJson(),
       };
 
   static PlayOnTvItem? fromJson(Object? json) {
@@ -210,6 +353,8 @@ class PlayOnTvItem {
     if (kind == null) return null;
     final hub = PlayOnTvHubRef.fromJson(json['h']);
     if (kind == PlayOnTvKind.hub && hub == null) return null;
+    final music = PlayOnTvMusic.fromJson(json['mu']);
+    if (kind == PlayOnTvKind.music && music == null) return null;
     return PlayOnTvItem(
       kind: kind,
       name: json['n'] as String,
@@ -221,6 +366,7 @@ class PlayOnTvItem {
       season: _int(json['se']),
       episode: _int(json['ep']),
       hub: hub,
+      music: music,
     );
   }
 }
@@ -299,7 +445,8 @@ class PlayOnTvBeacon {
       required this.name,
       this.kind = 'tv',
       required this.port,
-      this.syncTag = ''});
+      this.syncTag = '',
+      this.features});
 
   /// The TV's random Play on TV id (also in its sync label).
   final String id;
@@ -311,6 +458,9 @@ class PlayOnTvBeacon {
   /// [PlayOnTvSyncKeys.tagFor] its id on its sync ('' = not syncing): a
   /// phone on the same sync recognises it; nobody else learns anything.
   final String syncTag;
+
+  /// See [kPlayOnTvMusicFeature].
+  final List<String>? features;
 
   static List<int> probe() =>
       utf8.encode(jsonEncode({'vtv': 'play?', 'v': kPlayOnTvVersion}));
@@ -332,6 +482,7 @@ class PlayOnTvBeacon {
         'k': kind,
         'p': port,
         if (syncTag.isNotEmpty) 'st': syncTag,
+        if (features != null) 'f': features,
       }));
 
   static PlayOnTvBeacon? decode(List<int> data) {
@@ -351,7 +502,8 @@ class PlayOnTvBeacon {
           name: m['n'] as String,
           kind: m['k'] is String ? m['k'] as String : 'tv',
           port: port,
-          syncTag: m['st'] is String ? m['st'] as String : '');
+          syncTag: m['st'] is String ? m['st'] as String : '',
+          features: playOnTvFeatures(m['f']));
     } catch (_) {
       return null;
     }

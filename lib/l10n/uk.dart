@@ -5494,6 +5494,9 @@ const Map<String, String> kUkStreams = {
   "Press OK on {tv} to allow this phone":
       "Натисніть OK на {tv}, щоб дозволити цей телефон",
   "Couldn't reach {tv}": "Не вдалося зв'язатися з {tv}",
+  "{tv} can't play music": "{tv} не може відтворювати музику",
+  "Can't play music": "Не відтворює музику",
+  "Update VesperTV on this TV": "Оновіть VesperTV на цьому телевізорі",
   "Couldn't play on {tv}": "Не вдалося відтворити на {tv}",
   "Allow {phone} to play on this TV?":
       "Дозволити {phone} відтворювати на цьому телевізорі?",

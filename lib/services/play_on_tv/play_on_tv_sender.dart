@@ -24,6 +24,7 @@ class PlayOnTvTv {
     this.synced = false,
     this.relayOnline = false,
     this.syncTag = '',
+    this.features,
   });
 
   String name;
@@ -51,6 +52,11 @@ class PlayOnTvTv {
   bool relayOnline;
   String syncTag;
 
+  /// What it takes, from its Wi-Fi answer or its sync label.
+  List<String>? features;
+
+  bool get playsMusic => features?.contains(kPlayOnTvMusicFeature) ?? false;
+
   /// Something can reach it now (a sync TV not open is listed, dimmed).
   bool get reachable => onWifi || relayOnline;
 
@@ -66,11 +72,13 @@ class PlayOnTvSyncedDevice {
     this.receiverId,
     this.lanHost,
     this.lanPort,
+    this.features,
     this.online = false,
   });
   final String slot, name, kind;
   final String? receiverId, lanHost;
   final int? lanPort;
+  final List<String>? features;
   final bool online;
 }
 
@@ -128,7 +136,8 @@ class PlayOnTvSender {
             id: b.id,
             address: d.address,
             port: b.port,
-            syncTag: b.syncTag)
+            syncTag: b.syncTag,
+            features: b.features)
           ..onWifi = true;
         // An iPhone's refused broadcast can come back as a socket error.
       }, onError: (Object _) {});
@@ -234,7 +243,10 @@ class PlayOnTvSender {
           ..onWifi = true
           ..address = tv.address
           ..port = tv.port
-          ..syncTag = tv.syncTag;
+          ..syncTag = tv.syncTag
+          ..features = tv.features;
+      } else if (!existing.onWifi) {
+        existing.features ??= tv.features;
       }
       existing
         ..slot ??= tv.slot
@@ -265,6 +277,7 @@ class PlayOnTvSender {
             port: d.lanPort,
             slot: d.slot,
             synced: true,
+            features: d.features,
             relayOnline: d.online && access?.relayRoot != null));
       }
       onUpdate?.call(list());
@@ -303,6 +316,11 @@ class PlayOnTvSender {
       }
     }
     final root = access?.relayRoot;
+    // Never sent to a TV that can't play it.
+    if (item.kind == PlayOnTvKind.music && !tv.playsMusic) {
+      return PlayOnTvAnswer(
+          !tv.reachable ? PlayOnTvResult.offline : _noMusic(tv.features));
+    }
     if (tv.slot != null && access != null && root != null) {
       final answer = await _sendRelay(tv.slot!, message, access, root);
       log('PlayOnTv: sent through the sync: ${answer.result.name}');
@@ -311,6 +329,10 @@ class PlayOnTvSender {
     log('PlayOnTv: no way to reach the TV');
     return const PlayOnTvAnswer(PlayOnTvResult.unreachable);
   }
+
+  /// Why a TV with [features] gets no music: an older build, or none.
+  static PlayOnTvResult _noMusic(List<String>? features) =>
+      features == null ? PlayOnTvResult.update : PlayOnTvResult.nomusic;
 
   /// Null when the Wi-Fi didn't reach the TV (the relay is tried next).
   Future<PlayOnTvAnswer?> _sendLan(
@@ -332,6 +354,13 @@ class PlayOnTvSender {
     if (id is! String || challenge is! String) return null;
     // A stale address from an old label: someone else's TV answered.
     if (tv.id != null && tv.id != id) return null;
+    // What it takes now, from the TV itself.
+    if (message.item.kind == PlayOnTvKind.music) {
+      final features = playOnTvFeatures(hello['f']);
+      if (!(features?.contains(kPlayOnTvMusicFeature) ?? false)) {
+        return PlayOnTvAnswer(_noMusic(features));
+      }
+    }
     final tag = hello['st'];
     final sync =
         access != null && tag is String && tag == access.keys.tagFor(id);

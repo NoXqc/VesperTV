@@ -155,6 +155,8 @@ Future<PlayOnTvTarget?> resolvePlayOnTv(
       final show = await _show(item, catalog, playlists);
       return show == null ? null : PlayOnTvShowPage(show);
     case PlayOnTvKind.hub:
+    // V-Musik's: play_on_tv_music.dart.
+    case PlayOnTvKind.music:
       return null;
   }
 }

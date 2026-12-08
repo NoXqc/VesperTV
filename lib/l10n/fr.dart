@@ -5686,6 +5686,9 @@ const Map<String, String> kFrStreams = {
   "Press OK on {tv} to allow this phone":
       "Appuyez sur OK sur {tv} pour autoriser ce téléphone",
   "Couldn't reach {tv}": "Impossible de joindre {tv}",
+  "{tv} can't play music": "{tv} ne peut pas lire de musique",
+  "Can't play music": "Ne peut pas lire de musique",
+  "Update VesperTV on this TV": "Mettez à jour VesperTV sur ce téléviseur",
   "Couldn't play on {tv}": "Impossible de lire sur {tv}",
   "Allow {phone} to play on this TV?":
       "Autoriser {phone} à lire sur cette télé ?",

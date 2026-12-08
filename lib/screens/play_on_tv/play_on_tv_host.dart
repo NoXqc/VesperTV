@@ -13,8 +13,11 @@ import '../../models/xtream_series.dart';
 import '../../services/archive_service.dart';
 import '../../services/desktop_mini_player.dart';
 import '../../services/external_player.dart';
+import '../../services/music/music_catalog.dart';
+import '../../services/music/music_player.dart';
 import '../../services/parental_pin.dart';
 import '../../services/play_on_tv/play_on_tv.dart';
+import '../../services/play_on_tv/play_on_tv_music.dart';
 import '../../services/play_on_tv/play_on_tv_resolve.dart';
 import '../../services/playback_service.dart';
 import '../../services/playlist_manager.dart';
@@ -65,6 +68,7 @@ class PlayOnTvHost {
       return const PlayOnTvAnswer(PlayOnTvResult.failed);
     }
     if (item.kind == PlayOnTvKind.hub) return _hub(message, from);
+    if (item.kind == PlayOnTvKind.music) return _music(message, from);
     final target = await resolvePlayOnTv(item, _catalog);
     if (target == null) return _missing(item, from);
     final Channel channel;
@@ -186,6 +190,34 @@ class PlayOnTvHost {
     }
     _from(from, message.item.title);
     return PlayOnTvAnswer(PlayOnTvResult.playing, title: message.item.title);
+  }
+
+  /// V-Musik: found through this TV's own, then its tab opens and plays
+  /// (starting music stops the live channel, as picking it here does).
+  Future<PlayOnTvAnswer> _music(PlayOnTvMessage message, String from) async {
+    final item = message.item;
+    if (!MusicPlayer.supported || storage.getHideMusic()) {
+      return PlayOnTvAnswer(PlayOnTvResult.nomusic, title: item.title);
+    }
+    final plan = await resolvePlayOnTvMusic(item.music!,
+        catalog: MusicCatalog.current,
+        kids: playlist.activeViewerRestricted,
+        positionMs: message.positionMs);
+    final play = plan.play;
+    if (play == null) {
+      debugPrint('PlayOnTv: music ${item.music!.type.name} not played '
+          '(${plan.result.name})');
+      TopNotice.show(tr('{phone} sent {title}: not on this TV',
+          {'phone': from, 'title': item.title}));
+      return PlayOnTvAnswer(plan.result, title: item.title);
+    }
+    if (!await host.openSection('music')) {
+      return PlayOnTvAnswer(PlayOnTvResult.failed, title: item.title);
+    }
+    final player = MusicPlayer.instance..restore();
+    await play(player);
+    _from(from, item.title);
+    return PlayOnTvAnswer(PlayOnTvResult.playing, title: item.title);
   }
 
   PlayOnTvAnswer _missing(PlayOnTvItem item, String from) {

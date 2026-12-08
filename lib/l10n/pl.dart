@@ -5509,6 +5509,9 @@ const Map<String, String> kPlStreams = {
   "Press OK on {tv} to allow this phone":
       "Naciśnij OK na: {tv}, aby zezwolić temu telefonowi",
   "Couldn't reach {tv}": "Nie można połączyć z: {tv}",
+  "{tv} can't play music": "{tv} nie odtwarza muzyki",
+  "Can't play music": "Nie odtwarza muzyki",
+  "Update VesperTV on this TV": "Zaktualizuj VesperTV na tym telewizorze",
   "Couldn't play on {tv}": "Nie można odtworzyć na: {tv}",
   "Allow {phone} to play on this TV?":
       "Zezwolić telefonowi {phone} na odtwarzanie na tym telewizorze?",

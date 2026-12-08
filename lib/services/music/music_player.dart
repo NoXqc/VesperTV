@@ -154,7 +154,10 @@ class MusicPlayer extends ChangeNotifier {
   /// An album / playlist / list of songs from [start]; when it ends, a radio
   /// of its last song carries on ([autoplay]).
   Future<void> playList(List<MusicTrack> songs,
-      {int start = 0, String? from, bool shuffled = false}) async {
+      {int start = 0,
+      String? from,
+      bool shuffled = false,
+      Duration position = Duration.zero}) async {
     if (songs.isEmpty) return;
     var list = List.of(songs);
     var at = start.clamp(0, list.length - 1);
@@ -169,7 +172,7 @@ class MusicPlayer extends ChangeNotifier {
       }
       at = 0;
     }
-    await _start(list, at, from: from);
+    await _start(list, at, from: from, position: position);
     if (shuffled) {
       shuffle = true;
       _unshuffled = List.of(songs);
@@ -198,7 +201,9 @@ class MusicPlayer extends ChangeNotifier {
   }
 
   Future<void> _start(List<MusicTrack> songs, int index,
-      {String? from, MusicTrack? radioSeed}) async {
+      {String? from,
+      MusicTrack? radioSeed,
+      Duration position = Duration.zero}) async {
     await stopVideo?.call();
     _queue = List.of(songs);
     _index = index;
@@ -210,13 +215,13 @@ class MusicPlayer extends ChangeNotifier {
     _failures.clear();
     _skippedInRow = 0;
     _counted = null;
-    _position = Duration.zero;
+    _position = position;
     _positionAt = _now();
     duration = current?.duration;
     playWhenReady = true;
     buffering = true;
     notifyListeners();
-    await _eng.setQueue(_queue, _index);
+    await _eng.setQueue(_queue, _index, position: position);
     _engineHasQueue = true;
     await _sendEngineSettings();
     if (radioSeed != null) {

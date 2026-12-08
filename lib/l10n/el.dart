@@ -5639,6 +5639,9 @@ const Map<String, String> kElStreams = {
   "Press OK on {tv} to allow this phone":
       "Πατήστε OK στο {tv} για να επιτρέψετε αυτό το κινητό",
   "Couldn't reach {tv}": "Δεν ήταν δυνατή η σύνδεση με το {tv}",
+  "{tv} can't play music": "Το {tv} δεν μπορεί να παίξει μουσική",
+  "Can't play music": "Δεν παίζει μουσική",
+  "Update VesperTV on this TV": "Ενημερώστε το VesperTV σε αυτή την τηλεόραση",
   "Couldn't play on {tv}": "Δεν ήταν δυνατή η αναπαραγωγή στο {tv}",
   "Allow {phone} to play on this TV?":
       "Να επιτραπεί στο {phone} η αναπαραγωγή σε αυτή την τηλεόραση;",

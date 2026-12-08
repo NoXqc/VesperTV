@@ -5675,6 +5675,9 @@ const Map<String, String> kItStreams = {
   "Press OK on {tv} to allow this phone":
       "Premi OK su {tv} per consentire questo telefono",
   "Couldn't reach {tv}": "Impossibile raggiungere {tv}",
+  "{tv} can't play music": "{tv} non può riprodurre musica",
+  "Can't play music": "Non può riprodurre musica",
+  "Update VesperTV on this TV": "Aggiorna VesperTV su questa TV",
   "Couldn't play on {tv}": "Impossibile riprodurre su {tv}",
   "Allow {phone} to play on this TV?":
       "Consentire a {phone} di riprodurre su questa TV?",

@@ -1433,3 +1433,26 @@ and the Game Room Apple TV.
 (6: other playlist ids, name fallback, catalog ids, episodes by number, shows), play_on_tv_lan_test (5: discovery over
 loopback, unsynced phone refused until allowed, synced phone at once, a copied message refused, the relay path both
 ways with a fake relay).
+
+**V-Musik (2026-12-07, `claude/vmusik-play-on-tv`; Android phone -> Android TV / computer).** Owner: "Adding this to
+vMusik would be nice too, lots easier for people to search on their phone". Kind `music` (`PlayOnTvMusic`: type song /
+queue / list / album / playlist / mix, title, browse id + params, `MusicTrack.toJson` songs, index; never a sound's
+address, covers' addresses do travel). Phone: a song's hold menu, album / playlist / artist pages (their buttons and the
+artist photo's row), Liked / History / own playlists (the songs travel), Now playing's More (`sendMusicQueueToTv`: queue
++ position asked at send time, phone pauses once the TV plays). `PlayOnTvMusic.fit`: 12 KB of songs at most (the relay
+takes 16 KB; no relay change), the playing song and the next ones whole, the rest as id / title / artist (~140 songs),
+the radio carries on after. TV (`play_on_tv_music.dart`, `PlayOnTvHost._music`): resolved first through its own
+V-Musik, then `openSection('music')` and `MusicPlayer` (playSong = song + radio, playList with `position:`, playRadio);
+an album / playlist the TV can't open (the phone account's private one) plays the songs sent. Kids profile: a song or
+each queue song (20 checked) must come back in the TV's own Songs search (Restricted Mode), never a video; albums /
+playlists only through the TV's own page (`MusicKids`), never the songs sent.
+
+**Features.** A TV lists what it takes (`f: ["music"]` in the beacon, `hello` and its sync label): music = V-Musik
+supported and its tab shown. No list = the first Play on TV build: the sheet says Can't play music, a tap says Update
+VesperTV on this TV; an empty list (Apple TV, hidden tab) = Can't play music. The sender checks again against `hello`
+and never posts music to a TV without the feature; an older TV that got it anyway refuses it (unknown kind). A new
+kind later: add a feature the same way. Tests: play_on_tv_music_test (8).
+
+**Apple (not done, The Senate).** iPhone sender: `musicCanPlayOnTv` also needs `MusicPlayer.supported` (false on
+iOS); the items, sheet and menus are shared. Apple TV receiver: `PlayOnTv._features` and `PlayOnTvHost._music` gate on
+`MusicPlayer.supported`; with a V-Musik server it could use `MusicCatalog.available` (resolve / play are shared).

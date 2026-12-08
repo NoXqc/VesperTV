@@ -5571,6 +5571,9 @@ const Map<String, String> kDeStreams = {
   "Press OK on {tv} to allow this phone":
       "Drücke OK auf {tv}, um dieses Handy zuzulassen",
   "Couldn't reach {tv}": "{tv} nicht erreichbar",
+  "{tv} can't play music": "{tv} kann keine Musik abspielen",
+  "Can't play music": "Kann keine Musik abspielen",
+  "Update VesperTV on this TV": "VesperTV auf diesem Fernseher aktualisieren",
   "Couldn't play on {tv}": "Wiedergabe auf {tv} nicht möglich",
   "Allow {phone} to play on this TV?":
       "Soll {phone} auf diesem TV abspielen dürfen?",

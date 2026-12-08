@@ -23,17 +23,19 @@ Widget? playOnTvOption<T>(
 
 /// Phones: picks a TV (the Wi-Fi's and the sync's, [PlayOnTv.sender]) and
 /// sends [item] there; [positionMs] = where a movie / episode is now (the
-/// TV goes on from there). Returns the TV's answer (null = closed without
+/// TV goes on from there), or [positionNow] for what keeps playing while the
+/// TV is picked (asked when sending). Returns the TV's answer (null = closed without
 /// sending); the result also shows as a snackbar.
 Future<PlayOnTvAnswer?> showPlayOnTvSheet(
     BuildContext context, PlayOnTvItem item,
-    {int? positionMs}) async {
+    {int? positionMs, int? Function()? positionNow}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final sent = await showModalBottomSheet<({PlayOnTvAnswer answer, String tv})>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _PlayOnTvSheet(item: item, positionMs: positionMs),
+    builder: (_) => _PlayOnTvSheet(
+        item: item, positionMs: positionMs, positionNow: positionNow),
   );
   if (sent == null) return null;
   messenger
@@ -54,6 +56,8 @@ String playOnTvResultText(PlayOnTvResult result, String tv) {
     PlayOnTvResult.refused => tr('{tv} said no', args),
     PlayOnTvResult.offline => tr("VesperTV isn't open on {tv}", args),
     PlayOnTvResult.unreachable => tr("Couldn't reach {tv}", args),
+    PlayOnTvResult.nomusic => tr("{tv} can't play music", args),
+    PlayOnTvResult.update => tr('Update VesperTV on this TV'),
     PlayOnTvResult.busy ||
     PlayOnTvResult.failed =>
       tr("Couldn't play on {tv}", args),
@@ -61,9 +65,10 @@ String playOnTvResultText(PlayOnTvResult result, String tv) {
 }
 
 class _PlayOnTvSheet extends StatefulWidget {
-  const _PlayOnTvSheet({required this.item, this.positionMs});
+  const _PlayOnTvSheet({required this.item, this.positionMs, this.positionNow});
   final PlayOnTvItem item;
   final int? positionMs;
+  final int? Function()? positionNow;
 
   @override
   State<_PlayOnTvSheet> createState() => _PlayOnTvSheetState();
@@ -74,6 +79,9 @@ class _PlayOnTvSheetState extends State<_PlayOnTvSheet> {
   bool _looking = true;
   String? _sending;
   bool _asking = false;
+
+  /// A TV tapped that needs a newer VesperTV for this.
+  String? _tooOld;
 
   @override
   void initState() {
@@ -93,25 +101,36 @@ class _PlayOnTvSheetState extends State<_PlayOnTvSheet> {
     });
   }
 
+  /// Music picked, and this TV is open but can't play it: never sent.
+  bool _cant(PlayOnTvTv tv) =>
+      widget.item.kind == PlayOnTvKind.music && tv.reachable && !tv.playsMusic;
+
   Future<void> _send(PlayOnTvTv tv) async {
     if (_sending != null) return;
+    if (_cant(tv)) {
+      setState(() => _tooOld = tv.features == null ? tv.key : null);
+      return;
+    }
     setState(() {
       _sending = tv.key;
       _asking = false;
     });
-    final answer = await PlayOnTv.instance.sender
-        .send(tv, widget.item, positionMs: widget.positionMs, asking: () {
+    final answer = await PlayOnTv.instance.sender.send(tv, widget.item,
+        positionMs: widget.positionNow?.call() ?? widget.positionMs,
+        asking: () {
       if (mounted) setState(() => _asking = true);
     });
     if (!mounted) return;
     Navigator.of(context).pop((answer: answer, tv: tv.name));
   }
 
-  String _status(PlayOnTvTv tv) => tv.onWifi
-      ? tr('Same Wi-Fi')
-      : tv.relayOnline
-          ? tr('Through Sync')
-          : tr('Not open now');
+  String _status(PlayOnTvTv tv) => _cant(tv)
+      ? tr("Can't play music")
+      : tv.onWifi
+          ? tr('Same Wi-Fi')
+          : tv.relayOnline
+              ? tr('Through Sync')
+              : tr('Not open now');
 
   @override
   Widget build(BuildContext context) {
@@ -172,12 +191,21 @@ class _PlayOnTvSheetState extends State<_PlayOnTvSheet> {
               ListTile(
                 enabled: _sending == null,
                 leading: Icon(tv.kind == 'computer' ? Icons.computer : Icons.tv,
-                    color: tv.reachable ? scheme.primary : Colors.white38),
+                    color: tv.reachable && !_cant(tv)
+                        ? scheme.primary
+                        : Colors.white38),
                 title:
                     Text(tv.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(_status(tv),
+                subtitle: Text(
+                    _tooOld == tv.key
+                        ? tr('Update VesperTV on this TV')
+                        : _status(tv),
                     style: TextStyle(
-                        color: tv.reachable ? Colors.white70 : Colors.white38)),
+                        color: _tooOld == tv.key
+                            ? scheme.primary
+                            : tv.reachable && !_cant(tv)
+                                ? Colors.white70
+                                : Colors.white38)),
                 trailing: _sending == tv.key
                     ? const SizedBox(
                         width: 20,

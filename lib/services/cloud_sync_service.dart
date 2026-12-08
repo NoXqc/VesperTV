@@ -217,13 +217,17 @@ class CloudSyncService extends ChangeNotifier {
     return (play == null
             ? base
             : base.withPlayOnTv(
-                playId: play.id, lanHost: play.host, lanPort: play.port))
+                playId: play.id,
+                lanHost: play.host,
+                lanPort: play.port,
+                features: play.features))
         .encode();
   }
 
   /// Play on TV's part of this device's label while it listens (its id and
   /// Wi-Fi address), set by PlayOnTv; null = nothing to add.
-  static ({String id, String? host, int? port})? Function()? playOnTvLabel;
+  static ({String id, String? host, int? port, List<String> features})?
+      Function()? playOnTvLabel;
 
   /// This device's name as Devices on this sync shows it (Play on TV's
   /// notices); null until known.

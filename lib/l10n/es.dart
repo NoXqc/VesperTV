@@ -5663,6 +5663,9 @@ const Map<String, String> kEsStreams = {
   "Press OK on {tv} to allow this phone":
       "Pulsa OK en {tv} para permitir este teléfono",
   "Couldn't reach {tv}": "No se pudo conectar con {tv}",
+  "{tv} can't play music": "{tv} no puede reproducir música",
+  "Can't play music": "No puede reproducir música",
+  "Update VesperTV on this TV": "Actualiza VesperTV en este televisor",
   "Couldn't play on {tv}": "No se pudo reproducir en {tv}",
   "Allow {phone} to play on this TV?":
       "¿Permitir que {phone} reproduzca en esta TV?",

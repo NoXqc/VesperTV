@@ -172,7 +172,8 @@ class SyncDeviceLabel {
       this.app = '',
       this.playId,
       this.lanHost,
-      this.lanPort});
+      this.lanPort,
+      this.features});
 
   /// "onn 4K Pro Streaming Device", "Apple TV", "Windows · DESKTOP-1".
   final String name;
@@ -191,16 +192,24 @@ class SyncDeviceLabel {
   final String? lanHost;
   final int? lanPort;
 
+  /// What that TV takes (play_on_tv_protocol.dart's features); null = a
+  /// build from before the list.
+  final List<String>? features;
+
   /// This label with Play on TV's part ([playId] null = none).
   SyncDeviceLabel withPlayOnTv(
-          {String? playId, String? lanHost, int? lanPort}) =>
+          {String? playId,
+          String? lanHost,
+          int? lanPort,
+          List<String>? features}) =>
       SyncDeviceLabel(
           name: name,
           kind: kind,
           app: app,
           playId: playId,
           lanHost: playId == null ? null : lanHost,
-          lanPort: playId == null ? null : lanPort);
+          lanPort: playId == null ? null : lanPort,
+          features: playId == null ? null : features);
 
   String encode() => jsonEncode({
         'n': name.length > 60 ? name.substring(0, 60) : name,
@@ -209,6 +218,7 @@ class SyncDeviceLabel {
         if (playId != null) 'r': playId,
         if (playId != null && lanHost != null) 'h': lanHost,
         if (playId != null && lanPort != null) 'p': lanPort,
+        if (playId != null && features != null) 'f': features,
       });
 
   static SyncDeviceLabel? decode(String text) {
@@ -221,7 +231,13 @@ class SyncDeviceLabel {
           app: m['a'] is String ? m['a'] as String : '',
           playId: m['r'] is String ? m['r'] as String : null,
           lanHost: m['h'] is String ? m['h'] as String : null,
-          lanPort: m['p'] is num ? (m['p'] as num).toInt() : null);
+          lanPort: m['p'] is num ? (m['p'] as num).toInt() : null,
+          features: m['f'] is List
+              ? [
+                  for (final f in m['f'] as List)
+                    if (f is String) f
+                ]
+              : null);
     } catch (_) {
       return null;
     }
