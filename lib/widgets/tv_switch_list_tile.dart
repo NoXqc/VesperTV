@@ -1,3 +1,4 @@
+import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 import 'package:flutter/material.dart';
 
@@ -42,7 +43,10 @@ class _TvSwitchListTileState extends State<TvSwitchListTile> {
     // retired in favor of this — its `scheme.primary` already resolves
     // to white (see `buildPaletteColorScheme`), so no palette-specific
     // branching is needed here at all.
-    final focusForeground = scheme.primary;
+    // Focus style Quiet (FocusLook): outline + white text; the tint is the
+    // tile's own focus colour, as in TvMenuTile.
+    final quiet = FocusLook.of(context);
+    final focusForeground = FocusLook.focusedText(context, scheme.primary);
     // Settings on a TV box / computer: tighter rows (CompactMenus).
     final compact = CompactMenus.of(context);
     final glass = GlassMenuSurface.of(context);
@@ -59,41 +63,50 @@ class _TvSwitchListTileState extends State<TvSwitchListTile> {
                   focused: _focused,
                   radius: 8,
                   quiet: GlassMenuSurface.quietRows(context))
-              : RefinedFinish.decorate(
-                  context,
-                  BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    border: _focused
-                        ? Border.all(color: scheme.primary, width: 2)
-                        : null,
-                    // A flat `black87` fill here photographed as more "filled" than
-                    // the real diagonal sheen `_SelectableRow`/`_GroupRow` use for the
-                    // exact same focus state — see their doc comment.
-                    // `SwitchListTile.tileColor` can't paint a gradient, so this
-                    // Container paints it instead and `tileColor` below stays
-                    // transparent to let it show through.
-                    gradient: _focused
-                        ? LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Colors.black,
-                              Color.lerp(
-                                  Colors.black, scheme.primaryContainer, 0.4)!,
-                              Colors.black,
-                            ],
-                            stops: const [0.0, 0.5, 1.0],
-                          )
-                        : null,
-                    boxShadow: GlassBlur.shadows(_focused
-                        ? [
-                            BoxShadow(
-                                color: scheme.primary.withValues(alpha: 0.4),
-                                blurRadius: 12)
-                          ]
-                        : const []),
-                  ),
-                  focused: _focused),
+              : quiet
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: _focused
+                          ? Border.all(
+                              color: FocusLook.outline,
+                              width: FocusLook.outlineWidth)
+                          : null)
+                  : RefinedFinish.decorate(
+                      context,
+                      BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: _focused
+                            ? Border.all(color: scheme.primary, width: 2)
+                            : null,
+                        // A flat `black87` fill here photographed as more "filled" than
+                        // the real diagonal sheen `_SelectableRow`/`_GroupRow` use for the
+                        // exact same focus state — see their doc comment.
+                        // `SwitchListTile.tileColor` can't paint a gradient, so this
+                        // Container paints it instead and `tileColor` below stays
+                        // transparent to let it show through.
+                        gradient: _focused
+                            ? LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.black,
+                                  Color.lerp(Colors.black,
+                                      scheme.primaryContainer, 0.4)!,
+                                  Colors.black,
+                                ],
+                                stops: const [0.0, 0.5, 1.0],
+                              )
+                            : null,
+                        boxShadow: GlassBlur.shadows(_focused
+                            ? [
+                                BoxShadow(
+                                    color:
+                                        scheme.primary.withValues(alpha: 0.4),
+                                    blurRadius: 12)
+                              ]
+                            : const []),
+                      ),
+                      focused: _focused),
           // The stable wrapper adds focus blur only for the opt-in glass finish.
           // Its interactive child keeps the same slot when the finish changes.
           child: MinimalGlassFocus(

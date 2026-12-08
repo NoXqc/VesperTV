@@ -18,8 +18,10 @@ import 'package:nox_iptv/utils/refined_finish.dart';
 import 'package:nox_iptv/utils/tv_theme.dart';
 import 'package:nox_iptv/widgets/mode_button.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
+import 'package:nox_iptv/widgets/tv_app_bar_button.dart';
 import 'package:nox_iptv/widgets/tv_dialog_option.dart';
 import 'package:nox_iptv/widgets/tv_menu_tile.dart';
+import 'package:nox_iptv/widgets/tv_switch_list_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 double _luminance(Color c) => c.computeLuminance();
@@ -101,6 +103,20 @@ void main() {
               tvThemeFor(graphite, false, quiet: true)),
           isFalse);
     });
+  });
+
+  // CLAUDE.md §10 frame rules (2): the TV home builds its ThemeData again
+  // on every build; the finished theme must stay the same object.
+  test('a theme built again with Quiet is the same object', () {
+    final palette =
+        AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == 'graphite');
+    ThemeData built() => RefinedFinish.apply(
+        ThemeData(
+            colorScheme: buildPaletteColorScheme(palette, Brightness.dark),
+            useMaterial3: true),
+        true,
+        quiet: true);
+    expect(identical(built(), built()), isTrue);
   });
 
   group('Quiet contrast from across the room', () {
@@ -211,6 +227,33 @@ void main() {
       final borders = _borders(tester, tile);
       expect(borders, contains(quiet ? FocusLook.outline : gold));
       expect(borders, quiet ? isNot(contains(gold)) : anything);
+    });
+
+    testWidgets('TvSwitchListTile and TvAppBarButton focused ($label)',
+        (tester) async {
+      final row = FocusNode(), button = FocusNode();
+      addTearDown(row.dispose);
+      addTearDown(button.dispose);
+      await _pump(
+          tester,
+          _theme('dark_gold', quiet: quiet),
+          Column(children: [
+            TvSwitchListTile(
+                focusNode: row,
+                title: const Text('Clock'),
+                value: true,
+                onChanged: (_) {}),
+            TvAppBarButton.label(
+                focusNode: button, label: 'Save', onTap: () {}),
+          ]));
+      row.requestFocus();
+      await tester.pumpAndSettle();
+      expect(_borders(tester, find.byType(TvSwitchListTile)),
+          contains(quiet ? FocusLook.outline : gold));
+      button.requestFocus();
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text('Save')).style?.color,
+          quiet ? FocusLook.text : gold);
     });
 
     testWidgets('TvDialogOption focused ($label)', (tester) async {

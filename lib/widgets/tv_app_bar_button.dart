@@ -1,3 +1,4 @@
+import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 import 'package:flutter/material.dart';
 
@@ -53,19 +54,27 @@ class _TvAppBarButtonState extends State<TvAppBarButton> {
     // retired in favor of this — its `scheme.primary` already resolves
     // to white (see `buildPaletteColorScheme`), so no palette-specific
     // branching is needed here at all.
-    final focusForeground = scheme.primary;
+    // Focus style Quiet (FocusLook): tint + off-white outline, white.
+    final quiet = FocusLook.of(context);
+    final focusForeground = FocusLook.focusedText(context, scheme.primary);
     final isIcon = widget.icon != null;
     final shape = isIcon ? const CircleBorder() : const StadiumBorder();
-    final focusedShape = isIcon
-        ? CircleBorder(side: BorderSide(color: scheme.primary, width: 2))
-        : StadiumBorder(side: BorderSide(color: scheme.primary, width: 2));
+    final ring = quiet
+        ? const BorderSide(
+            color: FocusLook.outline, width: FocusLook.outlineWidth)
+        : BorderSide(color: scheme.primary, width: 2);
+    final focusedShape =
+        isIcon ? CircleBorder(side: ring) : StadiumBorder(side: ring);
 
     // `scheme.tertiary` — a dedicated icon/symbol-glyph accent, separate
     // from the text/border/gradient accent (`focusForeground`) — see
     // `buildPaletteColorScheme`'s own doc comment for why (Habs: white
     // contour/text, blue icons).
     Widget content = isIcon
-        ? Icon(widget.icon, color: _focused ? scheme.tertiary : Colors.white)
+        ? Icon(widget.icon,
+            color: _focused
+                ? FocusLook.focusedText(context, scheme.tertiary)
+                : Colors.white)
         : Text(widget.label!,
             style: TextStyle(
                 color: _focused ? focusForeground : Colors.white,
@@ -76,35 +85,41 @@ class _TvAppBarButtonState extends State<TvAppBarButton> {
       // conditionally wrapped — MinimalGlassFocus's own doc comment below
       // has the full story on why changing a focus widget's ancestor
       // shape between builds corrupts its FocusNode on real hardware.
-      decoration: RefinedFinish.decorate(
-          context,
-          BoxDecoration(
-            shape: isIcon ? BoxShape.circle : BoxShape.rectangle,
-            borderRadius: isIcon ? null : BorderRadius.circular(20),
-            // A flat `black87` fill here photographed as more "filled" than
-            // the real diagonal sheen `_SelectableRow`/`_GroupRow` use for the
-            // exact same focus state — see their doc comment.
-            gradient: _focused
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.black,
-                      Color.lerp(Colors.black, scheme.primaryContainer, 0.4)!,
-                      Colors.black,
-                    ],
-                    stops: const [0.0, 0.5, 1.0],
-                  )
-                : null,
-            boxShadow: GlassBlur.shadows(_focused
-                ? [
-                    BoxShadow(
-                        color: scheme.primary.withValues(alpha: 0.45),
-                        blurRadius: 12)
-                  ]
-                : const []),
-          ),
-          focused: _focused),
+      decoration: quiet
+          ? BoxDecoration(
+              shape: isIcon ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: isIcon ? null : BorderRadius.circular(20),
+              color: _focused ? FocusLook.tint : null)
+          : RefinedFinish.decorate(
+              context,
+              BoxDecoration(
+                shape: isIcon ? BoxShape.circle : BoxShape.rectangle,
+                borderRadius: isIcon ? null : BorderRadius.circular(20),
+                // A flat `black87` fill here photographed as more "filled" than
+                // the real diagonal sheen `_SelectableRow`/`_GroupRow` use for the
+                // exact same focus state — see their doc comment.
+                gradient: _focused
+                    ? LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.black,
+                          Color.lerp(
+                              Colors.black, scheme.primaryContainer, 0.4)!,
+                          Colors.black,
+                        ],
+                        stops: const [0.0, 0.5, 1.0],
+                      )
+                    : null,
+                boxShadow: GlassBlur.shadows(_focused
+                    ? [
+                        BoxShadow(
+                            color: scheme.primary.withValues(alpha: 0.45),
+                            blurRadius: 12)
+                      ]
+                    : const []),
+              ),
+              focused: _focused),
       // The stable wrapper adds focus blur only for the opt-in glass finish.
       // Its interactive child keeps the same slot when the finish changes.
       child: MinimalGlassFocus(
@@ -116,6 +131,7 @@ class _TvAppBarButtonState extends State<TvAppBarButton> {
           child: InkWell(
             focusNode: widget.focusNode,
             customBorder: shape,
+            focusColor: quiet ? Colors.transparent : null,
             onTap: widget.onTap,
             onFocusChange: (f) => setState(() => _focused = f),
             child: Padding(
