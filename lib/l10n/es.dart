@@ -513,6 +513,8 @@ const Map<String, String> kEs = {
   'Play': "Reproducir",
   'Restart': "Desde el inicio",
   'Failed to load episodes.': "No se pudieron cargar los episodios.",
+  "Your provider has no episodes for this show. If it is also in Movies, play it from there.":
+      "Tu proveedor no tiene episodios de esta serie. Si también está en Películas, reprodúcela desde allí.",
   'No episodes found.': "No se encontraron episodios.",
   'Season {season}': "Temporada {season}",
   'Expand catalog': "Catálogo completo",

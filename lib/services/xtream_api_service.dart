@@ -99,9 +99,13 @@ class XtreamApiService {
     final response = await PlainReply.get(
         _apiUri(action, extra), _headers, const Duration(seconds: 30));
     if (response.statusCode != 200) {
-      throw Exception(tr(
-          'Xtream request to {server} failed: {action} (HTTP {code})',
-          {'server': server, 'action': action, 'code': response.statusCode}));
+      throw XtreamHttpError(
+          response.statusCode,
+          tr('Xtream request to {server} failed: {action} (HTTP {code})', {
+            'server': server,
+            'action': action,
+            'code': response.statusCode
+          }));
     }
     // Off the UI thread — this is the shared decode path for every single
     // API call, including the per-category VOD/series fetches that fire
@@ -321,9 +325,13 @@ class XtreamApiService {
     final response = await PlainReply.get(
         _apiUri(action, extra), _headers, const Duration(seconds: 30));
     if (response.statusCode != 200) {
-      throw Exception(tr(
-          'Xtream request to {server} failed: {action} (HTTP {code})',
-          {'server': server, 'action': action, 'code': response.statusCode}));
+      throw XtreamHttpError(
+          response.statusCode,
+          tr('Xtream request to {server} failed: {action} (HTTP {code})', {
+            'server': server,
+            'action': action,
+            'code': response.statusCode
+          }));
     }
     return response.body;
   }
@@ -847,3 +855,13 @@ List<XtreamSeries> _seriesFromList(_SeriesListArgs a) =>
         raw: XtreamBulkList.readEntries(a.path, a.runs, a.charset),
         categoryId: a.categoryId,
         playlistId: a.playlistId));
+
+/// A player_api.php request the server answered with [statusCode] (not
+/// 200). Reads like the plain Exception it replaces ("Exception: ...").
+class XtreamHttpError implements Exception {
+  const XtreamHttpError(this.statusCode, this.message);
+  final int statusCode;
+  final String message;
+  @override
+  String toString() => 'Exception: $message';
+}

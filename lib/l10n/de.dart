@@ -491,6 +491,8 @@ const Map<String, String> kDe = {
   "Play": "Wiedergabe",
   "Restart": "Neu starten",
   "Failed to load episodes.": "Folgen konnten nicht geladen werden.",
+  "Your provider has no episodes for this show. If it is also in Movies, play it from there.":
+      "Ihr Anbieter hat keine Folgen für diese Serie. Wenn sie auch unter Filme steht, spielen Sie sie dort ab.",
   "No episodes found.": "Keine Folgen gefunden.",
   "Season {season}": "Staffel {season}",
   "Expand catalog": "Katalog erweitern",

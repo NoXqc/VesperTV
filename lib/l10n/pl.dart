@@ -495,6 +495,8 @@ const Map<String, String> kPl = {
   "Play": "Odtwórz",
   "Restart": "Od początku",
   "Failed to load episodes.": "Nie udało się wczytać odcinków.",
+  "Your provider has no episodes for this show. If it is also in Movies, play it from there.":
+      "Twój dostawca nie ma odcinków tego serialu. Jeśli jest też w Filmach, odtwórz go stamtąd.",
   "No episodes found.": "Nie znaleziono odcinków.",
   "Season {season}": "Sezon {season}",
   "Expand catalog": "Rozwiń katalog",

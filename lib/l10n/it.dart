@@ -512,6 +512,8 @@ const Map<String, String> kIt = {
   'Play': "Riproduci",
   'Restart': "Dall'inizio",
   'Failed to load episodes.': "Impossibile caricare gli episodi.",
+  "Your provider has no episodes for this show. If it is also in Movies, play it from there.":
+      "Il tuo provider non ha episodi per questa serie. Se è anche in Film, riproducila da lì.",
   'No episodes found.': "Nessun episodio trovato.",
   'Season {season}': "Stagione {season}",
   'Expand catalog': "Catalogo completo",

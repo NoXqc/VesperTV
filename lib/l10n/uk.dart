@@ -492,6 +492,8 @@ const Map<String, String> kUk = {
   "Play": "Відтворити",
   "Restart": "Спочатку",
   "Failed to load episodes.": "Не вдалося завантажити епізоди.",
+  "Your provider has no episodes for this show. If it is also in Movies, play it from there.":
+      "Ваш провайдер не має епізодів цього серіалу. Якщо він є також у Фільмах, відтворіть його звідти.",
   "No episodes found.": "Епізодів не знайдено.",
   "Season {season}": "Сезон {season}",
   "Expand catalog": "Розгорнути каталог",
