@@ -770,6 +770,19 @@ final List<_AiSetting> _aiSettings = [
       'The live channel highlighted on Home plays in a small player at the top right.',
       (b) => b.prefs.homeMiniPlayer,
       (b, on) => b.prefs.setHomeMiniPlayer(on)),
+  _AiSetting(
+      'home_continue_rows',
+      'tabs',
+      'Continue Watching',
+      "one = the playlists' and the Media Hub's titles in one Continue "
+          'Watching row (default); apart = two rows, each moved or hidden on '
+          'its own.',
+      choices: const [
+        ('one', 'One row'),
+        ('apart', 'Playlists and Media Hub apart'),
+      ],
+      read: (b) => b.prefs.homeContinueApart ? 'apart' : 'one',
+      write: (b, v) async => b.prefs.setHomeContinueApart('$v' == 'apart')),
   _switch(
       'show_group_counts',
       'tabs',

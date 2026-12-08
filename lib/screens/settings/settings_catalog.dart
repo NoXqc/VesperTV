@@ -554,6 +554,20 @@ class SettingsCatalog {
                     'OK on a live card plays it at the top right of Home, OK again opens it full screen (with Preview on highlight on, the card you stop on plays by itself). Play/Pause or hold OK turns it off.'),
                 value: prefs.homeMiniPlayer,
                 onChanged: prefs.setHomeMiniPlayer),
+          // Owner, 2026-12-08: one row by default (the look before
+          // 2026-12-06); Critical (Discord) wanted them apart.
+          SettingsChoice(
+              id: 'home_continue_rows',
+              icon: Icons.history,
+              title: tr('Continue Watching'),
+              help: tr(
+                  "Your playlists' movies and shows and the Media Hub's together in one row, or in two rows you can move or hide on their own. Just for this profile."),
+              options: [
+                SettingsOption('one', tr('One row')),
+                SettingsOption('apart', tr('Playlists and Media Hub apart')),
+              ],
+              selected: prefs.homeContinueApart ? 'apart' : 'one',
+              onPick: (v) => prefs.setHomeContinueApart(v == 'apart')),
           // Media Hub's spotlight (HubSpotlight): needs a stream add-on, or on
           // Apple TV the viewer's own media server (owner, 2026-12-01). On
           // phones too since 2026-12-01 (the slideshow has a phone size).

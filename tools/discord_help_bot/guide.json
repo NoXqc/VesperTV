@@ -800,11 +800,19 @@
     "url": "https://vespertv.app/remote.html#Home"
   },
   {
-    "id": "edf33b1f9e41b606",
+    "id": "f299f699a6bfbfe6",
     "category": "Home",
-    "title": "Two Continue Watching rows",
-    "answer": "Continue Watching holds the movies and episodes you started from your playlists; Continue Watching · Media Hub holds the ones from the Media Hub (add-ons, your Jellyfin or Emby server), in a row of its own right under it. Hide or move each one on its own: hold OK on a card, then Hide this row or Move row up / down (Edit Home rows… brings a hidden row back). If you had hidden Continue Watching before, the Media Hub row starts hidden too.",
-    "controls": "Home → Continue Watching · Continue Watching · Media Hub",
+    "title": "One Continue Watching row, or two",
+    "answer": "One row (the usual): the movies and episodes you started from your playlists and from the Media Hub (add-ons, your Jellyfin or Emby server) together, the last one you played first. Hold OK on a card, then Hide this row, hides it all. Playlists and Media Hub apart: Continue Watching holds your playlists' titles and Continue Watching · Media Hub the Media Hub's, in a row of its own right under it; hide or move each one on its own (hold OK on a card, then Hide this row or Move row up / down; Edit Home rows… brings a hidden row back). With one row, a row you hid while they were apart keeps its titles out. Just for this profile.",
+    "controls": "Settings › Appearance › Home › Continue Watching",
+    "url": "https://vespertv.app/remote.html#Home"
+  },
+  {
+    "id": "10507b1ded4efaa9",
+    "category": "Home",
+    "title": "A show stays after you finish an episode",
+    "answer": "Watched an episode to the end? The show keeps its card (\"Next: S1 E4\" when VesperTV knows what comes next), and OK opens the show page on the next one. A finished movie leaves the row; a show leaves when VesperTV knows the episode you finished was its last.",
+    "controls": "Home → Continue Watching",
     "url": "https://vespertv.app/remote.html#Home"
   },
   {

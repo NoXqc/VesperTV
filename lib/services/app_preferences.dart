@@ -205,6 +205,15 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Home's Continue Watching as one row (default) or two: the playlists'
+  /// and Media Hub's apart. Per viewer.
+  bool get homeContinueApart => _storage.getHomeContinueApart();
+
+  void setHomeContinueApart(bool value) {
+    _storage.setHomeContinueApart(value);
+    notifyListeners();
+  }
+
   /// Media Hub's What's New slideshow at the top of Movies / TV Shows, on
   /// every device (phones since 2026-12-01). Per viewer, on by default.
   bool get hubWhatsNew => _storage.getHubWhatsNew();
