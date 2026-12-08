@@ -385,7 +385,15 @@ void main() {
     await music.home();
     expect(catalogs.keys, ['kid1']);
     expect(music.signedIn, isFalse);
-    expect((await music.info())!['kids'], isTrue);
+    final info = (await music.info())!;
+    expect(info['kids'], isTrue);
+    // Where else the box answers (home network, Tailscale), with its port:
+    // the iPhone keeps them as its second address.
+    expect(info['addrs'], isA<List>());
+    for (final a in info['addrs'] as List) {
+      expect(a, startsWith('http://'));
+      expect(a, endsWith(':${server.port}'));
+    }
   });
 
   test('songs play through the box, pieces signed', () async {

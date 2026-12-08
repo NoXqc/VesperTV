@@ -5381,6 +5381,10 @@ const Map<String, String> kUk = {
   "Search from the TV home screen": "Пошук з головного екрана ТБ",
   "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
       "Пошук телевізора знаходить ваші канали, фільми та серіали й відкриває їх у VesperTV. Приховані канали та групи, групи, заблоковані PIN-кодом, і групи для дорослих там ніколи не з'являються. Лише головні екрани Android TV: пошук Google TV і Fire TV показує лише застосунки їхніх партнерів.",
+  // V-Musik server: Second address (Media Hub sources).
+  "Second address": "Друга адреса",
+  "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Використовується, коли перша адреса не відповідає, наприклад адреса Tailscale приставки поза домом. Приставка додає її сама, коли може.",
+  "That isn't a server address.": "Це не адреса сервера.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

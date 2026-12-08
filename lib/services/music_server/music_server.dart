@@ -604,6 +604,11 @@ class MusicServer extends ChangeNotifier {
             'name': _name,
             'signedIn': catalog.signedIn,
             'kids': session.profile.isRestricted,
+            // Where else this device answers (home network, Tailscale): the
+            // iPhone keeps them and moves when one stops answering.
+            'addrs': [
+              for (final a in await addresses()) 'http://${a.address}:$port'
+            ],
           },
         ('GET', 'home') => {'sh': MusicWire.shelves(await catalog.home())},
         ('GET', 'charts') => {'sh': MusicWire.shelves(await catalog.charts())},

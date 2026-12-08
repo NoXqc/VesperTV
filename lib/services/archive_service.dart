@@ -141,6 +141,24 @@ class ArchiveService extends ChangeNotifier {
     ]));
   }
 
+  /// A V-Musik server's other addresses ([MediaServerLogin.addresses]):
+  /// typed in its Media Hub options, or sent by the box itself.
+  Future<void> setMusicServerAddresses(
+      String manifestUrl, List<String> addresses) async {
+    final source = _storedSources
+        .where((s) => s.manifestUrl == manifestUrl && s.isMusicServer)
+        .firstOrNull;
+    final login = source?.server;
+    if (source == null || login == null) return;
+    if (listEquals(login.addresses, addresses)) return;
+    await _saveSources([
+      for (final x in _storedSources)
+        x.manifestUrl == manifestUrl
+            ? x.copyWith(server: login.withAddresses(addresses))
+            : x,
+    ]);
+  }
+
   final StorageService _storage;
   final ArchiveApiService _api;
   final ArchiveCache _cache;

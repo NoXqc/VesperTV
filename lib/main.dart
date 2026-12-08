@@ -557,6 +557,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         : ServerMusicCatalog(
             base: source.manifestUrl.split('#').first,
             token: login.token,
+            others: login.addresses,
+            // The box named another address (Tailscale): kept with the
+            // source for the next launch.
+            onAddresses: (others) => unawaited(_archiveService
+                .setMusicServerAddresses(source.manifestUrl, others)),
             name: source.name,
             deviceId: login.deviceId,
           ));
@@ -1496,6 +1501,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         _archiveService.addListener(_useMusicServer);
         ServerMusicCatalog.changes.addListener(_preferences.musicSourceChanged);
         _useMusicServer();
+        // Back on screen: the box's address that answers now (left the
+        // home Wi-Fi, or came back to it).
+        _musicServerLifecycle = AppLifecycleListener(
+            onResume: () => unawaited(
+                ServerMusicCatalog.active?.recheck() ?? Future.value()));
       }
       AppExit.askFirst = () => _preferences.askBeforeExit;
       AppExit.hint = (message) => _scaffoldMessengerKey.currentState

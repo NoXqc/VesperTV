@@ -300,6 +300,7 @@ class MediaServerLogin {
     this.profileName,
     this.profileToken,
     this.music = false,
+    this.addresses = const [],
   });
 
   final MediaServerKind kind;
@@ -323,6 +324,27 @@ class MediaServerLogin {
   /// shows (dev-notes/vmusik-server.md).
   final bool music;
 
+  /// A V-Musik server's other addresses (`http://host:port`), tried when
+  /// the source's own doesn't answer: the box's Tailscale address for away
+  /// from home (owner, 2026-12-07). The box sends its own
+  /// (`ServerMusicCatalog.info`), the viewer can type one (Media Hub
+  /// sources > the server > Second address).
+  final List<String> addresses;
+
+  MediaServerLogin withAddresses(List<String> addresses) => MediaServerLogin(
+        kind: kind,
+        userId: userId,
+        token: token,
+        deviceId: deviceId,
+        userName: userName,
+        refreshToken: refreshToken,
+        profileId: profileId,
+        profileName: profileName,
+        profileToken: profileToken,
+        music: music,
+        addresses: addresses,
+      );
+
   MediaServerLogin withTokens(String token, String? refreshToken) =>
       MediaServerLogin(
         kind: kind,
@@ -335,6 +357,7 @@ class MediaServerLogin {
         profileName: profileName,
         profileToken: profileToken,
         music: music,
+        addresses: addresses,
       );
 
   Map<String, dynamic> toJson() => {
@@ -348,6 +371,7 @@ class MediaServerLogin {
         if (profileName != null) 'profileName': profileName,
         if (profileToken != null) 'profileToken': profileToken,
         if (music) 'music': true,
+        if (addresses.isNotEmpty) 'addrs': addresses,
       };
 
   static MediaServerLogin? fromJson(Object? j) {
@@ -367,6 +391,10 @@ class MediaServerLogin {
       profileName: j['profileName']?.toString(),
       profileToken: j['profileToken']?.toString(),
       music: j['music'] == true,
+      addresses: [
+        for (final a in (j['addrs'] is List ? j['addrs'] as List : const []))
+          if (a is String && a.isNotEmpty) a,
+      ],
     );
   }
 }

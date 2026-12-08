@@ -5549,6 +5549,10 @@ const Map<String, String> kEs = {
   "Search from the TV home screen": "Buscar desde la pantalla de inicio de la TV",
   "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps.":
       "La búsqueda de la TV encuentra tus canales, películas y series y los abre en VesperTV. Los canales y grupos ocultos, los grupos bloqueados con el PIN y los grupos para adultos nunca aparecen allí. Solo pantallas de inicio de Android TV: la búsqueda de Google TV y Fire TV solo muestra las apps de sus socios.",
+  // V-Musik server: Second address (Media Hub sources).
+  "Second address": "Segunda dirección",
+  "Used when the first address doesn't answer, like the box's Tailscale address away from home. The box adds it by itself when it can.": "Se usa cuando la primera dirección no responde, como la dirección Tailscale del receptor fuera de casa. El receptor la añade por sí mismo cuando puede.",
+  "That isn't a server address.": "Eso no es una dirección de servidor.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
