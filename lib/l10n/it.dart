@@ -865,6 +865,10 @@ const Map<String, String> kIt = {
   "Up / Down moves {name}. OK when done.":
       "Su / Giù sposta {name}. OK per finire.",
   "Mix playlists in Favourites": "Unisci le playlist nei preferiti",
+  "Mix playlists in groups": "Unisci le playlist nei gruppi",
+  "The TV tab's groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.":
+      "I gruppi della scheda TV di tutte le playlist in un unico elenco da ordinare liberamente (Sposta su / giù, Ordina gruppi), invece di un blocco per playlist. Ogni profilo ha il suo.",
+  "All playlists": "Tutte le playlist",
   "TV, Movies and TV Shows favourites from every playlist in one A-Z list, instead of one list per playlist.":
       "I preferiti di TV, Film e Serie TV di tutte le playlist in un unico elenco dalla A alla Z, invece di un elenco per playlist.",
   'Move to Top': "Sposta in cima",

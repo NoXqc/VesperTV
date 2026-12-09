@@ -867,6 +867,10 @@ const Map<String, String> kPt = {
   "Up / Down moves {name}. OK when done.":
       "Cima / Baixo move {name}. OK quando terminares.",
   "Mix playlists in Favourites": "Juntar listas nos Favoritos",
+  "Mix playlists in groups": "Juntar listas nos grupos",
+  "The TV tab's groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.":
+      "Os grupos do separador TV de todas as listas numa só lista que ordena como quiser (Mover para cima / baixo, Ordenar grupos), em vez de um bloco por lista. Cada perfil tem a sua.",
+  "All playlists": "Todas as listas",
   "TV, Movies and TV Shows favourites from every playlist in one A-Z list, instead of one list per playlist.":
       "Favoritos de TV, Filmes e Séries de todas as listas numa única lista A-Z, em vez de uma por lista.",
   'Move to Top': "Mover para o Topo",

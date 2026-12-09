@@ -871,6 +871,13 @@ final List<_AiSetting> _aiSettings = [
       (b) => b.prefs.mixFavoritePlaylists,
       (b, on) => b.prefs.setMixFavoritePlaylists(on)),
   _switch(
+      'mix_group_playlists',
+      'tabs',
+      'Mix playlists in groups',
+      'The TV tab\'s live groups from every playlist in one list ordered freely, instead of one block per playlist (this profile).',
+      (b) => b.prefs.mixGroupPlaylists,
+      (b, on) => b.prefs.setMixGroupPlaylists(on)),
+  _switch(
       'open_groups_expanded',
       'tabs',
       'Open groups as expanded catalog',

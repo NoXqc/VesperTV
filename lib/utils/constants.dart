@@ -513,6 +513,15 @@ class AppConstants {
   /// Favourites (TV, Movies, TV Shows) as one list across playlists,
   /// A-Z, instead of one block per playlist.
   static const String keyMixFavoritePlaylists = 'vesper_mix_favorite_playlists';
+
+  /// Settings > Appearance > Live TV > Mix playlists in groups (per viewer,
+  /// off): the TV tab's live groups as one list across playlists, ordered
+  /// freely ([keyMixedGroupOrder]) instead of one run per playlist.
+  static const String keyMixGroupPlaylists = 'vesper_mix_group_playlists';
+
+  /// That mixed order (per viewer, synced): `<playlistId>::<group title>`
+  /// entries; groups not in it follow in their playlist's place.
+  static const String keyMixedGroupOrder = 'vesper_mixed_group_order';
   static const String keyShowGroupCounts = 'vesper_show_group_counts';
 
   /// Settings > Interface > Live TV (device-only, off by default): the TV

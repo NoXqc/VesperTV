@@ -834,6 +834,10 @@ const Map<String, String> kUk = {
   "Up / Down moves {name}. OK when done.":
       "Вгору / вниз переміщує {name}. OK — готово.",
   "Mix playlists in Favourites": "Змішувати плейлисти в улюбленому",
+  "Mix playlists in groups": "Змішувати плейлисти в групах",
+  "The TV tab's groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.":
+      "Групи вкладки TV з усіх плейлистів в одному списку, який ви впорядковуєте як завгодно (Вгору / Вниз, Сортувати групи), замість блоку для кожного плейлиста. Кожен профіль має свій.",
+  "All playlists": "Усі плейлисти",
   "TV, Movies and TV Shows favourites from every playlist in one A-Z list, instead of one list per playlist.":
       "Улюблені канали, фільми й серіали з усіх плейлистів в одному списку А–Я замість окремого списку для кожного плейлиста.",
   "Move to Top": "Перемістити нагору",

@@ -3355,6 +3355,9 @@ class PlaylistManager extends ChangeNotifier {
   Future<Map<String, List<String>>> moveGroupsWhere(
       String type, bool Function(String title) matches,
       {required String to, String? anchor}) async {
+    if (type == 'tv' && mixGroupPlaylists) {
+      return _moveMixedGroupsWhere(matches, to: to, anchor: anchor);
+    }
     final moved = <String, List<String>>{};
     for (final s in _enabledSessionsSortedFor(type)) {
       final all = s.groupTitlesInOrder(type);
@@ -3382,6 +3385,140 @@ class PlaylistManager extends ChangeNotifier {
       }
       await s.setGroupLayout(type, order: order);
       moved[s.profile.id] = picked;
+    }
+    return moved;
+  }
+
+  // --- Mix playlists in groups ---------------------------------------------
+
+  /// Settings > Appearance > Live TV > Mix playlists in groups (per viewer,
+  /// Discord, Ruben2020): the TV tab's live groups are one list across
+  /// playlists, in [mixedTvGroups]' order, instead of a run per playlist.
+  bool get mixGroupPlaylists => _storage.getMixGroupPlaylists();
+
+  Future<void> setMixGroupPlaylists(bool on) async {
+    if (on == mixGroupPlaylists) return;
+    await _storage.setMixGroupPlaylists(on);
+    notifyListeners();
+  }
+
+  /// How the mixed order names a group: `<playlistId>::<title>`.
+  static String mixedGroupKey(String playlistId, String title) =>
+      '$playlistId::$title';
+
+  /// [groups] (any subset of [tvGroups], in its order) in the viewer's
+  /// mixed order ([mixGroupsInOrder]).
+  List<M3uGroup> mixedGroupOrder(List<M3uGroup> groups) =>
+      mixGroupsInOrder(groups, _storage.getMixedGroupOrder());
+
+  /// Every live group (hidden ones too) in the mixed order.
+  List<M3uGroup> get mixedTvGroups => mixedGroupOrder(tvGroups);
+
+  /// Moves live group [title] of [playlistId] by [delta] places among
+  /// [shown] (the groups column as listed), across playlists, like
+  /// [PlaylistSession.moveGroup] within one. Returns the new index in
+  /// [shown], or null when it isn't there.
+  Future<int?> moveMixedGroup(String playlistId, String title, int delta,
+      {required List<M3uGroup> shown}) async {
+    final key = mixedGroupKey(playlistId, title);
+    final visible = <String>{
+      for (final g in shown) mixedGroupKey(g.playlistId, g.title)
+    }.toList();
+    final from = visible.indexOf(key);
+    if (from < 0) return null;
+    final to = (from + delta).clamp(0, visible.length - 1);
+    if (to == from) return from;
+    final all = <String>{
+      for (final g in mixedTvGroups) mixedGroupKey(g.playlistId, g.title)
+    }.toList();
+    // The column can show an order the full list doesn't have yet (A-Z):
+    // the shown groups take the shown order first.
+    final shownSet = visible.toSet();
+    var next = 0;
+    final base = [
+      for (final k in all)
+        if (shownSet.contains(k)) visible[next++] else k
+    ];
+    final anchor = visible[to];
+    base.remove(key);
+    final at = base.indexOf(anchor);
+    base.insert(delta < 0 ? at : at + 1, key);
+    await _saveMixedSequence(base);
+    return to;
+  }
+
+  /// Saves [keys] first, in that order, then every other live group in
+  /// its current mixed place (the editor's All playlists, Move Up / Down
+  /// from an A-Z list). Keys of no loaded group are skipped.
+  Future<void> setMixedGroupOrder(List<String> keys) async {
+    final known = {
+      for (final g in tvGroups) mixedGroupKey(g.playlistId, g.title)
+    };
+    final lead = [
+      for (final k in keys.toSet())
+        if (known.contains(k)) k
+    ];
+    final leading = lead.toSet();
+    await _saveMixedSequence([
+      ...lead,
+      for (final g in mixedTvGroups)
+        if (leading.add(mixedGroupKey(g.playlistId, g.title)))
+          mixedGroupKey(g.playlistId, g.title),
+    ]);
+  }
+
+  /// Saves [keys] (every loaded group, in their new order): saved entries
+  /// of groups not loaded now (a playlist turned off) keep their slots,
+  /// like the Favourites order.
+  Future<void> _saveMixedSequence(List<String> keys) async {
+    final viewer = _storage.getActiveViewerId();
+    final visible = keys.toSet();
+    var next = 0;
+    final order = [
+      for (final k in _storage.getMixedGroupOrder().toSet())
+        if (visible.contains(k)) keys[next++] else k,
+      ...keys.skip(next),
+    ];
+    await _storage.setMixedGroupOrder(order.toSet().toList(), viewerId: viewer);
+    notifyListeners();
+  }
+
+  /// [moveGroupsWhere] for live groups with Mix playlists in groups on:
+  /// across playlists, in the mixed order.
+  Future<Map<String, List<String>>> _moveMixedGroupsWhere(
+      bool Function(String title) matches,
+      {required String to,
+      String? anchor}) async {
+    final all = mixedTvGroups;
+    bool isAnchor(M3uGroup g) =>
+        anchor != null && g.title.toLowerCase() == anchor.toLowerCase();
+    final picked = [
+      for (final g in all)
+        if (matches(g.title) && !isAnchor(g)) g
+    ];
+    if (picked.isEmpty) return const {};
+    final rest = [
+      for (final g in all)
+        if (!picked.contains(g)) g
+    ];
+    final List<M3uGroup> order;
+    if (to == 'before' || to == 'after') {
+      final at = rest.indexWhere(isAnchor);
+      if (at < 0) return const {};
+      final cut = to == 'after' ? at + 1 : at;
+      order = [...rest.take(cut), ...picked, ...rest.skip(cut)];
+    } else if (to == 'bottom') {
+      order = [...rest, ...picked];
+    } else {
+      order = [...picked, ...rest];
+    }
+    await _saveMixedSequence(<String>{
+      for (final g in order) mixedGroupKey(g.playlistId, g.title)
+    }.toList());
+    final moved = <String, List<String>>{};
+    for (final g in picked) {
+      final list = moved.putIfAbsent(g.playlistId, () => []);
+      if (!list.contains(g.title)) list.add(g.title);
     }
     return moved;
   }
@@ -4299,6 +4436,11 @@ class PlaylistManager extends ChangeNotifier {
       'channelOrder': Object.hashAll([
         for (final s in _enabledSessionsSortedFor('tv')) s.channelOrderVersion,
       ]),
+      // Mix playlists in groups: the switch and the order across playlists.
+      'mixGroups': Object.hash(
+        _storage.getMixGroupPlaylists(),
+        Object.hashAll(_storage.getMixedGroupOrder()),
+      ),
       'favouriteOrder': Object.hash(
         Object.hashAll(_storage.getFavoriteLiveOrder()),
         _storage.getFavoriteLiveSort(),
@@ -4858,4 +5000,40 @@ class PlaylistManager extends ChangeNotifier {
     _descriptionCache[series.id] = result.plot;
     return result.plot;
   }
+}
+
+/// [groups] (live groups as the playlists list them, one run per
+/// playlist) in the mixed order [saved] (`<playlistId>::<title>` keys,
+/// Mix playlists in groups): saved groups first in that order, then each
+/// group not in it right after the group listed before it in its own
+/// playlist (a new group lands at the end of its playlist's run), or
+/// before its playlist's first placed group, or at the end.
+List<M3uGroup> mixGroupsInOrder(List<M3uGroup> groups, List<String> saved) {
+  if (saved.isEmpty || groups.isEmpty) return groups;
+  String keyOf(M3uGroup g) =>
+      PlaylistManager.mixedGroupKey(g.playlistId, g.title);
+  final byKey = <String, List<M3uGroup>>{};
+  for (final g in groups) {
+    byKey.putIfAbsent(keyOf(g), () => []).add(g);
+  }
+  final result = <M3uGroup>[];
+  for (final k in saved) {
+    final matches = byKey.remove(k);
+    if (matches != null) result.addAll(matches);
+  }
+  if (byKey.isEmpty) return result;
+  final lastOf = <String, M3uGroup>{};
+  for (final g in groups) {
+    if (byKey.containsKey(keyOf(g))) {
+      final anchor = lastOf[g.playlistId];
+      if (anchor != null) {
+        result.insert(result.indexWhere((x) => identical(x, anchor)) + 1, g);
+      } else {
+        final first = result.indexWhere((x) => x.playlistId == g.playlistId);
+        result.insert(first < 0 ? result.length : first, g);
+      }
+    }
+    lastOf[g.playlistId] = g;
+  }
+  return result;
 }
