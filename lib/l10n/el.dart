@@ -5532,6 +5532,44 @@ const Map<String, String> kEl = {
   'Best match': 'Καλύτερη αντιστοιχία',
   'Newest first': 'Νεότερα πρώτα',
   'Oldest first': 'Παλαιότερα πρώτα',
+  // V-Musik settings > App > Music only (2026-12-09).
+  "Music only":
+      "Μόνο μουσική",
+  "VesperTV opens on V-Musik alone: no live TV, movies, shows or guide updates. Profiles, sync and the V-Musik server keep working.":
+      "Το VesperTV ανοίγει μόνο στο V-Musik: χωρίς ζωντανή TV, ταινίες, σειρές ή ενημερώσεις οδηγού. Τα προφίλ, ο συγχρονισμός και ο διακομιστής V-Musik συνεχίζουν να λειτουργούν.",
+  "Turn on Music only?":
+      "Ενεργοποίηση του «Μόνο μουσική»;",
+  "Turn off Music only?":
+      "Απενεργοποίηση του «Μόνο μουσική»;",
+  "VesperTV restarts to apply it. Music playing now stops.":
+      "Το VesperTV κάνει επανεκκίνηση για να εφαρμοστεί. Η μουσική που παίζει τώρα σταματά.",
+  "VesperTV settings":
+      "Ρυθμίσεις VesperTV",
+  "Profiles, sync, backups and updates":
+      "Προφίλ, συγχρονισμός, αντίγραφα ασφαλείας και ενημερώσεις",
+  // V-Musik server: keep running on Windows (2026-12-09).
+  "V-Musik server: playing":
+      "Διακομιστής V-Musik: αναπαραγωγή",
+  "V-Musik server: on":
+      "Διακομιστής V-Musik: ενεργός",
+  "Quit":
+      "Έξοδος",
+  "On this PC":
+      "Σε αυτόν τον υπολογιστή",
+  "Keep running when VesperTV is closed":
+      "Συνέχεια όταν το VesperTV κλείνει",
+  "Closing VesperTV leaves it in the notification area (beside the clock), so iPhones and Apple TVs can still play. Quit it from that icon.":
+      "Όταν κλείνετε το VesperTV, μένει στην περιοχή ειδοποιήσεων (δίπλα στο ρολόι), ώστε τα iPhone και τα Apple TV να συνεχίζουν να παίζουν. Τερματίστε το από εκείνο το εικονίδιο.",
+  "Start with Windows":
+      "Εκκίνηση με τα Windows",
+  "VesperTV starts in the notification area when you sign in to Windows, without a window.":
+      "Το VesperTV ξεκινά στην περιοχή ειδοποιήσεων όταν συνδέεστε στα Windows, χωρίς παράθυρο.",
+  "While an iPhone or Apple TV plays, this PC doesn't go to sleep.":
+      "Όσο ένα iPhone ή Apple TV παίζει, αυτός ο υπολογιστής δεν μπαίνει σε αναστολή.",
+  "If Windows asks, allow VesperTV on private networks.":
+      "Αν το ζητήσουν τα Windows, επιτρέψτε το VesperTV στα ιδιωτικά δίκτυα.",
+  "Windows didn't allow it. Try again.":
+      "Τα Windows δεν το επέτρεψαν. Δοκιμάστε ξανά.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

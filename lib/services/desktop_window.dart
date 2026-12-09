@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 import '../utils/constants.dart';
 import '../utils/desktop_platform.dart';
 import 'app_exit.dart';
+import 'desktop_tray.dart';
 
 /// Windows only: full screen (the default, TV-style, no title bar) or a
 /// normal resizable window with the system title bar — so it snaps to half
@@ -36,22 +37,30 @@ class DesktopWindow {
     await windowManager.setPreventClose(true);
     windowManager.addListener(_QuitOnClose());
     final bounds = _savedBounds();
-    final options = windowed.value
-        ? WindowOptions(
-            fullScreen: false,
-            titleBarStyle: TitleBarStyle.normal,
-            minimumSize: _minimumSize,
-            size: bounds?.size ?? _defaultSize,
-            center: bounds == null,
-          )
-        : const WindowOptions(
-            fullScreen: true,
-            titleBarStyle: TitleBarStyle.hidden,
-          );
+    // Started with Windows for the V-Musik server (DesktopTray): no window,
+    // only the notification-area icon. Full screen waits for the first
+    // Open (DesktopTray.show): a hidden window isn't made full screen.
+    final hiddenStart = await DesktopTray.startHidden(
+        prefs.getBool(AppConstants.keyMusicServerBackground) ?? false);
+    final options = hiddenStart && !windowed.value
+        ? const WindowOptions(titleBarStyle: TitleBarStyle.hidden)
+        : windowed.value
+            ? WindowOptions(
+                fullScreen: false,
+                titleBarStyle: TitleBarStyle.normal,
+                minimumSize: _minimumSize,
+                size: bounds?.size ?? _defaultSize,
+                center: bounds == null,
+              )
+            : const WindowOptions(
+                fullScreen: true,
+                titleBarStyle: TitleBarStyle.hidden,
+              );
     await windowManager.waitUntilReadyToShow(options, () async {
       if (windowed.value && bounds != null) {
         await windowManager.setBounds(bounds);
       }
+      if (hiddenStart) return;
       await windowManager.show();
       await windowManager.focus();
     });

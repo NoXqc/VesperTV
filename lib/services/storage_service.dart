@@ -996,6 +996,18 @@ class StorageService {
   Future<void> setStartSection(String value) =>
       _prefs.setString(AppConstants.keyStartSection, value);
 
+  /// V-Musik settings > V-Musik server > Keep running when VesperTV is
+  /// closed (Windows; DesktopTray).
+  bool getMusicServerBackground() =>
+      _prefs.getBool(AppConstants.keyMusicServerBackground) ?? false;
+  Future<void> setMusicServerBackground(bool value) =>
+      _prefs.setBool(AppConstants.keyMusicServerBackground, value);
+
+  /// V-Musik settings > App > Music only (AppPreferences.musicOnly).
+  bool getMusicOnly() => _prefs.getBool(AppConstants.keyMusicOnly) ?? false;
+  Future<void> setMusicOnly(bool value) =>
+      _prefs.setBool(AppConstants.keyMusicOnly, value);
+
   double getSubtitleScale() =>
       _prefs.getDouble(AppConstants.keySubtitleScale) ?? 1.0;
   Future<void> setSubtitleScale(double value) =>
@@ -1465,8 +1477,7 @@ class StorageService {
 
   Future<void> setSearchSort(String view, String sort) {
     final map = getSearchSorts()..[view] = sort;
-    return _prefs.setString(
-        _vk(AppConstants.keySearchSorts), jsonEncode(map));
+    return _prefs.setString(_vk(AppConstants.keySearchSorts), jsonEncode(map));
   }
 
   /// Media Hub's What's New slideshow (`HubSpotlight` at the top of Movies /
@@ -2987,6 +2998,7 @@ class StorageService {
     AppConstants.keyLayoutMode,
     AppConstants.keyWindowsWindowed,
     AppConstants.keyWindowsBounds,
+    AppConstants.keyMusicServerBackground,
     AppConstants.keyDesktopVolume,
     AppConstants.keyDesktopMuted,
     AppConstants.keyHideVideoOnSports,
@@ -3347,6 +3359,7 @@ class StorageService {
     AppConstants.keySubtitleFont,
     AppConstants.keyLiveGroupSort,
     AppConstants.keyStartSection,
+    AppConstants.keyMusicOnly,
     AppConstants.keyLauncherRows,
     AppConstants.keyLauncherLive,
     AppConstants.keyLauncherSearch,

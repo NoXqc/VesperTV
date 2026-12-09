@@ -135,6 +135,32 @@ the address that asked; legal + App Review exposure; the owner's own rule "never
   lyrics, and a song's playlist (53 pieces) with its pieces streamed through the box (~114 KB each, unchanged).
 - App Store: `tools/appstore/check_apple_path.sh` = 0 words, V-Musik's Apple path in the build.
 
+## Windows: keep running in the notification area (2026-12-09)
+Owner: "Someone could chose to only use vMusik and we can add a *keep using vMusik server in background operation* that way
+it stays alive on Windows and run as a small server for iPhone or TvOS users". V-Musik settings > V-Musik server > **On this
+PC** (Windows only, `DesktopTray.supported`):
+- **Keep running when VesperTV is closed** (`vesper_music_server_background`, this PC only: `_transferSkipExact`). With the
+  server on, `AppExit.quit` (window X / Alt+F4 through window_manager's preventClose, Exit VesperTV, Back's exit) asks
+  `AppExit.hideInstead` = `DesktopTray.hideInsteadOfQuit`: the navigator pops to its root and the mini player clears (videos
+  stop), `windowManager.hide()`. Tray Quit = `AppExit.quit(force: true)` (players closed, destroy). The server turned off
+  while hidden = the window comes back (nothing else would show it).
+- **Start with Windows**: HKCU `...\CurrentVersion\Run` value `VesperTV` = `"<this exe>" --background` (only this exe's
+  path counts as on; off removes it; turning Keep running off removes it too). `main.cpp` sees `--background` ->
+  `FlutterWindow::SetStartHidden` (no Show on the first frame); `DesktopWindow.init` asks `startedHidden` and skips
+  show (full screen waits for the first Open: a hidden window isn't made full screen). Setting off = shows as usual.
+- **Awake while someone plays**: `MusicServer.lastAudioAt` (an HLS playlist or a signed piece) / `listening` (90 s);
+  `DesktopTray` polls every 20 s -> `SetThreadExecutionState(ES_SYSTEM_REQUIRED)` while listening, released after.
+- **The icon** (windows/runner/desktop_tray.cpp, channel `vespertv/desktop_tray`, no plugin: tray_manager would have added a
+  Linux build dependency): `Shell_NotifyIcon` with the app icon, tip "VesperTV" + status (V-Musik server: on / playing),
+  click = `open`, right-click = menu (status, Open VesperTV, Quit), re-added on Explorer's TaskbarCreated. While it shows,
+  mutex `Local\VesperTV-tray`: a second VesperTV finds it, posts `kVesperShowMessage` to the first window (class
+  FLUTTER_RUNNER_WIN32_WINDOW, title VesperTV) and ends; a second `--background` start just ends.
+- Send log: `DesktopTray: ...` (started with Windows, closed to the notification area, window shown again, keep running /
+  start with Windows on|off, the PC stays awake / may sleep again).
+- Tests: test/desktop_tray_test.dart (6, fake runner + window_manager channels). Windows release build compiled with the
+  runner (warnings as errors). **Not run on the PC yet** (the icon, the menu, a real Run-key start, sleep, the firewall
+  prompt). Mac (menu bar) / Linux (tray): not done.
+
 ## Not checked / not done
 - No device yet: the box's server on the Homatics, the iPhone playing from it over Tailscale (mpv on iOS playing the
   box's HLS, background audio with the screen locked), the Apple TV, the lock-screen controls, the keep-awake in

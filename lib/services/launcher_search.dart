@@ -128,7 +128,9 @@ class LauncherSearch {
   Future<void> _refresh(bool force) async {
     final storage = _storage!, playlist = _playlist!, prefs = _prefs!;
     final dir = await _directory();
-    if (!storage.getLauncherSearch()) {
+    // Music only (V-Musik settings > App): nothing of live TV, movies or
+    // shows to find.
+    if (!storage.getLauncherSearch() || AppPreferences.musicOnly) {
       // The provider answers nothing without scope.json.
       if (await dir.exists()) await dir.delete(recursive: true);
       _liveSig = null;

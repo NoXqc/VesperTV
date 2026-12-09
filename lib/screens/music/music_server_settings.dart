@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
+import '../../services/desktop_tray.dart';
 import '../../services/music/music_player.dart';
 import '../../services/music_server/music_server.dart';
 import '../../services/music_server/music_server_keep_awake.dart';
@@ -39,11 +40,38 @@ class _MusicServerSettingsScreenState extends State<MusicServerSettingsScreen> {
   Future<List<({String address, bool tailscale})>>? _addresses;
   Future<MusicServerStandby?>? _standby;
 
+  /// Windows: Start with Windows as the registry says.
+  bool _startsWithWindows = false;
+
   @override
   void initState() {
     super.initState();
     _server?.addListener(_changed);
     _refresh();
+    if (DesktopTray.supported) {
+      unawaited(DesktopTray.startsWithWindows().then((on) {
+        if (mounted) setState(() => _startsWithWindows = on);
+      }));
+    }
+  }
+
+  Future<void> _setKeepRunning(bool on) async {
+    final storage = MusicPlayer.storageHook;
+    if (storage == null) return;
+    await DesktopTray.setKeepRunning(storage, on);
+    if (!on) _startsWithWindows = false;
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _setStartsWithWindows(bool on) async {
+    final ok = await DesktopTray.setStartsWithWindows(on);
+    final now = await DesktopTray.startsWithWindows();
+    if (!mounted) return;
+    setState(() => _startsWithWindows = now);
+    if (!ok) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text(tr("Windows didn't allow it. Try again."))));
+    }
   }
 
   @override
@@ -89,6 +117,8 @@ class _MusicServerSettingsScreenState extends State<MusicServerSettingsScreen> {
     final on = server?.on == true;
     final profile = _profile();
     final port = server?.port ?? 8097;
+    final keep = DesktopTray.supported &&
+        (MusicPlayer.storageHook?.getMusicServerBackground() ?? false);
     return MusicSettingsPage(
       title: tr('V-Musik server'),
       children: [
@@ -122,7 +152,7 @@ class _MusicServerSettingsScreenState extends State<MusicServerSettingsScreen> {
                   tr("The server couldn't start: port {port} is in use.",
                       {'port': '$port'}),
                   warning: true),
-            if (on)
+            if (on && !keep)
               _Note(tr(
                   'Keep this device on and VesperTV open: Back keeps the server running, Exit VesperTV stops it.')),
             if (on)
@@ -134,6 +164,38 @@ class _MusicServerSettingsScreenState extends State<MusicServerSettingsScreen> {
               ),
           ],
         ),
+        // Windows: the server without the window (owner, 2026-12-09).
+        if (DesktopTray.supported)
+          MusicSettingsCard(
+            id: 'server-pc',
+            icon: Icons.desktop_windows_outlined,
+            title: tr('On this PC'),
+            subtitle: keep ? tr('On') : tr('Off'),
+            initiallyOpen: on,
+            children: [
+              MusicSettingSwitch(
+                title: tr('Keep running when VesperTV is closed'),
+                subtitle: tr(
+                    'Closing VesperTV leaves it in the notification area (beside the clock), so iPhones and Apple TVs can still play. Quit it from that icon.'),
+                value: keep,
+                onChanged: (v) => unawaited(_setKeepRunning(v)),
+              ),
+              if (keep)
+                MusicSettingSwitch(
+                  title: tr('Start with Windows'),
+                  subtitle: tr(
+                      'VesperTV starts in the notification area when you sign in to Windows, without a window.'),
+                  value: _startsWithWindows,
+                  onChanged: (v) => unawaited(_setStartsWithWindows(v)),
+                ),
+              if (keep)
+                _Note(tr(
+                    "While an iPhone or Apple TV plays, this PC doesn't go to sleep.")),
+              if (on)
+                _Note(
+                    tr('If Windows asks, allow VesperTV on private networks.')),
+            ],
+          ),
         if (on)
           MusicSettingsCard(
             id: 'server-login',
