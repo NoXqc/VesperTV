@@ -19,7 +19,6 @@ class TvPillItem {
     this.selected = false,
     this.focusNode,
     this.onHold,
-    this.twoLines = false,
     this.onMoveStep,
   });
 
@@ -37,10 +36,6 @@ class TvPillItem {
   /// Hold OK (remote) / long press: a menu for the slot (On Demand: its
   /// default choice). Null = a hold is a press.
   final void Function(BuildContext slotContext)? onHold;
-
-  /// The label may take two lines in the slot's width ("On / Demand", the
-  /// owner's sketch) instead of shrinking to fit one.
-  final bool twoLines;
 
   /// Move mode (owner, 2026-12-08: "Hold - move - left right"): the slot
   /// shows ‹ › arrows; Left / Right (or a tap on an arrow) call this with
@@ -515,6 +510,26 @@ class _TvPillSlotState extends State<_TvPillSlot> {
         fontWeight: lit ? FontWeight.w700 : FontWeight.w500,
       ),
     );
+    // The label is bold when lit: given the bold width either way (measured,
+    // one Text), a sub-pill slot doesn't widen (its neighbours shifting)
+    // and a main slot's shrink-to-fit scale (its height) doesn't change as
+    // focus moves.
+    final boldPainter = TextPainter(
+      text: TextSpan(
+          text: item.label,
+          style: DefaultTextStyle.of(context)
+              .style
+              .merge(labelText.style!.copyWith(fontWeight: FontWeight.w700))),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final boldWidth = boldPainter.width;
+    boldPainter.dispose();
+    final steadyLabel = SizedBox(
+      width: boldWidth.ceilToDouble(),
+      child: Center(child: labelText),
+    );
     final slot = Semantics(
       selected: item.selected,
       button: true,
@@ -535,9 +550,16 @@ class _TvPillSlotState extends State<_TvPillSlot> {
               duration: const Duration(milliseconds: 120),
               width: widget.small ? null : widget.width,
               margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+              // The border is 1 px at rest and 2 focused: the padding gives
+              // the difference back, so a slot is the same size either way
+              // and the pill never changes height as the remote moves
+              // along it.
               padding: widget.small
-                  ? const EdgeInsets.symmetric(horizontal: 14, vertical: 6)
-                  : const EdgeInsets.symmetric(vertical: 4),
+                  ? EdgeInsets.symmetric(
+                      horizontal: _focused ? 14 : 15,
+                      vertical: _focused ? 6 : 7)
+                  : EdgeInsets.fromLTRB(_focused ? 0 : 1, _focused ? 4 : 5,
+                      _focused ? 0 : 1, _focused ? 4 : 5),
               decoration: BoxDecoration(
                 // The tab in use: a lighter bubble of the pill's glass,
                 // not a grey one (owner's Apple TV photo, 2026-11-30).
@@ -557,7 +579,7 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                 ),
               ),
               child: widget.small
-                  ? labelText
+                  ? steadyLabel
                   : Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -571,16 +593,12 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                         const SizedBox(height: 2),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: item.twoLines
-                              // The slot's width; one line when it fits.
-                              ? Text(item.label,
-                                  maxLines: 2,
-                                  textAlign: TextAlign.center,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: labelText.style!
-                                      .copyWith(fontSize: 10.5, height: 1.05))
-                              : FittedBox(
-                                  fit: BoxFit.scaleDown, child: labelText),
+                          // One line always (a longer name or the bolder
+                          // focused one shrinks, never wraps or gets "…"):
+                          // a second line made the slot taller and the
+                          // whole pill jump as the remote moved.
+                          child: FittedBox(
+                              fit: BoxFit.scaleDown, child: steadyLabel),
                         ),
                       ],
                     ),
