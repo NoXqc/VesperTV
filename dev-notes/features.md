@@ -1245,6 +1245,8 @@ favourite channels stay in Live TV and the drawer).
 - 2 strings x 8 languages; remote.html rows "Favourites drawer" (Full screen) and "A Favourites tab for movies and shows"
   (Movies & Shows) + guide.json. Tests: tv_favourites_tab_test (10), player_side_panel_favourites_test (8),
   player_arrow_remap_test (+2), remote_buttons_test (+1), profile_tabs_test (+1), vesper_settings_tool_test (+1).
+- **Expand catalog on the Favourites tab (2026-12-09, `claude/fav-expand-catalog`):** hold OK (long-press on touch) on the rail's Movies / TV Shows = a menu with Expand catalog + Cancel (`_favouritesKindMenu`); it opens `GroupCatalogScreen.favourites` with the starred titles already in memory (`favoriteMovies` / `favoriteSeries`, M3U shows as channels), A-Z with Mix playlists, else the row's order. No catalog-DB query, so titles from several playlists open through their own playlist. Back refocuses the entry (`_firstGroupRowFocusNode` / `_favouriteShowsRailNode`). Not done: the Movies / TV Shows tabs' own Favourites row (its hold is Clear favourites).
+
 ## Expand catalog: Year (2026-12-05, Claude, `claude/year-filter`)
 Discord suggestion (owner): "when in a movie category ie crime, add a separate year selection so you can choose which year
 ie 1980 etc and then choose the drop down with rating and a-z order"; owner chose **years and decades**. Movies and TV Shows

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/xtream_series.dart';
+import 'package:nox_iptv/screens/group_catalog_screen.dart';
 import 'package:nox_iptv/screens/movie_detail_screen.dart';
 import 'package:nox_iptv/screens/series_detail_screen.dart';
 import 'package:nox_iptv/screens/settings/settings_catalog.dart';
@@ -29,7 +30,8 @@ import 'wide_guide_back_test.dart' show GuideEpg, GuidePlaylist;
 /// Favourite movies and shows as PlaylistManager lists them; a star
 /// toggled off leaves its row.
 class _FavouritesPlaylist extends GuidePlaylist {
-  _FavouritesPlaylist(super.storage, {bool empty = false})
+  /// [second]: a second playlist ('q') with a starred film and show too.
+  _FavouritesPlaylist(super.storage, {bool empty = false, bool second = false})
       : movies = empty
             ? []
             : [
@@ -42,6 +44,15 @@ class _FavouritesPlaylist extends GuidePlaylist {
                       group: 'Action',
                       isFavorite: true,
                       url: 'https://example.com/$i.mp4'),
+                if (second)
+                  Channel(
+                      id: 'q::xt_vod_9',
+                      rawId: 'xt_vod_9',
+                      playlistId: 'q',
+                      name: 'Film Q',
+                      group: 'Drama',
+                      isFavorite: true,
+                      url: 'https://example.com/9.mp4'),
               ],
         shows = empty
             ? []
@@ -52,6 +63,13 @@ class _FavouritesPlaylist extends GuidePlaylist {
                     name: 'Show C',
                     categoryId: '1',
                     isFavorite: true),
+                if (second)
+                  XtreamSeries(
+                      seriesId: 8,
+                      playlistId: 'q',
+                      name: 'Show D',
+                      categoryId: '2',
+                      isFavorite: true),
               ];
 
   final List<Channel> movies;
@@ -119,6 +137,7 @@ void main() {
       WidgetTester tester,
       {bool on = true,
       bool empty = false,
+      bool second = false,
       String tabs = 'column',
       Size size = const Size(1280, 720),
       bool television = true}) async {
@@ -135,7 +154,7 @@ void main() {
     prefs.guideFullVideo = false;
     prefs.setMainTabs(tabs);
     if (on) prefs.setShowFavouritesTab(true);
-    final playlist = _FavouritesPlaylist(storage, empty: empty);
+    final playlist = _FavouritesPlaylist(storage, empty: empty, second: second);
     final playback = PlaybackService(storage, playlist);
     final epg = GuideEpg(storage);
     final viewers = ViewerProfileService(storage, playlist, playback);
@@ -399,6 +418,107 @@ void main() {
     expect(focused(), 'first-group-row', reason: 'TV Shows is first now');
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(focused(), 'row-__favourite_shows__-first');
+  });
+
+  /// Hold OK (a key held, repeating) on the focused node.
+  Future<void> holdOk(WidgetTester tester) async {
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+  }
+
+  // Owner, 2026-12-09 (a photo of the tab): Expand catalog for the
+  // Favourites tab's Movies / TV Shows, as a group has.
+  testWidgets(
+      'hold OK on Movies: Expand catalog lists the starred films of both '
+      'playlists; Back lands on the rail entry', (tester) async {
+    await pumpHome(tester, second: true);
+    await openTab(tester);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(focused(), 'first-group-row');
+    // OK alone still jumps to the row.
+    await holdOk(tester);
+    expect(find.text('Expand catalog'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+    await tester.tap(find.text('Expand catalog'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupCatalogScreen), findsOneWidget);
+    final grid = find.byType(GroupCatalogScreen);
+    for (final name in ['Film A', 'Film B', 'Film Q']) {
+      expect(
+          find.descendant(
+              of: grid,
+              matching: find.descendant(
+                  of: find.byType(PosterCard), matching: find.text(name))),
+          findsOneWidget,
+          reason: name);
+    }
+    expect(
+        find.descendant(of: grid, matching: find.text('Show C')), findsNothing);
+    expect(find.textContaining('3 titles'), findsOneWidget);
+    expect(find.textContaining('Favourites'), findsWidgets);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupCatalogScreen), findsNothing);
+    expect(focused(), 'first-group-row');
+  });
+
+  testWidgets(
+      'hold OK on TV Shows: Expand catalog lists the starred shows of both '
+      'playlists; Back lands on the rail entry', (tester) async {
+    await pumpHome(tester, second: true);
+    await openTab(tester);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(), 'favourites-shows-rail');
+    await holdOk(tester);
+    await tester.tap(find.text('Expand catalog'));
+    await tester.pumpAndSettle();
+    final grid = find.byType(GroupCatalogScreen);
+    expect(grid, findsOneWidget);
+    for (final name in ['Show C', 'Show D']) {
+      expect(
+          find.descendant(
+              of: grid,
+              matching: find.descendant(
+                  of: find.byType(PosterCard), matching: find.text(name))),
+          findsOneWidget,
+          reason: name);
+    }
+    expect(
+        find.descendant(of: grid, matching: find.text('Film A')), findsNothing);
+    expect(find.textContaining('2 titles'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(focused(), 'favourites-shows-rail');
+  });
+
+  testWidgets('a long-press (touch) opens the same menu; Cancel closes it',
+      (tester) async {
+    await pumpHome(tester, second: true);
+    await openTab(tester);
+    await tester.longPress(railRow('Movies'));
+    await tester.pumpAndSettle();
+    expect(find.text('Expand catalog'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupCatalogScreen), findsNothing);
+  });
+
+  testWidgets('no favourites: Expand catalog says so instead of opening',
+      (tester) async {
+    await pumpHome(tester, empty: true);
+    await openTab(tester);
+    await tester.longPress(railRow('TV Shows'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Expand catalog'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupCatalogScreen), findsNothing);
+    expect(find.byType(SnackBar), findsOneWidget);
   });
 
   testWidgets('Settings > Appearance > Tabs has the switch, off by default',

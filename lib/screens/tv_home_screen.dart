@@ -558,6 +558,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   final FocusNode _firstGroupRowFocusNode =
       FocusNode(debugLabel: 'first-group-row');
 
+  /// The Favourites tab's TV Shows rail entry (Movies has
+  /// [_firstGroupRowFocusNode]): the Expand catalog grid returns to it.
+  final FocusNode _favouriteShowsRailNode =
+      FocusNode(debugLabel: 'favourites-shows-rail');
+
   /// Sort groups, drawn in the top bar above the groups column (owner,
   /// 2026-11-11: above Favourites it pushed the groups lower than the
   /// tabs). Its focus belongs to the groups column (`parentNode`), and
@@ -4277,6 +4282,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       node.dispose();
     }
     _firstGroupRowFocusNode.dispose();
+    _favouriteShowsRailNode.dispose();
     _groupSortFocusNode.dispose();
     _playlistsRowFocusNode.dispose();
     _groupsScroll.dispose();
@@ -8392,15 +8398,36 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     void jump(String rowTitle) {
       final row = _browseRowKeys.where((k) => k?.title == rowTitle).firstOrNull;
       if (row == null) {
-        ScaffoldMessenger.maybeOf(context)
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(
-              content: Text(tr('No favourites yet.')),
-              duration: const Duration(seconds: 2)));
+        _noFavouritesYet();
         return;
       }
       _leaveWhatsNewThen(() => _scrollToBrowseGroup(row.playlistId, row.title));
     }
+
+    // OK jumps to the kind's row; hold OK (long-press on touch) = the menu
+    // with Expand catalog, as on a Movies / TV Shows group.
+    Widget entry({
+      required bool movies,
+      required IconData icon,
+      required String label,
+      required FocusNode? focusNode,
+    }) =>
+        HoldToActivate(
+          onTap: () => jump(
+              movies ? _favouriteMoviesRowTitle : _favouriteShowsRowTitle),
+          onHold: () => _favouritesKindMenu(movies: movies),
+          child: _SelectableRow(
+            icon: icon,
+            label: label,
+            selected: false,
+            collapsed: collapsed,
+            fontSize: _groupFontSize,
+            focusNode: focusNode,
+            onTap: () => jump(
+                movies ? _favouriteMoviesRowTitle : _favouriteShowsRowTitle),
+            onLongPress: () => _favouritesKindMenu(movies: movies),
+          ),
+        );
 
     return ListView(
       // Keyed by tab: see _buildBrowseGroupsColumn.
@@ -8408,27 +8435,99 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       controller: _groupsScroll,
       children: [
         if (!prefs.hideMovies)
-          _SelectableRow(
-            icon: Icons.movie,
-            label: tr('Movies'),
-            selected: false,
-            collapsed: collapsed,
-            fontSize: _groupFontSize,
-            focusNode: _firstGroupRowFocusNode,
-            onTap: () => jump(_favouriteMoviesRowTitle),
-          ),
+          entry(
+              movies: true,
+              icon: Icons.movie,
+              label: tr('Movies'),
+              focusNode: _firstGroupRowFocusNode),
         if (!prefs.hideShows)
-          _SelectableRow(
-            icon: Icons.video_library,
-            label: tr('TV Shows'),
-            selected: false,
-            collapsed: collapsed,
-            fontSize: _groupFontSize,
-            focusNode: prefs.hideMovies ? _firstGroupRowFocusNode : null,
-            onTap: () => jump(_favouriteShowsRowTitle),
-          ),
+          entry(
+              movies: false,
+              icon: Icons.video_library,
+              label: tr('TV Shows'),
+              focusNode: prefs.hideMovies
+                  ? _firstGroupRowFocusNode
+                  : _favouriteShowsRailNode),
       ],
     );
+  }
+
+  void _noFavouritesYet() {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(tr('No favourites yet.')),
+          duration: const Duration(seconds: 2)));
+  }
+
+  /// Hold OK on the Favourites tab's Movies / TV Shows entry (owner,
+  /// 2026-12-09, a photo of the tab): the same hold menu a Movies / TV Shows
+  /// group has, with Expand catalog.
+  Future<void> _favouritesKindMenu({required bool movies}) async {
+    final label = movies ? tr('Movies') : tr('TV Shows');
+    final choice = await showGlassMenu<String>(
+      context: context,
+      builder: (context) => GlassMenuDialog(
+        maxWidth: 280,
+        title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        children: [
+          TvDialogOption(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop('expand'),
+            child: Text(tr('Expand catalog')),
+          ),
+          TvDialogOption(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Cancel')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice != 'expand') return;
+    _expandFavourites(movies: movies);
+  }
+
+  /// The viewer's starred movies or shows from every playlist as the Expand
+  /// catalog grid, in the order the tab's row lists them (A-Z with Mix
+  /// playlists, else playlist by playlist). Back returns to the rail entry
+  /// it came from: an explicit refocus, as after a group's Expand catalog.
+  void _expandFavourites({required bool movies}) {
+    final playlist = context.read<PlaylistManager>();
+    final mix = _mixFavorites;
+    List<T> ordered<T>(List<T> items, String Function(T) nameOf) =>
+        mix ? _sortedByName(items, nameOf) : items;
+    List<Channel>? channels;
+    List<XtreamSeries>? series;
+    if (movies) {
+      channels = ordered(playlist.favoriteMovies, (c) => c.name);
+    } else if (playlist.hasCatalogDb) {
+      series = ordered(playlist.favoriteSeries, (s) => s.name);
+    } else {
+      // M3U show entries are channels: the grid lists them like movies.
+      channels = ordered(playlist.favoriteShowChannels, (c) => c.name);
+    }
+    if ((channels ?? series!).isEmpty) {
+      _noFavouritesYet();
+      return;
+    }
+    final node = movies || context.read<AppPreferences>().hideMovies
+        ? _firstGroupRowFocusNode
+        : _favouriteShowsRailNode;
+    Navigator.of(context)
+        .push(MaterialPageRoute(
+            builder: (_) => GroupCatalogScreen.favourites(
+                title:
+                    '${tr('Favourites')}  ·  ${movies ? tr('Movies') : tr('TV Shows')}',
+                movies: channels,
+                series: series)))
+        .then((_) {
+      if (!mounted) return;
+      setState(() => _focusDepth = 1);
+      _col1Scope.requestFocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) node.requestFocus();
+      });
+    });
   }
 
   // --- Live TV / Favorites: translucent list over the live video ----------
