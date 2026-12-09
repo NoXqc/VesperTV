@@ -33,6 +33,7 @@ import 'screens/catalog_sync_screen.dart';
 import 'screens/desktop_player_screen.dart';
 import 'services/aether/player_engine.dart';
 import 'services/desktop_mini_player.dart';
+import 'services/desktop_tray.dart';
 import 'services/desktop_window.dart';
 import 'screens/player_screen.dart';
 import 'screens/remote_button_actions.dart';
@@ -507,6 +508,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   /// The remote's Guide button, anywhere in the app ([GuideKey]).
   bool _onGuideKey(KeyEvent event) {
+    // Music only: no live guide to open.
+    if (AppPreferences.musicOnly) return false;
     final buttons = RemoteButtons.instance;
     if (buttons.learning != null || buttons.owns(event)) return false;
     return GuideKey.handle(event,
@@ -1222,6 +1225,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       ArchiveReadyWatch.instance.init(_storage);
       _preferences = AppPreferences(_storage);
       await _preferences.init();
+      // V-Musik settings > App > Music only: VesperTV is V-Musik alone this
+      // run; the live TV / catalog / guide work below never starts (owner,
+      // 2026-12-09: "as long as the V-Musik as a server keeps working":
+      // MusicServer and everything V-Musik needs are set up as usual).
+      AppPreferences.musicOnly =
+          !kAppStoreBinary && MusicPlayer.supported && _storage.getMusicOnly();
+      if (AppPreferences.musicOnly) {
+        debugPrint('MusicOnly: on: V-Musik alone, no live TV / catalog / '
+            'guide work');
+      }
       // Asked once per launch, before anything decides a layout — see
       // DeviceTypeService for why screen width couldn't answer this.
       _preferences.isTelevision = await DeviceTypeService.isTelevision();
@@ -1305,7 +1318,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // catalog for the CPU the way the old full JSON decode would have.
       // Not awaited — the splash never waits on it; the post-splash chain
       // below awaits the same future.
-      unawaited(_epgService.init());
+      if (!AppPreferences.musicOnly) unawaited(_epgService.init());
       // Connection check (Settings > Playback > Live TV, off): a full
       // provider account = the channel from another playlist.
       ConnectionCheck.instance
@@ -1348,12 +1361,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         'catalog': _playlistManager.pingCatalog,
         'epg': _epgService.pingDatabase,
       });
-      unawaited(Future<void>.delayed(const Duration(seconds: 90)).then((_) =>
-          StartupJobs.run('catalogSize', _playlistManager.logCatalogSize)));
-      // Search's catalog indexes, well after the launch's own work (cold
-      // start never waits for them; never during it either: LOG-XDMFCK).
-      unawaited(Future<void>.delayed(
-          const Duration(minutes: 3), _buildCatalogIndexesWhenIdle));
+      if (!AppPreferences.musicOnly) {
+        unawaited(Future<void>.delayed(const Duration(seconds: 90)).then((_) =>
+            StartupJobs.run('catalogSize', _playlistManager.logCatalogSize)));
+        // Search's catalog indexes, well after the launch's own work (cold
+        // start never waits for them; never during it either: LOG-XDMFCK).
+        unawaited(Future<void>.delayed(
+            const Duration(minutes: 3), _buildCatalogIndexesWhenIdle));
+      }
       // Automatic subtitles were tried in test +740 and scrapped (owner,
       // 2026-11-12): free the speech models that build downloaded (~140 MB
       // in the app's private folder, out of adb's reach on a release build).
@@ -1401,7 +1416,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         return true;
       });
       await _episodeBackground!.start();
-      _episodeAlerts!.start();
+      // Music only: no TV show checks or game alerts while the app runs.
+      if (!AppPreferences.musicOnly) _episodeAlerts!.start();
       _sportsNotifications = SportsPhoneNotifications(
           _storage, _gameReminders!, _goalsAlerts!, onOpen: (target) {
         final navigator = _navigatorKey.currentState;
@@ -1418,7 +1434,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                 initialGameKey: target.key, initialDay: target.start))));
         return true;
       });
-      _sportsNotifications!.start();
+      if (!AppPreferences.musicOnly) _sportsNotifications!.start();
       _viewerProfileService = ViewerProfileService(
           _storage, _playlistManager, _playbackService, onViewerChanged: () {
         _preferences.reloadPaletteForViewer();
@@ -1524,6 +1540,17 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           deviceName: () async => (await describeSyncDevice()).name,
         );
         unawaited(MusicServer.instance!.load());
+        // Windows: Keep running when VesperTV is closed (the server in the
+        // notification area, Start with Windows, the PC awake while it
+        // plays). Closing stops the videos, never the server or the music.
+        DesktopTray.attach(
+          storage: _storage,
+          server: MusicServer.instance!,
+          stopVideo: () async {
+            _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+            DesktopMiniPlayer.instance.clear();
+          },
+        );
         // Android 12+ starts its keep-awake service only while VesperTV is
         // on screen: back on screen, the server asks again.
         _musicServerLifecycle = AppLifecycleListener(
@@ -1751,6 +1778,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           catalog: _catalogDb);
       _launcherLifecycle = AppLifecycleListener(
           onHide: () {
+            if (AppPreferences.musicOnly) return;
             LauncherChannels.instance.appHidden();
             LauncherSearch.instance.appHidden();
           },
@@ -1783,7 +1811,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // double up with that prompt.
       // Not when the app was opened by a scanned Link a device QR: that
       // phone is about to get its playlists from sync (SyncLinks).
-      if (_playlistManager.profiles.isEmpty &&
+      // Music only: V-Musik needs no playlist.
+      if (!AppPreferences.musicOnly &&
+          _playlistManager.profiles.isEmpty &&
           !await SyncLinks.instance.hasPending) {
         _welcomeChoice = await _askNewUser();
       }
@@ -1807,7 +1837,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       var didSync = false;
       // The sync runs behind the app (setting, or Back on its screen).
       var syncBehind = false;
-      if (_playlistManager.needsFullSync()) {
+      if (!AppPreferences.musicOnly && _playlistManager.needsFullSync()) {
         // "Update automatically" on every due playlist: no question.
         var confirmed = _playlistManager.dueSyncIsAutomatic();
         if (!confirmed) {
@@ -1870,12 +1900,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // time (StartupQuiet, PlaylistSession.ensureCategoriesLoaded
       // gentle). Opening Movies/TV Shows earlier loads what the screen
       // shows, as it always did.
-      final fast = _preferences.fastStartup;
+      // Music only: no catalog to load, no splash floor.
+      final fast = _preferences.fastStartup || AppPreferences.musicOnly;
       // Every playlist whose movies/shows are in the catalog database:
       // Xtream, and an M3U stored by M3uImport (it was skipped, so its
       // TV Shows groups filled in one by one after each cold launch).
       final catalogDb = _playlistManager.hasCatalogDb;
-      if (!didSync && catalogDb && fast) {
+      if (AppPreferences.musicOnly) {
+        // Nothing: Movies / TV Shows never show.
+      } else if (!didSync && catalogDb && fast) {
         StartupJobs.preloadBehindUi(
             guide: _epgService.init,
             preload: () => _preloadCatalogs(gentle: true));
@@ -2034,11 +2067,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // Trakt/Simkl: movies watched or paused elsewhere get their mark /
       // resume point (a no-op without an account). Late, off the busy
       // first seconds after the splash.
-      unawaited(Future<void>.delayed(const Duration(seconds: 20)).then((_) =>
-          StartupJobs.run(
-              'trackers',
-              () => TrackerSync.instance
-                  .syncCatalog(_storage, _playlistManager))));
+      if (!AppPreferences.musicOnly) {
+        unawaited(Future<void>.delayed(const Duration(seconds: 20)).then((_) =>
+            StartupJobs.run(
+                'trackers',
+                () => TrackerSync.instance
+                    .syncCatalog(_storage, _playlistManager))));
+      }
       // Weekly automatic backup when switched on (Settings > Backup &
       // restore); a no-op otherwise.
       unawaited(Future<void>.delayed(const Duration(seconds: 40)).then((_) =>
@@ -2053,7 +2088,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         unawaited(StartupQuiet.after(const Duration(seconds: 4))
             .then((_) => RecordingService.instance.init()));
       }
-      if (RecordingService.supported) {
+      if (RecordingService.supported && !AppPreferences.musicOnly) {
         unawaited(Future<void>.delayed(const Duration(seconds: 60)).then(
             (_) => StartupJobs.run('autoRecordings', _refreshAutoRecordings)));
         unawaited(
@@ -2067,6 +2102,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       unawaited(() async {
         if (!_historyReadEarly) await _playbackService.init();
         PerfDiagnostics.mark('playbackInit');
+        if (AppPreferences.musicOnly) {
+          // No guide updates, no catalog updates (closed-app job off too),
+          // no launcher rows / search (its index is removed), no channel.
+          await ContentUpdates.cancelForMusicOnly();
+          await StartupQuiet.after(const Duration(seconds: 20));
+          await StartupJobs.run(
+              'launcherSearch', () => LauncherSearch.instance.refresh());
+          return;
+        }
         // The launcher's rows as of now (the last session may have ended
         // before it could send them), after the launch's busy seconds.
         unawaited(StartupQuiet.after(const Duration(seconds: 20)).then((_) =>
@@ -2790,18 +2834,21 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                   ),
                 ),
               ),
-              LiveResumeHint(navigatorKey: _navigatorKey),
-              // Windows-only equivalent — see DesktopPlayerScreen's own
-              // doc comment for why it's a separate widget/holder rather
-              // than reusing LiveResumeHint/PlaybackService.
-              if (usesMediaKit)
-                DesktopLiveResumeHint(navigatorKey: _navigatorKey),
-              GameReminderOverlay(onGameStarting: _offerStartingGame),
-              const ProgrammeReminderOverlay(),
-              const ProviderExpiryOverlay(),
-              const GoalsAlertOverlay(),
+              // Music only: none of live TV's / Sports Trak's reminders.
+              if (!AppPreferences.musicOnly) ...[
+                LiveResumeHint(navigatorKey: _navigatorKey),
+                // Windows-only equivalent — see DesktopPlayerScreen's own
+                // doc comment for why it's a separate widget/holder rather
+                // than reusing LiveResumeHint/PlaybackService.
+                if (usesMediaKit)
+                  DesktopLiveResumeHint(navigatorKey: _navigatorKey),
+                GameReminderOverlay(onGameStarting: _offerStartingGame),
+                const ProgrammeReminderOverlay(),
+                const ProviderExpiryOverlay(),
+                const GoalsAlertOverlay(),
+              ],
               const TopNoticeOverlay(),
-              const ChannelNumberOverlay(),
+              if (!AppPreferences.musicOnly) const ChannelNumberOverlay(),
               const VesperBubbleOverlay(),
             ],
           ),
@@ -2874,6 +2921,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         // is rebuilt (General settings pops back here first).
         final key = ValueKey('${viewerService.active.id}|${L10n.code}');
         final section = _startupRoutes.takeRootSection();
+        // V-Musik settings > App > Music only: V-Musik is the root.
+        if (AppPreferences.musicOnly) {
+          return MusicScreen(key: key, home: true);
+        }
         if (prefs.sportsMode) {
           return SportsScreen(key: key, home: true);
         }

@@ -530,6 +530,19 @@ class AppPreferences extends ChangeNotifier {
   static bool get musicOpens =>
       musicSupported || (musicFromServer && MusicCatalog.available);
 
+  /// V-Musik settings > App > Music only, as this run started (set by
+  /// main.dart at launch; a change restarts the app). On: VesperTV is
+  /// V-Musik alone (its screen is the root, Back leaves the app) and the
+  /// live TV / catalog / guide work never starts. The V-Musik server,
+  /// profiles, sync, backups and updates keep working. Android and
+  /// computers (where V-Musik plays itself); never Apple.
+  static bool musicOnly = false;
+
+  /// The saved choice (this device only, never synced).
+  bool get musicOnlyChosen => _storage.getMusicOnly();
+
+  Future<void> setMusicOnly(bool value) => _storage.setMusicOnly(value);
+
   /// [startSections] this device can open on (V-Musik only where it
   /// opens and isn't hidden).
   List<(String, String)> get availableStartSections => [
@@ -538,16 +551,18 @@ class AppPreferences extends ChangeNotifier {
       ];
 
   /// [startSection] unless what it names is hidden.
-  String get effectiveStartSection => switch (startSection) {
-        'home' when homeHidden => fallbackStartSection,
-        'tv' when hideLiveTv => fallbackStartSection,
-        'movies' when hideMovies => fallbackStartSection,
-        'series' when hideShows => fallbackStartSection,
-        'hub' when hideArchive => fallbackStartSection,
-        'sports' when sportsTabHidden => fallbackStartSection,
-        'music' when !musicOpens || hideMusic => fallbackStartSection,
-        final s => s,
-      };
+  String get effectiveStartSection => musicOnly
+      ? 'music'
+      : switch (startSection) {
+          'home' when homeHidden => fallbackStartSection,
+          'tv' when hideLiveTv => fallbackStartSection,
+          'movies' when hideMovies => fallbackStartSection,
+          'series' when hideShows => fallbackStartSection,
+          'hub' when hideArchive => fallbackStartSection,
+          'sports' when sportsTabHidden => fallbackStartSection,
+          'music' when !musicOpens || hideMusic => fallbackStartSection,
+          final s => s,
+        };
 
   /// Subtitle text size, a factor on the player's own size (two users asked
   /// for bigger/smaller subtitles). Picked in the player's Subtitles menu;

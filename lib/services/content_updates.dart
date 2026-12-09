@@ -49,6 +49,19 @@ class ContentUpdates {
     }
   }
 
+  /// Music only (V-Musik settings > App): no closed-app update while it's
+  /// on; the switch restarts the app, whose next normal launch schedules
+  /// it again ([schedule] in [attachApp]).
+  static Future<void> cancelForMusicOnly() async {
+    if (!supported) return;
+    try {
+      await channel.invokeMethod<void>('schedule', {'on': false});
+      debugPrint('ContentUpdates: off while Music only is on');
+    } catch (e) {
+      debugPrint('ContentUpdates: scheduler unavailable: $e');
+    }
+  }
+
   /// The job reads this natively and skips the run (no engine started) when
   /// nothing is due yet. [force]: 0, so the next run checks for itself.
   static Future<void> saveNextDue(StorageService storage,

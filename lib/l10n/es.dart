@@ -5566,6 +5566,44 @@ const Map<String, String> kEs = {
   'Best match': 'Mejor coincidencia',
   'Newest first': 'Más recientes',
   'Oldest first': 'Más antiguos',
+  // V-Musik settings > App > Music only (2026-12-09).
+  "Music only":
+      "Solo música",
+  "VesperTV opens on V-Musik alone: no live TV, movies, shows or guide updates. Profiles, sync and the V-Musik server keep working.":
+      "VesperTV se abre solo en V-Musik: sin TV en directo, películas, series ni actualizaciones de la guía. Los perfiles, la sincronización y el servidor V-Musik siguen funcionando.",
+  "Turn on Music only?":
+      "¿Activar Solo música?",
+  "Turn off Music only?":
+      "¿Desactivar Solo música?",
+  "VesperTV restarts to apply it. Music playing now stops.":
+      "VesperTV se reinicia para aplicarlo. La música que suena ahora se detiene.",
+  "VesperTV settings":
+      "Ajustes de VesperTV",
+  "Profiles, sync, backups and updates":
+      "Perfiles, sincronización, copias de seguridad y actualizaciones",
+  // V-Musik server: keep running on Windows (2026-12-09).
+  "V-Musik server: playing":
+      "Servidor V-Musik: reproduciendo",
+  "V-Musik server: on":
+      "Servidor V-Musik: activado",
+  "Quit":
+      "Salir",
+  "On this PC":
+      "En este PC",
+  "Keep running when VesperTV is closed":
+      "Seguir funcionando al cerrar VesperTV",
+  "Closing VesperTV leaves it in the notification area (beside the clock), so iPhones and Apple TVs can still play. Quit it from that icon.":
+      "Al cerrar VesperTV, queda en el área de notificación (junto al reloj), para que los iPhone y Apple TV puedan seguir reproduciendo. Ciérralo desde ese icono.",
+  "Start with Windows":
+      "Iniciar con Windows",
+  "VesperTV starts in the notification area when you sign in to Windows, without a window.":
+      "VesperTV se inicia en el área de notificación al iniciar sesión en Windows, sin ventana.",
+  "While an iPhone or Apple TV plays, this PC doesn't go to sleep.":
+      "Mientras un iPhone o Apple TV reproduce, este PC no entra en suspensión.",
+  "If Windows asks, allow VesperTV on private networks.":
+      "Si Windows lo pide, permite VesperTV en redes privadas.",
+  "Windows didn't allow it. Try again.":
+      "Windows no lo permitió. Inténtalo de nuevo.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -659,6 +659,18 @@ class AppConstants {
   /// AppPreferences.startSection).
   static const String keyStartSection = 'vesper_start_section';
 
+  /// V-Musik settings > App > Music only (device-only, never synced; a
+  /// Transfer or backup takes it like Open on): VesperTV opens as V-Musik
+  /// alone and skips its live TV / catalog / guide work (AppPreferences
+  /// .musicOnly).
+  static const String keyMusicOnly = 'vesper_music_only';
+
+  /// V-Musik settings > V-Musik server > Keep running when VesperTV is
+  /// closed (Windows, this PC only: never transferred or synced;
+  /// DesktopTray).
+  static const String keyMusicServerBackground =
+      'vesper_music_server_background';
+
   /// Set while the start section opens, cleared 15 s later: still set at
   /// the next launch = it crashed there, so that launch opens on TV.
   static const String keyStartSectionPending = 'vesper_start_section_pending';

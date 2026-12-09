@@ -10,10 +10,15 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/app_log.dart';
+import '../../services/app_exit.dart';
 import '../../services/app_preferences.dart';
 import '../../services/held_key_swallow.dart';
+import '../../services/launch_update.dart';
 import '../../services/music/music_look.dart';
 import '../../services/music/music_player.dart';
+import '../../services/profile_gate.dart';
+import '../../services/storage_service.dart';
+import '../../utils/constants.dart';
 import '../../utils/refined_finish.dart';
 import '../../widgets/phone_pill_bar.dart';
 import '../../widgets/tv_text_field_gate.dart';
@@ -38,10 +43,19 @@ Future<void> openMusic(BuildContext context,
 /// the mini player over the tabs. Music goes on after leaving the page
 /// (the phone's notification has its controls).
 class MusicScreen extends StatefulWidget {
-  const MusicScreen({super.key, this.initialTab = MusicTab.home, this.query});
+  const MusicScreen(
+      {super.key,
+      this.initialTab = MusicTab.home,
+      this.query,
+      this.home = false});
 
   final MusicTab initialTab;
   final String? query;
+
+  /// The app's root (V-Musik settings > App > Music only): Back from the
+  /// tabs leaves the app (or opens Who's watching) instead of going back to
+  /// the TV home, and the launch update check shows here.
+  final bool home;
 
   @override
   State<MusicScreen> createState() => _MusicScreenState();
@@ -94,7 +108,60 @@ class _MusicScreenState extends State<MusicScreen> {
       if (context.read<AppPreferences?>()?.isTelevision ?? false) {
         _pill.requestFocus();
       }
+      if (widget.home) unawaited(_offerUpdate());
     });
+  }
+
+  /// Music only: the launch update check the TV home does otherwise, shown
+  /// once nothing (V-Musik settings, Now playing) is over this page.
+  Future<void> _offerUpdate() async {
+    final storage = context.read<StorageService?>();
+    if (storage == null) return;
+    final update = await LaunchUpdate.find(storage);
+    if (update == null) return;
+    for (var i = 0; i < 90; i++) {
+      if (!mounted) return;
+      if (ModalRoute.of(context)?.isCurrent ?? false) {
+        await LaunchUpdate.offer(context, storage, update);
+        return;
+      }
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+  }
+
+  bool _exitPromptOpen = false;
+
+  /// Music only, Back at the root: like the TV home's tabs column (a warm
+  /// exit on Android, a question on a computer; Who's watching first when
+  /// the profiles selector is on).
+  Future<void> _leaveApp() async {
+    if (_exitPromptOpen) return;
+    if (ProfileGate.backToSelector()) return;
+    _exitPromptOpen = true;
+    try {
+      await AppExit.back(() async {
+        final exit = await showDialog<bool>(
+            context: context,
+            builder: (dialog) => AlertDialog(
+                  title: Text(
+                      tr('Exit {appName}?', {'appName': AppConstants.appName})),
+                  content: Text(tr('Are you sure you want to exit {appName}?',
+                      {'appName': AppConstants.appName})),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.of(dialog).pop(true),
+                        child: Text(tr('Exit'))),
+                    TextButton(
+                        autofocus: true,
+                        onPressed: () => Navigator.of(dialog).pop(false),
+                        child: Text(tr('Stay'))),
+                  ],
+                ));
+        return exit == true && mounted;
+      });
+    } finally {
+      _exitPromptOpen = false;
+    }
   }
 
   @override
@@ -180,10 +247,15 @@ class _MusicScreenState extends State<MusicScreen> {
     }
   }
 
-  /// Back on a TV: the content → the tabs → leave.
-  void _back() {
-    if (_content.hasFocus || _mini.hasFocus) {
+  /// Back on a TV: the content → the tabs → leave. Music only (the app's
+  /// root): leave the app, on a phone too.
+  void _back({required bool tv}) {
+    if (tv && (_content.hasFocus || _mini.hasFocus)) {
       _focusPill();
+      return;
+    }
+    if (widget.home) {
+      unawaited(_leaveApp());
       return;
     }
     Navigator.of(context).pop();
@@ -424,9 +496,9 @@ class _MusicScreenState extends State<MusicScreen> {
       ]);
     }
     return PopScope(
-      canPop: !tv,
+      canPop: !tv && !widget.home,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
+        if (!didPop) _back(tv: tv);
       },
       child: Focus(
         canRequestFocus: false,

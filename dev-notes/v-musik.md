@@ -666,6 +666,39 @@ A box or computer shares its V-Musik as a small Jellyfin-style server; an iPhone
 gets the V-Musik tab with these same screens, asking through `MusicCatalog` (`YtmClient` here, `ServerMusicCatalog`
 there). Everything: dev-notes/vmusik-server.md.
 
+## Music only (2026-12-09)
+Owner, after asking whether V-Musik should ship as its own APK ("double the work") and "a toggle in vMusik to turn off
+vesperTV and only use vMusik": "Build #1 as long as the Vmusik as a server keeps working". One APK, one repo, no second
+updater; the APK stays the same size (the code is there), the gain is the work that never starts.
+
+- **Switch:** V-Musik settings > App > Startup > **Music only** (Android + computers: `AppPreferences.musicSupported`;
+  never Apple / App Store). Device-only key `vesper_music_only` (`_syncSkipExact`: never synced; Transfer / backups
+  carry it like Open on). Turning it on / off asks, then `restartApp()` (what runs is decided at launch; a Mac just
+  closes: `restartApp` relaunches only Android / Windows / Linux). While on, "Open VesperTV on V-Musik" is hidden and a
+  **VesperTV settings** card opens Settings (PIN gate as usual).
+- **This run:** `AppPreferences.musicOnly` (static, set once in `_bootstrap` right after the preferences load; never
+  from the switch). `effectiveStartSection` = 'music'.
+- **Root:** `_buildTvRoot` returns `MusicScreen(home: true)` (keyed by viewer + language like the TV root);
+  `StartupRoutes.generate` treats it like Sports Mode (no start page pushed, crash-guard flag cleared). `home`: Back from
+  the page = the tabs (TV), Back at the tabs (or any Back on a phone) = `ProfileGate.backToSelector` or `AppExit.back`
+  (warm exit; a computer asks). The launch update popup is `LaunchUpdate` (services/launch_update.dart), shared with the
+  TV home, shown once nothing is over V-Musik.
+- **Skipped while on (main.dart):** EPG init + auto-refresh, catalog pre-load / category wait / splash floor, the
+  "Update content now?" and welcome prompts, catalog size log + search indexes, Trakt / Simkl catalog sync, auto /
+  series recordings, launcher rows (`LauncherChannels`) and search (`LauncherSearch` treats it as off: its index is
+  deleted 20 s after launch), What's New TMDB, event-channel live refresh, the last-channel resume, in-app TV show
+  checks (`EpisodeAlerts.start`) and Sports Trak phone alerts, the Guide key, the live / sports / programme / expiry
+  overlays and channel-number overlay. `ContentUpdates.cancelForMusicOnly` cancels the closed-app update job (the next
+  normal launch schedules it again). `PlaylistManager.init` still runs (small; sync and Settings need the profiles).
+- **Kept:** `MusicServer` (V-Musik server) and its keep-awake service, `MusicCar` (Android Auto), YouTube Music
+  sign-ins, profiles / Who's watching / profile lock, cloud sync, weekly backup, downloads' `RecordingService.init`,
+  Vesper AI, Play on TV (a phone can still send music; a channel sent would still play), Notify me's closed-app worker.
+- **VesperTV settings while on:** `SettingsCatalog.musicOnly` keeps `musicOnlyRows` (language, clock, V-Musik
+  settings, profiles, profiles selector, relock, Open by itself, Ask before exiting, sync, transfer, backup, updates,
+  release notes, Play on TV, Discord, Send log, support) + custom rows; Vesper stays whole.
+- Send log: `MusicOnly: on: ...`, `MusicOnly: turned on|off, restarting`, `ContentUpdates: off while Music only is on`.
+- Tests: test/music_only_test.dart (5). Not run on a device.
+
 ## Not done yet / ideas
 
 - Equalizer (Android `audiofx.Equalizer` on the session's audio id; mpv `af`), crossfade, downloads for offline

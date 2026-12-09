@@ -107,8 +107,14 @@ class AppExit {
   /// preventClose, so window_manager reports the close instead of closing.
   /// Closing with players still open crashed libmpv on Linux (see
   /// `disposeAllDesktopPlayers`).
-  static Future<void> quit() async {
+  /// Set by the app root on Windows: V-Musik settings > V-Musik server >
+  /// Keep running when VesperTV is closed. True = the window went to the
+  /// notification area instead (DesktopTray), nothing quits.
+  static Future<bool> Function()? hideInstead;
+
+  static Future<void> quit({bool force = false}) async {
     if (_quitting) return;
+    if (!force && await (hideInstead?.call() ?? Future.value(false))) return;
     _quitting = true;
     try {
       await beforeQuit?.call().timeout(const Duration(seconds: 5));

@@ -5397,6 +5397,44 @@ const Map<String, String> kUk = {
   'Best match': 'Найкращий збіг',
   'Newest first': 'Спершу новіші',
   'Oldest first': 'Спершу старіші',
+  // V-Musik settings > App > Music only (2026-12-09).
+  "Music only":
+      "Лише музика",
+  "VesperTV opens on V-Musik alone: no live TV, movies, shows or guide updates. Profiles, sync and the V-Musik server keep working.":
+      "VesperTV відкривається лише у V-Musik: без прямого ТБ, фільмів, серіалів і оновлень телепрограми. Профілі, синхронізація та сервер V-Musik і далі працюють.",
+  "Turn on Music only?":
+      "Увімкнути «Лише музика»?",
+  "Turn off Music only?":
+      "Вимкнути «Лише музика»?",
+  "VesperTV restarts to apply it. Music playing now stops.":
+      "VesperTV перезапуститься, щоб застосувати це. Музика, що грає зараз, зупиниться.",
+  "VesperTV settings":
+      "Налаштування VesperTV",
+  "Profiles, sync, backups and updates":
+      "Профілі, синхронізація, резервні копії та оновлення",
+  // V-Musik server: keep running on Windows (2026-12-09).
+  "V-Musik server: playing":
+      "Сервер V-Musik: відтворює",
+  "V-Musik server: on":
+      "Сервер V-Musik: увімкнено",
+  "Quit":
+      "Вийти",
+  "On this PC":
+      "На цьому ПК",
+  "Keep running when VesperTV is closed":
+      "Працювати, коли VesperTV закрито",
+  "Closing VesperTV leaves it in the notification area (beside the clock), so iPhones and Apple TVs can still play. Quit it from that icon.":
+      "Після закриття VesperTV залишається в області сповіщень (біля годинника), тож iPhone і Apple TV можуть і далі відтворювати. Закрийте його з цього значка.",
+  "Start with Windows":
+      "Запускати з Windows",
+  "VesperTV starts in the notification area when you sign in to Windows, without a window.":
+      "VesperTV запускається в області сповіщень, коли ви входите у Windows, без вікна.",
+  "While an iPhone or Apple TV plays, this PC doesn't go to sleep.":
+      "Поки iPhone або Apple TV відтворює, цей ПК не переходить у сон.",
+  "If Windows asks, allow VesperTV on private networks.":
+      "Якщо Windows запитає, дозвольте VesperTV у приватних мережах.",
+  "Windows didn't allow it. Try again.":
+      "Windows не дозволила. Спробуйте ще раз.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -65,10 +65,11 @@ class StartupRoutes {
   }) {
     final first = !_generated;
     if (first) {
-      // Sports Mode owns the root itself, with no duplicate startup overlay.
-      section =
-          preferences.sportsMode ? 'tv' : preferences.effectiveStartSection;
-      if (preferences.sportsMode && storage.getStartSectionPending()) {
+      // Sports Mode and Music only own the root themselves, with no
+      // duplicate startup overlay.
+      final ownRoot = preferences.sportsMode || AppPreferences.musicOnly;
+      section = ownRoot ? 'tv' : preferences.effectiveStartSection;
+      if (ownRoot && storage.getStartSectionPending()) {
         unawaited(storage.setStartSectionPending(false));
       }
       if (!AppPreferences.startSections.any((entry) => entry.$1 == section)) {

@@ -32,7 +32,6 @@ import '../services/app_preferences.dart';
 import '../services/channel_numbers.dart';
 import '../services/back_press_swallow.dart';
 import '../services/perf_diagnostics.dart';
-import '../services/startup_quiet.dart';
 import '../services/app_exit.dart';
 import '../services/apple_tv_menu.dart';
 import '../services/desktop_live_recovery.dart';
@@ -40,6 +39,7 @@ import '../widgets/desktop_quality_badges.dart';
 import '../widgets/desktop_reconnecting_badge.dart';
 import '../widgets/desktop_video_status.dart';
 import '../services/app_update_service.dart';
+import '../services/launch_update.dart';
 import '../services/desktop_window.dart';
 import '../services/desktop_mini_player.dart';
 import '../services/catchup_days.dart';
@@ -100,7 +100,6 @@ import '../widgets/rec_cue.dart';
 import '../widgets/roll_down_menu.dart';
 import '../widgets/tv_top_pill.dart';
 import '../widgets/section_label.dart';
-import '../widgets/update_prompt.dart';
 import '../widgets/sports_trak_name.dart';
 import '../widgets/watch_list_menu.dart';
 import '../widgets/whole_words_text.dart';
@@ -117,7 +116,6 @@ import 'search_screen.dart';
 import 'sports_screen.dart';
 import 'archive_screen.dart';
 import 'series_detail_screen.dart';
-import 'settings/check_updates_screen.dart';
 import 'settings/settings_menu_screen.dart';
 import '../l10n/l10n.dart';
 import '../services/vesper_ai/vesper_ai.dart';
@@ -4171,34 +4169,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     unawaited(_checkForUpdateOnLaunch());
   }
 
-  /// Once per app launch (a layout switch rebuilds this screen).
-  static bool _updateChecked = false;
-
   /// Found at launch, waiting for this screen to be on top (the startup
   /// auto-resume may have the player over it) — see [didPopNext].
   UpdateInfo? _pendingUpdate;
 
-  /// Launch update check: quietly does nothing when offline, rate-limited
-  /// or up to date, or when the user skipped this exact version.
+  /// Launch update check (LaunchUpdate, shared with Music only's root).
   Future<void> _checkForUpdateOnLaunch() async {
-    // Apple installs App Store updates itself.
-    if (_updateChecked || appStoreBuild) return;
-    _updateChecked = true;
-    final channel =
-        UpdateChannel.parse(context.read<StorageService>().getUpdateChannel());
-    // After the launch quiet period (StartupQuiet): the remote first.
-    await StartupQuiet.after(const Duration(seconds: 3));
-    UpdateInfo? update;
-    try {
-      update = await AppUpdateService().checkForUpdate(channel: channel);
-    } catch (_) {
-      return;
-    }
+    final update = await LaunchUpdate.find(context.read<StorageService>());
     if (update == null || !mounted) return;
-    if (context.read<StorageService>().getSkippedUpdateVersion() ==
-        update.version) {
-      return;
-    }
     _pendingUpdate = update;
     _maybeShowUpdatePrompt();
   }
@@ -4208,20 +4186,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (update == null || !mounted) return;
     if (ModalRoute.of(context)?.isCurrent != true) return;
     _pendingUpdate = null;
-    final choice = await UpdatePromptDialog.show(context, update);
-    if (!mounted) return;
-    switch (choice) {
-      case UpdatePromptChoice.update:
-        await Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => CheckUpdatesScreen(startWith: update)));
-      case UpdatePromptChoice.skip:
-        await context
-            .read<StorageService>()
-            .setSkippedUpdateVersion(update.version);
-      case UpdatePromptChoice.later:
-      case null:
-        break;
-    }
+    await LaunchUpdate.offer(context, context.read<StorageService>(), update);
   }
 
   @override

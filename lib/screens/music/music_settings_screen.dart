@@ -12,14 +12,17 @@ import '../../l10n/l10n.dart';
 import '../../services/music_server/music_server.dart';
 import '../../utils/app_store.dart';
 import '../../services/app_preferences.dart';
+import '../../services/app_restart.dart';
 import '../../services/cloud_sync_service.dart' show describeSyncDevice;
 import '../../services/music/music_player.dart';
 import '../../services/music/music_sound.dart';
 import '../../services/music/ytm_account.dart';
 import '../../services/music/ytm_client.dart';
 import '../../services/music/ytm_link.dart';
+import '../../services/viewer_profile_service.dart';
 import '../../widgets/top_notice_overlay.dart';
 import '../settings/settings_catalog.dart' show SettingsCatalog;
+import '../settings/settings_menu_screen.dart';
 import 'music_equalizer_screen.dart';
 import 'music_glass_screen.dart';
 import 'music_google_sign_in.dart';
@@ -287,15 +290,44 @@ class MusicAppSettingsScreen extends StatelessWidget {
           initiallyOpen: true,
           autofocus: tv,
           children: [
-            MusicSettingSwitch(
-              title: tr('Open VesperTV on V-Musik'),
-              subtitle: tr(
-                  'This device only (never synced). No channel plays at start.'),
-              value: prefs?.startSection == 'music',
-              onChanged: (on) => prefs?.setStartSection(on ? 'music' : 'tv'),
-            ),
+            // Owner, 2026-12-09: V-Musik as its own app without a second
+            // APK. V-Musik plays itself here (never Apple's server-only).
+            if (AppPreferences.musicSupported)
+              MusicSettingSwitch(
+                title: tr('Music only'),
+                subtitle: tr(
+                    'VesperTV opens on V-Musik alone: no live TV, movies, shows or guide updates. Profiles, sync and the V-Musik server keep working.'),
+                value: AppPreferences.musicOnly,
+                onChanged: prefs == null
+                    ? null
+                    : (on) => unawaited(_setMusicOnly(context, prefs, on)),
+              ),
+            if (!AppPreferences.musicOnly)
+              MusicSettingSwitch(
+                title: tr('Open VesperTV on V-Musik'),
+                subtitle: tr(
+                    'This device only (never synced). No channel plays at start.'),
+                value: prefs?.startSection == 'music',
+                onChanged: (on) => prefs?.setStartSection(on ? 'music' : 'tv'),
+              ),
           ],
         ),
+        // Music only: VesperTV's own Settings (profiles, sync, backups,
+        // updates, language) have no other way in.
+        if (AppPreferences.musicOnly)
+          MusicSettingsCard(
+            id: 'app-vespertv',
+            icon: Icons.settings_outlined,
+            title: tr('VesperTV settings'),
+            subtitle: tr('Profiles, sync, backups and updates'),
+            children: [
+              MusicSettingLink(
+                icon: Icons.settings_outlined,
+                title: tr('VesperTV settings'),
+                onTap: () => unawaited(_openVesperSettings(context)),
+              ),
+            ],
+          ),
         MusicSettingsCard(
           id: 'app-language',
           icon: Icons.translate,
@@ -315,6 +347,44 @@ class MusicAppSettingsScreen extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Music only on / off: asked first, then the app starts again (the live
+/// TV / catalog / guide work is decided at launch, main.dart).
+Future<void> _setMusicOnly(
+    BuildContext context, AppPreferences prefs, bool on) async {
+  if (on == AppPreferences.musicOnly) return;
+  final restart = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text(on ? tr('Turn on Music only?') : tr('Turn off Music only?')),
+      content:
+          Text(tr('VesperTV restarts to apply it. Music playing now stops.')),
+      actions: [
+        TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: Text(tr('Cancel'))),
+        TextButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: Text(tr('Restart now'))),
+      ],
+    ),
+  );
+  if (restart != true) return;
+  await prefs.setMusicOnly(on);
+  debugPrint('MusicOnly: turned ${on ? 'on' : 'off'}, restarting');
+  await MusicPlayer.instance.stop();
+  await restartApp();
+}
+
+/// VesperTV's Settings, behind the same PIN gate as every other way in.
+Future<void> _openVesperSettings(BuildContext context) async {
+  final viewers = context.read<ViewerProfileService?>();
+  if (viewers != null && !await viewers.requireUnlock(context)) return;
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SettingsMenuScreen()));
 }
 
 /// V-Musik settings > YouTube Music account: sign in (on this device, or

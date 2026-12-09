@@ -279,9 +279,72 @@ class SettingsCatalog {
   /// The viewer these rows were read for ([_saveViewer]).
   int _viewer = -1;
 
+  /// Music only (V-Musik settings > App): what VesperTV's Settings keep.
+  /// Live TV, movies, guides, sources and the player have nothing to do.
+  static const musicOnlyRows = {
+    'language',
+    'clock_24h',
+    'show_clock',
+    'music_settings',
+    'profiles',
+    'launch_with_profiles',
+    'profile_relock',
+    'auto_start',
+    'ask_before_exit',
+    'sync',
+    'transfer',
+    'backup',
+    'updates',
+    'release_notes',
+    'play_on_tv',
+    'play_on_tv_forget',
+    'discord',
+    'send_log',
+    'support',
+  };
+
+  /// [categories] with only [musicOnlyRows] (custom rows, such as the
+  /// version footer, stay); Vesper stays whole (its music tool).
+  @visibleForTesting
+  static List<SettingsCategory> musicOnly(List<SettingsCategory> categories) =>
+      [
+        for (final c in categories)
+          if (c.id == 'vesper')
+            c
+          else if (const {'appearance', 'profiles', 'devices', 'help'}
+              .contains(c.id))
+            SettingsCategory(
+              id: c.id,
+              icon: c.icon,
+              title: c.title,
+              description: c.description,
+              advanced: c.advanced,
+              sections: [
+                for (final section in c.sections)
+                  if (section.items.any((i) =>
+                      i is! SettingsCustom && musicOnlyRows.contains(i.id)))
+                    SettingsSection(
+                      [
+                        for (final i in section.items)
+                          if (i is SettingsCustom ||
+                              musicOnlyRows.contains(i.id))
+                            i
+                      ],
+                      title: section.title,
+                      highlight: section.highlight,
+                    ),
+              ],
+            ),
+      ].where((c) => c.sections.isNotEmpty).toList();
+
   List<SettingsCategory> build() {
     final prefs = context.watch<AppPreferences>();
     _viewer = _storage.viewerGeneration;
+    if (AppPreferences.musicOnly) return musicOnly(_all(prefs));
+    return _all(prefs);
+  }
+
+  List<SettingsCategory> _all(AppPreferences prefs) {
     return [
       _sources(),
       _appearance(prefs),

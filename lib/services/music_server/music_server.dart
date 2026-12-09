@@ -92,6 +92,17 @@ class MusicServer extends ChangeNotifier {
   /// Why the server couldn't start (its port taken...), or null.
   String? error;
 
+  /// When a song's sound last went out (a playlist or a piece of it).
+  DateTime? lastAudioAt;
+
+  /// Someone plays from this server now (sound asked in the last 90 s; a
+  /// player asks for the next piece every few seconds). Windows keeps the
+  /// PC awake meanwhile (DesktopTray).
+  bool get listening {
+    final at = lastAudioAt;
+    return at != null && _now().difference(at) < const Duration(seconds: 90);
+  }
+
   /// Android keeps the box awake for it now (its foreground service runs);
   /// false elsewhere, or when Android refused while VesperTV wasn't on
   /// screen ([resumed] asks again).
@@ -777,6 +788,7 @@ class MusicServer extends ChangeNotifier {
       return response.close();
     }
     final saver = request.uri.queryParameters['saver'] == '1';
+    lastAudioAt = _now();
     for (var attempt = 0; attempt < 2; attempt++) {
       final stream = await _audio(id);
       if (stream == null) break;
@@ -821,6 +833,7 @@ class MusicServer extends ChangeNotifier {
       response.statusCode = HttpStatus.forbidden;
       return response.close();
     }
+    lastAudioAt = _now();
     final Uri link;
     try {
       link = Uri.parse(utf8.decode(base64Url.decode(u)));
