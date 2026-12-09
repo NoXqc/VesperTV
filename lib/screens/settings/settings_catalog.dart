@@ -563,6 +563,16 @@ class SettingsCatalog {
               ],
               selected: prefs.columnLines,
               onPick: prefs.setColumnLines),
+          // Owner, 2026-12-09 (a photo of the TV home): no dark-blue boxes
+          // behind the rows, pure black.
+          SettingsToggle(
+              id: 'oled_black',
+              icon: Icons.contrast,
+              title: tr('OLED black'),
+              help: tr(
+                  'A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.'),
+              value: prefs.oledBlack,
+              onChanged: prefs.setOledBlack),
           // Owner, 2026-11-27: styles users make themselves.
           SettingsLink(
               id: 'my_live_styles',

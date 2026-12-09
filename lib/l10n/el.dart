@@ -5584,6 +5584,10 @@ const Map<String, String> kEl = {
       "Αν το ζητήσουν τα Windows, επιτρέψτε το VesperTV στα ιδιωτικά δίκτυα.",
   "Windows didn't allow it. Try again.":
       "Τα Windows δεν το επέτρεψαν. Δοκιμάστε ξανά.",
+  // Settings > Appearance > Look > OLED black (2026-12-09).
+  "OLED black": "Μαύρο OLED",
+  "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
+      "Καθαρό μαύρο φόντο, χωρίς πλαίσια πίσω από τις γραμμές: μόνο το εικονίδιο και το κείμενο, μέχρι το τηλεχειριστήριο να βρεθεί σε μια γραμμή. Μόνο για αυτό το προφίλ.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

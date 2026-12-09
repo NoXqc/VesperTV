@@ -515,6 +515,16 @@ final List<_AiSetting> _aiSettings = [
           b.prefs.columnLines.isEmpty ? 'default' : b.prefs.columnLines,
       write: (b, v) async =>
           b.prefs.setColumnLines(v == 'default' ? '' : '$v')),
+  // Owner, 2026-12-09.
+  _switch(
+      'oled_black',
+      'look',
+      'OLED black',
+      'The TV home on a pure black background, no boxes behind the rows '
+          '(tabs, groups, channels) until the remote is on one (this '
+          'profile).',
+      (b) => b.prefs.oledBlack,
+      (b, on) => b.prefs.setOledBlack(on)),
   // Owner, 2026-12-03: phones only (FrostedTabBar).
   _switch(
       'frosted_tab_bar',

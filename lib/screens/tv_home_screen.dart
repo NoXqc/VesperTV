@@ -6,6 +6,7 @@ import '../widgets/programme_art_view.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/group_multi_pick.dart';
 import '../utils/focus_look.dart';
+import '../utils/oled_black.dart';
 import '../utils/refined_finish.dart';
 import 'dart:async';
 import 'dart:io';
@@ -6252,8 +6253,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final last = _lastBuilt;
     if (hidden && last != null) return last;
     final sw = Stopwatch()..start();
+    // OLED black (utils/oled_black.dart): pure black page, rows without a
+    // box until the remote is on them. Always mounted: the flag only
+    // notifies the rows, nothing moves.
     final built = TimedSubtree('home',
-        child: PerfDiagnostics.timedSync('homeBuild', () => _build(context)));
+        child: OledBlack(
+            on: context.watch<AppPreferences>().oledBlack,
+            child: PerfDiagnostics.timedSync(
+                'homeBuild', () => _build(context))));
     PerfDiagnostics.part('homeMake', sw.elapsedMicroseconds);
     _lastBuilt = built;
     if (isAppleTv) {
@@ -10653,8 +10660,10 @@ class _SelectableRowState extends State<_SelectableRow> {
     // cursor gets the solid fill now; "currently playing" gets a quieter
     // tinted/outlined treatment instead.
     final isPlaying = widget.selected && !_focused;
-    final unfocusedColor =
-        isPlaying ? Colors.transparent : Colors.white.withValues(alpha: 0.04);
+    // OLED black: no wash behind a row the remote isn't on.
+    final unfocusedColor = isPlaying || OledBlack.of(context)
+        ? Colors.transparent
+        : Colors.white.withValues(alpha: 0.04);
     // Focus style Quiet (FocusLook): tint + off-white outline + white text
     // on focus, the selected / playing row's mark is a side bar.
     final quiet = FocusLook.of(context);
@@ -11161,9 +11170,12 @@ class _GroupRowState extends State<_GroupRow> {
     // comment for the full story.
     // Apple TV: half the white wash (no blur behind it there: rows read as
     // grey slabs; owner's photo, 2026-11-30).
-    final backgroundColor = (_focused || widget.selected)
-        ? Colors.transparent
-        : Colors.white.withValues(alpha: GlassBlur.cheapShadows ? 0.02 : 0.04);
+    // OLED black: none behind a row the remote isn't on either.
+    final backgroundColor =
+        (_focused || widget.selected || OledBlack.of(context))
+            ? Colors.transparent
+            : Colors.white
+                .withValues(alpha: GlassBlur.cheapShadows ? 0.02 : 0.04);
     // The group's own colour as a fine fade behind the row (owner,
     // 2026-11-25: a gradient instead of an outline and coloured name),
     // whenever the remote isn't on it: on it, the usual highlight.

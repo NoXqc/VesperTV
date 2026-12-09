@@ -5621,6 +5621,10 @@ const Map<String, String> kPt = {
       "Se o Windows pedir, permita o VesperTV em redes privadas.",
   "Windows didn't allow it. Try again.":
       "O Windows não o permitiu. Tente novamente.",
+  // Settings > Appearance > Look > OLED black (2026-12-09).
+  "OLED black": "Preto OLED",
+  "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
+      "Um fundo preto puro, sem caixas atrás das linhas: só o ícone e o texto, até o comando estar numa linha. Só para este perfil.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

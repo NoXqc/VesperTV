@@ -1925,6 +1925,12 @@ class StorageService {
       _prefs.setString(_vk(AppConstants.keyColumnLines), value);
 
   /// See [AppConstants.keyFrostedTabBar]; off unless set.
+  /// See [AppConstants.keyOledBlack].
+  bool getOledBlack() =>
+      _prefs.getBool(_vk(AppConstants.keyOledBlack)) ?? false;
+  Future<void> setOledBlack(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyOledBlack), value);
+
   bool getFrostedTabBar() =>
       _prefs.getBool(_vk(AppConstants.keyFrostedTabBar)) ?? false;
   Future<void> setFrostedTabBar(bool value) =>

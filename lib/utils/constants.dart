@@ -1005,6 +1005,11 @@ class AppConstants {
   /// 'white', or a `GroupColor` id.
   static const String keyColumnLines = 'vesper_column_lines';
 
+  /// Settings > Appearance > Look > OLED black (per viewer, off; owner,
+  /// 2026-12-09, a photo of the TV home's rows on dark-blue boxes): the TV
+  /// home on pure black, rows without a box until the remote is on them.
+  static const String keyOledBlack = 'vesper_oled_black';
+
   /// Settings > Appearance > Look > Frosted tab bar (per viewer, off;
   /// phones only: `FrostedTabBar`): the bottom tab pills are see-through
   /// frosted glass and the page scrolls on under them.

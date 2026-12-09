@@ -91,6 +91,10 @@ class AppPreferences extends ChangeNotifier {
   /// theme's, else `columnLineColorOf`'s ids.
   late String columnLines;
 
+  /// The TV home on pure black, its rows without a box until the remote is
+  /// on them (per viewer, off; `OledBlack`). Off until loaded.
+  bool oledBlack = false;
+
   /// Phones: the bottom tab pills as see-through frosted glass, the page
   /// scrolling on under them (per viewer, off; `FrostedTabBar`).
   // Off until loaded: read on phones before init() in a few paths (and tests).
@@ -773,6 +777,7 @@ class AppPreferences extends ChangeNotifier {
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
     columnLines = _storage.getColumnLines();
+    oledBlack = _storage.getOledBlack();
     frostedTabBar = _storage.getFrostedTabBar();
     guideFocusPreview = _storage.getGuideFocusPreview();
     expandedBrowse = _storage.getExpandedBrowse();
@@ -866,6 +871,7 @@ class AppPreferences extends ChangeNotifier {
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
     columnLines = _storage.getColumnLines();
+    oledBlack = _storage.getOledBlack();
     frostedTabBar = _storage.getFrostedTabBar();
     guideFocusPreview = _storage.getGuideFocusPreview();
     // The Tabs switches (and Minimalist, read from storage) are per viewer.
@@ -993,6 +999,12 @@ class AppPreferences extends ChangeNotifier {
   void setColumnLines(String value) {
     columnLines = value;
     _storage.setColumnLines(value);
+    notifyListeners();
+  }
+
+  void setOledBlack(bool value) {
+    oledBlack = value;
+    _storage.setOledBlack(value);
     notifyListeners();
   }
 
