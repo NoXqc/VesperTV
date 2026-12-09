@@ -8525,7 +8525,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       setState(() => _focusDepth = 1);
       _col1Scope.requestFocus();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) node.requestFocus();
+        if (!mounted) return;
+        // Only a built node: a request on one that isn't attached is kept
+        // and lands later (CLAUDE.md §10).
+        if (_focusNodeBuilt(node)) node.requestFocus();
       });
     });
   }
