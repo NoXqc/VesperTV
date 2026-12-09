@@ -303,9 +303,11 @@ class YouTubeStreams {
       final outcome = <String>[];
       final reasons = <String>{};
       YouTubeTrailerStream? stream;
-      final used = await _visitorId();
+      // The id this lookup really asked with (read again for each try: one
+      // read before the try could be an id that ran out meanwhile).
+      var used = await _visitorId();
       try {
-        stream = await _resolve(videoId, early, outcome, reasons)
+        stream = await _resolve(videoId, used, early, outcome, reasons)
             .timeout(const Duration(seconds: 8));
       } catch (_) {
         stream = null;
@@ -315,8 +317,9 @@ class YouTubeStreams {
           await _refreshVisitor(used)) {
         reasons.clear();
         outcome.add('new visitor id');
+        used = await _visitorId();
         try {
-          stream = await _resolve(videoId, early, outcome, reasons)
+          stream = await _resolve(videoId, used, early, outcome, reasons)
               .timeout(const Duration(seconds: 8));
         } catch (_) {
           stream = null;
@@ -402,13 +405,15 @@ class YouTubeStreams {
       var outcome = 'no answer';
       String? reason;
       MusicAudioStream? stream;
+      String? used;
       Future<void> attempt() async {
         outcome = 'no answer';
         reason = null;
         stream = null;
         try {
           final client = _clients.firstWhere((c) => c.key == 'visionos');
-          final answer = await _player(videoId, client, await _visitorId())
+          used = await _visitorId();
+          final answer = await _player(videoId, client, used)
               .timeout(const Duration(seconds: 8));
           outcome = answer.status;
           reason = answer.reason;
@@ -457,7 +462,6 @@ class YouTubeStreams {
         return stream == null && why != null && isBotCheck(why);
       }
 
-      final used = await _visitorId();
       await attempt();
       if (refused() && await _refreshVisitor(used)) {
         await attempt();
@@ -497,9 +501,8 @@ class YouTubeStreams {
   /// round trip shorter).
   void warmUp() => unawaited(_visitorId());
 
-  Future<YouTubeTrailerStream?> _resolve(String videoId, Completer<Uri?> early,
-      List<String> outcome, Set<String> reasons) async {
-    final visitor = await _visitorId();
+  Future<YouTubeTrailerStream?> _resolve(String videoId, String? visitor,
+      Completer<Uri?> early, List<String> outcome, Set<String> reasons) async {
     Uri? hls;
     Uri? muxed;
     var muxedHeight = 0;
