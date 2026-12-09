@@ -15,7 +15,8 @@
 // .timeshiftJump). Oldest data is dropped past the window (Settings, minutes) or the storage cap.
 //
 // A dropped connection (server close or read error) is reopened by the writer and the new bytes
-// follow the old ones; TsSplice keeps the timestamps continuous and follows a new program, as for
+// follow the old ones, minus what the provider's server resends from before the drop (TsResend);
+// TsSplice keeps the timestamps continuous and follows a new program, as for
 // a Tuliprox source switch. Only for the main player's live streams (Dart arms it per channel).
 package io.flutter.plugins.videoplayer;
 
@@ -115,6 +116,8 @@ final class Timeshift {
   private long sinceSpaceCheck;
 
   @Nullable private Thread writer;
+  /** The writer's reopens: what the provider's server resends is dropped (TsResend). */
+  private final TsResend resend = new TsResend();
   private int writerGen;
   @Nullable private DataSource writerSource;
   @Nullable private DataSpec liveSpec;
@@ -335,6 +338,7 @@ final class Timeshift {
       }
       reconnects++;
       headers = fresh.getResponseHeaders();
+      resend.reopened();
       startWriter(fresh);
     }
   }
@@ -386,7 +390,12 @@ final class Timeshift {
           return;
         }
         if (n > 0) {
-          append(buf, n);
+          // After our reopen the provider's server can resend what came last: never twice.
+          if (resend.filter(buf, 0, n)) {
+            append(buf, n);
+          } else if (resend.outLen() > 0) {
+            append(resend.out(), resend.outLen());
+          }
           continue;
         }
         if (n == 0 && error == null) continue;
@@ -439,6 +448,7 @@ final class Timeshift {
         headers = fresh.getResponseHeaders();
         reconnects++;
         index.resync();
+        resend.reopened();
       }
       source = fresh;
     }

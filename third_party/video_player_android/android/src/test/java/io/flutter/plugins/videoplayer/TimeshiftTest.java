@@ -455,6 +455,42 @@ public class TimeshiftTest {
   }
 
   @Test
+  public void aReopenTheProviderResendsTwelveSecondsOf_isNotCopiedTwice() throws Exception {
+    // LOG-7BAVZ6 (phone, Live pause on): our connection dropped, the writer reopened it and the
+    // provider's server started 12 s back on the same clock. The copy goes on where it stopped.
+    endAfter = 2000; // 500 groups: the first connection's last PCR is at 19.96 s
+    DataSource.Factory resending =
+        () -> {
+          int n = opens.getAndIncrement();
+          LiveTs s = new LiveTs(n * 1_000_000, n == 0 ? 0 : 8_000_000L, n == 0 ? endAfter : -1);
+          made.add(s);
+          return s;
+        };
+    Timeshift t = new Timeshift(cache, resending, null);
+    t.usableOverride = 10L << 30;
+    timeshift = t;
+    TimeshiftDataSource ds = new TimeshiftDataSource(resending, t);
+    ds.open(spec(0));
+    readFully(ds, TS);
+    t.arm(30);
+    byte[] rest = readFully(ds, 3000 * TS);
+    // The old connection's packets 1..1999, then the new one's: its video (PID 0x100, PCR) only
+    // from 20.00 s, its group 300; the resent 8.00..19.96 s never reaches the copy.
+    assertEquals(1999, counterAt(rest, 1998 * TS + 4));
+    int firstVideo = -1;
+    for (int k = 1999; k < 3000; k++) {
+      int at = k * TS;
+      if (((rest[at + 1] & 0x1F) << 8 | (rest[at + 2] & 0xFF)) == 0x100) {
+        firstVideo = k;
+        break;
+      }
+    }
+    assertTrue("a video packet after the reopen", firstVideo > 0);
+    assertEquals(1_000_000 + 300 * PER_GROUP, counterAt(rest, firstVideo * TS + 12));
+    assertTrue(opens.get() >= 2);
+  }
+
+  @Test
   public void memoryOnlyWhenStorageIsShort_andTheCapHolds() {
     Timeshift t = newTimeshift(100L * 1024 * 1024); // under the reserve
     assertEquals(null, t.arm(30));
