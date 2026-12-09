@@ -192,14 +192,18 @@ class YouTubeStreams {
   /// pauses all of YouTube (trailers and V-Musik) and tells the viewer the
   /// connection was refused, a fresh visitor id is fetched and the video
   /// asked once more ([_refreshVisitor]: at most once per [_refreshGap], one
-  /// refresh at a time, shared by the lookups that waited on it).
+  /// refresh at a time, shared by the lookups that waited on it). Refusals
+  /// are also partly random per request (2026-12-09 from the PC: one fresh
+  /// id, 32 requests, one refused on a video that passed right before and
+  /// after), so inside the gap the video is asked once more on the same id.
   static const _refreshGap = Duration(minutes: 2);
   DateTime? _visitorRefreshedAt;
   Future<bool>? _refreshing;
 
-  /// True when a lookup that was refused with [used] can ask again with a
+  /// True when a lookup that was refused with [used] asks again with a
   /// different visitor id: a fresh one now, or one an earlier lookup already
-  /// fetched. False: refreshed lately, or YouTube gave no id.
+  /// fetched. False: refreshed lately or YouTube gave no id (the lookup
+  /// still asks once more, on the id it has).
   Future<bool> _refreshVisitor(String? used) {
     final running = _refreshing;
     if (running != null) return running;
@@ -312,11 +316,12 @@ class YouTubeStreams {
       } catch (_) {
         stream = null;
       }
-      if (stream == null &&
-          reasons.any(isBotCheck) &&
-          await _refreshVisitor(used)) {
+      if (stream == null && reasons.any(isBotCheck)) {
+        // Always one more try (see [_refreshGap]): on a fresh id when
+        // allowed, else on the same one.
+        final fresh = await _refreshVisitor(used);
         reasons.clear();
-        outcome.add('new visitor id');
+        outcome.add(fresh ? 'new visitor id' : 'again');
         used = await _visitorId();
         try {
           stream = await _resolve(videoId, used, early, outcome, reasons)
@@ -325,7 +330,9 @@ class YouTubeStreams {
           stream = null;
         }
         if (stream != null) {
-          debugPrint('YouTube: visitor id refreshed after a bot check');
+          debugPrint(fresh
+              ? 'YouTube: visitor id refreshed after a bot check'
+              : 'YouTube: asked again after a bot check');
         }
       }
       final bot = stream == null && reasons.any(isBotCheck);
@@ -333,10 +340,17 @@ class YouTubeStreams {
       if (!early.isCompleted) early.complete(stream?.small);
       _early.remove(videoId);
       if (_cache.length >= 64) _cache.remove(_cache.keys.first);
-      _cache[videoId] = (
-        until: _now().add(stream == null ? const Duration(minutes: 2) : _keep),
-        stream: stream,
-      );
+      // A bot refusal isn't "this video has no stream": never kept as one
+      // (the [botCheck] pause gates a really blocked connection).
+      if (bot) {
+        _cache.remove(videoId);
+      } else {
+        _cache[videoId] = (
+          until:
+              _now().add(stream == null ? const Duration(minutes: 2) : _keep),
+          stream: stream,
+        );
+      }
       final said = reasons.isEmpty
           ? ''
           : '; YouTube: ${reasons.map((r) => '"$r"').join(', ')}';
@@ -463,10 +477,14 @@ class YouTubeStreams {
       }
 
       await attempt();
-      if (refused() && await _refreshVisitor(used)) {
+      if (refused()) {
+        // Always one more try (see [_refreshGap]).
+        final fresh = await _refreshVisitor(used);
         await attempt();
         if (stream != null) {
-          debugPrint('YouTube: visitor id refreshed after a bot check');
+          debugPrint(fresh
+              ? 'YouTube: visitor id refreshed after a bot check'
+              : 'YouTube: asked again after a bot check');
         }
       }
       final bot = refused();
@@ -474,7 +492,11 @@ class YouTubeStreams {
       if (_audio.length >= 200) _audio.remove(_audio.keys.first);
       final song = stream;
       if (song == null) {
-        _audioMissUntil[videoId] = _now().add(const Duration(minutes: 2));
+        // A bot refusal isn't "no audio for this song": the next press asks
+        // again (the [botCheck] pause gates a really blocked connection).
+        if (!bot) {
+          _audioMissUntil[videoId] = _now().add(const Duration(minutes: 2));
+        }
       } else {
         _audio[videoId] = song;
         _audioMissUntil.remove(videoId);

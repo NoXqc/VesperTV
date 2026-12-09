@@ -375,4 +375,127 @@ void main() {
       expect(idRequests(), 2);
     });
   });
+
+  group('a bot refusal is partly random per request (owner, 2026-12-09)', () {
+    const bot = 'Sign in to confirm you’re not a bot';
+    const songId = '4D7u5KF7SP8';
+    const other = 'ZyXwVuTsR98';
+    var now = DateTime(2026, 12, 9, 16, 30);
+    late int refuseNext; // the next N player requests are refused
+    late Set<String> refused; // these videos are always refused
+    late Set<String> held; // these videos' answers wait for [release]
+    late Completer<void> release;
+    late List<http.Request> asked;
+    late YouTubeStreams service;
+    final songAnswer =
+        File('test/fixtures/music/player_visionos.json').readAsStringSync();
+    final songMaster =
+        File('test/fixtures/music/hls_master.m3u8').readAsStringSync();
+
+    setUp(() {
+      now = DateTime(2026, 12, 9, 16, 30);
+      refuseNext = 0;
+      refused = {};
+      held = {};
+      release = Completer<void>();
+      asked = [];
+      service = YouTubeStreams(
+          now: () => now,
+          client: MockClient((req) async {
+            asked.add(req);
+            if (req.url.path == '/sw.js_data') {
+              return http.Response(serviceWorker, 200);
+            }
+            if (req.url.host == 'manifest.googlevideo.test') {
+              return http.Response(songMaster, 200);
+            }
+            final video = '${(jsonDecode(req.body) as Map)['videoId']}';
+            if (held.contains(video)) await release.future;
+            if (refused.contains(video) || refuseNext > 0) {
+              if (refuseNext > 0) refuseNext--;
+              return http.Response.bytes(
+                  utf8.encode(jsonEncode({
+                    'playabilityStatus': {
+                      'status': 'LOGIN_REQUIRED',
+                      'reason': bot
+                    }
+                  })),
+                  200);
+            }
+            return http.Response(songAnswer, 200);
+          }));
+    });
+
+    int idRequests() => asked.where((r) => r.url.path == '/sw.js_data').length;
+    int posts() => asked.where((r) => r.method == 'POST').length;
+
+    test('refused inside the refresh gap: asked again on the same id',
+        () async {
+      // A refusal and its fresh id (the gap starts here).
+      refuseNext = 3;
+      expect(await service.resolve(id), isNotNull);
+      expect(idRequests(), 2);
+      // A minute later another refusal: no new id, the same one again.
+      now = now.add(const Duration(minutes: 1));
+      refuseNext = 3;
+      expect(await service.resolve(other), isNotNull);
+      expect(idRequests(), 2);
+      expect(service.botCheck, isFalse);
+      expect(service.takeBotNotice(), isFalse);
+      // Same for a song.
+      refuseNext = 1;
+      expect(await service.resolveAudio(songId), isNotNull);
+      expect(idRequests(), 2);
+      expect(service.botCheck, isFalse);
+    });
+
+    test('refused then answered: kept as the stream, never as a miss',
+        () async {
+      refuseNext = 3;
+      final stream = await service.resolve(id);
+      expect(stream, isNotNull);
+      final before = posts();
+      expect(await service.resolve(id), same(stream));
+      expect(posts(), before);
+      refuseNext = 1;
+      final song = await service.resolveAudio(songId);
+      expect(song, isNotNull);
+      final after = posts();
+      expect(await service.resolveAudio(songId), same(song));
+      expect(posts(), after);
+    });
+
+    test('a trailer refused twice is not remembered as "no stream"', () async {
+      refused = {id};
+      held = {other};
+      final ok = service.resolve(other);
+      expect(await service.resolve(id), isNull);
+      expect(service.botCheck, isTrue);
+      // Another lookup that was already under way answers: not blocked.
+      release.complete();
+      expect(await ok, isNotNull);
+      expect(service.botCheck, isFalse);
+      refused = {};
+      final before = posts();
+      expect(await service.resolve(id), isNotNull,
+          reason: 'asked again, not a 2-minute "none"');
+      expect(posts(), greaterThan(before));
+    });
+
+    test('a song refused twice: the next press asks again', () async {
+      refused = {songId};
+      held = {other};
+      final ok = service.resolve(other);
+      expect(await service.resolveAudio(songId), isNull);
+      expect(service.botCheck, isTrue);
+      release.complete();
+      expect(await ok, isNotNull);
+      expect(service.botCheck, isFalse);
+      refused = {};
+      final before = posts();
+      expect(await service.resolveAudio(songId), isNotNull,
+          reason: 'no miss memory for a bot refusal');
+      expect(posts(), greaterThan(before));
+    });
+  });
 }
