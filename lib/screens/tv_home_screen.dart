@@ -5507,7 +5507,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           id: id,
           icon: spec.icon,
           label: spec.label,
-          twoLines: id == 'ondemand',
           selected: !onHome && _destOnScreen(id),
           focusNode: onHome ? null : _destNode(id),
           onTap: (_) => _movingTab != null
