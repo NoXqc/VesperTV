@@ -81,9 +81,9 @@ final _sourcesTool = VesperTool(
         return {
           'playing': c.sourceName,
           'channel': playing.name,
-          if (switched != null)
-            'note': 'Dispatcharr switched the channel itself, for everyone '
-                'watching it on that server.',
+          // What the switch said: a Dispatcharr switch (for everyone on
+          // that server), a Tuliprox source change, or its refusal.
+          if (switched != null) 'note': switched,
         };
       default:
         throw VesperToolError('action must be list or play.');

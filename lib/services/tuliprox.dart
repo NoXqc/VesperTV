@@ -1681,11 +1681,12 @@ class Tuliprox {
   /// Switches the open stream to the source row [source]: the server
   /// splices it in, the player keeps its connection. Returns the source's
   /// name, null when [source] is not a Tuliprox row; throws when the
-  /// server refused.
+  /// server refused, or when neither the playlist's player login nor the
+  /// Settings admin login is there to ask it (never a silent null: the
+  /// caller would say "Changing source" for a switch that never happened).
   Future<String?> switchTo(Channel source) async {
     final pick = _picks[source.url];
-    final l0 = login.value;
-    if (pick == null || l0 == null) return null;
+    if (pick == null) return null;
     final player = pick.player;
     if (player != null) {
       // Only this viewer's stream; Tuliprox refuses a stream others share.
@@ -1697,6 +1698,8 @@ class Tuliprox {
           '${pick.member.vid} (player routes)');
       return pick.member.title;
     }
+    final l0 = login.value;
+    if (l0 == null) throw TuliproxSwitchRefused('no_admin_login');
     final l = await _fresh(l0);
     await api
         .switchMember(l, pick.uid, pick.member.vid)

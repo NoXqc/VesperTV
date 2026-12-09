@@ -247,6 +247,43 @@ void main() {
         contains('Wait a moment'));
   });
 
+  test('a source switches with only the playlist login (no admin)', () async {
+    // Discord (DONFLIX): no Settings > Tuliprox sign-in. switchTo returned
+    // null before asking the server, and Sources still said "Changing
+    // source" for a switch that never happened.
+    Tuliprox.instance.login.value = null;
+    Tuliprox.instance.noteServer('https://tv.example.com', '/admin');
+    addTearDown(
+        () => Tuliprox.instance.noteServer('https://tv.example.com', null));
+    final own = _channel(_url);
+    final g = (await Tuliprox.instance.groupFor(own))!;
+    expect(g.player, isNotNull);
+    final row = _channel(Tuliprox.instance
+        .notePick(own, g.uid, g.members.last, player: g.player));
+    expect(await Tuliprox.instance.switchTo(row), 'UK| SKY SPORT NEWS');
+    expect(calls, contains('POST /admin/api/v1/me/streams/2/failover-switch'));
+  });
+
+  test('an admin-route pick with no admin sign-in is refused, never silent',
+      () async {
+    Tuliprox.instance.login.value = null;
+    final own = _channel(_url);
+    final row = _channel(Tuliprox.instance.notePick(
+        own,
+        2,
+        const TuliproxMember(
+            vid: 287937, title: 'UK| SKY SPORT NEWS', input: 'gold')));
+    Object? error;
+    try {
+      await Tuliprox.instance.switchTo(row);
+    } catch (e) {
+      error = e;
+    }
+    expect(error, isA<TuliproxSwitchRefused>());
+    expect(calls.where((c) => c.startsWith('POST')), isEmpty);
+    expect(tuliproxRefusalText(error!), contains("didn't switch"));
+  });
+
   test('leaving a channel ends its stream on the server', () async {
     final ch = _channel(_url);
     Tuliprox.instance.noteStarted(ch);
