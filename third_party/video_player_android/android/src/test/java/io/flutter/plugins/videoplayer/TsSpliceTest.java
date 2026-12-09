@@ -28,7 +28,8 @@ import org.robolectric.RobolectricTestRunner;
 
 /**
  * TsSplice against media3's own TS reader, with streams spliced like Tuliprox does: a new PAT/PMT
- * (versions continued), then the next source's packets with their own PIDs and timestamps.
+ * (versions continued), then the next source's packets with their own PIDs and timestamps. And
+ * TsResend: what the provider's server resends after our reopen is not played twice.
  */
 @RunWith(RobolectricTestRunner.class)
 @OptIn(markerClass = UnstableApi.class)
@@ -277,6 +278,220 @@ public class TsSpliceTest {
     long picture = av.video(-19_000_000);
     assertTrue(Math.abs(picture - jumped) < 50_000);
     assertEquals(1, av.timeline.jumps);
+  }
+
+  // ------------------------------------------------------- our reopen: what the server resends
+
+  /** ~15 s of audio: one connection of a live channel. */
+  private static final int LONG = 700;
+
+  /** One connection: PAT/PMT, then [frames] AAC frames from [pts] on [pid]. */
+  private static byte[] connection(int pid, long pts, int frames) {
+    Ts ts = new Ts();
+    ts.pat(0, 0x1000).pmt(0x1000, 0, pid, 0x0F);
+    for (int i = 0; i < frames; i++) ts.adts(pid, pts + i * FRAME_TICKS);
+    return ts.bytes();
+  }
+
+  /** [connections] through one TsResend as the writer sees them: reopened before each next one. */
+  private static byte[] throughResend(TsResend resend, byte[]... connections) {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    for (int c = 0; c < connections.length; c++) {
+      if (c > 0) resend.reopened();
+      byte[] data = connections[c];
+      // Reads that split packets, as a socket does.
+      for (int i = 0; i < data.length; i += 5000) {
+        int n = Math.min(5000, data.length - i);
+        byte[] buf = java.util.Arrays.copyOfRange(data, i, i + n);
+        if (resend.filter(buf, 0, n)) {
+          out.write(buf, 0, n);
+        } else {
+          out.write(resend.out(), 0, resend.outLen());
+        }
+      }
+    }
+    return out.toByteArray();
+  }
+
+  private static byte[] concat(byte[] a, byte[] b) {
+    byte[] r = java.util.Arrays.copyOf(a, a.length + b.length);
+    System.arraycopy(b, 0, r, a.length, b.length);
+    return r;
+  }
+
+  @Test
+  public void aReopenThatTheProviderResendsTwelveSecondsOf_isNotPlayedTwice() throws IOException {
+    // LOG-7BAVZ6: the phone's connection dropped, ours reopened, and the provider's server
+    // started the new connection 12 s back on the same clock.
+    long lastA = 9_000_000 + (LONG - 1) * FRAME_TICKS;
+    long startB = lastA - 562 * FRAME_TICKS; // 11.99 s: whole frames, the same clock
+    byte[] a = connection(0x101, 9_000_000, LONG);
+    byte[] b = connection(0x101, startB, LONG);
+
+    // Before: TsSplice kept the times going, so the 12 s already heard came again.
+    StreamStats before = new StreamStats(null);
+    FakeTrackOutput repeated = onlyTrack(extract(splicing(before), concat(a, b), true));
+    assertEquals(2 * LONG, repeated.getSampleCount());
+    assertEquals(1, before.tsJumps.get());
+
+    TsResend resend = new TsResend();
+    StreamStats stats = new StreamStats(null);
+    FakeTrackOutput track = onlyTrack(extract(splicing(stats), throughResend(resend, a, b), true));
+    int resent = (int) ((lastA - startB) / FRAME_TICKS) + 1; // frames at or before lastA
+    assertContinuous(track, 2 * LONG - resent);
+    assertEquals("no jump for TsSplice to smooth", 0, stats.tsJumps.get());
+    assertEquals(0, stats.tsSplices.get());
+    assertEquals(12.0, resend.lastResent90k / 90_000.0, 0.02);
+    assertTrue(!resend.holding());
+  }
+
+  @Test
+  public void aReopenThatResendsNothing_losesNothing() throws IOException {
+    long lastA = 9_000_000 + (LONG - 1) * FRAME_TICKS;
+    TsResend resend = new TsResend();
+    byte[] out =
+        throughResend(resend, connection(0x101, 9_000_000, LONG),
+            connection(0x101, lastA + FRAME_TICKS, FRAMES));
+    assertContinuous(onlyTrack(extract(splicing(null), out, true)), LONG + FRAMES);
+    assertEquals(0, resend.lastDroppedBytes);
+  }
+
+  @Test
+  public void aSpliceWithAJumpBack_inTheSameConnection_stillContinuesAsBefore() throws IOException {
+    // A source switch inside the connection (no reopen of ours): nothing is held.
+    TsResend resend = new TsResend();
+    byte[] data = spliced(0x101, 0x101, 9_000_000, 7_650_000);
+    byte[] out = throughResend(resend, data);
+    assertEquals(data.length, out.length);
+    StreamStats stats = new StreamStats(null);
+    assertContinuous(onlyTrack(extract(splicing(stats), out, true)), 2 * FRAMES);
+    assertEquals(1, stats.tsJumps.get());
+  }
+
+  @Test
+  public void aReopenOnAnotherClock_isKeptWhole_andSmoothedAsBefore() throws IOException {
+    // The encoder restarted while we reconnected: 60 s back is no resend.
+    long lastA = 9_000_000 + (LONG - 1) * FRAME_TICKS;
+    TsResend resend = new TsResend();
+    byte[] out =
+        throughResend(resend, connection(0x101, 9_000_000, LONG),
+            connection(0x101, lastA - 60 * 90_000, FRAMES));
+    StreamStats stats = new StreamStats(null);
+    assertContinuous(onlyTrack(extract(splicing(stats), out, true)), LONG + FRAMES);
+    assertEquals(1, stats.tsJumps.get());
+    assertEquals(0, resend.lastDroppedBytes);
+  }
+
+  @Test
+  public void aReopenOnANewProgram_isKeptWhole() throws IOException {
+    // Other PIDs after the reopen (a new program): never held, TsSplice follows it.
+    long lastA = 9_000_000 + (LONG - 1) * FRAME_TICKS;
+    TsResend resend = new TsResend();
+    byte[] a = connection(0x101, 9_000_000, LONG);
+    Ts b = new Ts();
+    b.pat(1, 0x1001).pmt(0x1001, 1, 0x201, 0x0F);
+    for (int i = 0; i < FRAMES; i++) b.adts(0x201, lastA - 5 * 90_000 + i * FRAME_TICKS);
+    byte[] out = throughResend(resend, a, b.bytes());
+    StreamStats stats = new StreamStats(null);
+    assertContinuous(onlyTrack(extract(splicing(stats), out, true)), LONG + FRAMES);
+    assertEquals(1, stats.tsSplices.get());
+  }
+
+  @Test
+  public void notMpegTs_isNeverHeld() {
+    // A radio's MP3 through the same source: bytes 0x47 here and there are no packets.
+    byte[] mp3 = new byte[400_000];
+    for (int i = 0; i < mp3.length; i++) mp3[i] = (byte) (i % 7 == 0 ? 0x47 : i * 31);
+    TsResend resend = new TsResend();
+    byte[] out = throughResend(resend, mp3, mp3);
+    assertEquals(2 * mp3.length, out.length);
+  }
+
+  @Test
+  public void liveRetry_withoutLivePause_dropsTheResentPartToo() throws IOException {
+    // No Live pause: ExoPlayer's load retry reopens the same source into the same extractor.
+    long lastA = 9_000_000 + (LONG - 1) * FRAME_TICKS;
+    long startB = lastA - 8 * 90_000;
+    byte[] a = connection(0x101, 9_000_000, LONG);
+    byte[] b = connection(0x101, startB, LONG);
+    StreamStats stats = new StreamStats(null);
+    stats.allowReconnect = true;
+    ScriptedLive upstream = new ScriptedLive(a, b);
+    LiveReconnectDataSource source = new LiveReconnectDataSource(upstream, stats);
+    ByteArrayOutputStream got = new ByteArrayOutputStream();
+    byte[] buf = new byte[3000];
+    source.open(new androidx.media3.datasource.DataSpec.Builder()
+        .setUri(android.net.Uri.parse("http://example.com/live/u/p/1.ts")).build());
+    long position = 0;
+    while (true) {
+      int n;
+      try {
+        n = source.read(buf, 0, buf.length);
+      } catch (IOException e) {
+        // The cut: the player reopens at the byte it reached.
+        stats.bytes.set(position);
+        source.close();
+        source.open(new androidx.media3.datasource.DataSpec.Builder()
+            .setUri(android.net.Uri.parse("http://example.com/live/u/p/1.ts"))
+            .setPosition(position).build());
+        continue;
+      }
+      if (n == C.RESULT_END_OF_INPUT) break;
+      got.write(buf, 0, n);
+      position += n;
+    }
+    StreamStats extracted = new StreamStats(null);
+    FakeTrackOutput track = onlyTrack(extract(splicing(extracted), got.toByteArray(), true));
+    int resent = (int) ((lastA - startB) / FRAME_TICKS) + 1;
+    assertContinuous(track, 2 * LONG - resent);
+    assertEquals(0, extracted.tsJumps.get());
+  }
+
+  /** A live server: the first connection fails after its bytes, the next ends after its own. */
+  private static final class ScriptedLive implements androidx.media3.datasource.DataSource {
+    private final byte[][] connections;
+    private int opened = -1;
+    private int off;
+
+    ScriptedLive(byte[]... connections) {
+      this.connections = connections;
+    }
+
+    @Override
+    public void addTransferListener(
+        @androidx.annotation.NonNull androidx.media3.datasource.TransferListener l) {}
+
+    @Override
+    public long open(@androidx.annotation.NonNull androidx.media3.datasource.DataSpec spec) {
+      opened++;
+      off = 0;
+      return C.LENGTH_UNSET;
+    }
+
+    @Override
+    public int read(@androidx.annotation.NonNull byte[] buffer, int offset, int length)
+        throws IOException {
+      byte[] data = connections[opened];
+      if (off >= data.length) {
+        if (opened < connections.length - 1) {
+          throw new IOException("Software caused connection abort");
+        }
+        return C.RESULT_END_OF_INPUT;
+      }
+      int n = Math.min(length, data.length - off);
+      System.arraycopy(data, off, buffer, offset, n);
+      off += n;
+      return n;
+    }
+
+    @androidx.annotation.Nullable
+    @Override
+    public android.net.Uri getUri() {
+      return null;
+    }
+
+    @Override
+    public void close() {}
   }
 
   /** TS packets: PAT, PMT (one stream), ADTS audio in PES. */

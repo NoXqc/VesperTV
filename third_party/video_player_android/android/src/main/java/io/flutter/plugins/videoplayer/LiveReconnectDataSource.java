@@ -46,6 +46,11 @@ final class LiveReconnectDataSource implements DataSource {
   private final StreamStats stats;
   private boolean unknownLength;
   private long bytesSinceOpen;
+  /** A live retry's resent part is dropped (TsResend): the extractor never gets it twice. */
+  private final TsResend resend = new TsResend();
+  private byte[] pending = new byte[0];
+  private int pendingOff;
+  private int pendingLen;
 
   LiveReconnectDataSource(@NonNull DataSource upstream, @NonNull StreamStats stats) {
     this.upstream = upstream;
@@ -64,6 +69,8 @@ final class LiveReconnectDataSource implements DataSource {
   @Override
   public long open(@NonNull DataSpec dataSpec) throws IOException {
     bytesSinceOpen = 0;
+    pendingOff = 0;
+    pendingLen = 0;
     // ExoPlayer's own load retry after a dropped connection reopens at the byte
     // position it had reached. A live server ignores the Range and sends "now"
     // (HTTP 200), and DefaultHttpDataSource then reads and discards that many
@@ -93,6 +100,9 @@ final class LiveReconnectDataSource implements DataSource {
         long length = upstream.open(dataSpec);
         unknownLength = liveRetry || (length == C.LENGTH_UNSET && dataSpec.position == 0);
         if (retry && i > 0) note("reopened on attempt " + (i + 1));
+        // The same stream from "now" into the same extractor: the provider's server may start
+        // it seconds back (its buffer), seconds the player already has.
+        if (liveRetry) resend.reopened();
         return liveRetry ? C.LENGTH_UNSET : length;
       } catch (IOException e) {
         last = e;
@@ -114,6 +124,30 @@ final class LiveReconnectDataSource implements DataSource {
 
   @Override
   public int read(@NonNull byte[] buffer, int offset, int length) throws IOException {
+    if (length == 0) return 0;
+    if (pendingOff < pendingLen) return takePending(buffer, offset, length);
+    while (true) {
+      int n = readUpstream(buffer, offset, length);
+      if (n == C.RESULT_END_OF_INPUT || !unknownLength || !live()) return n;
+      if (resend.filter(buffer, offset, n)) return n;
+      int k = resend.outLen();
+      if (k == 0) continue; // All of it resent: read on.
+      if (pending.length < k) pending = new byte[k];
+      System.arraycopy(resend.out(), 0, pending, 0, k);
+      pendingOff = 0;
+      pendingLen = k;
+      return takePending(buffer, offset, length);
+    }
+  }
+
+  private int takePending(byte[] buffer, int offset, int length) {
+    int k = Math.min(length, pendingLen - pendingOff);
+    System.arraycopy(pending, pendingOff, buffer, offset, k);
+    pendingOff += k;
+    return k;
+  }
+
+  private int readUpstream(@NonNull byte[] buffer, int offset, int length) throws IOException {
     int n;
     try {
       n = upstream.read(buffer, offset, length);
