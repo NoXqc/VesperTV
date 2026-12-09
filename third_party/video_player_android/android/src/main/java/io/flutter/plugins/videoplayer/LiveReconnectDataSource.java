@@ -51,6 +51,9 @@ final class LiveReconnectDataSource implements DataSource {
   private byte[] pending = new byte[0];
   private int pendingOff;
   private int pendingLen;
+  @Nullable private Uri openedUri;
+  /** The address whose connection a read lost: its next open is ExoPlayer's retry. */
+  @Nullable private Uri cutUri;
 
   LiveReconnectDataSource(@NonNull DataSource upstream, @NonNull StreamStats stats) {
     this.upstream = upstream;
@@ -71,8 +74,7 @@ final class LiveReconnectDataSource implements DataSource {
     bytesSinceOpen = 0;
     pendingOff = 0;
     pendingLen = 0;
-    // ExoPlayer's own load retry after a dropped connection reopens at the byte
-    // position it had reached. A live server ignores the Range and sends "now"
+    // A load retry can reopen at the byte position it had reached. A live server ignores the Range and sends "now"
     // (HTTP 200), and DefaultHttpDataSource then reads and discards that many
     // bytes to honour the position: everything received since the channel
     // started, hundreds of MB after a while, so the picture froze (+559
@@ -101,8 +103,12 @@ final class LiveReconnectDataSource implements DataSource {
         unknownLength = liveRetry || (length == C.LENGTH_UNSET && dataSpec.position == 0);
         if (retry && i > 0) note("reopened on attempt " + (i + 1));
         // The same stream from "now" into the same extractor: the provider's server may start
-        // it seconds back (its buffer), seconds the player already has.
-        if (liveRetry) resend.reopened();
+        // it seconds back (its buffer), seconds the player already has. A live MPEG-TS that
+        // lost its connection is reopened from position 0 (ProgressiveMediaPeriod's deferred
+        // retry), so the lost read marks it, not the position.
+        if (liveRetry || dataSpec.uri.equals(cutUri)) resend.reopened();
+        openedUri = dataSpec.uri;
+        cutUri = null;
         return liveRetry ? C.LENGTH_UNSET : length;
       } catch (IOException e) {
         last = e;
@@ -152,12 +158,13 @@ final class LiveReconnectDataSource implements DataSource {
     try {
       n = upstream.read(buffer, offset, length);
     } catch (IOException e) {
-      // Left to ExoPlayer's own load retry (reopens ~1 s later and carries on in
-      // the same stream: near invisible when the provider's feed continues).
+      // Left to ExoPlayer's own load retry (it reopens once the buffer runs low
+      // and carries on in the same player: see open()).
       // Ending the copy here instead (+558) froze 2.5 s on a cut connection.
       if (unknownLength && live() && !(e instanceof InterruptedIOException)) {
         note("connection lost (" + reasonOf(e) + ") after " + bytesSinceOpen / 1024
             + " KB, player retries");
+        cutUri = openedUri;
       }
       throw e;
     }

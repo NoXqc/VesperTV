@@ -447,11 +447,53 @@ public class TsSpliceTest {
     assertEquals(0, extracted.tsJumps.get());
   }
 
+  @Test
+  public void aRealPlayersRetryAfterACut_doesNotPlayTheResentPartAgain() throws Exception {
+    // ExoPlayer itself, no Live pause: it reopens a live TS from position 0, not from the byte it
+    // had reached, once what it buffered is played.
+    long lastA = 9_000_000 + (LONG - 1) * FRAME_TICKS;
+    long startB = lastA - 8 * 90_000;
+    StreamStats stats = new StreamStats(null);
+    stats.allowReconnect = true;
+    ScriptedLive upstream =
+        new ScriptedLive(connection(0x101, 9_000_000, LONG), connection(0x101, startB, LONG));
+    androidx.media3.test.utils.FakeRenderer renderer =
+        new androidx.media3.test.utils.FakeRenderer(C.TRACK_TYPE_AUDIO);
+    androidx.media3.exoplayer.ExoPlayer player =
+        new androidx.media3.test.utils.TestExoPlayerBuilder(
+                androidx.test.core.app.ApplicationProvider.getApplicationContext())
+            .setClock(new androidx.media3.test.utils.FakeClock(/* isAutoAdvancing= */ true))
+            .setRenderers(renderer)
+            .build();
+    player.setMediaSource(
+        new androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(
+                () -> new LiveReconnectDataSource(upstream, stats),
+                TsSplice.wrap(new androidx.media3.extractor.DefaultExtractorsFactory(), stats))
+            .createMediaSource(androidx.media3.common.MediaItem.fromUri(LIVE_URL)));
+    player.prepare();
+    player.play();
+    long until = System.currentTimeMillis() + 30_000;
+    while (System.currentTimeMillis() < until
+        && player.getPlaybackState() != androidx.media3.common.Player.STATE_ENDED
+        && player.getPlayerError() == null) {
+      org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+      Thread.sleep(5);
+    }
+    assertEquals(androidx.media3.common.Player.STATE_ENDED, player.getPlaybackState());
+    player.release();
+    assertEquals(java.util.Arrays.asList(0L, 0L), upstream.positions);
+    int resent = (int) ((lastA - startB) / FRAME_TICKS) + 1;
+    assertEquals(2 * LONG - resent, renderer.sampleBufferReadCount);
+  }
+
+  private static final String LIVE_URL = "http://example.com/live/u/p/1.ts";
+
   /** A live server: the first connection fails after its bytes, the next ends after its own. */
   private static final class ScriptedLive implements androidx.media3.datasource.DataSource {
     private final byte[][] connections;
     private int opened = -1;
     private int off;
+    final java.util.List<Long> positions = new java.util.ArrayList<>();
 
     ScriptedLive(byte[]... connections) {
       this.connections = connections;
@@ -465,6 +507,7 @@ public class TsSpliceTest {
     public long open(@androidx.annotation.NonNull androidx.media3.datasource.DataSpec spec) {
       opened++;
       off = 0;
+      positions.add(spec.position);
       return C.LENGTH_UNSET;
     }
 
@@ -487,7 +530,7 @@ public class TsSpliceTest {
     @androidx.annotation.Nullable
     @Override
     public android.net.Uri getUri() {
-      return null;
+      return android.net.Uri.parse(LIVE_URL);
     }
 
     @Override
