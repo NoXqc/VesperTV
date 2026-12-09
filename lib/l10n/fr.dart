@@ -868,6 +868,10 @@ const Map<String, String> kFr = {
   "Up / Down moves {name}. OK when done.":
       "Haut / Bas déplace {name}. OK pour terminer.",
   "Mix playlists in Favourites": "Mélanger les playlists dans les favoris",
+  "Mix playlists in groups": "Mélanger les playlists dans les groupes",
+  "The TV tab's groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.":
+      "Les groupes de l'onglet TV de toutes les playlists en une seule liste que vous ordonnez librement (Monter / Descendre, Trier les groupes), au lieu d'un bloc par playlist. Chaque profil a la sienne.",
+  "All playlists": "Toutes les playlists",
   "TV, Movies and TV Shows favourites from every playlist in one A-Z list, instead of one list per playlist.":
       "Les favoris TV, Films et Séries de toutes les playlists dans une seule liste de A à Z, au lieu d'une liste par playlist.",
   'Move to Top': "Mettre en haut",

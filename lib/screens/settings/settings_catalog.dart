@@ -1039,6 +1039,14 @@ class SettingsCatalog {
                   'TV, Movies and TV Shows favourites from every playlist in one A-Z list, instead of one list per playlist.'),
               value: prefs.mixFavoritePlaylists,
               onChanged: prefs.setMixFavoritePlaylists),
+          SettingsToggle(
+              id: 'mix_group_playlists',
+              icon: Icons.merge_type,
+              title: tr('Mix playlists in groups'),
+              help: tr(
+                  'The TV tab\'s groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.'),
+              value: prefs.mixGroupPlaylists,
+              onChanged: prefs.setMixGroupPlaylists),
         ]),
         SettingsSection(title: tr('Movies & TV Shows'), [
           if (archive != null)

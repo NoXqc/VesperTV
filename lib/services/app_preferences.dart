@@ -235,6 +235,11 @@ class AppPreferences extends ChangeNotifier {
   /// instead of one block per playlist (Settings > General > Favourites).
   late bool mixFavoritePlaylists;
 
+  /// Settings > Appearance > Live TV > Mix playlists in groups (per viewer):
+  /// `PlaylistManager.mixGroupPlaylists`. Read from storage each time: the
+  /// playlist editor's All playlists turns it on too.
+  bool get mixGroupPlaylists => _storage.getMixGroupPlaylists();
+
   /// Settings > Interface > Tabs > Show group counts: how many channels,
   /// movies or shows each group holds, beside its name (off by default).
   late bool showGroupCounts;
@@ -1168,6 +1173,11 @@ class AppPreferences extends ChangeNotifier {
   void setDataOverlayMultiview(bool value) {
     dataOverlayMultiview = value;
     _storage.setDataOverlayMultiview(value);
+    notifyListeners();
+  }
+
+  void setMixGroupPlaylists(bool value) {
+    _storage.setMixGroupPlaylists(value);
     notifyListeners();
   }
 

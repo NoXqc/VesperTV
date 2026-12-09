@@ -317,12 +317,21 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
             playlistName: '${_games.length}'),
       for (final title in sort.sorted(playlist.userGroups, (t) => t))
         _Group('my::$title', title, Icons.folder_special_outlined),
-      for (final id in ids)
-        for (final g in sort.sorted(
-            visible.where((g) => g.playlistId == id), (g) => g.title))
-          _Group('$id::${g.title}', g.title, Icons.grid_view_rounded,
-              playlistId: id,
-              playlistName: named ? playlist.playlistNameFor(id) : null),
+      // The TV tab's order: a run per playlist, or one list across
+      // playlists with Mix playlists in groups.
+      for (final g in playlist.mixGroupPlaylists
+          ? (sort == LiveGroupSort.provider
+              ? playlist.mixedGroupOrder(visible)
+              : sort.sorted(visible, (g) => g.title))
+          : [
+              for (final id in ids)
+                ...sort.sorted(
+                    visible.where((g) => g.playlistId == id), (g) => g.title)
+            ])
+        _Group('${g.playlistId}::${g.title}', g.title, Icons.grid_view_rounded,
+            playlistId: g.playlistId,
+            playlistName:
+                named ? playlist.playlistNameFor(g.playlistId) : null),
     ];
   }
 

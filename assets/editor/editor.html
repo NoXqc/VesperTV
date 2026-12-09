@@ -115,7 +115,7 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
 
   <section id="t-groups" style="display:none">
     <div class="card dim">Type in a group's name box to <b>rename</b> it (in either list); give several groups the <b>same name to merge</b> them (a merged group stays shown if any part was). To remove a prefix such as <code>USA | </code> from every group at once, use a Rename rule with In: Group (Rules &amp; cleanup). Drag the &#8942;&#8942; handle (or use the arrows) to move a group; tick several and drag one of them to move them together. <b>Shift</b>-click a second box to tick a whole range. The hide box hides it: hidden groups move to <b>Hidden groups</b> at the bottom (tap it to open). To hide many at once, tick them (or filter, then <b>Tick listed</b>) and press <b>Hide ticked</b>. <b>Countries</b>: tap UK, US… to list only those groups; <b>Keep only these countries</b> hides every other group. Then <b>Save groups</b>.</div>
-    <div class="row" id="gKinds" role="tablist" aria-label="Which groups"><button class="tag on" data-gk="tv">Live TV</button><button class="tag" data-gk="vod">Movies</button><button class="tag" data-gk="series">TV Shows</button><span class="dim" id="gKindMsg"></span></div>
+    <div class="row" id="gKinds" role="tablist" aria-label="Which groups"><button class="tag on" data-gk="tv">Live TV</button><button class="tag" data-gk="vod">Movies</button><button class="tag" data-gk="series">TV Shows</button><button class="tag" data-gk="all" id="gkAll" style="display:none" title="Every playlist's Live TV groups in one list (Mix playlists in groups on the TV)">All playlists</button><span class="dim" id="gKindMsg"></span></div>
     <div class="row"><input id="gq" placeholder="Search groups" class="grow"><button id="mergeGroups">Merge selected…</button><button id="coOpen" title="Put a group's channels in your own order">Channel order…</button><button id="gUndo" title="Takes back the last change; after Save groups, puts the groups back as they were before it">Undo</button><button class="gold" id="saveGroups">Save groups</button></div>
     <div class="row"><select id="gView" aria-label="Which groups"><option value="">All groups</option><option value="shown">Shown only</option><option value="hidden">Hidden only</option></select>
       <button id="gTickAll" title="Tick every group listed now">Tick listed</button><button id="gUntick">Untick all</button>
@@ -311,6 +311,7 @@ async function login() {
     $('login').style.display = 'none'; $('app').style.display = '';
     $('pl').innerHTML = playlists.map(x => `<option value="${esc(x.id)}">${esc(x.name)} (${x.count})${x.enabled ? '' : ' - off'}</option>`).join('');
     $('fbPl').innerHTML = $('pl').innerHTML;
+    $('gkAll').style.display = playlists.length > 1 ? '' : 'none';
     const start = playlists.some(x => x.id === deepLink.pl) ? deepLink.pl : playlists[0]?.id;
     if (start) $('pl').value = start;
     await load(start);
@@ -900,13 +901,15 @@ $('gdRefresh').onclick = async () => {
 $('gdDone').onclick = closeGuide;
 
 // Groups
-function groupsUrl() { return '/api/groups?pl=' + encodeURIComponent(pl) + (gKind === 'tv' ? '' : '&kind=' + gKind); }
+function groupsUrl() { return gKind === 'all' ? '/api/groups/all' : '/api/groups?pl=' + encodeURIComponent(pl) + (gKind === 'tv' ? '' : '&kind=' + gKind); }
 function groupState() { return groupData ? JSON.stringify([groupOrder, [...groupHidden].sort(), groupData.groups.map(g => g.d)]) : ''; }
 function applyKindUi() {
   const live = gKind === 'tv';
   for (const b of $('gKinds').querySelectorAll('[data-gk]')) b.classList.toggle('on', b.dataset.gk === gKind);
   for (const id of ['mergeGroups', 'coOpen', 'gProvHead', 'gProvTable']) $(id).style.display = live ? '' : 'none';
-  $('gq').placeholder = live ? 'Search groups' : 'Search categories';
+  // All playlists: order only (hide and rename are per playlist).
+  for (const id of ['gHide', 'gShow']) $(id).style.display = gKind === 'all' ? 'none' : '';
+  $('gq').placeholder = live || gKind === 'all' ? 'Search groups' : 'Search categories';
 }
 $('gKinds').addEventListener('click', async e => {
   const k = e.target.closest && e.target.closest('[data-gk]'); if (!k || k.dataset.gk === gKind) return;
@@ -917,7 +920,15 @@ $('gKinds').addEventListener('click', async e => {
 async function loadGroups() {
   applyKindUi();
   groupData = await api(groupsUrl());
-  for (const g of groupData.groups) g.d0 = g.d;
+  if (gKind === 'all') {
+    // Mix playlists in groups (Discord, Ruben2020): every playlist's live
+    // groups in the TV's mixed order, keyed "<playlist id>::<title>".
+    const all = groupData.groups;
+    groupData = {mix: groupData.mix, undo: 0, regions: [],
+      groups: all.map(g => ({t: g.k, d: g.d, p: g.p})),
+      order: all.map(g => ({d: g.k, h: g.h}))};
+    for (const g of groupData.groups) g.d0 = g.t;
+  } else for (const g of groupData.groups) g.d0 = g.d;
   groupOrder = groupData.order.map(g => g.d);  // shown titles at load (d0)
   groupHidden = new Set(groupData.order.filter(g => g.h).map(g => g.d));
   groupSel = new Set(); groupRegionSel = new Set();
@@ -925,7 +936,9 @@ async function loadGroups() {
   groupOrder = hiddenLast(groupOrder, groupHidden);
   groupSnap = groupState();
   groupSteps = []; groupStepState = groupSnap;
-  $('gKindMsg').textContent = gKind === 'tv' ? '' : groupOrder.length + (groupOrder.length === 1 ? ' category' : ' categories');
+  $('gKindMsg').textContent = gKind === 'all'
+    ? 'Every playlist\'s Live TV groups in one list. Save order turns on Mix playlists in groups on the TV' + (groupData.mix ? ' (on).' : ' (off now).') + ' To hide or rename a group, open Live TV with its playlist picked at the top.'
+    : gKind === 'tv' ? '' : groupOrder.length + (groupOrder.length === 1 ? ' category' : ' categories');
   renderRegions();
   renderGroups();
 }
@@ -1021,8 +1034,8 @@ function renderGroups() {
   const listed = new Set(listedGroups()), row = (d, i) => `<div class="row card${groupSel.has(d) ? ' gsel' : ''}" data-grow="${i}" style="margin:4px 0;padding:6px 10px">
     <span class="grip" data-grip="${i}" title="Drag to move (ticked groups move together)" aria-hidden="true">&#8942;&#8942;</span>
     <input type="checkbox" data-gsel="${i}" ${groupSel.has(d) ? 'checked' : ''} aria-label="Select for merge">
-    ${gKind === 'tv' ? `<input class="grow" data-orename="${i}" value="${esc(shownOf(d))}" aria-label="Group name" style="min-width:120px">` : `<span class="grow" style="min-width:120px">${esc(d)}</span>`}
-    <label class="dim"><input type="checkbox" data-gh="${i}" ${groupHidden.has(d) ? 'checked' : ''}> hide</label>
+    ${gKind === 'tv' ? `<input class="grow" data-orename="${i}" value="${esc(shownOf(d))}" aria-label="Group name" style="min-width:120px">` : gKind === 'all' ? `<span class="grow" style="min-width:120px">${esc(shownOf(d))} <span class="tag">${esc(playlistOfKey(d))}</span></span>` : `<span class="grow" style="min-width:120px">${esc(d)}</span>`}
+    ${gKind === 'all' ? (groupHidden.has(d) ? '<span class="dim">hidden</span>' : '') : `<label class="dim"><input type="checkbox" data-gh="${i}" ${groupHidden.has(d) ? 'checked' : ''}> hide</label>`}
     <button data-gup="${i}" aria-label="Move up">&#9650;</button><button data-gdn="${i}" aria-label="Move down">&#9660;</button>${gKind === 'tv' ? `<button data-gco="${i}" title="Order this group's channels">Channels…</button>` : ''}</div>`;
   // Shown groups first; the hidden ones fold under one header at the bottom
   // (open on Hidden only or a search).
@@ -1100,6 +1113,8 @@ $('groupOrder').addEventListener('change', e => {
   if (e.target.dataset.gsel !== undefined) return;  // handled on click (Shift ranges)
   const i = e.target.dataset.gh; if (i === undefined) return; const d = groupOrder[+i]; e.target.checked ? groupHidden.add(d) : groupHidden.delete(d);
   groupOrder = hiddenLast(groupOrder, groupHidden); renderRegions(); renderGroups(); });
+// All playlists: the playlist name of a "<playlist id>::<title>" key.
+function playlistOfKey(k) { const g = groupData.groups.find(x => x.t === k); return g ? g.p : ''; }
 // Shown title at load -> shown title now (renames and merges).
 function shownOf(d) { const g = groupData.groups.find(x => x.d0 === d); return g ? g.d : d; }
 $('groupOrder').addEventListener('input', e => {
@@ -1126,6 +1141,14 @@ $('mergeGroups').onclick = () => {
   $('status').textContent = 'Merged. Press Save groups to apply on the TV.';
 };
 $('saveGroups').onclick = async () => {
+  if (gKind === 'all') {
+    try {
+      const r = await api('/api/groups/all', {order: groupOrder});
+      $('status').textContent = 'Order saved: the TV lists the groups of every playlist in this order now.' + (r.turnedOn ? ' Mix playlists in groups was turned on for this profile.' : '');
+      await loadGroups();
+    } catch (e) { alert('Could not save: ' + e.message); }
+    return;
+  }
   if (gKind !== 'tv') {
     try {
       await api(groupsUrl(), {order: groupOrder, hidden: [...groupHidden]});

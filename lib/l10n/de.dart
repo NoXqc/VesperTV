@@ -839,6 +839,10 @@ const Map<String, String> kDe = {
   "Up / Down moves {name}. OK when done.":
       "Auf / Ab verschiebt {name}. OK, wenn du fertig bist.",
   "Mix playlists in Favourites": "Playlists in Favoriten mischen",
+  "Mix playlists in groups": "Playlists in Gruppen mischen",
+  "The TV tab's groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.":
+      "Die Gruppen des TV-Tabs aus allen Playlists in einer Liste, die Sie frei anordnen (Nach oben / unten, Gruppen sortieren), statt eines Blocks pro Playlist. Jedes Profil hat seine eigene.",
+  "All playlists": "Alle Playlists",
   "TV, Movies and TV Shows favourites from every playlist in one A-Z list, instead of one list per playlist.":
       "Favoriten für TV, Filme und Serien aus allen Playlists in einer A–Z-Liste statt einer Liste pro Playlist.",
   "Move to Top": "Ganz nach oben",

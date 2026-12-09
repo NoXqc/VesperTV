@@ -1736,3 +1736,29 @@ Discord "Deep Link to Play Live Channel From Remote Page" (fusioxn, 2026-12). `P
   TV. Android and computers.
 - **Apple TV / iPhone: no link handling and no menu entry.** Computers register no `vespertv://` scheme.
 - Not run on a device. Tests: play_link_test.
+
+## Mix playlists in groups (2026-12-09, Claude, `claude/mix-group-playlists`)
+Discord suggestion (Ruben2020), owner: build it. Settings > Appearance > Live TV > **Mix playlists in groups**
+(per viewer `vesper_mix_group_playlists`, off; AI settings key `mix_group_playlists`): the TV tab's live
+groups are one list across playlists instead of a run per playlist.
+- Order: `vesper_mixed_group_order` (per viewer, synced, live-sync key, profile copy "visibility"),
+  `<playlistId>::<title>` entries; `mixGroupsInOrder` (playlist_manager.dart) puts saved groups first, a group
+  not in it right after the group before it in its own playlist (else before its playlist's first saved group,
+  else at the end). Sync remaps the playlist id like the Favourites order (`_SyncPlaylistRemap` composite list).
+  Renames follow (`PlaylistSession.carryLiveGroupState` / `carryRuleRenames` -> `StorageService.renameMixedGroup`).
+  The playlists' own group orders are untouched: turning it off = exactly the old column.
+- TV (`_orderLiveGroups`, `_liveColumnGroups`): Move Up / Down / Move to Top go through
+  `PlaylistManager.moveMixedGroup` across playlists; Sort groups A-Z / Z-A sorts across every playlist
+  (Provider order = the mixed order); starting a move while sorted saves the sorted order first. No playlist
+  divider rows; each group shows its playlist name under it (`_GroupRow.detail`, 2+ playlists). Own groups,
+  Favourites / History / Catch-up / Recently added stay above. Playlists ▾ jumps to the playlist's first group in
+  the mixed list; per-tab Hide works as before. Colour… > Select more groups and the Sports Mode Live TV panel
+  follow the same order. `liveViewSignature` part `mixGroups` (switch + order).
+- Editor: Groups > **All playlists** (2+ playlists): every playlist's live groups in the mixed order with
+  playlist tags, drag / arrows / Undo; Save order = `POST /api/groups/all` (`GET` lists), turns the switch on.
+  Hide / rename stay per playlist (the page says to pick Live TV). Viewer check 409 as for every route.
+- Vesper / AI apps `groups` move (`moveGroupsWhere`): across playlists in the mixed order when on.
+- Movies / TV Shows: not done. The same store would extend cheaply (a `type` in the key name, `vodGroups` /
+  `seriesGroups` through `mixGroupsInOrder`), but the browse rail's moves go through `_browseRailGroups` and
+  `PlaylistSession.moveGroup(shown:)`, which need the same mixed branch.
+- Tests: test/mix_group_playlists_test.dart (16).

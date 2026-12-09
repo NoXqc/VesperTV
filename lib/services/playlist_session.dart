@@ -440,6 +440,8 @@ class PlaylistSession {
       channelOrderVersion++;
       await storage.setChannelOrder(profile.id, channelOrder);
     }
+    // Mix playlists in groups: its place in the list across playlists.
+    await storage.renameMixedGroup(profile.id, from, to);
     onNotify();
   }
 
@@ -518,6 +520,9 @@ class PlaylistSession {
       }
       channelOrderVersion++;
       await storage.setChannelOrder(profile.id, channelOrder);
+    }
+    for (final e in moves.entries) {
+      await storage.renameMixedGroup(profile.id, e.key, e.value);
     }
     onNotify();
     return moves;

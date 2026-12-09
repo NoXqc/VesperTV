@@ -131,8 +131,16 @@
     "id": "2ea0b9c08f3c7a95",
     "category": "Live TV",
     "title": "Sort live groups",
-    "answer": "The filter icon offers Provider order, Name A–Z and Name Z–A. Each playlist stays together; your own groups sort separately. The choice is remembered on this device. Manual Move Up / Down or Move to Top restores the stored order. Favourites channel order stays as you arranged it.",
+    "answer": "The filter icon offers Provider order, Name A–Z and Name Z–A. Each playlist stays together (with Mix playlists in groups on, they sort as one list); your own groups sort separately. The choice is remembered on this device. Manual Move Up / Down or Move to Top restores the stored order. Favourites channel order stays as you arranged it.",
     "controls": "↑ above Favourites, then OK",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
+    "id": "b626d9bf9c463a28",
+    "category": "Live TV",
+    "title": "Order every playlist’s groups in one list",
+    "answer": "Off unless you turn it on. The TV tab’s groups from all your playlists become one list instead of a block per playlist, and each group shows its playlist’s name under it. Hold OK on a group, Move Up / Down or Move to Top: it moves past other playlists’ groups (put one playlist’s Sports above another’s News). Sort groups A–Z or Z–A sorts across every playlist; Provider order is your own mixed order. Your own groups, Favourites and History stay at the top; the Playlists row still jumps to a playlist’s first group, and Hide in that menu still works. In the playlist editor, Groups › All playlists orders them all from your phone or PC (Save order turns the switch on). A new group a provider adds shows after the groups of its playlist it follows. Your AI’s “move the US groups to the top” moves them across playlists too. Just for this profile; every device, kept by Sync.",
+    "controls": "Settings > Appearance > Live TV > Mix playlists in groups",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
@@ -1835,7 +1843,7 @@
     "id": "9a5213c41b97da02",
     "category": "Vesper AI",
     "title": "Reorder groups with an AI",
-    "answer": "Your AI and linked AI apps can move a playlist's groups: every group that starts with a tag (\"US\" moves \"US| ESPN\" and \"|US| News\", not \"USA\"), every group whose name has some words, or one group by name, to the top, the bottom, or just before or after another group. They keep their own order. With several playlists, each playlist's groups move among its own. Move Up / Down on the TV (Sort groups) puts any group back. An AI app connected before this version needs its connector reconnected to see it.",
+    "answer": "Your AI and linked AI apps can move a playlist's groups: every group that starts with a tag (\"US\" moves \"US| ESPN\" and \"|US| News\", not \"USA\"), every group whose name has some words, or one group by name, to the top, the bottom, or just before or after another group. They keep their own order. With several playlists, each playlist's groups move among its own (across playlists with Mix playlists in groups on). Move Up / Down on the TV (Sort groups) puts any group back. An AI app connected before this version needs its connector reconnected to see it.",
     "controls": "Ask your AI: move all the US groups to the top",
     "url": "https://vespertv.app/remote.html#Vesper%20AI"
   },

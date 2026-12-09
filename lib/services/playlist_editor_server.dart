@@ -338,6 +338,36 @@ class PlaylistEditorServer extends ChangeNotifier {
           _playlists.notifyListeners();
         }
         return {'ok': true};
+      case ('GET', '/api/groups/all'):
+        // Mix playlists in groups (Discord, Ruben2020): every playlist's
+        // live groups in one list, in the TV's mixed order.
+        await _playlists.ensureLiveChannelsLoaded();
+        return {
+          'mix': _playlists.mixGroupPlaylists,
+          'groups': [
+            for (final g in _playlists.mixedTvGroups)
+              {
+                'k': PlaylistManager.mixedGroupKey(g.playlistId, g.title),
+                'pl': g.playlistId,
+                'p': _playlists.playlistNameFor(g.playlistId),
+                'd': g.title,
+                if (g.isHidden) 'h': 1,
+              },
+          ],
+        };
+      case ('POST', '/api/groups/all'):
+        if (body is! Map || body['order'] is! List) return null;
+        await _playlists.ensureLiveChannelsLoaded();
+        final turnedOn = !_playlists.mixGroupPlaylists;
+        await _playlists.setMixedGroupOrder([
+          for (final x in body['order'] as List)
+            if (x is String) x,
+        ]);
+        // Saving this order is asking for it on the TV.
+        if (turnedOn) await _playlists.setMixGroupPlaylists(true);
+        lastChange = tr('All playlists');
+        notifyListeners();
+        return {'ok': true, 'turnedOn': turnedOn};
       case ('GET', '/api/groups')
           when q['kind'] == 'vod' || q['kind'] == 'series':
         final s = _session(q['pl']);

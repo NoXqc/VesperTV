@@ -858,6 +858,10 @@ const Map<String, String> kEl = {
   "Up / Down moves {name}. OK when done.":
       "Πάνω / Κάτω μετακινεί το {name}. OK όταν τελειώσετε.",
   "Mix playlists in Favourites": "Ανάμειξη λιστών στα Αγαπημένα",
+  "Mix playlists in groups": "Ανάμειξη λιστών στις ομάδες",
+  "The TV tab's groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.":
+      "Οι ομάδες της καρτέλας TV από όλες τις λίστες σε μία λίστα που ταξινομείτε ελεύθερα (Μετακίνηση πάνω / κάτω, Ταξινόμηση ομάδων), αντί για ένα μπλοκ ανά λίστα. Κάθε προφίλ έχει τη δική του.",
+  "All playlists": "Όλες οι λίστες",
   "TV, Movies and TV Shows favourites from every playlist in one A-Z list, instead of one list per playlist.":
       "Αγαπημένα TV, Ταινιών και Σειρών από κάθε λίστα σε μία λίστα Α-Ω, αντί για μία λίστα ανά λίστα.",
   "Move to Top": "Μετακίνηση στην κορυφή",

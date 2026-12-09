@@ -809,6 +809,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (!mounted) return;
 
     if ((choice == 'move' || choice == 'move_top') && _tab == 'TV') {
+      final manager = context.read<PlaylistManager>();
+      // Mixed and sorted A-Z: the move starts from the list as shown.
+      if (manager.mixGroupPlaylists &&
+          context.read<AppPreferences>().liveGroupSort !=
+              LiveGroupSort.provider) {
+        await manager.setMixedGroupOrder([
+          for (final g in _liveColumnGroups(manager))
+            PlaylistManager.mixedGroupKey(g.playlistId, g.title)
+        ]);
+        if (!mounted) return;
+      }
       context.read<AppPreferences>().setLiveGroupSort(LiveGroupSort.provider);
     }
     switch (choice) {
@@ -1155,9 +1166,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final groups = <(String?, String)>[
       for (final key in specials) (null, key),
       for (final t in sort.sorted(playlist.userGroups, (t) => t)) (null, t),
-      for (final id in visible.map((g) => g.playlistId).toSet())
-        for (final g in sort.sorted(
-            visible.where((g) => g.playlistId == id), (g) => g.title))
+      for (final g in _orderLiveGroups(playlist, visible, sort))
           (g.playlistId, g.title),
     ];
     final manyPlaylists = visible.map((g) => g.playlistId).toSet().length > 1;
@@ -1404,6 +1413,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final playlist = context.read<PlaylistManager>();
     if (playlistId == _myGroupsId) {
       await playlist.moveUserGroup(title, delta);
+    } else if (_movingGroupType == 'tv' && playlist.mixGroupPlaylists) {
+      await playlist.moveMixedGroup(playlistId, title, delta,
+          shown: _liveColumnGroups(playlist));
     } else {
       await playlist.moveGroup(playlistId, _movingGroupType, title, delta,
           shown: _shownGroupTitles(playlist, playlistId, _movingGroupType));
@@ -1489,9 +1501,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Future<void> _moveGroupToTop(
       String playlistId, String title, String type) async {
     final playlist = context.read<PlaylistManager>();
-    final shown = _shownGroupTitles(playlist, playlistId, type);
-    await playlist.moveGroup(playlistId, type, title, -shown.length,
-        shown: shown);
+    if (type == 'tv' && playlist.mixGroupPlaylists) {
+      final column = _liveColumnGroups(playlist);
+      await playlist.moveMixedGroup(playlistId, title, -column.length,
+          shown: column);
+    } else {
+      final shown = _shownGroupTitles(playlist, playlistId, type);
+      await playlist.moveGroup(playlistId, type, title, -shown.length,
+          shown: shown);
+    }
     if (!mounted) return;
     setState(() => _focusGroupKeyOnBuild = _groupKey(playlistId, title));
     final topRow = _firstGroupRowFocusNode.context;
@@ -4606,6 +4624,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         return playingGroup;
       }
     }
+    // Mix playlists in groups: the first group of the mixed list.
+    if (playlist.mixGroupPlaylists) {
+      return playlist.mixedGroupOrder(groups).first.title;
+    }
     return groups.first.title;
   }
 
@@ -7527,7 +7549,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     PlaylistManager playlist, {
     required bool collapsed,
     required Widget Function(M3uGroup group) rowBuilder,
+    bool mixed = false,
   }) {
+    // Mix playlists in groups: no runs to divide (each row names its
+    // playlist instead).
+    if (mixed) return [for (final g in groups) rowBuilder(g)];
     final distinctPlaylistIds = groups.map((g) => g.playlistId).toSet();
     final widgets = <Widget>[];
     String? lastPlaylistId;
@@ -7552,6 +7578,35 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         'TV Shows' => 'series',
         _ => 'tv',
       };
+
+  /// The live groups column's playlist groups ([visible], already without
+  /// hidden playlists) in the order it lists them: a run per playlist,
+  /// each sorted by Sort groups; with Mix playlists in groups one list
+  /// across playlists (the viewer's mixed order, or A-Z / Z-A across all).
+  List<M3uGroup> _orderLiveGroups(PlaylistManager playlist,
+      List<M3uGroup> visible, LiveGroupSort sort) {
+    if (playlist.mixGroupPlaylists) {
+      return sort == LiveGroupSort.provider
+          ? playlist.mixedGroupOrder(visible)
+          : sort.sorted(visible, (g) => g.title);
+    }
+    return [
+      for (final id in visible.map((g) => g.playlistId).toSet())
+        ...sort.sorted(
+            visible.where((g) => g.playlistId == id), (g) => g.title),
+    ];
+  }
+
+  /// The playlist groups the live groups column lists right now, in order
+  /// (what a mixed Move Up / Down steps through).
+  List<M3uGroup> _liveColumnGroups(PlaylistManager playlist) =>
+      _orderLiveGroups(
+          playlist,
+          _withoutHiddenPlaylists(
+              playlist.tvGroups
+                  .where((g) => !g.isHidden || playlist.listsLockedGroup(g)),
+              'tv'),
+          context.read<AppPreferences>().liveGroupSort);
 
   /// [groups] minus those of playlists hidden in [category] (Playlists
   /// menu > Right > Hide) — groups columns and browse rows only; Search,
@@ -7867,11 +7922,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final sort = context.watch<AppPreferences>().liveGroupSort;
     final showCounts = context.watch<AppPreferences>().showGroupCounts;
     final visible = _withoutHiddenPlaylists(allGroups, 'tv');
-    final groups = [
-      for (final id in visible.map((g) => g.playlistId).toSet())
-        ...sort.sorted(
-            visible.where((g) => g.playlistId == id), (g) => g.title),
-    ];
+    final groups = _orderLiveGroups(playlist, visible, sort);
+    final mixed = playlist.mixGroupPlaylists &&
+        allGroups.map((g) => g.playlistId).toSet().length > 1;
     // No "All" row — see _effectiveLiveGroup's doc comment for why an
     // unfiltered dumping-ground was actively confusing to land back in.
     final effectiveGroup = _effectiveLiveGroup(playlist);
@@ -8045,6 +8098,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                       groups,
                       playlist,
                       collapsed: collapsed,
+                      mixed: mixed,
                       rowBuilder: (group) => _GroupRow(
                         // Keyed so a moved group keeps its row Element (and focus)
                         // when the list reorders — see _movingGroupKey.
@@ -8052,6 +8106,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         icon: _groupLockIcon(playlist, group) ??
                             Icons.grid_view_rounded,
                         label: group.title,
+                        detail: mixed
+                            ? playlist.playlistNameFor(group.playlistId)
+                            : null,
                         count: showCounts &&
                                 !playlist.isGroupLockedNow(
                                     group.playlistId, group.title)
@@ -10925,10 +10982,14 @@ class _GroupRow extends StatefulWidget {
     this.onHighlight,
     this.tint,
     this.liveStyleId,
+    this.detail,
   });
 
   final IconData icon;
   final String label;
+
+  /// A small line under [label] (Mix playlists in groups: its playlist).
+  final String? detail;
 
   /// Hold OK > Colour… > Live styles… (`style:<id>`, [LiveGroupStyles]):
   /// a moving background, still while the remote is elsewhere, moving on
@@ -11241,25 +11302,30 @@ class _GroupRowState extends State<_GroupRow> {
                                 iconWidget,
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: Text(
-                                    widget.label,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: foregroundColor,
-                                      fontSize: fontSize,
-                                      fontWeight: highlighted
-                                          ? FontWeight.bold
-                                          : FontWeight.normal,
-                                      // Readable over a live style.
-                                      shadows: GlassBlur.shadows(
-                                          widget.liveStyleId == null
-                                              ? null
-                                              : const [
-                                                  Shadow(
-                                                      color: Colors.black,
-                                                      blurRadius: 4)
-                                                ]),
+                                  child: _withDetail(
+                                    widget.detail,
+                                    highlighted ? foregroundColor : null,
+                                    fontSize,
+                                    Text(
+                                      widget.label,
+                                      maxLines: widget.detail == null ? 2 : 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: foregroundColor,
+                                        fontSize: fontSize,
+                                        fontWeight: highlighted
+                                            ? FontWeight.bold
+                                            : FontWeight.normal,
+                                        // Readable over a live style.
+                                        shadows: GlassBlur.shadows(
+                                            widget.liveStyleId == null
+                                                ? null
+                                                : const [
+                                                    Shadow(
+                                                        color: Colors.black,
+                                                        blurRadius: 4)
+                                                  ]),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -11300,6 +11366,28 @@ class _GroupRowState extends State<_GroupRow> {
           ),
         ),
       ),
+    );
+  }
+
+  /// [label] with [detail] in a small line under it (or alone).
+  Widget _withDetail(
+      String? detail, Color? color, double? fontSize, Widget label) {
+    if (detail == null || detail.isEmpty) return label;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        label,
+        Text(
+          detail,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: color ?? Colors.white54,
+            fontSize: (fontSize ?? 14) * 0.72,
+          ),
+        ),
+      ],
     );
   }
 

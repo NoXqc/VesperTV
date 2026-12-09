@@ -36,7 +36,9 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
   },
   ProfileCopy.visibility: {
     AppConstants.keyMyGroups,
-    AppConstants.keyArchiveSourcePrefs
+    AppConstants.keyArchiveSourcePrefs,
+    AppConstants.keyMixGroupPlaylists,
+    AppConstants.keyMixedGroupOrder
   },
   ProfileCopy.home: {
     AppConstants.keyHomeRows,

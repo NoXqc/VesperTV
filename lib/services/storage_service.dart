@@ -1256,6 +1256,38 @@ class StorageService {
   Future<void> setMixFavoritePlaylists(bool value) =>
       _prefs.setBool(AppConstants.keyMixFavoritePlaylists, value);
 
+  /// See [AppConstants.keyMixGroupPlaylists] (per viewer).
+  bool getMixGroupPlaylists() =>
+      _prefs.getBool(_vk(AppConstants.keyMixGroupPlaylists)) ?? false;
+  Future<void> setMixGroupPlaylists(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyMixGroupPlaylists), value);
+
+  /// See [AppConstants.keyMixedGroupOrder] (per viewer).
+  List<String> getMixedGroupOrder({String? viewerId}) =>
+      _prefs.getStringList(
+          _vk(AppConstants.keyMixedGroupOrder, viewerId: viewerId)) ??
+      const [];
+  Future<void> setMixedGroupOrder(List<String> keys, {String? viewerId}) =>
+      _prefs.setStringList(
+          _vk(AppConstants.keyMixedGroupOrder, viewerId: viewerId), keys);
+
+  /// Live group [from] of [playlistId], now [to]: its place in the mixed
+  /// order follows (into a title already there = that one's place).
+  Future<void> renameMixedGroup(
+      String playlistId, String from, String to) async {
+    final order = getMixedGroupOrder();
+    final old = '$playlistId::$from', next = '$playlistId::$to';
+    final at = order.indexOf(old);
+    if (at < 0 || from == to) return;
+    final list = [...order];
+    if (list.contains(next)) {
+      list.removeAt(at);
+    } else {
+      list[at] = next;
+    }
+    await setMixedGroupOrder(list);
+  }
+
   bool getShowGroupCounts() =>
       _prefs.getBool(AppConstants.keyShowGroupCounts) ?? false;
   Future<void> setShowGroupCounts(bool value) =>
@@ -3400,6 +3432,8 @@ class StorageService {
     AppConstants.keyGroupColors,
     AppConstants.keyFavoriteLiveOrder,
     AppConstants.keyFavoriteLiveSort,
+    // Read from storage on every use (PlaylistManager.mixedTvGroups).
+    AppConstants.keyMixedGroupOrder,
     AppConstants.keyMyGroups,
     // Saved channels' identities arrive with the ids they describe
     // (favourites, own groups, hides are written live too); read from

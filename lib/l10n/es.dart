@@ -866,6 +866,10 @@ const Map<String, String> kEs = {
   "Up / Down moves {name}. OK when done.":
       "Arriba / Abajo mueve {name}. OK para terminar.",
   "Mix playlists in Favourites": "Mezclar las listas en Favoritos",
+  "Mix playlists in groups": "Mezclar las listas en los grupos",
+  "The TV tab's groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.":
+      "Los grupos de la pestaña TV de todas las listas en una sola lista que ordenas como quieras (Subir / Bajar, Ordenar grupos), en lugar de un bloque por lista. Cada perfil tiene la suya.",
+  "All playlists": "Todas las listas",
   "TV, Movies and TV Shows favourites from every playlist in one A-Z list, instead of one list per playlist.":
       "Los favoritos de TV, Películas y Series de todas las listas en una sola lista de la A a la Z, en lugar de una lista por cada una.",
   'Move to Top': "Mover arriba del todo",

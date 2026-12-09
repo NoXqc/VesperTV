@@ -840,6 +840,10 @@ const Map<String, String> kPl = {
   "Up / Down moves {name}. OK when done.":
       "Góra / Dół przesuwa {name}. OK po zakończeniu.",
   "Mix playlists in Favourites": "Łącz playlisty w Ulubionych",
+  "Mix playlists in groups": "Łącz playlisty w grupach",
+  "The TV tab's groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.":
+      "Grupy karty TV ze wszystkich playlist na jednej liście, którą układasz dowolnie (W górę / W dół, Sortuj grupy), zamiast bloku dla każdej playlisty. Każdy profil ma własną.",
+  "All playlists": "Wszystkie playlisty",
   "TV, Movies and TV Shows favourites from every playlist in one A-Z list, instead of one list per playlist.":
       "Ulubione z Live TV, Filmów i Seriali ze wszystkich playlist w jednej liście A-Z, zamiast osobnej listy dla każdej playlisty.",
   "Move to Top": "Przenieś na górę",
