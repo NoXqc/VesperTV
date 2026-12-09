@@ -140,6 +140,8 @@ void main() {
       bool hideShows = false,
       bool hideTv = false,
       bool hideMultiview = false,
+      bool fullVideo = false,
+      bool clock = false,
       List<String>? tabsOrder,
       List<String>? more,
       String initialTab = 'TV'}) async {
@@ -148,7 +150,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
-      AppConstants.keyShowClock: false,
+      AppConstants.keyShowClock: clock,
     });
     storage = StorageService();
     await storage.init();
@@ -156,7 +158,7 @@ void main() {
     await prefs.init();
     prefs.isTelevision = true;
     prefs.guideViewMode = 'timeline';
-    prefs.guideFullVideo = false;
+    prefs.guideFullVideo = fullVideo;
     prefs.setMainTabs(tabs);
     if (hideMovies) prefs.setHideMovies(true);
     if (hideShows) prefs.setHideShows(true);
@@ -697,6 +699,76 @@ void main() {
       expect(find.text('Reset tab order'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('Up from the top of the page: one press', () {
+    for (final tabs in ['pill', 'pill_auto']) {
+      testWidgets('$tabs, TV: Up from the top group row = the TV slot',
+          (tester) async {
+        await pumpHome(tester, tabs: tabs);
+        await focus(nodeOf('TV'));
+        await key(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedScope(), 'tv-col1');
+        await key(tester, LogicalKeyboardKey.arrowUp);
+        expect(focused(), 'tv-tab-TV');
+        // From the guide, Left to the groups, Up: the same.
+        await key(tester, LogicalKeyboardKey.arrowDown);
+        await key(tester, LogicalKeyboardKey.arrowRight);
+        await key(tester, LogicalKeyboardKey.arrowLeft);
+        expect(focusedScope(), 'tv-col1');
+        await key(tester, LogicalKeyboardKey.arrowUp);
+        expect(focused(), 'tv-tab-TV');
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets(
+          '$tabs after the left column (its Sort groups button was built): '
+          'Up from the top group row = the TV slot', (tester) async {
+        // Owner, 1244: "Up from the top groups doesn't go back to the top
+        // pill". The column's Sort groups button had been built; its node
+        // kept its context after the switch, and the groups' Up handler
+        // sent Up to it (nothing moved).
+        await pumpHome(tester, tabs: 'column');
+        await focus(nodeOf('TV'));
+        await key(tester, LogicalKeyboardKey.arrowRight);
+        expect(focusedScope(), 'tv-col1');
+        prefs.setMainTabs(tabs);
+        await tester.pumpAndSettle();
+        await focus(nodeOf('TV'));
+        await key(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedScope(), 'tv-col1');
+        await key(tester, LogicalKeyboardKey.arrowUp);
+        expect(focused(), 'tv-tab-TV');
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('$tabs, Movies: Up from the first category = On Demand',
+          (tester) async {
+        await pumpHome(tester, tabs: tabs);
+        await focus(onDemandNode());
+        await key(tester, LogicalKeyboardKey.select);
+        await key(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedScope(), 'tv-col1');
+        await key(tester, LogicalKeyboardKey.arrowUp);
+        expect(onOnDemand(), isTrue);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  testWidgets(
+      'left column, TV: Left from the groups = the TV row; Up from '
+      'the top group row = Sort groups', (tester) async {
+    await pumpHome(tester, tabs: 'column');
+    await focus(nodeOf('TV'));
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedScope(), 'tv-col1');
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(focused(), 'tv-tab-TV');
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(focused(), 'group-sort', reason: 'the button over the groups');
+    expect(tester.takeException(), isNull);
   });
 
   group('left column', () {

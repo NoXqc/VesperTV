@@ -3427,7 +3427,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       final node = playing?.id == channels.first.id
           ? _currentChannelFocusNode
           : _firstLiveChannelFocusNode;
-      if (node.context == null) {
+      if (!_focusNodeBuilt(node)) {
         // Row 0 not built yet (the list was scrolled): after the jump.
         if (_liveListController.hasClients && _liveListController.offset != 0) {
           _liveListController.jumpTo(0);
@@ -4030,7 +4030,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final viewport = _liveListViewport();
     if (viewport == null) return false;
     bool onScreen(FocusNode n) {
-      if (n.context == null) return false;
+      if (!_focusNodeBuilt(n)) return false;
       final r = n.rect;
       return r.top >= viewport.top - 1 &&
           r.bottom <= viewport.bottom + 1 &&
@@ -5012,7 +5012,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         if (!mounted || pressed == null || pressed.hasPrimaryFocus) return;
         final now = FocusManager.instance.primaryFocus;
         if (now != null && now is! FocusScopeNode) return;
-        if (_currentChannelFocusNode.context != null) {
+        if (_focusNodeBuilt(_currentChannelFocusNode)) {
           _currentChannelFocusNode.requestFocus();
         }
       });
@@ -7935,14 +7935,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       children: [
         Expanded(
             child: Focus(
-                // Up from Favourites = the Sort groups button in the top bar.
+                // Up from Favourites = the Sort groups button in the top bar
+                // (left column only). Built = a mounted context: the node
+                // keeps its old one after the button is gone (CLAUDE.md
+                // §10), and after a switch to the top pill this handler took
+                // Up and sent it nowhere (owner, 1244: "Up from the top
+                // groups doesn't go back to the top pill").
                 canRequestFocus: false,
                 skipTraversal: true,
                 onKeyEvent: (node, event) {
                   if (event is KeyUpEvent ||
                       event.logicalKey != LogicalKeyboardKey.arrowUp ||
                       !_firstGroupRowFocusNode.hasFocus ||
-                      _groupSortFocusNode.context == null) {
+                      !_focusNodeBuilt(_groupSortFocusNode)) {
                     return KeyEventResult.ignored;
                   }
                   _groupSortFocusNode.requestFocus();
