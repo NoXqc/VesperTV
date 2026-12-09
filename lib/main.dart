@@ -600,6 +600,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           ));
   }
 
+  /// A locked profile has been away long enough to ask its PIN again, and
+  /// [_relockIfDue] hasn't run yet.
+  bool get _relockPending {
+    final left = _leftAt;
+    return left != null &&
+        _viewerProfileService.active.isLocked &&
+        profileRelockDue(DateTime.now().difference(left),
+            _preferences.profileRelockMinutes);
+  }
+
   void _relockIfDue() {
     final left = _leftAt;
     _leftAt = null;
@@ -1703,6 +1713,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             mounted &&
             _ready &&
             _profileSelection == null &&
+            // A link can arrive before the app hears it is back: a locked
+            // profile asks its PIN first (_relockIfDue).
+            !_relockPending &&
             _navigatorKey.currentState != null)
         ..open = ((card) async {
           final nav = _navigatorKey.currentState;

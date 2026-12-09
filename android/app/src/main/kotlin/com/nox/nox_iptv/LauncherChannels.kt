@@ -41,6 +41,9 @@ class LauncherChannels(activity: Activity) {
     companion object {
         private const val TAG = "VesperLauncher"
         private const val HOST = "launcher"
+
+        /** vespertv://play?...: plays one live channel (lib/services/play_link.dart). */
+        private const val PLAY_HOST = "play"
     }
 
     private val context: Context = activity.applicationContext
@@ -59,9 +62,10 @@ class LauncherChannels(activity: Activity) {
     }
 
     /**
-     * The app was opened (or brought back) from one of our cards, or from the launcher's search
+     * The app was opened (or brought back) from one of our cards, from the launcher's search
      * (LauncherSearchProvider.kt): a picked result's vespertv://launcher/find link, or "search in
-     * VesperTV" (ACTION_SEARCH), which becomes a find link with the text (`q`).
+     * VesperTV" (ACTION_SEARCH), which becomes a find link with the text (`q`), or from a
+     * channel's own vespertv://play link.
      */
     fun onIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEARCH) {
@@ -75,7 +79,7 @@ class LauncherChannels(activity: Activity) {
             return
         }
         val data = intent?.data ?: return
-        if (data.scheme != scheme || data.host != HOST) return
+        if (data.scheme != scheme || (data.host != HOST && data.host != PLAY_HOST)) return
         pendingLink = data.toString()
         // Once: recreating the activity must not open the card again.
         intent.data = null

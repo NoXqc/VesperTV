@@ -1717,3 +1717,22 @@ portrait phone bar and Sports Mode's rail are unchanged. Startup › Open on sti
 lands on More).
 Tests: on_demand_tabs_test (31), top_pill_text_scale_test (overlay), updated What's New / Favourites tab / browse /
 navigation tests.
+
+## Channel links (vespertv://play)
+
+Discord "Deep Link to Play Live Channel From Remote Page" (fusioxn, 2026-12). `PlayLink`
+(`lib/services/play_link.dart`; `ChannelLink` is already the model of linked channels).
+
+- `vespertv://play?stream_id=123` (`Channel.streamId`, or `xt_live_123`), or `?channel=<name>`; `&playlist=<name>`
+  (case-insensitive) narrows either. A name: as written first, then `TitleSearch.fold` equality (never a part of a
+  name). Without `playlist`, the TV tab's playlist order, first hit. `stream_id` wins over `channel`.
+- Looked up for the viewer in use among `visibleChannels(category: 'tv')` minus anything under a PIN lock (opened or
+  not). Not found = TopNotice "Channel not found for this link". The alpha build's scheme is `vespertv-alpha`.
+- Android: its own intent filter (host `play`, VIEW + BROWSABLE), taken by `LauncherChannels.kt` into the same
+  pending link as the launcher cards; Dart `LauncherChannels.openPending` handles it on phones too (the rest of the
+  launcher links stay TV only), waits for the viewer pick and for a due profile relock, then
+  `openLauncherCard` (external player setting included). A pending link skips the startup resume.
+- UI: hold OK on a live channel > **Channel link** (`widgets/channel_link_dialog.dart`): text + QR, Copy link off the
+  TV. Android and computers.
+- **Apple TV / iPhone: no link handling and no menu entry.** Computers register no `vespertv://` scheme.
+- Not run on a device. Tests: play_link_test.

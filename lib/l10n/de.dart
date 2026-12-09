@@ -3,6 +3,16 @@
 /// Informal "du". Machine-authored, not native-reviewed. Keep every
 /// `{placeholder}` exactly as in the key.
 const Map<String, String> kDe = {
+  'Channel link':
+      'Kanal-Link',
+  'Copy link':
+      'Link kopieren',
+  'Link copied':
+      'Link kopiert',
+  'Channel not found for this link':
+      'Zu diesem Link wurde kein Kanal gefunden',
+  'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.':
+      'Wird dieser Link auf einem Android-Gerät mit VesperTV geöffnet, läuft dieser Kanal. Für eine Fernbedienungs- oder Automatisierungs-App.',
   "New episodes": "Neue Folgen",
   "Notify me": "Benachrichtigen",
   "NEW": "NEU",

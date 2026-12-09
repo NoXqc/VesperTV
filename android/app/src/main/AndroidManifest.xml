@@ -106,6 +106,16 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:scheme="${linkScheme}" android:host="launcher"/>
             </intent-filter>
+            <!-- A link that plays one live channel, from another app, a remote
+                 or an automation: vespertv://play?stream_id=123 or ?channel=Name
+                 (lib/services/play_link.dart). Looked up for the viewer in
+                 use; hidden and PIN-locked channels never play. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="${linkScheme}" android:host="play"/>
+            </intent-filter>
             <!-- Sync > Link a device's QR, scanned with a phone's camera:
                  https://pair.vespertv.app/sync#<16-digit code> opens the app
                  (verified by the relay's /.well-known/assetlinks.json), and

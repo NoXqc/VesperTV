@@ -6,6 +6,16 @@
 /// A key ending in `#few` is the form for 2-4 (22-24, ...) used by `trPlural`;
 /// the plain "other" key is the form for 5 and more.
 const Map<String, String> kPl = {
+  'Channel link':
+      'Link do kanału',
+  'Copy link':
+      'Kopiuj link',
+  'Link copied':
+      'Skopiowano link',
+  'Channel not found for this link':
+      'Nie znaleziono kanału dla tego linku',
+  'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.':
+      'Otwarcie tego linku na urządzeniu z Androidem i VesperTV włącza ten kanał. Użyj go w aplikacji pilota lub automatyzacji.',
   "New episodes": "Nowe odcinki",
   "Notify me": "Powiadom mnie",
   "NEW": "NOWE",
