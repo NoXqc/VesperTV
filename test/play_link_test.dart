@@ -257,6 +257,16 @@ void main() {
       await launcher.openPending();
       expect(opened.length, 1);
       expect(TopNotice.current.value?.text, 'Channel not found for this link');
+
+      // The launcher's own links stay TV only: on a phone they are taken
+      // and dropped, never opened.
+      prefs.isTelevision = false;
+      pending = 'vespertv://launcher/find?q=cnn';
+      await launcher.openPending();
+      pending = 'vespertv://launcher?k=fav:q::cnn';
+      await launcher.openPending();
+      expect(opened.length, 1);
+      expect(await launcher.hasPendingLink, isFalse);
     });
 
     Future<void> showDialogFor(WidgetTester tester, {required bool tv}) async {

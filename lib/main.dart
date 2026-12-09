@@ -604,16 +604,26 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// [_relockIfDue] hasn't run yet.
   bool get _relockPending {
     final left = _leftAt;
+    final active = _viewerProfileService.active;
     return left != null &&
-        _viewerProfileService.active.isLocked &&
-        profileRelockDue(DateTime.now().difference(left),
-            _preferences.profileRelockMinutes);
+        active.isLocked &&
+        // As lockActive: a restricted profile never asks again.
+        !active.isRestricted &&
+        profileRelockDue(
+            DateTime.now().difference(left), _preferences.profileRelockMinutes);
   }
 
   void _relockIfDue() {
+    // A link held for [_relockPending] opens now unless Who's watching came
+    // up (its pick opens it): every early return below would keep it.
+    if (!_relockNow()) unawaited(LauncherChannels.instance.openPending());
+  }
+
+  /// True when Who's watching was brought up.
+  bool _relockNow() {
     final left = _leftAt;
     _leftAt = null;
-    if (left == null || !_ready || _profileSelection != null) return;
+    if (left == null || !_ready || _profileSelection != null) return false;
     final away = DateTime.now().difference(left);
     // Groups the PIN opened lock again on the same clock as profiles
     // (Settings > Profiles & startup > Lock profiles again).
@@ -622,9 +632,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _playlistManager.closeGroupLocks();
       unawaited(_stopLockedChannel());
     }
-    if (!_viewerProfileService.active.isLocked) return;
-    if (!profileRelockDue(away, _preferences.profileRelockMinutes)) return;
-    if (!_viewerProfileService.lockActive()) return;
+    if (!_viewerProfileService.active.isLocked) return false;
+    if (!profileRelockDue(away, _preferences.profileRelockMinutes)) {
+      return false;
+    }
+    if (!_viewerProfileService.lockActive()) return false;
     debugPrint("ProfileLock: back after ${away.inSeconds} s, Who's watching");
     _resumeIfViewer = _storage.getActiveViewerId();
     // Set at once: the warm return (AppExit.afterWarm) reads it next.
@@ -638,6 +650,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }
       if (mounted && _profileSelection == selection) setState(() {});
     }());
+    return true;
   }
 
   /// Apple TV: when the app went off screen, and whether Menu took it there
