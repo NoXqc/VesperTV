@@ -45,6 +45,13 @@ boxes) and computers. Never iPhone / Apple TV (`MusicPlayer.supported` = not `ap
   the rendition's `YT-EXT-ABSOLUTE-LOUDNESS`. Sound > Same loudness for every song (on).
 - Bot check: a VPN / data-centre address gets "Sign in to confirm you're not a bot" from the player API (trailers'
   `botCheck`, shared): V-Musik pauses and says so.
+- **Signing in does not get past it** (probed 2026-12-08, an office network flagged, LOG-4FAEAK), so the song lookup
+  never sends the account. Vision Pro (the one client with a plain audio-only link) answers made-up cookies like no
+  cookies: it doesn't read a web sign-in. The clients that do (web, Safari, mobile web, web music) give SABR or
+  ciphered links, or HLS whose pieces answer 403 until the `n` value in the address is solved by running YouTube's
+  player script (and no audio-only list). TV clients refused signed out; signed in they are ciphered too (yt-dlp).
+  Not tried with a real account. Running that script is the only way left, and yt-dlp warns an account used this way
+  can be banned.
 
 ## Playing
 

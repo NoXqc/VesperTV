@@ -5661,8 +5661,8 @@ const Map<String, String> kPtStreams = {
       "O YouTube Music não respondeu. Verifica a ligação e tenta novamente.",
   "YouTube Music didn't answer. Try again.":
       "O YouTube Music não respondeu. Tenta novamente.",
-  "YouTube won't play music on this connection: it asks to confirm you're not a bot. Using a VPN? Try another server, or turn it off.":
-      "O YouTube não toca música nesta ligação: pede para confirmares que não és um bot. Estás a usar uma VPN? Experimenta outro servidor ou desliga-a.",
+  "The music service is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot or a VPN. Already on a VPN? Try another server.":
+      "O serviço de música está a recusar esta rede: pede para confirmares que não és um bot. Experimenta outra rede, como o hotspot do teu telemóvel ou uma VPN. Já estás numa VPN? Experimenta outro servidor.",
   "Removes the V-Musik tab (music from YouTube Music).":
       "Remove o separador V-Musik (música do YouTube Music).",
   "Spotify shows a playlist's first 100 songs: the rest weren't imported.":
