@@ -143,7 +143,7 @@ double loudnessGainDb(Map? audioConfig, {double? fallbackLoudness}) {
 ///
 /// No API key: the player API answers without one. The Vision Pro client
 /// needs YouTube's anonymous visitor id, read from `sw.js_data` and kept
-/// 6 hours. This goes against YouTube's terms and breaks when YouTube
+/// an hour. This goes against YouTube's terms and breaks when YouTube
 /// changes its apps: callers fall back to the official embed when it
 /// returns null. Never on App Store builds or Apple TV ([supported]).
 class YouTubeStreams {
@@ -182,6 +182,40 @@ class YouTubeStreams {
 
   /// Short: a viewer who turns the VPN off gets trailers back soon.
   static const _botPause = Duration(minutes: 2);
+
+  /// Refused with "not a bot" for every client is, more often than not, a
+  /// STALE visitor id, not a flagged connection (the owner's Homatics,
+  /// 2026-12-09: the box's id, kept for hours, was refused for every video
+  /// while his phone on the same Wi-Fi played them, and a fresh id from
+  /// `sw.js_data` made VISION OS and ANDROID answer for songs and trailers
+  /// alike; only a few videos pass without any id). So before a refusal
+  /// pauses all of YouTube (trailers and V-Musik) and tells the viewer the
+  /// connection was refused, a fresh visitor id is fetched and the video
+  /// asked once more ([_refreshVisitor]: at most once per [_refreshGap], one
+  /// refresh at a time, shared by the lookups that waited on it).
+  static const _refreshGap = Duration(minutes: 2);
+  DateTime? _visitorRefreshedAt;
+  Future<bool>? _refreshing;
+
+  /// True when a lookup that was refused with [used] can ask again with a
+  /// different visitor id: a fresh one now, or one an earlier lookup already
+  /// fetched. False: refreshed lately, or YouTube gave no id.
+  Future<bool> _refreshVisitor(String? used) {
+    final running = _refreshing;
+    if (running != null) return running;
+    if (_visitor != null && _visitor != used) return Future.value(true);
+    final at = _visitorRefreshedAt;
+    if (at != null && _now().difference(at) < _refreshGap) {
+      return Future.value(false);
+    }
+    _visitorRefreshedAt = _now();
+    _visitorUntil = null;
+    return _refreshing = () async {
+      final fresh = await _visitorId();
+      return fresh != null;
+    }()
+        .whenComplete(() => _refreshing = null);
+  }
 
   /// True once per block (again after a trailer came through in between):
   /// the caller shows [youTubeBotCheckMessage].
@@ -269,11 +303,27 @@ class YouTubeStreams {
       final outcome = <String>[];
       final reasons = <String>{};
       YouTubeTrailerStream? stream;
+      final used = await _visitorId();
       try {
         stream = await _resolve(videoId, early, outcome, reasons)
             .timeout(const Duration(seconds: 8));
       } catch (_) {
         stream = null;
+      }
+      if (stream == null &&
+          reasons.any(isBotCheck) &&
+          await _refreshVisitor(used)) {
+        reasons.clear();
+        outcome.add('new visitor id');
+        try {
+          stream = await _resolve(videoId, early, outcome, reasons)
+              .timeout(const Duration(seconds: 8));
+        } catch (_) {
+          stream = null;
+        }
+        if (stream != null) {
+          debugPrint('YouTube: visitor id refreshed after a bot check');
+        }
       }
       final bot = stream == null && reasons.any(isBotCheck);
       _noteBotCheck(refused: bot, answered: stream != null);
@@ -352,65 +402,87 @@ class YouTubeStreams {
       var outcome = 'no answer';
       String? reason;
       MusicAudioStream? stream;
-      try {
-        final client = _clients.firstWhere((c) => c.key == 'visionos');
-        final answer = await _player(videoId, client, await _visitorId())
-            .timeout(const Duration(seconds: 8));
-        outcome = answer.status;
-        reason = answer.reason;
-        final data = answer.data;
-        final master =
-            _https((data?['streamingData'] as Map?)?['hlsManifestUrl']);
-        if (data != null && master != null) {
-          final response = await _client.get(master, headers: {
-            'user-agent': client.agent,
-          }).timeout(const Duration(seconds: 6));
-          outcome = 'master HTTP ${response.statusCode}';
-          final text =
-              response.statusCode == 200 ? utf8.decode(response.bodyBytes) : '';
-          final rendition =
-              text.isEmpty ? null : audioRenditionOf(text, master);
-          if (rendition != null) {
-            final config = (data['playerConfig'] as Map?)?['audioConfig'];
-            final lasts = int.tryParse(
-                    '${(data['streamingData'] as Map?)?['expiresInSeconds'] ?? ''}') ??
-                6 * 3600;
-            final seconds = int.tryParse(
-                '${(data['videoDetails'] as Map?)?['lengthSeconds'] ?? ''}');
-            stream = MusicAudioStream(
-              playlist: rendition.playlist,
-              saverPlaylist: audioSaverRenditionOf(text, master),
-              until: _now().add(Duration(seconds: math.max(600, lasts - 900))),
-              gainDb: loudnessGainDb(config is Map ? config : null,
-                  fallbackLoudness: rendition.loudness),
-              duration: seconds == null || seconds <= 0
-                  ? null
-                  : Duration(seconds: seconds),
-            );
-          } else if (response.statusCode == 200) {
-            outcome = 'no audio-only rendition';
+      Future<void> attempt() async {
+        outcome = 'no answer';
+        reason = null;
+        stream = null;
+        try {
+          final client = _clients.firstWhere((c) => c.key == 'visionos');
+          final answer = await _player(videoId, client, await _visitorId())
+              .timeout(const Duration(seconds: 8));
+          outcome = answer.status;
+          reason = answer.reason;
+          final data = answer.data;
+          final master =
+              _https((data?['streamingData'] as Map?)?['hlsManifestUrl']);
+          if (data != null && master != null) {
+            final response = await _client.get(master, headers: {
+              'user-agent': client.agent,
+            }).timeout(const Duration(seconds: 6));
+            outcome = 'master HTTP ${response.statusCode}';
+            final text = response.statusCode == 200
+                ? utf8.decode(response.bodyBytes)
+                : '';
+            final rendition =
+                text.isEmpty ? null : audioRenditionOf(text, master);
+            if (rendition != null) {
+              final config = (data['playerConfig'] as Map?)?['audioConfig'];
+              final lasts = int.tryParse(
+                      '${(data['streamingData'] as Map?)?['expiresInSeconds'] ?? ''}') ??
+                  6 * 3600;
+              final seconds = int.tryParse(
+                  '${(data['videoDetails'] as Map?)?['lengthSeconds'] ?? ''}');
+              stream = MusicAudioStream(
+                playlist: rendition.playlist,
+                saverPlaylist: audioSaverRenditionOf(text, master),
+                until:
+                    _now().add(Duration(seconds: math.max(600, lasts - 900))),
+                gainDb: loudnessGainDb(config is Map ? config : null,
+                    fallbackLoudness: rendition.loudness),
+                duration: seconds == null || seconds <= 0
+                    ? null
+                    : Duration(seconds: seconds),
+              );
+            } else if (response.statusCode == 200) {
+              outcome = 'no audio-only rendition';
+            }
           }
+        } catch (e) {
+          outcome = '${e.runtimeType}';
         }
-      } catch (e) {
-        outcome = '${e.runtimeType}';
       }
-      final bot = stream == null && reason != null && isBotCheck(reason);
+
+      bool refused() {
+        final why = reason;
+        return stream == null && why != null && isBotCheck(why);
+      }
+
+      final used = await _visitorId();
+      await attempt();
+      if (refused() && await _refreshVisitor(used)) {
+        await attempt();
+        if (stream != null) {
+          debugPrint('YouTube: visitor id refreshed after a bot check');
+        }
+      }
+      final bot = refused();
       _noteBotCheck(refused: bot, answered: stream != null);
       if (_audio.length >= 200) _audio.remove(_audio.keys.first);
-      if (stream == null) {
+      final song = stream;
+      if (song == null) {
         _audioMissUntil[videoId] = _now().add(const Duration(minutes: 2));
       } else {
-        _audio[videoId] = stream;
+        _audio[videoId] = song;
         _audioMissUntil.remove(videoId);
       }
-      debugPrint(stream == null
+      debugPrint(song == null
           ? 'Music: no YouTube audio for $videoId '
               '(${watch.elapsedMilliseconds} ms; $outcome'
               '${reason == null ? '' : '; YouTube: "$reason"'})'
           : 'Music: YouTube audio for $videoId in '
               '${watch.elapsedMilliseconds} ms '
-              '(gain ${stream.gainDb.toStringAsFixed(1)} dB)');
-      return stream;
+              '(gain ${song.gainDb.toStringAsFixed(1)} dB)');
+      return song;
     }).whenComplete(() => _audioPending.remove(videoId));
   }
 
@@ -536,7 +608,8 @@ class YouTubeStreams {
   }
 
   /// YouTube's anonymous visitor id (`sw.js_data`, the service worker's
-  /// configuration): kept 6 hours, retried after a minute when missing.
+  /// configuration): kept an hour (a box's kept for 6 went bad), retried
+  /// after a minute when missing; [_refreshVisitor] asks for a new one.
   Future<String?> _visitorId() {
     final until = _visitorUntil;
     if (until != null && until.isAfter(_now())) return Future.value(_visitor);
@@ -558,7 +631,7 @@ class YouTubeStreams {
       _visitor = visitor;
       _visitorUntil = _now().add(visitor == null
           ? const Duration(minutes: 1)
-          : const Duration(hours: 6));
+          : const Duration(hours: 1));
       return visitor;
     }()
         .whenComplete(() => _visitorLoad = null);

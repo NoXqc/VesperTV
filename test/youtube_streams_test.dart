@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -248,6 +249,130 @@ void main() {
       expect(YouTubeStreams.isBotCheck("Sign in to confirm you're not a bot"),
           isTrue);
       expect(YouTubeStreams.isBotCheck('This video is not available'), isFalse);
+    });
+  });
+
+  group('a stale visitor id is not a blocked connection (owner, 2026-12-09)',
+      () {
+    const bot = 'Sign in to confirm you’re not a bot';
+    const songId = '4D7u5KF7SP8';
+    var now = DateTime(2026, 12, 9, 15);
+    late List<String> ids; // what sw.js_data hands out, in order
+    late Set<String> goodIds; // the ids YouTube answers for
+    late List<http.Request> asked;
+    late YouTubeStreams service;
+    final songAnswer =
+        File('test/fixtures/music/player_visionos.json').readAsStringSync();
+    final songMaster =
+        File('test/fixtures/music/hls_master.m3u8').readAsStringSync();
+
+    String serviceWorkerOf(String id) => ")]}'\n${jsonEncode([
+              [
+                'a',
+                null,
+                [
+                  [
+                    [for (var i = 0; i < 13; i++) i, id]
+                  ],
+                  'not-used'
+                ]
+              ]
+            ])}";
+
+    setUp(() {
+      now = DateTime(2026, 12, 9, 15);
+      ids = ['STALE', 'FRESH1', 'FRESH2', 'FRESH3'];
+      goodIds = {'FRESH1', 'FRESH2', 'FRESH3'};
+      asked = [];
+      service = YouTubeStreams(
+          now: () => now,
+          client: MockClient((req) async {
+            asked.add(req);
+            if (req.url.path == '/sw.js_data') {
+              final id = ids.length > 1 ? ids.removeAt(0) : ids.first;
+              return http.Response(serviceWorkerOf(id), 200);
+            }
+            if (req.url.host == 'manifest.googlevideo.test') {
+              return http.Response(songMaster, 200);
+            }
+            if (goodIds.contains(req.headers['x-goog-visitor-id'])) {
+              return http.Response(songAnswer, 200);
+            }
+            return http.Response.bytes(
+                utf8.encode(jsonEncode({
+                  'playabilityStatus': {
+                    'status': 'LOGIN_REQUIRED',
+                    'reason': bot
+                  }
+                })),
+                200);
+          }));
+    });
+
+    int idRequests() => asked.where((r) => r.url.path == '/sw.js_data').length;
+
+    test('stale id refused, a fresh one asked: the stream, nothing paused',
+        () async {
+      expect(await service.resolve(id), isNotNull);
+      expect(service.botCheck, isFalse);
+      expect(service.takeBotNotice(), isFalse);
+      expect(idRequests(), 2, reason: 'the stale one, then a fresh one');
+      // V-Musik is fine right after, on the fresh id.
+      expect(await service.resolveAudio(songId), isNotNull);
+      expect(service.botCheck, isFalse);
+      expect(idRequests(), 2);
+    });
+
+    test('a song refused on a stale id is retried on a fresh one', () async {
+      expect(await service.resolveAudio(songId), isNotNull);
+      expect(service.botCheck, isFalse);
+      expect(service.takeBotNotice(), isFalse);
+      expect(idRequests(), 2);
+    });
+
+    test('the fresh id refused too: the pause and the notice, once', () async {
+      goodIds = {};
+      expect(await service.resolve(id), isNull);
+      expect(service.botCheck, isTrue);
+      expect(service.takeBotNotice(), isTrue);
+      expect(service.takeBotNotice(), isFalse);
+      expect(idRequests(), 2);
+      // The songs pause too, as before.
+      final before = asked.length;
+      expect(await service.resolveAudio(songId), isNull);
+      expect(asked.length, before);
+    });
+
+    test('at most one refresh per 2 minutes, shared by waiting lookups',
+        () async {
+      goodIds = {};
+      await Future.wait([
+        service.resolve(id),
+        service.resolve('ZyXwVuTsR98'),
+        service.resolveAudio(songId),
+      ]);
+      expect(idRequests(), 2, reason: 'one refresh for all three');
+      // The pause is over, a minute is not enough for another refresh.
+      now = now.add(const Duration(minutes: 2));
+      ids = ['FRESH2'];
+      goodIds = {};
+      expect(await service.resolve('n1omQI6g3v0'), isNull);
+      expect(idRequests(), 3, reason: 'two minutes later: one more');
+      now = now.add(const Duration(minutes: 2, seconds: 1));
+      expect(await service.resolve('Q1w2E3r4T5y'), isNull);
+      expect(idRequests(), 4);
+    });
+
+    test('the id is kept an hour, not six', () async {
+      goodIds = {'STALE', 'FRESH1', 'FRESH2', 'FRESH3'};
+      expect(await service.resolve(id), isNotNull);
+      expect(idRequests(), 1);
+      now = now.add(const Duration(minutes: 59));
+      await service.resolve('ZyXwVuTsR98');
+      expect(idRequests(), 1);
+      now = now.add(const Duration(minutes: 2));
+      await service.resolve('n1omQI6g3v0');
+      expect(idRequests(), 2);
     });
   });
 }
