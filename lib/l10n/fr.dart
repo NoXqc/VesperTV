@@ -5,6 +5,16 @@
 /// Keep every `{placeholder}` exactly as in the key. `{s}` is the plural "s"
 /// the code fills in ("chaîne{s}").
 const Map<String, String> kFr = {
+  'Channel link':
+      'Lien de la chaîne',
+  'Copy link':
+      'Copier le lien',
+  'Link copied':
+      'Lien copié',
+  'Channel not found for this link':
+      'Aucune chaîne trouvée pour ce lien',
+  'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.':
+      'Ouvrir ce lien sur un appareil Android avec VesperTV lance cette chaîne. Utilisez-le dans une application de télécommande ou d\'automatisation.',
   "New episodes": "Nouveaux épisodes",
   "Notify me": "M'avertir",
   "NEW": "NOUVEAU",

@@ -6,6 +6,16 @@
 /// A key ending in `#few` is the form for 2-4 (22-24, ...) and `#one` the form for
 /// 21, 31, ... (not 11), both used by `trPlural`; the plain "other" key is for 5 and more.
 const Map<String, String> kUk = {
+  'Channel link':
+      'Посилання на канал',
+  'Copy link':
+      'Копіювати посилання',
+  'Link copied':
+      'Посилання скопійовано',
+  'Channel not found for this link':
+      'Канал за цим посиланням не знайдено',
+  'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.':
+      'Якщо відкрити це посилання на пристрої Android з VesperTV, увімкнеться цей канал. Використовуйте його в застосунку пульта або автоматизації.',
   "New episodes": "Нові епізоди",
   "Notify me": "Сповістити мене",
   "NEW": "НОВЕ",

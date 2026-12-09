@@ -6,6 +6,16 @@
 /// "s" filled in by the code; Portuguese plurals don't always work that way
 /// (canal/canais), so those strings are phrased to avoid it.
 const Map<String, String> kPt = {
+  'Channel link':
+      'Ligação do canal',
+  'Copy link':
+      'Copiar ligação',
+  'Link copied':
+      'Ligação copiada',
+  'Channel not found for this link':
+      'Não foi encontrado nenhum canal para esta ligação',
+  'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.':
+      'Ao abrir esta ligação num dispositivo Android com o VesperTV, este canal começa a reproduzir. Use-a numa aplicação de comando remoto ou de automatização.',
   "New episodes": "Novos episódios",
   "Notify me": "Avisar-me",
   "NEW": "NOVO",

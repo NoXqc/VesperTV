@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../models/playlist_profile.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 import 'storage_service.dart';
 
@@ -1014,9 +1015,33 @@ class Tuliprox {
     login.value = TuliproxLogin.parse(storage.getTuliprox());
     final l = login.value;
     if (l != null) {
-      debugPrint('Tuliprox: signed in to ${hostOf(l.base)}');
+      debugPrint('Tuliprox: Settings > Tuliprox admin login saved for '
+          '${hostOf(l.base)}');
       unawaited(_fresh(l).then((_) {}, onError: (_) {}));
     }
+  }
+
+  /// Which playlist [ref] plays from, for Send log: its name, never the
+  /// account's.
+  String _playlistOf(TuliproxChannelRef ref) {
+    // An M3U playlist's account is in its link.
+    final mine = [
+      for (final p in _storage?.getPlaylists() ?? const <PlaylistProfile>[])
+        if (ref.username ==
+            (p.xtreamUsername ??
+                Uri.tryParse(p.m3uUrl ?? '')?.queryParameters['username']))
+          p
+    ];
+    // The same user on another server: the channel's own server decides,
+    // else (a backup server) the only playlist with that user.
+    final p = mine
+            .where((p) =>
+                hostOf(p.xtreamServer ?? p.m3uUrl ?? '') == hostOf(ref.base))
+            .firstOrNull ??
+        (mine.length == 1 ? mine.single : null);
+    return p == null
+        ? 'a playlist not found by its login'
+        : 'playlist "${p.name}"';
   }
 
   /// `https://host:port` of [url] for Send log: never a path or a token.
@@ -1181,11 +1206,11 @@ class Tuliprox {
     try {
       final l = await api.signIn(ref.base, ref.username, ref.password);
       _players[key] = l;
-      debugPrint('Tuliprox: player routes signed in for this playlist');
+      debugPrint('Tuliprox: player routes signed in for ${_playlistOf(ref)}');
       return l;
     } catch (e) {
       _playerRefused[key] = now;
-      debugPrint('Tuliprox: no player routes for this playlist ($e)');
+      debugPrint('Tuliprox: no player routes for ${_playlistOf(ref)} ($e)');
       return null;
     }
   }

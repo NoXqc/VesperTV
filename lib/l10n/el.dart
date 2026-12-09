@@ -6,6 +6,16 @@
 /// English-style plural "s" filled in by the code; Greek plurals don't
 /// work that way, so those strings are phrased without it.
 const Map<String, String> kEl = {
+  'Channel link':
+      'Σύνδεσμος καναλιού',
+  'Copy link':
+      'Αντιγραφή συνδέσμου',
+  'Link copied':
+      'Ο σύνδεσμος αντιγράφηκε',
+  'Channel not found for this link':
+      'Δεν βρέθηκε κανάλι για αυτόν τον σύνδεσμο',
+  'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.':
+      'Αν ανοίξετε αυτόν τον σύνδεσμο σε συσκευή Android με VesperTV, παίζει αυτό το κανάλι. Χρησιμοποιήστε τον σε εφαρμογή τηλεχειρισμού ή αυτοματισμού.',
   "New episodes": "Νέα επεισόδια",
   "Notify me": "Ειδοποίησέ με",
   "NEW": "ΝΕΟ",

@@ -1,6 +1,7 @@
 import 'music/music_screen.dart';
 import '../services/music/music_catalog.dart';
 import '../services/music/music_player.dart';
+import '../widgets/channel_link_dialog.dart';
 import '../widgets/programme_art_view.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/group_multi_pick.dart';
@@ -1810,6 +1811,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   })),
             ),
           ],
+          if (offersChannelLink)
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('link'),
+              child: Text(tr('Channel link')),
+            ),
           TvDialogOption(
             onPressed: () => Navigator.of(context).pop('settings'),
             child: Text(tr('Settings')),
@@ -1824,6 +1830,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
     if (!mounted) return;
     switch (choice) {
+      case 'link':
+        await showChannelLinkDialog(context, channel);
       case 'external':
         await openInExternalPlayer(context, channel);
       case 'tv':

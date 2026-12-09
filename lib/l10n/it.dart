@@ -6,6 +6,16 @@
 /// the code; Italian plurals don't work that way (canale/canali), so those
 /// strings are phrased to avoid it.
 const Map<String, String> kIt = {
+  'Channel link':
+      'Link del canale',
+  'Copy link':
+      'Copia link',
+  'Link copied':
+      'Link copiato',
+  'Channel not found for this link':
+      'Nessun canale trovato per questo link',
+  'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.':
+      'Aprendo questo link su un dispositivo Android con VesperTV parte questo canale. Usalo in un\'app di telecomando o automazione.',
   "New episodes": "Nuovi episodi",
   "Notify me": "Avvisami",
   "NEW": "NUOVO",

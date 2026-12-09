@@ -112,6 +112,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "22f8552701e03c5f",
+    "category": "Live TV",
+    "title": "A link that plays one channel (deep link)",
+    "answer": "Shows the channel's own link and a QR code, for a remote app, an automation or another app on your Android TV or phone: opening the link plays that channel full screen in VesperTV. The two forms are vespertv://play?stream_id=123 (Xtream playlists) and vespertv://play?channel=TSN%201 (by name, for M3U), and &playlist=Name picks one playlist when you have several. Write spaces as %20 and + as %2B. A name matches the whole channel name; capitals and accents don't matter. The profile in use decides what plays: hidden channels, PIN-locked groups and playlists off for that profile are not played, and VesperTV says the channel was not found. A locked profile asks its PIN first. Phones and computers get a Copy link button (a computer only copies it: links open on Android). With adb, quote the link twice: adb shell \"am start -a android.intent.action.VIEW -d 'vespertv://play?stream_id=123'\".",
+    "controls": "Hold OK on a channel → Channel link ANDROID",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "d225a4c1f3311df4",
     "category": "Live TV",
     "title": "Sort mixed favourite channels A–Z or Z–A",

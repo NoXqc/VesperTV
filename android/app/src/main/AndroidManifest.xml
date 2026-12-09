@@ -89,6 +89,16 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- Every link this activity takes (launcher cards, play, sync,
+                 ytm, shared videos) is read by our own Kotlin bridges.
+                 Flutter's own deep linking (on by default since 3.27) also
+                 pushed each warm link as a named route: an unknown route error
+                 for a link with a query, a second TV home for a bare one
+                 (vespertv://play). -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
+              />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -105,6 +115,16 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:scheme="${linkScheme}" android:host="launcher"/>
+            </intent-filter>
+            <!-- A link that plays one live channel, from another app, a remote
+                 or an automation: vespertv://play?stream_id=123 or ?channel=Name
+                 (lib/services/play_link.dart). Looked up for the viewer in
+                 use; hidden and PIN-locked channels never play. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="${linkScheme}" android:host="play"/>
             </intent-filter>
             <!-- Sync > Link a device's QR, scanned with a phone's camera:
                  https://pair.vespertv.app/sync#<16-digit code> opens the app

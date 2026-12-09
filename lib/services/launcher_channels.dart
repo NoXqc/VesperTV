@@ -12,8 +12,10 @@ import '../models/archive_models.dart';
 import '../models/channel.dart';
 import '../models/sports.dart';
 import '../models/xtream_series.dart';
+import '../widgets/top_notice_overlay.dart';
 import 'app_preferences.dart';
 import 'archive_service.dart';
+import 'play_link.dart';
 import 'epg_service.dart';
 import 'episode_alerts.dart';
 import 'launcher_search.dart';
@@ -199,6 +201,15 @@ class LauncherChannels {
       (Platform.isAndroid || isAppleTv) &&
       (_prefs?.isTelevision ?? false);
 
+  /// Tests: stands in for an Android device.
+  @visibleForTesting
+  bool? debugAndroid;
+
+  /// Links reach every Android device (a channel's own link, [PlayLink],
+  /// works on phones too); the launcher rows and cards are for TVs.
+  bool get _takesLinks =>
+      _storage != null && ((debugAndroid ?? Platform.isAndroid) || _supported);
+
   void attach({
     required StorageService storage,
     required PlaybackService playback,
@@ -215,7 +226,7 @@ class LauncherChannels {
     _prefs = prefs;
     _alerts = alerts;
     _epg = epg;
-    if (!_supported) return;
+    if (!_takesLinks) return;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'link') unawaited(openPending());
     });
@@ -229,7 +240,7 @@ class LauncherChannels {
 
   /// A card's link is waiting to be opened.
   Future<bool> get hasPendingLink async {
-    if (!_supported) return false;
+    if (!_takesLinks) return false;
     try {
       return await _channel.invokeMethod<bool>('hasLink') ?? false;
     } catch (_) {
@@ -237,11 +248,31 @@ class LauncherChannels {
     }
   }
 
+  /// vespertv://play ([PlayLink]): that channel full screen, or a notice.
+  Future<void> _openChannelLink(Uri uri) async {
+    final playlist = _playlist;
+    if (playlist == null) return;
+    _openedAt = DateTime.now();
+    final channel = await PlayLink.resolve(uri, playlist);
+    if (channel == null) {
+      debugPrint('Launcher: channel link, no such channel for this viewer');
+      TopNotice.show(tr('Channel not found for this link'));
+      return;
+    }
+    debugPrint('Launcher: open channel link');
+    await open?.call(LauncherCard(
+        key: 'play',
+        kind: 'search',
+        type: 'channel',
+        title: channel.name,
+        channel: channel));
+  }
+
   /// Opens the card the app was started with (or brought back by), when the
   /// app can show it; otherwise it waits for the next call (main.dart calls
   /// again once the UI is up and a viewer is picked).
   Future<void> openPending() async {
-    if (!_supported || !canOpen()) return;
+    if (!_takesLinks || !canOpen()) return;
     String? link;
     try {
       link = await _channel.invokeMethod<String>('takeLink');
@@ -249,6 +280,11 @@ class LauncherChannels {
       return;
     }
     final uri = link == null ? null : Uri.tryParse(link);
+    if (uri != null && uri.host == PlayLink.host) {
+      await _openChannelLink(uri);
+      return;
+    }
+    if (!_supported) return;
     if (uri != null && uri.path == '/find') {
       // The launcher's search (LauncherSearch): a picked result, or a
       // search typed there for VesperTV.
