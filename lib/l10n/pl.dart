@@ -252,6 +252,7 @@ const Map<String, String> kPl = {
   "Open by default…": "Otwieraj domyślnie…",
   "Reset tab order": "Przywróć kolejność kart",
   "Tab order": "Kolejność kart",
+  "Tab order (left column)": "Kolejność kart (lewa kolumna)",
   "On Demand": "Na żądanie",
   "On Demand opens on": "Na żądanie otwiera",
   "Movie": "Film",

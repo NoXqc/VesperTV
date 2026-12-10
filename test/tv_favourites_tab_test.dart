@@ -219,17 +219,9 @@ void main() {
 
   String? focused() => FocusManager.instance.primaryFocus?.debugLabel;
 
-  /// OK on On Demand in the tabs column: its choices unfold (folded until
-  /// then, owner 1243), the remote on the current one.
-  Future<void> unfold(WidgetTester tester) async {
-    final onDemand = find.byWidgetPredicate((w) =>
-        w.runtimeType.toString() == '_SelectableRow' &&
-        (w as dynamic).label == 'On Demand');
-    ((tester.widget(onDemand) as dynamic).focusNode as FocusNode)
-        .requestFocus();
-    await tester.pumpAndSettle();
-    await key(tester, LogicalKeyboardKey.enter);
-  }
+  /// The tabs column lists Movies, TV Shows and the Favourites tab as rows
+  /// of their own (1.0.75's column, owner 2026-12-10): nothing to unfold.
+  Future<void> unfold(WidgetTester tester) => tester.pumpAndSettle();
 
   /// The Favourites tab from its row in the tabs column, by remote.
   Future<void> openTab(WidgetTester tester) async {
@@ -337,8 +329,8 @@ void main() {
     expect(focused(), 'first-group-row');
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    // On Demand's row: its choices fold when the remote leaves them.
-    expect(focused(), 'tv-tab-#ondemand');
+    // The tab's own row in the tabs column.
+    expect(focused(), 'tv-tab-${AppPreferences.favouritesTab}');
   });
 
   testWidgets('phone: in the bottom pill; Movies opens the posters page',

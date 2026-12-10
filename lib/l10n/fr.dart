@@ -263,6 +263,7 @@ const Map<String, String> kFr = {
   "Open by default…": "Ouvrir par défaut…",
   "Reset tab order": "Rétablir l'ordre des onglets",
   "Tab order": "Ordre des onglets",
+  "Tab order (left column)": "Ordre des onglets (colonne de gauche)",
   "On Demand": "À la demande",
   "On Demand opens on": "À la demande s'ouvre sur",
   "Movie": "Film",

@@ -114,8 +114,7 @@ void main() {
     for (final hide in [false, true]) {
       prefs.setHideWhatsNew(hide);
       await pumpHome(tester, const Size(1920, 1080));
-      // Movies: On Demand's default (its choices fold away in the column).
-      await tester.tap(find.text('On Demand').hitTestable().first);
+      await tester.tap(find.text('Movies').hitTestable().first);
       // The carousel turns its slides on a timer: no pumpAndSettle.
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
@@ -201,17 +200,7 @@ void main() {
         await tester.tap(find.byTooltip('More'));
       }
       await tester.pumpAndSettle();
-      // The tabs column: Settings is in its More row (owner, 2026-12-08).
-      if (size.width > 1000) {
-        expect(find.text('More').hitTestable(), findsOneWidget);
-        await tester.tap(find.text('More').hitTestable());
-        await tester.pumpAndSettle();
-      }
       expect(find.text('Settings').hitTestable(), findsOneWidget);
-      if (size.width > 1000) {
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-      }
       if (size.width <= 1000) {
         await tester.tapAt(const Offset(10, 10));
         await tester.pumpAndSettle();

@@ -263,6 +263,7 @@ const Map<String, String> kEl = {
   "Open by default…": "Άνοιγμα από προεπιλογή…",
   "Reset tab order": "Επαναφορά σειράς καρτελών",
   "Tab order": "Σειρά καρτελών",
+  "Tab order (left column)": "Σειρά καρτελών (αριστερή στήλη)",
   "On Demand": "Κατ' απαίτηση",
   "On Demand opens on": "Το Κατ' απαίτηση ανοίγει",
   "Movie": "Ταινία",

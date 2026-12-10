@@ -732,11 +732,13 @@ final List<_AiSetting> _aiSettings = [
       'tab_order',
       'tabs',
       'Tab order',
-      'The main tabs (this profile): {"tabs": [...], "more": [...]}. tabs = '
-          'the pill / left column in order, more = the ones moved into '
-          'More menu. Ids: Home, search, multiview, sports, TV, ondemand, '
-          'hub, music, recordings. More, Settings, Update Content, Vesper AI '
-          'and Exit always stay in More. Keep at least 2 in tabs.',
+      'The main tabs of the top pill (Main tabs = pill; this profile): '
+          '{"tabs": [...], "more": [...]}. tabs = the pill in order, more = '
+          'the ones moved into More menu. Ids: Home, search, multiview, '
+          'sports, TV, ondemand, hub, music, recordings. More, Settings, '
+          'Update Content, Vesper AI and Exit always stay in More. Keep at '
+          'least 2 in tabs. The left tabs column has its own order: '
+          'column_tab_order.',
       read: (b) => b.prefs.tabLayoutJson,
       parse: (raw) {
         // Anything else would read as the default layout and replace the
@@ -764,6 +766,34 @@ final List<_AiSetting> _aiSettings = [
         final (tabs, more) = AppPreferences.parseTabLayout(v);
         b.prefs.setTabLayout(tabs, more);
       }),
+  // Owner, 2026-12-10: the left tabs column's own order (1.0.75's column).
+  _AiSetting(
+      'column_tab_order',
+      'tabs',
+      'Tab order (left column)',
+      'The rows of the left tabs column in order (Main tabs = column; this '
+          'profile): a list of ids: Home, search, multiview, sports, TV, '
+          'Movies, TV Shows, Favourites tab, hub, music, recordings (missing '
+          'ones go at the end). Vesper, Update Content, Settings and Exit '
+          'stay at the bottom. The top pill has its own order: tab_order.',
+      read: (b) => jsonEncode(b.prefs.columnTabOrder),
+      parse: (raw) {
+        Object? value = raw;
+        if (value is String) {
+          try {
+            value = jsonDecode(value);
+          } on FormatException {
+            value = null;
+          }
+        }
+        if (value is! List) {
+          throw VesperToolError('column_tab_order is a list of ids.');
+        }
+        return jsonEncode(AppPreferences.parseColumnTabOrder(value));
+      },
+      shown: (v) => '$v',
+      write: (b, v) async =>
+          b.prefs.setColumnTabOrder(AppPreferences.parseColumnTabOrder(v))),
   // Owner, 2026-12-08: the On Demand tab (Movies / Series).
   _AiSetting(
       'on_demand_default',

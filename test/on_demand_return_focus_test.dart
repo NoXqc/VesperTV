@@ -123,7 +123,10 @@ void main() {
     testWidgets('$tabs: Back from Home (opened on Movies) lands on TV',
         (tester) async {
       await pumpHome(tester, tabs: tabs);
-      await tester.tap(tab(tabs, 'ondemand', 'On Demand'));
+      // The column lists Movies as a row of its own (1.0.75's column).
+      await tester.tap(tabs == 'pill'
+          ? tab(tabs, 'ondemand', 'On Demand')
+          : find.text('Movies').first);
       await tester.pumpAndSettle();
       await tester.tap(tab(tabs, 'Home', 'Home'));
       await tester.pumpAndSettle();

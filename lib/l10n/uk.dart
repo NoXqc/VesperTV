@@ -251,6 +251,7 @@ const Map<String, String> kUk = {
   "Open by default…": "Відкривати за замовчуванням…",
   "Reset tab order": "Скинути порядок вкладок",
   "Tab order": "Порядок вкладок",
+  "Tab order (left column)": "Порядок вкладок (ліва колонка)",
   "On Demand": "За запитом",
   "On Demand opens on": "За запитом відкриває",
   "Movie": "Фільм",

@@ -262,6 +262,7 @@ const Map<String, String> kEs = {
   "Open by default…": "Abrir por defecto…",
   "Reset tab order": "Restablecer el orden de las pestañas",
   "Tab order": "Orden de las pestañas",
+  "Tab order (left column)": "Orden de las pestañas (columna izquierda)",
   "On Demand": "A la carta",
   "On Demand opens on": "A la carta abre en",
   "Movie": "Película",

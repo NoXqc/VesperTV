@@ -799,6 +799,7 @@ class AppPreferences extends ChangeNotifier {
     showFavouritesTab = _storage.getShowFavouritesTab();
     onDemandDefault = _tabOfOnDemandId(_storage.getOnDemandDefault());
     _readTabLayout();
+    _readColumnTabOrder();
     videoFit = VideoFit.byName(_storage.getVideoFit());
     mixFavoritePlaylists = _storage.getMixFavoritePlaylists();
     showGroupCounts = _storage.getShowGroupCounts();
@@ -888,6 +889,7 @@ class AppPreferences extends ChangeNotifier {
     showFavouritesTab = _storage.getShowFavouritesTab();
     onDemandDefault = _tabOfOnDemandId(_storage.getOnDemandDefault());
     _readTabLayout();
+    _readColumnTabOrder();
     hideHistoryGroup = _storage.getHideHistoryGroup();
     notifyListeners();
   }
@@ -1419,6 +1421,72 @@ class AppPreferences extends ChangeNotifier {
 
   /// Reset tab order: the default order, Recordings back in More.
   void resetTabLayout() => setTabLayout(_defaultTabs, defaultMoreTabs);
+
+  // ---- The tabs column's own order (owner, 2026-12-10) -------------------
+
+  /// The left tabs column's movable rows in 1.0.75's order: no On Demand
+  /// (Movies, TV Shows and the Favourites tab are rows of their own) and no
+  /// More. Vesper, Update Content, Settings, the window rows and Exit stay
+  /// fixed under them.
+  static const columnTabIds = [
+    'Home',
+    'search',
+    'multiview',
+    'sports',
+    'TV',
+    'Movies',
+    'TV Shows',
+    favouritesTab,
+    'hub',
+    'music',
+    'recordings',
+  ];
+
+  /// The column's rows in order (hidden ones keep their place). Apart from
+  /// the pill's [tabOrder]: moving one never moves the other.
+  List<String> columnTabOrder = [...columnTabIds];
+
+  bool get columnTabOrderIsDefault => _listEquals(columnTabOrder, columnTabIds);
+
+  /// [raw] (a JSON list or a list) cleaned up: unknown ids out, each once,
+  /// a missing one (a newer tab) at its default place's end.
+  static List<String> parseColumnTabOrder(Object? raw) {
+    Object? decoded = raw;
+    if (raw is String) {
+      try {
+        decoded = jsonDecode(raw);
+      } catch (_) {
+        decoded = null;
+      }
+    }
+    final seen = <String>{};
+    final out = [
+      if (decoded is List)
+        for (final id in decoded)
+          if (columnTabIds.contains('$id') && seen.add('$id')) '$id'
+    ];
+    for (final id in columnTabIds) {
+      if (!seen.contains(id)) out.add(id);
+    }
+    return out;
+  }
+
+  void _readColumnTabOrder() {
+    final saved = _storage.getColumnTabOrder();
+    columnTabOrder =
+        saved == null ? [...columnTabIds] : parseColumnTabOrder(saved);
+  }
+
+  /// A new order for the tabs column (Move in the column).
+  void setColumnTabOrder(List<String> order) {
+    columnTabOrder = parseColumnTabOrder(order);
+    _storage.setColumnTabOrder(
+        columnTabOrderIsDefault ? null : jsonEncode(columnTabOrder));
+    notifyListeners();
+  }
+
+  /// Reset tab order in the column: 1.0.75's order.
+  void resetColumnTabOrder() => setColumnTabOrder(columnTabIds);
 
   /// The On Demand tab's choices still shown (Settings > Appearance > Tabs):
   /// Movies, Series (id 'TV Shows'), the opt-in Favourites tab. TV is its

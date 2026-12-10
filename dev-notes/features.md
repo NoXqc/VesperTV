@@ -1720,6 +1720,28 @@ lands on More).
 Tests: on_demand_tabs_test (31), top_pill_text_scale_test (overlay), updated What's New / Favourites tab / browse /
 navigation tests.
 
+## The left tabs column back to 1.0.75's (2026-12-10, `claude/tabs-column-classic`)
+Owner: "the users are mixed [up] between our new On Demand. Especially on the left tab layout. So can the left tab
+layout be in its original form and without the More ... Keeping the top pill layout as it is", then "Keep the
+reordering". Main tabs = column (`_buildTabsColumn`): every option its own row, no On Demand, no More: Home, Search,
+Multiview, Sports Trak, | TV, Movies, TV Shows, the Favourites tab, Media Hub, V-Musik, Recordings / Downloads (Apple
+TV: Recordings once a Tuliprox / Dispatcharr DVR or a network folder is there, `_serverRecordingsShown`), | Vesper,
+Update Content, Settings, | Minimize / Windowed (computers), Exit. Sort groups stays above the groups
+(`_withGroupSort`, column only, as before). Portrait phones keep Home / Search / Multiview only, as 1.0.75.
+- Its own order, per viewer: `AppPreferences.columnTabIds` / `columnTabOrder`, key `vesper_tab_order_column`
+  (unset = 1.0.75's order), apart from the pill's `tabOrder` (`vesper_tab_order`): Movies, TV Shows and the Favourites
+  tab move one by one in the column, as one On Demand slot in the pill. Hold OK on a movable row (`_columnTabMenu`) =
+  Move / Reset tab order (no Move to More, no Open by default). Move mode is the pill's (`_movingTab`,
+  `_startTabMove` / `_moveTab` / `_endTabMove` save to the style in use, `_moveNode`). Hidden rows keep their place.
+  The line between Sports Trak and TV only in the untouched order; the fixed rows' lines always.
+- Focus: `_landingNode` = the tab's own row in the column (`_tabFocusNode(tab)`), so Back, Open on, returns from
+  Home / Media Hub land on Movies / TV Shows / the Favourites tab themselves. The column's On Demand fold-out
+  (`_onDemandRowsOpen`, `_destRow`, `_onDemandChoiceRows`) is gone; the pill's sub-pill is unchanged.
+- AI apps: `tab_order` stays the pill's; new setting `column_tab_order` (a list of `columnTabIds`).
+- Shared Dart: Apple TV and computers get the same column. Tests: on_demand_tabs_test (left column (classic) group:
+  rows, Movies row, Move saved + restart + pill untouched, pill move leaves the column, hidden row, Open on),
+  server_recordings_entry_test, top_pill_test, on_demand_return_focus_test; four tests back to their 1.0.75 form.
+
 ## Channel links (vespertv://play)
 
 Discord "Deep Link to Play Live Channel From Remote Page" (fusioxn, 2026-12). `PlayLink`

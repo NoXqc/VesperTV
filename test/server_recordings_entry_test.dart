@@ -197,9 +197,31 @@ void main() {
       });
     }
 
-    // Recordings is in More (owner, 2026-12-08: On Demand): the
-    // column's More row and the pill's More slot open the same menu.
     final item = find.byIcon(Icons.fiber_smart_record_outlined);
+
+    // The tabs column is 1.0.75's again (owner, 2026-12-10): Recordings is
+    // a row of its own, shown once a server DVR is on.
+    testWidgets(
+        'tabs column: Recordings shows once a server DVR is on and opens the '
+        'server part', (tester) async {
+      await pumpHome(tester);
+      expect(item, findsNothing);
+      expect(find.text('More'), findsNothing);
+
+      Tuliprox.instance.serverDvr.value = true;
+      await tester.pumpAndSettle();
+      expect(item, findsOneWidget);
+
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      expect(
+          find.text(
+              'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.'),
+          findsOneWidget);
+      expect(find.textContaining('Downloads:'), findsNothing);
+    });
+
+    // The top pill: Recordings is in More (owner, 2026-12-08).
 
     Future<void> openMore(WidgetTester tester, {required bool pill}) async {
       await tester.tap(pill
@@ -213,7 +235,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final pill in [false, true]) {
+    for (final pill in [true]) {
       testWidgets(
           'More gets Recordings once a server DVR is on and it opens the '
           'server part (${pill ? 'top pill' : 'tabs column'})', (tester) async {

@@ -247,6 +247,7 @@ const Map<String, String> kDe = {
   "Open by default…": "Standardmäßig öffnen…",
   "Reset tab order": "Tab-Reihenfolge zurücksetzen",
   "Tab order": "Tab-Reihenfolge",
+  "Tab order (left column)": "Tab-Reihenfolge (linke Spalte)",
   "On Demand": "Auf Abruf",
   "On Demand opens on": "Auf Abruf öffnet",
   "Movie": "Film",

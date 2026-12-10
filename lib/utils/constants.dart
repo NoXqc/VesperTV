@@ -504,6 +504,13 @@ class AppConstants {
   /// Recordings in More.
   static const String keyTabOrder = 'vesper_tab_order';
 
+  /// The left tabs column's own order (Main tabs = column; owner,
+  /// 2026-12-10: the column is 1.0.75's, "Keep the reordering"): JSON list
+  /// of `AppPreferences.columnTabIds`. Per viewer, apart from the pill's
+  /// [keyTabOrder] (the column lists Movies / TV Shows as rows of their
+  /// own). Unset = 1.0.75's order.
+  static const String keyColumnTabOrder = 'vesper_tab_order_column';
+
   /// Settings > Appearance > Minimalist, and the settings it changed (as
   /// they were), put back when it's turned off. Per viewer, like the Tabs
   /// switches above (2026-11-25).

@@ -1376,6 +1376,13 @@ class StorageService {
   Future<void> setShowFavouritesTab(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyShowFavouritesTab), value);
 
+  /// See [AppConstants.keyColumnTabOrder]; null = 1.0.75's order.
+  String? getColumnTabOrder() =>
+      _prefs.getString(_vk(AppConstants.keyColumnTabOrder));
+  Future<void> setColumnTabOrder(String? json) => json == null
+      ? _prefs.remove(_vk(AppConstants.keyColumnTabOrder))
+      : _prefs.setString(_vk(AppConstants.keyColumnTabOrder), json);
+
   /// See [AppConstants.keyTabOrder]; null = the default layout.
   String? getTabOrder() => _prefs.getString(_vk(AppConstants.keyTabOrder));
   Future<void> setTabOrder(String? json) => json == null

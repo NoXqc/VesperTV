@@ -262,6 +262,7 @@ const Map<String, String> kPt = {
   "Open by default…": "Abrir por predefinição…",
   "Reset tab order": "Repor a ordem dos separadores",
   "Tab order": "Ordem dos separadores",
+  "Tab order (left column)": "Ordem dos separadores (coluna da esquerda)",
   "On Demand": "A pedido",
   "On Demand opens on": "A pedido abre em",
   "Movie": "Filme",

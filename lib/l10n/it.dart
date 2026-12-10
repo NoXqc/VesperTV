@@ -262,6 +262,7 @@ const Map<String, String> kIt = {
   "Open by default…": "Apri come predefinito…",
   "Reset tab order": "Ripristina l'ordine delle schede",
   "Tab order": "Ordine delle schede",
+  "Tab order (left column)": "Ordine delle schede (colonna sinistra)",
   "On Demand": "On demand",
   "On Demand opens on": "On demand apre",
   "Movie": "Film",

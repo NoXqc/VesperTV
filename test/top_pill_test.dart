@@ -254,11 +254,13 @@ void main() {
   testWidgets('left column (default): no pill', (tester) async {
     await pumpHome(tester, tabs: 'column');
     expect(find.byType(TvTopPill), findsNothing);
-    // The tabs column is back (its rows, not pill slots); Update Content is
-    // in its More row.
-    expect(find.text('On Demand'), findsOneWidget);
-    expect(find.text('More'), findsOneWidget);
-    expect(find.text('Update Content'), findsNothing);
+    // The tabs column is back, 1.0.75's (owner, 2026-12-10): every option
+    // a row, no On Demand, no More.
+    expect(find.text('On Demand'), findsNothing);
+    expect(find.text('More'), findsNothing);
+    expect(find.text('Movies'), findsOneWidget);
+    expect(find.text('TV Shows'), findsOneWidget);
+    expect(find.text('Update Content'), findsOneWidget);
     expect(find.byKey(const ValueKey('top-pill-more')), findsNothing);
     expect(tester.takeException(), isNull);
   });

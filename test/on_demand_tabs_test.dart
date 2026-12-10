@@ -771,7 +771,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  group('left column', () {
+  // The tabs column is 1.0.75's again (owner, 2026-12-10: "users are mixed
+  // up between our new On Demand ... the left tab layout in its original
+  // form ... Keeping the top pill layout as it is", then "Keep the
+  // reordering"): every option its own row, no On Demand, no More; hold OK
+  // = Move / Reset tab order, its own order apart from the pill's.
+  group('left column (classic)', () {
     bool rowSelected(String label) => find
         .byWidgetPredicate((w) =>
             w.runtimeType.toString() == '_SelectableRow' &&
@@ -780,13 +785,7 @@ void main() {
         .evaluate()
         .isNotEmpty;
 
-    /// The column's row labelled [label] (not a row that only shows the
-    /// word, like On Demand's section line).
-    Finder row(String label) => find.byWidgetPredicate((w) =>
-        w.runtimeType.toString() == '_SelectableRow' &&
-        (w as dynamic).label == label);
-
-    /// The tabs column's rows (their own tab nodes), top to bottom.
+    /// The tabs column's movable rows (their own tab nodes), top to bottom.
     List<String> tabRows() {
       final rows = find
           .byWidgetPredicate((w) =>
@@ -801,167 +800,181 @@ void main() {
       return [for (final e in rows) (e.widget as dynamic).label as String];
     }
 
-    testWidgets('folded: one row per tab, evenly spaced, More last',
+    /// The lines in the tabs column.
+    int columnLines() => find
+        .descendant(
+            of: find
+                .ancestor(
+                    of: find.text('Update Content'),
+                    matching: find.byType(ListView))
+                .first,
+            matching: find.byType(Divider))
+        .evaluate()
+        .length;
+
+    testWidgets("1.0.75's rows: no On Demand, no More, everything listed",
         (tester) async {
       await pumpHome(tester, tabs: 'column');
       final music = find.text('V-Musik').evaluate().isNotEmpty;
-      expect(tabRows(), [
+      final rows = tabRows();
+      expect(rows.take(7).toList(), [
         'Home',
         'Search',
         'Multiview',
         'Sports Trak',
         'TV',
-        'On Demand',
-        'Media Hub',
-        if (music) 'V-Musik',
-        'More',
+        'Movies',
+        'TV Shows',
       ]);
-      // No blank spacer rows: the same gap between every row (the test
-      // font wraps some labels, so rows differ in height), and only More's
-      // thin line before More.
-      final labels = tabRows();
-      final rects = [for (final l in labels) tester.getRect(row(l).first)];
-      final gap = rects[1].top - rects[0].bottom;
-      for (var i = 2; i < rects.length - 1; i++) {
-        expect(rects[i].top - rects[i - 1].bottom, closeTo(gap, 1),
-            reason: labels[i]);
-      }
-      expect(rects.last.top - rects[rects.length - 2].bottom,
-          lessThanOrEqualTo(gap + 10),
-          reason: 'More: one thin line, not a blank row');
+      // Then Media Hub, V-Musik and Recordings / Downloads where the
+      // platform has them.
+      expect(rows.skip(7).take(music ? 2 : 1).toList(),
+          ['Media Hub', if (music) 'V-Musik']);
+      expect(rows.skip(music ? 9 : 8),
+          everyElement(anyOf('Recordings', 'Downloads')));
+      expect(find.text('On Demand'), findsNothing);
+      expect(find.text('More'), findsNothing);
+      expect(find.text('Update Content'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+      // 1.0.75's line between Sports Trak and TV.
+      final sportsBottom =
+          tester.getRect(find.byIcon(Icons.sports_hockey).first);
+      final tvTop = tester.getRect(find.text('TV').first);
+      expect(
+          find.byType(Divider).evaluate().any((e) {
+            final y =
+                (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dy;
+            return y > sportsBottom.bottom - 4 && y < tvTop.top;
+          }),
+          isTrue);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('OK on On Demand unfolds its choices; they fold on leaving',
+    testWidgets('Movies is a row: OK opens it, Left / Back come back to it',
         (tester) async {
       await pumpHome(tester, tabs: 'column');
-      expect(row('Series'), findsNothing);
-      await focus(onDemandNode());
+      await focus(nodeOf('Movies'));
       await key(tester, LogicalKeyboardKey.select);
-      expect(focused(), 'tv-tab-Movies', reason: 'on the current choice');
-      expect(row('Series'), findsOneWidget);
-      expect(tester.getTopLeft(row('Movies').first).dx,
-          greaterThan(tester.getTopLeft(row('On Demand').first).dx));
-      // Up past the first: On Demand, folded.
-      await key(tester, LogicalKeyboardKey.arrowUp);
-      expect(onOnDemand(), isTrue);
-      expect(row('Series'), findsNothing);
-      // The section open is marked on On Demand's row.
-      expect(
-          find.descendant(
-              of: row('On Demand').first, matching: find.text('Movies')),
-          findsOneWidget);
-      // Down from On Demand (folded): the next tab.
-      await key(tester, LogicalKeyboardKey.arrowDown);
-      expect(focused(), 'tv-tab-#hub');
-      // OK again, Down to Series, Down past it: Media Hub, folded.
-      await focus(onDemandNode());
-      await key(tester, LogicalKeyboardKey.select);
-      await key(tester, LogicalKeyboardKey.arrowDown);
-      expect(focused(), 'tv-tab-TV Shows');
-      await key(tester, LogicalKeyboardKey.arrowDown);
-      expect(focused(), 'tv-tab-#hub');
-      expect(row('Series'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets(
-        'a choice: OK opens it; Right into the page folds; Left / '
-        'Back come back to On Demand', (tester) async {
-      await pumpHome(tester, tabs: 'column');
-      await focus(onDemandNode());
-      await key(tester, LogicalKeyboardKey.select);
-      await key(tester, LogicalKeyboardKey.arrowDown);
-      await key(tester, LogicalKeyboardKey.select);
-      expect(rowSelected('Series'), isTrue);
+      expect(rowSelected('Movies'), isTrue);
+      expect(focused(), 'tv-tab-Movies');
       await key(tester, LogicalKeyboardKey.arrowRight);
       expect(focusedScope(), 'tv-col1');
-      expect(row('Series'), findsNothing, reason: 'folded');
       await key(tester, LogicalKeyboardKey.arrowLeft);
-      expect(onOnDemand(), isTrue);
-      expect(
-          find.descendant(
-              of: row('On Demand').first, matching: find.text('Series')),
-          findsOneWidget);
+      expect(focused(), 'tv-tab-Movies');
       await key(tester, LogicalKeyboardKey.arrowRight);
       await back();
-      expect(onOnDemand(), isTrue);
-      // Back on an unfolded choice: On Demand, folded.
-      await key(tester, LogicalKeyboardKey.select);
+      expect(focused(), 'tv-tab-Movies');
+      // Down: TV Shows, its own row too.
+      await key(tester, LogicalKeyboardKey.arrowDown);
       expect(focused(), 'tv-tab-TV Shows');
-      await back();
-      expect(onOnDemand(), isTrue);
-      expect(row('Movies'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('hold OK on On Demand: Open by default…', (tester) async {
+    testWidgets('hold OK: Move and Reset only; Move saves the column order',
+        (tester) async {
       await pumpHome(tester, tabs: 'column');
-      await focus(onDemandNode());
-      await holdMenu('Open by default…');
-      await tester.tap(find.text('Series').last);
+      final pillOrder = [...prefs.tabOrder];
+      final lines = columnLines();
+      await focus(nodeOf('Movies'));
+      await hold(tester);
+      expect(find.text('Move'), findsOneWidget);
+      expect(find.text('Move to More'), findsNothing);
+      expect(find.text('Open by default…'), findsNothing);
+      expect(find.text('Reset tab order'), findsNothing);
+      await tester.tap(find.text('Move'));
       await tester.pumpAndSettle();
-      expect(prefs.onDemandDefault, 'TV Shows');
-      await focus(onDemandNode());
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      expect(tabRows().sublist(3, 6), ['Sports Trak', 'Movies', 'TV']);
+      expect(nodeOf('Movies').hasFocus, isTrue);
       await key(tester, LogicalKeyboardKey.select);
-      expect(focused(), 'tv-tab-TV Shows');
+      // Movies alone moved (TV Shows stays after TV); the pill's order is
+      // untouched.
+      expect(prefs.columnTabOrder.sublist(3, 7),
+          ['sports', 'Movies', 'TV', 'TV Shows']);
+      expect(prefs.tabOrder, pillOrder);
+      expect(storage.getTabOrder(), isNull);
+      // A moved order: no line between the tabs any more, only the fixed
+      // rows' lines.
+      expect(columnLines(), lines - 1);
+      // Kept after a restart.
+      final again = AppPreferences(storage);
+      await again.init();
+      expect(again.columnTabOrder, prefs.columnTabOrder);
+      again.dispose();
+      // Reset tab order: 1.0.75's again.
+      await focus(nodeOf('TV'));
+      await holdMenu('Reset tab order');
+      expect(prefs.columnTabOrderIsDefault, isTrue);
+      expect(storage.getColumnTabOrder(), isNull);
+      expect(columnLines(), lines);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Move: Up / Down swap it, ends stop, OK saves', (tester) async {
-      await pumpHome(tester, tabs: 'column');
+    testWidgets("a move in the pill leaves the column's order", (tester) async {
+      await pumpHome(tester);
+      await focus(slot('search'));
+      await holdMenu('Move');
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.select);
+      expect(prefs.tabOrder.indexOf('search'), 2);
+      expect(prefs.columnTabOrderIsDefault, isTrue);
+      expect(storage.getColumnTabOrder(), isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Move skips a hidden row, which keeps its place',
+        (tester) async {
+      await pumpHome(tester, tabs: 'column', hideMultiview: true);
       await focus(nodeOf('Search'));
       await holdMenu('Move');
       await key(tester, LogicalKeyboardKey.arrowDown);
-      expect(tabRows().take(3).toList(), ['Home', 'Multiview', 'Search']);
-      expect(nodeOf('Search').hasFocus, isTrue);
-      for (var i = 0; i < 4; i++) {
-        await key(tester, LogicalKeyboardKey.arrowUp);
-      }
-      expect(tabRows().first, 'Search', reason: 'stops at the top');
       await key(tester, LogicalKeyboardKey.select);
-      expect(prefs.tabOrder.first, 'search');
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('Move to More from the column', (tester) async {
-      await pumpHome(tester, tabs: 'column');
-      await focus(nodeOf('Multiview'));
-      await holdMenu('Move to More');
-      expect(tabRows(), isNot(contains('Multiview')));
-      expect(focused(), 'tv-tab-#sports', reason: 'the tab beside it');
-      await tester.tap(find.text('More'));
-      await tester.pumpAndSettle();
-      expect(find.text('Multiview'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('one choice: no choices under On Demand', (tester) async {
-      await pumpHome(tester, tabs: 'column', hideShows: true);
-      await focus(onDemandNode());
-      expect(focused(), 'tv-tab-Movies');
-      await key(tester, LogicalKeyboardKey.select);
-      expect(rowSelected('On Demand'), isTrue);
-      expect(row('Series'), findsNothing);
-      expect(row('Movies'), findsNothing);
-      await key(tester, LogicalKeyboardKey.arrowRight);
-      expect(focusedScope(), 'tv-col1');
-      await key(tester, LogicalKeyboardKey.arrowLeft);
-      expect(onOnDemand(), isTrue);
+      expect(prefs.columnTabOrder.take(4).toList(),
+          ['Home', 'sports', 'multiview', 'search']);
       expect(tester.takeException(), isNull);
     });
   });
 
-  for (final tabs in ['pill', 'column']) {
-    for (final tab in ['Movies', 'TV Shows']) {
-      testWidgets('Open on = $tab ($tabs): the remote starts on On Demand',
-          (tester) async {
-        await pumpHome(tester, tabs: tabs, initialTab: tab);
-        expect(onOnDemand(), isTrue);
-        expect(tester.takeException(), isNull);
-      });
-    }
+  for (final tab in ['Movies', 'TV Shows']) {
+    testWidgets('Open on = $tab (pill): the remote starts on On Demand',
+        (tester) async {
+      await pumpHome(tester, initialTab: tab);
+      expect(onOnDemand(), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Open on = $tab (column): the remote starts on its row',
+        (tester) async {
+      await pumpHome(tester, tabs: 'column', initialTab: tab);
+      expect(focused(), 'tv-tab-$tab');
+      expect(tester.takeException(), isNull);
+    });
   }
+
+  test("the column's order: cleaned up, per profile, apart from the pill's",
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService();
+    await storage.init();
+    final prefs = AppPreferences(storage);
+    await prefs.init();
+    expect(prefs.columnTabOrder, AppPreferences.columnTabIds);
+    expect(
+        AppPreferences.parseColumnTabOrder('["TV", "bogus", "TV", "Movies"]')
+            .take(3)
+            .toList(),
+        ['TV', 'Movies', 'Home']);
+    prefs.setColumnTabOrder(['TV Shows', 'Home']);
+    expect(prefs.tabLayoutIsDefault, isTrue);
+    await storage.setActiveViewerId('kid');
+    prefs.reloadPaletteForViewer();
+    expect(prefs.columnTabOrderIsDefault, isTrue);
+    await storage.setActiveViewerId(AppConstants.mainViewerId);
+    prefs.reloadPaletteForViewer();
+    expect(
+        prefs.columnTabOrder.take(3).toList(), ['TV Shows', 'Home', 'search']);
+    prefs.dispose();
+  });
 
   test('the default choice and the tab layout are per profile', () async {
     SharedPreferences.setMockInitialValues({});
