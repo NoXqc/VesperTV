@@ -182,6 +182,9 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
     _codeFocus.dispose();
     _connectNode.dispose();
     _screenNode.dispose();
+    if (_landscapeForced) {
+      unawaited(SystemChrome.setPreferredOrientations(const []));
+    }
     super.dispose();
   }
 
@@ -701,29 +704,52 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
         // Computers: the keyboard drives her box; a press on a pad button
         // bubbles up here first (before the app's own shortcuts).
         onKeyEvent: isDesktopTarget ? _onScreenKey : null,
-        child: OrientationBuilder(builder: (context, _) {
-          final size = MediaQuery.sizeOf(context);
-          final wide = size.width > size.height;
-          final screen = Column(children: [
-            Expanded(child: view),
-            _statusBar(null),
-          ]);
+        child: LayoutBuilder(builder: (context, box) {
+          final wide = box.maxWidth > box.maxHeight;
           final pad = _Pad(
             onKey: _press,
             onText: _typeText,
             onAction: _action,
             onLeave: () => _session.leave(),
+            compact: wide,
           );
-          return wide
-              ? Row(children: [
-                  Expanded(child: screen),
-                  SizedBox(
-                      width: 300, child: SingleChildScrollView(child: pad)),
-                ])
-              : Column(children: [
-                  Expanded(flex: 5, child: screen),
-                  Expanded(flex: 6, child: SingleChildScrollView(child: pad)),
-                ]);
+          if (wide) {
+            // The picture fills the height; the pad is a column at the side,
+            // scaled to fit (a phone on its side is ~390-430 dp high: no
+            // scrolling).
+            final side = (box.maxWidth * 0.3).clamp(200.0, 300.0);
+            return Row(children: [
+              Expanded(
+                child: Column(children: [
+                  Expanded(child: _pictureWithButton(fullScreen: true)),
+                  _statusBar(null),
+                ]),
+              ),
+              SizedBox(
+                width: side,
+                height: box.maxHeight,
+                child: _fit(pad, _Pad.compactWidth, 1.15),
+              ),
+            ]);
+          }
+          // Portrait: the picture box is the picture's own shape (no black
+          // above and below it); the pad takes the rest, bigger when it fits.
+          return Column(children: [
+            ValueListenableBuilder<AssistScreen?>(
+              valueListenable: _session.screen,
+              builder: (context, shot, _) {
+                final ratio = shot == null || shot.height <= 0
+                    ? 16 / 9
+                    : (shot.width / shot.height).clamp(0.5, 3.0);
+                return AspectRatio(
+                  aspectRatio: ratio,
+                  child: _pictureWithButton(fullScreen: false),
+                );
+              },
+            ),
+            _statusBar(null),
+            Expanded(child: _fit(pad, _Pad.fullWidth, 1.4)),
+          ]);
         }),
       );
     }
@@ -731,6 +757,61 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
       backgroundColor: Colors.black,
       body: SafeArea(child: body),
     );
+  }
+
+  /// [child] laid out [width] wide, then scaled to fit the space: smaller
+  /// when it must (a short phone on its side, a big font), bigger up to
+  /// [maxScale] when there is room. Never scrolls, never overflows.
+  Widget _fit(Widget child, double width, double maxScale) =>
+      LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth.isFinite ? box.maxWidth : width;
+        final h = box.maxHeight.isFinite ? box.maxHeight : 600.0;
+        return Center(
+          child: SizedBox(
+            width: w.clamp(0.0, width * maxScale),
+            height: h,
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: SizedBox(width: width, child: child),
+            ),
+          ),
+        );
+      });
+
+  /// A phone or tablet: Full screen turns the phone on its side (the
+  /// picture then fills the height), and back.
+  bool _landscapeForced = false;
+
+  Future<void> _setLandscape(bool on) async {
+    setState(() => _landscapeForced = on);
+    try {
+      await SystemChrome.setPreferredOrientations(on
+          ? const [
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight
+            ]
+          : const []);
+    } catch (_) {}
+  }
+
+  Widget _pictureWithButton({required bool fullScreen}) {
+    final view = _theirScreen();
+    if (isDesktopTarget) return view;
+    final exit = fullScreen && _landscapeForced;
+    if (fullScreen && !exit) return view; // turned by hand: nothing to undo
+    return Stack(children: [
+      Positioned.fill(child: view),
+      Positioned(
+        right: 6,
+        top: 6,
+        child: IconButton.filledTonal(
+          key: const ValueKey('assistFullScreen'),
+          tooltip: exit ? tr('Exit full screen') : tr('Full screen'),
+          icon: Icon(exit ? Icons.fullscreen_exit : Icons.fullscreen),
+          onPressed: () => _setLandscape(!exit),
+        ),
+      ),
+    ]);
   }
 
   Widget _theirScreen() => ValueListenableBuilder<AssistScreen?>(
@@ -741,7 +822,9 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
               ? Center(
                   child: Text(tr('Waiting for their screen…'),
                       style: const TextStyle(color: Colors.white60)))
-              : Center(
+              // Fills its box (contain): a 960 px frame grows on a big
+              // window too, instead of staying at its own pixel size.
+              : SizedBox.expand(
                   child: Image.memory(
                     shot.jpeg,
                     key: const ValueKey('assistFrame'),
@@ -787,107 +870,152 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
       );
 }
 
-/// The phone / tablet / computer pad.
+/// The phone / tablet / computer pad. [compact] = a phone on its side: the
+/// D-pad over two rows of small keys and the actions as round buttons.
 class _Pad extends StatelessWidget {
   const _Pad({
     required this.onKey,
     required this.onText,
     required this.onAction,
     required this.onLeave,
+    this.compact = false,
   });
+
+  /// The widths the pad is laid out at (then scaled to fit, [_fit]).
+  static const fullWidth = 340.0, compactWidth = 230.0;
 
   final void Function(int code, {int holdMs}) onKey;
   final VoidCallback onText;
   final void Function(String action) onAction;
   final VoidCallback onLeave;
+  final bool compact;
 
-  Widget _round(IconData icon, String tip, int code, {double size = 56}) =>
+  Widget _round(IconData icon, String tip, VoidCallback onTap,
+          {double size = 56}) =>
       Padding(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(3),
         child: SizedBox(
           width: size,
           height: size,
           child: IconButton.filledTonal(
             tooltip: tip,
-            icon: Icon(icon),
-            onPressed: () => onKey(code),
+            padding: EdgeInsets.zero,
+            icon: Icon(icon, size: size * 0.45),
+            onPressed: onTap,
           ),
         ),
       );
 
+  Widget _key(IconData icon, String tip, int code, {double size = 56}) =>
+      _round(icon, tip, () => onKey(code), size: size);
+
   Widget _chip(IconData icon, String label, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(3),
         child: OutlinedButton.icon(
           onPressed: onTap,
           icon: Icon(icon, size: 18),
-          label: Text(label),
+          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
         ),
       );
 
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        _round(Icons.keyboard_arrow_up, tr('Up'), AssistKeyCodes.up),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          _round(Icons.keyboard_arrow_left, tr('Left'), AssistKeyCodes.left),
-          Padding(
-            padding: const EdgeInsets.all(4),
-            child: SizedBox(
-              width: 72,
-              height: 72,
-              child: GestureDetector(
-                // Long-press OK = a hold on her box (hold menus).
-                onLongPress: () => onKey(AssistKeyCodes.center, holdMs: 800),
-                child: FilledButton(
-                  key: const ValueKey('assistOk'),
-                  style: FilledButton.styleFrom(
-                      shape: const CircleBorder(),
-                      backgroundColor: scheme.primary),
-                  onPressed: () => onKey(AssistKeyCodes.center),
-                  child: const Text('OK',
+  Widget _ok(BuildContext context, double size) => Padding(
+        padding: const EdgeInsets.all(3),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: GestureDetector(
+            // Long-press OK = a hold on her box (hold menus).
+            onLongPress: () => onKey(AssistKeyCodes.center, holdMs: 800),
+            child: FilledButton(
+              key: const ValueKey('assistOk'),
+              style: FilledButton.styleFrom(
+                shape: const CircleBorder(),
+                // The default 24 px sides left "OK" no room: it wrapped to
+                // "O / K" on a phone (owner's screenshot).
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                backgroundColor: Theme.of(context).colorScheme.primary,
+              ),
+              onPressed: () => onKey(AssistKeyCodes.center),
+              child: Padding(
+                padding: EdgeInsets.all(size * 0.2),
+                child: const FittedBox(
+                  child: Text('OK',
+                      maxLines: 1,
+                      softWrap: false,
                       style:
                           TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 ),
               ),
             ),
           ),
-          _round(Icons.keyboard_arrow_right, tr('Right'), AssistKeyCodes.right),
-        ]),
-        _round(Icons.keyboard_arrow_down, tr('Down'), AssistKeyCodes.down),
-        const SizedBox(height: 6),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          _round(Icons.arrow_back, tr('Back'), AssistKeyCodes.back, size: 48),
-          _round(Icons.home_outlined, tr('Home'), AssistKeyCodes.home,
-              size: 48),
-          _round(Icons.menu, tr('Menu'), AssistKeyCodes.menu, size: 48),
-          _round(Icons.play_arrow, tr('Play / Pause'), AssistKeyCodes.playPause,
-              size: 48),
-        ]),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          _round(Icons.fast_rewind, tr('Rewind'), AssistKeyCodes.rewind,
-              size: 48),
-          _round(Icons.expand_less, tr('Channel up'), AssistKeyCodes.channelUp,
-              size: 48),
-          _round(
-              Icons.expand_more, tr('Channel down'), AssistKeyCodes.channelDown,
-              size: 48),
-          _round(Icons.fast_forward, tr('Fast forward'),
-              AssistKeyCodes.fastForward,
-              size: 48),
-        ]),
-        const SizedBox(height: 6),
-        Wrap(alignment: WrapAlignment.center, children: [
-          _chip(Icons.keyboard_outlined, tr('Type text'), onText),
-          _chip(Icons.bug_report_outlined, tr('Send their log'),
-              () => onAction(AssistActions.sendLog)),
-          _chip(Icons.refresh, tr('Reload their channel'),
-              () => onAction(AssistActions.reloadChannel)),
-          _chip(Icons.logout, tr('Leave'), onLeave),
-        ]),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final arrow = compact ? 52.0 : 60.0, ok = compact ? 62.0 : 76.0;
+    final small = compact ? 46.0 : 52.0;
+    final dpad = Column(mainAxisSize: MainAxisSize.min, children: [
+      _key(Icons.keyboard_arrow_up, tr('Up'), AssistKeyCodes.up, size: arrow),
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        _key(Icons.keyboard_arrow_left, tr('Left'), AssistKeyCodes.left,
+            size: arrow),
+        _ok(context, ok),
+        _key(Icons.keyboard_arrow_right, tr('Right'), AssistKeyCodes.right,
+            size: arrow),
+      ]),
+      _key(Icons.keyboard_arrow_down, tr('Down'), AssistKeyCodes.down,
+          size: arrow),
+    ]);
+    final keys = [
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        _key(Icons.arrow_back, tr('Back'), AssistKeyCodes.back, size: small),
+        _key(Icons.home_outlined, tr('Home'), AssistKeyCodes.home, size: small),
+        _key(Icons.menu, tr('Menu'), AssistKeyCodes.menu, size: small),
+        _key(Icons.play_arrow, tr('Play / Pause'), AssistKeyCodes.playPause,
+            size: small),
+      ]),
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        _key(Icons.fast_rewind, tr('Rewind'), AssistKeyCodes.rewind,
+            size: small),
+        _key(Icons.expand_less, tr('Channel up'), AssistKeyCodes.channelUp,
+            size: small),
+        _key(Icons.expand_more, tr('Channel down'), AssistKeyCodes.channelDown,
+            size: small),
+        _key(Icons.fast_forward, tr('Fast forward'), AssistKeyCodes.fastForward,
+            size: small),
+      ]),
+    ];
+    final Widget actions = compact
+        ? Row(mainAxisSize: MainAxisSize.min, children: [
+            _round(Icons.keyboard_outlined, tr('Type text'), onText,
+                size: small),
+            _round(Icons.bug_report_outlined, tr('Send their log'),
+                () => onAction(AssistActions.sendLog),
+                size: small),
+            _round(Icons.refresh, tr('Reload their channel'),
+                () => onAction(AssistActions.reloadChannel),
+                size: small),
+            _round(Icons.logout, tr('Leave'), onLeave, size: small),
+          ])
+        : Wrap(alignment: WrapAlignment.center, children: [
+            _chip(Icons.keyboard_outlined, tr('Type text'), onText),
+            _chip(Icons.bug_report_outlined, tr('Send their log'),
+                () => onAction(AssistActions.sendLog)),
+            _chip(Icons.refresh, tr('Reload their channel'),
+                () => onAction(AssistActions.reloadChannel)),
+            _chip(Icons.logout, tr('Leave'), onLeave),
+          ]);
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        dpad,
+        SizedBox(height: compact ? 4 : 10),
+        ...keys,
+        SizedBox(height: compact ? 4 : 10),
+        actions,
       ]),
     );
   }

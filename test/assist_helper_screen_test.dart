@@ -49,7 +49,7 @@ class FakeRelay extends AssistRelay {
 
   Future<void> pushFrame({String? playing}) async {
     _frames.add(await seal!.sealJson(
-        {'w': 1, 'h': 1, 'jpg': base64Encode(_png), 'playing': playing},
+        {'w': 960, 'h': 540, 'jpg': base64Encode(_png), 'playing': playing},
         AssistDirection.hostToHelper));
     _frameWait?.complete();
     _frameWait = null;
@@ -95,10 +95,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late FakeRelay relay;
 
-  Future<void> open(WidgetTester tester, {required bool remote}) async {
+  Future<void> open(WidgetTester tester,
+      {required bool remote, Size? size}) async {
     relay = FakeRelay();
     tester.view.physicalSize =
-        remote ? const Size(960, 540) : const Size(420, 900);
+        size ?? (remote ? const Size(960, 540) : const Size(420, 900));
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
@@ -274,5 +275,112 @@ void main() {
     expect(find.byKey(const ValueKey('assistCodeField')), findsOneWidget);
     await joinOnPhone(tester);
     expect(find.text(relay.seal!.checkNumber), findsOneWidget);
+  });
+
+  // Owner's phone (Xiaomi 17 Pro Max, 1248): "O / K" wrapped on the pad,
+  // dead black above and below the picture; landscape not tried yet.
+  group('phone sizes', () {
+    final pad = [
+      'Up',
+      'Down',
+      'Left',
+      'Right',
+      'Back',
+      'Home',
+      'Menu',
+      'Play / Pause',
+      'Rewind',
+      'Channel up',
+      'Channel down',
+      'Fast forward',
+    ];
+
+    void expectAllOnScreen(WidgetTester tester, Size size) {
+      final screen = Offset.zero & size;
+      for (final t in pad) {
+        final r = tester.getRect(find.byTooltip(t));
+        expect(screen.contains(r.topLeft) && screen.contains(r.bottomRight),
+            isTrue,
+            reason: '$t at $r is off a $size screen');
+      }
+      final ok = tester.getRect(find.byKey(const ValueKey('assistOk')));
+      expect(screen.contains(ok.bottomRight), isTrue);
+      // "OK" on one line: wider than tall.
+      final label = tester.getSize(find.text('OK'));
+      expect(label.width, greaterThan(label.height));
+      // Nothing to scroll: the pad fits.
+      expect(find.byType(Scrollable), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+
+    testWidgets('portrait: the picture box is the picture, the pad fits',
+        (tester) async {
+      const size = Size(412, 915);
+      await open(tester, remote: false, size: size);
+      await joinOnPhone(tester);
+      await accept(tester);
+      final pic = tester.getRect(find.byKey(const ValueKey('assistFrame')));
+      // 16:9 across the width: no dead black above / below it.
+      expect(pic.height, closeTo(size.width * 9 / 16, 2));
+      expectAllOnScreen(tester, size);
+      for (final t in ['Type text', 'Send their log', 'Leave']) {
+        expect(find.text(t), findsOneWidget);
+      }
+    });
+
+    testWidgets('portrait with a big font: still fits', (tester) async {
+      const size = Size(412, 915);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, remote: false, size: size);
+      await joinOnPhone(tester);
+      await accept(tester);
+      expectAllOnScreen(tester, size);
+    });
+
+    for (final size in const [Size(915, 412), Size(844, 390)]) {
+      testWidgets(
+          'landscape ${size.width.toInt()}x${size.height.toInt()}: '
+          'picture fills the height, the pad at the side', (tester) async {
+        await open(tester, remote: false, size: size);
+        await joinOnPhone(tester);
+        await accept(tester);
+        expectAllOnScreen(tester, size);
+        for (final t in ['Type text', 'Send their log', 'Leave']) {
+          expect(find.byTooltip(t), findsOneWidget);
+        }
+        final pic = tester.getRect(find.byKey(const ValueKey('assistFrame')));
+        expect(pic.width, greaterThan(size.width * 0.6));
+      });
+    }
+
+    testWidgets('Full screen turns the phone on its side, and back',
+        (tester) async {
+      final asked = <Object?>[];
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemChrome.setPreferredOrientations') {
+          asked.add(call.arguments);
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      await open(tester, remote: false, size: const Size(412, 915));
+      await joinOnPhone(tester);
+      await accept(tester);
+      await tester.tap(find.byTooltip('Full screen'));
+      await tester.pump();
+      expect(asked.last, [
+        'DeviceOrientation.landscapeLeft',
+        'DeviceOrientation.landscapeRight'
+      ]);
+      // The phone turns.
+      tester.view.physicalSize = const Size(915, 412);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Exit full screen'));
+      await tester.pump();
+      expect(asked.last, isEmpty);
+    });
   });
 }
