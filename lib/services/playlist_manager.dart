@@ -11,6 +11,7 @@ import '../models/playlist_profile.dart';
 import '../models/series_details.dart';
 import '../models/vod_details.dart';
 import '../models/xtream_series.dart';
+import '../utils/name_order.dart';
 import '../utils/adult_groups.dart';
 import '../utils/channel_name_matching.dart';
 import '../utils/constants.dart';
@@ -2878,21 +2879,12 @@ class PlaylistManager extends ChangeNotifier {
     var channels = favoriteLiveChannelsWithGroups;
     final sort = favoriteLiveSort;
     if (mixPlaylists && sort != FavoriteLiveSort.original) {
-      final indexed = channels.indexed.toList()
-        ..sort((a, b) {
-          final name =
-              a.$2.name.toLowerCase().compareTo(b.$2.name.toLowerCase());
-          return name == 0
-              ? a.$1.compareTo(b.$1)
-              : sort == FavoriteLiveSort.zToA
-                  ? -name
-                  : name;
-        });
-      return indexed.map((entry) => entry.$2).toList();
+      return sortedByName(channels, (c) => c.name,
+          descending: sort == FavoriteLiveSort.zToA);
     }
     if (mixPlaylists) {
-      final starred = channels.where((c) => c.isFavorite).toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      final starred =
+          sortedByName(channels.where((c) => c.isFavorite), (c) => c.name);
       channels = [...starred, ...channels.where((c) => !c.isFavorite)];
     }
     final order = _storage.getFavoriteLiveOrder();
