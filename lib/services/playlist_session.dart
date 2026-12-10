@@ -24,6 +24,7 @@ import 'gone_series.dart';
 import 'channel_name_events.dart';
 import 'm3u_import.dart';
 import 'm3u_parser.dart';
+import 'm3u_refusal.dart';
 import 'startup_jobs.dart';
 import 'storage_service.dart';
 import 'xtream_api_service.dart';
@@ -1227,10 +1228,13 @@ class PlaylistSession {
     seriesCategoryTotalCount.clear();
     categoryFailureCounts.clear();
     m3uCatalogInDb = true;
+    _noteM3uEntries();
   }
 
   Future<M3uImported> _importM3u(String url, String catalogPath,
-          {void Function(int bytes)? onProgress, int? keepAtLeast}) =>
+          {void Function(int bytes)? onProgress,
+          int? keepAtLeast,
+          bool verifyReply = true}) =>
       M3uImport.run(url,
           playlistId: profile.id,
           catalog: catalogDb,
@@ -1240,7 +1244,8 @@ class PlaylistSession {
           epgOverrides: epgIdOverrides,
           onProgress: onProgress,
           userAgent: PlaylistUserAgent.of(profile),
-          keepAtLeast: keepAtLeast);
+          keepAtLeast: keepAtLeast,
+          verifyReply: verifyReply);
 
   /// The copies of the whole list older builds kept (all text / all JSON).
   Future<void> _deleteOldM3uCopies() async {
@@ -1301,7 +1306,7 @@ class PlaylistSession {
         note(0);
         try {
           _useM3uImport(await _importM3u(Uri.file(source).toString(), catalog,
-              onProgress: note));
+              onProgress: note, verifyReply: false));
         } finally {
           startupNote.value = null;
         }
@@ -1332,7 +1337,9 @@ class PlaylistSession {
             Uri.file(source).toString(),
             playlistId: profile.id,
             favorites: favoriteIds(),
-            epgOverrides: epgIdOverrides));
+            epgOverrides: epgIdOverrides,
+            verifyReply: false));
+        _noteM3uEntries();
         debugPrint('M3uRestore: ${channels.length} entries from the saved '
             'copy in ${watch.elapsedMilliseconds} ms');
       } else {
@@ -1399,6 +1406,8 @@ class PlaylistSession {
     loadingPhase = tr('Connecting to server...');
     onNotify();
     final entriesBefore = _m3uEntries;
+    final lastRefusal = scheduled ? storage.getM3uRefusal(profile.id) : null;
+    final least = scheduled ? M3uRefusal.least(_cutLimit, lastRefusal) : null;
     var done = false;
 
     final watch = Stopwatch()..start();
@@ -1429,7 +1438,7 @@ class PlaylistSession {
             ? null
             : await _importM3u(url, catalog,
                 onProgress: showProgress,
-                keepAtLeast: scheduled ? _cutLimit : null);
+                keepAtLeast: least);
         parsed = imported != null
             ? null
             : await M3uParser.fetchAndParseInBackground(url,
@@ -1439,7 +1448,6 @@ class PlaylistSession {
                 onProgress: showProgress,
                 userAgent: PlaylistUserAgent.of(profile));
         // The same cut check for a list read in memory (no cache folder).
-        final least = scheduled ? _cutLimit : null;
         if (parsed != null && least != null && parsed.channels.length < least) {
           throw M3uBadReplyError('cut', '${parsed.channels.length}');
         }
@@ -1487,6 +1495,7 @@ class PlaylistSession {
       } else {
         _useM3uList(parsed!);
         m3uCatalogInDb = false;
+        _noteM3uEntries();
       }
       // A list this device downloaded: saved line ids may move on it.
       unawaited(storage.bumpLiveListGen(profile.id));
@@ -1505,8 +1514,16 @@ class PlaylistSession {
 
       // Every download of the link starts the next interval.
       await storage.setLastFullSyncAt(profile.id, DateTime.now());
+      await storage.setM3uRefusal(profile.id, null);
       done = true;
       if (scheduled) {
+        if (lastRefusal != null &&
+            lastRefusal.kind == 'cut' &&
+            _m3uEntries < (_cutLimitOf(entriesBefore) ?? 0)) {
+          debugPrint('M3uUpdate: took the smaller list ($_m3uEntries '
+              'entries): the same size came back ${lastRefusal.count + 1} '
+              'times');
+        }
         debugPrint('M3uUpdate: $entriesBefore -> $_m3uEntries entries, '
             'took ${(watch.elapsedMilliseconds / 1000).round()} s');
       } else {
@@ -1519,6 +1536,11 @@ class PlaylistSession {
         // The saved list stays, and so does its last update time: the
         // playlist is due again at the next check.
         debugPrint('M3uUpdate: kept the saved list: ${m3uFailReason(e)}');
+        // And not tried again at every check: after min(interval, 2 h).
+        await storage.setM3uRefusal(
+            profile.id,
+            M3uRefusal.of(e, lastRefusal,
+                saved: entriesBefore, at: DateTime.now()));
       } else {
         error = e.toString();
         debugPrint('PlaylistSession[${profile.id}] error: $e');
@@ -1582,7 +1604,17 @@ class PlaylistSession {
 
   /// A scheduled update bringing fewer entries than this is a cut download,
   /// not the new list (a list rarely loses four fifths of itself at once).
-  int? get _cutLimit => _m3uEntries >= 100 ? _m3uEntries ~/ 5 : null;
+  int? get _cutLimit => _cutLimitOf(_m3uEntries);
+
+  static int? _cutLimitOf(int entries) => entries >= 100 ? entries ~/ 5 : null;
+
+  /// The saved list's size, kept for the closed-app update (it leaves big
+  /// lists to the launch).
+  void _noteM3uEntries() {
+    if (_m3uEntries > 0) {
+      unawaited(storage.setM3uEntries(profile.id, _m3uEntries));
+    }
+  }
 
   // --- Xtream mode ----------------------------------------------------------
 
@@ -2578,10 +2610,20 @@ class PlaylistSession {
   /// `ContentDue.earlyFor`).
   bool needsFullSync({Duration? early}) {
     if (!isXtream && !updatesOnSchedule) return false;
-    final last = storage.getLastFullSyncAt(profile.id);
+    // An M3U link's interval starts the first time it is looked at; an
+    // Xtream login with no time yet is due.
+    final last = isXtream
+        ? storage.getLastFullSyncAt(profile.id)
+        : storage.m3uScheduleStart(profile.id);
     if (last == null) return true;
-    return DateTime.now().add(early ?? Duration.zero).difference(last) >=
-        profile.syncInterval;
+    final now = DateTime.now();
+    if (now.add(early ?? Duration.zero).difference(last) <
+        profile.syncInterval) {
+      return false;
+    }
+    // A refused update is tried again after a while, not at every check.
+    final refusal = isXtream ? null : storage.getM3uRefusal(profile.id);
+    return refusal == null || !now.isBefore(refusal.nextTry(profile.syncInterval));
   }
 
   /// The blocking "Updating..." pass established players like TiviMate and

@@ -196,12 +196,40 @@ class ContentDue {
   /// (`PlaylistSession.needsFullSync`; a playlist from a file never does).
   static Map<String, DateTime> playlists(StorageService storage) => {
         for (final p in storage.getPlaylists())
-          if (p.enabled && (p.isXtream || updatesOnSchedule(p)))
+          if (p.enabled && p.isXtream)
             p.id: storage
                     .getLastFullSyncAt(p.id)
                     ?.add(p.syncInterval - earlyFor(p.syncInterval)) ??
-                _overdue,
+                _overdue
+          else if (p.enabled &&
+              updatesOnSchedule(p) &&
+              closedAppM3u(storage, p))
+            p.id: _m3uDue(storage, p),
       };
+
+  /// An M3U link's next update: its interval from the last update (the
+  /// first time it is looked at, for a link from before it had a schedule),
+  /// and not before a refused one may be tried again.
+  static DateTime _m3uDue(StorageService storage, PlaylistProfile p) {
+    final due = storage
+        .m3uScheduleStart(p.id)
+        .add(p.syncInterval - earlyFor(p.syncInterval));
+    final refusal = storage.getM3uRefusal(p.id);
+    final retry = refusal?.nextTry(p.syncInterval);
+    return retry != null && retry.isAfter(due) ? retry : due;
+  }
+
+  /// The most entries an M3U link's saved list may have for the closed-app
+  /// job to read it again: bigger ones update at launch (the import cannot
+  /// be cut short and holds the box for minutes).
+  static const closedAppM3uLimit = 50000;
+
+  /// A link whose saved list is known and small enough for the closed-app
+  /// job.
+  static bool closedAppM3u(StorageService storage, PlaylistProfile p) {
+    final entries = storage.getM3uEntries(p.id);
+    return entries != null && entries <= closedAppM3uLimit;
+  }
 
   /// An M3U link is read again on its schedule; a file, or no link, never
   /// (`PlaylistSession.updatesOnSchedule`).
@@ -363,8 +391,8 @@ void contentUpdateBackgroundMain() {
           await m.ensureLiveChannelsLoaded();
           return service.refreshOnce(m.epgSources());
         },
-        syncPlaylists: () => manager!
-            .runDueCatalogSync(stop: () => stopReason() != null, early: true),
+        syncPlaylists: () => manager!.runDueCatalogSync(
+            stop: () => stopReason() != null, early: true, closedApp: true),
       ).run();
       await ContentUpdates.saveNextDue(storage);
       await bridge.invokeMethod<void>('finish', outcome.toJson());

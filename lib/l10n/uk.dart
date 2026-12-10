@@ -5514,6 +5514,10 @@ const Map<String, String> kUk = {
       "У цьому списку немає фільмів чи серіалів. Вони доступні з входом Xtream Codes (сервер, ім'я користувача та пароль).",
   'The link did not give a playlist: a web page or an empty list came back. Try again later.':
       "Посилання не дало плейлист: повернулася вебсторінка або порожній список. Спробуйте пізніше.",
+  'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':
+      "Останнє оновлення відхилено ({date}): посилання дало {n} записів, збережений список має {m}. «Оновити вміст» усе одно застосує новий список.",
+  'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
+      "Останнє оновлення відхилено ({date}): посилання не дало плейлиста (вебсторінка або порожній список). Збережений список залишається.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -389,6 +389,12 @@ class AppConstants {
   /// migration. See PlaylistManager.needsFullSync/runFullCatalogSync.
   static const String keyLastFullSyncAt = 'nox_last_full_sync_at';
 
+  /// `_<playlistId>`: what a scheduled update of an M3U link last got wrong
+  /// (`M3uRefusal`), device-only; and the entries of its saved list (the
+  /// closed-app update leaves big lists to the launch).
+  static const String keyM3uRefusal = 'nox_m3u_refusal';
+  static const String keyM3uEntries = 'nox_m3u_entries';
+
   /// `_<playlistId>`: when Update Content's one-request list last failed on
   /// that playlist's server (`PlaylistSession._downloadList`). Device-only.
   static const String keyXtreamListFailed = 'vesper_xtream_list_failed';

@@ -5,9 +5,11 @@ import 'package:provider/provider.dart';
 
 import '../../models/playlist_profile.dart';
 import '../../services/local_playlist_files.dart';
+import '../../services/m3u_refusal.dart';
 import '../../services/playback_service.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/viewer_profile_service.dart';
+import '../../utils/reveal_on_screen.dart';
 import '../../utils/time_format.dart';
 import '../../utils/constants.dart';
 import '../../utils/tv_theme.dart';
@@ -64,6 +66,14 @@ class _PlaylistManagerScreenState extends State<PlaylistManagerScreen> {
       _listFocus.nextFocus();
     }
   }
+
+  /// Left inside the pane: back to the list only when nothing in the pane is
+  /// further left (the first tab, a control at the pane's left edge) and
+  /// the key isn't a cursor move in a text field being typed in; anywhere
+  /// else it is a move to the control on the left (the right button of a
+  /// two-button row).
+  KeyEventResult _paneLeft(FocusNode _, KeyEvent event) =>
+      playlistPaneLeft(event, _backToList);
 
   @override
   void dispose() {
@@ -198,11 +208,10 @@ class _PlaylistManagerScreenState extends State<PlaylistManagerScreen> {
                   onFocusChange: (_) {
                     if (mounted) setState(() {});
                   },
-                  child: CallbackShortcuts(
-                      bindings: {
-                        const SingleActivator(LogicalKeyboardKey.arrowLeft):
-                            _backToList,
-                      },
+                  child: Focus(
+                      canRequestFocus: false,
+                      skipTraversal: true,
+                      onKeyEvent: _paneLeft,
                       child: selectedId == null
                           ? const SizedBox.expand()
                           : _PlaylistDetailsPane(
@@ -236,6 +245,40 @@ class _PlaylistManagerScreenState extends State<PlaylistManagerScreen> {
               }),
             )));
   }
+}
+
+/// Left inside a playlist's pane ([_PlaylistDetailsPaneState._paneLeft]):
+/// the control on the left when there is one, [backToList] when the focus is
+/// at the pane's left edge, and the field's own cursor move while typing in
+/// a text field.
+@visibleForTesting
+KeyEventResult playlistPaneLeft(KeyEvent event, VoidCallback backToList) {
+  if (event is! KeyDownEvent ||
+      event.logicalKey != LogicalKeyboardKey.arrowLeft) {
+    return KeyEventResult.ignored;
+  }
+  final at = FocusManager.instance.primaryFocus;
+  if (at == null || TvTextFieldGate.isEditing(at)) {
+    return KeyEventResult.ignored;
+  }
+  // Something on the left in the same band (the Edit button beside Delete,
+  // the left button of a row) is where Left goes; with nothing there the
+  // pane's left edge is reached (a tab or a control below the header does
+  // not count as being on the left of the Edit button).
+  final scope = at.nearestScope;
+  final here = at.rect;
+  final onTheLeft = scope != null &&
+      scope.traversalDescendants.any((node) {
+        if (node == at || node.ancestors.contains(at)) return false;
+        final r = node.rect;
+        return r.right <= here.left + 1 &&
+            r.top < here.bottom &&
+            r.bottom > here.top;
+      });
+  if (!onTheLeft || !at.focusInDirection(TraversalDirection.left)) {
+    backToList();
+  }
+  return KeyEventResult.handled;
 }
 
 /// How the list reaches into the pane: Right from the list (and a tap on a
@@ -383,7 +426,14 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowDown) {
-      _firstControl(_bodyNode)?.requestFocus();
+      final first = _firstControl(_bodyNode);
+      if (first != null) {
+        first.requestFocus();
+        // The tab's body may be scrolled: its first control is brought
+        // into view (a plain requestFocus reveals nothing, CLAUDE.md §10).
+        final ctx = first.context;
+        if (ctx != null && ctx.mounted) revealOnScreenSoon(ctx);
+      }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -792,10 +842,20 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
     final noMoviesOrShows = summary != null &&
         (summary['vod'] ?? 0) == 0 &&
         (summary['series'] ?? 0) == 0;
+    final refusal = playlist.m3uRefusalOf(profile.id);
     return _columns(wide, [
       SectionLabel(tr('Updates')),
       const SizedBox(height: 8),
       _schedulePanel(playlist, profile),
+      if (refusal != null && refusal.isBadReply)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(
+            _refusalText(refusal),
+            key: const ValueKey('playlist-update-refused'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
       if (noMoviesOrShows)
         Padding(
           padding: const EdgeInsets.only(top: 12),
@@ -805,6 +865,19 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
           ),
         ),
     ], const []);
+  }
+
+  /// The last refused scheduled update, in one line.
+  String _refusalText(M3uRefusal r) {
+    final date = TimeFormat.dateTime(r.at);
+    if (r.kind == 'cut') {
+      return tr(
+          'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.',
+          {'date': date, 'n': r.size, 'm': r.saved});
+    }
+    return tr(
+        'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.',
+        {'date': date});
   }
 
   /// Connection: how this playlist reaches its provider.

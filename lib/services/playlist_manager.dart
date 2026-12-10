@@ -21,6 +21,7 @@ import 'catalog_database.dart';
 import 'gone_series.dart';
 import 'xtream_api_service.dart' show XtreamHttpError;
 import 'content_updates.dart';
+import 'm3u_refusal.dart';
 import 'channel_name_events.dart';
 import 'epg_service.dart';
 import 'live_stream_format.dart';
@@ -759,6 +760,10 @@ class PlaylistManager extends ChangeNotifier {
   /// Playlists XtreamSwitch looked at this run: asked once, not at every
   /// update.
   final _xtreamAsked = <String>{};
+
+  /// Tests: the Xtream login of each link may be asked for again.
+  @visibleForTesting
+  void debugForgetXtreamAsked() => _xtreamAsked.clear();
 
   /// A link found without a usable Xtream login is asked again after this
   /// ([StorageService.getXtreamSwitchChecked]; a new link at once).
@@ -4719,6 +4724,11 @@ class PlaylistManager extends ChangeNotifier {
 
   // --- Full catalog sync ------------------------------------------------
 
+  /// What the last scheduled update of an M3U link got wrong, for its
+  /// Updates tab (null = nothing, or it worked since).
+  M3uRefusal? m3uRefusalOf(String playlistId) =>
+      _storage.getM3uRefusal(playlistId);
+
   /// True if *any* enabled Xtream playlist, or M3U link, is due for a full
   /// sync — see `PlaylistSession.needsFullSync`. main.dart checks this once at
   /// startup to decide whether to block behind [runFullCatalogSync].
@@ -4769,8 +4779,12 @@ class PlaylistManager extends ChangeNotifier {
   /// .runScheduledM3uUpdate]: a bad answer keeps the saved list), or its
   /// Xtream login when the link turns out to be an Xtream panel's get.php
   /// ([_switchToXtream], the same rules as Update Content). True = done.
-  Future<bool> _updateM3u(PlaylistSession session) async {
-    if (await _startThroughXtream(session)) return true;
+  /// [closedApp]: the closed-app job never switches a playlist to its
+  /// Xtream login (it changes the playlist's channels: launch and Update
+  /// Content do it, with someone there).
+  Future<bool> _updateM3u(PlaylistSession session,
+      {bool closedApp = false}) async {
+    if (!closedApp && await _startThroughXtream(session)) return true;
     return session.runScheduledM3uUpdate();
   }
 
@@ -4812,10 +4826,26 @@ class PlaylistManager extends ChangeNotifier {
   /// when Android lets the hidden app run again. Returning at once ended the
   /// job ("playlists=0/1 took=0s" every hour in Send logs) and Android 14
   /// froze the app again mid-sync, so it never finished.
+  ///
+  /// [closedApp]: the job with the app closed: an M3U link is read only when
+  /// its saved list has at most [ContentDue.closedAppM3uLimit] entries (a
+  /// bigger one waits for the launch: its import can't be cut short), and
+  /// is never switched to its Xtream login.
   Future<(int, int)> runDueCatalogSync(
-      {bool Function()? stop, bool early = false}) async {
-    bool due(PlaylistSession s) => s.needsFullSync(
+      {bool Function()? stop,
+      bool early = false,
+      bool closedApp = false}) async {
+    bool wanted(PlaylistSession s) => s.needsFullSync(
         early: early ? ContentDue.earlyFor(s.profile.syncInterval) : null);
+    bool due(PlaylistSession s) {
+      if (!wanted(s)) return false;
+      if (!closedApp || s.isXtream) return true;
+      if (ContentDue.closedAppM3u(_storage, s.profile)) return true;
+      debugPrint('M3uUpdate: "${s.profile.name}" is due but has '
+          '${_storage.getM3uEntries(s.profile.id) ?? 'an unknown number of'} '
+          'entries: left for the next launch');
+      return false;
+    }
     while (_fullSyncsIdle != null) {
       if (stop?.call() ?? false) {
         return (0, _loadedSessionsSorted.where(due).length);
@@ -4835,7 +4865,7 @@ class PlaylistManager extends ChangeNotifier {
         notifyListeners();
         final done = session.isXtream
             ? await session.runFullCatalogSync(stop: stop)
-            : await _updateM3u(session);
+            : await _updateM3u(session, closedApp: closedApp);
         if (done) synced++;
       }
     } finally {

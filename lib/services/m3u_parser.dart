@@ -319,7 +319,8 @@ class M3uParser {
       Set<String> favorites = const {},
       Map<String, String> epgOverrides = const {},
       void Function(int bytes)? onProgress,
-      String? userAgent}) async {
+      String? userAgent,
+      bool verifyReply = true}) async {
     // The playlist's DNS / WireGuard tunnel for the isolate's download (its
     // tunnel's engine starts here; one that can't fails the load).
     final route = await PlaylistDns.instance.routeFor(playlistId);
@@ -327,7 +328,7 @@ class M3uParser {
     progress.listen((bytes) => onProgress?.call(bytes as int));
     try {
       return await _runInIsolate(url, playlistId, saveTo, progress.sendPort,
-          favorites, epgOverrides, route, userAgent);
+          favorites, epgOverrides, route, userAgent, verifyReply);
     } catch (e) {
       throw friendlyError(e);
     } finally {
@@ -372,7 +373,8 @@ class M3uParser {
           Set<String> favorites,
           Map<String, String> epgOverrides,
           PlaylistNetRoute? route,
-          String? userAgent) =>
+          String? userAgent,
+          bool verifyReply) =>
       Isolate.run(() async {
         // HttpOverrides.global is per isolate: the playlist's routing here.
         PlaylistDns.installRoute(route);
@@ -382,6 +384,7 @@ class M3uParser {
             playlistId: playlistId,
             saveTo: saveTo,
             userAgent: userAgent,
+            verifyReply: verifyReply,
             onBytes: progress.send,
             onGuides: (urls) => guides = urls,
             onPlayerApi: (path) => playerApi = (path: path)));
@@ -428,10 +431,15 @@ class M3uParser {
   ///
   /// [userAgent]: the playlist's User-Agent (`PlaylistUserAgent`); null =
   /// Dart's default, as before.
+  ///
+  /// [verifyReply]: refuse a web page or a list with no entry
+  /// ([M3uBadReplyError]). Off for the saved copy read back at launch: that
+  /// one is restored as it is, even empty.
   static Future<List<Channel>> fetchAndParse(String url,
       {required String playlistId,
       String? saveTo,
       String? userAgent,
+      bool verifyReply = true,
       void Function(int bytes)? onBytes,
       Duration stall = stallLimit,
       Future<void>? Function(Channel entry)? onEntry,
@@ -466,10 +474,15 @@ class M3uParser {
       var entries = 0;
       var checkedStart = false;
       await for (final line in lines) {
-        if (!checkedStart && line.trim().isNotEmpty) {
-          checkedStart = true;
-          if (line.trimLeft().startsWith('<')) {
-            throw const M3uBadReplyError('html');
+        if (verifyReply && !checkedStart) {
+          // A byte order mark in front of the first line (a UTF-8 file
+          // saved by Windows tools) is not part of it.
+          final first = line.startsWith('\uFEFF') ? line.substring(1) : line;
+          if (first.trim().isNotEmpty) {
+            checkedStart = true;
+            if (first.trimLeft().startsWith('<')) {
+              throw const M3uBadReplyError('html');
+            }
           }
         }
         final entry = state.consumeLine(line);
@@ -479,7 +492,7 @@ class M3uParser {
         final pending = onEntry(entry);
         if (pending != null) await pending;
       }
-      if (entries == 0) throw const M3uBadReplyError('empty');
+      if (verifyReply && entries == 0) throw const M3uBadReplyError('empty');
       if (sink != null) {
         await sink.close();
         await part!.rename(saveTo!);

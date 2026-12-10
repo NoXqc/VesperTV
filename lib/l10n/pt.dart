@@ -5696,6 +5696,10 @@ const Map<String, String> kPt = {
       "Esta lista não tem filmes nem séries. Vêm com um acesso Xtream Codes (servidor, nome de utilizador e palavra-passe).",
   'The link did not give a playlist: a web page or an empty list came back. Try again later.':
       "A ligação não devolveu uma lista: veio uma página web ou uma lista vazia. Tente mais tarde.",
+  'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':
+      "Última atualização recusada ({date}): a ligação deu {n} entradas e a lista guardada tem {m}. Atualizar Conteúdo aplica a nova lista na mesma.",
+  'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
+      "Última atualização recusada ({date}): a ligação não deu uma lista (uma página web ou uma lista vazia). A lista guardada mantém-se.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

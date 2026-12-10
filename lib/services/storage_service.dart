@@ -12,6 +12,7 @@ import '../models/viewer_profile.dart';
 import '../models/profile_copy.dart';
 import 'profile_photos.dart';
 import 'local_playlist_files.dart';
+import 'm3u_refusal.dart';
 import 'playlist_user_agent.dart';
 import 'sync_profile_match.dart' show syncProfileNameKey;
 import '../utils/adult_groups.dart';
@@ -2680,6 +2681,40 @@ class StorageService {
         time.toIso8601String(),
       );
 
+  /// An M3U link's schedule starts the first time it is looked at: a link
+  /// with no saved update time (every one made before links had a schedule)
+  /// is not due at the launch after the update, its interval starts now.
+  /// Xtream keeps "no time = due".
+  DateTime m3uScheduleStart(String playlistId) {
+    final last = getLastFullSyncAt(playlistId);
+    if (last != null) return last;
+    final now = DateTime.now();
+    unawaited(setLastFullSyncAt(playlistId, now));
+    return now;
+  }
+
+  /// What the last scheduled update of an M3U link got wrong (device-only).
+  M3uRefusal? getM3uRefusal(String playlistId) => M3uRefusal.fromJsonString(
+      _prefs.getString('${AppConstants.keyM3uRefusal}_$playlistId'));
+
+  Future<void> setM3uRefusal(String playlistId, M3uRefusal? refusal) async {
+    final key = '${AppConstants.keyM3uRefusal}_$playlistId';
+    if (refusal == null) {
+      if (_prefs.containsKey(key)) await _prefs.remove(key);
+    } else {
+      await _prefs.setString(key, jsonEncode(refusal.toJson()));
+    }
+  }
+
+  /// Entries in an M3U link's saved list; null = not known yet.
+  int? getM3uEntries(String playlistId) =>
+      _prefs.getInt('${AppConstants.keyM3uEntries}_$playlistId');
+
+  Future<void> setM3uEntries(String playlistId, int entries) async {
+    if (getM3uEntries(playlistId) == entries) return;
+    await _prefs.setInt('${AppConstants.keyM3uEntries}_$playlistId', entries);
+  }
+
   /// When Update Content's one-request list last failed on this playlist's
   /// server: one request per category for a week after (no wasted wait at
   /// every update). Null = never, or it worked since.
@@ -3098,6 +3133,8 @@ class StorageService {
     AppConstants.keyPlayedAt,
     AppConstants.keyTraktPausedHidden,
     AppConstants.keyLastFullSyncAt,
+    AppConstants.keyM3uRefusal,
+    AppConstants.keyM3uEntries,
     // TMDB programme pictures found on this device: a cache.
     AppConstants.keyProgrammeArtCache,
     AppConstants.keyXtreamListFailed,
