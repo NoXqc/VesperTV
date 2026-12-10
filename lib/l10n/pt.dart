@@ -5678,6 +5678,7 @@ const Map<String, String> kPt = {
   "Let someone you trust help from their phone or TV": "Deixe alguém de confiança ajudar a partir do telemóvel ou da TV",
   "Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.": "Mostra um código. A pessoa que ajuda escreve-o no VesperTV (Definições > Ajuda > Ajudar alguém) ou em pair.vespertv.app/help, e depois vê este ecrã e carrega nos seus botões. Primeiro diz que sim e pode pará-lo a qualquer momento.",
   "{name} is helping you · Hold Back to stop": "{name} está a ajudar · Mantenha Voltar premido para parar",
+  "{name} is helping you · Stop it in Settings > Help": "{name} está a ajudar · Pare em Definições > Ajuda",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
