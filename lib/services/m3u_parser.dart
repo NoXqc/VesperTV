@@ -319,7 +319,8 @@ class M3uParser {
       Set<String> favorites = const {},
       Map<String, String> epgOverrides = const {},
       void Function(int bytes)? onProgress,
-      String? userAgent}) async {
+      String? userAgent,
+      bool verifyReply = true}) async {
     // The playlist's DNS / WireGuard tunnel for the isolate's download (its
     // tunnel's engine starts here; one that can't fails the load).
     final route = await PlaylistDns.instance.routeFor(playlistId);
@@ -327,7 +328,7 @@ class M3uParser {
     progress.listen((bytes) => onProgress?.call(bytes as int));
     try {
       return await _runInIsolate(url, playlistId, saveTo, progress.sendPort,
-          favorites, epgOverrides, route, userAgent);
+          favorites, epgOverrides, route, userAgent, verifyReply);
     } catch (e) {
       throw friendlyError(e);
     } finally {
@@ -338,15 +339,18 @@ class M3uParser {
   /// A background load's failure in the user's words. Translated on the
   /// UI isolate: the background one has no language loaded.
   static Object friendlyError(Object e) => switch (e) {
-        M3uHttpError() => Exception(tr(
-            'Failed to load playlist from {host} (HTTP {code})',
-            {'host': e.host, 'code': e.code})),
-        M3uStalledError() => Exception(tr(
-            'The server stopped sending the playlist after {mb} MB. Try again later.',
-            {'mb': e.bytes >> 20})),
-        M3uNoAnswerError() => Exception(tr(
-            'The server did not answer within {s} seconds.',
-            {'s': firstByteLimit.inSeconds})),
+        M3uHttpError() => M3uLoadError(
+            tr('Failed to load playlist from {host} (HTTP {code})',
+                {'host': e.host, 'code': e.code}),
+            'HTTP ${e.code}'),
+        M3uStalledError() => M3uLoadError(
+            tr('The server stopped sending the playlist after {mb} MB. Try again later.',
+                {'mb': e.bytes >> 20}),
+            'the download stopped'),
+        M3uNoAnswerError() => M3uLoadError(
+            tr('The server did not answer within {s} seconds.',
+                {'s': firstByteLimit.inSeconds}),
+            'no answer'),
         // Its text ends with the full link, password included.
         http.ClientException() when e.message.contains('before full header') =>
           Exception(tr('The server closed the connection without answering.')),
@@ -369,7 +373,8 @@ class M3uParser {
           Set<String> favorites,
           Map<String, String> epgOverrides,
           PlaylistNetRoute? route,
-          String? userAgent) =>
+          String? userAgent,
+          bool verifyReply) =>
       Isolate.run(() async {
         // HttpOverrides.global is per isolate: the playlist's routing here.
         PlaylistDns.installRoute(route);
@@ -379,6 +384,7 @@ class M3uParser {
             playlistId: playlistId,
             saveTo: saveTo,
             userAgent: userAgent,
+            verifyReply: verifyReply,
             onBytes: progress.send,
             onGuides: (urls) => guides = urls,
             onPlayerApi: (path) => playerApi = (path: path)));
@@ -425,10 +431,15 @@ class M3uParser {
   ///
   /// [userAgent]: the playlist's User-Agent (`PlaylistUserAgent`); null =
   /// Dart's default, as before.
+  ///
+  /// [verifyReply]: refuse a web page or a list with no entry
+  /// ([M3uBadReplyError]). Off for the saved copy read back at launch: that
+  /// one is restored as it is, even empty.
   static Future<List<Channel>> fetchAndParse(String url,
       {required String playlistId,
       String? saveTo,
       String? userAgent,
+      bool verifyReply = true,
       void Function(int bytes)? onBytes,
       Duration stall = stallLimit,
       Future<void>? Function(Channel entry)? onEntry,
@@ -457,12 +468,31 @@ class M3uParser {
           })
           .transform(const Utf8Decoder(allowMalformed: true))
           .transform(const LineSplitter());
+      // A link that answers a web page (Google Drive's virus-scan warning,
+      // a quota or sign-in page) or no entry at all is no playlist: never
+      // let it replace a good saved list (M3uBadReplyError).
+      var entries = 0;
+      var checkedStart = false;
       await for (final line in lines) {
+        if (verifyReply && !checkedStart) {
+          // A byte order mark in front of the first line (a UTF-8 file
+          // saved by Windows tools) is not part of it.
+          final first = line.startsWith('\uFEFF') ? line.substring(1) : line;
+          if (first.trim().isNotEmpty) {
+            checkedStart = true;
+            if (first.trimLeft().startsWith('<')) {
+              throw const M3uBadReplyError('html');
+            }
+          }
+        }
         final entry = state.consumeLine(line);
-        if (entry == null || onEntry == null) continue;
+        if (entry == null) continue;
+        entries++;
+        if (onEntry == null) continue;
         final pending = onEntry(entry);
         if (pending != null) await pending;
       }
+      if (verifyReply && entries == 0) throw const M3uBadReplyError('empty');
       if (sink != null) {
         await sink.close();
         await part!.rename(saveTo!);
@@ -528,6 +558,33 @@ class M3uHttpError implements Exception {
 
   @override
   String toString() => 'Failed to load playlist from $host (HTTP $code)';
+}
+
+/// A failed playlist download in the viewer's words ([toString], like an
+/// `Exception`'s), with [reason] kept for Send log (no address in it).
+class M3uLoadError implements Exception {
+  const M3uLoadError(this.message, this.reason);
+  final String message;
+  final String reason;
+
+  @override
+  String toString() => 'Exception: $message';
+}
+
+/// The link answered, but not with a playlist: a web page ([reason]
+/// `html`: Google Drive's virus-scan warning, a quota or sign-in page), no
+/// entry at all (`empty`), or far fewer than the saved list had (`cut`,
+/// scheduled updates only). Nothing is stored from it.
+class M3uBadReplyError implements Exception {
+  const M3uBadReplyError(this.reason, [this.detail = '']);
+  final String reason;
+  final String detail;
+
+  /// Shown to the viewer (made on the UI isolate: the thrown copy is
+  /// read there, where the language is loaded).
+  @override
+  String toString() => tr(
+      'The link did not give a playlist: a web page or an empty list came back. Try again later.');
 }
 
 /// An M3U list split the way the app reads it: by group (in first-seen

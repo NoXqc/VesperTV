@@ -21,6 +21,7 @@ import 'catalog_database.dart';
 import 'gone_series.dart';
 import 'xtream_api_service.dart' show XtreamHttpError;
 import 'content_updates.dart';
+import 'm3u_refusal.dart';
 import 'channel_name_events.dart';
 import 'epg_service.dart';
 import 'live_stream_format.dart';
@@ -759,6 +760,10 @@ class PlaylistManager extends ChangeNotifier {
   /// Playlists XtreamSwitch looked at this run: asked once, not at every
   /// update.
   final _xtreamAsked = <String>{};
+
+  /// Tests: the Xtream login of each link may be asked for again.
+  @visibleForTesting
+  void debugForgetXtreamAsked() => _xtreamAsked.clear();
 
   /// A link found without a usable Xtream login is asked again after this
   /// ([StorageService.getXtreamSwitchChecked]; a new link at once).
@@ -4758,8 +4763,13 @@ class PlaylistManager extends ChangeNotifier {
 
   // --- Full catalog sync ------------------------------------------------
 
-  /// True if *any* enabled Xtream playlist is due for a full sync — see
-  /// `PlaylistSession.needsFullSync`. main.dart checks this once at
+  /// What the last scheduled update of an M3U link got wrong, for its
+  /// Updates tab (null = nothing, or it worked since).
+  M3uRefusal? m3uRefusalOf(String playlistId) =>
+      _storage.getM3uRefusal(playlistId);
+
+  /// True if *any* enabled Xtream playlist, or M3U link, is due for a full
+  /// sync — see `PlaylistSession.needsFullSync`. main.dart checks this once at
   /// startup to decide whether to block behind [runFullCatalogSync].
   bool needsFullSync() => _loadedSessionsSorted.any((s) => s.needsFullSync());
 
@@ -4776,7 +4786,11 @@ class PlaylistManager extends ChangeNotifier {
   /// automatic launch-time sync (main.dart, gated by [needsFullSync]) and
   /// every manual "Update Content" trigger, which always re-syncs
   /// everything unconditionally rather than only what's technically stale.
-  Future<void> runFullCatalogSync() async {
+  ///
+  /// [dueM3u]: the launch-time sync also reads again the M3U links that are
+  /// due (Update content every, [PlaylistSession.updatesOnSchedule]). The
+  /// manual Update Content leaves them to its own download of every M3U.
+  Future<void> runFullCatalogSync({bool dueM3u = false}) async {
     _fullSyncStarted();
     try {
       for (final session in _loadedSessionsSorted.where((s) => s.isXtream)) {
@@ -4784,11 +4798,33 @@ class PlaylistManager extends ChangeNotifier {
         notifyListeners();
         await session.runFullCatalogSync();
       }
+      if (dueM3u) {
+        for (final session
+            in _loadedSessionsSorted.where((s) => s.needsFullSync()).toList()) {
+          if (session.isXtream) continue;
+          _foregroundSession = session;
+          notifyListeners();
+          await _updateM3u(session);
+        }
+      }
     } finally {
       _fullSyncEnded();
     }
     _invalidateFavoriteCatalog(clear: true);
     await ensureFavoriteCatalogLoaded();
+  }
+
+  /// A due M3U link's update: the link again ([PlaylistSession
+  /// .runScheduledM3uUpdate]: a bad answer keeps the saved list), or its
+  /// Xtream login when the link turns out to be an Xtream panel's get.php
+  /// ([_switchToXtream], the same rules as Update Content). True = done.
+  /// [closedApp]: the closed-app job never switches a playlist to its
+  /// Xtream login (it changes the playlist's channels: launch and Update
+  /// Content do it, with someone there).
+  Future<bool> _updateM3u(PlaylistSession session,
+      {bool closedApp = false}) async {
+    if (!closedApp && await _startThroughXtream(session)) return true;
+    return session.runScheduledM3uUpdate();
   }
 
   /// Full syncs running: a launch sync may still be going behind the app
@@ -4829,10 +4865,26 @@ class PlaylistManager extends ChangeNotifier {
   /// when Android lets the hidden app run again. Returning at once ended the
   /// job ("playlists=0/1 took=0s" every hour in Send logs) and Android 14
   /// froze the app again mid-sync, so it never finished.
+  ///
+  /// [closedApp]: the job with the app closed: an M3U link is read only when
+  /// its saved list has at most [ContentDue.closedAppM3uLimit] entries (a
+  /// bigger one waits for the launch: its import can't be cut short), and
+  /// is never switched to its Xtream login.
   Future<(int, int)> runDueCatalogSync(
-      {bool Function()? stop, bool early = false}) async {
-    bool due(PlaylistSession s) => s.needsFullSync(
+      {bool Function()? stop,
+      bool early = false,
+      bool closedApp = false}) async {
+    bool wanted(PlaylistSession s) => s.needsFullSync(
         early: early ? ContentDue.earlyFor(s.profile.syncInterval) : null);
+    bool due(PlaylistSession s) {
+      if (!wanted(s)) return false;
+      if (!closedApp || s.isXtream) return true;
+      if (ContentDue.closedAppM3u(_storage, s.profile)) return true;
+      debugPrint('M3uUpdate: "${s.profile.name}" is due but has '
+          '${_storage.getM3uEntries(s.profile.id) ?? 'an unknown number of'} '
+          'entries: left for the next launch');
+      return false;
+    }
     while (_fullSyncsIdle != null) {
       if (stop?.call() ?? false) {
         return (0, _loadedSessionsSorted.where(due).length);
@@ -4850,7 +4902,10 @@ class PlaylistManager extends ChangeNotifier {
         if (stop?.call() ?? false) break;
         _foregroundSession = session;
         notifyListeners();
-        if (await session.runFullCatalogSync(stop: stop)) synced++;
+        final done = session.isXtream
+            ? await session.runFullCatalogSync(stop: stop)
+            : await _updateM3u(session, closedApp: closedApp);
+        if (done) synced++;
       }
     } finally {
       _fullSyncEnded();

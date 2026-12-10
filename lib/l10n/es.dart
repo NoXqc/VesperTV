@@ -5681,6 +5681,19 @@ const Map<String, String> kEs = {
       "Una app de IA quiere marcar {title} como visto.",
   "An AI app wants to mark {title} as unwatched.":
       "Una app de IA quiere marcar {title} como no visto.",
+  // Playlist Manager: the pane's tabs.
+  "Overview": "Resumen",
+  "Updates": "Actualizaciones",
+  "Connection": "Conexión",
+  "Login": "Cuenta",
+  'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
+      "Esta lista no tiene películas ni series. Vienen con un acceso Xtream Codes (servidor, usuario y contraseña).",
+  'The link did not give a playlist: a web page or an empty list came back. Try again later.':
+      "El enlace no devolvió una lista: llegó una página web o una lista vacía. Inténtalo más tarde.",
+  'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':
+      "Última actualización rechazada ({date}): el enlace dio {n} entradas y la lista guardada tiene {m}. Act. contenido aplica la nueva lista de todos modos.",
+  'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
+      "Última actualización rechazada ({date}): el enlace no dio una lista (una página web o una lista vacía). Se conserva la lista guardada.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

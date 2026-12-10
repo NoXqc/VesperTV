@@ -1796,3 +1796,29 @@ tint, bevel, shadow), `_SelectableRow` / `_GroupRow` drop the 4 % white wash, `P
 black with its light edge (no gradient, sheen, shadow; frosted / V-Musik glass untouched). Focused rows keep fill + ring,
 the selected row its marker, group colours / live styles draw. Settings pages, dialogs, Home page, Media Hub: unchanged
 (no scope). The full-video guide's scrims (guide transparency) are the user's own and stay. test/oled_black_test.dart.
+
+## Playlist Manager: tabs (2026-12-10, Claude, `claude/playlist-tabs`)
+Owner + a Google TV Streamer user: the playlist pane was two columns, the right one (Content Overview, Full Catalog Sync,
+DNS, WireGuard, User agent) far longer than the left, so scrolling left the left empty and "not intuitive". A playlist's page
+(`_PlaylistDetailsPane`, playlist_manager_screen.dart) now keeps its header (name, Edit login, Delete) and has a row of tabs
+(`GlassFilterChip`, the Expand catalog's chips) with one screenful each:
+- **Overview**: Playlist enabled, Profiles (2+ profiles), In use now (Xtream with a known limit), content counts + Last
+  updated / Added, Group Management, Hidden Channels. **Updates**: Update content every + Update automatically (Xtream login
+  *and* M3U link, see dev-notes/closed-app-updates.md "M3U links"), Xtream: Live stream format: HLS; M3U without movies / shows:
+  a line that those come with an Xtream login; a file playlist: no schedule, the "choose it again" note. **Connection**: DNS,
+  WireGuard (where supported), User agent, Backup Servers (Xtream). **Login**: Login Details, the M3U URL or the File rows.
+  The M3U **Updates** tab also shows the last refused scheduled update in one line (`playlist-update-refused`: a web page /
+  empty list, or a much smaller list with "Update Content applies the new list anyway"; `PlaylistManager.m3uRefusalOf`).
+  No tab is ever empty (the User agent is on every platform), so none is hidden.
+- **Remote** (explicit, CLAUDE.md section 10): Right from the list / a tap on a row = `_PaneEntry.enter` (Playlist enabled on
+  Overview, else the tab showing); Up from a column's first control = the tab; Left / Right move the tabs and show the one
+  reached (the last stays); Down = the first control (`_firstControl`: highest, then leftmost focusable under the body;
+  none = stays), brought into view (`revealOnScreenSoon`: the tab's body may be scrolled). Left elsewhere in the pane
+  (`playlistPaneLeft`): the control on the left in the same band when there is one (Edit beside Delete, the left button of
+  a row), else back to the list; never while typing in a gated text field (that Left is the cursor's). Two columns side by side (>= 640 px) cross
+  with Right / Left to the other's first control; narrower stacks them and the tabs scroll sideways. A page is made again for
+  another playlist, so it starts on Overview.
+- Strings (8 x 8): Overview, Updates, Connection, Login, the no-movies line, the "link did not give a playlist" error and the
+  two "Last update refused" lines.
+- Tests: test/playlist_manager_screen_test.dart (group 'playlist tabs').
+

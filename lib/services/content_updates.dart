@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../l10n/l10n.dart';
+import '../models/playlist_profile.dart';
 import 'catalog_database.dart';
 import 'epg_service.dart';
 import 'playlist_manager.dart';
@@ -191,16 +192,52 @@ class ContentDue {
   }
 
   /// Playlist id -> when the job syncs it next: [earlyFor] before its full
-  /// sync is due. Only enabled Xtream playlists sync
-  /// (`PlaylistSession.needsFullSync`).
+  /// sync is due. Only enabled Xtream playlists and M3U links sync
+  /// (`PlaylistSession.needsFullSync`; a playlist from a file never does).
   static Map<String, DateTime> playlists(StorageService storage) => {
         for (final p in storage.getPlaylists())
           if (p.enabled && p.isXtream)
             p.id: storage
                     .getLastFullSyncAt(p.id)
                     ?.add(p.syncInterval - earlyFor(p.syncInterval)) ??
-                _overdue,
+                _overdue
+          else if (p.enabled &&
+              updatesOnSchedule(p) &&
+              closedAppM3u(storage, p))
+            p.id: _m3uDue(storage, p),
       };
+
+  /// An M3U link's next update: its interval from the last update (the
+  /// first time it is looked at, for a link from before it had a schedule),
+  /// and not before a refused one may be tried again.
+  static DateTime _m3uDue(StorageService storage, PlaylistProfile p) {
+    final due = storage
+        .m3uScheduleStart(p.id)
+        .add(p.syncInterval - earlyFor(p.syncInterval));
+    final refusal = storage.getM3uRefusal(p.id);
+    final retry = refusal?.nextTry(p.syncInterval);
+    return retry != null && retry.isAfter(due) ? retry : due;
+  }
+
+  /// The most entries an M3U link's saved list may have for the closed-app
+  /// job to read it again: bigger ones update at launch (the import cannot
+  /// be cut short and holds the box for minutes).
+  static const closedAppM3uLimit = 50000;
+
+  /// A link whose saved list is known and small enough for the closed-app
+  /// job.
+  static bool closedAppM3u(StorageService storage, PlaylistProfile p) {
+    final entries = storage.getM3uEntries(p.id);
+    return entries != null && entries <= closedAppM3uLimit;
+  }
+
+  /// An M3U link is read again on its schedule; a file, or no link, never
+  /// (`PlaylistSession.updatesOnSchedule`).
+  static bool updatesOnSchedule(PlaylistProfile p) =>
+      !p.isXtream &&
+      !p.localFile &&
+      (p.m3uUrl?.isNotEmpty ?? false) &&
+      !p.m3uUrl!.startsWith('file:');
 
   static bool guideDue(StorageService storage, DateTime now) =>
       !(guide(storage)?.isAfter(now) ?? true);
@@ -354,8 +391,8 @@ void contentUpdateBackgroundMain() {
           await m.ensureLiveChannelsLoaded();
           return service.refreshOnce(m.epgSources());
         },
-        syncPlaylists: () => manager!
-            .runDueCatalogSync(stop: () => stopReason() != null, early: true),
+        syncPlaylists: () => manager!.runDueCatalogSync(
+            stop: () => stopReason() != null, early: true, closedApp: true),
       ).run();
       await ContentUpdates.saveNextDue(storage);
       await bridge.invokeMethod<void>('finish', outcome.toJson());

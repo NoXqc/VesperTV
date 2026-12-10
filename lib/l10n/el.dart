@@ -5657,6 +5657,19 @@ const Map<String, String> kEl = {
       "Μια εφαρμογή AI θέλει να σημειώσει το {title} ως παρακολουθημένο.",
   "An AI app wants to mark {title} as unwatched.":
       "Μια εφαρμογή AI θέλει να σημειώσει το {title} ως μη παρακολουθημένο.",
+  // Playlist Manager: the pane's tabs.
+  "Overview": "Επισκόπηση",
+  "Updates": "Ενημερώσεις",
+  "Connection": "Σύνδεση",
+  "Login": "Λογαριασμός",
+  'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
+      "Αυτή η λίστα δεν έχει ταινίες ή σειρές. Έρχονται με σύνδεση Xtream Codes (διακομιστής, όνομα χρήστη και κωδικός).",
+  'The link did not give a playlist: a web page or an empty list came back. Try again later.':
+      "Ο σύνδεσμος δεν έδωσε λίστα: επέστρεψε ιστοσελίδα ή κενή λίστα. Δοκιμάστε ξανά αργότερα.",
+  'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':
+      "Η τελευταία ενημέρωση απορρίφθηκε ({date}): ο σύνδεσμος έδωσε {n} εγγραφές, η αποθηκευμένη λίστα έχει {m}. Η Ενημέρωση περιεχομένου εφαρμόζει πάντως τη νέα λίστα.",
+  'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
+      "Η τελευταία ενημέρωση απορρίφθηκε ({date}): ο σύνδεσμος δεν έδωσε λίστα (μια ιστοσελίδα ή μια κενή λίστα). Η αποθηκευμένη λίστα μένει.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

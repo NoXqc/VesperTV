@@ -8,9 +8,10 @@ device-only (`vesper_content_updates`: not transferred or synced). Request relay
 An hourly WorkManager job (`ContentUpdateWorker.kt`, constraints: network, battery and storage
 not low) refreshes, on the app's own schedules:
 1. the guide, when it's older than Settings > EPG refresh interval;
-2. each enabled Xtream playlist due for a full sync (its "Update content every"), one at a time.
-
-M3U playlists aren't synced (the app never syncs them automatically either).
+2. each enabled Xtream playlist due for a full sync (its "Update content every"), one at a time;
+3. each enabled **M3U link** due (2026-12-10: the same "Update content every" / "Update automatically", `PlaylistSession
+   .updatesOnSchedule`): the link is downloaded again, never a playlist from a file (`localFile`). A scheduled download
+   never replaces a good saved list with a bad one: see "M3U links" below.
 
 ## How
 - `ContentDue` (content_updates.dart) decides from prefs alone. Each run writes the next due time
@@ -85,3 +86,43 @@ a launch can update. Emulator check of 1: `date` six months back, force-stop, st
 back to now = TIME_SET -> `VesperWorkClock` line, `dumpsys jobscheduler` wait back to < 1 h.
 Tests: test/content_updates_test.dart (early window, forced pass waits for the warm-up, the job
 waits for a running full sync), test/epg_guide_priority_test.dart (refreshOnce waits).
+
+## M3U links (2026-12-10, `claude/playlist-tabs`)
+Dwayne (Google TV Streamer): an EPGenius M3U on Google Drive that its maker updates every few hours; VesperTV only read it
+again on a manual Update Content. Owner: "there is no reason" M3U can't be scheduled like Xtream.
+- **Due:** `PlaylistSession.needsFullSync` = `isXtream || updatesOnSchedule` (an M3U link: not `localFile`, not a `file:`
+  link, link set). Same interval / `autoSync` / `lastFullSyncAt` as Xtream (default 1 day, 1 / 3 / 6 h choices). Every
+  successful `loadFromUrl` (Add Playlist, Update Content, scheduled) sets `lastFullSyncAt`, so a manual Update Content
+  restarts the interval. **An M3U link with no saved time (every one made before links had a schedule) is not due at the
+  first launch after the update: its interval starts then** (`StorageService.m3uScheduleStart` seeds `lastFullSyncAt` to
+  now, in `needsFullSync` and `ContentDue`); Xtream keeps "no time = due". `ContentDue.playlists` includes M3U links
+  (`ContentDue.updatesOnSchedule`), so the hourly job counts them in `playlists=synced/due`.
+- **Run:** launch: `PlaylistManager.runFullCatalogSync(dueM3u: true)` (main.dart, both call sites) reads the due M3U links
+  after the Xtream ones, behind the same question / `dueSyncIsAutomatic` / "Updating Content" screen; the manual Update
+  Content still downloads every M3U itself (`tv_home_screen._refreshPlaylist`), so it does not pass `dueM3u`. Closed-app
+  job and app-alive run: `runDueCatalogSync(closedApp: true)` -> `_updateM3u(closedApp: true)`: **no XtreamSwitch there**
+  (launch and Update Content keep `_startThroughXtream`: it changes the playlist's channel ids, someone should be there),
+  then `PlaylistSession.runScheduledM3uUpdate`. **Only lists whose saved copy has <= 50,000 entries**
+  (`ContentDue.closedAppM3uLimit`; the size is kept per playlist, `StorageService.setM3uEntries`, unknown = not yet
+  loaded = left to launch): bigger ones update at launch only, and the Send log says `M3uUpdate: "name" is due but has N
+  entries: left for the next launch`. Stop is checked before each list; the download itself is one isolate import, **a
+  stop request (app opened, time) cannot interrupt it**, it ends the run after that playlist.
+- **Never a bad list over a good one:** `M3uParser.fetchAndParse` throws `M3uBadReplyError` for a reply whose first line
+  starts with `<` (Google Drive's scan warning, quota and sign-in pages) and for one with no entry at all (also on a manual
+  load: that shows "The link did not give a playlist..." instead of silently emptying the playlist). A scheduled update also
+  refuses a list under a fifth of the saved one when that had 100+ entries (`_cutLimit`, `M3uImport` `keepAtLeast`: checked
+  before `finishM3uImport` removes the old rows). A byte order mark in front of the first line is ignored by the web-page
+  check. The saved copy read back at launch is **not** checked (`verifyReply: false`: restored as it is, even empty).
+  A refused update changes nothing (no error on the playlist, counts and `lastFullSyncAt` stay) and is remembered per
+  playlist on this device (`M3uRefusal`, key `nox_m3u_refusal_<id>`, never synced / transferred): **it is tried again after
+  min(its interval, 2 h)**, not at every check. **The same smaller list within 10 % three times in a row is taken** (a real
+  lineup cut: `M3uRefusal.least` lowers the floor after two such refusals; log `M3uUpdate: took the smaller list`). A good
+  update clears it. The Updates tab shows the last refusal of a web page / empty list / much smaller list in one line
+  (`Last update refused (<date>): ...`; plain network failures are not shown).
+- **Send log** (app running): `M3uUpdate: 3 -> 5 entries, took 4 s` or `M3uUpdate: kept the saved list: <the link answered a
+  web page, not a playlist | the link answered no playlist entries | the new list is much smaller (N entries) | HTTP 403 |
+  the download stopped | no answer>`; never the address. The headless run prints nothing, as before.
+- Tests: test/m3u_scheduled_update_test.dart (seeded first look / due / file never, `ContentDue` incl. the size limit, HTML /
+  BOM + HTML / empty / header-only / HTTP 403 / cut / three-times acceptance / backoff / good answer, manager launch +
+  closed-app paths with the real import, no Xtream switch from the job, big list left to launch).
+

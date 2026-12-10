@@ -5526,6 +5526,19 @@ const Map<String, String> kPl = {
       "Aplikacja AI chce oznaczyć {title} jako obejrzane.",
   "An AI app wants to mark {title} as unwatched.":
       "Aplikacja AI chce oznaczyć {title} jako nieobejrzane.",
+  // Playlist Manager: the pane's tabs.
+  "Overview": "Przegląd",
+  "Updates": "Aktualizacje",
+  "Connection": "Połączenie",
+  "Login": "Logowanie",
+  'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
+      "Ta lista nie ma filmów ani seriali. Są dostępne z logowaniem Xtream Codes (serwer, nazwa użytkownika i hasło).",
+  'The link did not give a playlist: a web page or an empty list came back. Try again later.':
+      "Link nie zwrócił playlisty: wróciła strona internetowa lub pusta lista. Spróbuj ponownie później.",
+  'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':
+      "Ostatnia aktualizacja odrzucona ({date}): link dał {n} pozycji, zapisana lista ma {m}. Aktualizuj zawartość i tak zastosuje nową listę.",
+  'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
+      "Ostatnia aktualizacja odrzucona ({date}): link nie dał playlisty (strona internetowa lub pusta lista). Zapisana lista zostaje.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -263,6 +263,9 @@ void main() {
         child: MaterialApp(
             theme: ThemeData.dark(), home: const PlaylistManagerScreen())));
     await tester.pumpAndSettle();
+    // The login rows are on the Login tab.
+    await tester.tap(find.byKey(const ValueKey('playlist-tab-login')));
+    await tester.pumpAndSettle();
     expect(find.text('File'), findsOneWidget);
     expect(find.text('My List.m3u'), findsOneWidget);
     expect(find.text(picked.uri.toString()), findsNothing);

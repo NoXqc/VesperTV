@@ -25,6 +25,7 @@ import 'gone_series.dart';
 import 'channel_name_events.dart';
 import 'm3u_import.dart';
 import 'm3u_parser.dart';
+import 'm3u_refusal.dart';
 import 'startup_jobs.dart';
 import 'storage_service.dart';
 import 'xtream_api_service.dart';
@@ -1293,6 +1294,9 @@ class PlaylistSession {
 
   void _useM3uImport(M3uImported imported) {
     _useM3uList(imported.live);
+    _m3uEntries = (imported.counts['tv'] ?? 0) +
+        (imported.counts['vod'] ?? 0) +
+        (imported.counts['series'] ?? 0);
     vodCategories = [
       for (final g in imported.vodGroups) XtreamCategory(id: g, name: g)
     ];
@@ -1305,10 +1309,13 @@ class PlaylistSession {
     seriesCategoryTotalCount.clear();
     categoryFailureCounts.clear();
     m3uCatalogInDb = true;
+    _noteM3uEntries();
   }
 
   Future<M3uImported> _importM3u(String url, String catalogPath,
-          {void Function(int bytes)? onProgress}) =>
+          {void Function(int bytes)? onProgress,
+          int? keepAtLeast,
+          bool verifyReply = true}) =>
       M3uImport.run(url,
           playlistId: profile.id,
           catalog: catalogDb,
@@ -1317,7 +1324,9 @@ class PlaylistSession {
           favoriteSeries: favoriteSeriesIds(),
           epgOverrides: epgIdOverrides,
           onProgress: onProgress,
-          userAgent: PlaylistUserAgent.of(profile));
+          userAgent: PlaylistUserAgent.of(profile),
+          keepAtLeast: keepAtLeast,
+          verifyReply: verifyReply);
 
   /// The copies of the whole list older builds kept (all text / all JSON).
   Future<void> _deleteOldM3uCopies() async {
@@ -1378,7 +1387,7 @@ class PlaylistSession {
         note(0);
         try {
           _useM3uImport(await _importM3u(Uri.file(source).toString(), catalog,
-              onProgress: note));
+              onProgress: note, verifyReply: false));
         } finally {
           startupNote.value = null;
         }
@@ -1409,7 +1418,9 @@ class PlaylistSession {
             Uri.file(source).toString(),
             playlistId: profile.id,
             favorites: favoriteIds(),
-            epgOverrides: epgIdOverrides));
+            epgOverrides: epgIdOverrides,
+            verifyReply: false));
+        _noteM3uEntries();
         debugPrint('M3uRestore: ${channels.length} entries from the saved '
             'copy in ${watch.elapsedMilliseconds} ms');
       } else {
@@ -1430,12 +1441,55 @@ class PlaylistSession {
     }
   }
 
-  Future<void> loadFromUrl(String url) async {
+  /// An M3U link (not a file) is read again on a schedule, like an Xtream
+  /// login's catalog: "Update content every" ([needsFullSync]).
+  bool get updatesOnSchedule =>
+      !isXtream &&
+      !profile.localFile &&
+      (profile.m3uUrl?.isNotEmpty ?? false) &&
+      !(profile.m3uUrl?.startsWith('file:') ?? false);
+
+  /// A due M3U playlist's update (launch question / closed-app job): the
+  /// link again, kept only when a real list came back. True = the new list
+  /// is in use; false = the saved one stays (and the playlist stays due).
+  Future<bool> runScheduledM3uUpdate() async {
+    if (!updatesOnSchedule) return false;
+    return loadFromUrl(profile.m3uUrl!, scheduled: true);
+  }
+
+  /// Why a scheduled update kept the saved list, for Send log (no address).
+  static String m3uFailReason(Object e) => switch (e) {
+        M3uBadReplyError(reason: 'html') =>
+          'the link answered a web page, not a playlist',
+        M3uBadReplyError(reason: 'empty') =>
+          'the link answered no playlist entries',
+        M3uBadReplyError(reason: 'cut', :final detail) =>
+          'the new list is much smaller ($detail entries)',
+        M3uBadReplyError() => 'not a playlist',
+        M3uLoadError(:final reason) => reason,
+        M3uHttpError(:final code) => 'HTTP $code',
+        M3uStalledError() => 'the download stopped',
+        M3uNoAnswerError() => 'no answer',
+        _ => e.runtimeType.toString(),
+      };
+
+  /// [scheduled]: an update of a list already in use (Update content every,
+  /// at launch or with the app closed): it never replaces a good saved list
+  /// with a bad answer, shows no progress steps and leaves the playlist's
+  /// error and counts alone when it fails. Returns true when the new list
+  /// is in use.
+  Future<bool> loadFromUrl(String url, {bool scheduled = false}) async {
     _listLoading = true;
-    error = null;
-    lastLoadSummary = null;
+    if (!scheduled) {
+      error = null;
+      lastLoadSummary = null;
+    }
     loadingPhase = tr('Connecting to server...');
     onNotify();
+    final entriesBefore = _m3uEntries;
+    final lastRefusal = scheduled ? storage.getM3uRefusal(profile.id) : null;
+    final least = scheduled ? M3uRefusal.least(_cutLimit, lastRefusal) : null;
+    var done = false;
 
     final watch = Stopwatch()..start();
     // The download's size so far, shown instead of "Connecting to
@@ -1463,7 +1517,9 @@ class PlaylistSession {
       try {
         imported = catalog == null
             ? null
-            : await _importM3u(url, catalog, onProgress: showProgress);
+            : await _importM3u(url, catalog,
+                onProgress: showProgress,
+                keepAtLeast: least);
         parsed = imported != null
             ? null
             : await M3uParser.fetchAndParseInBackground(url,
@@ -1472,6 +1528,10 @@ class PlaylistSession {
                 epgOverrides: epgIdOverrides,
                 onProgress: showProgress,
                 userAgent: PlaylistUserAgent.of(profile));
+        // The same cut check for a list read in memory (no cache folder).
+        if (parsed != null && least != null && parsed.channels.length < least) {
+          throw M3uBadReplyError('cut', '${parsed.channels.length}');
+        }
       } finally {
         downloading = false;
       }
@@ -1493,25 +1553,30 @@ class PlaylistSession {
 
       // Brief staged reveal so the counts are readable, rather than flashing
       // by instantly — the parsing above is already done at this point.
-      loadingPhase =
-          tr('Finding live channels... ({p} found)', {'p': counts['tv']});
-      onNotify();
-      await Future.delayed(const Duration(milliseconds: 400));
+      // (Not for a scheduled update: nobody is watching it.)
+      if (!scheduled) {
+        loadingPhase =
+            tr('Finding live channels... ({p} found)', {'p': counts['tv']});
+        onNotify();
+        await Future.delayed(const Duration(milliseconds: 400));
 
-      loadingPhase = tr('Finding movies... ({p} found)', {'p': counts['vod']});
-      onNotify();
-      await Future.delayed(const Duration(milliseconds: 400));
+        loadingPhase =
+            tr('Finding movies... ({p} found)', {'p': counts['vod']});
+        onNotify();
+        await Future.delayed(const Duration(milliseconds: 400));
 
-      loadingPhase =
-          tr('Finding TV shows... ({p} found)', {'p': counts['series']});
-      onNotify();
-      await Future.delayed(const Duration(milliseconds: 400));
+        loadingPhase =
+            tr('Finding TV shows... ({p} found)', {'p': counts['series']});
+        onNotify();
+        await Future.delayed(const Duration(milliseconds: 400));
+      }
 
       if (imported != null) {
         _useM3uImport(imported);
       } else {
         _useM3uList(parsed!);
         m3uCatalogInDb = false;
+        _noteM3uEntries();
       }
       // A list this device downloaded: saved line ids may move on it.
       unawaited(storage.bumpLiveListGen(profile.id));
@@ -1528,15 +1593,42 @@ class PlaylistSession {
                 list.byTab['tv']!.isEmpty ? null : list.byTab['tv']!.first.url);
       }
 
-      loadingPhase = tr('Playlist added');
-      onNotify();
-      await Future.delayed(const Duration(milliseconds: 600));
+      // Every download of the link starts the next interval.
+      await storage.setLastFullSyncAt(profile.id, DateTime.now());
+      await storage.setM3uRefusal(profile.id, null);
+      done = true;
+      if (scheduled) {
+        if (lastRefusal != null &&
+            lastRefusal.kind == 'cut' &&
+            _m3uEntries < (_cutLimitOf(entriesBefore) ?? 0)) {
+          debugPrint('M3uUpdate: took the smaller list ($_m3uEntries '
+              'entries): the same size came back ${lastRefusal.count + 1} '
+              'times');
+        }
+        debugPrint('M3uUpdate: $entriesBefore -> $_m3uEntries entries, '
+            'took ${(watch.elapsedMilliseconds / 1000).round()} s');
+      } else {
+        loadingPhase = tr('Playlist added');
+        onNotify();
+        await Future.delayed(const Duration(milliseconds: 600));
+      }
     } catch (e) {
-      error = e.toString();
-      debugPrint('PlaylistSession[${profile.id}] error: $e');
-      debugPrint('M3uLoad: failed after ${watch.elapsedMilliseconds} ms, '
-          '${(received / 1048576).toStringAsFixed(1)} MB received '
-          '(${e.runtimeType})');
+      if (scheduled) {
+        // The saved list stays, and so does its last update time: the
+        // playlist is due again at the next check.
+        debugPrint('M3uUpdate: kept the saved list: ${m3uFailReason(e)}');
+        // And not tried again at every check: after min(interval, 2 h).
+        await storage.setM3uRefusal(
+            profile.id,
+            M3uRefusal.of(e, lastRefusal,
+                saved: entriesBefore, at: DateTime.now()));
+      } else {
+        error = e.toString();
+        debugPrint('PlaylistSession[${profile.id}] error: $e');
+        debugPrint('M3uLoad: failed after ${watch.elapsedMilliseconds} ms, '
+            '${(received / 1048576).toStringAsFixed(1)} MB received '
+            '(${e.runtimeType})');
+      }
     } finally {
       _listLoading = false;
       loadingPhase = null;
@@ -1544,6 +1636,7 @@ class PlaylistSession {
     }
     // See the matching call/comment at the end of loadFromXtream.
     _loadViewerScopedState();
+    return done;
   }
 
   /// All groups, in first-seen order, including hidden ones (used by the
@@ -1585,6 +1678,25 @@ class PlaylistSession {
   void _useM3uList(M3uList list) {
     channels = list.channels;
     _split = list;
+    _m3uEntries = list.channels.length;
+  }
+
+  /// Entries in the M3U list in use (live, movies and episodes), 0 = not
+  /// known: what a scheduled update is held against ([_cutLimit]).
+  int _m3uEntries = 0;
+
+  /// A scheduled update bringing fewer entries than this is a cut download,
+  /// not the new list (a list rarely loses four fifths of itself at once).
+  int? get _cutLimit => _cutLimitOf(_m3uEntries);
+
+  static int? _cutLimitOf(int entries) => entries >= 100 ? entries ~/ 5 : null;
+
+  /// The saved list's size, kept for the closed-app update (it leaves big
+  /// lists to the launch).
+  void _noteM3uEntries() {
+    if (_m3uEntries > 0) {
+      unawaited(storage.setM3uEntries(profile.id, _m3uEntries));
+    }
   }
 
   // --- Xtream mode ----------------------------------------------------------
@@ -2580,11 +2692,21 @@ class PlaylistSession {
   /// enough. [early]: due that much sooner (the closed-app job,
   /// `ContentDue.earlyFor`).
   bool needsFullSync({Duration? early}) {
-    if (!isXtream) return false;
-    final last = storage.getLastFullSyncAt(profile.id);
+    if (!isXtream && !updatesOnSchedule) return false;
+    // An M3U link's interval starts the first time it is looked at; an
+    // Xtream login with no time yet is due.
+    final last = isXtream
+        ? storage.getLastFullSyncAt(profile.id)
+        : storage.m3uScheduleStart(profile.id);
     if (last == null) return true;
-    return DateTime.now().add(early ?? Duration.zero).difference(last) >=
-        profile.syncInterval;
+    final now = DateTime.now();
+    if (now.add(early ?? Duration.zero).difference(last) <
+        profile.syncInterval) {
+      return false;
+    }
+    // A refused update is tried again after a while, not at every check.
+    final refusal = isXtream ? null : storage.getM3uRefusal(profile.id);
+    return refusal == null || !now.isBefore(refusal.nextTry(profile.syncInterval));
   }
 
   /// The blocking "Updating..." pass established players like TiviMate and
