@@ -74,7 +74,13 @@ typedef XmltvParseResult = ({
   Map<String, String> channelNames,
   Map<String, EpgChannelInfo> channels,
   Map<String, EpgProgram> nowPlaying,
-  Set<String> filled
+  Set<String> filled,
+  // The guide reached its closing tag (`</tv>`). A download that ends
+  // early but cleanly (a provider's xmltv.php stopped mid-way) reads
+  // without an error: without this the update took the missing channels
+  // for dropped and deleted their programmes (owner's Homatics,
+  // 2026-12-10: 1,290 of ~4,580 channels came back, TVA / Noovo / 4K empty).
+  bool complete
 });
 
 /// Parses XMLTV timestamps such as `20240101120000 +0000`.
@@ -165,6 +171,12 @@ Future<XmltvParseResult> parseXmltv(
   String? catalogDisplayName;
   String? catalogLogo;
   final parents = <String>[];
+  // The root element ended (or was `<tv/>`) and nothing started after it:
+  // the guide was read whole. By the root's own end tag, not by depth: the
+  // event reader doesn't check nesting, so a stray end tag would empty
+  // [parents] early.
+  var complete = false;
+  String? root;
 
   void finalizeProgramme() {
     if (channelId == null || startRaw == null || stopRaw == null) return;
@@ -243,6 +255,12 @@ Future<XmltvParseResult> parseXmltv(
     }
     if (event is XmlStartElementEvent) {
       final parent = parents.lastOrNull;
+      if (root == null) {
+        root = event.name;
+        complete = event.isSelfClosing;
+      } else {
+        complete = false;
+      }
       if (!event.isSelfClosing) parents.add(event.name);
       if (event.name == 'programme') {
         channelId = null;
@@ -324,6 +342,7 @@ Future<XmltvParseResult> parseXmltv(
           channelNames.putIfAbsent(id, () => catalogDisplayName!.trim());
         }
       }
+      if (event.name == root) complete = true;
       if (parents.isNotEmpty) parents.removeLast();
     }
     if (pending.length >= batchSize) await flush();
@@ -335,7 +354,8 @@ Future<XmltvParseResult> parseXmltv(
     channelNames: channelNames,
     channels: channels,
     nowPlaying: nowPlaying,
-    filled: filled
+    filled: filled,
+    complete: complete
   );
 }
 

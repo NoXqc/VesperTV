@@ -60,6 +60,17 @@ hours" on both devices (it syncs; the last update time and the guide itself don'
   sweep) instead of one delete each. Works whatever order the guide lists programmes in (a channel's rows are read
   once, kept until the end; only what's not sent again stays in memory). A failed guide skips `finishSync` (old rows
   stay), as before. The first update after installing writes every row once (old rows have no `h`).
+- **A guide that comes back short keeps what it left out (2026-12-10, owner's Homatics).** The provider's guide came
+  back with programmes for 1,290 channels instead of ~4,580 (71 s instead of ~240 s) and `finishSync` deleted the
+  other 3,294 channels' programmes (TVA, LCN, Noovo, the 4K and Français groups). A download that ends early but
+  cleanly reads without an error (package:xml's event reader doesn't check the document closed): `parseXmltv` now
+  says `complete` (the root element ended). Not complete = `finishSync(partial: true)`, nothing deleted. Complete but
+  the missing channels (filled before, still asked for, not an earlier guide's) outnumber the ones it sent and are 20+
+  (`EpgService.keepMissingChannels`) = their rows stay (`keepGone`), they count as this guide's for the later guides
+  (no second schedule mixed in), and the guide goes on the failed guides' retry (15 / 30 / 60 / 120 min). Hidden
+  channels, channels an earlier guide fills now and a few dropped channels are deleted as before. Kept rows end on
+  their own (the trim). Send log: `(..., N missing channel(s) kept)`, `guide <host> came back with N of its
+  channel(s) missing` / `cut short (no </tv>)`, `update took ...: 4 guide(s) loaded (1 short), 0 failed`.
 - **Read connection (Android only):** `EpgDatabase._readDb`: a second, read-only sqflite connection
   (`singleInstance: false`) for the guide's reads (`programmesFor`, `programmesBetween`, the sports slices, counts,
   stats); with WAL it reads the last saved state while a write runs, and sqflite gives it its own worker (main.dart:
