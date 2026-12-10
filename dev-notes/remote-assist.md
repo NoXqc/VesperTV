@@ -1,0 +1,74 @@
+# Remote assistance (owner, 2026-12-09)
+
+Owner: "If Mom calls me ... go to remote assistance. Have a code and a family member would be able to control
+Mom's box from their own [box] or their phone". Version 1 = **VesperTV only** (not the whole box, not other apps):
+the helper sees VesperTV's screen and presses its buttons. Box to box, phone to box, computer to box, or a web page.
+
+## Who does what
+- **Mom (the host)**: Settings > Help > **Remote assistance** shows a 6-digit code. When someone joins: "Let
+  <helper device> help you? Check number <NNNN>" (OK = yes). While a helper is connected a gold banner stays on screen
+  ("<helper> is helping you · Hold Back to stop"). Holding Back 3 s, leaving VesperTV, the helper leaving or 60 min
+  ends it. Nothing is kept afterwards.
+- **The helper**: Settings > Help > **Help someone** (any VesperTV: box, phone, computer, Apple) or
+  `https://pair.vespertv.app/help` (nothing to install). Type the code, read the check number to Mom, then see her
+  VesperTV and press its buttons: arrows, OK, Back, Home, Menu, Play/Pause, typing, and quick actions (Send log,
+  Reload the channel). Everything else the helper reaches with the remote.
+
+## What travels
+- **Frames**: the host captures its Flutter UI (the app root's `RepaintBoundary`, so every route, dialog and overlay;
+  native video surfaces show as black), at most every 350 ms and only when it changed, scaled to <= 960 px wide, JPEG
+  (Android: `Bitmap.compress` in `RemoteAssistBridge.kt`; elsewhere `package:image` on an isolate), ~30-70 KB.
+  A small status rides with each frame: playing channel / title, the screen's route name.
+- **Input**: key presses (Android key codes + a hold duration), text, quick actions. The Android host injects them
+  with `Activity.dispatchKeyEvent` (our own window: no permission needed; the same path as the real remote, so Fire OS
+  quirks, RemoteKeyService, TvTextFieldGate all behave as for Mom's remote). Text = `KeyCharacterMap` events
+  (VIRTUAL_KEYBOARD), the way a USB keyboard types into a focused field.
+- Host on Apple TV / iPhone / computers: **not in v1** (no way to inject presses there yet: The Senate checks tvOS).
+  Helper works everywhere (it's only a screen + HTTP).
+
+## Crypto
+- Each side makes a fresh X25519 key pair per session. Shared key = HKDF-SHA256(X25519 secret, salt = the 16 bytes
+  of the session id, info = `vespertv-assist-v1`), 32 bytes.
+- Every message / frame = AES-256-GCM: `nonce(12) || ciphertext || tag(16)`, AAD = `assist|<sid hex>|h2c` (host to
+  helper) or `assist|<sid hex>|c2h`. The relay only ever sees sealed bytes.
+- **Check number** = first 2 bytes of SHA-256(key || "check") as a big-endian number mod 10000, 4 digits with
+  zeros. Both screens show it; Mom accepts only if the helper reads the same number (stops a relay that swapped keys).
+- The 6-digit code only finds the session; it isn't a key. Single use, 10 min, failed joins limited per IP.
+
+## Relay (`tools/pair_relay/assist_link.py`, memory only)
+All calls send `X-VesperTV-App: 1`; session calls also `X-Assist-Token: <token>` (the caller's role comes from it).
+| Call | Body | Answer |
+|---|---|---|
+| `POST /api/assist/open` | `{"pk": b64url}` (host key) | `{"code","sid","token"}`; 429 past 20 opens/h/IP; 503 when full |
+| `POST /api/assist/join` | `{"code","pk"}` (helper key) | `{"sid","token","pk"}` (host key); 404 `X-Assist-Error: no-code`; 429 past 20 failed joins/h/IP |
+| `GET /api/assist/<sid>/poll?after=N` | | waits <= 25 s: `{"next":N,"m":[b64url,...],"peer":bool,"pk":b64url?,"ended":bool}` (`pk` = the helper's key, host only, once joined) |
+| `POST /api/assist/<sid>/send` | sealed bytes <= 64 KB | 204; the other side's queue (last 200 kept) |
+| `POST /api/assist/<sid>/frame` | sealed bytes <= 768 KB, host only | 204; only the newest frame is kept; 429 `Retry-After: 1` past 5/s |
+| `GET /api/assist/<sid>/frame?after=S` | helper only | waits <= 20 s for a frame newer than S: 200 sealed bytes + `X-Assist-Seq: S'`, else 204 |
+| `POST /api/assist/<sid>/end` | | 204; both sides' polls answer `ended` |
+Session ends: 60 min after open, 10 min unjoined, 90 s without a poll from a joined side. Caps: 60 sessions,
+200 waiting polls. `GET /help` serves `assist.html`.
+
+nginx (needs the owner's OK to deploy: back up, `nginx -t`, reload): `location /api/assist/ { client_max_body_size
+1m; proxy_read_timeout 35s; limit_req zone=pairassist burst=40 nodelay; ... }` with `limit_req_zone
+$binary_remote_addr zone=pairassist:1m rate=20r/s;`.
+
+## Messages (JSON inside the seal)
+Host to helper (`h2c`, through `send`): `{"t":"hello","name":"Living room box","check":"4821"}` after Mom accepts;
+`{"t":"denied"}`; `{"t":"status","route":"...","playing":"CBC Montréal"|null}`; `{"t":"result","id":7,"ok":true,
+"text":"LOG-ABC123"}` (a quick action's answer); `{"t":"bye"}`.
+Frames (`frame`): `{"w":960,"h":540,"jpg":b64}` sealed (JSON so the status can ride along: `"playing"`, `"route"`).
+Helper to host (`c2h`): `{"t":"hi","name":"Dom's phone"}` right after join; `{"t":"key","code":19,"hold":0}` (Android
+KEYCODE_*; hold ms > 0 = a long press with repeats); `{"t":"text","v":"abc"}`; `{"t":"action","id":7,"a":"send_log"|
+"reload_channel"}`; `{"t":"bye"}`.
+Keys the helper can send: DPAD_UP 19, DOWN 20, LEFT 21, RIGHT 22, CENTER 23, BACK 4, HOME 3 (= VesperTV's Home page,
+never Android's home), MENU 82, MEDIA_PLAY_PAUSE 85, MEDIA_REWIND 89, MEDIA_FAST_FORWARD 90, CHANNEL_UP 166,
+CHANNEL_DOWN 167, DEL 67, ENTER 66, 0-9 = 7-16, GUIDE 172. The host refuses anything else.
+
+## Code
+- `lib/services/remote_assist/assist_crypto.dart` (keys, seal / open, check number), `assist_relay.dart` (HTTP client),
+  `assist_host.dart` (Mom's side: session, consent, capture loop, injection, actions), `assist_helper.dart` (helper's
+  side: session, frame stream, send).
+- `android/.../RemoteAssistBridge.kt` (channel `vespertv/assist`: `encodeJpeg`, `key`, `text`).
+- UI: `screens/settings/remote_assist_screen.dart` (Mom), `screens/remote_assist/assist_helper_screen.dart` (helper),
+  `widgets/remote_assist_banner.dart`; web helper `tools/pair_relay/assist.html` (WebCrypto X25519 / HKDF / AES-GCM).

@@ -116,6 +116,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import ai_link
+import assist_link
 import play_link
 
 HOST = os.environ.get("PAIR_HOST", "127.0.0.1")
@@ -127,6 +128,8 @@ PAGE = os.environ.get("PAIR_PAGE", os.path.join(os.path.dirname(__file__), "pair
 # browsers never send: it never reaches this server.
 SYNC_PAGE = os.environ.get(
     "PAIR_SYNC_PAGE", os.path.join(os.path.dirname(__file__), "sync.html"))
+ASSIST_PAGE = os.environ.get(
+    "PAIR_ASSIST_PAGE", os.path.join(os.path.dirname(__file__), "assist.html"))
 ASSET_LINKS = json.dumps([{
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
@@ -427,6 +430,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500)
         if path == "/.well-known/assetlinks.json":
             return self._send(200, ASSET_LINKS)
+        if path in ("/help", "/help/"):
+            # Remote assistance's helper page (assist_link.py)
+            try:
+                with open(ASSIST_PAGE, "rb") as f:
+                    return self._send(
+                        200, f.read(), "text/html; charset=utf-8",
+                        csp="default-src 'none'; style-src 'unsafe-inline'; "
+                        "script-src 'unsafe-inline'; connect-src 'self'; img-src blob: data:; "
+                        "form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+            except OSError:
+                return self._send(500)
+        if path.startswith("/api/assist/"):
+            if not self._app_ok():
+                return
+            if assist_link.route_get(self, path):
+                return
         if path in ("/sync", "/sync/"):
             try:
                 with open(SYNC_PAGE, "rb") as f:
@@ -532,6 +551,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self._app_ok():
                 return
             return ai_link.reply(self)
+        if path.startswith("/api/assist/"):
+            if not self._app_ok():
+                return
+            if assist_link.route_post(self, path):
+                return
         sp = SYNC_PLAY_RE.match(path)
         if sp and sp.group(2):
             if not self._app_ok() or not self._sync_rate_ok():
