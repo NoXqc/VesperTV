@@ -3,7 +3,6 @@
 package com.nox.nox_iptv
 
 import android.app.Activity
-import android.app.Instrumentation
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -35,7 +34,6 @@ class RemoteAssistBridge(private val activity: Activity) {
     companion object {
         private val encoder = Executors.newSingleThreadExecutor()
         private val injector = Executors.newSingleThreadExecutor()
-        private val instrumentation = Instrumentation()
         private val pending = AtomicInteger(0)
         private const val MAX_PENDING = 12
     }
@@ -86,10 +84,12 @@ class RemoteAssistBridge(private val activity: Activity) {
     }
 
     /**
-     * Through Android's input pipeline into this app's own window (no permission needed for one's own
-     * window): Back then reaches the window's back callbacks like the remote's own Back. A press dispatched
-     * straight to the activity skips that stage, and Back did nothing there (Android TV 14 emulator).
-     * Not allowed (another window on top, older firmware) = dispatched to the activity, Back = onBackPressed.
+     * A press goes to this activity like the remote's own: key down, the remote's repeats while held (400 ms,
+     * then every 50 ms: HoldToActivate wants repeats as proof of a hold), key up. Only VesperTV's window, no
+     * permission. (Android's input injection needs INJECT_EVENTS even for an app's own window on Android 14:
+     * "Permission Denial: injectInputEvent()", so it isn't used.)
+     * Back = the activity's back handling only (Flutter's route pops, PopScope): its key events dispatched
+     * straight to the activity never reached the back callbacks (Android TV 14 emulator).
      */
     private fun press(code: Int, hold: Long) {
         if (pending.incrementAndGet() > MAX_PENDING) {
@@ -97,54 +97,54 @@ class RemoteAssistBridge(private val activity: Activity) {
             return
         }
         injector.execute {
-          try {
-            val down = SystemClock.uptimeMillis()
-            if (!inject(event(down, down, KeyEvent.ACTION_DOWN, code, 0))) return@execute fallback(code, hold)
-            if (hold > 0) {
-                // the remote's own rhythm: first repeat after 400 ms, then every 50 ms
-                val end = down + hold
-                var next = down + 400
-                var repeat = 0
-                while (next < end) {
-                    sleepUntil(next)
-                    inject(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, ++repeat))
-                    next += 50
+            try {
+                if (code == KeyEvent.KEYCODE_BACK) {
+                    onMain {
+                        @Suppress("DEPRECATION")
+                        activity.onBackPressed()
+                    }
+                    if (hold > 0) Thread.sleep(hold)
+                    return@execute
                 }
-                sleepUntil(end)
+                val down = SystemClock.uptimeMillis()
+                onMain { activity.dispatchKeyEvent(event(down, down, KeyEvent.ACTION_DOWN, code, 0)) }
+                if (hold > 0) {
+                    val end = down + hold
+                    var next = down + 400
+                    var repeat = 0
+                    while (next < end) {
+                        sleepUntil(next)
+                        val n = ++repeat
+                        onMain {
+                            activity.dispatchKeyEvent(
+                                event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, n))
+                        }
+                        next += 50
+                    }
+                    sleepUntil(end)
+                }
+                onMain { activity.dispatchKeyEvent(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0)) }
+            } finally {
+                pending.decrementAndGet()
             }
-            inject(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
-          } finally {
-            pending.decrementAndGet()
-          }
         }
+    }
+
+    /** Runs [block] on the main thread and waits for it (keeps down / repeats / up in order). */
+    private fun onMain(block: () -> Unit) {
+        val done = java.util.concurrent.CountDownLatch(1)
+        main.post {
+            try {
+                block()
+            } finally {
+                done.countDown()
+            }
+        }
+        done.await(2, java.util.concurrent.TimeUnit.SECONDS)
     }
 
     private fun sleepUntil(at: Long) {
         val wait = at - SystemClock.uptimeMillis()
         if (wait > 0) Thread.sleep(wait)
-    }
-
-    private fun inject(e: KeyEvent): Boolean = try {
-        instrumentation.sendKeySync(e)
-        true
-    } catch (e: Throwable) {
-        false
-    }
-
-    private fun fallback(code: Int, hold: Long) {
-        main.post {
-            // Back: only the back callbacks. Its key events too could pop twice
-            // (a screen's own Back handling, then onBackPressed).
-            if (code == KeyEvent.KEYCODE_BACK) {
-                @Suppress("DEPRECATION")
-                activity.onBackPressed()
-                return@post
-            }
-            val down = SystemClock.uptimeMillis()
-            activity.dispatchKeyEvent(event(down, down, KeyEvent.ACTION_DOWN, code, 0))
-            main.postDelayed({
-                activity.dispatchKeyEvent(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
-            }, hold.coerceAtLeast(30))
-        }
     }
 }

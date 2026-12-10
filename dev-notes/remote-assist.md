@@ -83,12 +83,15 @@ One file, no external script / font / picture (the relay's CSP for `/help`). Its
   `RemoteAssistBanner` in the app root's Stack) until Stop, Mom holding Back 3 s (her own Back only: an
   injected Back is ignored through `_expectInjected`), the helper leaving, or VesperTV leaving the screen
   (`AppLifecycleListener.onHide`).
-- Presses: only `AssistKeyCodes.allowed`, only while connected. Home = `RemoteButtons.runner('home')`
-  (VesperTV's Home page, never Android's). The rest go through `Instrumentation.sendKeySync` into VesperTV's
-  own window (no permission for one's own window; the same input stage as the remote, so Back reaches the
-  window's back callbacks; a Back dispatched straight to the activity did nothing on Android 14). Holds =
-  repeats after 400 ms, then every 50 ms. Not allowed (another window on top) = `dispatchKeyEvent`, Back =
-  `onBackPressed`.
+- Presses: only `AssistKeyCodes.allowed`, only while connected. Home / Guide / Play-Pause / rewind / FF run
+  VesperTV's own remote actions (`RemoteButtons.runner`: 'home', 'guide', 'play_pause', 'rewind',
+  'fast_forward'), never Android's keys (Home = Android's home, Guide = a firmware key on the Homatics, media
+  keys can reach another app's player). The rest are dispatched to VesperTV's activity
+  (`RemoteAssistBridge.kt`): key down, the remote's repeats while held (400 ms, then every 50 ms:
+  `HoldToActivate` needs repeats as proof of a hold), key up. Back = the activity's `onBackPressed` only (its
+  key events dispatched to the activity never reached the back callbacks). Android's input injection
+  (`Instrumentation.sendKeySync`) is NOT usable: "Permission Denial: injectInputEvent() requires
+  android.permission.INJECT_EVENTS" even into the app's own window (Android 14). 12 presses queued at most.
 - Typing: `EditableTextState.userUpdateTextEditingValue` on the focused field (or the field under the
   focused widget), as the keyboard would (onChanged fires).
 - Actions: Send log = the usual redacted log + `AppLog.send` (answers the LOG code); Reload = answered at once,
@@ -101,7 +104,16 @@ One file, no external script / font / picture (the relay's CSP for `/help`). Its
   `PAIR_HOST=0.0.0.0 PAIR_PORT=8931 PAIR_PAGE=../../assets/pair/pair.html`.
 
 ### Checked (Android TV 14 emulator, local relay, 2026-12-09)
-Scripted Python helper and the web page in Chrome: code, the same check number both sides, live frames, arrows,
-OK, Back (closes the page, the session goes on), typing "sound" into Settings search, Send log result (503 from
-the local relay: no webhook), Leave / bye ending it on the box. Not seen: a hold opening a hold menu, a real box,
-a phone host, a profile switch while helping, the production relay (not deployed).
+Scripted Python helper and the web page in Chrome: code (also 000 337), the same check number both sides, live
+frames, arrows, OK, Back (closes the page, the session goes on), a 1.5 s OK hold opening Favourites' hold menu
+(its release didn't pick a row), Guide opening the live guide, typing "sound" into Settings search, Send log
+result (503 from the local relay: no webhook), Leave / bye ending it on the box. Not seen: a real box, a phone
+host, a profile switch while helping, the production relay (not deployed).
+
+### Review (The Spartan, 2026-12-09), all fixed
+Stop ended only after the bye was sent (up to 15 s of control); Yes could run twice (late OK repeat) and leak
+a key handler / lifecycle listener / capture timer; one stray OK could consent (now 1.2 s + held-OK guard);
+Guide / media keys could leave VesperTV; the profile selector had no capture boundary / banner; a capture
+rendered the root every 350 ms even on a still screen (now only after Flutter drew a frame, keyframe =
+the last JPEG again); a stale seal could land in a new session; Send log held presses; Mom's 3 s Back
+release popped a page; typing could reach an unfocused field; executors leaked per activity.
