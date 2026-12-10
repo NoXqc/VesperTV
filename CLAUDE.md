@@ -613,6 +613,19 @@ old ~50 s EPG delay is **fixed** by the SQLite EPG store (0.5 s on the Formuler)
 Timeline/Live guide, player secondary row + badges, Multiview, welcome prompt, hide channels, Expand catalog, backup servers, palettes, **viewer profiles** (never rewrite Main's storage keys), **languages** (EN/FR/ES/IT/EL/DE/PL/UK/PT), **Transfer to another device** (Wi-Fi + internet vault, built to grow into cloud sync). Read the file before changing any of these.
 
 ## 13. Status & open items (as of 2026-10-24)
+- **Claude (team leader), 2026-12-10 - test build 1.0.76-dev.1254** (owner: "Push the test release with all the other
+  branches"): Android pre-release from main = remote assistance (since 1247) + `claude/fav-expand-catalog` (Favourites
+  tab: hold OK on Movies / TV Shows = Expand catalog), `claude/oled-black` (Settings > Appearance > Look > OLED black),
+  `claude/sports-open-all` (Settings > Sports Trak > Open on my favourite league, SONNET; Discord AlaskanAxeman),
+  `claude/speed-test-native` (Android speed test reads through native threads, `SpeedTestDownload.kt`, channel
+  `vespertv/speedtest`; Homatics wired: app 188 Mbit/s vs the box's curl 795; The Spartan + keep-alive fix),
+  `claude/tuliprox-generic-sync` (Tuliprox's renamed sync: `sync` / `sync_path` / `X-Player-App`, old names as fallback,
+  saved old roots move over; The Spartan), `claude/timeline-hold-left` (a held Left on now = one step back, the rest of
+  the press swallowed: its repeats walked into the groups), `claude/tuliprox-path-header` (Player API path from
+  `X-Tuliprox-Player-Api-Path` on player_api.php, JSON field as fallback; uzumaki: never probe), `claude/az-scripts-kept`
+  (GitHub #40 name order) + merge fix (the mixed group sort uses `sortedByName`). Box APKs 1251-1253 were installs on the
+  owner's Homatics (now wired at 10.0.0.103). Not in it: testflight-1245 (Apple version bump), main-all-nine (obsolete),
+  the long-held branches. Analyze 15. Next build > 1254.
 - **Claude (team leader), 2026-12-09 - Remote assistance merged into main** (owner: "Build it" -> box + phone APKs 1248-1250
   -> "Works amazing I'm very impressed" -> "Commit"; Julius + The Spartan + SONNET): Mom's box: Settings > Help > **Remote
   assistance** (Android only, `AssistHost`): a 6-digit code, "Let {name} help you?" + a 4-digit check number (OK guarded
