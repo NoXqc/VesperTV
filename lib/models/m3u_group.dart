@@ -9,6 +9,8 @@ class M3uGroup {
     required this.playlistId,
     required this.channels,
     this.isHidden = false,
+    this.type = 'tv',
+    this.label,
   });
 
   final String title;
@@ -21,4 +23,19 @@ class M3uGroup {
   final String playlistId;
   final List<Channel> channels;
   final bool isHidden;
+
+  /// The tab it is on: 'tv', 'vod' (Movies) or 'series' (TV Shows). Hides
+  /// and renames of Movies / TV Shows categories are per tab: a Movies
+  /// "Bollywood" and a TV Shows "Bollywood" are two groups.
+  final String type;
+
+  /// A Movies / TV Shows category renamed by the viewer (hold OK > Rename…,
+  /// the playlist editor): the name shown. Everything else (hidden, order,
+  /// star, colour, PIN lock, its titles) stays keyed by [title], the
+  /// provider's name. Null = the provider's name. Live groups are renamed
+  /// in [title] itself (`PlaylistEdits.groupNames`).
+  final String? label;
+
+  /// What the groups column and the rows show.
+  String get shownTitle => label ?? title;
 }

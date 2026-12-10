@@ -189,9 +189,11 @@ void main() {
     }
 
     await switchTo('wife');
-    await manager.setGroupHidden('p', 'His', true, loadImmediately: false);
+    await manager.setGroupHidden('p', 'His', true,
+        type: 'vod', loadImmediately: false);
     await switchTo(AppConstants.mainViewerId);
-    await manager.setGroupHidden('p', 'Hers', true, loadImmediately: false);
+    await manager.setGroupHidden('p', 'Hers', true,
+        type: 'vod', loadImmediately: false);
 
     await manager.refreshWhatsNewTmdbIfDue();
     expect(storage.getWhatsNewVodIds(), ['p::2']);

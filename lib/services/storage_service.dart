@@ -17,6 +17,7 @@ import 'sync_profile_match.dart' show syncProfileNameKey;
 import '../utils/adult_groups.dart';
 import '../utils/app_store.dart';
 import '../utils/constants.dart';
+import '../utils/group_hides.dart';
 import 'auto_start.dart';
 
 /// Wraps [SharedPreferences] for small settings values, and the OS temp
@@ -184,16 +185,19 @@ class StorageService {
     String playlistId,
     String viewerId, {
     bool allowed = false,
-  }) =>
-      (_prefs.getStringList(
-                _vk(
-                  '${allowed ? AppConstants.keyShownGroups : AppConstants.keyHiddenGroups}_$playlistId',
-                  viewerId: viewerId,
-                ),
-              ) ??
-              [])
-          .where((g) => !allowed || !isAdultGroupName(g))
-          .length;
+  }) {
+    final list = _prefs.getStringList(
+          _vk(
+            '${allowed ? AppConstants.keyShownGroups : AppConstants.keyHiddenGroups}_$playlistId',
+            viewerId: viewerId,
+          ),
+        ) ??
+        [];
+    // Hidden groups name their tab (GroupHides): each name once.
+    if (!allowed) return GroupHides.count(list.toSet());
+    return list.where((g) => !isAdultGroupName(g)).length;
+  }
+
   int viewerHiddenChannelCount(String playlistId, String viewerId) =>
       (_prefs.getStringList(
                 _vk(

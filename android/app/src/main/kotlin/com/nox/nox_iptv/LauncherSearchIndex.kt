@@ -94,7 +94,9 @@ class SearchScope(
     val catalogDb: String?,
     /** Shown playlists, in their order. */
     val playlists: List<String>,
+    /** Hidden Movies categories; TV Shows' in [hiddenShows] (hides are per tab). */
     private val hidden: Map<String, Set<String>>,
+    private val hiddenShows: Map<String, Set<String>> = emptyMap(),
     /** A kids profile: only these groups of each playlist. */
     private val allowed: Map<String, Set<String>>?,
     private val locks: Map<String, Set<String>>,
@@ -102,10 +104,10 @@ class SearchScope(
     val labels: Map<String, String>,
 ) {
     /** A Movies / TV Shows category of [playlistId] the viewer sees. */
-    fun allows(playlistId: String, category: String): Boolean {
+    fun allows(playlistId: String, category: String, shows: Boolean = false): Boolean {
         if (playlistId !in playlists) return false
         if (allowed != null && allowed[playlistId]?.contains(category) != true) return false
-        if (hidden[playlistId]?.contains(category) == true) return false
+        if ((if (shows) hiddenShows else hidden)[playlistId]?.contains(category) == true) return false
         if (locks[playlistId]?.contains(category) == true) return false
         return !isAdult(category)
     }
@@ -135,6 +137,7 @@ class SearchScope(
                     catalogDb = j.optString("catalogDb").ifEmpty { null },
                     playlists = strings(j.optJSONArray("playlists")),
                     hidden = sets(j.optJSONObject("hidden")),
+                    hiddenShows = sets(j.optJSONObject("hiddenShows")),
                     allowed = j.optJSONObject("allowed")?.let(::sets),
                     locks = sets(j.optJSONObject("locks")),
                     adultWords = strings(j.optJSONArray("adult")).map { it.uppercase(Locale.ROOT) },

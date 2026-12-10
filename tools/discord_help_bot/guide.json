@@ -155,7 +155,7 @@
     "id": "a35f7fab13c78eec",
     "category": "Live TV",
     "title": "Group menu",
-    "answer": "Add to Favourites, Colour… (a soft fade of one of 8 colours behind the group, red for your Sports group, say; shown while the remote is elsewhere; Live styles… opens a gallery of moving backgrounds downloaded from vespertv.app: Christmas snow, shooting stars, Hockey, Soccer, Football, Basketball, Fire, Neon and more, still while the remote is elsewhere and moving when it is on the group; Select more groups… at the bottom ticks several groups with OK, then Right and OK give them all one colour or style (Back cancels); Vesper or an AI app can do it too: \"make every sports group red\"), Hide Group, Move Up / Down, Move to Top, Rename… (live groups; giving it the name of another group of the same playlist merges the two, and Use the provider's name undoes a rename or a merge), and New group… to start your own group. Lock with PIN locks the group (below).",
+    "answer": "Add to Favourites, Colour… (a soft fade of one of 8 colours behind the group, red for your Sports group, say; shown while the remote is elsewhere; Live styles… opens a gallery of moving backgrounds downloaded from vespertv.app: Christmas snow, shooting stars, Hockey, Soccer, Football, Basketball, Fire, Neon and more, still while the remote is elsewhere and moving when it is on the group; Select more groups… at the bottom ticks several groups with OK, then Right and OK give them all one colour or style (Back cancels); Vesper or an AI app can do it too: \"make every sports group red\"), Hide Group, Move Up / Down, Move to Top, Rename… (giving a live group the name of another group of the same playlist merges the two, and Use the provider's name undoes a rename or a merge; Movies / TV Shows categories have their own Rename… too, below), and New group… to start your own group. Lock with PIN locks the group (below).",
     "controls": "Hold OK on a group",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
@@ -901,6 +901,14 @@
     "title": "Expand catalog",
     "answer": "The whole group as a grid, with Sort and Year at the top right (on a phone, under the group's name): Up from the top row of titles, Left / Right between them. Sort orders the titles: A to Z, rating, date added, or TMDB release date if you added a TMDB key. Year keeps one decade (the 1980s) or one year (1984); the menu lists the ones the group has, newest first, with how many titles each. It goes by the year in a title's name, else its TMDB date, and Sort still orders what it keeps. All years shows everything again. The choice stays on that group until VesperTV closes.",
     "controls": "Hold OK on a group",
+    "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
+  },
+  {
+    "id": "c023d132dc4a5bc6",
+    "category": "Movies & Shows",
+    "title": "Hide or rename a Movies / TV Shows category",
+    "answer": "Each tab keeps its own: hiding the Movies category \"Bollywood\" leaves the TV Shows category \"Bollywood\" (and a Live TV group of that name) where it is, and the other way round. Rename… gives the category the name you want on that tab only; it keeps its place, star, hidden state and PIN lock, and Use the provider's name brings the original name back. The playlist editor's Groups tab (Movies / TV Shows) renames them from a phone or PC too: type in the name box, then Save groups. Groups hidden before this update stay hidden on every tab until you change one.",
+    "controls": "Hold OK on a Movies / TV Shows group > Hide Group · Rename…",
     "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
   },
   {

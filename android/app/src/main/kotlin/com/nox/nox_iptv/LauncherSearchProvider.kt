@@ -287,7 +287,7 @@ class LauncherSearchProvider : ContentProvider() {
                 val playlist = c.getString(1) ?: continue
                 val category = c.getString(2) ?: ""
                 val name = c.getString(3) ?: continue
-                if (!scope.allows(playlist, category) || scope.isAdult(name)) continue
+                if (!scope.allows(playlist, category, shows = kind == "show") || scope.isAdult(name)) continue
                 val rank = query.rankTitle(name) ?: continue
                 val release = if (c.isNull(4)) null else c.getLong(4)
                 val image = SearchResults.safeImage(c.getString(5))

@@ -483,7 +483,9 @@ List<M3uGroup> savedHideState(
               playlistId: g.playlistId,
               channels: g.channels,
               isHidden:
-                  playlist.savedHiddenGroupsFor(g.playlistId).contains(g.title))
+                  playlist.isGroupSavedHidden(g.playlistId, g.type, g.title),
+              type: g.type,
+              label: g.label)
           : g
   ];
 }
@@ -582,7 +584,7 @@ class _GroupListState extends State<_GroupList> {
       groups: _groupsNow,
       setHidden: (titles, hidden) => widget.playlist.setGroupsHidden(
           widget.playlistId, titles, hidden,
-          loadImmediately: !widget.deferLoading),
+          type: widget.category, loadImmediately: !widget.deferLoading),
     );
     // Back on the list: shown first again.
     if (mounted) setState(() => _order = null);
@@ -738,6 +740,7 @@ class _GroupListState extends State<_GroupList> {
                       ? null
                       : () => _bulk(playlist.setGroupsHidden(
                           playlistId, titles.toList(), false,
+                          type: widget.category,
                           loadImmediately: !deferLoading)),
                   child: Text(tr(bulkLabel ? 'Show All' : 'Show results')),
                 ),
@@ -748,7 +751,8 @@ class _GroupListState extends State<_GroupList> {
                   onPressed: filtered.isEmpty
                       ? null
                       : () => _bulk(playlist.setGroupsHidden(
-                          playlistId, titles.toList(), true)),
+                          playlistId, titles.toList(), true,
+                          type: widget.category)),
                   child: Text(tr(bulkLabel ? 'Hide All' : 'Hide results')),
                 ),
               ),
@@ -856,7 +860,7 @@ class _GroupListState extends State<_GroupList> {
                         child: ListTile(
                           // Hidden rows dimmed, so the line between shown
                           // and hidden reads at a glance.
-                          title: Text(group.title,
+                          title: Text(group.shownTitle,
                               style: group.isHidden
                                   ? const TextStyle(color: Colors.white54)
                                   : null),
@@ -888,6 +892,7 @@ class _GroupListState extends State<_GroupList> {
                                     playlistId,
                                     group.title,
                                     !group.isHidden,
+                                    type: widget.category,
                                     loadImmediately: !deferLoading,
                                   ),
                         ));

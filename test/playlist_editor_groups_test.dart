@@ -225,6 +225,31 @@ void main() {
     expect(live.where((o) => o['h'] == 1), isEmpty);
   });
 
+  test('Movies categories: renamed from the phone, on their tab only',
+      () async {
+    final saved = await request('/api/groups?pl=q&kind=vod', body: {
+      'order': ['Action', 'Comedy'],
+      'hidden': ['Comedy'],
+      'names': {'Action': 'Action films', 'Comedy': ''},
+    });
+    expect(saved.data['ok'], true);
+    final after = (await request('/api/groups?pl=q&kind=vod')).data;
+    expect([for (final g in after['groups'] as List) (g['t'], g['d'])],
+        [('Action', 'Action films'), ('Comedy', 'Comedy')]);
+    // Still kept by the provider's name: order and hidden follow.
+    expect([for (final o in after['order'] as List) (o['d'], o['h'])],
+        [('Action', null), ('Comedy', 1)]);
+    final tv = manager.vodGroups.firstWhere((g) => g.title == 'Action');
+    expect(tv.shownTitle, 'Action films');
+    expect((await request('/api/groups?pl=q&kind=series')).data['groups'], [
+      {'t': 'Kids', 'd': 'Kids'}
+    ]);
+    // Undo puts the provider's name back.
+    await request('/api/groups/undo?pl=q&kind=vod', body: {});
+    expect(
+        manager.vodGroups.firstWhere((g) => g.title == 'Action').label, isNull);
+  });
+
   test('hiding live groups keeps hidden Movies categories', () async {
     await request('/api/groups?pl=q&kind=vod', body: {
       'order': ['Action', 'Comedy'],

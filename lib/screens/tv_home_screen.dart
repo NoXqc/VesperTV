@@ -699,7 +699,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// same-named group.
   String _groupKey(String playlistId, String title) => '$playlistId::$title';
 
-  void _startPendingHide(String playlistId, String title) {
+  /// [type]: the tab the group is on (a Movies / TV Shows category hides
+  /// on its own tab only).
+  void _startPendingHide(String playlistId, String title,
+      [String type = 'tv']) {
     final key = _groupKey(playlistId, title);
     _pendingHideTimers[key]?.cancel();
     setState(() => _pendingHideGroups.add(key));
@@ -707,7 +710,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _pendingHideTimers.remove(key);
       if (!mounted) return;
       setState(() => _pendingHideGroups.remove(key));
-      context.read<PlaylistManager>().setGroupHidden(playlistId, title, true);
+      context
+          .read<PlaylistManager>()
+          .setGroupHidden(playlistId, title, true, type: type);
     });
   }
 
@@ -730,12 +735,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final isPending = _pendingHideGroups.contains(_groupKey(playlistId, title));
     final hasLock = playlist.hasGroupLock(playlistId, title);
     final opened = hasLock && !playlist.isGroupLockedNow(playlistId, title);
+    // A Movies / TV Shows category's own name (renamed: display only).
+    final label = category == null
+        ? null
+        : playlist.categoryLabel(playlistId, category, title);
 
     final choice = await showGlassMenu<String>(
       context: context,
       builder: (context) => GlassMenuDialog(
         maxWidth: 280,
-        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title:
+            Text(label ?? title, maxLines: 1, overflow: TextOverflow.ellipsis),
         children: [
           if (category != null)
             TvDialogOption(
@@ -768,14 +778,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             onPressed: () => Navigator.of(context).pop('move_top'),
             child: Text(tr('Move to Top')),
           ),
-          // Live groups only (the editor's group names are live ones); not
-          // on a kid profile: a rename is the playlist's, for every viewer.
-          if (category == null && !playlist.activeViewerRestricted) ...[
+          // Not on a kid profile: a rename is the playlist's, for every
+          // viewer. Movies / TV Shows categories too (di5cord20, Discord,
+          // 2026-12-10): renamed on their own tab only.
+          if (!playlist.activeViewerRestricted) ...[
             TvDialogOption(
               onPressed: () => Navigator.of(context).pop('rename'),
               child: Text(tr('Rename…')),
             ),
-            if (playlist.isLiveGroupRenamed(playlistId, title))
+            if (category == null
+                ? playlist.isLiveGroupRenamed(playlistId, title)
+                : label != null)
               TvDialogOption(
                 onPressed: () => Navigator.of(context).pop('rename_reset'),
                 child: Text(tr("Use the provider's name")),
@@ -867,9 +880,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       case 'color':
         await _pickGroupColor(playlistId, title);
       case 'hide':
-        _startPendingHide(playlistId, title);
+        _startPendingHide(playlistId, title, category ?? 'tv');
       case 'cancel_hide':
         _cancelPendingHide(playlistId, title);
+      case 'rename' when category != null:
+        final name = await askGroupRename(context, label ?? title);
+        if (name != null && mounted) {
+          await playlist.renameCategory(playlistId, category, title, name);
+        }
+      case 'rename_reset' when category != null:
+        await playlist.renameCategory(playlistId, category, title, '');
       case 'rename':
         final name = await askGroupRename(context, title);
         if (name != null && mounted) {
@@ -8358,7 +8378,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           rowBuilder: (group) => _GroupRow(
             key: ValueKey(_groupKey(group.playlistId, group.title)),
             icon: _groupLockIcon(playlist, group) ?? Icons.grid_view_rounded,
-            label: group.title,
+            label: group.shownTitle,
             count: showCounts &&
                     !playlist.isGroupLockedNow(group.playlistId, group.title)
                 ? playlist.browseGroupCount(_tab == 'Movies' ? 'vod' : 'series',
@@ -10245,7 +10265,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               // is limited to) when known — see
               // PlaylistManager.vodCategoryTotalCount's doc comment.
               title:
-                  '${group.title} (${playlist.vodCategoryTotalCount(group.playlistId, group.title) ?? group.channels.length})${groupSuffix(group)}',
+                  '${group.shownTitle} (${playlist.vodCategoryTotalCount(group.playlistId, group.title) ?? group.channels.length})${groupSuffix(group)}',
               items: group.channels,
               itemBuilder: (c, index) => PosterCard(
                 title: c.name,
@@ -10500,7 +10520,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           // See _buildMoviesBrowse's identical fix for why this isn't
           // just items.length.
           title:
-              '${group.title} (${playlist.seriesCategoryTotalCount(group.playlistId, group.title) ?? items.length})${groupSuffix(group)}',
+              '${group.shownTitle} (${playlist.seriesCategoryTotalCount(group.playlistId, group.title) ?? items.length})${groupSuffix(group)}',
           items: items,
           itemBuilder: (s, index) => PosterCard(
             title: s.name,

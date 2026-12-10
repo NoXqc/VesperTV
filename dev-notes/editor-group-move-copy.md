@@ -101,3 +101,34 @@ playlist editor or *sort with your phone* before even saving the playlist after 
   category with the same title move together, as on the TV); restricted (kids) viewers can't change hidden.
 - Tests: playlist_editor_groups_test (+3: Movies listed / ordered / hidden, live save keeps hidden categories, QR
   link), group_management_phone_test (3). Not box-tested.
+
+## Movies / TV Shows categories: hide per tab + rename (Claude, 2026-12-10, `claude/vod-group-names`)
+di5cord20 (Discord, Infinity playlist): "hiding a Movie group (Bollywood) hides it's TV Shows equivalent. I also
+didn't see an option to rename Movie/TV Show groups like there are for Live TV via the Playlist editor."
+- **Hides per tab.** The saved hidden set (`StorageService.getHiddenGroups`, per playlist + viewer, synced) held bare
+  titles for every tab. Now (`utils/group_hides.dart`, `GroupHides`): a bare title = a Live TV group,
+  `vod<title>` / `series<title>` = that Movies / TV Shows category, and `tabs`
+  marks a set in this form. A set without the mark (older build, or before this one) is upgraded on load
+  (`PlaylistSession._loadViewerScopedState`): each bare title also gets its Movies and TV Shows keys, so what was
+  hidden stays hidden on every tab (least surprising: nothing moves until the viewer changes one tab), then it is
+  saved once. Older builds reading the new set: bare titles work as before, the rest are titles no group has (no
+  crash); a Movies / TV Shows hide made by a newer build doesn't show there, and an older build's new hide syncs
+  back as a bare title (Live TV only on the newer build, unless that set never got the mark).
+- Checks: `PlaylistSession.isHiddenIn(type, title)` (saved hide or PIN lock) / `isSavedHiddenIn`,
+  `savedHiddenTitlesOn(type)`; `setGroupHidden` / `setGroupsHidden` / `toggleGroupHidden` take `type` (default 'tv')
+  in the session and `PlaylistManager`; `M3uGroup.type`. Callers: Group Management, the TV's Hide Group (pending hide
+  keeps its tab), the editor's Groups tab (`setGroupLayout`), Vesper `groups` hide / show (`tab`), the manager's
+  `_isHiddenForActiveViewer(..., type)` (What's New, search, favourites, trending, launcher pages), the launcher
+  search's scope.json (`hidden` = Movies, new `hiddenShows` = TV Shows; `LauncherSearchIndex.kt allows(shows:)`).
+  Kids profiles are unchanged: their allowlist names groups by title on every tab.
+- **Rename.** Display only: `PlaylistEdits.vodGroupNames` / `seriesGroupNames` (provider name -> shown name, in the
+  editor layer, so it syncs / transfers / backs up with the playlist's edits; an older build saving the edits drops
+  them). `M3uGroup.label` / `shownTitle`; everything else (hidden, order, star, colour, PIN lock, the category's
+  titles and requests) stays keyed by the provider's name, so a renamed category keeps all of it and two tabs never
+  share a rename. TV: hold OK on a Movies / TV Shows group > Rename… / Use the provider's name
+  (`PlaylistSession.renameCategory`; not on a kids profile, like live). Shown in the groups column, the rows'
+  headings, Expand catalog's title, Group Management. Editor: Groups > Movies / TV Shows rows get the name box live
+  groups have (`d0` = the provider's name for these kinds); Save groups sends `names`, `setCategoryNames`; Undo
+  restores them (`_GroupsSnapshot`). No merges for categories (two may show the same name).
+- Not done: Search's category names, the AI tools' group lists show provider names.
+- Tests: test/vod_group_hides_test.dart (4), playlist_editor_groups_test (+1), LauncherSearchIndexTest (+1).
