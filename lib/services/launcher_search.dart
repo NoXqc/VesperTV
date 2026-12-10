@@ -222,6 +222,7 @@ class LauncherSearch {
       catalogDb: await _catalog?.path,
       playlists: scope.playlists,
       hidden: scope.hidden,
+      hiddenShows: scope.hiddenShows,
       allowed: scope.allowed,
       locks: scope.locks,
     );
@@ -261,7 +262,8 @@ class LauncherSearch {
       counts.forEach((key, count) {
         final cut = key.indexOf('\u0000');
         if (cut < 0) return;
-        if (scope.allows(key.substring(0, cut), key.substring(cut + 1))) {
+        if (scope.allows(key.substring(0, cut), key.substring(cut + 1),
+            shows: table == 'series_items')) {
           total += count;
         }
       });
@@ -294,6 +296,7 @@ class LauncherSearch {
     required String? catalogDb,
     required List<String> playlists,
     required Map<String, List<String>> hidden,
+    Map<String, List<String>> hiddenShows = const {},
     required Map<String, List<String>>? allowed,
     required Map<String, List<String>> locks,
   }) =>
@@ -306,7 +309,9 @@ class LauncherSearch {
         'hub': hub,
         'catalogDb': catalogDb,
         'playlists': playlists,
+        // Movies' hidden categories, TV Shows' in `hiddenShows` (per tab).
         'hidden': hidden,
+        'hiddenShows': hiddenShows,
         if (allowed != null) 'allowed': allowed,
         'locks': locks,
         'adult': adultGroupWords,
@@ -543,6 +548,7 @@ class LauncherSearchScope {
   LauncherSearchScope(
       {required this.playlists,
       required this.hidden,
+      this.hiddenShows = const {},
       required this.allowed,
       required this.locks,
       required this.adult});
@@ -556,6 +562,7 @@ class LauncherSearchScope {
     return LauncherSearchScope(
       playlists: {for (final p in (j['playlists'] as List? ?? const [])) '$p'},
       hidden: sets(j['hidden']),
+      hiddenShows: sets(j['hiddenShows']),
       allowed: j['allowed'] == null ? null : sets(j['allowed']),
       locks: sets(j['locks']),
       adult: [
@@ -565,19 +572,25 @@ class LauncherSearchScope {
   }
 
   final Set<String> playlists;
+
+  /// Hidden Movies categories, and TV Shows' (hides are per tab).
   final Map<String, Set<String>> hidden;
+  final Map<String, Set<String>> hiddenShows;
   final Map<String, Set<String>>? allowed;
   final Map<String, Set<String>> locks;
   final List<String> adult;
 
-  bool allows(String playlistId, String category) {
+  bool allows(String playlistId, String category, {bool shows = false}) {
     if (!playlists.contains(playlistId)) return false;
     final allowed = this.allowed;
     if (allowed != null &&
         !(allowed[playlistId]?.contains(category) ?? false)) {
       return false;
     }
-    if (hidden[playlistId]?.contains(category) ?? false) return false;
+    if ((shows ? hiddenShows : hidden)[playlistId]?.contains(category) ??
+        false) {
+      return false;
+    }
     if (locks[playlistId]?.contains(category) ?? false) return false;
     final upper = category.toUpperCase();
     return !adult.any(upper.contains);

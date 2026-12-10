@@ -141,8 +141,9 @@ class PlaylistEditorServer extends ChangeNotifier {
   }
 
   /// Movies ('vod') or TV Shows ('series') categories for the page's
-  /// Groups tab: the same shape as the live groups, names only (they
-  /// can't be renamed or merged), in the TV's order with hidden flags.
+  /// Groups tab: the same shape as the live groups (`t` the provider's
+  /// name, `d` the name shown: a rename is display only, never a merge), in
+  /// the TV's order with hidden flags (this tab's own, see `GroupHides`).
   Map<String, Object?> _categoriesJson(PlaylistSession s, String kind) {
     final groups = kind == 'vod' ? s.vodGroups : s.seriesGroups;
     final titles = <String>[];
@@ -156,11 +157,15 @@ class PlaylistEditorServer extends ChangeNotifier {
       'restricted': s.isRestrictedViewer(),
       'groups': [
         for (final t in titles)
-          {'t': t, 'd': t, if (counts[t]! > 0) 'n': counts[t]},
+          {
+            't': t,
+            'd': s.edits.categoryLabel(kind, t) ?? t,
+            if (counts[t]! > 0) 'n': counts[t],
+          },
       ],
       'order': [
         for (final t in titles)
-          {'d': t, if (s.savedHiddenGroups.contains(t)) 'h': 1},
+          {'d': t, if (s.isSavedHiddenIn(kind, t)) 'h': 1},
       ],
       'shown': titles,
       'regions': [
@@ -381,6 +386,13 @@ class PlaylistEditorServer extends ChangeNotifier {
         final s = _session(q['pl']);
         if (s == null || body is! Map) return null;
         _pushGroupUndo(s, q['kind']!);
+        if (body['names'] is Map && !s.isRestrictedViewer()) {
+          await s.setCategoryNames(q['kind']!, {
+            for (final e in (body['names'] as Map).entries)
+              if (e.key is String && e.value is String)
+                e.key as String: e.value as String,
+          });
+        }
         await s.setGroupLayout(q['kind']!,
             order: body['order'] is List
                 ? [
@@ -1159,8 +1171,8 @@ class PlaylistEditorServer extends ChangeNotifier {
   }
 }
 
-/// One Save groups' worth of state: Live TV = the editor's group names, the
-/// order and hidden groups; Movies / TV Shows = order and hidden.
+/// One Save groups' worth of state: the editor's group names (Live TV) or
+/// category names (Movies / TV Shows), the order and hidden groups.
 class _GroupsSnapshot {
   _GroupsSnapshot(this.kind, this.names, this.order, this.hidden);
 
@@ -1173,9 +1185,9 @@ class _GroupsSnapshot {
           };
     return _GroupsSnapshot(
       kind,
-      kind == 'tv' ? Map.of(s.edits.groupNames) : const {},
+      Map.of(s.edits.categoryNames(kind) ?? s.edits.groupNames),
       List.of(s.groupOrder[kind] ?? const <String>[]),
-      {...s.savedHiddenGroups.where(titles.contains)},
+      {...titles.where((t) => s.isSavedHiddenIn(kind, t))},
     );
   }
 
@@ -1192,6 +1204,8 @@ class _GroupsSnapshot {
         ..clear()
         ..addAll(names);
       await s.saveEdits(next);
+    } else if (!s.isRestrictedViewer()) {
+      await s.setCategoryNames(kind, names);
     }
     await s.setGroupLayout(kind, order: order, hidden: hidden);
   }

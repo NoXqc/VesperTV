@@ -322,7 +322,7 @@ class PlaylistManager extends ChangeNotifier {
   /// locked, allowed on a kids profile).
   bool canSeeMovie(Channel movie) =>
       isPlaylistEnabled(movie.playlistId) &&
-      !_isHiddenForActiveViewer(movie.playlistId, movie.group);
+      !_isHiddenForActiveViewer(movie.playlistId, movie.group, 'vod');
 
   /// The profile in use turned [playlistId] off (its own list only; a
   /// playlist off for the household isn't on it). Recall lists and the
@@ -1073,7 +1073,7 @@ class PlaylistManager extends ChangeNotifier {
     // content update prunes them).
     final listed = <String, Set<String>?>{};
     final visible = canonical.where((c) =>
-        !_isHiddenForActiveViewer(c.playlistId, c.group) &&
+        !_isHiddenForActiveViewer(c.playlistId, c.group, 'vod') &&
         ((listed[c.playlistId] ??= listedVodCategories(c.playlistId))
                 ?.contains(c.group) ??
             true));
@@ -1104,7 +1104,7 @@ class PlaylistManager extends ChangeNotifier {
       // showed "Select a channel to start watching" (owner, 2026-10-18).
       if (c != null &&
           isPlaylistEnabled(c.playlistId) &&
-          !_isHiddenForActiveViewer(c.playlistId, c.group) &&
+          !_isHiddenForActiveViewer(c.playlistId, c.group, 'vod') &&
           (listedVodCategories(c.playlistId)?.contains(c.group) ?? true)) {
         picked.add(c);
       }
@@ -1168,7 +1168,7 @@ class PlaylistManager extends ChangeNotifier {
     final canonical = rows.map((s) => loaded[s.id] ?? s).toList();
     final listed = <String, Set<String>?>{};
     final visible = canonical.where((s) =>
-        !_isHiddenForActiveViewer(s.playlistId, s.categoryId) &&
+        !_isHiddenForActiveViewer(s.playlistId, s.categoryId, 'series') &&
         !GoneSeries.has(s.id) &&
         ((listed[s.playlistId] ??= listedSeriesCategories(s.playlistId))
                 ?.contains(s.categoryId) ??
@@ -1190,7 +1190,7 @@ class PlaylistManager extends ChangeNotifier {
       final s = byId[id];
       if (s != null &&
           isPlaylistEnabled(s.playlistId) &&
-          !_isHiddenForActiveViewer(s.playlistId, s.categoryId) &&
+          !_isHiddenForActiveViewer(s.playlistId, s.categoryId, 'series') &&
           (listedSeriesCategories(s.playlistId)?.contains(s.categoryId) ??
               true)) {
         picked.add(s);
@@ -1475,7 +1475,7 @@ class PlaylistManager extends ChangeNotifier {
           claimed: matched.toSet(),
           // A leftover copy never wins over a listed one.
           hidden: (r) =>
-              _isHiddenForActiveViewer(r.playlistId, r.group) ||
+              _isHiddenForActiveViewer(r.playlistId, r.group, 'vod') ||
               !(listed[r.playlistId]?.contains(r.group) ?? true));
       for (final (:item, :row) in picks.take(target - matched.length)) {
         matched.add(row.id);
@@ -1538,7 +1538,7 @@ class PlaylistManager extends ChangeNotifier {
           claimed: matched.toSet(),
           // A leftover copy never wins over a listed one.
           hidden: (r) =>
-              _isHiddenForActiveViewer(r.playlistId, r.group) ||
+              _isHiddenForActiveViewer(r.playlistId, r.group, 'series') ||
               !(listed[r.playlistId]?.contains(r.group) ?? true));
       for (final (:item, :row) in picks.take(target - matched.length)) {
         matched.add(row.id);
@@ -1643,7 +1643,7 @@ class PlaylistManager extends ChangeNotifier {
     final s = _sessionFor(g.playlistId);
     return s != null &&
         s.isGroupLockedNow(g.title) &&
-        !s.savedHiddenGroups.contains(g.title);
+        !s.isSavedHiddenIn(g.type, g.title);
   }
 
   /// Whether any group of an enabled playlist is locked now.
@@ -2359,7 +2359,7 @@ class PlaylistManager extends ChangeNotifier {
     final rows = await _catalogDb.searchVod(query, playlistIds, limit: wider);
     return rows
         .where((c) =>
-            !_isHiddenForActiveViewer(c.playlistId, c.group) &&
+            !_isHiddenForActiveViewer(c.playlistId, c.group, 'vod') &&
             (listed[c.playlistId]?.contains(c.group) ?? true))
         .take(limit)
         .toList();
@@ -2375,6 +2375,7 @@ class PlaylistManager extends ChangeNotifier {
   ({
     List<String> playlists,
     Map<String, List<String>> hidden,
+    Map<String, List<String>> hiddenShows,
     Map<String, List<String>>? allowed,
     Map<String, List<String>> locks,
   }) launcherSearchScope() {
@@ -2383,12 +2384,20 @@ class PlaylistManager extends ChangeNotifier {
       playlists: [for (final s in sessions) s.profile.id],
       // A kids profile's saved hides are "everything off the allowlist":
       // the allowlist says it.
+      // Movies' hidden categories; TV Shows' apart (hides are per tab).
       hidden: _activeViewerRestricted
           ? const {}
           : {
               for (final s in sessions)
-                if (s.savedHiddenGroups.isNotEmpty)
-                  s.profile.id: s.savedHiddenGroups.toList(),
+                if (s.savedHiddenTitlesOn('vod').isNotEmpty)
+                  s.profile.id: s.savedHiddenTitlesOn('vod').toList(),
+            },
+      hiddenShows: _activeViewerRestricted
+          ? const {}
+          : {
+              for (final s in sessions)
+                if (s.savedHiddenTitlesOn('series').isNotEmpty)
+                  s.profile.id: s.savedHiddenTitlesOn('series').toList(),
             },
       allowed: _activeViewerRestricted
           ? {
@@ -2413,7 +2422,7 @@ class PlaylistManager extends ChangeNotifier {
     final c = rows.firstOrNull;
     if (c == null ||
         !isPlaylistEnabled(c.playlistId) ||
-        _isHiddenForActiveViewer(c.playlistId, c.group) ||
+        _isHiddenForActiveViewer(c.playlistId, c.group, 'vod') ||
         isChannelUnderLock(c) ||
         isAdultGroupName(c.group)) {
       return null;
@@ -2427,7 +2436,7 @@ class PlaylistManager extends ChangeNotifier {
     final s = rows.firstOrNull;
     if (s == null ||
         !isPlaylistEnabled(s.playlistId) ||
-        _isHiddenForActiveViewer(s.playlistId, s.categoryId) ||
+        _isHiddenForActiveViewer(s.playlistId, s.categoryId, 'series') ||
         hasGroupLock(s.playlistId, s.categoryId) ||
         isAdultGroupName(s.categoryId)) {
       return null;
@@ -2472,7 +2481,7 @@ class PlaylistManager extends ChangeNotifier {
         await _catalogDb.searchSeries(query, playlistIds, limit: wider);
     return rows
         .where((s) =>
-            !_isHiddenForActiveViewer(s.playlistId, s.categoryId) &&
+            !_isHiddenForActiveViewer(s.playlistId, s.categoryId, 'series') &&
             !GoneSeries.has(s.id) &&
             (listed[s.playlistId]?.contains(s.categoryId) ?? true))
         .take(limit)
@@ -2486,7 +2495,7 @@ class PlaylistManager extends ChangeNotifier {
     final shown = {for (final p in shownProfiles) p.id};
     for (final c in await _catalogDb.getVodByIds([id])) {
       if (shown.contains(c.playlistId) &&
-          !_isHiddenForActiveViewer(c.playlistId, c.group) &&
+          !_isHiddenForActiveViewer(c.playlistId, c.group, 'vod') &&
           !isChannelHidden(c)) {
         return c;
       }
@@ -2500,7 +2509,7 @@ class PlaylistManager extends ChangeNotifier {
     final shown = {for (final p in shownProfiles) p.id};
     for (final s in await _catalogDb.getSeriesByIds([id])) {
       if (shown.contains(s.playlistId) &&
-          !_isHiddenForActiveViewer(s.playlistId, s.categoryId)) {
+          !_isHiddenForActiveViewer(s.playlistId, s.categoryId, 'series')) {
         return s;
       }
     }
@@ -2783,13 +2792,17 @@ class PlaylistManager extends ChangeNotifier {
   /// session's already-computed [PlaylistSession.hiddenGroups] (the
   /// blocklist-or-allowlist result — see that field's own doc comment),
   /// not a second hidden-groups lookup of its own.
-  bool _isHiddenForActiveViewer(String playlistId, String group) =>
-      _sessionFor(playlistId)?.hiddenGroups.contains(group) ?? false;
+  /// [type]: the tab [group] is on ('tv', 'vod', 'series'): Movies / TV
+  /// Shows categories hide per tab (`GroupHides`).
+  bool _isHiddenForActiveViewer(String playlistId, String group,
+          [String type = 'tv']) =>
+      _sessionFor(playlistId)?.isHiddenIn(type, group) ?? false;
 
   // A saved favourite can belong to a category not loaded this session.
   // Restricted viewers must still opt in to that category explicitly.
-  bool _isFavoriteGroupVisible(String playlistId, String group) =>
-      !_isHiddenForActiveViewer(playlistId, group) &&
+  bool _isFavoriteGroupVisible(String playlistId, String group,
+          [String type = 'tv']) =>
+      !_isHiddenForActiveViewer(playlistId, group, type) &&
       (!_activeViewerRestricted ||
           _storage.getShownGroups(playlistId).contains(group));
 
@@ -2801,7 +2814,10 @@ class PlaylistManager extends ChangeNotifier {
                 ]
               : s.channels)
           .where((c) {
-        if (_isHiddenForActiveViewer(c.playlistId, c.group)) return false;
+        if (_isHiddenForActiveViewer(
+            c.playlistId, c.group, c.isLive ? 'tv' : 'vod')) {
+          return false;
+        }
         final favoritedGroups = _sessionFor(c.playlistId)?.favoritedGroups;
         return c.isFavorite || (favoritedGroups?.contains(c.group) ?? false);
       }).toList();
@@ -3078,7 +3094,7 @@ class PlaylistManager extends ChangeNotifier {
         };
         return byId.values.where((c) =>
             _favoriteIds.contains(c.id) &&
-            _isFavoriteGroupVisible(c.playlistId, c.group));
+            _isFavoriteGroupVisible(c.playlistId, c.group, 'vod'));
       }).toList());
 
   List<XtreamSeries> get favoriteSeries => _enabledSessionsSorted
@@ -3089,7 +3105,8 @@ class PlaylistManager extends ChangeNotifier {
             for (final item in s.allCachedSeries) item.id: item,
           }.values.where((item) =>
               _favoriteSeriesIds.contains(item.id) &&
-              _isFavoriteGroupVisible(item.playlistId, item.categoryId)))
+              _isFavoriteGroupVisible(
+                  item.playlistId, item.categoryId, 'series')))
       .toList();
 
   List<Channel> get favoriteShowChannels =>
@@ -3097,7 +3114,8 @@ class PlaylistManager extends ChangeNotifier {
           .where((s) => !s.catalogInDb)
           .expand((s) => s.m3uEntriesOf('series'))
           .where((c) =>
-              c.isFavorite && !_isHiddenForActiveViewer(c.playlistId, c.group))
+              c.isFavorite &&
+              !_isHiddenForActiveViewer(c.playlistId, c.group, 'series'))
           .toList());
 
   /// Hold OK > Select on the TV (owner, 2026-11-18): many live channels
@@ -3265,20 +3283,41 @@ class PlaylistManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> toggleGroupHidden(String playlistId, String groupTitle) =>
-      _sessionFor(playlistId)?.toggleGroupHidden(groupTitle) ?? Future.value();
+  /// [type]: the tab ('tv', 'vod', 'series'). A Movies / TV Shows
+  /// category hides on its own tab only (`GroupHides`).
+  Future<void> toggleGroupHidden(String playlistId, String groupTitle,
+          {String type = 'tv'}) =>
+      _sessionFor(playlistId)?.toggleGroupHidden(groupTitle, type: type) ??
+      Future.value();
 
   Future<void> setGroupHidden(String playlistId, String groupTitle, bool hidden,
-          {bool loadImmediately = true}) =>
+          {String type = 'tv', bool loadImmediately = true}) =>
       _sessionFor(playlistId)?.setGroupHidden(groupTitle, hidden,
-          loadImmediately: loadImmediately) ??
+          type: type, loadImmediately: loadImmediately) ??
       Future.value();
 
   Future<void> setGroupsHidden(
           String playlistId, Iterable<String> groupTitles, bool hidden,
-          {bool loadImmediately = true}) =>
+          {String type = 'tv', bool loadImmediately = true}) =>
       _sessionFor(playlistId)?.setGroupsHidden(groupTitles, hidden,
-          loadImmediately: loadImmediately) ??
+          type: type, loadImmediately: loadImmediately) ??
+      Future.value();
+
+  /// [title] on tab [type] of [playlistId] is hidden by the viewer (not a
+  /// PIN lock).
+  bool isGroupSavedHidden(String playlistId, String type, String title) =>
+      _sessionFor(playlistId)?.isSavedHiddenIn(type, title) ?? false;
+
+  /// The name a Movies / TV Shows category of [playlistId] is renamed to,
+  /// or null (the provider's name).
+  String? categoryLabel(String playlistId, String type, String title) =>
+      _sessionFor(playlistId)?.edits.categoryLabel(type, title);
+
+  /// Hold OK on a Movies / TV Shows category > Rename… / Use the provider's
+  /// name (''): see `PlaylistSession.renameCategory`.
+  Future<void> renameCategory(
+          String playlistId, String type, String title, String name) =>
+      _sessionFor(playlistId)?.renameCategory(type, title, name) ??
       Future.value();
 
   /// Hold OK on a group > Add to / Remove from Favourites, or the playlist

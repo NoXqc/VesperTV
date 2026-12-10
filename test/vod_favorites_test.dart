@@ -207,14 +207,14 @@ void main() {
     await manager.toggleFavorite(db.movie(301));
     await manager.toggleSeriesFavorite(db.show(301));
     await manager.ensureFavoriteCatalogLoaded();
-    await manager.setGroupHidden('probe', 'Movies', true);
-    await manager.setGroupHidden('probe', 'Shows', true);
+    await manager.setGroupHidden('probe', 'Movies', true, type: 'vod');
+    await manager.setGroupHidden('probe', 'Shows', true, type: 'series');
     expect(manager.favoriteMovies, isEmpty);
     expect(manager.favoriteSeries, isEmpty);
     await manager.setGroupHidden('probe', 'Movies', false,
-        loadImmediately: false);
+        type: 'vod', loadImmediately: false);
     await manager.setGroupHidden('probe', 'Shows', false,
-        loadImmediately: false);
+        type: 'series', loadImmediately: false);
     expect(manager.favoriteMovies, hasLength(1));
     expect(manager.favoriteSeries, hasLength(1));
     await manager

@@ -19,6 +19,7 @@ import '../utils/adult_groups.dart';
 import '../utils/catalog_sort.dart';
 import '../utils/channel_name_matching.dart';
 import '../utils/constants.dart';
+import '../utils/group_hides.dart';
 import 'catalog_database.dart';
 import 'gone_series.dart';
 import 'channel_name_events.dart';
@@ -150,6 +151,32 @@ class PlaylistSession {
   }
 
   Set<String>? _hiddenView;
+
+  /// What [savedHiddenGroups] holds for [title] hidden on [type] (a kids
+  /// profile's allowlist names groups by title alone).
+  String _hideKey(String type, String title) =>
+      isRestrictedViewer() ? title : GroupHides.key(type, title);
+
+  /// [title] on tab [type] ('tv', 'vod', 'series') is hidden by the viewer
+  /// (not a PIN lock). Movies / TV Shows categories are per tab
+  /// ([GroupHides]).
+  bool isSavedHiddenIn(String type, String title) =>
+      _savedHidden.contains(_hideKey(type, title));
+
+  /// [title] on tab [type] is hidden right now: by the viewer
+  /// ([isSavedHiddenIn]) or locked with the PIN and not opened.
+  bool isHiddenIn(String type, String title) {
+    if (type == 'tv' || isRestrictedViewer()) {
+      return hiddenGroups.contains(title);
+    }
+    return _savedHidden.contains(GroupHides.key(type, title)) ||
+        isGroupLockedNow(title);
+  }
+
+  /// The titles the viewer hid on tab [type].
+  Iterable<String> savedHiddenTitlesOn(String type) => isRestrictedViewer()
+      ? _savedHidden
+      : GroupHides.titlesIn(type, _savedHidden);
 
   Set<String> favoritedGroups = {};
 
@@ -346,7 +373,8 @@ class PlaylistSession {
         ..._savedHidden.where((t) => !tvTitles.contains(t)),
         ...hidden.where(tvTitles.contains),
       };
-      await storage.setHiddenGroups(profile.id, _savedHidden);
+      await storage.setHiddenGroups(
+          profile.id, GroupHides.forSaving(_savedHidden));
     }
     onNotify();
   }
@@ -388,6 +416,44 @@ class PlaylistSession {
     return to;
   }
 
+  /// Hold OK on a Movies / TV Shows category > Rename… (di5cord20, Discord,
+  /// 2026-12-10) and the editor's Groups tab: [title] (the provider's name)
+  /// of [type] ('vod', 'series') shows as [name]; '' or the provider's own
+  /// name = back to it (Use the provider's name). Display only and one tab
+  /// only: everything stored under the category (hidden, order, star,
+  /// colour, PIN lock) stays keyed by [title].
+  Future<void> renameCategory(String type, String title, String name) {
+    final names = {...?edits.categoryNames(type)};
+    var wanted = name.trim();
+    if (wanted.length > 120) wanted = wanted.substring(0, 120);
+    if (wanted.isEmpty || wanted == title) {
+      names.remove(title);
+    } else {
+      names[title] = wanted;
+    }
+    return setCategoryNames(type, names);
+  }
+
+  /// Every rename of [type]'s categories at once (the editor's Save
+  /// groups): provider name -> name shown; blank or the same name = none.
+  Future<void> setCategoryNames(String type, Map<String, String> names) async {
+    final current = edits.categoryNames(type);
+    if (current == null) return;
+    final clean = <String, String>{};
+    for (final e in names.entries) {
+      var v = e.value.trim();
+      if (v.length > 120) v = v.substring(0, 120);
+      if (v.isNotEmpty && v != e.key) clean[e.key] = v;
+    }
+    if (mapEquals(clean, current)) return;
+    // A new object: the editor layer is compared by identity.
+    final next = PlaylistEdits.fromJson(edits.toJson());
+    next.categoryNames(type)!
+      ..clear()
+      ..addAll(clean);
+    await saveEdits(next);
+  }
+
   /// A renamed live group keeps what is stored under its title: its place
   /// in the order, its star, hidden state and channel order (the editor's
   /// Save groups sends order and hidden by the new titles itself). Into a
@@ -423,7 +489,8 @@ class PlaylistSession {
           next.remove(to);
         }
         hiddenGroups = next;
-        await storage.setHiddenGroups(profile.id, _savedHidden);
+        await storage.setHiddenGroups(
+            profile.id, GroupHides.forSaving(_savedHidden));
       }
     }
     if (favoritedGroups.remove(from)) {
@@ -493,7 +560,8 @@ class PlaylistSession {
       if (hidden.length != _savedHidden.length ||
           !hidden.containsAll(_savedHidden)) {
         hiddenGroups = hidden;
-        await storage.setHiddenGroups(profile.id, _savedHidden);
+        await storage.setHiddenGroups(
+            profile.id, GroupHides.forSaving(_savedHidden));
       }
     }
     if (moves.keys.any(favoritedGroups.contains)) {
@@ -632,6 +700,8 @@ class PlaylistSession {
         rules: e.rules,
         probes: SavedLiveChannels.followKeys(e.probes, raw),
         groupNames: e.groupNames,
+        vodGroupNames: e.vodGroupNames,
+        seriesGroupNames: e.seriesGroupNames,
         hideLowerCopies: e.hideLowerCopies,
         hideSeparators: e.hideSeparators,
       );
@@ -812,7 +882,16 @@ class PlaylistSession {
     if (isRestrictedViewer()) {
       hiddenGroups = _kidsHidden();
     } else {
-      hiddenGroups = storage.getHiddenGroups(profile.id);
+      // Movies / TV Shows hides per tab: an older set is read the way it
+      // worked (a title hid every tab) and saved in the new form once.
+      final saved = storage.getHiddenGroups(profile.id);
+      final older = GroupHides.isOlder(saved);
+      // The mark is only saved (GroupHides.forSaving), never listed.
+      hiddenGroups = {...GroupHides.upgrade(saved)}..remove(GroupHides.mark);
+      if (older) {
+        unawaited(storage.setHiddenGroups(
+            profile.id, GroupHides.forSaving(_savedHidden)));
+      }
     }
     groupLocks = storage.getGroupLocks(profile.id);
     _refreshLocks();
@@ -1070,8 +1149,8 @@ class PlaylistSession {
   /// effect immediately. Shared by [toggleGroupHidden]/[setGroupHidden]/
   /// [setGroupsHidden] so the restricted-viewer branch only needs writing
   /// once.
-  Future<void> _applyGroupHiddenChange(
-      Iterable<String> titles, bool hidden) async {
+  Future<void> _applyGroupHiddenChange(Iterable<String> titles, bool hidden,
+      {String type = 'tv'}) async {
     if (isRestrictedViewer()) {
       final shown = storage.getShownGroups(profile.id);
       for (final title in titles) {
@@ -1086,14 +1165,16 @@ class PlaylistSession {
       hiddenGroups = _kidsHidden(shown);
     } else {
       for (final title in titles) {
+        final key = GroupHides.key(type, title);
         if (hidden) {
-          _savedHidden.add(title);
+          _savedHidden.add(key);
         } else {
-          _savedHidden.remove(title);
+          _savedHidden.remove(key);
         }
       }
       _hiddenView = null;
-      await storage.setHiddenGroups(profile.id, _savedHidden);
+      await storage.setHiddenGroups(
+          profile.id, GroupHides.forSaving(_savedHidden));
     }
   }
 
@@ -1494,7 +1575,9 @@ class PlaylistSession {
             title: e.key,
             playlistId: profile.id,
             channels: e.value,
-            isHidden: hiddenGroups.contains(e.key),
+            isHidden: isHiddenIn(tab, e.key),
+            type: tab,
+            label: edits.categoryLabel(tab, e.key),
           )
       ];
 
@@ -2611,12 +2694,12 @@ class PlaylistSession {
       final vodTodo = vodCategories
           .where((c) =>
               (force || !vodByCategoryName.containsKey(c.name)) &&
-              !hiddenGroups.contains(c.name))
+              !isHiddenIn('vod', c.name))
           .toList();
       final seriesTodo = seriesCategories
           .where((c) =>
               (force || !seriesByCategoryName.containsKey(c.name)) &&
-              !hiddenGroups.contains(c.name))
+              !isHiddenIn('series', c.name))
           .toList();
       final total = vodTodo.length + seriesTodo.length;
       final pass = Stopwatch()..start();
@@ -2803,18 +2886,20 @@ class PlaylistSession {
     final shownAgain = <String>[];
     if (hidden != null && !isRestrictedViewer()) {
       for (final t in titles) {
-        if (_savedHidden.contains(t) && !hidden.contains(t)) shownAgain.add(t);
+        if (isSavedHiddenIn(type, t) && !hidden.contains(t)) shownAgain.add(t);
       }
+      final keys = {for (final t in titles) GroupHides.key(type, t)};
       hiddenGroups = {
-        ..._savedHidden.where((t) => !titles.contains(t)),
-        ...hidden.where(titles.contains),
+        ..._savedHidden.where((k) => !keys.contains(k)),
+        for (final t in hidden.where(titles.contains)) GroupHides.key(type, t),
       };
-      await storage.setHiddenGroups(profile.id, _savedHidden);
+      await storage.setHiddenGroups(
+          profile.id, GroupHides.forSaving(_savedHidden));
     }
     onNotify();
     if (loadNewlyShown) {
       for (final t in shownAgain) {
-        unawaited(_loadIfNewlyShown(t));
+        unawaited(_loadIfNewlyShown(t, type));
       }
     }
   }
@@ -2875,7 +2960,7 @@ class PlaylistSession {
     final shownSet = shown?.toSet();
     final visible = all
         .where((t) =>
-            shownSet != null ? shownSet.contains(t) : !hiddenGroups.contains(t))
+            shownSet != null ? shownSet.contains(t) : !isHiddenIn(type, t))
         .toList();
     final from = visible.indexOf(title);
     if (from < 0) return null;
@@ -2970,7 +3055,9 @@ class PlaylistSession {
                 title: c.name,
                 playlistId: profile.id,
                 channels: vodByCategoryName[c.name] ?? const [],
-                isHidden: hiddenGroups.contains(c.name),
+                isHidden: isHiddenIn('vod', c.name),
+                type: 'vod',
+                label: edits.categoryLabel('vod', c.name),
               ))
           .toList();
     }
@@ -2986,7 +3073,9 @@ class PlaylistSession {
                 title: c.name,
                 playlistId: profile.id,
                 channels: const [],
-                isHidden: hiddenGroups.contains(c.name),
+                isHidden: isHiddenIn('series', c.name),
+                type: 'series',
+                label: edits.categoryLabel('series', c.name),
               ))
           .toList();
     }
@@ -3033,8 +3122,8 @@ class PlaylistSession {
     }
     return m3uEntriesOf(category)
         .where((c) =>
-            !hiddenGroups
-                .contains(category == 'tv' ? liveGroupOf(c) : c.group) &&
+            !isHiddenIn(
+                category, category == 'tv' ? liveGroupOf(c) : c.group) &&
             (category != 'tv' || !isLiveHidden(c.rawId)))
         .toList();
   }
@@ -3043,7 +3132,7 @@ class PlaylistSession {
   List<Channel> _vodRows(String? groupTitle) => groupTitle != null
       ? (vodByCategoryName[groupTitle] ?? const [])
       : vodByCategoryName.entries
-          .where((e) => !hiddenGroups.contains(e.key))
+          .where((e) => !isHiddenIn('vod', e.key))
           .expand((e) => e.value)
           .toList();
 
@@ -3362,7 +3451,7 @@ class PlaylistSession {
     }
     return GoneSeries.without(
         seriesByCategoryName.entries
-            .where((e) => !hiddenGroups.contains(e.key))
+            .where((e) => !isHiddenIn('series', e.key))
             .expand((e) => e.value)
             .toList(),
         (s) => s.id);
@@ -3399,35 +3488,41 @@ class PlaylistSession {
     onNotify();
   }
 
-  Future<void> toggleGroupHidden(String groupTitle) async {
-    final hidden = !hiddenGroups.contains(groupTitle);
-    await _applyGroupHiddenChange([groupTitle], hidden);
+  /// [type]: the tab the group is on ('tv', 'vod', 'series'): a Movies /
+  /// TV Shows category hides on its own tab only ([GroupHides]).
+  Future<void> toggleGroupHidden(String groupTitle,
+      {String type = 'tv'}) async {
+    final hidden = !isSavedHiddenIn(type, groupTitle);
+    await _applyGroupHiddenChange([groupTitle], hidden, type: type);
     onNotify();
   }
 
   Future<void> setGroupHidden(String groupTitle, bool hidden,
-      {bool loadImmediately = true}) async {
-    await _applyGroupHiddenChange([groupTitle], hidden);
+      {String type = 'tv', bool loadImmediately = true}) async {
+    await _applyGroupHiddenChange([groupTitle], hidden, type: type);
     onNotify();
-    if (!hidden && loadImmediately) unawaited(_loadIfNewlyShown(groupTitle));
+    if (!hidden && loadImmediately) {
+      unawaited(_loadIfNewlyShown(groupTitle, type));
+    }
   }
 
   Future<void> setGroupsHidden(Iterable<String> groupTitles, bool hidden,
-      {bool loadImmediately = true}) async {
-    await _applyGroupHiddenChange(groupTitles, hidden);
+      {String type = 'tv', bool loadImmediately = true}) async {
+    await _applyGroupHiddenChange(groupTitles, hidden, type: type);
     onNotify();
     if (!hidden && loadImmediately) {
       for (final title in groupTitles) {
-        unawaited(_loadIfNewlyShown(title));
+        unawaited(_loadIfNewlyShown(title, type));
       }
     }
   }
 
-  Future<void> _loadIfNewlyShown(String groupTitle) async {
+  Future<void> _loadIfNewlyShown(String groupTitle, [String? type]) async {
     if (!isXtream) return;
-    if (vodCategoryIdByName.containsKey(groupTitle)) {
+    if (type != 'series' && vodCategoryIdByName.containsKey(groupTitle)) {
       await ensureCategoryLoaded(groupTitle, 'vod');
-    } else if (seriesCategoryIdByName.containsKey(groupTitle)) {
+    } else if (type != 'vod' &&
+        seriesCategoryIdByName.containsKey(groupTitle)) {
       await ensureCategoryLoaded(groupTitle, 'series');
     }
   }

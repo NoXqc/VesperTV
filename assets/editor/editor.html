@@ -928,7 +928,7 @@ async function loadGroups() {
       groups: all.map(g => ({t: g.k, d: g.d, p: g.p})),
       order: all.map(g => ({d: g.k, h: g.h}))};
     for (const g of groupData.groups) g.d0 = g.t;
-  } else for (const g of groupData.groups) g.d0 = g.d;
+  } else for (const g of groupData.groups) g.d0 = gKind === 'tv' ? g.d : g.t;  // Movies / TV Shows: kept by the provider's name, renamed for show only
   groupOrder = groupData.order.map(g => g.d);  // shown titles at load (d0)
   groupHidden = new Set(groupData.order.filter(g => g.h).map(g => g.d));
   groupSel = new Set(); groupRegionSel = new Set();
@@ -1034,7 +1034,7 @@ function renderGroups() {
   const listed = new Set(listedGroups()), row = (d, i) => `<div class="row card${groupSel.has(d) ? ' gsel' : ''}" data-grow="${i}" style="margin:4px 0;padding:6px 10px">
     <span class="grip" data-grip="${i}" title="Drag to move (ticked groups move together)" aria-hidden="true">&#8942;&#8942;</span>
     <input type="checkbox" data-gsel="${i}" ${groupSel.has(d) ? 'checked' : ''} aria-label="Select for merge">
-    ${gKind === 'tv' ? `<input class="grow" data-orename="${i}" value="${esc(shownOf(d))}" aria-label="Group name" style="min-width:120px">` : gKind === 'all' ? `<span class="grow" style="min-width:120px">${esc(shownOf(d))} <span class="tag">${esc(playlistOfKey(d))}</span></span>` : `<span class="grow" style="min-width:120px">${esc(d)}</span>`}
+    ${gKind === 'all' ? `<span class="grow" style="min-width:120px">${esc(shownOf(d))} <span class="tag">${esc(playlistOfKey(d))}</span></span>` : `<input class="grow" data-orename="${i}" value="${esc(shownOf(d))}" aria-label="Group name"${gKind === 'tv' ? '' : ` title="${esc(d)}" placeholder="${esc(d)}"`} style="min-width:120px">`}
     ${gKind === 'all' ? (groupHidden.has(d) ? '<span class="dim">hidden</span>' : '') : `<label class="dim"><input type="checkbox" data-gh="${i}" ${groupHidden.has(d) ? 'checked' : ''}> hide</label>`}
     <button data-gup="${i}" aria-label="Move up">&#9650;</button><button data-gdn="${i}" aria-label="Move down">&#9660;</button>${gKind === 'tv' ? `<button data-gco="${i}" title="Order this group's channels">Channels…</button>` : ''}</div>`;
   // Shown groups first; the hidden ones fold under one header at the bottom
@@ -1151,7 +1151,9 @@ $('saveGroups').onclick = async () => {
   }
   if (gKind !== 'tv') {
     try {
-      await api(groupsUrl(), {order: groupOrder, hidden: [...groupHidden]});
+      // Renamed categories (empty = the provider's name again).
+      const names = {}; for (const g of groupData.groups) if (g.d && g.d !== g.t) names[g.t] = g.d;
+      await api(groupsUrl(), {order: groupOrder, hidden: [...groupHidden], names});
       $('status').textContent = (gKind === 'vod' ? 'Movies' : 'TV Shows') + ' categories saved: the TV shows them now.';
       await loadGroups();
     } catch (e) { alert('Could not save: ' + e.message); }

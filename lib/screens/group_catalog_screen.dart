@@ -274,6 +274,14 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     super.dispose();
   }
 
+  /// The category's name as the viewer renamed it (display only), else
+  /// the provider's.
+  String get _shownTitle =>
+      context
+          .read<PlaylistManager>()
+          .categoryLabel(widget.playlistId, widget.category, widget.title) ??
+      widget.title;
+
   @override
   Widget build(BuildContext context) {
     final vod = widget.category == 'vod';
@@ -316,8 +324,8 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
                       children: [
                         Text(
                             _loading
-                                ? widget.title
-                                : '${widget.title}   ·   ${tr('{n} titles', {
+                                ? _shownTitle
+                                : '$_shownTitle   ·   ${tr('{n} titles', {
                                         'n': vod
                                             ? shownVod.length
                                             : shownSeries.length

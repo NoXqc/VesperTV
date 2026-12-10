@@ -16,6 +16,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/sync_merge.dart';
 import 'package:nox_iptv/services/user_groups.dart';
 import 'package:nox_iptv/utils/constants.dart';
+import 'package:nox_iptv/utils/group_hides.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -156,7 +157,8 @@ void main() {
       () async {
     await manager.setGroupLocked('home', 'ADULTS', true);
     await manager.setGroupHidden('home', 'SPORTS', true);
-    expect(storage.getHiddenGroups('home'), {'SPORTS'},
+    // (Saved with GroupHides.mark: Movies / TV Shows hides are per tab.)
+    expect(storage.getHiddenGroups('home')..remove(GroupHides.mark), {'SPORTS'},
         reason: 'the lock never went into the hidden groups');
     // "Show" on the locked group (Group Management, Vesper) keeps the lock.
     await manager.setGroupHidden('home', 'ADULTS', false);

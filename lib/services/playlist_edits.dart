@@ -196,6 +196,8 @@ class PlaylistEdits {
     List<EditRule>? rules,
     Map<String, ProbeResult>? probes,
     Map<String, String>? groupNames,
+    Map<String, String>? vodGroupNames,
+    Map<String, String>? seriesGroupNames,
     this.hideLowerCopies = false,
     this.hideSeparators = false,
   })  : names = names ?? {},
@@ -205,13 +207,34 @@ class PlaylistEdits {
         fallbacks = fallbacks ?? {},
         rules = rules ?? [],
         probes = probes ?? {},
-        groupNames = groupNames ?? {};
+        groupNames = groupNames ?? {},
+        vodGroupNames = vodGroupNames ?? {},
+        seriesGroupNames = seriesGroupNames ?? {};
 
   /// Live group renames: provider title -> shown title. Several provider
   /// groups with the same new title are merged into one group. A name
   /// given here wins over the group rename rules ([ruleGroupTitle]); a
   /// title mapped to itself keeps the provider's name despite a rule.
   final Map<String, String> groupNames;
+
+  /// Movies / TV Shows category renames: provider name -> name shown
+  /// (hold OK > Rename…, the editor's Groups tab). Display only, one tab
+  /// each: the category keeps its own name for everything stored under it
+  /// (hidden, order, star, colour, PIN lock) and for the provider.
+  final Map<String, String> vodGroupNames;
+  final Map<String, String> seriesGroupNames;
+
+  /// The renames of [type] ('vod', 'series'), else null.
+  Map<String, String>? categoryNames(String type) => switch (type) {
+        'vod' => vodGroupNames,
+        'series' => seriesGroupNames,
+        _ => null,
+      };
+
+  /// The name shown for Movies / TV Shows category [title] of [type], or
+  /// null for the provider's own.
+  String? categoryLabel(String type, String title) =>
+      categoryNames(type)?[title];
 
   /// The live group title shown for the provider's [title].
   String groupTitle(String title) => groupNames[title] ?? ruleGroupTitle(title);
@@ -290,6 +313,8 @@ class PlaylistEdits {
   bool get isEmpty =>
       names.isEmpty &&
       groupNames.isEmpty &&
+      vodGroupNames.isEmpty &&
+      seriesGroupNames.isEmpty &&
       logos.isEmpty &&
       hidden.isEmpty &&
       rules.isEmpty &&
@@ -404,6 +429,8 @@ class PlaylistEdits {
   Map<String, dynamic> toJson() => {
         if (names.isNotEmpty) 'names': names,
         if (groupNames.isNotEmpty) 'groupNames': groupNames,
+        if (vodGroupNames.isNotEmpty) 'vodGroupNames': vodGroupNames,
+        if (seriesGroupNames.isNotEmpty) 'seriesGroupNames': seriesGroupNames,
         if (logos.isNotEmpty) 'logos': logos,
         if (hidden.isNotEmpty) 'hidden': hidden.toList(),
         if (shown.isNotEmpty) 'shown': shown.toList(),
@@ -461,6 +488,8 @@ class PlaylistEdits {
     return PlaylistEdits(
       names: strMap(json['names'], 120),
       groupNames: strMap(json['groupNames'], 120),
+      vodGroupNames: strMap(json['vodGroupNames'], 120),
+      seriesGroupNames: strMap(json['seriesGroupNames'], 120),
       logos: strMap(json['logos'], 1000),
       hidden: strSet(json['hidden']),
       shown: strSet(json['shown']),

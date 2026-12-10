@@ -1766,16 +1766,22 @@ final List<VesperTool> vesperTools = [
       if (words.isEmpty) throw VesperToolError('Say which groups.');
       final search = TitleSearch(words);
       final hide = action == 'hide';
+      // Hides are per tab: a Movies category leaves TV Shows' alone.
+      final type = switch (tab) {
+        'movies' => 'vod',
+        'series' => 'series',
+        _ => 'tv',
+      };
       final hidden = <String, Set<String>>{};
       if (hide) {
         for (final g in groups.where((g) => search.matches(g.title))) {
           (hidden[g.playlistId] ??= {}).add(g.title);
         }
       } else {
-        for (final p in box.playlist.profiles) {
-          for (final title in box.playlist.savedHiddenGroupsFor(p.id)) {
-            if (search.matches(title)) (hidden[p.id] ??= {}).add(title);
-          }
+        for (final g in groups.where((g) =>
+            search.matches(g.title) &&
+            box.playlist.isGroupSavedHidden(g.playlistId, type, g.title))) {
+          (hidden[g.playlistId] ??= {}).add(g.title);
         }
       }
       final count = hidden.values.fold<int>(0, (n, s) => n + s.length);
@@ -1788,7 +1794,7 @@ final List<VesperTool> vesperTools = [
               : 'An AI app wants to show {count} groups ({words}).',
           {'count': count, 'words': words});
       for (final e in hidden.entries) {
-        await box.playlist.setGroupsHidden(e.key, e.value, hide);
+        await box.playlist.setGroupsHidden(e.key, e.value, hide, type: type);
       }
       return {
         'done': action,

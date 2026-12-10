@@ -109,6 +109,19 @@ class LauncherSearchIndexTest {
     }
 
     @Test
+    fun hidesArePerTab() {
+        // Movies "Bollywood" hidden, TV Shows "Bollywood" not (di5cord20).
+        val scope = SearchScope.parse(
+            """{"v":1,"on":true,"movies":true,"shows":true,"playlists":["p"],
+            "hidden":{"p":["Bollywood"]},"hiddenShows":{"p":["Anime"]},"locks":{},"adult":[]}"""
+        )!!
+        assertFalse(scope.allows("p", "Bollywood"))
+        assertTrue(scope.allows("p", "Bollywood", shows = true))
+        assertTrue(scope.allows("p", "Anime"))
+        assertFalse(scope.allows("p", "Anime", shows = true))
+    }
+
+    @Test
     fun kidsProfileOnlyItsGroups() {
         val scope = SearchScope.parse(
             """{"v":1,"on":true,"movies":true,"playlists":["p"],"hidden":{},"locks":{},
