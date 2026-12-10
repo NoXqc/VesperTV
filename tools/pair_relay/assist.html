@@ -395,7 +395,7 @@ const AssistCrypto = (() => {
       title: 'VesperTV · Aider quelqu’un',
       sub: 'Assistance à distance',
       entryTitle: 'Aider quelqu’un avec VesperTV',
-      entryHelp: 'Sur son VesperTV : Réglages > Aide > Assistance à distance. Entrez le code à 6 chiffres affiché.',
+      entryHelp: 'Sur son VesperTV : Paramètres > Aide > Assistance à distance. Entrez le code à 6 chiffres affiché.',
       yourName: 'Votre nom (il sera affiché)',
       defaultName: 'Aide sur le web',
       connect: 'Se connecter',
@@ -436,7 +436,7 @@ const AssistCrypto = (() => {
       endNetworkText: 'Vérifiez votre connexion. Vous pouvez recommencer avec un nouveau code.',
       endNoCode: 'Mauvais code',
       oldTitle: 'Ce navigateur ne peut pas le faire',
-      oldText: 'Utilisez une version récente de Chrome, Edge, Safari ou Firefox, ou Réglages > Aide > Aider quelqu’un dans VesperTV.',
+      oldText: 'Utilisez une version récente de Chrome, Edge, Safari ou Firefox, ou Paramètres > Aide > Aider quelqu’un dans VesperTV.',
       footer: 'Chiffrement de bout en bout. Le service ne transporte que des données scellées et ne garde rien.',
     },
   }[fr ? 'fr' : 'en'];
@@ -639,11 +639,15 @@ const AssistCrypto = (() => {
 
   async function goLive() {
     sess.state = 'live';
-    // Sealed now, so closing the tab can end the session without waiting for crypto.
-    sess.preBye = await C.sealJson(sess.seal, { t: 'bye' }, 'c2h');
     show('vLive');
     setStatus(null, null);
     frameLoop();
+    // Sealed now, so closing the tab can end the session without waiting for crypto.
+    try {
+      const mine = sess;
+      const bye = await C.sealJson(mine.seal, { t: 'bye' }, 'c2h');
+      mine.preBye = bye;
+    } catch (_) {}
   }
 
   function setStatus(playing, route) {
@@ -766,6 +770,11 @@ const AssistCrypto = (() => {
     } catch (_) {}
   });
 
+  // A page restored from the back-forward cache after pagehide ended its session.
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted && sess && !ended) endWith('left');
+  });
+
   // ---------- Wiring ----------
   // The code: six boxes over one real input.
   const code = $('code');
@@ -814,6 +823,8 @@ const AssistCrypto = (() => {
   }
   // OK: a press, or held for a long press (the hold's length goes along).
   (() => {
+    // The app's helper screen holds from 550 ms too (AssistHelperScreen.holdAfter).
+    const HOLD_AFTER = 550;
     const ok = $('okBtn');
     let since = 0;
     ok.addEventListener('pointerdown', (e) => {
@@ -827,7 +838,7 @@ const AssistCrypto = (() => {
       const held = Date.now() - since;
       since = 0;
       if (!send) return;
-      key(23, held >= 500 ? Math.min(held, 4000) : 0);
+      key(23, held >= HOLD_AFTER ? Math.min(held, 4000) : 0);
     };
     ok.addEventListener('pointerup', () => done(true));
     ok.addEventListener('pointercancel', () => done(false));
