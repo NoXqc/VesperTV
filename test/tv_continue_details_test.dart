@@ -107,15 +107,7 @@ void main() {
       epg.dispose();
       await tester.pump();
     });
-    // On Demand unfolds its choices (Movies, TV Shows) first.
-    final onDemand = find.byWidgetPredicate((w) =>
-        w.runtimeType.toString() == '_SelectableRow' &&
-        (w as dynamic).label == 'On Demand');
-    ((tester.widget(onDemand) as dynamic).focusNode as FocusNode)
-        .requestFocus();
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
+    // The left column (classic, 2026-12-10): Movies is its own row.
     final movies = find.byWidgetPredicate((w) =>
         w.runtimeType.toString() == '_SelectableRow' &&
         ((w as dynamic).focusNode as FocusNode?)?.debugLabel ==
