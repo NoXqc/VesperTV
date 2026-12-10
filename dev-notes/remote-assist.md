@@ -110,6 +110,12 @@ frames, arrows, OK, Back (closes the page, the session goes on), a 1.5 s OK hold
 result (503 from the local relay: no webhook), Leave / bye ending it on the box. Not seen: a real box, a phone
 host, a profile switch while helping, the production relay (not deployed).
 
+Known v1 limit: the helper's Back is a route pop, never a Back key event, so a screen that reacts to the Back KEY
+itself doesn't see it. Drawers / pickers are routes (`showGeneralDialog`) and close the same; the move modes don't
+(TV group / channel Move Up / Down, the options row's tile order: Back ends the move there): the helper finishes a
+move with OK. Delivering the key first and popping only when unhandled was left out: Android before 13 pops from an
+unhandled Back key by itself, so it would pop twice there.
+
 ### Review (The Spartan, 2026-12-09), all fixed
 Stop ended only after the bye was sent (up to 15 s of control); Yes could run twice (late OK repeat) and leak
 a key handler / lifecycle listener / capture timer; one stray OK could consent (now 1.2 s + held-OK guard);

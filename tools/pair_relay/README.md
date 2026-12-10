@@ -161,6 +161,30 @@ Restart only pair-relay. Rollback: the timestamped `relay.py.bak.*` back in plac
 `play_link.py`). Watch `journalctl -u pair-relay` and the service's memory after a day: every open TV on a sync holds
 one thread for its poll (`MAX_POLLERS` 400 caps it).
 
+## Remote assistance deploy (deployed 2026-12-09, owner: "Yes deploy the vps")
+
+Files: `relay.py` (the `/help` page + `/api/assist/` routes; nothing else differed from the live one), the new
+`assist_link.py` and `assist.html` next to it. Staged in `/tmp/assist-stage`, `py_compile` + `test_assist_link`
+(11) on the VPS, `relay.py` backed up (`relay.py.bak.20261209-200259`), restart pair-relay only, smoke local + public.
+nginx (backup `nginx.conf.bak.assist-20261209-200309`, `nginx -t`, reload): a zone next to `pairlog`,
+`limit_req_zone $binary_remote_addr zone=pairassist:1m rate=20r/s;`, and in the pair server after `/api/sync/`:
+
+```nginx
+location /api/assist/ {
+    client_max_body_size 1m;          # frames: the relay caps them at 768 KB
+    limit_req zone=pairassist burst=40 nodelay;
+    limit_req_status 429;
+    proxy_pass http://127.0.0.1:8930;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_read_timeout 35s;           # long polls answer within 25 s
+}
+```
+
+Checked over https: `/help` 200, a full session with `assist_host_sim.mjs` + a scripted helper (join, check number,
+frames, keys, bye), a 700 KB frame 204 (900 KB = the relay's 400, not nginx's 413). Rollback: the `relay.py.bak`
+back in place + the nginx backup, `nginx -t`, reload.
+
 ## Fresh install (VPS)
 
 ```sh
