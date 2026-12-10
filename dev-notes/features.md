@@ -1774,3 +1774,43 @@ tint, bevel, shadow), `_SelectableRow` / `_GroupRow` drop the 4 % white wash, `P
 black with its light edge (no gradient, sheen, shadow; frosted / V-Musik glass untouched). Focused rows keep fill + ring,
 the selected row its marker, group colours / live styles draw. Settings pages, dialogs, Home page, Media Hub: unchanged
 (no scope). The full-video guide's scrims (guide transparency) are the user's own and stay. test/oled_black_test.dart.
+
+## VesperTV's own on-screen keyboard (2026-12-10)
+
+Report: r/VesperTV (fracl11, Hisense U8QG Google TV, 1.0.75): OK on Add Playlist's Name raised Gboard TV, "nothing moves
+on keyboard", every other keyboard the same; Android sent the D-pad to the app instead of the IME (a known Flutter-on-some-TVs
+issue, flutter#154924). Not reproducible on the Android TV emulator. Owner-approved design; nothing changes when it's off.
+
+- **Setting:** Settings > Advanced > Device fixes > **On-screen keyboard**: TV keyboard (default) / VesperTV's keyboard
+  (Android TV boxes, Fire TV too, chosen by hand). `AppConstants.keyTvKeyboard` = `vesper_tv_keyboard`, device-only
+  (`_transferSkipPrefixes`: never transferred, synced or backed up). `AppPreferences.tvKeyboard`.
+- **How it types** (`lib/widgets/vesper_keyboard.dart`, `VesperKeyboard`): a Flutter `TextInputControl`. The gate sets it
+  with `TextInput.setInputControl` *before* turning read-only off, so the field's input connection tells Android
+  `TextInputType.none` (no system keyboard) while the field is a normal editable one (its cursor shows). Keys go through
+  `TextInput.updateEditingValue` -> `EditableTextState.updateEditingValue`, the same path as an IME: formatters, max length,
+  `onChanged`, obscured text. Done = `TextInputClient.performAction(config.inputAction)` (onSubmitted / onEditingComplete /
+  next focus), then the keyboard closes after the frame (the action's own focus change lands first; ending typing before it
+  left an unfocus with nothing focused). The connection closing (`hide`) removes the panel and restores the platform control.
+- **Remote:** the field keeps Flutter's focus; an early key handler (`FocusManager.addEarlyKeyEventHandler`) takes arrows
+  (explicit grid: Left / Right along the row, no wrap; Up / Down = the nearest key by its middle), OK (type; repeats:
+  Backspace / cursor keys repeat, a letter just typed becomes its capital once) and **Back** (closes only the keyboard;
+  `HeldKeySwallow.restOfPress` keeps its repeats / release from the page). **Android 16 (target SDK 36 = predictive back)
+  sends popRoute for the remote's Back even when the app took the key** (emulator, 2026-12-10: Settings went back to its
+  categories on the press that closed the keyboard; popRoute came 10 ms after the key-down), and every PopScope on the page
+  then runs. So the panel is a route of its own (`_KeyboardRoute`, PopupRoute, `requestFocus: false`, no barrier colour, no
+  animation): popRoute pops it, never the page; after a Back key it stays 700 ms to catch that popRoute. The page below isn't
+  "current" meanwhile: `TvTextFieldGate._canRecover` accepts it (`VesperKeyboard.guards`). The press that opened it types nothing (`_openingKeys`). An
+  Enter / numpadEnter within 2 s of a close doesn't reopen it (Fire OS sends one when its keyboard closes).
+- **Panel:** bottom, up to 960 wide; its own line shows the field's text + cursor (dots for a password), so what it covers
+  doesn't matter. Letters page: digits, qwerty, Backspace, Shift (once / caps lock / off), `. @`, bottom row ?123 / .com /
+  http:// / https:// / space / ← / → / Done (labelled Next / Search / Go / Send / Done from the field's action). Symbols page:
+  `@ . - _ / : ? = & %`, `# ! + * $ , ; ( )`, `~ ' " [ ] { } < > |`. Latin only, no voice.
+- **The offer** (`TvTextFieldGate._noteStuckKey`): setting off, typing with the TV keyboard, an arrow or OK reaching the
+  field while the keyboard is up (an inset says so; else `keyboardShown`, null = nothing) twice within 10 s in one typing
+  session = "The TV's keyboard isn't taking the remote." [Use VesperTV's keyboard] [Keep the TV keyboard]. Use = the setting
+  on + ours opens on that field; Keep or Back = not offered again this run. Never on Fire OS / Apple TV. Send log:
+  `TextGate: TV keyboard not taking the remote (N keys reached the app while it was up)`, `TextGate: offered VesperTV's
+  keyboard: used|kept`, `TextGate: VesperTV keyboard opened` / `closed: Back`.
+- Tests: test/vesper_keyboard_test.dart (keys, formatters, password, holds, Back key / held Back / popRoute / root page,
+  arrows after Back, Next, Enter after close, the offer), test/vesper_keyboard_screens_test.dart (Add Playlist, Settings
+  search, a dialog field).

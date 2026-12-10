@@ -2747,6 +2747,28 @@ class SettingsCatalog {
         advanced: true,
         sections: [
           SettingsSection(title: tr('Device fixes'), [
+            // r/VesperTV, 2026-12-10 (Hisense U8QG Google TV): the TV's keyboard
+            // came up but never got the remote. Android TV boxes, Fire TV too
+            // (chosen by hand there: no offer, see TvTextFieldGate).
+            if (Platform.isAndroid && prefs.isTelevision)
+              SettingsChoice(
+                  id: 'tv_keyboard',
+                  icon: Icons.keyboard_outlined,
+                  title: tr('On-screen keyboard'),
+                  help: tr(
+                      "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only."),
+                  options: [
+                    SettingsOption('tv', tr('TV keyboard'),
+                        subtitle: tr('Default')),
+                    SettingsOption('vesper', tr("VesperTV's keyboard"),
+                        subtitle: tr(
+                            'Letters, numbers and symbols; no voice typing')),
+                  ],
+                  selected: prefs.tvKeyboard ? 'vesper' : 'tv',
+                  onPick: (v) {
+                    prefs.setTvKeyboard(v == 'vesper');
+                    refresh();
+                  }),
             if (!usesMediaKit)
               SettingsToggle(
                   id: 'hide_video_behind_pages',

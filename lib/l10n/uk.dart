@@ -5505,6 +5505,29 @@ const Map<String, String> kUk = {
   "Open on my favourite league": "Відкривати на моїй улюбленій лізі",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
       "Вимкнено: Sports Trak відкривається на Усіх лігах. Ваша улюблена ліга зберігає свою зірочку.",
+  // VesperTV's own on-screen keyboard (TvTextFieldGate).
+  "On-screen keyboard":
+      "Екранна клавіатура",
+  "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only.":
+      "Клавіатура, що з'являється, коли ви натискаєте OK у текстовому полі. Клавіатура VesperTV: для телевізора, чия клавіатура не реагує на пульт. Лише цей пристрій.",
+  "TV keyboard":
+      "Клавіатура телевізора",
+  "VesperTV's keyboard":
+      "Клавіатура VesperTV",
+  "Letters, numbers and symbols; no voice typing":
+      "Літери, цифри та символи; без голосового введення",
+  "The TV's keyboard isn't taking the remote.":
+      "Клавіатура телевізора не реагує на пульт.",
+  "VesperTV's keyboard types with the remote: letters, numbers and symbols. You can change it in Settings > Advanced > Device fixes.":
+      "Клавіатура VesperTV друкує пультом: літери, цифри та символи. Змінити це можна в Налаштування > Додатково > Виправлення для пристроїв.",
+  "Use VesperTV's keyboard":
+      "Використати клавіатуру VesperTV",
+  "Keep the TV keyboard":
+      "Залишити клавіатуру телевізора",
+  "OK types · hold OK: capital · Back closes":
+      "OK друкує · утримуйте OK: велика літера · Назад закриває",
+  "Go":
+      "Перейти",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

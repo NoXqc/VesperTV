@@ -5697,6 +5697,29 @@ const Map<String, String> kFr = {
   "Open on my favourite league": "Ouvrir sur ma ligue favorite",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
       "Désactivé : Sports Trak s'ouvre sur Toutes les ligues. Votre ligue favorite garde son étoile.",
+  // VesperTV's own on-screen keyboard (TvTextFieldGate).
+  "On-screen keyboard":
+      "Clavier à l'écran",
+  "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only.":
+      "Le clavier qui s'ouvre quand vous appuyez sur OK dans un champ de texte. Clavier de VesperTV : pour un téléviseur dont le clavier ne bouge pas avec la télécommande. Cet appareil seulement.",
+  "TV keyboard":
+      "Clavier du téléviseur",
+  "VesperTV's keyboard":
+      "Clavier de VesperTV",
+  "Letters, numbers and symbols; no voice typing":
+      "Lettres, chiffres et symboles ; pas de saisie vocale",
+  "The TV's keyboard isn't taking the remote.":
+      "Le clavier du téléviseur ne répond pas à la télécommande.",
+  "VesperTV's keyboard types with the remote: letters, numbers and symbols. You can change it in Settings > Advanced > Device fixes.":
+      "Le clavier de VesperTV s'utilise avec la télécommande : lettres, chiffres et symboles. Vous pouvez le changer dans Paramètres > Avancé > Correctifs d'appareil.",
+  "Use VesperTV's keyboard":
+      "Utiliser le clavier de VesperTV",
+  "Keep the TV keyboard":
+      "Garder le clavier du téléviseur",
+  "OK types · hold OK: capital · Back closes":
+      "OK écrit · maintenir OK : majuscule · Retour ferme",
+  "Go":
+      "OK",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

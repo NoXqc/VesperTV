@@ -6,8 +6,12 @@ import 'package:provider/provider.dart';
 
 import '../services/app_preferences.dart';
 import '../services/device_defaults.dart';
+import '../services/held_key_swallow.dart';
+import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/reveal_on_screen.dart';
+import 'glass_menu.dart';
+import 'vesper_keyboard.dart';
 
 /// "Press OK to type" for a text field on a TV box (remote, no touch).
 ///
@@ -106,6 +110,20 @@ class TvTextFieldGate extends StatefulWidget {
   @visibleForTesting
   static bool? debugFireOs;
 
+  /// Keys from the remote that reached a typing field while Android said
+  /// its keyboard was up ([_TvTextFieldGateState._noteStuckKey]).
+  static final _stuckKeys = <DateTime>[];
+
+  /// The offer of VesperTV's keyboard was answered Keep (or is on screen):
+  /// not offered again this app run.
+  static bool _offerDone = false;
+
+  @visibleForTesting
+  static void debugResetOffer() {
+    _stuckKeys.clear();
+    _offerDone = false;
+  }
+
   /// Closes [node]'s keyboard and leaves the field focused, read-only (a
   /// search key with nothing to move on to).
   static void stopEditing(FocusNode node) => _editors[node]?._stopTyping();
@@ -135,8 +153,12 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
       WidgetsBinding.instance.lifecycleState == null ||
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
-  bool get _canRecover =>
-      mounted && _foreground && (ModalRoute.of(context)?.isCurrent ?? true);
+  bool get _canRecover {
+    if (!mounted || !_foreground) return false;
+    final route = ModalRoute.of(context);
+    // VesperTV's keyboard is a route over the page (VesperKeyboard).
+    return route == null || route.isCurrent || VesperKeyboard.guards(route);
+  }
 
   @override
   void initState() {
@@ -200,6 +222,10 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     }
     HardwareKeyboard.instance.removeHandler(_onKey);
     WidgetsBinding.instance.removeObserver(this);
+    if (_own != null && VesperKeyboard.current == _own) {
+      VesperKeyboard.closeNow();
+    }
+    _own = null;
     super.dispose();
   }
 
@@ -307,8 +333,11 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     final key = event.logicalKey;
     final ok = key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.gameButtonA;
+    // VesperTV's keyboard takes the remote's keys itself (VesperKeyboard).
+    if (_typing && _own != null) return false;
     if (_typing) {
       final arrow = _arrows[key];
+      if (arrow != null || ok) _noteStuckKey();
       if (arrow != null) {
         // Apple TV: the keyboard is gone ([TvTextFieldGate._fullScreenKeyboard]).
         // Typing ends here, before the screen's own shortcuts see this arrow
@@ -340,13 +369,173 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
         key != LogicalKeyboardKey.numpadEnter) {
       return false;
     }
-    // readOnly -> false while focused opens the input connection and shows
-    // the keyboard (EditableText.didUpdateWidget).
+    if (!ok && _ownKeyboardOn) {
+      final closed = _ownClosedAt;
+      if (closed != null &&
+          DateTime.now().difference(closed) < const Duration(seconds: 2)) {
+        return false;
+      }
+    }
+    _startTyping();
+    return true;
+  }
+
+  /// readOnly -> false while focused opens the input connection and shows
+  /// the keyboard (EditableText.didUpdateWidget). With VesperTV's keyboard
+  /// on, it is set as the text input control first, so that connection
+  /// tells Android "no keyboard" and VesperTV's shows instead.
+  void _startTyping() {
     _rehide?.cancel();
-    _keyboardShown = (View.maybeOf(context)?.viewInsets.bottom ?? 0) > 0;
+    // Stuck keys count within one typing session only.
+    TvTextFieldGate._stuckKeys.clear();
+    _textAtStart = _fieldText;
+    if (_ownKeyboardOn) {
+      _own = VesperKeyboard.open(context, onDone: _ownDone, onBack: () {
+        if (_typing && mounted) _stopTyping();
+      });
+      _keyboardShown = false;
+    } else {
+      _keyboardShown = (View.maybeOf(context)?.viewInsets.bottom ?? 0) > 0;
+    }
     _log('typing');
     setState(() => _typing = true);
-    return true;
+  }
+
+  /// VesperTV's keyboard while it's up (this field's typing).
+  VesperKeyboard? _own;
+
+  /// When VesperTV's keyboard last closed: an Enter right after (Fire OS
+  /// sends a numpadEnter when its keyboard closes; a remote's held key) is
+  /// not a new OK, so it doesn't reopen it.
+  DateTime? _ownClosedAt;
+
+  /// Android TV boxes with Settings > On-screen keyboard: VesperTV's
+  /// keyboard. Never Apple TV (its own full-screen keyboard works).
+  bool get _ownKeyboardOn =>
+      !TvTextFieldGate._fullScreenKeyboard &&
+      context.read<AppPreferences>().tvKeyboard;
+
+  /// Done on VesperTV's keyboard after the field's own action: like the
+  /// TV keyboard's action key, the keyboard closes (unless the action
+  /// moved focus on, which already ended typing).
+  ///
+  /// After the frame: the action's own focus change (Done unfocuses, Next
+  /// moves on) lands first, and [_onFocus] then ends typing and puts focus
+  /// back on the field when nothing has it. Ending typing first left that
+  /// unfocus with nothing focused (the remote stuck).
+  void _ownDone() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_typing || !mounted) return;
+      _stopTyping();
+      if (_canRecover) {
+        final now = FocusManager.instance.primaryFocus;
+        if (now == null || now is FocusScopeNode) {
+          widget.focusNode.requestFocus();
+        }
+      }
+    });
+  }
+
+  /// Typing ended: VesperTV's keyboard goes with the input connection
+  /// ([VesperKeyboard.hide]); this closes it in any case.
+  void _ownGone() {
+    final own = _own;
+    _own = null;
+    _ownClosedAt = DateTime.now();
+    if (own != null && VesperKeyboard.current == own) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (VesperKeyboard.current == own && !_typing) {
+          VesperKeyboard.closeNow();
+        }
+      });
+    }
+  }
+
+  /// The TV's keyboard is up and the remote's keys still reach the app:
+  /// that keyboard isn't getting the remote (Hisense U8QG Google TV,
+  /// r/VesperTV 2026-12-10: Gboard up, "nothing moves on keyboard").
+  /// Twice within 10 s = VesperTV's keyboard is offered. An inset says the
+  /// keyboard is up; else Android is asked (null = can't tell = nothing).
+  /// Never on Fire OS: Back on its keyboard arrives as arrows and
+  /// numpadEnter. Nothing else changes for these keys.
+  void _noteStuckKey() {
+    if (TvTextFieldGate._offerDone ||
+        TvTextFieldGate._fullScreenKeyboard ||
+        _isFireOs ||
+        _own != null) {
+      return;
+    }
+    if (context.read<AppPreferences>().tvKeyboard) return;
+    final at = DateTime.now();
+    if (_keyboardShown) {
+      _countStuck(at);
+    } else {
+      unawaited(TvTextFieldGate._keyboardShown().then((shown) {
+        if (shown == true) _countStuck(at);
+      }));
+    }
+  }
+
+  /// The field's text when typing started: a keyboard that changed it
+  /// works (one that forwards cursor arrows to the app is not stuck).
+  String? _textAtStart;
+
+  String? get _fieldText => widget.focusNode.context
+      ?.findAncestorStateOfType<EditableTextState>()
+      ?.textEditingValue
+      .text;
+
+  void _countStuck(DateTime at) {
+    if (!_typing || !_canRecover || TvTextFieldGate._offerDone) return;
+    if (_fieldText != _textAtStart) {
+      TvTextFieldGate._stuckKeys.clear();
+      return;
+    }
+    final keys = TvTextFieldGate._stuckKeys
+      ..removeWhere((t) => at.difference(t) > const Duration(seconds: 10))
+      ..add(at);
+    if (keys.length < 2) return;
+    debugPrint('TextGate: TV keyboard not taking the remote '
+        '(${keys.length} keys reached the app while it was up)');
+    keys.clear();
+    unawaited(_offerOwnKeyboard());
+  }
+
+  Future<void> _offerOwnKeyboard() async {
+    TvTextFieldGate._offerDone = true;
+    HeldKeySwallow.restOfPress(LogicalKeyboardKey.select);
+    _stopTyping();
+    final use = await showGlassMenu<bool>(
+      context: context,
+      builder: (dialogContext) => GlassMenuDialog(
+        title: Text(tr("The TV's keyboard isn't taking the remote.")),
+        content: Text(tr(
+            "VesperTV's keyboard types with the remote: letters, numbers and symbols. You can change it in Settings > Advanced > Device fixes.")),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(tr("Use VesperTV's keyboard")),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr('Keep the TV keyboard')),
+          ),
+        ],
+      ),
+    );
+    debugPrint("TextGate: offered VesperTV's keyboard: "
+        '${use == true ? 'used' : 'kept'}');
+    if (use != true || !mounted) return;
+    HeldKeySwallow.restOfPress(LogicalKeyboardKey.select);
+    context.read<AppPreferences>().setTvKeyboard(true);
+    // The dialog gave focus back to the field: typing goes on there, with
+    // VesperTV's keyboard.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _typing || !_canRecover) return;
+      if (!widget.focusNode.hasFocus) widget.focusNode.requestFocus();
+      _startTyping();
+    });
   }
 
   /// Google TV: Gboard could stay up after focus left the field (the hide
@@ -396,6 +585,8 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
 
   @override
   Widget build(BuildContext context) {
+    // Every way typing ends comes through here (a setState).
+    if (!_typing && _own != null) _ownGone();
     if (!context.read<AppPreferences>().isTelevision) {
       return widget.builder(context, false);
     }

@@ -5650,6 +5650,29 @@ const Map<String, String> kEl = {
   "Open on my favourite league": "Άνοιγμα στο αγαπημένο μου πρωτάθλημα",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
       "Απενεργοποιημένο: το Sports Trak ανοίγει στα Όλα τα πρωταθλήματα. Το αγαπημένο σας πρωτάθλημα κρατά το αστέρι του.",
+  // VesperTV's own on-screen keyboard (TvTextFieldGate).
+  "On-screen keyboard":
+      "Πληκτρολόγιο οθόνης",
+  "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only.":
+      "Το πληκτρολόγιο που ανοίγει όταν πατάτε OK σε ένα πεδίο κειμένου. Πληκτρολόγιο του VesperTV: για τηλεόραση της οποίας το πληκτρολόγιο δεν κινείται με το τηλεχειριστήριο. Μόνο αυτή η συσκευή.",
+  "TV keyboard":
+      "Πληκτρολόγιο τηλεόρασης",
+  "VesperTV's keyboard":
+      "Πληκτρολόγιο του VesperTV",
+  "Letters, numbers and symbols; no voice typing":
+      "Γράμματα, αριθμοί και σύμβολα· χωρίς φωνητική πληκτρολόγηση",
+  "The TV's keyboard isn't taking the remote.":
+      "Το πληκτρολόγιο της τηλεόρασης δεν ανταποκρίνεται στο τηλεχειριστήριο.",
+  "VesperTV's keyboard types with the remote: letters, numbers and symbols. You can change it in Settings > Advanced > Device fixes.":
+      "Το πληκτρολόγιο του VesperTV γράφει με το τηλεχειριστήριο: γράμματα, αριθμούς και σύμβολα. Μπορείτε να το αλλάξετε στις Ρυθμίσεις > Για προχωρημένους > Διορθώσεις συσκευής.",
+  "Use VesperTV's keyboard":
+      "Χρήση πληκτρολογίου VesperTV",
+  "Keep the TV keyboard":
+      "Διατήρηση πληκτρολογίου τηλεόρασης",
+  "OK types · hold OK: capital · Back closes":
+      "OK γράφει · κρατήστε OK: κεφαλαίο · Πίσω κλείνει",
+  "Go":
+      "Μετάβαση",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
