@@ -8506,7 +8506,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final playlist = context.read<PlaylistManager>();
     final mix = _mixFavorites;
     List<T> ordered<T>(List<T> items, String Function(T) nameOf) =>
-        mix ? _sortedByName(items, nameOf) : items;
+        mix ? sortedByName(items, nameOf) : items;
     List<Channel>? channels;
     List<XtreamSeries>? series;
     if (movies) {
