@@ -375,7 +375,13 @@ plain list we have now"; he picked Sound, Storage & clean-up and Glass look (not
 - **Look** (`music_glass_screen.dart`, `MusicLook` in services/music/music_look.dart, key `vesper_music_look` per profile,
   synced): phones get a live preview + Glass card (Frost on/off, Frost amount 4-40, Colour 20-100 %, Tint (none + 9 dots),
   Light along the edge, Back to the first look) + Bars (Merge the bars); every device: Now playing background (the cover's
-  colours / Lighter / Black: `_Backdrop` in music_now_playing.dart). The glass is `PillGlass` on `PhonePillShell` /
+  colours / Lighter / Black / **Album art**: `_Backdrop` in music_now_playing.dart; Album art (2026-12-10, owner's Homatics
+  photo: "can the album fills the screen as a backdrop") = the cover asked at 1280 px (`thumbnailAt`), decoded at the screen's
+  width in device pixels (<= 1920), `BoxFit.cover`, a still image under fixed shades (no live blur), crossfading on a new song;
+  a left-to-right shade (darker under the controls) on the wide page, top-to-bottom on the tall one, +a side dim while a panel
+  (lyrics / queue) is open. On a TV the square cover on the left is left out in that mode (the controls keep their place); phones
+  and landscape off a TV keep it. `MusicBackdrop.art`: an older build reading the unknown name keeps the cover's colours.
+  test/music_art_backdrop_test.dart). The glass is `PillGlass` on `PhonePillShell` /
   `PhonePillBar` (null = the app's look: the TV home's and Media Hub's pills are unchanged); V-Musik's phone tabs, the
   merged bar's round buttons and the phone mini player (now a `PhonePillShell`) use `MusicLook.instance.glass` and rebuild
   on it. TV pill / computer bar unchanged.

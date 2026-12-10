@@ -119,6 +119,7 @@ class MusicLookScreen extends StatelessWidget {
                   (MusicBackdrop.cover, tr("The cover's colours")),
                   (MusicBackdrop.bright, tr('Lighter')),
                   (MusicBackdrop.black, tr('Black')),
+                  (MusicBackdrop.art, tr('Album art')),
                 ],
                 value: look.backdrop,
                 onChanged: look.setBackdrop,
