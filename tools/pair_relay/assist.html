@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<title>VesperTV · Help someone</title>
+<!--
+  Remote assistance, the helper's web page (dev-notes/remote-assist.md).
+  Served at https://pair.vespertv.app/help by relay.py with a CSP that allows
+  only this file's inline script / style, connect-src 'self' and img-src
+  blob: data: : no external script, font or picture.
+
+  The crypto block below is the Dart side's (lib/services/remote_assist/
+  assist_crypto.dart) in WebCrypto; tools/pair_relay/test_assist_page.mjs
+  pulls it out between its BEGIN / END markers and checks it against vectors
+  made by the Dart code (test/assist_web_vectors_test.dart). Keep it free of
+  page / DOM code.
+-->
+<style>
+  :root {
+    --gold: #e0b44c;
+    --gold-dim: #a9842f;
+    --bg: #000;
+    --panel: #111;
+    --line: #2a2418;
+    --text: #f4efe3;
+    --muted: #9a927f;
+    --bad: #ff8a7a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh; min-height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  header .logo { color: var(--gold); font-size: 26px; font-weight: 800; letter-spacing: 1px; }
+  header .name { font-weight: 700; letter-spacing: .5px; }
+  header .sub { color: var(--muted); font-size: 14px; margin-left: auto; }
+  main { max-width: 1100px; margin: 0 auto; padding: 18px; }
+  h1 { font-size: 24px; margin: 8px 0 6px; }
+  p { margin: 8px 0; }
+  .muted { color: var(--muted); }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 20px; max-width: 520px; margin: 18px auto;
+  }
+  .hidden { display: none !important; }
+
+  /* Code entry: six big digits over one real input. */
+  .digits { position: relative; display: flex; gap: 8px; justify-content: center; margin: 18px 0; }
+  .digits span {
+    width: 14vw; max-width: 64px; height: 76px; border-radius: 12px;
+    background: #000; border: 2px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 40px; font-weight: 800; color: var(--gold);
+  }
+  .digits span.on { border-color: var(--gold); }
+  .digits input {
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
+    font-size: 16px; /* no zoom on iOS */
+  }
+  label.field { display: block; margin: 14px 0 4px; color: var(--muted); font-size: 14px; }
+  input.text, textarea.text {
+    width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: #000; color: var(--text); font: inherit;
+  }
+  input.text:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+  button {
+    font: inherit; color: var(--text); background: #1b1608; border: 1px solid var(--gold-dim);
+    border-radius: 12px; padding: 12px 16px; cursor: pointer; touch-action: manipulation;
+    user-select: none; -webkit-user-select: none;
+  }
+  button:hover { border-color: var(--gold); }
+  button:active, button.down { background: var(--gold); color: #000; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  button.primary { background: var(--gold); color: #000; font-weight: 700; border-color: var(--gold); }
+  button.primary:disabled { opacity: .35; cursor: default; }
+  button.quiet { border-color: var(--line); color: var(--muted); }
+  button.wide { width: 100%; }
+
+  .msg { padding: 12px 14px; border-radius: 10px; margin: 14px 0; background: #1a0f0c; border: 1px solid #5a2a22; color: var(--bad); }
+  .check {
+    font-size: 56px; font-weight: 800; letter-spacing: 6px; color: var(--gold);
+    text-align: center; margin: 10px 0;
+  }
+  .wait { text-align: center; color: var(--muted); }
+  .spin {
+    display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--gold-dim); border-top-color: transparent;
+    animation: spin 1s linear infinite; vertical-align: -2px; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Connected: their screen and the pad. */
+  .live { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
+  @media (min-width: 900px) { .live { grid-template-columns: minmax(0, 1fr) 360px; } }
+  .screen {
+    background: #050505; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .screen img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .screen .none { color: var(--muted); padding: 20px; text-align: center; }
+  .status { margin: 8px 2px; font-size: 14px; color: var(--muted); }
+  .status b { color: var(--text); font-weight: 600; }
+  .pad { display: grid; gap: 8px; }
+  .row { display: grid; gap: 8px; grid-template-columns: repeat(3, 1fr); }
+  .row.four { grid-template-columns: repeat(4, 1fr); }
+  .pad button { min-height: 52px; padding: 8px 6px; font-size: 17px; }
+  .pad button.ok { font-weight: 800; background: var(--gold); color: #000; border-color: var(--gold); }
+  .pad button.ok:active, .pad button.ok.down { background: #fff3cf; }
+  .pad .small { font-size: 14px; }
+  .typebox { display: flex; gap: 8px; }
+  .typebox input { flex: 1; min-width: 0; }
+  .result { font-size: 14px; min-height: 20px; color: var(--muted); }
+  .result b { color: var(--gold); font-size: 17px; letter-spacing: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 18px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">V&#10022;</span><span class="name">VesperTV</span>
+  <span class="sub" id="hdrSub"></span>
+</header>
+<main>
+  <!-- 1. The code -->
+  <section id="vEntry" class="card hidden">
+    <h1 data-t="entryTitle"></h1>
+    <p class="muted" data-t="entryHelp"></p>
+    <div class="digits" id="digits" aria-label="Code">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autofocus
+             aria-label="6-digit code">
+    </div>
+    <label class="field" for="who" data-t="yourName"></label>
+    <input class="text" id="who" maxlength="40" autocomplete="off">
+    <div id="entryError" class="msg hidden"></div>
+    <p><button class="primary wide" id="go" data-t="connect" disabled></button></p>
+  </section>
+
+  <!-- 2. Joined, waiting for them to press OK -->
+  <section id="vWait" class="card hidden">
+    <h1 data-t="readNumber"></h1>
+    <div class="check" id="checkNo" aria-live="polite"></div>
+    <p class="wait"><span class="spin"></span><span data-t="waitingOk"></span></p>
+    <p class="hint" data-t="checkHelp"></p>
+    <p><button class="quiet wide" id="cancel" data-t="cancel"></button></p>
+  </section>
+
+  <!-- 3. Connected -->
+  <section id="vLive" class="hidden">
+    <div class="live">
+      <div>
+        <div class="screen" id="screen"><div class="none" id="noPic"></div><img id="pic" alt="" class="hidden"></div>
+        <div class="status" id="status"></div>
+        <div class="hint hidden" id="blackHint"></div>
+      </div>
+      <div class="pad" id="pad">
+        <div class="row">
+          <button data-key="3" data-l="home">Home</button>
+          <button data-key="19" aria-label="Up">&#9650;</button>
+          <button data-key="82" data-l="menu">Menu</button>
+        </div>
+        <div class="row">
+          <button data-key="21" aria-label="Left">&#9664;</button>
+          <button class="ok" id="okBtn" aria-label="OK">OK</button>
+          <button data-key="22" aria-label="Right">&#9654;</button>
+        </div>
+        <div class="row">
+          <button data-key="4" data-l="back">Back</button>
+          <button data-key="20" aria-label="Down">&#9660;</button>
+          <button data-key="85" aria-label="Play / Pause">&#9654;&#10074;&#10074;</button>
+        </div>
+        <div class="row four">
+          <button class="small" data-key="89" aria-label="Rewind">&#9664;&#9664;</button>
+          <button class="small" data-key="166" aria-label="Channel up">CH +</button>
+          <button class="small" data-key="167" aria-label="Channel down">CH &minus;</button>
+          <button class="small" data-key="90" aria-label="Fast forward">&#9654;&#9654;</button>
+        </div>
+        <div class="typebox">
+          <input class="text" id="typed" maxlength="500" autocomplete="off" autocapitalize="off">
+          <button id="typeSend" data-t="send"></button>
+          <button id="typeDel" data-key="67" aria-label="Delete">&#9003;</button>
+        </div>
+        <div class="row" style="grid-template-columns:1fr 1fr">
+          <button class="small" id="sendLog" data-t="sendLog"></button>
+          <button class="small" id="reload" data-t="reload"></button>
+        </div>
+        <div class="result" id="result" aria-live="polite"></div>
+        <button class="quiet" id="leave" data-t="leave"></button>
+        <div class="hint" id="kbdHint"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Over / can't start -->
+  <section id="vEnd" class="card hidden">
+    <h1 id="endTitle"></h1>
+    <p id="endText" class="muted"></p>
+    <p><button class="primary wide" id="again" data-t="again"></button></p>
+  </section>
+
+  <!-- Browser can't do X25519 -->
+  <section id="vOld" class="card hidden">
+    <h1 data-t="oldTitle"></h1>
+    <p class="muted" data-t="oldText"></p>
+  </section>
+</main>
+<footer data-t="footer"></footer>
+
+<script>
+/* ASSIST-CRYPTO-BEGIN */
+// Remote assistance's keys and seals in WebCrypto only. Matches
+// assist_crypto.dart: X25519 -> HKDF-SHA256 (salt = the 16 bytes of the
+// session id, info "vespertv-assist-v1") -> AES-256-GCM; a seal is
+// nonce(12) || ciphertext || tag(16) with AAD "assist|<sid>|<h2c|c2h>".
+const AssistCrypto = (() => {
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const subtle = () => globalThis.crypto.subtle;
+
+  function b64u(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function unb64u(text) {
+    const t = text.replace(/-/g, '+').replace(/_/g, '/');
+    const s = atob(t + '='.repeat((4 - (t.length % 4)) % 4));
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  function hexToBytes(hex) {
+    const out = new Uint8Array(Math.floor(hex.length / 2));
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+    return out;
+  }
+  function bytesToHex(bytes) {
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /** Can this browser do X25519 in WebCrypto? */
+  async function supported() {
+    try {
+      if (!globalThis.crypto || !globalThis.crypto.subtle) return false;
+      await subtle().generateKey({ name: 'X25519' }, false, ['deriveBits']);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /** A fresh key pair: { priv: CryptoKey, pub: Uint8Array(32) }. */
+  async function generateKeys() {
+    const pair = await subtle().generateKey({ name: 'X25519' }, false, ['deriveBits']);
+    const pub = new Uint8Array(await subtle().exportKey('raw', pair.publicKey));
+    return { priv: pair.privateKey, pub };
+  }
+
+  /** The 4-digit number both screens show. */
+  async function checkNumber(rawKey) {
+    const tail = enc.encode('check');
+    const data = new Uint8Array(rawKey.length + tail.length);
+    data.set(rawKey, 0);
+    data.set(tail, rawKey.length);
+    const d = new Uint8Array(await subtle().digest('SHA-256', data));
+    return String(((d[0] << 8) | d[1]) % 10000).padStart(4, '0');
+  }
+
+  /** The session shared with the host's public key (raw, 32 bytes). */
+  async function deriveSession(priv, peerPub, sid) {
+    const peer = await subtle().importKey('raw', peerPub, { name: 'X25519' }, true, []);
+    const secret = await subtle().deriveBits({ name: 'X25519', public: peer }, priv, 256);
+    const hk = await subtle().importKey('raw', secret, 'HKDF', false, ['deriveBits']);
+    const raw = new Uint8Array(await subtle().deriveBits(
+      { name: 'HKDF', hash: 'SHA-256', salt: hexToBytes(sid), info: enc.encode('vespertv-assist-v1') },
+      hk, 256));
+    const key = await subtle().importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+    return { sid, key, raw, check: await checkNumber(raw) };
+  }
+
+  // dir: 'h2c' (host to helper) or 'c2h' (helper to host).
+  const aad = (session, dir) => enc.encode('assist|' + session.sid + '|' + dir);
+
+  /** nonce(12) || ciphertext || tag(16); [nonce] only for the test vectors. */
+  async function seal(session, plain, dir, nonce) {
+    const iv = nonce || globalThis.crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await subtle().encrypt(
+      { name: 'AES-GCM', iv, additionalData: aad(session, dir), tagLength: 128 }, session.key, plain));
+    const out = new Uint8Array(12 + ct.length);
+    out.set(iv, 0);
+    out.set(ct, 12);
+    return out;
+  }
+
+  /** The plain bytes, or null (wrong key, wrong direction, damaged). */
+  async function open(session, sealed, dir) {
+    if (sealed.length < 28) return null;
+    try {
+      return new Uint8Array(await subtle().decrypt(
+        { name: 'AES-GCM', iv: sealed.subarray(0, 12), additionalData: aad(session, dir), tagLength: 128 },
+        session.key, sealed.subarray(12)));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  const sealJson = (session, obj, dir) => seal(session, enc.encode(JSON.stringify(obj)), dir);
+
+  async function openJson(session, sealed, dir) {
+    const plain = await open(session, sealed, dir);
+    if (!plain) return null;
+    try {
+      const obj = JSON.parse(dec.decode(plain));
+      return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  return { b64u, unb64u, hexToBytes, bytesToHex, supported, generateKeys, checkNumber,
+           deriveSession, seal, open, sealJson, openJson };
+})();
+/* ASSIST-CRYPTO-END */
+</script>
+
+<script>
+(() => {
+  'use strict';
+  const C = AssistCrypto;
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Words (English + French) ----------
+  const fr = /^fr/i.test(navigator.language || '');
+  document.documentElement.lang = fr ? 'fr' : 'en';
+  const S = {
+    en: {
+      title: 'VesperTV · Help someone',
+      sub: 'Remote assistance',
+      entryTitle: 'Help someone with VesperTV',
+      entryHelp: 'On their VesperTV: Settings > Help > Remote assistance. Type the 6-digit code they see.',
+      yourName: 'Your name (they see it)',
+      defaultName: 'Web helper',
+      connect: 'Connect',
+      readNumber: 'Read this number to them:',
+      waitingOk: 'Waiting for them to press OK…',
+      checkHelp: 'They should see the same number on their screen. If it is different, stop and start again.',
+      cancel: 'Cancel',
+      send: 'Send',
+      sendLog: 'Send their log',
+      reload: 'Reload their channel',
+      leave: 'Leave',
+      again: 'Start again',
+      noPic: 'Waiting for the first picture…',
+      playing: 'Playing',
+      nothingPlaying: 'Nothing playing',
+      helping: 'Helping',
+      blackHint: 'Video shows as black here. That is normal: only VesperTV’s menus are shared.',
+      typeHint: 'Type here, then Send',
+      typePlaceholder: 'Type into their box…',
+      kbdHint: 'Keyboard: arrows, Enter = OK, Esc / Backspace = Back, Space = Play / Pause.',
+      asking: 'Asking…',
+      logSent: 'Their log was sent. Code:',
+      logFail: 'Their VesperTV couldn’t send the log.',
+      reloaded: 'Their channel was reloaded.',
+      reloadFail: 'Nothing to reload right now.',
+      codeShort: 'The code has 6 digits.',
+      errNoCode: 'That code isn’t open. Check the number on their screen; it stops working after 10 minutes or once someone uses it.',
+      errTooMany: 'Too many tries from this network. Wait a few minutes and try again.',
+      errBusy: 'The service is busy. Try again in a minute.',
+      errNetwork: 'Couldn’t reach the service. Check your connection and try again.',
+      endLeft: 'You left',
+      endLeftText: 'The session is over. Nothing is kept.',
+      endDenied: 'They said no',
+      endDeniedText: 'They didn’t accept the help. Call them and try again.',
+      endHost: 'They ended the session',
+      endHostText: 'They stopped it, left VesperTV, or the time ran out. Nothing is kept.',
+      endNetwork: 'The connection was lost',
+      endNetworkText: 'Check your connection. You can start again with a new code from them.',
+      endNoCode: 'Wrong code',
+      oldTitle: 'This browser can’t do it',
+      oldText: 'Use a recent Chrome, Edge, Safari or Firefox, or VesperTV’s Settings > Help > Help someone.',
+      footer: 'End to end encrypted. The service only carries sealed data and keeps nothing.',
+    },
+    fr: {
+      title: 'VesperTV · Aider quelqu’un',
+      sub: 'Assistance à distance',
+      entryTitle: 'Aider quelqu’un avec VesperTV',
+      entryHelp: 'Sur son VesperTV : Réglages > Aide > Assistance à distance. Entrez le code à 6 chiffres affiché.',
+      yourName: 'Votre nom (il sera affiché)',
+      defaultName: 'Aide sur le web',
+      connect: 'Se connecter',
+      readNumber: 'Lisez-lui ce numéro :',
+      waitingOk: 'En attente de son OK…',
+      checkHelp: 'Le même numéro doit s’afficher sur son écran. S’il est différent, arrêtez et recommencez.',
+      cancel: 'Annuler',
+      send: 'Envoyer',
+      sendLog: 'Envoyer son journal',
+      reload: 'Recharger sa chaîne',
+      leave: 'Quitter',
+      again: 'Recommencer',
+      noPic: 'En attente de la première image…',
+      playing: 'En lecture',
+      nothingPlaying: 'Rien en lecture',
+      helping: 'Vous aidez',
+      blackHint: 'La vidéo apparaît en noir ici. C’est normal : seuls les menus de VesperTV sont partagés.',
+      typeHint: 'Écrivez ici, puis Envoyer',
+      typePlaceholder: 'Écrire sur son appareil…',
+      kbdHint: 'Clavier : flèches, Entrée = OK, Échap / Retour arrière = Retour, Espace = Lecture / Pause.',
+      asking: 'Demande en cours…',
+      logSent: 'Son journal a été envoyé. Code :',
+      logFail: 'Son VesperTV n’a pas pu envoyer le journal.',
+      reloaded: 'Sa chaîne a été rechargée.',
+      reloadFail: 'Rien à recharger pour le moment.',
+      codeShort: 'Le code a 6 chiffres.',
+      errNoCode: 'Ce code n’est pas ouvert. Vérifiez le numéro sur son écran : il cesse de fonctionner après 10 minutes ou dès que quelqu’un l’utilise.',
+      errTooMany: 'Trop d’essais depuis ce réseau. Attendez quelques minutes et réessayez.',
+      errBusy: 'Le service est occupé. Réessayez dans une minute.',
+      errNetwork: 'Impossible de joindre le service. Vérifiez votre connexion et réessayez.',
+      endLeft: 'Vous êtes parti',
+      endLeftText: 'La session est terminée. Rien n’est conservé.',
+      endDenied: 'La personne a refusé',
+      endDeniedText: 'Elle n’a pas accepté l’aide. Appelez-la et réessayez.',
+      endHost: 'La personne a mis fin à la session',
+      endHostText: 'Elle l’a arrêtée, a quitté VesperTV, ou le temps est écoulé. Rien n’est conservé.',
+      endNetwork: 'La connexion a été perdue',
+      endNetworkText: 'Vérifiez votre connexion. Vous pouvez recommencer avec un nouveau code.',
+      endNoCode: 'Mauvais code',
+      oldTitle: 'Ce navigateur ne peut pas le faire',
+      oldText: 'Utilisez une version récente de Chrome, Edge, Safari ou Firefox, ou Réglages > Aide > Aider quelqu’un dans VesperTV.',
+      footer: 'Chiffrement de bout en bout. Le service ne transporte que des données scellées et ne garde rien.',
+    },
+  }[fr ? 'fr' : 'en'];
+  const T = (k) => S[k] ?? k;
+  document.title = T('title');
+  $('hdrSub').textContent = T('sub');
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = T(el.dataset.t);
+  for (const el of document.querySelectorAll('[data-l]')) {
+    // Home / Menu / Back stay short words; French ones differ.
+    el.textContent = fr ? { home: 'Accueil', menu: 'Menu', back: 'Retour' }[el.dataset.l] : el.textContent;
+  }
+  $('who').value = T('defaultName');
+  $('typed').placeholder = T('typePlaceholder');
+  $('kbdHint').textContent = T('kbdHint');
+
+  // ---------- Views ----------
+  const views = ['vEntry', 'vWait', 'vLive', 'vEnd', 'vOld'];
+  function show(id) {
+    for (const v of views) $(v).classList.toggle('hidden', v !== id);
+  }
+
+  // ---------- The relay ----------
+  const HDR = { 'X-VesperTV-App': '1' };
+  class RelayError extends Error {
+    constructor(problem, detail) { super(problem + (detail ? ': ' + detail : '')); this.problem = problem; }
+  }
+  function problemOf(res) {
+    const why = res.headers.get('X-Assist-Error');
+    if (res.status === 404 && why === 'no-code') return 'noCode';
+    if (res.status === 404 || res.status === 410) return 'ended';
+    if (res.status === 429) return 'tooMany';
+    if (res.status === 503) return 'busy';
+    return 'network';
+  }
+  let ctl = new AbortController();
+  async function call(path, { method = 'GET', body, token, json = false, keepalive = false, timeout = 40000 } = {}) {
+    const headers = { ...HDR };
+    if (token) headers['X-Assist-Token'] = token;
+    if (body !== undefined) headers['content-type'] = json ? 'application/json' : 'application/octet-stream';
+    const timer = new AbortController();
+    const kill = setTimeout(() => timer.abort(), timeout);
+    const abort = () => timer.abort();
+    ctl.signal.addEventListener('abort', abort, { once: true });
+    try {
+      return await fetch(path, { method, headers, body, keepalive, signal: timer.signal, cache: 'no-store' });
+    } catch (e) {
+      throw new RelayError(ctl.signal.aborted ? 'ended' : 'network', String(e));
+    } finally {
+      clearTimeout(kill);
+      ctl.signal.removeEventListener('abort', abort);
+    }
+  }
+
+  // ---------- The session ----------
+  let sess = null; // { sid, token, seal, preBye, state }
+  let sendChain = Promise.resolve();
+  let nextAction = 1;
+  const pendingActions = new Map();
+  let lastBlob = null;
+  let ended = false;
+
+  function reset() {
+    ctl.abort();
+    ctl = new AbortController();
+    sess = null;
+    ended = false;
+    sendChain = Promise.resolve();
+    pendingActions.clear();
+    if (lastBlob) { URL.revokeObjectURL(lastBlob); lastBlob = null; }
+    $('pic').classList.add('hidden');
+    $('pic').removeAttribute('src');
+    $('noPic').textContent = T('noPic');
+    $('noPic').classList.remove('hidden');
+    $('status').textContent = '';
+    $('blackHint').classList.add('hidden');
+    $('result').textContent = '';
+  }
+
+  function endWith(reason) {
+    if (ended) return;
+    ended = true;
+    ctl.abort();
+    if (lastBlob) { URL.revokeObjectURL(lastBlob); lastBlob = null; }
+    const m = {
+      left: ['endLeft', 'endLeftText'],
+      denied: ['endDenied', 'endDeniedText'],
+      hostLeft: ['endHost', 'endHostText'],
+      network: ['endNetwork', 'endNetworkText'],
+      noCode: ['endNoCode', 'errNoCode'],
+      tooMany: ['errTooMany', 'errTooMany'],
+      busy: ['errBusy', 'errBusy'],
+    }[reason] || ['endNetwork', 'endNetworkText'];
+    $('endTitle').textContent = T(m[0]);
+    $('endText').textContent = m[0] === m[1] ? '' : T(m[1]);
+    show('vEnd');
+    $('again').focus();
+  }
+
+  async function join(code, name) {
+    reset();
+    show('vWait');
+    $('checkNo').textContent = '';
+    let keys, res;
+    try {
+      keys = await C.generateKeys();
+      res = await call('/api/assist/join', {
+        method: 'POST', json: true, timeout: 15000,
+        body: JSON.stringify({ code, pk: C.b64u(keys.pub) }),
+      });
+    } catch (e) {
+      return failEntry(e.problem || 'network');
+    }
+    if (res.status !== 200) return failEntry(problemOf(res));
+    let j;
+    try { j = await res.json(); } catch (_) { return failEntry('network'); }
+    let seal;
+    try {
+      seal = await C.deriveSession(keys.priv, C.unb64u(j.pk), j.sid);
+    } catch (_) { return failEntry('network'); }
+    sess = { sid: j.sid, token: j.token, seal, preBye: null };
+    $('checkNo').textContent = seal.check;
+    try {
+      await sendMsg({ t: 'hi', name });
+    } catch (_) { return endWith('network'); }
+    pollLoop();
+  }
+
+  function failEntry(problem) {
+    ended = false;
+    show('vEntry');
+    const text = { noCode: 'errNoCode', tooMany: 'errTooMany', busy: 'errBusy' }[problem] || 'errNetwork';
+    const box = $('entryError');
+    box.textContent = T(text);
+    box.classList.remove('hidden');
+    $('code').focus();
+  }
+
+  async function postSealed(sealed, path) {
+    const res = await call('/api/assist/' + sess.sid + path, {
+      method: 'POST', token: sess.token, body: sealed, timeout: 15000,
+    });
+    if (res.status !== 204 && res.status !== 200) {
+      const p = problemOf(res);
+      throw new RelayError(p);
+    }
+  }
+
+  /** Messages go one after another, in the order they were made. */
+  function sendMsg(obj) {
+    if (!sess) return Promise.reject(new RelayError('ended'));
+    const run = async () => {
+      const sealed = await C.sealJson(sess.seal, obj, 'c2h');
+      await postSealed(sealed, '/send');
+    };
+    const p = sendChain.then(run);
+    sendChain = p.catch(() => {});
+    return p;
+  }
+
+  async function pollLoop() {
+    let after = 0, failures = 0;
+    const mine = sess;
+    while (!ended && sess === mine) {
+      try {
+        const res = await call('/api/assist/' + mine.sid + '/poll?after=' + after, { token: mine.token, timeout: 40000 });
+        if (ended || sess !== mine) return;
+        if (res.status !== 200) throw new RelayError(problemOf(res));
+        const r = await res.json();
+        failures = 0;
+        after = r.next;
+        for (const m of r.m || []) {
+          if (!m) continue;
+          const msg = await C.openJson(mine.seal, C.unb64u(m), 'h2c');
+          if (msg) onMessage(msg);
+          if (ended || sess !== mine) return;
+        }
+        if (r.ended) return endWith('hostLeft');
+      } catch (e) {
+        if (ended || sess !== mine) return;
+        if (e.problem === 'ended') return endWith('hostLeft');
+        if (++failures >= 4) return endWith('network');
+        await new Promise((ok) => setTimeout(ok, 2000 * failures));
+      }
+    }
+  }
+
+  let hostName = '';
+  function onMessage(msg) {
+    switch (msg.t) {
+      case 'hello':
+        hostName = typeof msg.name === 'string' ? msg.name : '';
+        if (sess && sess.state !== 'live') goLive();
+        break;
+      case 'denied': endWith('denied'); break;
+      case 'bye': endWith('hostLeft'); break;
+      case 'status': setStatus(msg.playing, msg.route); break;
+      case 'result': onResult(msg); break;
+    }
+  }
+
+  async function goLive() {
+    sess.state = 'live';
+    // Sealed now, so closing the tab can end the session without waiting for crypto.
+    sess.preBye = await C.sealJson(sess.seal, { t: 'bye' }, 'c2h');
+    show('vLive');
+    setStatus(null, null);
+    frameLoop();
+  }
+
+  function setStatus(playing, route) {
+    const el = $('status');
+    el.textContent = '';
+    if (hostName) {
+      const a = document.createElement('b');
+      a.textContent = T('helping') + ': ' + hostName;
+      el.appendChild(a);
+      el.appendChild(document.createTextNode('  ·  '));
+    }
+    el.appendChild(document.createTextNode(typeof playing === 'string' && playing
+      ? T('playing') + ': ' + playing : T('nothingPlaying')));
+    $('blackHint').textContent = T('blackHint');
+    $('blackHint').classList.toggle('hidden', !(typeof playing === 'string' && playing));
+  }
+
+  function b64std(text) {
+    const s = atob(text);
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+
+  async function frameLoop() {
+    let after = 0, failures = 0;
+    const mine = sess;
+    const pic = $('pic');
+    while (!ended && sess === mine) {
+      try {
+        const res = await call('/api/assist/' + mine.sid + '/frame?after=' + after, { token: mine.token, timeout: 35000 });
+        if (ended || sess !== mine) return;
+        if (res.status === 204) { failures = 0; continue; }
+        if (res.status !== 200) throw new RelayError(problemOf(res));
+        failures = 0;
+        const seq = parseInt(res.headers.get('X-Assist-Seq') || '', 10);
+        after = Number.isFinite(seq) ? seq : after + 1;
+        const msg = await C.openJson(mine.seal, new Uint8Array(await res.arrayBuffer()), 'h2c');
+        if (!msg || typeof msg.jpg !== 'string') continue;
+        const url = URL.createObjectURL(new Blob([b64std(msg.jpg)], { type: 'image/jpeg' }));
+        const old = lastBlob;
+        lastBlob = url;
+        pic.onload = () => { if (old) URL.revokeObjectURL(old); };
+        pic.src = url;
+        pic.classList.remove('hidden');
+        $('noPic').classList.add('hidden');
+        if ('playing' in msg || 'route' in msg) setStatus(msg.playing, msg.route);
+      } catch (e) {
+        if (ended || sess !== mine) return;
+        if (e.problem === 'ended') return endWith('hostLeft');
+        if (++failures >= 4) return endWith('network');
+        await new Promise((ok) => setTimeout(ok, 2000 * failures));
+      }
+    }
+  }
+
+  // ---------- What the helper does ----------
+  const KEYS = new Set([3, 4, 19, 20, 21, 22, 23, 66, 67, 82, 85, 89, 90, 166, 167, 172, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+  function key(code, hold = 0) {
+    if (!sess || sess.state !== 'live' || ended || !KEYS.has(code)) return;
+    sendMsg({ t: 'key', code, hold }).catch(sendFailed);
+  }
+  function sendFailed(e) {
+    if (e && e.problem === 'ended') endWith('hostLeft');
+  }
+  function typeText() {
+    const box = $('typed');
+    const v = box.value.slice(0, 500);
+    if (!v || !sess || sess.state !== 'live') return;
+    sendMsg({ t: 'text', v }).catch(sendFailed);
+    box.value = '';
+    box.focus();
+  }
+  function action(a) {
+    if (!sess || sess.state !== 'live') return;
+    const id = nextAction++;
+    pendingActions.set(id, a);
+    $('result').textContent = T('asking');
+    sendMsg({ t: 'action', id, a }).catch((e) => { pendingActions.delete(id); sendFailed(e); });
+  }
+  function onResult(msg) {
+    const a = pendingActions.get(msg.id);
+    pendingActions.delete(msg.id);
+    const el = $('result');
+    el.textContent = '';
+    if (a === 'send_log') {
+      if (msg.ok && typeof msg.text === 'string' && msg.text) {
+        el.appendChild(document.createTextNode(T('logSent') + ' '));
+        const b = document.createElement('b');
+        b.textContent = msg.text;
+        el.appendChild(b);
+      } else el.textContent = T('logFail');
+    } else if (a === 'reload_channel') {
+      el.textContent = msg.ok ? T('reloaded') : T('reloadFail');
+    } else if (typeof msg.text === 'string') {
+      el.textContent = msg.text;
+    }
+  }
+
+  async function leave() {
+    if (sess && !ended) {
+      try { await sendMsg({ t: 'bye' }); } catch (_) {}
+      try { await postSealed(new Uint8Array(0), '/end'); } catch (_) {}
+    }
+    endWith('left');
+  }
+
+  // Closing the tab or leaving the page ends it, without waiting for anything.
+  window.addEventListener('pagehide', () => {
+    if (!sess || ended) return;
+    const h = { ...HDR, 'X-Assist-Token': sess.token };
+    try {
+      if (sess.preBye) {
+        fetch('/api/assist/' + sess.sid + '/send', {
+          method: 'POST', keepalive: true, headers: { ...h, 'content-type': 'application/octet-stream' },
+          body: sess.preBye,
+        }).catch(() => {});
+      }
+      fetch('/api/assist/' + sess.sid + '/end', { method: 'POST', keepalive: true, headers: h }).catch(() => {});
+    } catch (_) {}
+  });
+
+  // ---------- Wiring ----------
+  // The code: six boxes over one real input.
+  const code = $('code');
+  const boxes = Array.from($('digits').querySelectorAll('span'));
+  function drawCode() {
+    const v = code.value;
+    boxes.forEach((b, i) => {
+      b.textContent = v[i] || '';
+      b.classList.toggle('on', i === Math.min(v.length, 5) && document.activeElement === code);
+    });
+    $('go').disabled = v.length !== 6;
+  }
+  code.addEventListener('input', () => {
+    code.value = code.value.replace(/\D/g, '').slice(0, 6);
+    $('entryError').classList.add('hidden');
+    drawCode();
+  });
+  code.addEventListener('focus', drawCode);
+  code.addEventListener('blur', drawCode);
+  code.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryJoin(); });
+  $('who').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryJoin(); });
+  function tryJoin() {
+    if (code.value.length !== 6) {
+      const box = $('entryError');
+      box.textContent = T('codeShort');
+      box.classList.remove('hidden');
+      return;
+    }
+    join(code.value, ($('who').value.trim() || T('defaultName')).slice(0, 40));
+  }
+  $('go').addEventListener('click', tryJoin);
+  $('cancel').addEventListener('click', leave);
+  $('leave').addEventListener('click', leave);
+  $('again').addEventListener('click', () => {
+    reset();
+    code.value = '';
+    drawCode();
+    $('entryError').classList.add('hidden');
+    show('vEntry');
+    code.focus();
+  });
+
+  // Pad buttons.
+  for (const b of $('pad').querySelectorAll('button[data-key]')) {
+    b.addEventListener('click', () => key(parseInt(b.dataset.key, 10)));
+  }
+  // OK: a press, or held for a long press (the hold's length goes along).
+  (() => {
+    const ok = $('okBtn');
+    let since = 0;
+    ok.addEventListener('pointerdown', (e) => {
+      since = Date.now();
+      ok.classList.add('down');
+      try { ok.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    const done = (send) => {
+      ok.classList.remove('down');
+      if (!since) return;
+      const held = Date.now() - since;
+      since = 0;
+      if (!send) return;
+      key(23, held >= 500 ? Math.min(held, 4000) : 0);
+    };
+    ok.addEventListener('pointerup', () => done(true));
+    ok.addEventListener('pointercancel', () => done(false));
+    ok.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Enter / Space on the focused button: a plain press.
+    ok.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) key(23);
+    });
+    ok.addEventListener('click', (e) => e.preventDefault());
+  })();
+  // A mouse / touch click leaves no focus on the pad, so the keyboard keys
+  // (Enter, Space) mean OK / Play-Pause and don't press the last button again.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('#pad button');
+    if (b && e.detail > 0 && b.id !== 'typeSend' && b.id !== 'typeDel') b.blur();
+  });
+  $('typeSend').addEventListener('click', typeText);
+  $('typed').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); typeText(); } });
+  $('sendLog').addEventListener('click', () => action('send_log'));
+  $('reload').addEventListener('click', () => action('reload_channel'));
+
+  // Computer keyboard, unless a field has it.
+  const KEYMAP = {
+    ArrowUp: 19, ArrowDown: 20, ArrowLeft: 21, ArrowRight: 22,
+    Enter: 23, Escape: 4, Backspace: 4, ' ': 85,
+  };
+  document.addEventListener('keydown', (e) => {
+    if (!sess || sess.state !== 'live' || ended) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    if (t && t.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
+    let c = KEYMAP[e.key];
+    if (c === undefined && /^[0-9]$/.test(e.key)) c = 7 + parseInt(e.key, 10);
+    if (c === undefined) return;
+    e.preventDefault();
+    if (e.repeat && (c === 23 || c === 4 || c === 85)) return;
+    key(c);
+  });
+
+  // ---------- Start ----------
+  (async () => {
+    if (!(await C.supported())) return show('vOld');
+    show('vEntry');
+    drawCode();
+    code.focus();
+  })();
+})();
+</script>
+</body>
+</html>
