@@ -47,12 +47,38 @@ class GroupCatalogScreen extends StatefulWidget {
     required this.category,
     required this.playlistId,
     required this.title,
-  });
+  })  : favouriteMovies = null,
+        favouriteSeries = null;
+
+  /// The Favourites tab's Expand catalog (owner, 2026-12-09): the viewer's
+  /// starred movies ([movies]) or shows ([series], or [movies] again for M3U
+  /// show entries, which are channels) from every playlist, in the order the
+  /// tab's row lists them, instead of one category from the catalog database.
+  /// Each title opens through its own playlist ([MovieDetailScreen] /
+  /// [SeriesDetailScreen] read it off the item), so no playlist id is needed.
+  const GroupCatalogScreen.favourites({
+    super.key,
+    required this.title,
+    List<Channel>? movies,
+    List<XtreamSeries>? series,
+  })  : category = series == null ? 'vod' : 'series',
+        playlistId = favouritesPlaylistId,
+        favouriteMovies = movies,
+        favouriteSeries = series;
+
+  /// Stands in for a playlist id in the remembered Year choice's key.
+  static const favouritesPlaylistId = '__favourites__';
 
   /// 'vod' or 'series'.
   final String category;
   final String playlistId;
   final String title;
+
+  /// Set only by [GroupCatalogScreen.favourites].
+  final List<Channel>? favouriteMovies;
+  final List<XtreamSeries>? favouriteSeries;
+
+  bool get isFavourites => playlistId == favouritesPlaylistId;
 
   @override
   State<GroupCatalogScreen> createState() => _GroupCatalogScreenState();
@@ -164,6 +190,20 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
       };
 
   Future<void> _loadItems() async {
+    if (widget.isFavourites) {
+      // The starred titles are already in memory (the tab's rows list the
+      // same ones): no database query, which is by category anyway.
+      setState(() {
+        _vodItems = List.of(widget.favouriteMovies ?? const []);
+        _seriesItems = GoneSeries.without(
+            List.of(widget.favouriteSeries ?? const []), (s) => s.id);
+        _nameYears = null;
+        _loading = false;
+      });
+      _spotFirst();
+      _resumeTmdbSort();
+      return;
+    }
     final db = context.read<CatalogDatabase>();
     if (widget.category == 'vod') {
       final items = await db.getVodCategory(widget.playlistId, widget.title);
