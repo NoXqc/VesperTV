@@ -162,3 +162,7 @@ All in `lib/services/tuliprox.dart` (`Tuliprox` singleton, `TuliproxApi`).
 player-route Sources, admin fallback, switch + refusal words, release after start, quick zap,
 never an older stream, fallback reasons + joinable), `test/tuliprox_test.dart` (admin path),
 native `StreamStatsTest.keepsTuliproxFallbackReasonOfTheLatestAnswer`.
+
+## Player API path from the Xtream login header (2026-12-10)
+
+Tuliprox takes `server_info.player_api_path` out of `player_api.php`'s JSON (an admin disliked users seeing it) and sends `X-Tuliprox-Player-Api-Path` on the account-info response instead (no action / `action=get_account_info`), same value and rules as the M3U header: only with the web UI, web auth and the user's Player API on; exposed through CORS (uzumaki). `XtreamApiService.authenticate` reads the header first and the JSON field as a fallback (older servers); neither = the host is forgotten as before. Builds before this one lose the Tuliprox extras on servers that drop the JSON field. test/tuliprox_xc_path_header_test.dart.
