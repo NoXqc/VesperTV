@@ -334,6 +334,13 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
         skipTraversal: true),
   ];
 
+  /// The tab's body: back to its top when the remote reaches a tab or a
+  /// column's first control ([_onPrimaryFocus]).
+  final _bodyScroll = ScrollController();
+
+  /// The two columns stand side by side (the body is wide enough).
+  bool _wide = true;
+
   @override
   void initState() {
     super.initState();
@@ -341,10 +348,49 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
     for (final node in _tabNodes.values) {
       node.addListener(() => _revealTab(node));
     }
+    FocusManager.instance.addListener(_onPrimaryFocus);
+  }
+
+  /// Up out of a scrolled tab left the page scrolled: the tabs focused, the
+  /// section titles still cut at the top (owner's Homatics, 1256). On a tab
+  /// or a column's first control the body goes back to its top (a stacked
+  /// second column: to that column's top).
+  void _onPrimaryFocus() {
+    final at = FocusManager.instance.primaryFocus;
+    if (at == null || !mounted) return;
+    if (_tabNodes.values.contains(at)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _toTop());
+      return;
+    }
+    for (final (i, col) in _colNodes.indexed) {
+      if (!col.hasFocus) continue;
+      final first = _firstControl(col);
+      if (first == null || !(at == first || at.ancestors.contains(first))) {
+        return;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final ctx = col.context;
+        if (i == 0 || _wide) {
+          _toTop();
+        } else if (ctx != null && ctx.mounted) {
+          Scrollable.ensureVisible(ctx, duration: Duration.zero);
+        }
+      });
+      return;
+    }
+  }
+
+  void _toTop() {
+    if (mounted && _bodyScroll.hasClients && _bodyScroll.offset > 0) {
+      _bodyScroll.jumpTo(0);
+    }
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_onPrimaryFocus);
+    _bodyScroll.dispose();
     if (widget.entry.enter == _enter) widget.entry.enter = null;
     _contentFocus.dispose();
     for (final node in _tabNodes.values) {
@@ -1108,13 +1154,14 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
           skipTraversal: true,
           child: LayoutBuilder(
             builder: (context, c) {
-              final wide = c.maxWidth >= 640;
+              final wide = _wide = c.maxWidth >= 640;
               // The note under a tab's last control (Backup Servers') comes
               // into view when the remote reaches that control: text can't
               // take focus (owner's Homatics, 2026-12-10).
               return RevealListEnd(
                   child: SingleChildScrollView(
                 key: ValueKey('playlist-tab-body-${tab.name}'),
+                controller: _bodyScroll,
                 padding: const EdgeInsets.all(16),
                 child: switch (tab) {
                   _PlaylistTab.overview =>

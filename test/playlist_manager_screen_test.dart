@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/widgets/glass_filter_chip.dart';
 import 'package:nox_iptv/models/playlist_profile.dart';
 import 'package:nox_iptv/screens/settings/playlist_manager_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
@@ -482,6 +483,30 @@ void main() {
       playlists.notifyListeners();
       await tester.pumpAndSettle();
       expect(cut, findsNothing);
+    });
+
+    testWidgets('Up out of a scrolled tab brings the page back to its top',
+        (tester) async {
+      // Owner's Homatics (1256): back up on the Connection tab, the tabs had
+      // focus but the section titles stayed scrolled away.
+      await _open(tester, const Size(960, 540), xtream: true);
+      await _showTab(tester, 'connection');
+      final body = find.byKey(const ValueKey('playlist-tab-body-connection'));
+      final scroll = tester.state<ScrollableState>(
+          find.descendant(of: body, matching: find.byType(Scrollable)).first);
+      scroll.position.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      Focus.of(tester.element(find.text('Add backup server'))).requestFocus();
+      await tester.pumpAndSettle();
+      bool onTab() =>
+          FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<GlassFilterChip>() !=
+          null;
+      for (var i = 0; i < 12 && !onTab(); i++) {
+        await _key(tester, LogicalKeyboardKey.arrowUp);
+      }
+      expect(onTab(), isTrue, reason: 'Up reached the tabs');
+      expect(scroll.position.pixels, 0);
     });
 
     testWidgets('another playlist starts on Overview', (tester) async {
