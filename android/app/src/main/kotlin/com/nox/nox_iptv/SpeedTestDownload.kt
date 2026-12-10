@@ -73,6 +73,7 @@ class SpeedTestDownload(private val url: String, private val connections: Int) {
             while (!stopped.get()) {
                 var conn: HttpURLConnection? = null
                 var input: InputStream? = null
+                var readToEnd = false
                 try {
                     conn = (URL(url).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 10_000
@@ -93,7 +94,10 @@ class SpeedTestDownload(private val url: String, private val connections: Int) {
                     input = conn.inputStream
                     while (!stopped.get()) {
                         val n = input.read(buffer)
-                        if (n < 0) break
+                        if (n < 0) {
+                            readToEnd = true
+                            break
+                        }
                         bytes.addAndGet(n.toLong())
                     }
                 } catch (_: Throwable) {
@@ -108,9 +112,13 @@ class SpeedTestDownload(private val url: String, private val connections: Int) {
                         input?.close()
                     } catch (_: Throwable) {
                     }
+                    // A response read to its end goes back to the connection pool (closing
+                    // the stream does that): the next GET reuses the socket instead of a new
+                    // TCP + TLS handshake and slow start for every 25 MB. Anything else
+                    // (stop, an error) is cut.
                     conn?.let {
                         live -= it
-                        it.disconnect()
+                        if (!readToEnd || stopped.get()) it.disconnect()
                     }
                 }
             }
