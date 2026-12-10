@@ -56,9 +56,16 @@ class FakeRelay extends AssistRelay {
     );
   }
 
+  /// A send that never answers (a dead network), once set.
+  Completer<void>? stallSends;
+
   @override
-  Future<void> send(String sid, String token, Uint8List sealed) async =>
-      toHelper.add(sealed);
+  Future<void> send(String sid, String token, Uint8List sealed) async {
+    if (stallSends != null) await stallSends!.future;
+    _sent(sealed);
+  }
+
+  void _sent(Uint8List sealed) => toHelper.add(sealed);
 
   @override
   Future<bool> postFrame(String sid, String token, Uint8List sealed) async =>
@@ -93,7 +100,7 @@ void main() {
     final calls = <String>[];
     final host = AssistHost.forTest(relay: relay)
       ..hooks = AssistHostHooks(
-        openHome: () async => calls.add('home'),
+        runRemoteAction: (a) async => calls.add(a),
         playing: () => 'CBC Montréal',
         reloadChannel: () async => calls.add('reload'),
         collectLog: () async => 'log',
@@ -143,6 +150,11 @@ void main() {
     await helper({'t': 'key', 'code': AssistKeyCodes.home, 'hold': 0});
     await helper({'t': 'action', 'id': 5, 'a': AssistActions.reloadChannel});
     expect(calls, ['home', 'reload']);
+    await helper({'t': 'key', 'code': AssistKeyCodes.guide, 'hold': 0});
+    await helper({'t': 'key', 'code': AssistKeyCodes.playPause, 'hold': 0});
+    // Guide / media keys are VesperTV's own actions, never injected.
+    expect(calls, ['home', 'reload', 'guide', 'play_pause']);
+    expect(injected.length, 2);
     final result = await tester.runAsync(
         () => seal.openJson(relay.toHelper.last, AssistDirection.hostToHelper));
     expect(result, {'t': 'result', 'id': 5, 'ok': true, 'text': null});
@@ -202,5 +214,36 @@ void main() {
     expect(controller.text, 'abcd');
     expect(changes, ['abcd']);
     await tester.runAsync(host.stop);
+  });
+
+  testWidgets('Yes pressed twice starts helping once', (tester) async {
+    final (host, relay, seal, _) = await connected(tester);
+    await tester.runAsync(() => Future.wait([host.accept(), host.accept()]));
+    expect(host.state, AssistHostState.active);
+    var hellos = 0;
+    for (final m in relay.toHelper) {
+      final msg = await tester
+          .runAsync(() => seal.openJson(m, AssistDirection.hostToHelper));
+      if (msg!['t'] == 'hello') hellos++;
+    }
+    expect(hellos, 1);
+    await tester.runAsync(host.stop);
+  });
+
+  testWidgets('Stop ends at once even when the bye cannot be sent',
+      (tester) async {
+    final (host, relay, seal, _) = await connected(tester);
+    await tester.runAsync(host.accept);
+    relay.stallSends = Completer<void>();
+    unawaited(host.stop());
+    expect(host.state, AssistHostState.ended);
+    // a press arriving now goes nowhere
+    relay.helperSend((await tester.runAsync(() => seal.sealJson(
+        {'t': 'key', 'code': AssistKeyCodes.down, 'hold': 0},
+        AssistDirection.helperToHost)))!);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+    expect(injected, isEmpty);
+    relay.stallSends!.complete();
   });
 }

@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Remote assistance (dev-notes/remote-assist.md), channel `vespertv/assist`:
@@ -27,7 +28,17 @@ import java.util.concurrent.Executors
  */
 class RemoteAssistBridge(private val activity: Activity) {
     private val main = Handler(Looper.getMainLooper())
-    private val encoder = Executors.newSingleThreadExecutor()
+
+    // One thread each for the app's life (an activity made again must not
+    // add threads), and at most [MAX_PENDING] presses waiting: a flood of
+    // long holds is dropped instead of playing out for minutes.
+    companion object {
+        private val encoder = Executors.newSingleThreadExecutor()
+        private val injector = Executors.newSingleThreadExecutor()
+        private val instrumentation = Instrumentation()
+        private val pending = AtomicInteger(0)
+        private const val MAX_PENDING = 12
+    }
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -80,11 +91,13 @@ class RemoteAssistBridge(private val activity: Activity) {
      * straight to the activity skips that stage, and Back did nothing there (Android TV 14 emulator).
      * Not allowed (another window on top, older firmware) = dispatched to the activity, Back = onBackPressed.
      */
-    private val injector = Executors.newSingleThreadExecutor()
-    private val instrumentation = Instrumentation()
-
     private fun press(code: Int, hold: Long) {
+        if (pending.incrementAndGet() > MAX_PENDING) {
+            pending.decrementAndGet()
+            return
+        }
         injector.execute {
+          try {
             val down = SystemClock.uptimeMillis()
             if (!inject(event(down, down, KeyEvent.ACTION_DOWN, code, 0))) return@execute fallback(code, hold)
             if (hold > 0) {
@@ -100,6 +113,9 @@ class RemoteAssistBridge(private val activity: Activity) {
                 sleepUntil(end)
             }
             inject(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
+          } finally {
+            pending.decrementAndGet()
+          }
         }
     }
 
@@ -117,12 +133,17 @@ class RemoteAssistBridge(private val activity: Activity) {
 
     private fun fallback(code: Int, hold: Long) {
         main.post {
+            // Back: only the back callbacks. Its key events too could pop twice
+            // (a screen's own Back handling, then onBackPressed).
+            if (code == KeyEvent.KEYCODE_BACK) {
+                @Suppress("DEPRECATION")
+                activity.onBackPressed()
+                return@post
+            }
             val down = SystemClock.uptimeMillis()
             activity.dispatchKeyEvent(event(down, down, KeyEvent.ACTION_DOWN, code, 0))
             main.postDelayed({
                 activity.dispatchKeyEvent(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
-                @Suppress("DEPRECATION")
-                if (code == KeyEvent.KEYCODE_BACK) activity.onBackPressed()
             }, hold.coerceAtLeast(30))
         }
     }

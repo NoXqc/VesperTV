@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/remote_assist/assist_host.dart';
@@ -30,9 +31,42 @@ class _RemoteAssistScreenState extends State<RemoteAssistScreen> {
   final _noNode = FocusNode(debugLabel: 'assist-no');
   AssistHostState? _shown;
 
+  /// "Let ... help you?" answers only to a press made for it: OK presses for
+  /// 1.2 s after it shows are ignored (the Homatics' late OK repeat, someone
+  /// pressing OK as it pops up), and an OK already held then counts only after
+  /// its release. One stray press must never give the box away.
+  DateTime _armedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _waitRelease = false;
+  static final _okKeys = {
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.gameButtonA,
+  };
+
+  void _arm() {
+    _armedAt = DateTime.now().add(const Duration(milliseconds: 1200));
+    _waitRelease =
+        HardwareKeyboard.instance.logicalKeysPressed.any(_okKeys.contains);
+  }
+
+  bool _onKey(KeyEvent e) {
+    if (e is KeyUpEvent && _okKeys.contains(e.logicalKey)) {
+      _waitRelease = false;
+    }
+    return false;
+  }
+
+  VoidCallback _guarded(Future<void> Function() answer) => () {
+        if (_waitRelease || DateTime.now().isBefore(_armedAt)) return;
+        answer();
+      };
+
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+    if (_host.state == AssistHostState.asking) _arm();
     _host.addListener(_changed);
     if (_host.state == AssistHostState.idle ||
         _host.state == AssistHostState.ended) {
@@ -47,6 +81,7 @@ class _RemoteAssistScreenState extends State<RemoteAssistScreen> {
     setState(() {});
     if (_shown != _host.state) {
       _shown = _host.state;
+      if (_host.state == AssistHostState.asking) _arm();
       WidgetsBinding.instance.addPostFrameCallback((_) => _focusMain());
     }
   }
@@ -57,6 +92,7 @@ class _RemoteAssistScreenState extends State<RemoteAssistScreen> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _host.removeListener(_changed);
     // Nobody connected yet: leaving the page ends it.
     if (_host.state == AssistHostState.opening ||
@@ -140,8 +176,8 @@ class _RemoteAssistScreenState extends State<RemoteAssistScreen> {
                   color: accent)),
           const SizedBox(height: 20),
           Wrap(spacing: 12, runSpacing: 12, children: [
-            _button(tr('Yes, let them help'), Icons.check, h.accept),
-            _button(tr('No'), Icons.close, h.deny, node: _noNode),
+            _button(tr('Yes, let them help'), Icons.check, _guarded(h.accept)),
+            _button(tr('No'), Icons.close, _guarded(h.deny), node: _noNode),
           ]),
         ]);
       case AssistHostState.active:

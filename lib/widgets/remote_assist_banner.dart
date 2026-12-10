@@ -23,6 +23,8 @@ class RemoteAssistBanner extends StatelessWidget {
       builder: (context, _) {
         if (!h.active) return const SizedBox.shrink();
         final name = h.helperName ?? tr('Someone');
+        // A phone has no Back to hold (gesture navigation): say where Stop is.
+        final tv = h.hooks?.isTelevision?.call() ?? true;
         return Positioned(
           left: 0,
           right: 0,
@@ -50,8 +52,12 @@ class RemoteAssistBanner extends StatelessWidget {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          tr('{name} is helping you · Hold Back to stop',
-                              {'name': name}),
+                          tv
+                              ? tr('{name} is helping you · Hold Back to stop',
+                                  {'name': name})
+                              : tr(
+                                  '{name} is helping you · Stop it in Settings > Help',
+                                  {'name': name}),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context)

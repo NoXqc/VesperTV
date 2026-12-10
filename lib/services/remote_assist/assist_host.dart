@@ -14,10 +14,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app_log.dart';
+import '../held_key_swallow.dart';
 import '../cloud_sync_service.dart' show describeSyncDevice;
 import 'assist_crypto.dart';
 import 'assist_relay.dart';
@@ -55,14 +57,24 @@ enum AssistHostEnd {
 /// What the host needs from the rest of the app (set once from main.dart).
 class AssistHostHooks {
   const AssistHostHooks({
-    required this.openHome,
+    required this.runRemoteAction,
     required this.playing,
     required this.reloadChannel,
     required this.collectLog,
+    this.isTelevision,
   });
 
-  /// The helper's Home key = VesperTV's Home page (never Android's home).
-  final Future<void> Function() openHome;
+  /// Runs one of VesperTV's own remote actions ('home', 'guide',
+  /// 'play_pause', 'rewind', 'fast_forward': RemoteButtons). The helper's
+  /// Home / Guide / media keys go there instead of Android, which could
+  /// hand them to the system or another app (Home = Android's home, Guide =
+  /// the box's firmware TV app on the Homatics, media keys = another app's
+  /// player).
+  final Future<void> Function(String action) runRemoteAction;
+
+  /// A TV box (a remote with a Back to hold); else the banner says where
+  /// Stop is.
+  final bool Function()? isTelevision;
 
   /// What plays now ("CBC Montréal"), for the helper's screen.
   final String? Function() playing;
@@ -110,8 +122,27 @@ class AssistHost extends ChangeNotifier {
   int _generation = 0;
   Timer? _captureTimer;
   bool _capturing = false;
+  bool _accepting = false;
   int _lastFrameHash = 0;
   DateTime _lastFrameAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// The last frame sent, sent again as the 5 s keyframe (no new capture).
+  Map<String, Object?>? _lastFrame;
+
+  /// Flutter drew a frame since the last capture: a still screen is never
+  /// captured again (each capture renders the root offscreen and reads it
+  /// back, raster work the Homatics feels). Full-screen video on the native
+  /// surface draws no Flutter frames, so it costs nothing either.
+  static bool _drewFrame = true;
+  static bool _frameWatch = false;
+
+  static void _watchFrames() {
+    if (_frameWatch) return;
+    _frameWatch = true;
+    SchedulerBinding.instance
+        .addPersistentFrameCallback((_) => _drewFrame = true);
+  }
+
   final _expectInjected = <int, DateTime>{};
   DateTime? _momBackDown;
   AppLifecycleListener? _lifecycle;
@@ -178,13 +209,15 @@ class AssistHost extends ChangeNotifier {
             // someone joined: their key rides along
             final pk = r.peerPublicKey;
             if (pk != null && _seal == null) {
-              _seal = await _keys!.shared(_sid!, pk);
-              checkNumber = _seal!.checkNumber;
+              final seal = await _keys!.shared(_sid!, pk);
+              if (gen != _generation) return;
+              _seal = seal;
+              checkNumber = seal.checkNumber;
             }
             continue;
           }
           final msg = await _seal?.openJson(m, AssistDirection.helperToHost);
-          if (msg != null) await _onMessage(msg);
+          if (msg != null) await _onMessage(msg, gen);
           if (gen != _generation) return;
         }
         if (r.ended) return _finish(AssistHostEnd.helperLeft);
@@ -201,7 +234,7 @@ class AssistHost extends ChangeNotifier {
     }
   }
 
-  Future<void> _onMessage(Map<String, Object?> msg) async {
+  Future<void> _onMessage(Map<String, Object?> msg, int gen) async {
     switch (msg['t']) {
       case 'hi':
         if (_state != AssistHostState.waiting) return;
@@ -217,6 +250,7 @@ class AssistHost extends ChangeNotifier {
         final hold = ((msg['hold'] as num?)?.toInt() ?? 0).clamp(0, 5000);
         if (!AssistKeyCodes.allowed.contains(code)) return;
         await _injectKey(code, hold);
+        if (gen != _generation) return;
       case 'text':
         if (!active) return;
         final v = msg['v'];
@@ -225,8 +259,9 @@ class AssistHost extends ChangeNotifier {
         }
       case 'action':
         if (!active) return;
-        await _runAction(
-            (msg['id'] as num?)?.toInt() ?? 0, msg['a'] as String?);
+        // Not awaited: Send log takes seconds, presses must not wait on it.
+        unawaited(
+            _runAction((msg['id'] as num?)?.toInt() ?? 0, msg['a'] as String?));
       case 'bye':
         _finish(AssistHostEnd.helperLeft);
     }
@@ -234,22 +269,43 @@ class AssistHost extends ChangeNotifier {
 
   /// Mom pressed OK on "Let ... help you?".
   Future<void> accept() async {
-    if (_state != AssistHostState.asking || _seal == null) return;
-    String name = '';
-    try {
-      name = (await describeSyncDevice()).name;
-    } catch (_) {}
-    try {
-      await _sendJson({'t': 'hello', 'name': name, 'check': checkNumber});
-    } on AssistRelayException catch (_) {
-      return _finish(AssistHostEnd.network);
+    // Once: the Homatics sends a late OK repeat ~420 ms after a press, and
+    // a second run here would add a second key handler, lifecycle listener
+    // and capture timer that the end never removes.
+    if (_accepting || _state != AssistHostState.asking || _seal == null) {
+      return;
     }
+    _accepting = true;
+    final gen = _generation;
+    try {
+      String name = '';
+      try {
+        name = (await describeSyncDevice()).name;
+      } catch (_) {}
+      if (gen != _generation) return;
+      try {
+        await _sendJson({'t': 'hello', 'name': name, 'check': checkNumber});
+      } on AssistRelayException catch (_) {
+        if (gen == _generation) _finish(AssistHostEnd.network);
+        return;
+      }
+      if (gen != _generation || _state != AssistHostState.asking) return;
+      _startHelping();
+    } finally {
+      _accepting = false;
+    }
+  }
+
+  void _startHelping() {
     debugPrint('Assist: helping session started');
     _set(AssistHostState.active);
     HardwareKeyboard.instance.addHandler(_onMomKey);
     _lifecycle =
         AppLifecycleListener(onHide: () => stop(AssistHostEnd.leftApp));
     _lastFrameHash = 0;
+    _lastFrame = null;
+    _drewFrame = true;
+    _watchFrames();
     _captureTimer = Timer.periodic(
         const Duration(milliseconds: 350), (_) => _captureOnce());
   }
@@ -269,14 +325,22 @@ class AssistHost extends ChangeNotifier {
     if (_state == AssistHostState.idle || _state == AssistHostState.ended) {
       return;
     }
-    final sid = _sid, token = _token;
-    if (active) {
-      try {
-        await _sendJson({'t': 'bye'});
-      } catch (_) {}
-    }
-    if (sid != null && token != null) unawaited(_relay.end(sid, token));
+    // Ended here at once: not one more press or frame while the bye is on
+    // its way (a slow network held the helper's control up to 15 s).
+    final seal = _seal, sid = _sid, token = _token, wasActive = active;
     _finish(why);
+    if (sid == null || token == null) return;
+    unawaited(() async {
+      if (wasActive && seal != null) {
+        try {
+          await _relay.send(sid, token,
+              await seal.sealJson({'t': 'bye'}, AssistDirection.hostToHelper));
+        } catch (_) {}
+      }
+      try {
+        await _relay.end(sid, token);
+      } catch (_) {}
+    }());
   }
 
   void _finish(AssistHostEnd why) {
@@ -291,6 +355,7 @@ class AssistHost extends ChangeNotifier {
     _lifecycle = null;
     _seal = null;
     _sid = _token = null;
+    _lastFrame = null;
     endReason = why;
     debugPrint('Assist: session ended ($why)');
     _set(AssistHostState.ended);
@@ -303,9 +368,22 @@ class AssistHost extends ChangeNotifier {
 
   // ---------------------------------------------------------------- input
 
+  static const _ownActions = {
+    AssistKeyCodes.home: 'home',
+    AssistKeyCodes.guide: 'guide',
+    AssistKeyCodes.playPause: 'play_pause',
+    AssistKeyCodes.rewind: 'rewind',
+    AssistKeyCodes.fastForward: 'fast_forward',
+  };
+
   Future<void> _injectKey(int code, int holdMs) async {
-    if (code == AssistKeyCodes.home) {
-      await hooks?.openHome();
+    final action = _ownActions[code];
+    if (action != null) {
+      try {
+        await hooks?.runRemoteAction(action);
+      } catch (e) {
+        debugPrint('Assist: $action failed ($e)');
+      }
       return;
     }
     _expectInjected[code] =
@@ -338,6 +416,8 @@ class AssistHost extends ChangeNotifier {
       if (down != null &&
           DateTime.now().difference(down) >= const Duration(seconds: 3)) {
         _momBackDown = null;
+        // The release must not pop a page after the session ended.
+        HeldKeySwallow.restOfPress(key);
         unawaited(stop());
         return true;
       }
@@ -349,24 +429,10 @@ class AssistHost extends ChangeNotifier {
 
   /// Types into the focused field, as the keyboard would.
   void _typeText(String text) {
-    final ctx = FocusManager.instance.primaryFocus?.context;
-    EditableTextState? field;
-    if (ctx != null) {
-      field = ctx.findAncestorStateOfType<EditableTextState>();
-      if (field == null) {
-        void visit(Element e) {
-          if (field != null) return;
-          if (e is StatefulElement && e.state is EditableTextState) {
-            field = e.state as EditableTextState;
-            return;
-          }
-          e.visitChildren(visit);
-        }
-
-        (ctx as Element).visitChildren(visit);
-      }
-    }
-    final f = field;
+    // Only the field that holds the focus itself (a gated TV field hands its
+    // node to the TextField): never a field somewhere under a focused page.
+    final f = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorStateOfType<EditableTextState>();
     if (f == null) {
       debugPrint('Assist: text with no field focused');
       return;
@@ -415,10 +481,29 @@ class AssistHost extends ChangeNotifier {
 
   Future<void> _captureOnce() async {
     if (!active || _capturing) return;
+    final seal = _seal, sid = _sid, token = _token;
+    if (seal == null || sid == null || token == null) return;
+    final gen = _generation;
+    final now = DateTime.now();
+    final keyframeDue =
+        now.difference(_lastFrameAt) >= const Duration(seconds: 5);
+    if (!_drewFrame) {
+      // Nothing new drawn: the last frame again now and then, for a helper
+      // who joined late or lost one.
+      final last = _lastFrame;
+      if (!keyframeDue || last == null) return;
+      _capturing = true;
+      try {
+        if (await _postFrame(seal, sid, token, last, gen)) _lastFrameAt = now;
+      } finally {
+        _capturing = false;
+      }
+      return;
+    }
     final boundary = captureKey.currentContext?.findRenderObject();
     if (boundary is! RenderRepaintBoundary || !boundary.hasSize) return;
     _capturing = true;
-    final gen = _generation;
+    _drewFrame = false;
     try {
       final size = boundary.size;
       if (size.width <= 0 || size.height <= 0) return;
@@ -430,32 +515,38 @@ class AssistHost extends ChangeNotifier {
       if (data == null || gen != _generation) return;
       final bytes = data.buffer.asUint8List();
       final sig = _sample(bytes);
-      final now = DateTime.now();
-      if (sig == _lastFrameHash &&
-          now.difference(_lastFrameAt) < const Duration(seconds: 5)) {
-        return;
-      }
+      if (sig == _lastFrameHash && !keyframeDue) return;
       final jpeg = await _jpeg(bytes, w, h);
       if (jpeg == null || gen != _generation) return;
-      final sealed = await _seal!.sealJson({
+      final frame = <String, Object?>{
         'w': w,
         'h': h,
         'jpg': base64Encode(jpeg),
         'playing': hooks?.playing(),
-      }, AssistDirection.hostToHelper);
-      final sent = await _relay.postFrame(_sid!, _token!, sealed);
-      if (sent) {
+      };
+      if (await _postFrame(seal, sid, token, frame, gen)) {
         _lastFrameHash = sig;
         _lastFrameAt = now;
-      }
-    } on AssistRelayException catch (e) {
-      if (e.problem == AssistRelayProblem.ended) {
-        _finish(AssistHostEnd.helperLeft);
+        _lastFrame = frame;
       }
     } catch (e) {
       debugPrint('Assist: frame skipped ($e)');
     } finally {
       _capturing = false;
+    }
+  }
+
+  Future<bool> _postFrame(AssistSeal seal, String sid, String token,
+      Map<String, Object?> frame, int gen) async {
+    try {
+      final sealed = await seal.sealJson(frame, AssistDirection.hostToHelper);
+      if (gen != _generation) return false;
+      return await _relay.postFrame(sid, token, sealed);
+    } on AssistRelayException catch (e) {
+      if (e.problem == AssistRelayProblem.ended && gen == _generation) {
+        _finish(AssistHostEnd.helperLeft);
+      }
+      return false;
     }
   }
 

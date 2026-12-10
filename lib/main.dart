@@ -1654,7 +1654,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           toast: _showToast,
         ).run;
       AssistHost.instance.hooks = AssistHostHooks(
-        openHome: () async => RemoteButtons.instance.runner?.call('home'),
+        runRemoteAction: (action) async =>
+            RemoteButtons.instance.runner?.call(action),
+        isTelevision: () => _preferences.isTelevision,
         playing: () => _playbackService.liveChannel?.name,
         reloadChannel: _playbackService.reloadCurrentChannel,
         collectLog: () async =>
@@ -2769,12 +2771,18 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             supportedLocales: L10n.supportedLocales,
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
             theme: _appTheme(prefs.palette, prefs.isTelevision),
-            // Play on TV's "pick a profile first" shows here too.
-            builder: (context, child) => Stack(
-              children: [
-                if (child != null) child,
-                const TopNoticeOverlay(),
-              ],
+            // Play on TV's "pick a profile first" shows here too. A remote
+            // assistance session goes on here (a Back at the root, a
+            // relock): the helper still sees it, Mom still sees the bar.
+            builder: (context, child) => RepaintBoundary(
+              key: AssistHost.captureKey,
+              child: Stack(
+                children: [
+                  if (child != null) child,
+                  const TopNoticeOverlay(),
+                  const RemoteAssistBanner(),
+                ],
+              ),
             ),
             home: StartupProfileScreen(onSelected: _finishProfileSelection),
           );
@@ -2831,40 +2839,40 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           // comment).
           // Remote assistance captures this boundary (what a helper sees).
           builder: (context, child) => RepaintBoundary(
-           key: AssistHost.captureKey,
-           child: Stack(
-            children: [
-              if (child != null) child,
-              Positioned.fill(
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: _resumeCover,
-                  builder: (_, cover, __) => IgnorePointer(
-                    ignoring: !cover,
-                    child: cover
-                        ? const ColoredBox(color: Colors.black)
-                        : const SizedBox.shrink(),
+            key: AssistHost.captureKey,
+            child: Stack(
+              children: [
+                if (child != null) child,
+                Positioned.fill(
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _resumeCover,
+                    builder: (_, cover, __) => IgnorePointer(
+                      ignoring: !cover,
+                      child: cover
+                          ? const ColoredBox(color: Colors.black)
+                          : const SizedBox.shrink(),
+                    ),
                   ),
                 ),
-              ),
-              // Music only: none of live TV's / Sports Trak's reminders.
-              if (!AppPreferences.musicOnly) ...[
-                LiveResumeHint(navigatorKey: _navigatorKey),
-                // Windows-only equivalent — see DesktopPlayerScreen's own
-                // doc comment for why it's a separate widget/holder rather
-                // than reusing LiveResumeHint/PlaybackService.
-                if (usesMediaKit)
-                  DesktopLiveResumeHint(navigatorKey: _navigatorKey),
-                GameReminderOverlay(onGameStarting: _offerStartingGame),
-                const ProgrammeReminderOverlay(),
-                const ProviderExpiryOverlay(),
-                const GoalsAlertOverlay(),
+                // Music only: none of live TV's / Sports Trak's reminders.
+                if (!AppPreferences.musicOnly) ...[
+                  LiveResumeHint(navigatorKey: _navigatorKey),
+                  // Windows-only equivalent — see DesktopPlayerScreen's own
+                  // doc comment for why it's a separate widget/holder rather
+                  // than reusing LiveResumeHint/PlaybackService.
+                  if (usesMediaKit)
+                    DesktopLiveResumeHint(navigatorKey: _navigatorKey),
+                  GameReminderOverlay(onGameStarting: _offerStartingGame),
+                  const ProgrammeReminderOverlay(),
+                  const ProviderExpiryOverlay(),
+                  const GoalsAlertOverlay(),
+                ],
+                const TopNoticeOverlay(),
+                if (!AppPreferences.musicOnly) const ChannelNumberOverlay(),
+                const VesperBubbleOverlay(),
+                const RemoteAssistBanner(),
               ],
-              const TopNoticeOverlay(),
-              if (!AppPreferences.musicOnly) const ChannelNumberOverlay(),
-              const VesperBubbleOverlay(),
-              const RemoteAssistBanner(),
-            ],
-           ),
+            ),
           ),
           // Always dark, regardless of the OS/system light-dark setting —
           // a deliberate streaming-app convention (Netflix/YouTube/Plex
