@@ -11,7 +11,7 @@
     "id": "a6ea5dde2f3fec75",
     "category": "Live TV",
     "title": "Watch catch-up TV",
-    "answer": "On a channel where your provider offers catch-up, open the Timeline guide and hold Left on the programme on now to walk back through earlier programmes (once you're back in time, each press of Left steps one more). A quick press of Left on the programme on now opens the groups instead. Available replays have a gold ↺ mark. OK on a past programme starts the preview; OK again on that programme opens it full screen. Older hours without programme names appear as Catch-up HH:MM blocks and can also be played. How far back you can watch depends on your provider's retention window.",
+    "answer": "On a channel where your provider offers catch-up, open the Timeline guide and hold Left on the programme on now to step back to the programme before it, then press Left again to step one more each time. A quick press of Left on the programme on now opens the groups instead. Available replays have a gold ↺ mark. OK on a past programme starts the preview; OK again on that programme opens it full screen. Older hours without programme names appear as Catch-up HH:MM blocks and can also be played. How far back you can watch depends on your provider's retention window.",
     "controls": "Android · Timeline · hold ← into the past · OK twice",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
@@ -27,7 +27,7 @@
     "id": "3adc0c351dc7d2dc",
     "category": "Live TV",
     "title": "Back to the groups in one press",
-    "answer": "A quick press of Left on the programme on now opens the groups; holding it walks back into earlier programmes on a catch-up channel. On a programme later or earlier than now, Left steps one programme back as before.",
+    "answer": "A quick press of Left on the programme on now opens the groups; holding it steps back to the programme before (one step, however long you hold), then each press of Left goes one further. On a programme later or earlier than now, Left steps one programme back as before.",
     "controls": "Timeline: ← on the programme on now",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },

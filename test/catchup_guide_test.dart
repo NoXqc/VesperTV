@@ -271,6 +271,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a held Left steps back once, its repeats never reach the groups',
+      (tester) async {
+    await pumpHome(tester);
+    await intoGuide(tester);
+    // Left held down on now, the remote repeating it (owner, 2026-12-10:
+    // the repeats walked hours back and on into the groups).
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump(const Duration(milliseconds: 400));
+    for (var i = 0; i < 30; i++) {
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+    expect(focusedScope(), 'timeline-grid',
+        reason: 'the hold stays in the guide');
+    expect(find.text('Now'), findsNothing,
+        reason: 'one step back, not 30: still the usual window');
+    // Further Lefts are taps, a programme each (not on now any more).
+    await key(tester, LogicalKeyboardKey.arrowLeft, times: 5);
+    expect(find.text('Now'), findsOneWidget);
+    expect(focusedScope(), 'timeline-grid');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('swiping past the left edge loads the past; back again to now',
       (tester) async {
     await pumpHome(tester);
