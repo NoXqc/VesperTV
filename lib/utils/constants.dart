@@ -801,6 +801,10 @@ class AppConstants {
       'vesper_sports_preferred_playlist';
   static const String keySportsHideEmptyLeagues =
       'vesper_sports_hide_empty_leagues';
+
+  /// Settings > Sports Trak: open on the favourite league (default on) or on
+  /// All leagues (per viewer).
+  static const String keySportsOpenFavourite = 'vesper_sports_open_favourite';
   static const String keySportsShowOdds = 'vesper_sports_show_odds';
 
   /// Settings > Sports Trak: hide the NFL RedZone button (per viewer).

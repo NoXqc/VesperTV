@@ -5501,6 +5501,10 @@ const Map<String, String> kUk = {
   "OLED black": "Чорний OLED",
   "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
       "Чисто чорне тло, без рамок за рядками: лише значок і текст, доки пульт не опиниться на рядку. Лише для цього профілю.",
+  // Sports Trak: open on All leagues instead of the favourite league.
+  "Open on my favourite league": "Відкривати на моїй улюбленій лізі",
+  "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
+      "Вимкнено: Sports Trak відкривається на Усіх лігах. Ваша улюблена ліга зберігає свою зірочку.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

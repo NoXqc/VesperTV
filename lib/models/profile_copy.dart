@@ -30,6 +30,7 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
     AppConstants.keySportsPreferredCountries,
     AppConstants.keySportsPreferredPlaylist,
     AppConstants.keySportsHideEmptyLeagues,
+    AppConstants.keySportsOpenFavourite,
     AppConstants.keySportsShowOdds,
     AppConstants.keySportsCardSize,
     AppConstants.keySportsLayout,

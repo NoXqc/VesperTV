@@ -1568,6 +1568,14 @@
     "url": "https://vespertv.app/remote.html#Sports%20Trak"
   },
   {
+    "id": "ec1cf170411d3247",
+    "category": "Sports Trak",
+    "title": "Open on All leagues instead of your favourite",
+    "answer": "On by default: Sports Trak (and Sports Mode) opens on the league you made your favourite in the League manager. Turn it off and it opens on All leagues; your favourite league keeps its star, and still leads Live now in the player's side panel. Saved for this profile.",
+    "controls": "Settings → Sports Trak → Open on my favourite league",
+    "url": "https://vespertv.app/remote.html#Sports%20Trak"
+  },
+  {
     "id": "05385729a65f1266",
     "category": "Sports Trak",
     "title": "Show / hide, favourite, send back",

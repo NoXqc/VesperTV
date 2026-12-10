@@ -436,8 +436,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _follows = SportsFollows.load(_storage);
     _leagues = _savedLeagues();
     _hideEmptyLeagues = _storage.getSportsHideEmptyLeagues();
-    // Opens on the favourite league (League manager, hold OK), if any.
-    _leagueFilter = favoriteSportsLeague(_storage)?.id;
+    // Opens on the favourite league (League manager, hold OK), if any, unless
+    // Settings > Sports Trak > Open on my favourite league is off (= All).
+    _leagueFilter = _storage.getSportsOpenFavourite()
+        ? favoriteSportsLeague(_storage)?.id
+        : null;
     if (widget.initialGameKey case final target?) {
       final split = target.indexOf(':');
       final league =

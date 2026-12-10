@@ -621,3 +621,9 @@ replacement**, in VesperTV's floating bubble style. Settings > Sports Trak > **G
   Sports Trak gets Sports Mode's single tools row (`_guideTools`: day menu + Standings / My Teams /
   Networks; zone 1 folds into zone 2, Left of `day:menu` = rail). 7 games on a 960x540 TV, 6 in
   Sports Mode (test: at least 6).
+
+## Open on All leagues (Claude, 2026-12-10, Discord suggestion by AlaskanAxeman)
+Settings > Sports Trak > **Open on my favourite league** (per viewer, `vesper_sports_open_favourite`, default on = as before; AI key
+`sports_open_favourite`). Off: `SportsScreen.initState` opens on All leagues instead of `favoriteSportsLeague` (one line, the only reader).
+The star stays: the player side panel's Live now, launcher channels and Multiview's Live now still use it. A Sports Trak opened for a
+specific game (`initialGameKey`) still goes to that game's league. Tests: sports_mode_test (3).

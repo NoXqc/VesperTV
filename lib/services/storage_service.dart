@@ -1600,6 +1600,13 @@ class StorageService {
   Future<void> setSportsHideEmptyLeagues(bool value) =>
       _prefs.setBool(_vk(AppConstants.keySportsHideEmptyLeagues), value);
 
+  /// Sports Trak opens on the favourite league (League manager, hold OK) when
+  /// on, on All leagues when off. Per viewer; on = how it always was.
+  bool getSportsOpenFavourite() =>
+      _prefs.getBool(_vk(AppConstants.keySportsOpenFavourite)) ?? true;
+  Future<void> setSportsOpenFavourite(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keySportsOpenFavourite), value);
+
   /// Settings > Sports Trak > Game card size: 'large' (default, the
   /// original cards), 'medium' or 'small', per viewer.
   String getSportsCardSize() {

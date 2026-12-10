@@ -5682,6 +5682,10 @@ const Map<String, String> kIt = {
   "OLED black": "Nero OLED",
   "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
       "Uno sfondo nero puro, senza riquadri dietro le righe: solo l'icona e il testo, finché il telecomando non è su una riga. Solo per questo profilo.",
+  // Sports Trak: open on All leagues instead of the favourite league.
+  "Open on my favourite league": "Apri sul mio campionato preferito",
+  "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
+      "Disattivato: Sports Trak si apre su Tutti i campionati. Il tuo campionato preferito mantiene la stella.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
