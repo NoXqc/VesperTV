@@ -656,6 +656,14 @@
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
+    "id": "33382a3d8010c302",
+    "category": "Full screen",
+    "title": "Open its page instead of resuming: Details",
+    "answer": "On Home (both Continue Watching rows), in Media Hub (Continue watching and Recently watched) and in the Continue Watching row of Movies and TV Shows, hold OK and choose Details (the first entry): you land on the title's own page, to pick another source, play in another player or look at its episodes, the same page opening it from its own row gives. Back returns to the card. An episode opens its show. Remove from history and the other entries stay in the menu.",
+    "controls": "Continue Watching: Hold OK on a movie or show",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
     "id": "fbed4893a99c1599",
     "category": "Full screen",
     "title": "New episodes of the shows you follow",

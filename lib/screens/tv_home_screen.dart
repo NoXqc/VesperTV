@@ -9453,9 +9453,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   /// Hold OK on a movie poster: favourite, or mark watched / unwatched.
-  Future<void> _holdMovie(Channel movie) async {
+  Future<void> _holdMovie(Channel movie, {bool details = false}) async {
     final watched = context.read<StorageService>().isFullyWatched(movie.id);
     final action = await showTitleHoldMenu(context,
+        details: details,
         title: movie.name,
         isFavorite: movie.isFavorite,
         watched: watched,
@@ -9463,6 +9464,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         playOnTv:
             PlayOnTvItems.channel(context.read<PlaylistManager>(), movie));
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.details) {
+      _openMovie(movie);
+      return;
+    }
     if (action == TitleHoldAction.external) {
       await openInExternalPlayer(context, movie);
       if (mounted) setState(() {});
@@ -9480,7 +9485,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Hold OK on a show poster: favourite, or every episode watched /
   /// unwatched. [resume] (a Continue Watching card): the episode it plays,
   /// offered in the external player too.
-  Future<void> _holdSeries(XtreamSeries series, {Channel? resume}) async {
+  Future<void> _holdSeries(XtreamSeries series,
+      {Channel? resume, bool details = false}) async {
     if (resume != null) {
       // Built from the history entry: its favourite state is the playlist's.
       series.isFavorite =
@@ -9488,6 +9494,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     final playlist = context.read<PlaylistManager>();
     final action = await showTitleHoldMenu(context,
+        details: details,
         title: series.name,
         isFavorite: series.isFavorite,
         external: resume != null && ExternalPlayer.instance.canOpen(resume),
@@ -9496,6 +9503,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             (resume == null ? null : PlayOnTvItems.channel(playlist, resume)) ??
                 PlayOnTvItems.show(playlist, series));
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.details) {
+      _openSeries(series);
+      return;
+    }
     if (action == TitleHoldAction.external && resume != null) {
       await openInExternalPlayer(context, resume);
       if (mounted) setState(() {});
@@ -9780,8 +9791,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             focusNode: index == 0 ? _continueWatchingFirstFocusNode : null,
             // Hold OK: the title's menu, with Open in external player for
             // what OK would resume (owner on 1158: the row had no hold).
-            onToggleFavorite: () =>
-                asSeries ? _holdSeries(show(), resume: c) : _holdMovie(c),
+            // Details first: the title's own page (an episode with no show
+            // to open has none).
+            onToggleFavorite: () => asSeries
+                ? _holdSeries(show(), resume: c, details: true)
+                : _holdMovie(c, details: idPrefix == 'xt_vod_'),
             onTap: () => asSeries ? _openSeries(show()) : onTap(c),
             onFocusGained: () {
               // asSeries alone isn't a safe "definitely a movie" proxy —

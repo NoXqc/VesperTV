@@ -5650,6 +5650,8 @@ const Map<String, String> kEl = {
   "Open on my favourite league": "Άνοιγμα στο αγαπημένο μου πρωτάθλημα",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
       "Απενεργοποιημένο: το Sports Trak ανοίγει στα Όλα τα πρωταθλήματα. Το αγαπημένο σας πρωτάθλημα κρατά το αστέρι του.",
+  // Continue Watching: hold OK > Details (the title's page).
+  "Details": "Λεπτομέρειες",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

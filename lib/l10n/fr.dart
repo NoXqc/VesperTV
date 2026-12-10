@@ -5697,6 +5697,8 @@ const Map<String, String> kFr = {
   "Open on my favourite league": "Ouvrir sur ma ligue favorite",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
       "Désactivé : Sports Trak s'ouvre sur Toutes les ligues. Votre ligue favorite garde son étoile.",
+  // Continue Watching: hold OK > Details (the title's page).
+  "Details": "Détails",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

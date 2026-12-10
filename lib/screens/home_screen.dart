@@ -148,6 +148,7 @@ class _HomeItem {
     this.titleLogoUrl,
     this.expand,
     this.resume,
+    this.details,
     this.done = false,
     this.toggleDone,
   });
@@ -162,6 +163,11 @@ class _HomeItem {
   /// A Continue Watching card's movie / episode: hold OK > Open in external
   /// player plays it from its saved place.
   final Channel? resume;
+
+  /// A Continue Watching card's title page: hold OK > Details, first
+  /// (Kal-el23, Discord: change the source or the player instead of
+  /// resuming). Null = the card has none.
+  final Future<void> Function(BuildContext context)? details;
 
   /// A collection tile: hold OK > Expand catalog, every title of its
   /// catalogs in one grid.
@@ -958,6 +964,8 @@ class _HomeScreenState extends State<HomeScreen> {
             resume: notice == null && !finished ? c : null,
             open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
                 builder: (_) => SeriesDetailScreen(series: series))),
+            details: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
+                builder: (_) => SeriesDetailScreen(series: series))),
           )
         ));
       } else if (!isEpisode) {
@@ -973,6 +981,8 @@ class _HomeScreenState extends State<HomeScreen> {
             progress: storage.getWatchedFraction(c.id),
             resume: c,
             open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
+                builder: (_) => MovieDetailScreen(channel: c))),
+            details: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
                 builder: (_) => MovieDetailScreen(channel: c))),
           )
         ));
@@ -1015,6 +1025,8 @@ class _HomeScreenState extends State<HomeScreen> {
             progress: storage.getWatchedFraction(c.id) ?? m.progress,
             resume: c,
             open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
+                builder: (_) => MovieDetailScreen(channel: c))),
+            details: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
                 builder: (_) => MovieDetailScreen(channel: c))),
           )
         ));
@@ -1078,6 +1090,9 @@ class _HomeScreenState extends State<HomeScreen> {
           open: followed != null
               ? (ctx) => _openFollowed(ctx, followed)
               : (ctx) => openArchiveContinuation(ctx, entry),
+          // The title's own page, as from its row (a followed show with a
+          // new episode: OK already opens it).
+          details: (ctx) => openArchiveTitlePage(ctx, source, meta),
         )
       ));
     }
@@ -2051,6 +2066,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final onHomeRow = homeRow != null &&
         (kind == HomeRowKind.collections || kind == HomeRowKind.hubRows);
     final firstFree = !stopMini &&
+        item?.details == null &&
         item?.removeFromHistory == null &&
         item?.toggleDone == null &&
         item?.expand == null &&
@@ -2067,6 +2083,13 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context) => GlassMenuDialog(
         title: Text(homeRow?.title ?? tr(kind.title)),
         children: [
+          // A Continue Watching card: its title page first.
+          if (item?.details != null)
+            TvDialogOption(
+              autofocus: !stopMini,
+              onPressed: () => Navigator.of(context).pop('details'),
+              child: Text(tr('Details')),
+            ),
           if (item?.expand != null)
             TvDialogOption(
               autofocus: !stopMini,
@@ -2095,7 +2118,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           if (item?.removeFromHistory != null)
             TvDialogOption(
-              autofocus: !stopMini && item?.toggleDone == null,
+              autofocus:
+                  !stopMini && item?.toggleDone == null && item?.details == null,
               onPressed: () => Navigator.of(context).pop('remove'),
               child: Text(tr(item!.removeLabel)),
             ),
@@ -2137,6 +2161,21 @@ class _HomeScreenState extends State<HomeScreen> {
     if (choice == 'stopmini') {
       _miniTimer?.cancel();
       await _stopMini();
+      return;
+    }
+    if (choice == 'details' && item?.details != null) {
+      // Opens its page like OK on a title does: a title played from here
+      // takes the mini player's place.
+      await _parkMini();
+      if (!mounted) return;
+      await item!.details!(context);
+      // Back on Home: the card again, its progress read afresh.
+      if (mounted) {
+        _refocusAfterReturn();
+        unawaited(_load().then((_) {
+          if (mounted) _refocusAfterReturn();
+        }));
+      }
       return;
     }
     if (choice == 'external' && channel != null) {
