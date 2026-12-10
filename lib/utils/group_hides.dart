@@ -57,15 +57,27 @@ class GroupHides {
     return out;
   }
 
-  /// The titles hidden on [type] in [saved] (any form).
-  static Iterable<String> titlesOn(String type, Set<String> saved) {
+  /// [saved] is in the per-tab form: it has [mark], or a Movies / TV Shows
+  /// key (older builds never wrote one; [forSaving] leaves the mark out of
+  /// a set without a bare title).
+  static bool _perTab(Set<String> saved) =>
+      saved.contains(mark) || saved.any((t) => t.startsWith(_sep));
+
+  /// The titles hidden on [type] in [saved] as stored (any form).
+  static Iterable<String> titlesOn(String type, Set<String> saved) =>
+      _perTab(saved) || type == 'tv'
+          ? titlesIn(type, saved)
+          : saved.where((t) => !t.startsWith(_sep));
+
+  /// The titles hidden on [type] in [hidden], a set already in the per-tab
+  /// form: the session's, which holds no [mark].
+  static Iterable<String> titlesIn(String type, Set<String> hidden) {
     if (type != 'vod' && type != 'series') {
-      return saved.where((t) => !t.startsWith(_sep));
+      return hidden.where((t) => !t.startsWith(_sep) && t != mark);
     }
-    if (!saved.contains(mark)) return saved.where((t) => !t.startsWith(_sep));
     final prefix = '$_sep$type$_sep';
     return [
-      for (final t in saved)
+      for (final t in hidden)
         if (t.startsWith(prefix)) t.substring(prefix.length)
     ];
   }

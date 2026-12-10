@@ -176,7 +176,7 @@ class PlaylistSession {
   /// The titles the viewer hid on tab [type].
   Iterable<String> savedHiddenTitlesOn(String type) => isRestrictedViewer()
       ? _savedHidden
-      : GroupHides.titlesOn(type, _savedHidden);
+      : GroupHides.titlesIn(type, _savedHidden);
 
   Set<String> favoritedGroups = {};
 

@@ -201,4 +201,20 @@ void main() {
     expect(GroupHides.titlesOn('tv', perTab), isEmpty);
     expect(GroupHides.titlesOn('series', perTab), ['Anime']);
   });
+
+  test('GroupHides: a set as saved and as held in memory', () {
+    // Only a Movies hide: forSaving leaves the mark out (no bare title).
+    final moviesOnly =
+        GroupHides.forSaving({GroupHides.key('vod', 'Bollywood')});
+    expect(moviesOnly.contains(GroupHides.mark), isFalse);
+    expect(GroupHides.titlesOn('vod', moviesOnly), ['Bollywood']);
+    expect(GroupHides.titlesOn('series', moviesOnly), isEmpty);
+    expect(GroupHides.count(moviesOnly), 1);
+    // The session's set holds no mark: a Live group and a Movies category
+    // stay on their own tabs (the launcher search scope reads this).
+    final inMemory = {'Sports', GroupHides.key('vod', 'Bollywood')};
+    expect(GroupHides.titlesIn('vod', inMemory), ['Bollywood']);
+    expect(GroupHides.titlesIn('series', inMemory), isEmpty);
+    expect(GroupHides.titlesIn('tv', inMemory), ['Sports']);
+  });
 }
