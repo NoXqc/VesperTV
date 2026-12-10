@@ -97,7 +97,7 @@ class _RevealListEndState extends State<RevealListEnd> {
     final top = box.localToGlobal(Offset.zero, ancestor: view).dy;
     final bottom = top + box.size.height;
     // Another control further down: Down goes there and reveals it.
-    if (_controlBelow(node, list, view, bottom)) return;
+    if (_controlBelow(node, list, view, box, bottom)) return;
     final room = top - _margin;
     if (room <= 0) return;
     final target = math.min(position.maxScrollExtent, position.pixels + room);
@@ -114,10 +114,17 @@ class _RevealListEndState extends State<RevealListEnd> {
     return list;
   }
 
-  static bool _controlBelow(
-      FocusNode node, ScrollableState list, RenderBox view, double bottom) {
+  /// A control under [node] in its own column: one beside it (another
+  /// column of the same list, lower down) is not where Down goes, so it
+  /// doesn't count (Playlist Manager's Connection tab: Add backup server's
+  /// note stayed cut because WireGuard tunnels…, in the other column, sits
+  /// lower; owner's Homatics, 2026-12-10).
+  static bool _controlBelow(FocusNode node, ScrollableState list,
+      RenderBox view, RenderBox box, double bottom) {
     final scope = node.nearestScope;
     if (scope == null) return false;
+    final left = box.localToGlobal(Offset.zero, ancestor: view).dx;
+    final right = left + box.size.width;
     for (final other in scope.traversalDescendants) {
       if (identical(other, node) || !other.canRequestFocus) continue;
       final context = other.context;
@@ -125,9 +132,9 @@ class _RevealListEndState extends State<RevealListEnd> {
       final box = context.findRenderObject();
       if (box is! RenderBox || !box.attached || !box.hasSize) continue;
       if (_verticalScrollable(context) != list) continue;
-      if (box.localToGlobal(Offset.zero, ancestor: view).dy >= bottom - 1) {
-        return true;
-      }
+      final at = box.localToGlobal(Offset.zero, ancestor: view);
+      final beside = at.dx >= right - 1 || at.dx + box.size.width <= left + 1;
+      if (!beside && at.dy >= bottom - 1) return true;
     }
     return false;
   }

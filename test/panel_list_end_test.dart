@@ -97,6 +97,63 @@ void main() {
     });
   });
 
+  testWidgets(
+      'two columns: a lower control in the other column does not hide the '
+      'note under the last control of this column', (tester) async {
+    // Playlist Manager's Connection tab (owner's Homatics, 2026-12-10): Add
+    // backup server (right) has a note under it; WireGuard tunnels… (left)
+    // sits lower, and Down from the right column never goes there.
+    final last = FocusNode();
+    addTearDown(last.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            height: 300,
+            width: 600,
+            child: RevealListEnd(
+              child: SingleChildScrollView(
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(children: [
+                          TextButton(
+                              onPressed: () {}, child: const Text('DNS')),
+                          const SizedBox(height: 250),
+                          TextButton(
+                              onPressed: () {}, child: const Text('Tunnels')),
+                        ]),
+                      ),
+                      Expanded(
+                        child: Column(children: [
+                          TextButton(
+                              onPressed: () {}, child: const Text('Agent')),
+                          const SizedBox(height: 190),
+                          TextButton(
+                              focusNode: last,
+                              onPressed: () {},
+                              child: const Text('Add backup server')),
+                          const SizedBox(key: Key('note'), height: 70),
+                        ]),
+                      ),
+                    ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    final list = tester.getRect(find.byType(SingleChildScrollView));
+    expect(tester.getRect(find.byKey(const Key('note'))).bottom,
+        greaterThan(list.bottom));
+    last.requestFocus();
+    await tester.pumpAndSettle();
+    expectInside(
+        tester.getRect(find.byKey(const Key('note'))), list, 'the note');
+  });
+
   group('floating Settings panels on a TV', () {
     Future<void> pumpPanel(WidgetTester tester, Widget page) async {
       DeviceTypeService.television = true;

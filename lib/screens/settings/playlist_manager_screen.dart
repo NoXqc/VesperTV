@@ -1109,7 +1109,11 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
           child: LayoutBuilder(
             builder: (context, c) {
               final wide = c.maxWidth >= 640;
-              return SingleChildScrollView(
+              // The note under a tab's last control (Backup Servers') comes
+              // into view when the remote reaches that control: text can't
+              // take focus (owner's Homatics, 2026-12-10).
+              return RevealListEnd(
+                  child: SingleChildScrollView(
                 key: ValueKey('playlist-tab-body-${tab.name}'),
                 padding: const EdgeInsets.all(16),
                 child: switch (tab) {
@@ -1120,7 +1124,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                     _connectionTab(wide, playlist, profile),
                   _PlaylistTab.login => _loginTab(wide, profile),
                 },
-              );
+              ));
             },
           ),
         )),
