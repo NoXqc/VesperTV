@@ -28,7 +28,8 @@ enum AssistDirection {
   final String wire;
 }
 
-String assistB64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
+String assistB64(List<int> bytes) =>
+    base64Url.encode(bytes).replaceAll('=', '');
 
 Uint8List assistUnB64(String text) =>
     base64Url.decode(text + '=' * ((4 - text.length % 4) % 4));
@@ -91,7 +92,8 @@ class AssistSeal {
     final nonce = List<int>.generate(12, (_) => _rng.nextInt(256));
     final box = await _aes.encrypt(plain,
         secretKey: SecretKey(key), nonce: nonce, aad: _aad(dir));
-    return Uint8List.fromList([...box.nonce, ...box.cipherText, ...box.mac.bytes]);
+    return Uint8List.fromList(
+        [...box.nonce, ...box.cipherText, ...box.mac.bytes]);
   }
 
   /// The plain bytes, or null when they weren't sealed by the other side of
@@ -115,7 +117,8 @@ class AssistSeal {
   Future<Uint8List> sealJson(Map<String, Object?> msg, AssistDirection dir) =>
       seal(utf8.encode(jsonEncode(msg)), dir);
 
-  Future<Map<String, Object?>?> openJson(List<int> sealed, AssistDirection dir) async {
+  Future<Map<String, Object?>?> openJson(
+      List<int> sealed, AssistDirection dir) async {
     final plain = await open(sealed, dir);
     if (plain == null) return null;
     try {
@@ -130,15 +133,42 @@ class AssistSeal {
 /// The Android key codes a helper may send (dev-notes/remote-assist.md);
 /// the host refuses anything else.
 abstract final class AssistKeyCodes {
-  static const home = 3, back = 4, up = 19, down = 20, left = 21, right = 22,
-      center = 23, enter = 66, del = 67, menu = 82, playPause = 85,
-      rewind = 89, fastForward = 90, channelUp = 166, channelDown = 167,
+  static const home = 3,
+      back = 4,
+      up = 19,
+      down = 20,
+      left = 21,
+      right = 22,
+      center = 23,
+      enter = 66,
+      del = 67,
+      menu = 82,
+      playPause = 85,
+      rewind = 89,
+      fastForward = 90,
+      channelUp = 166,
+      channelDown = 167,
       guide = 172;
   static const digits = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 
   static const allowed = {
-    home, back, up, down, left, right, center, enter, del, menu, playPause,
-    rewind, fastForward, channelUp, channelDown, guide, ...digits,
+    home,
+    back,
+    up,
+    down,
+    left,
+    right,
+    center,
+    enter,
+    del,
+    menu,
+    playPause,
+    rewind,
+    fastForward,
+    channelUp,
+    channelDown,
+    guide,
+    ...digits,
   };
 }
 

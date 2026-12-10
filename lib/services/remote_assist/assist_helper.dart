@@ -31,11 +31,25 @@ enum AssistHelperState {
   ended,
 }
 
-enum AssistEndReason { left, denied, hostLeft, timedOut, network, noCode, tooMany, busy }
+enum AssistEndReason {
+  left,
+  denied,
+  hostLeft,
+  timedOut,
+  network,
+  noCode,
+  tooMany,
+  busy
+}
 
 /// One screen of Mom's VesperTV.
 class AssistScreen {
-  AssistScreen({required this.jpeg, required this.width, required this.height, this.playing, this.route});
+  AssistScreen(
+      {required this.jpeg,
+      required this.width,
+      required this.height,
+      this.playing,
+      this.route});
   final Uint8List jpeg;
   final int width, height;
 
@@ -123,7 +137,8 @@ class AssistHelperSession extends ChangeNotifier {
   Future<void> _sendJson(Map<String, Object?> msg) async {
     final seal = _seal, sid = _sid, token = _token;
     if (seal == null || sid == null || token == null) return;
-    await _relay.send(sid, token, await seal.sealJson(msg, AssistDirection.helperToHost));
+    await _relay.send(
+        sid, token, await seal.sealJson(msg, AssistDirection.helperToHost));
   }
 
   Future<void> _pollLoop() async {
@@ -140,7 +155,8 @@ class AssistHelperSession extends ChangeNotifier {
         }
         if (r.ended) return _endWith(AssistEndReason.hostLeft);
       } on AssistRelayException catch (e) {
-        if (e.problem == AssistRelayProblem.ended) return _endWith(AssistEndReason.hostLeft);
+        if (e.problem == AssistRelayProblem.ended)
+          return _endWith(AssistEndReason.hostLeft);
         if (++failures >= 4) return _endWith(AssistEndReason.network);
         await Future<void>.delayed(Duration(seconds: 2 * failures));
       }
@@ -162,8 +178,8 @@ class AssistHelperSession extends ChangeNotifier {
         _endWith(AssistEndReason.hostLeft);
       case 'result':
         final id = (msg['id'] as num?)?.toInt() ?? 0;
-        _results.add(AssistActionResult(
-            id, _pendingActions.remove(id) ?? '', msg['ok'] == true, msg['text'] as String?));
+        _results.add(AssistActionResult(id, _pendingActions.remove(id) ?? '',
+            msg['ok'] == true, msg['text'] as String?));
     }
   }
 
@@ -175,7 +191,8 @@ class AssistHelperSession extends ChangeNotifier {
         failures = 0;
         if (f == null) continue;
         after = f.seq;
-        final msg = await _seal!.openJson(f.sealed, AssistDirection.hostToHelper);
+        final msg =
+            await _seal!.openJson(f.sealed, AssistDirection.hostToHelper);
         final jpg = msg?['jpg'];
         if (msg == null || jpg is! String) continue;
         screen.value = AssistScreen(
@@ -186,7 +203,8 @@ class AssistHelperSession extends ChangeNotifier {
           route: msg['route'] as String?,
         );
       } on AssistRelayException catch (e) {
-        if (e.problem == AssistRelayProblem.ended) return _endWith(AssistEndReason.hostLeft);
+        if (e.problem == AssistRelayProblem.ended)
+          return _endWith(AssistEndReason.hostLeft);
         if (++failures >= 4) return _endWith(AssistEndReason.network);
         await Future<void>.delayed(Duration(seconds: 2 * failures));
       }
@@ -196,7 +214,8 @@ class AssistHelperSession extends ChangeNotifier {
   /// One press of an Android key code ([AssistKeyCodes]); [holdMs] > 0 = a
   /// long press.
   Future<void> sendKey(int code, {int holdMs = 0}) async {
-    if (_state != AssistHelperState.connected || !AssistKeyCodes.allowed.contains(code)) return;
+    if (_state != AssistHelperState.connected ||
+        !AssistKeyCodes.allowed.contains(code)) return;
     try {
       await _sendJson({'t': 'key', 'code': code, 'hold': holdMs});
     } on AssistRelayException catch (_) {}
@@ -206,13 +225,17 @@ class AssistHelperSession extends ChangeNotifier {
   Future<void> sendText(String text) async {
     if (_state != AssistHelperState.connected || text.isEmpty) return;
     try {
-      await _sendJson({'t': 'text', 'v': text.length > 500 ? text.substring(0, 500) : text});
+      await _sendJson({
+        't': 'text',
+        'v': text.length > 500 ? text.substring(0, 500) : text
+      });
     } on AssistRelayException catch (_) {}
   }
 
   /// Asks for a quick action ([AssistActions]); the answer comes on [results].
   Future<int?> sendAction(String action) async {
-    if (_state != AssistHelperState.connected || !AssistActions.all.contains(action)) return null;
+    if (_state != AssistHelperState.connected ||
+        !AssistActions.all.contains(action)) return null;
     final id = _nextAction++;
     _pendingActions[id] = action;
     try {

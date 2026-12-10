@@ -79,6 +79,8 @@ import 'add_playlist_screen.dart';
 import 'remote_buttons_screen.dart';
 import 'remote_tips_screen.dart';
 import 'send_log_screen.dart';
+import 'remote_assist_screen.dart';
+import '../../services/remote_assist/assist_host.dart';
 import 'speed_test_screen.dart';
 import 'sports_country_settings_screen.dart';
 import 'support_screen.dart';
@@ -2663,6 +2665,19 @@ class SettingsCatalog {
                 title: tr('Send log'),
                 subtitle: tr('Send the app\'s log to the developer'),
                 page: (_) => const SendLogScreen()),
+            // Owner, 2026-12-09: a family member helps from their own box or
+            // phone (dev-notes/remote-assist.md). Presses can only be
+            // injected on Android for now.
+            if (AssistHost.supported)
+              SettingsLink(
+                  id: 'remote_assist',
+                  floating: true,
+                  icon: Icons.support_agent,
+                  title: tr('Remote assistance'),
+                  subtitle: tr('Let someone you trust help from their phone or TV'),
+                  help: tr(
+                      'Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.'),
+                  page: (_) => const RemoteAssistScreen()),
             // Owner, 2026-11-30: how much internet the app is getting.
             SettingsLink(
                 id: 'speed_test',

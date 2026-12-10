@@ -53,6 +53,7 @@ import 'services/apple_tv_render_size.dart';
 import 'services/apple_tv_storage.dart';
 import 'services/held_ok_repeat.dart';
 import 'services/app_exit.dart';
+import 'services/remote_assist/assist_host.dart';
 import 'services/remote_buttons.dart';
 import 'services/channel_numbers.dart';
 import 'services/startup_jobs.dart';
@@ -94,6 +95,7 @@ import 'services/watch_game_offer.dart';
 import 'services/sports_channel_matcher.dart';
 import 'services/sports_service.dart';
 import 'models/channel.dart';
+import 'widgets/remote_assist_banner.dart';
 import 'widgets/recording_conflict_dialog.dart';
 import 'widgets/sleep_timer_picker.dart';
 import 'widgets/tv_canvas.dart';
@@ -1651,6 +1653,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           openVesper: _openVesper,
           toast: _showToast,
         ).run;
+      AssistHost.instance.hooks = AssistHostHooks(
+        openHome: () async => RemoteButtons.instance.runner?.call('home'),
+        playing: () => _playbackService.liveChannel?.name,
+        reloadChannel: _playbackService.reloadCurrentChannel,
+        collectLog: () async =>
+            AppLog.redact(await AppLog.collect(), _playlistManager.profiles),
+      );
       VesperAi.instance.openPanelHandler = (
               {bool listen = true, String? text}) =>
           _openVesper(listen: listen, text: text);
@@ -2820,7 +2829,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           // work from any screen instead of only the one route they
           // happened to be built into (see LiveResumeHint's doc
           // comment).
-          builder: (context, child) => Stack(
+          // Remote assistance captures this boundary (what a helper sees).
+          builder: (context, child) => RepaintBoundary(
+           key: AssistHost.captureKey,
+           child: Stack(
             children: [
               if (child != null) child,
               Positioned.fill(
@@ -2850,7 +2862,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               const TopNoticeOverlay(),
               if (!AppPreferences.musicOnly) const ChannelNumberOverlay(),
               const VesperBubbleOverlay(),
+              const RemoteAssistBanner(),
             ],
+           ),
           ),
           // Always dark, regardless of the OS/system light-dark setting —
           // a deliberate streaming-app convention (Netflix/YouTube/Plex

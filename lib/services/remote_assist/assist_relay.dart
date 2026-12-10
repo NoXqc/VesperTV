@@ -38,7 +38,8 @@ class AssistRelayException implements Exception {
   final AssistRelayProblem problem;
   final String? detail;
   @override
-  String toString() => 'AssistRelayException($problem${detail == null ? '' : ': $detail'})';
+  String toString() =>
+      'AssistRelayException($problem${detail == null ? '' : ': $detail'})';
 }
 
 class AssistOpened {
@@ -111,7 +112,8 @@ class AssistRelay {
     );
   }
 
-  Future<http.Response> _call(Future<http.Response> Function() run, Duration timeout) async {
+  Future<http.Response> _call(
+      Future<http.Response> Function() run, Duration timeout) async {
     try {
       return await run().timeout(timeout);
     } on AssistRelayException {
@@ -130,7 +132,8 @@ class AssistRelay {
         const Duration(seconds: 15));
     if (r.statusCode != 200) _fail(r);
     final j = jsonDecode(r.body) as Map<String, dynamic>;
-    return AssistOpened(j['code'] as String, j['sid'] as String, j['token'] as String);
+    return AssistOpened(
+        j['code'] as String, j['sid'] as String, j['token'] as String);
   }
 
   /// The helper: joins with Mom's code.
@@ -142,14 +145,15 @@ class AssistRelay {
         const Duration(seconds: 15));
     if (r.statusCode != 200) _fail(r);
     final j = jsonDecode(r.body) as Map<String, dynamic>;
-    return AssistJoined(
-        j['sid'] as String, j['token'] as String, assistUnB64(j['pk'] as String));
+    return AssistJoined(j['sid'] as String, j['token'] as String,
+        assistUnB64(j['pk'] as String));
   }
 
   /// Waits (up to ~25 s) for messages from the other side.
   Future<AssistPollResult> poll(String sid, String token, int after) async {
     final r = await _call(
-        () => _client.get(_u('/api/assist/$sid/poll', {'after': '$after'}), headers: _h(token)),
+        () => _client.get(_u('/api/assist/$sid/poll', {'after': '$after'}),
+            headers: _h(token)),
         const Duration(seconds: 40));
     if (r.statusCode != 200) _fail(r);
     final j = jsonDecode(r.body) as Map<String, dynamic>;
@@ -167,7 +171,8 @@ class AssistRelay {
   Future<void> send(String sid, String token, Uint8List sealed) async {
     final r = await _call(
         () => _client.post(_u('/api/assist/$sid/send'),
-            headers: {..._h(token), 'content-type': 'application/octet-stream'}, body: sealed),
+            headers: {..._h(token), 'content-type': 'application/octet-stream'},
+            body: sealed),
         const Duration(seconds: 15));
     if (r.statusCode != 204) _fail(r);
   }
@@ -176,7 +181,8 @@ class AssistRelay {
   Future<bool> postFrame(String sid, String token, Uint8List sealed) async {
     final r = await _call(
         () => _client.post(_u('/api/assist/$sid/frame'),
-            headers: {..._h(token), 'content-type': 'application/octet-stream'}, body: sealed),
+            headers: {..._h(token), 'content-type': 'application/octet-stream'},
+            body: sealed),
         const Duration(seconds: 20));
     if (r.statusCode == 204) return true;
     if (r.statusCode == 429) return false;
@@ -187,11 +193,14 @@ class AssistRelay {
   /// when none came.
   Future<AssistFrame?> frame(String sid, String token, int after) async {
     final r = await _call(
-        () => _client.get(_u('/api/assist/$sid/frame', {'after': '$after'}), headers: _h(token)),
+        () => _client.get(_u('/api/assist/$sid/frame', {'after': '$after'}),
+            headers: _h(token)),
         const Duration(seconds: 35));
     if (r.statusCode == 204) return null;
     if (r.statusCode != 200) _fail(r);
-    return AssistFrame(int.tryParse(r.headers['x-assist-seq'] ?? '') ?? after + 1, r.bodyBytes);
+    return AssistFrame(
+        int.tryParse(r.headers['x-assist-seq'] ?? '') ?? after + 1,
+        r.bodyBytes);
   }
 
   /// Either side: ends the session (best effort).

@@ -354,6 +354,11 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/sports_helper")
             .setMethodCallHandler { call, result -> SportsHelperLink.handle(this, call, result) }
 
+        // Settings > Help > Remote assistance: a helper's presses + screen frames (RemoteAssistBridge.kt).
+        val remoteAssist = RemoteAssistBridge(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/assist")
+            .setMethodCallHandler(remoteAssist::handle)
+
         // Settings > Startup > Open by itself (AutoStart.kt).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/auto_start")
             .setMethodCallHandler { call, result -> AutoStart.handle(this, call, result) }

@@ -21,8 +21,10 @@ void main() {
     final helper = await AssistKeys.generate();
     final a = await host.shared(sid, helper.publicKey);
     final b = await helper.shared(sid, host.publicKey);
-    final sealed = await a.sealJson({'t': 'hello', 'name': 'Box'}, AssistDirection.hostToHelper);
-    expect(await b.openJson(sealed, AssistDirection.hostToHelper), {'t': 'hello', 'name': 'Box'});
+    final sealed = await a
+        .sealJson({'t': 'hello', 'name': 'Box'}, AssistDirection.hostToHelper);
+    expect(await b.openJson(sealed, AssistDirection.hostToHelper),
+        {'t': 'hello', 'name': 'Box'});
     // replayed back the other way: refused
     expect(await a.openJson(sealed, AssistDirection.helperToHost), isNull);
     // damaged: refused
