@@ -2016,6 +2016,14 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "80c7a490b58afafd",
+    "category": "Settings",
+    "title": "Help someone with remote assistance",
+    "answer": "Help a family member with their VesperTV from yours: a TV box, Apple TV, phone, tablet or computer. They open Settings > Help > Remote assistance on their box and read you its 6-digit code. Type it in, then read them the 4-digit number your screen shows: they press OK when it matches theirs. You then see their VesperTV and press its buttons. On a TV box or Apple TV your own remote does it (arrows, OK, Back, Menu, Play/Pause, channels, numbers; hold OK or an arrow for a hold there). Hold Back for your options: Type text, Send their log (you get its LOG- code), Reload their channel, Leave. On a phone, tablet or computer a pad sits beside their screen (long-press OK = hold); a computer's keyboard works too (arrows, Enter = OK, Esc or Backspace = Back, Space = Play/Pause, digits). Their video itself shows black: only VesperTV's screens travel. Leaving the screen ends it.",
+    "controls": "Settings > Help > Help someone",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "296731d117dd94ae",
     "category": "Settings",
     "title": "How fast is my internet, and my provider?",

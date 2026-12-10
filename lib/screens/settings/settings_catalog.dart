@@ -81,6 +81,7 @@ import 'remote_tips_screen.dart';
 import 'send_log_screen.dart';
 import 'remote_assist_screen.dart';
 import '../../services/remote_assist/assist_host.dart';
+import '../remote_assist/assist_helper_screen.dart';
 import 'speed_test_screen.dart';
 import 'sports_country_settings_screen.dart';
 import 'support_screen.dart';
@@ -2674,10 +2675,22 @@ class SettingsCatalog {
                   floating: true,
                   icon: Icons.support_agent,
                   title: tr('Remote assistance'),
-                  subtitle: tr('Let someone you trust help from their phone or TV'),
+                  subtitle:
+                      tr('Let someone you trust help from their phone or TV'),
                   help: tr(
                       'Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.'),
                   page: (_) => const RemoteAssistScreen()),
+            // Remote assistance, the helper's side (dev-notes/remote-assist.md):
+            // every platform.
+            SettingsLink(
+                id: 'help_someone',
+                icon: Icons.handshake_outlined,
+                title: tr('Help someone'),
+                subtitle:
+                    tr('See their VesperTV and press its buttons for them'),
+                help: tr(
+                    'They open Settings > Help > Remote assistance and read you the code. Then you see their VesperTV and press its buttons with your remote, phone or computer.'),
+                page: (_) => const AssistHelperScreen()),
             // Owner, 2026-11-30: how much internet the app is getting.
             SettingsLink(
                 id: 'speed_test',
