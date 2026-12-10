@@ -144,6 +144,15 @@ All in `lib/services/tuliprox.dart` (`Tuliprox` singleton, `TuliproxApi`).
       against fakes only (`test/tuliprox_player_extras_test.dart`, 19 tests: split, labels, DVR paths, `/ws` snapshot on a
       real loopback socket, the event socket, progress, channels / EPG / bouquet).
 
+## How VesperTV finds the Player API (uzumaki, 2026-12-10)
+
+The `/api/v1/me` routes live under `/<web_ui.path>/api/v1/me` when a Web UI path is set, else at the server root (or the
+playlist's reverse-proxy prefix), and only while the Web UI is on. A custom path is deliberately unfindable by probing.
+So VesperTV finds the Player API **only** through what the server says: `server_info.player_api_path` (Xtream
+`player_api.php`) and `X-Tuliprox-Player-Api-Path` / the `#EXTM3U x-tuliprox-player-api` attribute (M3U). No probing,
+and not `/healthcheck` either (credential-free at the root, tells Tuliprox only by its shape, admins may block it). An
+admin who hides the path from a user hides it from VesperTV too, as intended. No code change for this.
+
 ## Not done / open
 
 - One-off server recordings on 3.3.207 need the target name (above): fixed in Tuliprox PR #1004 (open on 2026-11-24,

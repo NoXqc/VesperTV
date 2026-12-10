@@ -387,7 +387,9 @@ class TuliproxCapabilities {
       this.shareLiveStreams = false,
       this.targetName,
       this.vesperSync = false,
-      this.vesperSyncPath});
+      this.vesperSyncPath,
+      this.sync = false,
+      this.syncPath});
   final bool sourceSwitch;
   final bool joinable;
   final int maxConnections;
@@ -425,6 +427,27 @@ class TuliproxCapabilities {
   /// (`{web_ui_path}/api/v1/me/vesper-sync`).
   final bool vesperSync;
   final String? vesperSyncPath;
+
+  /// The same sync under its generic name (Tuliprox renamed it, uzumaki
+  /// 2026-12-10: `sync` / `sync_path`, `{web_ui_path}/api/v1/me/sync`).
+  /// Servers after the rename send both names for a while, newer ones only
+  /// these.
+  final bool sync;
+  final String? syncPath;
+
+  /// Where this user's sync lives, null = the server doesn't keep it:
+  /// `sync_path` first, else `vesper_sync_path`, else (an old server saying
+  /// `vesper_sync` without a path, as 1.0.75 read it) the old routes on the
+  /// base ([Tuliprox.syncRootOf] puts them there).
+  String? get syncRoutes {
+    if (sync && (syncPath?.isNotEmpty ?? false)) return syncPath;
+    if (vesperSync) {
+      return (vesperSyncPath?.isNotEmpty ?? false)
+          ? vesperSyncPath
+          : Tuliprox.oldSyncRoutes;
+    }
+    return null;
+  }
 
   /// Server recordings can be listed / played here.
   bool get canReadRecordings =>
@@ -464,6 +487,8 @@ class TuliproxCapabilities {
       vesperSyncPath: j['vesper_sync_path'] is String
           ? j['vesper_sync_path'] as String
           : null,
+      sync: j['sync'] == true,
+      syncPath: j['sync_path'] is String ? j['sync_path'] as String : null,
     );
   }
 }
@@ -1262,7 +1287,8 @@ class Tuliprox {
 
   /// The Tuliprox servers among [logins] (each playlist's server, user and
   /// password) that keep VesperTV's sync for that playlist user
-  /// (capabilities `vesper_sync`): one per server, its first such user.
+  /// (capabilities `sync`, or the old `vesper_sync`: [TuliproxCapabilities
+  /// .syncRoutes]): one per server, its first such user.
   /// Each user signs in to the Player API like the player routes do
   /// ([playerLogin]); servers not known as Tuliprox are skipped.
   Future<List<TuliproxSyncHome>> syncHomes(
@@ -1277,9 +1303,10 @@ class Tuliprox {
           username: login.user, id: 0, password: login.pass, base: base));
       if (l == null) continue;
       final caps = await _capsOf(l);
-      if (caps == null || !caps.vesperSync) continue;
+      final routes = caps?.syncRoutes;
+      if (routes == null) continue;
       homes[host] = TuliproxSyncHome(
-          root: syncRootOf(base, caps.vesperSyncPath),
+          root: syncRootOf(base, routes),
           base: base,
           user: login.user,
           pass: login.pass);
@@ -1288,13 +1315,30 @@ class Tuliprox {
     return homes.values.toList();
   }
 
-  /// The sync routes' address: [path] (`{web_ui_path}/api/v1/me/vesper-sync`)
-  /// put on [base] (which already holds the Web UI path, as the
-  /// capabilities request used it), else on [base]'s host.
+  /// The sync path [user] on [base] has now ([TuliproxCapabilities
+  /// .syncRoutes]); null = no sync there, or the server didn't answer.
+  Future<String?> syncRoutesFor(String base, String user, String pass) async {
+    final l = await playerLogin(
+        TuliproxChannelRef(username: user, id: 0, password: pass, base: base));
+    if (l == null) return null;
+    return (await _capsOf(l))?.syncRoutes;
+  }
+
+  /// The old sync routes (before Tuliprox's rename to `/api/v1/me/sync`).
+  static const oldSyncRoutes = '/api/v1/me/vesper-sync';
+
+  /// The new ones.
+  static const syncRoutes = '/api/v1/me/sync';
+
+  /// The sync routes' address: [path] (`{web_ui_path}/api/v1/me/sync`, or
+  /// `.../vesper-sync` on a server from before the rename) put on [base]
+  /// (which already holds the Web UI path, as the capabilities request used
+  /// it), else on [base]'s host: never `/api/v1` twice. No path = the old
+  /// routes on [base] (an old server saying `vesper_sync` without one).
   static String syncRootOf(String base, String? path) {
-    const routes = '/api/v1/me/vesper-sync';
-    if (path == null || path.isEmpty || path.endsWith(routes)) {
-      return '$base$routes';
+    if (path == null || path.isEmpty) return '$base$oldSyncRoutes';
+    for (final routes in const [syncRoutes, oldSyncRoutes]) {
+      if (path.endsWith(routes)) return '$base$routes';
     }
     final u = Uri.parse(base);
     final p = path.startsWith('/') ? path : '/$path';
