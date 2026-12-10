@@ -152,8 +152,9 @@ void main() {
     expect(calls, ['home', 'reload']);
     await helper({'t': 'key', 'code': AssistKeyCodes.guide, 'hold': 0});
     await helper({'t': 'key', 'code': AssistKeyCodes.playPause, 'hold': 0});
+    await helper({'t': 'key', 'code': AssistKeyCodes.menu, 'hold': 0});
     // Guide / media keys are VesperTV's own actions, never injected.
-    expect(calls, ['home', 'reload', 'guide', 'play_pause']);
+    expect(calls, ['home', 'reload', 'guide', 'play_pause', 'settings']);
     expect(injected.length, 2);
     final result = await tester.runAsync(
         () => seal.openJson(relay.toHelper.last, AssistDirection.hostToHelper));

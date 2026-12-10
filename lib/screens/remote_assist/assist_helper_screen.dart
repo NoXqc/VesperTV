@@ -973,7 +973,8 @@ class _Pad extends StatelessWidget {
       Row(mainAxisSize: MainAxisSize.min, children: [
         _key(Icons.arrow_back, tr('Back'), AssistKeyCodes.back, size: small),
         _key(Icons.home_outlined, tr('Home'), AssistKeyCodes.home, size: small),
-        _key(Icons.menu, tr('Menu'), AssistKeyCodes.menu, size: small),
+        _key(Icons.settings_outlined, tr('Settings'), AssistKeyCodes.menu,
+            size: small),
         _key(Icons.play_arrow, tr('Play / Pause'), AssistKeyCodes.playPause,
             size: small),
       ]),

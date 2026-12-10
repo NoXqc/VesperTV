@@ -370,6 +370,10 @@ class AssistHost extends ChangeNotifier {
 
   static const _ownActions = {
     AssistKeyCodes.home: 'home',
+    // VesperTV has no Menu-key menu (a remote's ☰ does nothing): the helper's
+    // ☰ opens VesperTV's Settings, where most fixes are (owner, 2026-12-09:
+    // "the hamburger doesn't do anything"). Hold menus: a long press on OK.
+    AssistKeyCodes.menu: 'settings',
     AssistKeyCodes.guide: 'guide',
     AssistKeyCodes.playPause: 'play_pause',
     AssistKeyCodes.rewind: 'rewind',

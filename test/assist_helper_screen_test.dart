@@ -287,7 +287,7 @@ void main() {
       'Right',
       'Back',
       'Home',
-      'Menu',
+      'Settings',
       'Play / Pause',
       'Rewind',
       'Channel up',
