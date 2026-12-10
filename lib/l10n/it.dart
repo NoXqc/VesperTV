@@ -5678,6 +5678,10 @@ const Map<String, String> kIt = {
   "Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.": "Mostra un codice. La persona che aiuta lo digita in VesperTV (Impostazioni > Aiuto > Aiuta qualcuno) o su pair.vespertv.app/help, poi vede questa schermata e preme i suoi pulsanti. Prima dici di sì tu e puoi interrompere in qualsiasi momento.",
   "{name} is helping you · Hold Back to stop": "{name} ti sta aiutando · Tieni premuto Indietro per interrompere",
   "{name} is helping you · Stop it in Settings > Help": "{name} ti sta aiutando · Interrompi in Impostazioni > Aiuto",
+  // Sports Trak: open on All leagues instead of the favourite league.
+  "Open on my favourite league": "Apri sul mio campionato preferito",
+  "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
+      "Disattivato: Sports Trak si apre su Tutti i campionati. Il tuo campionato preferito mantiene la stella.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

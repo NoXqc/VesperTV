@@ -1691,6 +1691,15 @@ class SettingsCatalog {
                 value: _storage.getSportsHideEmptyLeagues(),
                 onChanged: (v) =>
                     _saveViewer(() => _storage.setSportsHideEmptyLeagues(v))),
+            SettingsToggle(
+                id: 'sports_open_favourite',
+                icon: Icons.star_outline,
+                title: tr('Open on my favourite league'),
+                help: tr(
+                    'Off: Sports Trak opens on All leagues. Your favourite league keeps its star.'),
+                value: _storage.getSportsOpenFavourite(),
+                onChanged: (v) =>
+                    _saveViewer(() => _storage.setSportsOpenFavourite(v))),
             // App Store rules: no gambling content.
             if (!appStoreBuild)
               SettingsToggle(

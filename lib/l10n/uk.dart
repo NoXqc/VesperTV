@@ -5497,6 +5497,10 @@ const Map<String, String> kUk = {
   "Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.": "Показує код. Людина, яка допомагає, вводить його у VesperTV (Налаштування > Допомога > Допомогти комусь) або на pair.vespertv.app/help, потім бачить цей екран і натискає його кнопки. Спершу ви кажете так, і можете зупинити це будь-коли.",
   "{name} is helping you · Hold Back to stop": "{name} допомагає вам · Утримуйте Назад, щоб зупинити",
   "{name} is helping you · Stop it in Settings > Help": "{name} допомагає вам · Зупиніть у Налаштування > Допомога",
+  // Sports Trak: open on All leagues instead of the favourite league.
+  "Open on my favourite league": "Відкривати на моїй улюбленій лізі",
+  "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
+      "Вимкнено: Sports Trak відкривається на Усіх лігах. Ваша улюблена ліга зберігає свою зірочку.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

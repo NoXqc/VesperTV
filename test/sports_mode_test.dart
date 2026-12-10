@@ -2464,6 +2464,49 @@ void main() {
   });
 
   testWidgets(
+      'Open on my favourite league on (default): opens on the favourite',
+      (tester) async {
+    expect(storage.getSportsOpenFavourite(), true);
+    await storage.setSportsFavoriteLeague('nfl');
+    final feed = _Feed([], days: {
+      0: [leagueGame('nhl')]
+    });
+    await open(tester, feed: feed);
+    expect(feed.requests.first, ['nfl']);
+    expect(chip(tester, 'All').selected, false);
+    expect(getFocus(), 'sports-chip-league:nfl');
+    await disposePage(tester);
+  });
+
+  testWidgets(
+      'Open on my favourite league off: opens on All leagues, favourite keeps its star',
+      (tester) async {
+    await storage.setSportsOpenFavourite(false);
+    await storage.setSportsFavoriteLeague('nfl');
+    final saved = List<String>.of(storage.getSportsLeagues()!);
+    final feed = _Feed([], days: {
+      0: [leagueGame('nhl')]
+    });
+    await open(tester, feed: feed);
+    expect(feed.requests.first, saved);
+    expect(chip(tester, 'All').selected, true);
+    expect(leagueControl('nfl'), findsOneWidget);
+    expect(storage.getSportsFavoriteLeague(), 'nfl');
+    expect(storage.getSportsLeagues(), saved);
+    await disposePage(tester);
+  });
+
+  test('Open on my favourite league is per viewer and on by default', () async {
+    expect(storage.getSportsOpenFavourite(), true);
+    await storage.setSportsOpenFavourite(false);
+    expect(storage.getSportsOpenFavourite(), false);
+    await storage.setActiveViewerId('other');
+    expect(storage.getSportsOpenFavourite(), true);
+    await storage.setActiveViewerId('main');
+    expect(storage.getSportsOpenFavourite(), false);
+  });
+
+  testWidgets(
       'empty favorite falls back to All without changing saved favorite or order',
       (tester) async {
     await storage.setSportsHideEmptyLeagues(true);

@@ -973,6 +973,13 @@ final List<_AiSetting> _aiSettings = [
       'Only leagues with games on the selected day.',
       (b) => b.storage.getSportsHideEmptyLeagues(),
       (b, on) => b.storage.setSportsHideEmptyLeagues(on)),
+  _switch(
+      'sports_open_favourite',
+      'sports',
+      'Open on my favourite league',
+      'Off: Sports Trak opens on All leagues (the favourite keeps its star).',
+      (b) => b.storage.getSportsOpenFavourite(),
+      (b, on) => b.storage.setSportsOpenFavourite(on)),
   _AiSetting('sports_layout', 'sports', 'Games layout',
       'Cards, or a TV guide-style list of the day\'s games.',
       choices: const [('cards', 'Cards'), ('guide', 'Guide')],
