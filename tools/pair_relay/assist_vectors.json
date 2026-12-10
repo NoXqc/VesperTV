@@ -1,0 +1,19 @@
+{
+  "sid": "00112233445566778899aabbccddeeff",
+  "helperSeed": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+  "hostSeed": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+  "helperPublic": "B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9_AsrhtHHw",
+  "hostPublic": "YFpyXSpK3-6xop4X7dYhwbdZPujNvESsbEq24vgF0jw",
+  "sharedKey": "e1e9abd0b55e63fd143d0a288795a899e1491b3ea7b8504d89514ee2babe81ae",
+  "check": "5048",
+  "c2h": {
+    "nonce": "000102030405060708090a0b",
+    "plain": "{\"t\":\"key\",\"code\":23,\"hold\":800}",
+    "sealed": "AAECAwQFBgcICQoLX8zzZD8gSOmLF3dlTEthbnSqnNKZfa4rb9aJvTML3XaLzf2j2TyQwMWCsrv1Hhr6"
+  },
+  "h2c": {
+    "nonce": "6465666768696a6b6c6d6e6f",
+    "plain": "{\"t\":\"hello\",\"name\":\"Salon de Mamie é\",\"check\":\"0000\"}",
+    "sealed": "ZGVmZ2hpamtsbW5vox3z6W5ulMU69Zn7ko9tBOoLHnbhV-H2Q3zrmmalEzFpQ2nrPIEJvSvpgyqu84xnnu59kUz6VV-17s_h6RwablskdXVjN_I"
+  }
+}
