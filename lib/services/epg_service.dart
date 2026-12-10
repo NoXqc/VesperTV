@@ -843,6 +843,7 @@ class EpgService extends ChangeNotifier {
       final failed = <String>{};
       final started = DateTime.now();
       var loaded = 0;
+      var short = 0;
       // "2 of 5" on the guide's cue: the guides this update downloads.
       final guides =
           merged.keys.where((u) => only == null || only.contains(u)).length;
@@ -874,17 +875,23 @@ class EpgService extends ChangeNotifier {
           }
           filter = shown;
         }
-        final count =
+        final done =
             await _refreshOne(url, knownChannelIds: filter, covered: covered);
-        if (count != null) {
+        if (done != null) {
           anySucceeded = true;
           loaded++;
+          // Loaded, but short of what it sent last time: tried again soon.
+          if (done.retry) {
+            failed.add(url);
+            short++;
+          }
         } else {
           failed.add(url);
         }
       }
       debugPrint('EpgService: update took ${_secondsSince(started)} s: '
-          '$loaded guide(s) loaded, ${failed.length} failed');
+          '$loaded guide(s) loaded${short == 0 ? '' : ' ($short short)'}, '
+          '${failed.length - short} failed');
       if (countsAsUpdate) _scheduleRetry(failed, of: merged.length);
       if (anySucceeded) {
         final now = DateTime.now();
@@ -945,7 +952,12 @@ class EpgService extends ChangeNotifier {
   /// [covered]: channels an earlier guide of the same refresh filled. They
   /// are skipped here, and this guide's own channels are added to it (on a
   /// failed download, the ones it filled last time: its old rows stay).
-  Future<int?> _refreshOne(String url,
+  ///
+  /// `retry`: the guide loaded but came back short (cut before its end, or
+  /// most of the channels it filled before missing): the missing channels
+  /// keep their programmes ([keepMissingChannels]) and the guide is
+  /// downloaded again on the failed guides' schedule.
+  Future<({int stored, bool retry})?> _refreshOne(String url,
       {required Set<String> knownChannelIds, Set<String>? covered}) async {
     if (url.isEmpty || (shouldStop?.call() ?? false)) return null;
     error = null;
@@ -1012,8 +1024,24 @@ class EpgService extends ChangeNotifier {
       final result = readOffMainThread
           ? await parseXmltvInIsolate(bytes, setup, onRows: onRows)
           : await parseXmltv(bytes, setup, onRows: onRows);
-      _filledBySource[url] = result.filled;
+      // A channel this guide may fill: asked for, not an earlier guide's.
+      bool wanted(String id) =>
+          (effectiveFilter == null || effectiveFilter.contains(id)) &&
+          !(setup.skipChannelIds?.contains(id) ?? false);
+      // The channels it filled before, didn't send now and keep their
+      // rows: all of them when it was cut short.
+      final kept = (await _db.finishSync(sync,
+              partial: !result.complete,
+              keepGone: (gone) => keepMissingChannels(
+                  gone.where(wanted).toSet(),
+                  sent: sync.channels.where(wanted).length)))
+          .where(wanted)
+          .toSet();
+      final retry = !result.complete || kept.isNotEmpty;
+      _filledBySource[url] = {...result.filled, ...kept};
       covered?.addAll(result.filled);
+      // Later guides leave the kept channels alone, as if this one sent them.
+      covered?.addAll(kept);
       _sourceChannels[url] = List.unmodifiable(result.channels.values);
       // First-seen wins on a duplicate id across sources — an arbitrary
       // but harmless tie-break; these are just display labels for a
@@ -1029,12 +1057,16 @@ class EpgService extends ChangeNotifier {
       // Only this URL's own rows from earlier refreshes that it didn't
       // re-send (channel dropped, programme rescheduled) — never another
       // source's, which used to wrongly wipe a manual override pointing at
-      // a different playlist's feed.
-      await _db.finishSync(sync);
+      // a different playlist's feed. Done above ([EpgDatabase.finishSync]).
       debugPrint('EpgService: guide $host: ${result.stored} programmes for '
           '${result.filled.length} of ${result.channels.length} channel(s) in '
           '${_secondsSince(started)} s ($sync)');
-      return result.stored;
+      if (retry) {
+        debugPrint('EpgService: guide $host came back '
+            '${result.complete ? 'with ${kept.length} of its channel(s) missing' : 'cut short (no </tv>)'}: '
+            'their programmes kept, tried again soon');
+      }
+      return (stored: result.stored, retry: retry);
     } catch (e) {
       error = e.toString();
       debugPrint('EpgService error: $e (guide $host, after '
@@ -1045,6 +1077,23 @@ class EpgService extends ChangeNotifier {
       client.close();
     }
   }
+
+  /// Of the channels a guide filled before and didn't send now ([missing],
+  /// channels it may still fill), the ones whose programmes stay: all of
+  /// them when they outnumber the channels it did send ([sent]) and are at
+  /// least [missingKeptFrom], none otherwise (a few channels gone = the
+  /// lineup changed). Owner's Homatics, 2026-12-10: the provider's guide
+  /// came back with 1,290 channels instead of ~4,580 and the update deleted
+  /// the other 3,294 (TVA, LCN, Noovo, the 4K and Français groups).
+  @visibleForTesting
+  static Set<String> keepMissingChannels(Set<String> missing,
+          {required int sent}) =>
+      missing.length >= missingKeptFrom && missing.length > sent
+          ? missing
+          : const {};
+
+  /// See [keepMissingChannels].
+  static const missingKeptFrom = 20;
 
   /// The channels each guide stored programmes for in its last refresh
   /// this run ([_refreshOne]'s `covered`).

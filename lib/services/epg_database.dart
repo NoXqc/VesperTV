@@ -857,6 +857,10 @@ class EpgDatabase {
     final batch = db.batch();
     var writes = 0;
     for (final r in rows) {
+      final newest = run._newest[r.channelId];
+      if (newest == null || r.startMs > newest) {
+        run._newest[r.channelId] = r.startMs;
+      }
       final h = rowHash(r.stopMs, r.title, r.description);
       final was = run._stored[r.channelId]!.remove(r.startMs);
       if (was == h) {
@@ -891,16 +895,39 @@ class EpgDatabase {
   /// (dropped from the guide, hidden, filled by an earlier guide now).
   /// Never another guide's rows. Not called when the guide failed: its
   /// rows stay as they were.
-  Future<void> finishSync(EpgSyncRun run) =>
-      PerfDiagnostics.timed('epg sync finish', () => _finishSync(run));
+  ///
+  /// [partial]: the guide was not read to its end (a download cut short
+  /// without an error): only rows before each channel's last sent start
+  /// are deleted (rescheduled ones; past the cut nothing is known), and no
+  /// channel is dropped. [keepGone]: given the channels this guide filled
+  /// before and didn't send now, the ones whose rows stay: a guide that
+  /// comes back with most of its channels missing is the provider's
+  /// hiccup, not a lineup change (owner's Homatics, 2026-12-10). Returns
+  /// the channels that kept their rows without being sent (partial: all of
+  /// them).
+  Future<Set<String>> finishSync(EpgSyncRun run,
+          {bool partial = false,
+          Set<String> Function(Set<String> gone)? keepGone}) =>
+      PerfDiagnostics.timed('epg sync finish',
+          () => _finishSync(run, partial: partial, keepGone: keepGone));
 
-  Future<void> _finishSync(EpgSyncRun run) async {
+  Future<Set<String>> _finishSync(EpgSyncRun run,
+      {required bool partial,
+      required Set<String> Function(Set<String> gone)? keepGone}) async {
     final db = await _database;
     final before = await channelIdsFromSource(run.sourceUrl);
+    final all = before.difference(run._stored.keys.toSet());
+    final kept = partial ? all : keepGone?.call(all) ?? const <String>{};
     final batch = db.batch();
     const chunk = 500;
     run._stored.forEach((channel, left) {
-      final starts = left.keys.toList();
+      final newest = run._newest[channel];
+      final starts = partial
+          ? [
+              for (final start in left.keys)
+                if (newest != null && start <= newest) start
+            ]
+          : left.keys.toList();
       for (var i = 0; i < starts.length; i += chunk) {
         final part = starts.sublist(
             i, i + chunk > starts.length ? starts.length : i + chunk);
@@ -910,7 +937,7 @@ class EpgDatabase {
             [channel, ...part, run.sourceUrl]);
       }
     });
-    final gone = before.difference(run._stored.keys.toSet()).toList();
+    final gone = all.difference(kept).toList();
     for (var i = 0; i < gone.length; i += chunk) {
       final part =
           gone.sublist(i, i + chunk > gone.length ? gone.length : i + chunk);
@@ -924,7 +951,9 @@ class EpgDatabase {
       if (n is int) run.removed += n;
     }
     run.channelsGone = gone.length;
+    run.channelsKept = kept.length;
     _invalidateSports();
+    return kept;
   }
 
   /// The (normalized) channel ids [sourceUrl] has programmes for: the
@@ -1009,6 +1038,9 @@ class EpgSyncRun {
   /// A channel in here was in this update.
   final Map<String, Map<int, int>> _stored = {};
 
+  /// Channel -> the latest programme start this update sent for it.
+  final Map<String, int> _newest = {};
+
   /// Rows written (new or changed), left as they were, deleted.
   int written = 0;
   int unchanged = 0;
@@ -1017,9 +1049,17 @@ class EpgSyncRun {
   /// Channels this guide filled before and no longer does.
   int channelsGone = 0;
 
+  /// Channels this guide filled before, didn't send now, and kept their
+  /// rows ([EpgDatabase.finishSync]).
+  int channelsKept = 0;
+
+  /// The channels this update sent programmes for.
+  Set<String> get channels => _stored.keys.toSet();
+
   @override
   String toString() => '$written written, $unchanged unchanged, $removed '
-      'removed${channelsGone == 0 ? '' : ' ($channelsGone channel(s) gone)'}';
+      'removed${channelsGone == 0 ? '' : ' ($channelsGone channel(s) gone)'}'
+      '${channelsKept == 0 ? '' : ', $channelsKept missing channel(s) kept'}';
 }
 
 /// Isolate entry point; preserve literal case-insensitive substring semantics.
