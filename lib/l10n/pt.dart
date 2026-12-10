@@ -5710,6 +5710,29 @@ const Map<String, String> kPt = {
   "By league": "Por liga",
   'Album art':
       "Capa do álbum",
+  // VesperTV's own on-screen keyboard (TvTextFieldGate).
+  "On-screen keyboard":
+      "Teclado no ecrã",
+  "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only.":
+      "O teclado que aparece quando carrega em OK num campo de texto. Teclado do VesperTV: para uma TV cujo teclado não se move com o comando. Apenas este dispositivo.",
+  "TV keyboard":
+      "Teclado da TV",
+  "VesperTV's keyboard":
+      "Teclado do VesperTV",
+  "Letters, numbers and symbols; no voice typing":
+      "Letras, números e símbolos; sem escrita por voz",
+  "The TV's keyboard isn't taking the remote.":
+      "O teclado da TV não responde ao comando.",
+  "VesperTV's keyboard types with the remote: letters, numbers and symbols. You can change it in Settings > Advanced > Device fixes.":
+      "O teclado do VesperTV escreve com o comando: letras, números e símbolos. Pode alterá-lo em Definições > Avançado > Correções de dispositivo.",
+  "Use VesperTV's keyboard":
+      "Usar o teclado do VesperTV",
+  "Keep the TV keyboard":
+      "Manter o teclado da TV",
+  "OK types · hold OK: capital · Back closes":
+      "OK escreve · mantenha OK: maiúscula · Voltar fecha",
+  "Go":
+      "Ir",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

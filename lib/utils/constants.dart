@@ -707,6 +707,11 @@ class AppConstants {
   /// viewers pressed Back once too often). Off by default.
   static const String keyAskBeforeExit = 'vesper_ask_before_exit';
 
+  /// TV boxes (Android): VesperTV's own on-screen keyboard instead of the
+  /// TV's (a Hisense Google TV's Gboard never got the remote, r/VesperTV
+  /// 2026-12-10). This device only: never transferred, synced or backed up.
+  static const String keyTvKeyboard = 'vesper_tv_keyboard';
+
   /// Settings > Interface > TV home screen (Android TV, on by default):
   /// Continue watching / Watch list in the launcher's Watch Next row and a
   /// Favourite channels row (LauncherChannels). Device-only.

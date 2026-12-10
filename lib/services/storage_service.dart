@@ -878,6 +878,13 @@ class StorageService {
       _prefs.setInt(AppConstants.keyProfileRelock, minutes);
 
   bool getFastStartup() => _prefs.getBool(AppConstants.keyFastStartup) ?? true;
+
+  /// VesperTV's own on-screen keyboard: see [AppConstants.keyTvKeyboard].
+  bool getTvKeyboard() => _prefs.getBool(AppConstants.keyTvKeyboard) ?? false;
+
+  Future<void> setTvKeyboard(bool value) =>
+      _prefs.setBool(AppConstants.keyTvKeyboard, value);
+
   bool getAskBeforeExit() =>
       _prefs.getBool(AppConstants.keyAskBeforeExit) ?? false;
 
@@ -3185,6 +3192,8 @@ class StorageService {
     // another device's counts mean nothing here.
     AppConstants.keyLiveListGen,
     AppConstants.keySavedLiveGen,
+    // Which keyboard takes this box's remote: this device's own.
+    AppConstants.keyTvKeyboard,
   ];
 
   static const _goalPhoneCheckpoint = 'vesper_goal_phone_checkpoint';

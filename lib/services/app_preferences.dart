@@ -662,6 +662,15 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// VesperTV's own on-screen keyboard on a TV box: see
+  /// [AppConstants.keyTvKeyboard] ([TvTextFieldGate]).
+  bool get tvKeyboard => _storage.getTvKeyboard();
+
+  void setTvKeyboard(bool value) {
+    _storage.setTvKeyboard(value);
+    notifyListeners();
+  }
+
   /// Ask before exiting: see [AppConstants.keyAskBeforeExit] ([AppExit.back]).
   bool get askBeforeExit => _storage.getAskBeforeExit();
 

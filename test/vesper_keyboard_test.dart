@@ -1,0 +1,504 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/services/app_preferences.dart';
+import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
+import 'package:nox_iptv/widgets/vesper_keyboard.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// VesperTV's own on-screen keyboard (Hisense U8QG Google TV, r/VesperTV
+/// 2026-12-10: the TV's Gboard came up and never got the remote).
+/// The remote's Back (Android KEYCODE_BACK), as in
+/// live_source_drawer_back_release_test.
+const _back = PhysicalKeyboardKey.escape;
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late FocusNode field, field2, below;
+  late int pagePops;
+  late TextEditingController controller;
+  late AppPreferences prefs;
+  late List<String> changes;
+  late List<String> submitted;
+
+  tearDown(() {
+    TvTextFieldGate.debugKeyboardShown = null;
+    TvTextFieldGate.debugFireOs = null;
+    TvTextFieldGate.debugResetOffer();
+  });
+
+  Future<void> open(
+    WidgetTester tester, {
+    required bool own,
+    bool obscure = false,
+    List<TextInputFormatter>? formatters,
+    int? maxLength,
+    TextInputAction action = TextInputAction.done,
+    bool pushed = true,
+  }) async {
+    await tester.pumpWidget(const SizedBox()); // a fresh app each time
+    field = FocusNode(debugLabel: 'field');
+    field2 = FocusNode(debugLabel: 'field2');
+    pagePops = 0;
+    below = FocusNode(debugLabel: 'below');
+    controller = TextEditingController();
+    changes = [];
+    submitted = [];
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService();
+    await storage.init();
+    prefs = AppPreferences(storage)..isTelevision = true;
+    if (own) prefs.setTvKeyboard(true);
+    // The page's own Back (a root page's would be AppExit.back): it must
+    // never run on the press that closes the keyboard.
+    final page = PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) => pagePops++,
+      child: Scaffold(
+          body: Column(children: [
+        TvTextFieldGate(
+          focusNode: field,
+          builder: (context, readOnly) => TextField(
+            controller: controller,
+            focusNode: field,
+            readOnly: readOnly,
+            obscureText: obscure,
+            inputFormatters: formatters,
+            maxLength: maxLength,
+            textInputAction: action,
+            onChanged: changes.add,
+            onSubmitted: submitted.add,
+          ),
+        ),
+        TvTextFieldGate(
+          focusNode: field2,
+          builder: (context, readOnly) =>
+              TextField(focusNode: field2, readOnly: readOnly),
+        ),
+        TextButton(focusNode: below, onPressed: () {}, child: const Text('B')),
+      ])),
+    );
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: prefs,
+      child: MaterialApp(
+        home: pushed
+            ? Builder(
+                builder: (context) => Scaffold(
+                      body: TextButton(
+                          onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(builder: (_) => page)),
+                          child: const Text('open')),
+                    ))
+            : page,
+      ),
+    ));
+    if (pushed) {
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+    field.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(TvTextFieldGate.isEditing(field), isTrue);
+  }
+
+  Future<void> press(WidgetTester tester, String key) async {
+    expect(VesperKeyboard.current!.debugFocus(key), isTrue, reason: key);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+  }
+
+  Future<void> type(WidgetTester tester, String text) async {
+    for (final c in text.split('')) {
+      await press(tester, c == ' ' ? 'space' : c);
+    }
+  }
+
+  /// The remote is never stuck: a real, mounted node has focus, and an
+  /// arrow moves it off the field at once.
+  Future<void> expectNotStuck(WidgetTester tester, FocusNode on) async {
+    final now = FocusManager.instance.primaryFocus;
+    expect(now, isNotNull);
+    expect(now, isNot(isA<FocusScopeNode>()));
+    expect(now!.context?.mounted, isTrue);
+    expect(now, same(on));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(on.hasPrimaryFocus, isFalse, reason: 'Down left the field');
+    expect(FocusManager.instance.primaryFocus?.context?.mounted, isTrue);
+  }
+
+  /// The remote's Back key, then the time Android 16's popRoute for the
+  /// same press may take (the keyboard's route waits for it).
+  Future<void> backKey(WidgetTester tester) async {
+    await tester.sendKeyEvent(LogicalKeyboardKey.goBack, physicalKey: _back);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  String? lastInputType(WidgetTester tester) {
+    final clients = tester.testTextInput.log
+        .where((c) => c.method == 'TextInput.setClient')
+        .toList();
+    if (clients.isEmpty) return null;
+    final config = (clients.last.arguments as List)[1] as Map;
+    return (config['inputType'] as Map)['name'] as String?;
+  }
+
+  testWidgets('off: OK opens the TV keyboard as before', (tester) async {
+    await open(tester, own: false);
+    expect(VesperKeyboard.isOpen, isFalse);
+    expect(lastInputType(tester), isNot('TextInputType.none'));
+  });
+
+  testWidgets('on: OK opens VesperTV keyboard, Android gets no keyboard',
+      (tester) async {
+    await open(tester, own: true);
+    expect(VesperKeyboard.isOpen, isTrue);
+    expect(lastInputType(tester), 'TextInputType.none');
+    expect(find.text('?123'), findsOneWidget);
+    expect(controller.text, isEmpty,
+        reason: 'the OK that opened it types nothing');
+  });
+
+  testWidgets('typing, shift, symbols, backspace, cursor keys', (tester) async {
+    await open(tester, own: true);
+    await type(tester, 'ab');
+    await press(tester, 'shift');
+    await type(tester, 'cd'); // one capital, then lower case
+    expect(controller.text, 'abCd');
+    await press(tester, 'shift');
+    await press(tester, 'shift'); // caps lock
+    await type(tester, 'ef');
+    await press(tester, 'shift'); // off
+    await type(tester, 'g');
+    expect(controller.text, 'abCdEFg');
+    await press(tester, 'page');
+    await press(tester, ':');
+    await press(tester, '/');
+    await press(tester, 'page');
+    await press(tester, '.com');
+    expect(controller.text, 'abCdEFg:/.com');
+    await press(tester, 'backspace');
+    expect(controller.text, 'abCdEFg:/.co');
+    await press(tester, 'left');
+    await press(tester, 'left');
+    await type(tester, 'x');
+    expect(controller.text, 'abCdEFg:/.xco');
+    await press(tester, 'right');
+    await press(tester, 'backspace');
+    expect(controller.text, 'abCdEFg:/.xo');
+    expect(changes.last, 'abCdEFg:/.xo', reason: 'onChanged follows typing');
+    expect(VesperKeyboard.current!.debugShownText, 'abCdEFg:/.xo');
+  });
+
+  testWidgets('input formatters and max length apply', (tester) async {
+    await open(tester,
+        own: true,
+        formatters: [FilteringTextInputFormatter.digitsOnly],
+        maxLength: 3);
+    await type(tester, '1a2 34');
+    expect(controller.text, '123');
+  });
+
+  testWidgets('a password shows dots', (tester) async {
+    await open(tester, own: true, obscure: true);
+    await type(tester, 'pw1');
+    expect(controller.text, 'pw1');
+    expect(VesperKeyboard.current!.debugShownText, '•••');
+  });
+
+  testWidgets('hold OK on a letter types its capital, Backspace repeats',
+      (tester) async {
+    await open(tester, own: true);
+    VesperKeyboard.current!.debugFocus('k');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(controller.text, 'K');
+    await type(tester, 'abc');
+    VesperKeyboard.current!.debugFocus('backspace');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(controller.text, 'Ka');
+  });
+
+  testWidgets('arrows move over the keys, no wrap, field keeps focus',
+      (tester) async {
+    await open(tester, own: true);
+    final kb = VesperKeyboard.current!;
+    expect(kb.debugPlace, (1, 0)); // q
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    expect(kb.debugPlace, (1, 0), reason: 'no wrap at the row start');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(kb.debugPlace, (2, 0)); // a
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    expect(kb.debugPlace, (0, 0)); // 1
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    expect(kb.debugPlace, (0, 0));
+    await tester.pump();
+    expect(field.hasPrimaryFocus, isTrue);
+    expect(below.hasFocus, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(controller.text, '1');
+  });
+
+  testWidgets("Done runs the field's action and closes", (tester) async {
+    await open(tester, own: true, action: TextInputAction.search);
+    await type(tester, 'news');
+    await press(tester, 'done');
+    await tester.pumpAndSettle();
+    expect(submitted, ['news']);
+    expect(VesperKeyboard.isOpen, isFalse);
+    expect(TvTextFieldGate.isEditing(field), isFalse);
+    await expectNotStuck(tester, field);
+  });
+
+  testWidgets('Back key closes only the keyboard; the next Back is the page',
+      (tester) async {
+    await open(tester, own: true);
+    await type(tester, 'hi');
+    await backKey(tester);
+    expect(VesperKeyboard.isOpen, isFalse);
+    expect(TvTextFieldGate.isEditing(field), isFalse);
+    expect(pagePops, 0, reason: "the page's Back never ran");
+    expect(find.byType(TvTextFieldGate), findsNWidgets(2),
+        reason: 'the page stays');
+    expect(controller.text, 'hi');
+    expect(field.hasPrimaryFocus, isTrue);
+    // A second Back: what Back does on that page.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(pagePops, 1);
+    await expectNotStuck(tester, field);
+  });
+
+  testWidgets('a held Back closes the keyboard, then nothing until released',
+      (tester) async {
+    await open(tester, own: true);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.goBack,
+        physicalKey: _back);
+    for (var i = 0; i < 5; i++) {
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.goBack,
+          physicalKey: _back);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.goBack, physicalKey: _back);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(VesperKeyboard.isOpen, isFalse);
+    expect(pagePops, 0);
+    expect(find.byType(TvTextFieldGate), findsNWidgets(2));
+    await expectNotStuck(tester, field);
+  });
+
+  testWidgets('Android 16: the Back key and its popRoute close only it',
+      (tester) async {
+    await open(tester, own: true);
+    await type(tester, 'hi');
+    // Android 16 sends popRoute for the same press the app took.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.goBack,
+        physicalKey: _back);
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.binding.handlePopRoute();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.goBack, physicalKey: _back);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(VesperKeyboard.isOpen, isFalse);
+    expect(pagePops, 0, reason: "the page's Back never ran");
+    expect(field.hasPrimaryFocus, isTrue);
+    expect(find.byType(TvTextFieldGate), findsNWidgets(2));
+    // The next Back is the page's.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(pagePops, 1);
+    await expectNotStuck(tester, field);
+  });
+
+  testWidgets('a system Back (popRoute) also closes only the keyboard',
+      (tester) async {
+    await open(tester, own: true);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(VesperKeyboard.isOpen, isFalse);
+    expect(TvTextFieldGate.isEditing(field), isFalse);
+    expect(find.byType(TvTextFieldGate), findsNWidgets(2));
+    await expectNotStuck(tester, field);
+  });
+
+  testWidgets('root page: Back closing the keyboard never reaches its Back',
+      (tester) async {
+    await open(tester, own: true, pushed: false);
+    await backKey(tester);
+    expect(VesperKeyboard.isOpen, isFalse);
+    expect(pagePops, 0, reason: 'no AppExit / warm exit');
+    await expectNotStuck(tester, field);
+  });
+
+  testWidgets('arrows leave the field at once after Back', (tester) async {
+    await open(tester, own: true);
+    await type(tester, 'abc'); // the field has a cursor now
+    await backKey(tester);
+    var before = controller.selection;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(field2.hasPrimaryFocus, isTrue, reason: 'Down');
+    expect(controller.selection, before, reason: 'no cursor move eaten');
+    // Back up, then Up from the field below.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(field.hasPrimaryFocus, isTrue, reason: 'Up');
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    await type(tester, 'd');
+    await backKey(tester);
+    before = controller.selection;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(controller.selection, before, reason: 'Right: no cursor move');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(controller.selection, before, reason: 'Left: no cursor move');
+    expect(FocusManager.instance.primaryFocus?.context?.mounted, isTrue);
+  });
+
+  testWidgets('OK reopens ours; an Enter right after a close does not',
+      (tester) async {
+    await open(tester, own: true);
+    await backKey(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+    await tester.pumpAndSettle();
+    expect(VesperKeyboard.isOpen, isFalse);
+    expect(TvTextFieldGate.isEditing(field), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(VesperKeyboard.isOpen, isTrue);
+    expect(lastInputType(tester), 'TextInputType.none',
+        reason: 'never the TV keyboard while the setting is on');
+  });
+
+  testWidgets('Next: the next field gets focus, keyboard closed',
+      (tester) async {
+    await open(tester, own: true, action: TextInputAction.next);
+    await type(tester, 'name');
+    await press(tester, 'done');
+    await tester.pumpAndSettle();
+    expect(VesperKeyboard.isOpen, isFalse);
+    expect(field2.hasPrimaryFocus, isTrue);
+    expect(TvTextFieldGate.isEditing(field2), isFalse,
+        reason: 'the next field never opens a keyboard by itself');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(pagePops, 1, reason: 'Back right after = the page');
+    await expectNotStuck(tester, field2);
+  });
+
+  group('the offer', () {
+    Future<void> stuck(WidgetTester tester) async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+
+    final offer = find.text("The TV's keyboard isn't taking the remote.");
+
+    testWidgets('2 keys with the TV keyboard up: Use = VesperTV keyboard',
+        (tester) async {
+      TvTextFieldGate.debugFireOs = false;
+      TvTextFieldGate.debugKeyboardShown = () async => true;
+      await open(tester, own: false);
+      await stuck(tester);
+      expect(offer, findsOneWidget);
+      // OK on Use (autofocused).
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(prefs.tvKeyboard, isTrue);
+      expect(VesperKeyboard.isOpen, isTrue);
+      expect(field.hasPrimaryFocus, isTrue);
+      expect(VesperKeyboard.current!.debugPlace, (1, 0),
+          reason: 'on its first letter');
+      expect(controller.text, isEmpty, reason: 'that OK typed nothing');
+      await type(tester, 'ok');
+      expect(controller.text, 'ok');
+    });
+
+    testWidgets('a TV keyboard that types is never offered against',
+        (tester) async {
+      TvTextFieldGate.debugFireOs = false;
+      TvTextFieldGate.debugKeyboardShown = () async => true;
+      await open(tester, own: false);
+      // It forwards cursor arrows to the app, and it types.
+      tester.testTextInput.enterText('es');
+      await tester.pumpAndSettle();
+      await stuck(tester);
+      expect(offer, findsNothing);
+      expect(TvTextFieldGate.isEditing(field), isTrue);
+    });
+
+    testWidgets('one key is not enough', (tester) async {
+      TvTextFieldGate.debugFireOs = false;
+      TvTextFieldGate.debugKeyboardShown = () async => true;
+      await open(tester, own: false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(offer, findsNothing);
+      expect(TvTextFieldGate.isEditing(field), isTrue);
+    });
+
+    testWidgets('Keep: not offered again this run', (tester) async {
+      TvTextFieldGate.debugFireOs = false;
+      TvTextFieldGate.debugKeyboardShown = () async => true;
+      await open(tester, own: false);
+      await stuck(tester);
+      // Back on the offer = Keep.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(offer, findsNothing);
+      expect(pagePops, 0);
+      expect(prefs.tvKeyboard, isFalse);
+      expect(VesperKeyboard.isOpen, isFalse);
+      expect(field.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      await stuck(tester);
+      expect(offer, findsNothing);
+    });
+
+    testWidgets('never on Fire OS', (tester) async {
+      TvTextFieldGate.debugFireOs = true;
+      TvTextFieldGate.debugKeyboardShown = () async => true;
+      await open(tester, own: false);
+      await stuck(tester);
+      expect(offer, findsNothing);
+    });
+
+    testWidgets("never when Android can't tell", (tester) async {
+      TvTextFieldGate.debugFireOs = false;
+      TvTextFieldGate.debugKeyboardShown = () async => null;
+      await open(tester, own: false);
+      await stuck(tester);
+      expect(offer, findsNothing);
+    });
+
+    testWidgets('keyboard closed (false): no offer, typing ends as before',
+        (tester) async {
+      TvTextFieldGate.debugFireOs = false;
+      TvTextFieldGate.debugKeyboardShown = () async => false;
+      await open(tester, own: false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(offer, findsNothing);
+      expect(field2.hasFocus, isTrue);
+    });
+  });
+}
