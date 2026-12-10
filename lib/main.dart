@@ -1863,12 +1863,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             // Opt-in (Settings > General > Startup): the app opens on Live
             // TV now and the catalog fills in behind it, instead of the
             // blocking screen (Fire TV user: Back there leaves the app).
-            unawaited(_playlistManager.runFullCatalogSync());
+            unawaited(_playlistManager.runFullCatalogSync(dueM3u: true));
             syncBehind = true;
           } else {
             // Back on the update screen stops waiting: the app opens and
             // the same sync finishes behind it (_skipSync).
-            final sync = _playlistManager.runFullCatalogSync();
+            final sync = _playlistManager.runFullCatalogSync(dueM3u: true);
             final skip = _syncSkip = Completer<void>();
             if (mounted) setState(() => _syncing = true);
             await Future.any([sync, skip.future]);

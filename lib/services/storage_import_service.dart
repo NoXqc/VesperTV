@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'backup_service.dart';
+import '../models/channel.dart';
 import 'm3u_parser.dart';
 import 'addon_import.dart';
 import 'local_playlist_files.dart';
@@ -172,8 +173,14 @@ class StorageImportService {
       }
       await sink.close();
       sink = null;
-      final items = await M3uParser.fetchAndParse(output.uri.toString(),
-          playlistId: 'validation');
+      final List<Channel> items;
+      try {
+        items = await M3uParser.fetchAndParse(output.uri.toString(),
+            playlistId: 'validation');
+      } on M3uBadReplyError {
+        // No entry in it (or a web page): not a playlist.
+        throw const FormatException('empty playlist');
+      }
       if (items.isEmpty) throw const FormatException('empty playlist');
       return PreparedStorageImport(output, items.length,
           sourceLinks: sourceLinks.toList());

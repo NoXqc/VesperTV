@@ -5686,6 +5686,15 @@ const Map<String, String> kIt = {
   "Open on my favourite league": "Apri sul mio campionato preferito",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
       "Disattivato: Sports Trak si apre su Tutti i campionati. Il tuo campionato preferito mantiene la stella.",
+  // Playlist Manager: the pane's tabs.
+  "Overview": "Panoramica",
+  "Updates": "Aggiornamenti",
+  "Connection": "Connessione",
+  "Login": "Account",
+  'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
+      "Questa lista non ha film né serie TV. Arrivano con un accesso Xtream Codes (server, nome utente e password).",
+  'The link did not give a playlist: a web page or an empty list came back. Try again later.':
+      "Il link non ha restituito una playlist: è arrivata una pagina web o una lista vuota. Riprova più tardi.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../l10n/l10n.dart';
+import '../models/playlist_profile.dart';
 import 'catalog_database.dart';
 import 'epg_service.dart';
 import 'playlist_manager.dart';
@@ -191,16 +192,24 @@ class ContentDue {
   }
 
   /// Playlist id -> when the job syncs it next: [earlyFor] before its full
-  /// sync is due. Only enabled Xtream playlists sync
-  /// (`PlaylistSession.needsFullSync`).
+  /// sync is due. Only enabled Xtream playlists and M3U links sync
+  /// (`PlaylistSession.needsFullSync`; a playlist from a file never does).
   static Map<String, DateTime> playlists(StorageService storage) => {
         for (final p in storage.getPlaylists())
-          if (p.enabled && p.isXtream)
+          if (p.enabled && (p.isXtream || updatesOnSchedule(p)))
             p.id: storage
                     .getLastFullSyncAt(p.id)
                     ?.add(p.syncInterval - earlyFor(p.syncInterval)) ??
                 _overdue,
       };
+
+  /// An M3U link is read again on its schedule; a file, or no link, never
+  /// (`PlaylistSession.updatesOnSchedule`).
+  static bool updatesOnSchedule(PlaylistProfile p) =>
+      !p.isXtream &&
+      !p.localFile &&
+      (p.m3uUrl?.isNotEmpty ?? false) &&
+      !p.m3uUrl!.startsWith('file:');
 
   static bool guideDue(StorageService storage, DateTime now) =>
       !(guide(storage)?.isAfter(now) ?? true);

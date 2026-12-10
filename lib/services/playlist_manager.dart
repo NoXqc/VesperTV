@@ -4719,8 +4719,8 @@ class PlaylistManager extends ChangeNotifier {
 
   // --- Full catalog sync ------------------------------------------------
 
-  /// True if *any* enabled Xtream playlist is due for a full sync — see
-  /// `PlaylistSession.needsFullSync`. main.dart checks this once at
+  /// True if *any* enabled Xtream playlist, or M3U link, is due for a full
+  /// sync — see `PlaylistSession.needsFullSync`. main.dart checks this once at
   /// startup to decide whether to block behind [runFullCatalogSync].
   bool needsFullSync() => _loadedSessionsSorted.any((s) => s.needsFullSync());
 
@@ -4737,7 +4737,11 @@ class PlaylistManager extends ChangeNotifier {
   /// automatic launch-time sync (main.dart, gated by [needsFullSync]) and
   /// every manual "Update Content" trigger, which always re-syncs
   /// everything unconditionally rather than only what's technically stale.
-  Future<void> runFullCatalogSync() async {
+  ///
+  /// [dueM3u]: the launch-time sync also reads again the M3U links that are
+  /// due (Update content every, [PlaylistSession.updatesOnSchedule]). The
+  /// manual Update Content leaves them to its own download of every M3U.
+  Future<void> runFullCatalogSync({bool dueM3u = false}) async {
     _fullSyncStarted();
     try {
       for (final session in _loadedSessionsSorted.where((s) => s.isXtream)) {
@@ -4745,11 +4749,29 @@ class PlaylistManager extends ChangeNotifier {
         notifyListeners();
         await session.runFullCatalogSync();
       }
+      if (dueM3u) {
+        for (final session
+            in _loadedSessionsSorted.where((s) => s.needsFullSync()).toList()) {
+          if (session.isXtream) continue;
+          _foregroundSession = session;
+          notifyListeners();
+          await _updateM3u(session);
+        }
+      }
     } finally {
       _fullSyncEnded();
     }
     _invalidateFavoriteCatalog(clear: true);
     await ensureFavoriteCatalogLoaded();
+  }
+
+  /// A due M3U link's update: the link again ([PlaylistSession
+  /// .runScheduledM3uUpdate]: a bad answer keeps the saved list), or its
+  /// Xtream login when the link turns out to be an Xtream panel's get.php
+  /// ([_switchToXtream], the same rules as Update Content). True = done.
+  Future<bool> _updateM3u(PlaylistSession session) async {
+    if (await _startThroughXtream(session)) return true;
+    return session.runScheduledM3uUpdate();
   }
 
   /// Full syncs running: a launch sync may still be going behind the app
@@ -4811,7 +4833,10 @@ class PlaylistManager extends ChangeNotifier {
         if (stop?.call() ?? false) break;
         _foregroundSession = session;
         notifyListeners();
-        if (await session.runFullCatalogSync(stop: stop)) synced++;
+        final done = session.isXtream
+            ? await session.runFullCatalogSync(stop: stop)
+            : await _updateM3u(session);
+        if (done) synced++;
       }
     } finally {
       _fullSyncEnded();

@@ -338,15 +338,18 @@ class M3uParser {
   /// A background load's failure in the user's words. Translated on the
   /// UI isolate: the background one has no language loaded.
   static Object friendlyError(Object e) => switch (e) {
-        M3uHttpError() => Exception(tr(
-            'Failed to load playlist from {host} (HTTP {code})',
-            {'host': e.host, 'code': e.code})),
-        M3uStalledError() => Exception(tr(
-            'The server stopped sending the playlist after {mb} MB. Try again later.',
-            {'mb': e.bytes >> 20})),
-        M3uNoAnswerError() => Exception(tr(
-            'The server did not answer within {s} seconds.',
-            {'s': firstByteLimit.inSeconds})),
+        M3uHttpError() => M3uLoadError(
+            tr('Failed to load playlist from {host} (HTTP {code})',
+                {'host': e.host, 'code': e.code}),
+            'HTTP ${e.code}'),
+        M3uStalledError() => M3uLoadError(
+            tr('The server stopped sending the playlist after {mb} MB. Try again later.',
+                {'mb': e.bytes >> 20}),
+            'the download stopped'),
+        M3uNoAnswerError() => M3uLoadError(
+            tr('The server did not answer within {s} seconds.',
+                {'s': firstByteLimit.inSeconds}),
+            'no answer'),
         // Its text ends with the full link, password included.
         http.ClientException() when e.message.contains('before full header') =>
           Exception(tr('The server closed the connection without answering.')),
@@ -457,12 +460,26 @@ class M3uParser {
           })
           .transform(const Utf8Decoder(allowMalformed: true))
           .transform(const LineSplitter());
+      // A link that answers a web page (Google Drive's virus-scan warning,
+      // a quota or sign-in page) or no entry at all is no playlist: never
+      // let it replace a good saved list (M3uBadReplyError).
+      var entries = 0;
+      var checkedStart = false;
       await for (final line in lines) {
+        if (!checkedStart && line.trim().isNotEmpty) {
+          checkedStart = true;
+          if (line.trimLeft().startsWith('<')) {
+            throw const M3uBadReplyError('html');
+          }
+        }
         final entry = state.consumeLine(line);
-        if (entry == null || onEntry == null) continue;
+        if (entry == null) continue;
+        entries++;
+        if (onEntry == null) continue;
         final pending = onEntry(entry);
         if (pending != null) await pending;
       }
+      if (entries == 0) throw const M3uBadReplyError('empty');
       if (sink != null) {
         await sink.close();
         await part!.rename(saveTo!);
@@ -528,6 +545,33 @@ class M3uHttpError implements Exception {
 
   @override
   String toString() => 'Failed to load playlist from $host (HTTP $code)';
+}
+
+/// A failed playlist download in the viewer's words ([toString], like an
+/// `Exception`'s), with [reason] kept for Send log (no address in it).
+class M3uLoadError implements Exception {
+  const M3uLoadError(this.message, this.reason);
+  final String message;
+  final String reason;
+
+  @override
+  String toString() => 'Exception: $message';
+}
+
+/// The link answered, but not with a playlist: a web page ([reason]
+/// `html`: Google Drive's virus-scan warning, a quota or sign-in page), no
+/// entry at all (`empty`), or far fewer than the saved list had (`cut`,
+/// scheduled updates only). Nothing is stored from it.
+class M3uBadReplyError implements Exception {
+  const M3uBadReplyError(this.reason, [this.detail = '']);
+  final String reason;
+  final String detail;
+
+  /// Shown to the viewer (made on the UI isolate: the thrown copy is
+  /// read there, where the language is loaded).
+  @override
+  String toString() => tr(
+      'The link did not give a playlist: a web page or an empty list came back. Try again later.');
 }
 
 /// An M3U list split the way the app reads it: by group (in first-seen

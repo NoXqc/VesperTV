@@ -976,6 +976,22 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "5192223b277025ea",
+    "category": "Media Hub",
+    "title": "A playlist's settings in tabs",
+    "answer": "Pick a playlist and its page has four tabs under its name: Overview (Playlist enabled, Profiles, what is in it, Group Management, Hidden Channels, and how many of the account's connections are in use), Updates (how often it updates), Connection (DNS, WireGuard, User agent and Backup Servers, where your device and playlist have them) and Login (server, username and password, or the M3U link or file). → from the list lands on the page; ↑ from the first control goes to the tabs, ← → move along them ( ← on the first tab goes back to the playlist list), ↓ goes into the tab. On a phone the tabs scroll sideways.",
+    "controls": "Settings › Playlists & sources › Playlist Manager › a playlist › tabs",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
+    "id": "fb015062f02dfecb",
+    "category": "Media Hub",
+    "title": "M3U links update by themselves too",
+    "answer": "Update content every (1 hour to many days) and Update automatically work for an M3U link like for an Xtream login: when it is due, the link is read again at launch (asking first, unless Update automatically is on) or, with Update while VesperTV is closed on, in the background. A reply that is not a playlist (a Google Drive page about virus scanning, a quota or sign-in page, an empty or cut-off list) never replaces your saved list: it stays as it was and the update is tried again at the next check. A playlist from a file is not updated by itself: Update Content reads its saved copy, or choose the file again. Movies and TV Shows by category come with an Xtream Codes login.",
+    "controls": "Settings › Playlists & sources › Playlist Manager › a playlist › Updates",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "cd849c70cd346bbd",
     "category": "Media Hub",
     "title": "When a provider only plays in apps it knows",

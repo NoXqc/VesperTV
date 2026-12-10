@@ -5650,6 +5650,15 @@ const Map<String, String> kEl = {
   "Open on my favourite league": "Άνοιγμα στο αγαπημένο μου πρωτάθλημα",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
       "Απενεργοποιημένο: το Sports Trak ανοίγει στα Όλα τα πρωταθλήματα. Το αγαπημένο σας πρωτάθλημα κρατά το αστέρι του.",
+  // Playlist Manager: the pane's tabs.
+  "Overview": "Επισκόπηση",
+  "Updates": "Ενημερώσεις",
+  "Connection": "Σύνδεση",
+  "Login": "Λογαριασμός",
+  'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
+      "Αυτή η λίστα δεν έχει ταινίες ή σειρές. Έρχονται με σύνδεση Xtream Codes (διακομιστής, όνομα χρήστη και κωδικός).",
+  'The link did not give a playlist: a web page or an empty list came back. Try again later.':
+      "Ο σύνδεσμος δεν έδωσε λίστα: επέστρεψε ιστοσελίδα ή κενή λίστα. Δοκιμάστε ξανά αργότερα.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

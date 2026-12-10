@@ -31,7 +31,8 @@ class M3uImport {
       Set<String> favoriteSeries = const {},
       Map<String, String> epgOverrides = const {},
       void Function(int bytes)? onProgress,
-      String? userAgent}) async {
+      String? userAgent,
+      int? keepAtLeast}) async {
     // Opened (and upgraded) here first: the isolate only joins it.
     await catalog.ping();
     // The playlist's DNS / WireGuard tunnel for the isolate's download (its
@@ -50,6 +51,7 @@ class M3uImport {
       favoriteSeries: favoriteSeries,
       epgOverrides: epgOverrides,
       mark: DateTime.now().microsecondsSinceEpoch,
+      keepAtLeast: keepAtLeast,
     );
     final progress = ReceivePort();
     progress.listen((bytes) => onProgress?.call(bytes as int));
@@ -125,6 +127,13 @@ class M3uImport {
           onGuides: (urls) => guides = urls,
           onPlayerApi: (path) => playerApi = (path: path));
       await store.flush();
+      // A scheduled update that brought far fewer entries than the saved
+      // list had (a cut download): refused before the old rows are removed.
+      final got = store.live.length + store.movies + store.episodes;
+      final least = job.keepAtLeast;
+      if (least != null && got < least) {
+        throw M3uBadReplyError('cut', '$got');
+      }
       final read = total.elapsedMilliseconds;
       await db.finishM3uImport(job.playlistId, job.mark);
       final live = Channel.withUniqueIds(store.live);
@@ -375,9 +384,13 @@ class _Job {
     required this.mark,
     this.route,
     this.userAgent,
+    this.keepAtLeast,
   });
 
   final String url;
+
+  /// Fewer entries than this = a cut download ([M3uBadReplyError]).
+  final int? keepAtLeast;
 
   /// The playlist's User-Agent (`PlaylistUserAgent`), null = Dart's.
   final String? userAgent;
