@@ -27,6 +27,7 @@ import '../services/app_preferences.dart';
 import '../services/archive_service.dart';
 import '../services/desktop_mini_player.dart';
 import '../services/epg_service.dart';
+import '../services/continue_watching_entries.dart';
 import '../services/episode_alerts.dart';
 import '../services/external_player.dart';
 import '../services/home_rows.dart';
@@ -866,145 +867,76 @@ class _HomeScreenState extends State<HomeScreen> {
     final playback = context.read<PlaybackService>();
     final storage = context.read<StorageService>();
     final archive = context.read<ArchiveService>();
-    final items = <({num at, _HomeItem item})>[];
-    final played = playback.recentlyPlayed;
-
-    // "Notify me" shows (owner + Kal-el23, 2026-11-25: no New episodes row):
-    // a show's card gets the gold NEW tag and "S6 E4 is available" and goes
-    // first, newest notice first; a show the viewer had finished (no card)
-    // comes back as one. A followed show whose next episode is scheduled
-    // says "Airs in 5 days" on its card.
     final alerts = _episodeAlerts;
-    final notices = alerts?.notices ?? const <EpisodeNotice>[];
-    final noticeAt = {
-      for (final (i, n) in notices.indexed) n.showKey: i - notices.length
-    };
     final now = DateTime.now();
-    final tagged = <String>{};
-    EpisodeNotice? noticeFor(String showKey) {
-      final at = noticeAt[showKey];
-      if (at == null || !tagged.add(showKey)) return null;
-      return notices[at + notices.length];
-    }
-
-    String? airsFor(String showKey) {
-      final next = alerts?.show(showKey)?.next;
-      return next != null && next.upcoming(now)
-          ? _airsIn(next.displayDate, now)
-          : null;
-    }
-
-    // Playlists' movies and episodes (one card per show), newest first.
-    final seenSeries = <String>{};
-    for (var i = 0; playlists && i < played.length; i++) {
-      final c = played[i];
-      if (c.isLive ||
-          c.playlistId == ArchiveService.playlistId ||
-          storage.getLastPosition(c.id) <= 0) {
-        continue;
-      }
-      final isEpisode = c.rawId.startsWith('xt_ep_');
-      final finished = storage.isFullyWatched(c.id);
-      // A finished movie leaves; a show stays while it has a later episode
-      // (Critical, Discord, 2026-12-08: finishing one took the show off
-      // Home while TV Shows kept it). Only what this run already knows (the
-      // show page's queue): none is fetched here, and a show whose last
-      // known episode was finished leaves.
-      if (finished && (!isEpisode || c.seriesId == null)) continue;
-      if (isEpisode && c.seriesId != null) {
-        if (!seenSeries.add('${c.playlistId}:${c.seriesId}')) continue;
-        final after = finished ? playback.episodeAfter(c) : null;
-        if (after != null && after.known && after.next == null) continue;
-        final nextCode = after?.next == null
-            ? null
-            : RegExp(r'^S(\d+)\s*E(\d+)', caseSensitive: false)
-                .firstMatch(after!.next!.name);
-        final series = XtreamSeries(
-          seriesId: c.seriesId!,
-          playlistId: c.playlistId,
-          name: c.seriesName ?? c.name,
-          categoryId: '',
-          coverUrl: c.seriesCoverUrl,
-        );
-        final showKey = FollowedShow.iptvKey(c.playlistId, c.seriesId!);
-        final notice = noticeFor(showKey);
-        items.add((
-          at: notice != null ? noticeAt[showKey]! : i,
-          item: _HomeItem(
+    final cards = <_HomeItem>[];
+    // The cards themselves come from continueWatchingEntries (shared with
+    // the AI apps' watched tool): same titles, same order.
+    for (final e in continueWatchingEntries(
+        playback: playback,
+        storage: storage,
+        archive: archive,
+        alerts: alerts,
+        playlists: playlists,
+        hub: hub,
+        now: now)) {
+      if (cards.length >= 20) break;
+      final notice = e.notice;
+      final airs = e.airs == null ? null : _airsIn(e.airs!, now);
+      switch (e.kind) {
+        case ContinueKind.episode:
+          final c = e.channel!;
+          final series = XtreamSeries(
+            seriesId: c.seriesId!,
+            playlistId: c.playlistId,
+            name: c.seriesName ?? c.name,
+            categoryId: '',
+            coverUrl: c.seriesCoverUrl,
+          );
+          final showKey = FollowedShow.iptvKey(c.playlistId, c.seriesId!);
+          cards.add(_HomeItem(
             key: 'cw:${c.id}',
             removeFromHistory: () async {
               if (notice != null) await alerts?.dismiss(showKey);
               await playback.removeFromHistory(c);
             },
-            title: c.seriesName ?? c.name,
+            title: e.title,
             subtitle: notice != null
                 ? _noticeLine(notice)
-                : !finished
+                : !e.finished
                     ? c.name
-                    : nextCode != null
-                        ? tr('Next: {p}', {
-                            'p':
-                                'S${int.parse(nextCode.group(1)!)} E${int.parse(nextCode.group(2)!)}'
-                          })
+                    : e.nextCode != null
+                        ? tr('Next: {p}', {'p': e.nextCode!})
                         : (c.seriesName ?? c.name),
             description: notice?.episodeTitle,
-            tag: notice != null ? tr('NEW') : airsFor(showKey),
+            tag: notice != null ? tr('NEW') : airs,
             tagHighlight: notice != null,
             imageUrl: c.backdropUrl ?? c.seriesCoverUrl ?? c.logoUrl,
             backdropUrl: c.backdropUrl,
-            progress: finished ? null : storage.getWatchedFraction(c.id),
+            progress: e.progress,
             // A new episode is on the show page; this one is the old one.
             // A finished one: OK opens the show page at the next one.
-            resume: notice == null && !finished ? c : null,
+            resume: notice == null && !e.finished ? c : null,
             open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
                 builder: (_) => SeriesDetailScreen(series: series))),
-          )
-        ));
-      } else if (!isEpisode) {
-        items.add((
-          at: i,
-          item: _HomeItem(
+          ));
+        case ContinueKind.movie:
+          final c = e.channel!;
+          cards.add(_HomeItem(
             key: 'cw:${c.id}',
             removeFromHistory: () => playback.removeFromHistory(c),
             title: c.name,
             subtitle: tr('Movie'),
             imageUrl: c.backdropUrl ?? c.posterUrl ?? c.logoUrl,
             backdropUrl: c.backdropUrl,
-            progress: storage.getWatchedFraction(c.id),
+            progress: e.progress,
             resume: c,
             open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
                 builder: (_) => MovieDetailScreen(channel: c))),
-          )
-        ));
-      }
-    }
-
-    // Movies paused on Trakt / Simkl (another device, another app) that
-    // this device never played, by the time of their pause among this
-    // device's plays (cillfog, Discord, 2026-12-08). A play here wins.
-    if (playlists) {
-      final paused =
-          TrackerSync.instance.pausedMoviesFor(storage.getActiveViewerId());
-      final playedAt =
-          paused.isEmpty ? const <String, int>{} : storage.getPlayedAt();
-      final here = {for (final c in played) c.id};
-      for (final m in paused) {
-        final c = m.channel;
-        if (here.contains(c.id) || storage.isFullyWatched(c.id)) continue;
-        final when = m.pausedAt.millisecondsSinceEpoch;
-        // Before the first play here older than the pause; plays from
-        // before play times were kept count as newer.
-        num at = played.length;
-        for (var i = 0; i < played.length; i++) {
-          final t = playedAt[played[i].id];
-          if (t != null && t < when) {
-            at = i - 0.5;
-            break;
-          }
-        }
-        items.add((
-          at: at,
-          item: _HomeItem(
+          ));
+        case ContinueKind.trackerMovie:
+          final c = e.channel!;
+          cards.add(_HomeItem(
             key: 'cw:${c.id}',
             removeFromHistory: () =>
                 TrackerSync.instance.hidePausedMovie(storage, c.id),
@@ -1012,102 +944,58 @@ class _HomeScreenState extends State<HomeScreen> {
             subtitle: tr('Movie'),
             imageUrl: c.backdropUrl ?? c.posterUrl ?? c.logoUrl,
             backdropUrl: c.backdropUrl,
-            progress: storage.getWatchedFraction(c.id) ?? m.progress,
+            progress: e.progress,
             resume: c,
             open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
                 builder: (_) => MovieDetailScreen(channel: c))),
-          )
-        ));
+          ));
+        case ContinueKind.hub:
+          final entry = e.hub!;
+          final source = entry.source, meta = entry.meta;
+          final showKey = FollowedShow.hubKey(source.manifestUrl, meta.id);
+          final followed = e.followed;
+          cards.add(_HomeItem(
+            key: 'hub:${source.key}:${meta.id}',
+            removeFromHistory: () async {
+              if (notice != null) await alerts?.dismiss(showKey);
+              await archive.removeFromHistory(source, meta);
+            },
+            title: meta.name,
+            subtitle: notice != null
+                ? _noticeLine(notice)
+                : entry.episodeLabel.isNotEmpty
+                    ? entry.episodeLabel
+                    : source.name,
+            tag: notice != null ? tr('NEW') : airs,
+            tagHighlight: notice != null,
+            imageUrl: meta.backgroundUrl ?? meta.posterUrl,
+            backdropUrl: meta.backgroundUrl,
+            description: notice?.episodeTitle ?? meta.description,
+            progress: e.progress,
+            // The new episode is on the show's page (opening it reads the
+            // notice); resuming would play the old one.
+            open: followed != null
+                ? (ctx) => _openFollowed(ctx, followed)
+                : (ctx) => openArchiveContinuation(ctx, entry),
+          ));
+        case ContinueKind.notice:
+          final n = notice!, show = e.followed!;
+          cards.add(_HomeItem(
+            key: 'ne:${n.showKey}',
+            title: n.title,
+            subtitle: _noticeLine(n),
+            description: n.episodeTitle,
+            imageUrl: show.backdropUrl ?? show.posterUrl,
+            backdropUrl: show.backdropUrl,
+            tag: tr('NEW'),
+            tagHighlight: true,
+            removeLabel: 'Dismiss',
+            removeFromHistory: () => alerts!.dismiss(n.showKey),
+            open: (ctx) => _openFollowed(ctx, show),
+          ));
       }
     }
-
-    // Media Hub (add-ons / debrid / Jellyfin): its own history, in the
-    // order of its last plays (their place among every play).
-    for (final entry in [
-      if (hub) ...[
-        ...archive.continueWatching(ArchiveType.movie),
-        ...archive.continueWatching(ArchiveType.series),
-      ],
-    ]) {
-      final source = entry.source, meta = entry.meta;
-      // Matched by the played episode's own id: a show opened from "More
-      // like this" has a tmdb: id while its episodes keep IMDb ids
-      // (tt…:1:2), so a show-id prefix never matched and the show sank to
-      // the end of the row, past the 20 cards shown (owner, 2026-11-13).
-      final vod = 'arc_vod_${source.key}_${meta.id}';
-      final ep = 'arc_ep_${source.key}_';
-      final episodes = {
-        for (final v in meta.videos) '$ep${v.id}',
-        if (entry.episode case final v?) '$ep${v.id}',
-      };
-      var at = played.indexWhere((c) =>
-          c.rawId == vod ||
-          episodes.contains(c.rawId) ||
-          c.rawId.startsWith('$ep${meta.id}'));
-      if (at < 0) at = played.length;
-      final showKey = FollowedShow.hubKey(source.manifestUrl, meta.id);
-      final series = meta.type == ArchiveType.series;
-      final notice = series ? noticeFor(showKey) : null;
-      final followed = notice == null ? null : alerts?.show(showKey);
-      items.add((
-        at: notice != null ? noticeAt[showKey]! : at,
-        item: _HomeItem(
-          key: 'hub:${source.key}:${meta.id}',
-          removeFromHistory: () async {
-            if (notice != null) await alerts?.dismiss(showKey);
-            await archive.removeFromHistory(source, meta);
-          },
-          title: meta.name,
-          subtitle: notice != null
-              ? _noticeLine(notice)
-              : entry.episodeLabel.isNotEmpty
-                  ? entry.episodeLabel
-                  : source.name,
-          tag: notice != null
-              ? tr('NEW')
-              : series
-                  ? airsFor(showKey)
-                  : null,
-          tagHighlight: notice != null,
-          imageUrl: meta.backgroundUrl ?? meta.posterUrl,
-          backdropUrl: meta.backgroundUrl,
-          description: notice?.episodeTitle ?? meta.description,
-          progress: entry.progress,
-          // The new episode is on the show's page (opening it reads the
-          // notice); resuming would play the old one.
-          open: followed != null
-              ? (ctx) => _openFollowed(ctx, followed)
-              : (ctx) => openArchiveContinuation(ctx, entry),
-        )
-      ));
-    }
-
-    // New episodes of shows with no card here (watched to the end), in
-    // the row of the show's kind.
-    for (final n in notices) {
-      if (tagged.contains(n.showKey)) continue;
-      final show = alerts?.show(n.showKey);
-      if (show == null || (show.isMediaHub ? !hub : !playlists)) continue;
-      items.add((
-        at: noticeAt[n.showKey]!,
-        item: _HomeItem(
-          key: 'ne:${n.showKey}',
-          title: n.title,
-          subtitle: _noticeLine(n),
-          description: n.episodeTitle,
-          imageUrl: show.backdropUrl ?? show.posterUrl,
-          backdropUrl: show.backdropUrl,
-          tag: tr('NEW'),
-          tagHighlight: true,
-          removeLabel: 'Dismiss',
-          removeFromHistory: () => alerts!.dismiss(n.showKey),
-          open: (ctx) => _openFollowed(ctx, show),
-        )
-      ));
-    }
-    items.sort((a, b) => a.at.compareTo(b.at));
-    return _HomeRow(
-        kind, _CardShape.wide, [for (final e in items.take(20)) e.item]);
+    return _HomeRow(kind, _CardShape.wide, cards);
   }
 
   /// "S1 E3 is available" / "3 new episodes - S1 E3 is available".

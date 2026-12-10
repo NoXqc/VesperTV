@@ -1633,6 +1633,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         hub:
             AppVesperHub(navigatorKey: _navigatorKey, archive: _archiveService),
         archive: _archiveService,
+        episodeAlerts: _episodeAlerts,
         profiles: AppVesperProfiles(
             navigatorKey: _navigatorKey,
             viewers: _viewerProfileService,

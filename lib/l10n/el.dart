@@ -5650,6 +5650,10 @@ const Map<String, String> kEl = {
   "Open on my favourite league": "Άνοιγμα στο αγαπημένο μου πρωτάθλημα",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
       "Απενεργοποιημένο: το Sports Trak ανοίγει στα Όλα τα πρωταθλήματα. Το αγαπημένο σας πρωτάθλημα κρατά το αστέρι του.",
+  "An AI app wants to mark {title} as watched.":
+      "Μια εφαρμογή AI θέλει να σημειώσει το {title} ως παρακολουθημένο.",
+  "An AI app wants to mark {title} as unwatched.":
+      "Μια εφαρμογή AI θέλει να σημειώσει το {title} ως μη παρακολουθημένο.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

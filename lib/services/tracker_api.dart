@@ -167,6 +167,32 @@ class UpNextShow {
   final int? episode;
 }
 
+/// One movie or episode an account says was watched, with when (Trakt's
+/// `last_watched_at`, Simkl's `watched_at` / `last_watched_at`): what the
+/// AI apps' watched history reads ([TrackerHistory.watchedLog]).
+class TrackerWatched {
+  const TrackerWatched({
+    required this.service,
+    required this.title,
+    required this.at,
+    this.year,
+    this.season,
+    this.episode,
+  });
+
+  /// Trakt or Simkl ([TrackerKind.label]).
+  final String service;
+
+  /// The movie's or the show's title.
+  final String title;
+  final DateTime at;
+  final String? year;
+  final int? season;
+  final int? episode;
+
+  bool get isEpisode => season != null && episode != null;
+}
+
 /// What an account has watched: episodes per show and movies, each keyed
 /// by `imdb:tt…` / `tmdb:123` ([TrackerHistory.keys]), plus [paused].
 class TrackerHistory {
@@ -174,9 +200,16 @@ class TrackerHistory {
     Map<String, Set<String>>? episodes,
     Set<String>? movies,
     List<PausedItem>? paused,
+    List<TrackerWatched>? watchedLog,
   })  : episodes = episodes ?? {},
         movies = movies ?? {},
-        paused = paused ?? [];
+        paused = paused ?? [],
+        watchedLog = watchedLog ?? [];
+
+  /// Dated watches of the last [logDays] days, newest first (titles and
+  /// dates only; the sets above say what is watched).
+  final List<TrackerWatched> watchedLog;
+  static const logDays = 400;
 
   /// Show key -> watched episodes as `season:number`.
   final Map<String, Set<String>> episodes;
@@ -198,6 +231,9 @@ class TrackerHistory {
     other.episodes
         .forEach((k, v) => episodes.putIfAbsent(k, () => <String>{}).addAll(v));
     movies.addAll(other.movies);
+    watchedLog
+      ..addAll(other.watchedLog)
+      ..sort((a, b) => b.at.compareTo(a.at));
     paused.addAll(other.paused);
     paused.sort((a, b) => b.pausedAt.compareTo(a.pausedAt));
     final seen = <String>{};
@@ -758,22 +794,46 @@ class TrackerApi {
   /// `/sync/playback`.
   Future<TrackerHistory> fetchHistory(TrackerLogin login) async {
     final h = TrackerHistory();
+    final since =
+        DateTime.now().subtract(const Duration(days: TrackerHistory.logDays));
+    void log(Object? owner, Object? at, {int? season, int? episode}) {
+      final when = DateTime.tryParse('${at ?? ''}');
+      final title = owner is Map ? owner['title']?.toString() : null;
+      if (when == null || title == null || when.isBefore(since)) return;
+      h.watchedLog.add(TrackerWatched(
+        service: login.kind.label,
+        title: title,
+        at: when,
+        year: (owner as Map)['year']?.toString(),
+        season: season,
+        episode: episode,
+      ));
+    }
+
+    int? n(Object? v) => v is num ? v.toInt() : int.tryParse('$v');
     void addShow(Object? show, Object? seasons) {
       final keys = TrackerHistory._keysOf(show is Map ? show['ids'] : null);
       if (keys.isEmpty || seasons is! List) return;
-      final eps = <String>{
-        for (final s in seasons)
-          if (s is Map)
-            for (final e in (s['episodes'] as List? ?? const []))
-              if (e is Map) '${s['number']}:${e['number']}',
-      };
+      final eps = <String>{};
+      for (final s in seasons) {
+        if (s is! Map) continue;
+        for (final e in (s['episodes'] as List? ?? const [])) {
+          if (e is! Map) continue;
+          eps.add('${s['number']}:${e['number']}');
+          log(show, e['last_watched_at'] ?? e['watched_at'],
+              season: n(s['number']), episode: n(e['number']));
+        }
+      }
       for (final k in keys) {
         h.episodes.putIfAbsent(k, () => <String>{}).addAll(eps);
       }
     }
 
-    void addMovie(Object? movie) => h.movies
-        .addAll(TrackerHistory._keysOf(movie is Map ? movie['ids'] : null));
+    void addMovie(Object? movie, Object? at) {
+      h.movies
+          .addAll(TrackerHistory._keysOf(movie is Map ? movie['ids'] : null));
+      log(movie, at);
+    }
 
     if (login.kind == TrackerKind.trakt) {
       // Without extended=progress Trakt now leaves the seasons out, so no
@@ -785,7 +845,7 @@ class TrackerApi {
       }
       final movies = await _traktPages(login, '$_trakt/sync/watched/movies');
       for (final m in movies) {
-        if (m is Map) addMovie(m['movie']);
+        if (m is Map) addMovie(m['movie'], m['last_watched_at']);
       }
     } else {
       final shows = await _getJson(login, '$_simkl/sync/all-items/shows/all',
@@ -799,9 +859,12 @@ class TrackerApi {
       for (final m in (movies is Map
           ? movies['movies'] as List? ?? const []
           : const [])) {
-        if (m is Map) addMovie(m['movie']);
+        if (m is Map) {
+          addMovie(m['movie'], m['last_watched_at'] ?? m['watched_at']);
+        }
       }
     }
+    h.watchedLog.sort((a, b) => b.at.compareTo(a.at));
     h.paused.addAll(await fetchPaused(login));
     h.paused.sort((a, b) => b.pausedAt.compareTo(a.pausedAt));
     return h;

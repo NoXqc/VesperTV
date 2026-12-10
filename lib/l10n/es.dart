@@ -5674,6 +5674,10 @@ const Map<String, String> kEs = {
   "Open on my favourite league": "Abrir en mi liga favorita",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
       "Desactivado: Sports Trak se abre en Todas las ligas. Tu liga favorita conserva su estrella.",
+  "An AI app wants to mark {title} as watched.":
+      "Una app de IA quiere marcar {title} como visto.",
+  "An AI app wants to mark {title} as unwatched.":
+      "Una app de IA quiere marcar {title} como no visto.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -390,3 +390,33 @@ after `target`. `PlaylistManager.moveGroupsWhere` takes each enabled playlist's 
 hidden groups included), puts the picked ones (in their own order) at the place and saves it with `setGroupLayout(order:)`:
 a playlist's groups move among its own, as Move Up / Down does. No TV question: Move Up / Down undoes it. Answer: count,
 the moved names (100 max), the playlists. Tests: test/vesper_group_move_tool_test.dart (4).
+
+## Watched tool: what the viewer watched (Claude, 2026-12-10, branch `claude/ai-watch-state`)
+
+A user's AI keeps a 6-title watch list and had to read Trakt through a browser to follow it (NVIDIA SHIELD, 1.0.75,
+forwarded by the owner). One new tool `watched` (`lib/services/vesper_ai/watched_tool.dart`), the profile in use's own
+data, reads ask nothing on the TV:
+- **watchlist**: every watch list title (`WatchList.load`) with a movie's percent / finished (>= 95 %,
+  `StorageService.isFullyWatched`), a show's episodes_watched / episodes_aired, next_episode (first not watched after the
+  last watched: the show page's Next up), finished (every aired episode watched), done_on_list. Shows are read each time
+  (`PlaylistManager.loadSeriesEpisodes` = get_series_info, or an M3U show's lines; Media Hub `VesperHub.details`), 4 at
+  a time, 25 s each; a failure says `progress: unknown (...)`. Restricted viewers: catalog titles they can't see are left
+  out (`visibleCatalogMovie` / `visibleCatalogShow`), and channels of a playlist off for them or a locked group.
+- **episodes** ref | name [season]: playlist or Media Hub show, each episode with an `e…` ref, watched, percent,
+  position_min, duration_min, air_date, aired false. Over 60 episodes = the next episode's season unless asked.
+- **history** [days 30, 1-365] [limit 50, 1-200]: finished movies / episodes. This TV: `PlaybackService.recentlyPlayed`
+  (30, playlists + Media Hub plays) and Media Hub's own history (`ArchiveService.recentlyWatched`, its shows' episodes);
+  date = `StorageService.getPlayedAt` (when the last play STARTED here, the only date kept; 300 titles), else "unknown".
+  Trakt / Simkl: `TrackerHistory.watchedLog` (new: `TrackerWatched` with title + Trakt `last_watched_at` / Simkl
+  `watched_at` / `last_watched_at`, last 400 days, parsed in `TrackerApi.fetchHistory`, read through
+  `TrackerSync.history()`'s 5-min cache). Same folded title + S/E from both = listed once, from this TV.
+- **continue**: Home's Continue Watching rows (playlists, media_hub), 20 each. The cards now come from
+  `continueWatchingEntries` (`lib/services/continue_watching_entries.dart`), moved out of `HomeScreen._continueRow`, which
+  maps them to cards: one list for Home and the tool. `VesperToolbox.episodeAlerts` (main.dart) gives the NEW / Airs tags.
+- **mark** ref | name [season episode] [watched false]: `TrackerSync.setLocalWatched` (the show page's hold OK) +
+  `TrackerSync.setWatched` (Trakt / Simkl) when the title has an id they know (playlist show: its TMDB id; Media Hub: its
+  IMDb id; a bare episode channel: this TV only). Remote apps: TV question "An AI app wants to mark {title} as
+  watched." / "...as unwatched." (8 languages). Watch list done / undone stays the watchlist tool's.
+Episodes and watch list shows copy Trakt / Simkl marks first (`TrackerSync.applyToSeries`), as the show page does.
+Shared Dart, every platform; nothing Android-only. vesper_help topic "watched"; remote.html row + guide.json. Tests:
+test/vesper_watched_tool_test.dart (8). AI apps must reconnect the connector to see the new tool.
