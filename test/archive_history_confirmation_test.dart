@@ -94,7 +94,8 @@ void main() {
       await tester.tap(find.text('Hold'));
       await tester.pumpAndSettle();
       expect(service.removals, 0);
-      expect(find.text('Remove "Movie" from history?'), findsOneWidget);
+      // The menu is titled with the title's name (Details first).
+      expect(find.text('Movie'), findsOneWidget);
       await tester.tap(find.text(confirm ? 'Remove from history' : 'Cancel'));
       await tester.pumpAndSettle();
       expect(service.removals, confirm ? 1 : 0);

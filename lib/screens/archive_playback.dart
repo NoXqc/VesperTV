@@ -794,7 +794,8 @@ Future<void> holdArchiveTitle(BuildContext context, ArchiveRow row,
             MediaQuery.sizeOf(context).height * .3, 0, 0),
         centered: true,
         width: 380,
-        title: tr('Remove "{title}" from history?', {'title': meta.name}),
+        // The title's name: a menu now, not the old remove question.
+        title: meta.name,
         items: [
           // Details first (Kal-el23, Discord): the title's page, to change
           // the source or the player, instead of resuming.
@@ -804,11 +805,11 @@ Future<void> holdArchiveTitle(BuildContext context, ArchiveRow row,
               label: tr('Details'),
               selected: true),
           RollDownMenuItem(
-              value: 'cancel', icon: Icons.close, label: tr('Cancel')),
-          RollDownMenuItem(
               value: 'remove',
               icon: Icons.history,
               label: tr('Remove from history')),
+          RollDownMenuItem(
+              value: 'cancel', icon: Icons.close, label: tr('Cancel')),
         ]);
     if (!context.mounted) return;
     if (choice == 'details') {
