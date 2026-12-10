@@ -5666,6 +5666,10 @@ const Map<String, String> kEs = {
   "Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.": "Muestra un código. La persona que ayuda lo escribe en VesperTV (Ajustes > Ayuda > Ayudar a alguien) o en pair.vespertv.app/help, y luego ve esta pantalla y pulsa sus botones. Tú dices que sí primero y puedes detenerlo cuando quieras.",
   "{name} is helping you · Hold Back to stop": "{name} te está ayudando · Mantén pulsado Atrás para detener",
   "{name} is helping you · Stop it in Settings > Help": "{name} te está ayudando · Detenlo en Ajustes > Ayuda",
+  // Settings > Appearance > Look > OLED black (2026-12-09).
+  "OLED black": "Negro OLED",
+  "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
+      "Un fondo negro puro, sin recuadros detrás de las filas: solo el icono y el texto, hasta que el mando esté en una fila. Solo para este perfil.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

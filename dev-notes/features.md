@@ -1764,3 +1764,13 @@ groups are one list across playlists instead of a run per playlist.
   `seriesGroups` through `mixGroupsInOrder`), but the browse rail's moves go through `_browseRailGroups` and
   `PlaylistSession.moveGroup(shown:)`, which need the same mixed branch.
 - Tests: test/mix_group_playlists_test.dart (16).
+
+## OLED black (2026-12-09, Claude, `claude/oled-black`)
+Owner's TV photo: every tabs / groups row sat on a dark-blue rounded box with a shadow (Refined finish's unfocused glass).
+Settings > Appearance > Look > **OLED black** (per viewer `vesper_oled_black`, off, synced, profile copy with the Look keys; AI key
+`oled_black`). `OledBlack` (lib/utils/oled_black.dart) is an InheritedWidget set only by `TvHomeScreen.build`; under it
+`SettingsGradientBackground` is plain black, `RefinedFinish.decorate` returns an unfocused non-artwork box unchanged (no
+tint, bevel, shadow), `_SelectableRow` / `_GroupRow` drop the 4 % white wash, `PhonePillShell` (top pill, phone tab bar) is
+black with its light edge (no gradient, sheen, shadow; frosted / V-Musik glass untouched). Focused rows keep fill + ring,
+the selected row its marker, group colours / live styles draw. Settings pages, dialogs, Home page, Media Hub: unchanged
+(no scope). The full-video guide's scrims (guide transparency) are the user's own and stay. test/oled_black_test.dart.

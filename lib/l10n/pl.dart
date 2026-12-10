@@ -5511,6 +5511,10 @@ const Map<String, String> kPl = {
   "Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.": "Pokazuje kod. Osoba pomagająca wpisuje go w VesperTV (Ustawienia > Pomoc > Pomóż komuś) lub na pair.vespertv.app/help, a potem widzi ten ekran i naciska jego przyciski. Najpierw ty mówisz tak i możesz to zatrzymać w każdej chwili.",
   "{name} is helping you · Hold Back to stop": "{name} ci pomaga · Przytrzymaj Wstecz, aby zatrzymać",
   "{name} is helping you · Stop it in Settings > Help": "{name} ci pomaga · Zatrzymaj w Ustawienia > Pomoc",
+  // Settings > Appearance > Look > OLED black (2026-12-09).
+  "OLED black": "Czerń OLED",
+  "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
+      "Czysto czarne tło, bez ramek za wierszami: tylko ikona i tekst, dopóki pilot nie znajdzie się na wierszu. Tylko dla tego profilu.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'desktop_platform.dart' show isAppleTv;
 import 'focus_look.dart';
+import 'oled_black.dart';
 
 /// Reversible glass finish. Existing stable focus wrappers supply bounded blur;
 /// decorations preserve geometry and never sample or reconfigure native video.
@@ -203,6 +204,14 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
   static BoxDecoration decorate(BuildContext context, BoxDecoration original,
       {bool focused = false, bool artwork = false, bool focusOnly = false}) {
     if (!of(context) || (focusOnly && !focused)) return original;
+    // OLED black: a box the remote isn't on keeps no glass (artwork keeps
+    // its shadow).
+    if (!focused &&
+        !artwork &&
+        original.image == null &&
+        OledBlack.of(context)) {
+      return original;
+    }
     final translucent = RefinedFinishBackdrop.of(context);
     // Every glass row, tile and button: Apple TV draws them sharp.
     final shadows = GlassBlur.shadows(<BoxShadow>[

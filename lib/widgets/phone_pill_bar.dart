@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../services/app_preferences.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/oled_black.dart';
 import '../utils/refined_finish.dart';
 
 /// Settings > Appearance > Look > Frosted tab bar (owner, 2026-12-03, a
@@ -201,25 +202,31 @@ class PhonePillShell extends StatelessWidget {
         ),
       );
     }
+    // OLED black (the TV home's top pill): black with its light edge, no
+    // glass gradient, sheen or shadow. Same widgets either way.
+    final oled = OledBlack.of(context);
     return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x9E2B3039), Color(0xB80D0F13)],
-        ),
-        borderRadius: BorderRadius.circular(radius),
-        // No blurred shadow on Apple TV (GlassBlur.shadows).
-        boxShadow: GlassBlur.shadows(const [
-          BoxShadow(color: Colors.black54, blurRadius: 14),
-        ]),
-      ),
-      child: _glass(const _GlassRimPainter(radius)),
+      decoration: oled
+          ? BoxDecoration(
+              color: Colors.black, borderRadius: BorderRadius.circular(radius))
+          : BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x9E2B3039), Color(0xB80D0F13)],
+              ),
+              borderRadius: BorderRadius.circular(radius),
+              // No blurred shadow on Apple TV (GlassBlur.shadows).
+              boxShadow: GlassBlur.shadows(const [
+                BoxShadow(color: Colors.black54, blurRadius: 14),
+              ]),
+            ),
+      child: _glass(const _GlassRimPainter(radius), sheen: !oled),
     );
   }
 
-  Widget _glass(_GlassRimPainter rim) => CustomPaint(
-        painter: const _GlassSheenPainter(radius),
+  Widget _glass(_GlassRimPainter rim, {bool sheen = true}) => CustomPaint(
+        painter: sheen ? const _GlassSheenPainter(radius) : null,
         foregroundPainter: rim,
         child: ClipRRect(
             borderRadius: BorderRadius.circular(radius - 1), child: child),

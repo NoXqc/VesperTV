@@ -248,6 +248,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "2143df44fc20ca6a",
+    "category": "Live TV",
+    "title": "A pure black TV home",
+    "answer": "The TV home turns pure black, and the tabs, groups and channels lose the box behind each row: just the icon and the name on black. The row the remote is on keeps its highlight, the open group keeps its marker, and group colours and live styles still show. Good on OLED TVs. Just for this profile.",
+    "controls": "Settings → Appearance → Look → OLED black",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "c251932bd4adae38",
     "category": "Live TV",
     "title": "A quieter look: less glow and flash",

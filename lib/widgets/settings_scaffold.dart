@@ -2,6 +2,7 @@ import 'baked_backdrop.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../utils/oled_black.dart';
 import '../utils/refined_finish.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -443,7 +444,8 @@ class _SettingsGradientBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     // Keep the original black backdrop when off. The opt-in finish adds
     // palette light using opaque stops, keeping the page readable.
-    if (!RefinedFinish.of(context)) {
+    // OLED black (the TV home): pure black, no palette light.
+    if (!RefinedFinish.of(context) || OledBlack.of(context)) {
       return const ColoredBox(color: Colors.black);
     }
     final scheme = Theme.of(context).colorScheme;
