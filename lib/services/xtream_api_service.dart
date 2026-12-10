@@ -96,7 +96,13 @@ class XtreamApiService {
     });
   }
 
-  Future<dynamic> _getJson(String action, [Map<String, String>? extra]) async {
+  Future<dynamic> _getJson(String action, [Map<String, String>? extra]) async =>
+      (await _getJsonWithHeaders(action, extra)).body;
+
+  /// [_getJson] plus the response's headers (lower-case names).
+  Future<({dynamic body, Map<String, String> headers})> _getJsonWithHeaders(
+      String action,
+      [Map<String, String>? extra]) async {
     final response = await PlainReply.get(
         _apiUri(action, extra), _headers, const Duration(seconds: 30));
     if (response.statusCode != 200) {
@@ -116,7 +122,10 @@ class XtreamApiService {
     // here is exactly what was blocking the UI thread for seconds on a
     // large provider's category response — this is the first-fetch
     // counterpart to the cache-side fix in PlaylistManager.
-    return compute(_decodeJsonBody, response.body);
+    return (
+      body: await compute(_decodeJsonBody, response.body),
+      headers: response.headers,
+    );
   }
 
   Future<List<Map<String, dynamic>>> _getList(String action,
@@ -142,7 +151,8 @@ class XtreamApiService {
   /// Verifies the credentials and account status. Throws if invalid,
   /// expired, or disabled.
   Future<void> authenticate() async {
-    final decoded = await _getJson('');
+    final reply = await _getJsonWithHeaders('');
+    final decoded = reply.body;
     if (decoded is! Map<String, dynamic>) {
       throw Exception(tr('Unexpected Xtream API response'));
     }
@@ -169,8 +179,18 @@ class XtreamApiService {
         ? DateTime.fromMillisecondsSinceEpoch(rawExpDate * 1000)
         : null;
     final serverInfo = decoded['server_info'];
-    if (serverInfo is Map) {
+    // Tuliprox's Player API path: the `X-Tuliprox-Player-Api-Path` header
+    // (same value and rules as on its M3U: web UI, web auth and the user's
+    // Player API on; uzumaki, 2026-12-10), else the older
+    // `server_info.player_api_path`, which Tuliprox is taking out of the JSON
+    // so a viewer opening it doesn't see the path.
+    final headerPath = reply.headers['x-tuliprox-player-api-path'];
+    if (headerPath != null && headerPath.isNotEmpty) {
+      Tuliprox.instance.noteServer(server, headerPath);
+    } else if (serverInfo is Map) {
       Tuliprox.instance.noteServer(server, serverInfo['player_api_path']);
+    }
+    if (serverInfo is Map) {
       serverTimeZone = serverInfo['timezone']?.toString();
       serverTimeOffset = serverTimeOffsetFrom(serverInfo);
       if (serverTimeOffset != null) {
