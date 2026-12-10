@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/services/speed_test.dart';
@@ -291,6 +291,133 @@ void main() {
       t.cancel();
       final r = await run.timeout(const Duration(seconds: 2));
       expect(r.failure, ProviderFailure.stopped);
+    });
+  });
+
+  group('Android: the native download', () {
+    late HttpServer server;
+    late String base;
+    final calls = <String>[];
+
+    setUp(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      // The test binding answers every HttpClient with 400: real local
+      // sockets here, like the group above.
+      HttpOverrides.global = null;
+      calls.clear();
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      base = 'http://127.0.0.1:${server.port}';
+      // Real bytes for the isolates (the fallback); the native fake never
+      // asks this server for its download.
+      server.listen((req) async {
+        calls.add('http ${req.uri.path}?${req.uri.query}');
+        final n = int.parse(req.uri.queryParameters['bytes'] ?? '0');
+        final block = Uint8List(64 * 1024);
+        var left = n;
+        try {
+          while (left > 0) {
+            final k = left < block.length ? left : block.length;
+            req.response.add(k == block.length ? block : block.sublist(0, k));
+            left -= k;
+            await req.response.flush();
+          }
+          await req.response.close();
+        } catch (_) {}
+      });
+      SpeedTest.debugAndroid = true;
+    });
+
+    tearDown(() async {
+      SpeedTest.debugAndroid = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SpeedTest.nativeChannel, null);
+      await server.close(force: true);
+    });
+
+    void fakeNative(Object? Function(MethodCall call, int polls) answer) {
+      var polls = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SpeedTest.nativeChannel, (call) async {
+        calls.add('native ${call.method}');
+        if (call.method == 'poll') polls++;
+        return answer(call, polls);
+      });
+    }
+
+    SpeedTest make() => SpeedTest(
+        internetBase: base,
+        downloadTime: const Duration(milliseconds: 1600),
+        connections: 3);
+
+    test('reads its bytes from the native threads', () async {
+      Object? startArgs;
+      // 50 MB/s by the clock = 400 Mbit/s.
+      final clock = Stopwatch();
+      fakeNative((call, polls) {
+        if (call.method == 'start') {
+          startArgs = call.arguments;
+          clock.start();
+          return true;
+        }
+        return {
+          'bytes': clock.elapsedMilliseconds * 50000,
+          'finished': false,
+          'refusals': <Object>[],
+        };
+      });
+      final t = make();
+      final r = await t.internet();
+      expect(r, isNotNull);
+      expect(startArgs, {
+        'url': '$base/__down?bytes=25000000',
+        'connections': 3,
+      });
+      expect(r!.mbps, closeTo(400, 60));
+      expect(t.downloadPath, 'native');
+      expect(calls, contains('native stop'));
+      expect(
+          calls.where((c) => c.startsWith('http /__down?bytes=25')), isEmpty);
+    });
+
+    test('no channel (older build): the isolates read', () async {
+      // No mock handler = MissingPluginException.
+      final t = make();
+      final r = await t.internet();
+      expect(r, isNotNull);
+      expect(t.downloadPath, 'isolates');
+    });
+
+    test('a refusal from the native side is kept with its wait', () async {
+      fakeNative((call, polls) {
+        if (call.method == 'start') return true;
+        return {
+          'bytes': 0,
+          'finished': true,
+          'refusals': [
+            [429, '3352'],
+          ],
+        };
+      });
+      final t = make();
+      final r = await t.internet().timeout(const Duration(seconds: 5));
+      expect(r, isNull);
+      expect(t.refused, (status: 429, retryAfterSec: 3352));
+    });
+
+    test('Stop ends the native download at once', () async {
+      fakeNative((call, polls) {
+        if (call.method == 'start') return true;
+        return {'bytes': polls * 1000000, 'finished': false};
+      });
+      final t = SpeedTest(
+          internetBase: base,
+          downloadTime: const Duration(seconds: 30),
+          connections: 2);
+      final run = t.internet();
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      t.cancel();
+      expect(await run.timeout(const Duration(seconds: 3)), isNull);
+      expect(calls, contains('native stop'));
     });
   });
 }
