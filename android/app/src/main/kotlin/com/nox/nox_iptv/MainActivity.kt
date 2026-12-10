@@ -359,6 +359,10 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/assist")
             .setMethodCallHandler(remoteAssist::handle)
 
+        // Settings > Help > Speed test: the internet download with native TLS (SpeedTestDownload.kt).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/speedtest")
+            .setMethodCallHandler { call, result -> SpeedTestDownload.handle(call, result) }
+
         // Settings > Startup > Open by itself (AutoStart.kt).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/auto_start")
             .setMethodCallHandler { call, result -> AutoStart.handle(this, call, result) }

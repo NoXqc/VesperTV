@@ -8,6 +8,9 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
 import '../models/channel.dart';
 import 'app_log.dart';
 
@@ -17,19 +20,24 @@ import 'app_log.dart';
 ///
 /// 1. **Internet**: Cloudflare's public speed test (speed.cloudflare.com, no
 ///    account or key): a few pings, then about 8 s of download over 4
-///    connections (stops at 300 MB on a fast line). Each connection reads on
-///    its own isolate: on the main one, TLS + the UI shared one core and the
-///    Homatics measured 55 Mbit/s where its own curl got 112-138 (owner,
-///    2026-11-30, Wi-Fi 6 at 1200 Mbit/s).
+///    connections (stops at 300 MB on a fast line: Cloudflare answers 429
+///    after a few hundred MB in a row from one address). On Android the bytes
+///    are read by native threads (SpeedTestDownload.kt, Android's own TLS):
+///    Dart's HttpClient was the limit on a box's small cores. Homatics on the
+///    owner's 1 Gbit line, wired (2026-12-10): 4 isolates 188 Mbit/s, the box's
+///    curl 795 on ONE connection; the same 4-isolate test on the PC 596. On
+///    the main isolate it had been 55 where curl got 112-138 (2026-11-30, Wi-Fi
+///    6). Elsewhere (and on Android without the channel) each connection reads
+///    on its own isolate. The Send-log line names the path (native / isolates).
 /// 2. **Provider**: one live channel over a single connection for 10 s, like
 ///    the player opens it. The channel's own clock says how much picture came
 ///    in: MPEG-TS by its PCR ([TsClock]), HLS by its segments' lengths. More
 ///    seconds of picture than seconds of waiting = it keeps up; fewer = it
 ///    buffers whatever the internet test said.
 ///
-/// Plain `dart:io` [HttpClient]: the same code on Android, Apple TV, iPhone
-/// and computers. The screen stops whatever plays first (one-connection
-/// accounts).
+/// Plain `dart:io` [HttpClient] for everything else (the pings, the
+/// provider): the same code on Android, Apple TV, iPhone and computers. The
+/// screen stops whatever plays first (one-connection accounts).
 class SpeedTest {
   SpeedTest({
     this.internetBase = 'https://speed.cloudflare.com',
@@ -52,6 +60,7 @@ class SpeedTest {
   bool _cancelled = false;
   final _clients = <HttpClient>[];
   final _isolates = <Isolate>[];
+  _ByteSource? _source;
 
   bool get cancelled => _cancelled;
 
@@ -76,6 +85,7 @@ class SpeedTest {
       i.kill(priority: Isolate.immediate);
     }
     _isolates.clear();
+    _source?.stop();
   }
 
   HttpClient _client() {
@@ -116,7 +126,8 @@ class SpeedTest {
         mbps: download.mbps, pingMs: ping, bytes: download.bytes);
     AppLog.add('SpeedTest: internet ${result.mbps.toStringAsFixed(1)} Mbit/s '
         '(${(download.bytes / 1e6).toStringAsFixed(0)} MB in '
-        '${download.seconds.toStringAsFixed(1)} s, $connections connections), '
+        '${download.seconds.toStringAsFixed(1)} s, $connections connections, '
+        '$_path), '
         'ping ${ping == null ? '-' : '$ping ms'}');
     return result;
   }
@@ -183,66 +194,50 @@ class SpeedTest {
     return null;
   }
 
+  /// The Android channel to [SpeedTestDownload.kt]; tests set a mock handler.
+  static const nativeChannel = MethodChannel('vespertv/speedtest');
+
+  /// Tests: pretend to be (or not be) Android. Null = the real platform.
+  @visibleForTesting
+  static bool? debugAndroid;
+
+  static bool get _android => debugAndroid ?? Platform.isAndroid;
+
+  /// Which path read the last download: `native` or `isolates`.
+  String? get downloadPath => _path;
+  String? _path;
+
   Future<({double mbps, int bytes, double seconds})?> _download(
       void Function(SpeedProgress)? onProgress) async {
     final url = '$internetBase/__down?bytes=$_chunkBytes';
     final sw = Stopwatch()..start();
-    var total = 0;
-    var finished = 0;
-    final allDone = Completer<void>();
-    final stops = <SendPort>[];
-    final inbox = ReceivePort();
-    inbox.listen((m) {
-      if (m is SendPort) {
-        stops.add(m);
-      } else if (m is List && m.length == 2) {
-        // A worker's refusal: [status, Retry-After].
-        _noteRefused(m[0] as int, m[1] as String?);
-      } else if (m is int) {
-        if (m >= 0) {
-          total += m;
-        } else if (++finished >= connections && !allDone.isCompleted) {
-          allDone.complete();
-        }
-      }
-    });
-    final mine = <Isolate>[];
-    try {
-      for (var i = 0; i < connections && !_cancelled; i++) {
-        final isolate = await Isolate.spawn(
-            _downloadWorker, (url: url, port: inbox.sendPort),
-            debugName: 'speed-test-$i');
-        mine.add(isolate);
-        _isolates.add(isolate);
-      }
-    } catch (_) {
-      // Isolates refused: whatever started still counts.
-    }
-    if (mine.isEmpty) {
-      inbox.close();
-      return null;
-    }
-    // Workers that never started never say "done".
-    finished += connections - mine.length;
+    _ByteSource? source;
+    if (_android) source = await _NativeBytes.start(url, connections);
+    source ??= await _IsolateBytes.start(url, connections, this);
+    if (source == null) return null;
+    _source = source;
+    _path = source.name;
+    source.clock = sw;
+    if (_cancelled) source.stop();
 
+    final allDone = Completer<void>();
+    source.onFinished = () {
+      if (!allDone.isCompleted) allDone.complete();
+    };
     final meter = RateMeter();
     var warmBytes = -1;
     var warmMs = 0;
-    var stopped = false;
-    void stopAll() {
-      if (stopped) return;
-      stopped = true;
-      for (final p in stops) {
-        p.send(null);
-      }
-    }
 
     final ticker = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      source!.tick(_noteRefused);
       final ms = sw.elapsedMilliseconds;
-      meter.add(ms, total);
-      if (warmBytes < 0 && ms >= _warmUp.inMilliseconds) {
+      final total = source.total;
+      // When that count was read (the native one comes a poll late).
+      final at = source.countedAt ?? ms;
+      meter.add(at, total);
+      if (warmBytes < 0 && at >= _warmUp.inMilliseconds) {
         warmBytes = total;
-        warmMs = ms;
+        warmMs = at;
       }
       onProgress?.call(SpeedProgress(SpeedStage.download,
           mbps: meter.mbps,
@@ -250,23 +245,16 @@ class SpeedTest {
       if (_cancelled ||
           ms >= downloadTime.inMilliseconds ||
           total >= downloadCap) {
-        stopAll();
+        source.stop();
         if (!allDone.isCompleted) allDone.complete();
       }
     });
     await allDone.future;
     ticker.cancel();
-    stopAll();
-    final ms = sw.elapsedMilliseconds;
-    final got = total;
-    // Their last counts are late by at most a tick: the result is taken now.
-    Timer(const Duration(seconds: 2), () {
-      for (final i in mine) {
-        i.kill(priority: Isolate.immediate);
-        _isolates.remove(i);
-      }
-      inbox.close();
-    });
+    var ms = sw.elapsedMilliseconds;
+    final got = await source.finish(_noteRefused);
+    ms = source.countedAt ?? ms;
+    _source = null;
     if (got <= 0 || _cancelled) return null;
     // After the first second (connections opening, TCP speeding up); a fast
     // line that hit the cap early counts it all.
@@ -940,5 +928,206 @@ class HlsPlaylist {
       }
     }
     return HlsPlaylist._(variants, segments, sequence, ended, target);
+  }
+}
+
+/// Where the internet download's bytes come from: native threads on Android
+/// ([_NativeBytes]), isolates everywhere else and as Android's fallback
+/// ([_IsolateBytes]).
+abstract class _ByteSource {
+  String get name;
+
+  /// Bytes read so far, all connections together.
+  int get total;
+
+  /// The test's clock (set by `_download`).
+  Stopwatch? clock;
+
+  /// When [total] was counted on [clock]; null = now.
+  int? get countedAt => null;
+
+  /// Every connection ended by itself (refused, failed, nothing to read).
+  void Function()? onFinished;
+
+  /// Every 250 ms: fresh counts, refusals handed to [refused].
+  void tick(void Function(int status, String? retryAfter) refused);
+
+  /// Ends every connection now.
+  void stop();
+
+  /// After the test: stops, and the final count (the result is taken now).
+  Future<int> finish(void Function(int status, String? retryAfter) refused);
+}
+
+class _IsolateBytes extends _ByteSource {
+  _IsolateBytes._(this._owner);
+
+  final SpeedTest _owner;
+  final _inbox = ReceivePort();
+  final _stops = <SendPort>[];
+  final _mine = <Isolate>[];
+  final _refusals = <List<Object?>>[];
+  var _total = 0;
+  var _finished = 0;
+  var _stopped = false;
+
+  @override
+  String get name => 'isolates';
+  @override
+  int get total => _total;
+
+  static Future<_IsolateBytes?> start(
+      String url, int connections, SpeedTest owner) async {
+    final s = _IsolateBytes._(owner);
+    s._inbox.listen((m) {
+      if (m is SendPort) {
+        s._stops.add(m);
+        if (s._stopped) m.send(null);
+      } else if (m is List && m.length == 2) {
+        // A worker's refusal: [status, Retry-After].
+        s._refusals.add(m);
+      } else if (m is int) {
+        if (m >= 0) {
+          s._total += m;
+        } else if (++s._finished >= connections) {
+          s.onFinished?.call();
+        }
+      }
+    });
+    try {
+      for (var i = 0; i < connections && !owner._cancelled; i++) {
+        final isolate = await Isolate.spawn(
+            SpeedTest._downloadWorker, (url: url, port: s._inbox.sendPort),
+            debugName: 'speed-test-$i');
+        s._mine.add(isolate);
+        owner._isolates.add(isolate);
+      }
+    } catch (_) {
+      // Isolates refused: whatever started still counts.
+    }
+    if (s._mine.isEmpty) {
+      s._inbox.close();
+      return null;
+    }
+    // Workers that never started never say "done".
+    s._finished += connections - s._mine.length;
+    return s;
+  }
+
+  void _hand(void Function(int, String?) refused) {
+    for (final r in _refusals) {
+      refused(r[0] as int, r[1] as String?);
+    }
+    _refusals.clear();
+  }
+
+  @override
+  void tick(void Function(int, String?) refused) => _hand(refused);
+
+  @override
+  void stop() {
+    if (_stopped) return;
+    _stopped = true;
+    for (final p in _stops) {
+      p.send(null);
+    }
+  }
+
+  @override
+  Future<int> finish(void Function(int, String?) refused) async {
+    stop();
+    _hand(refused);
+    final got = _total;
+    // Their last counts are late by at most a tick: the result is taken now.
+    Timer(const Duration(seconds: 2), () {
+      for (final i in _mine) {
+        i.kill(priority: Isolate.immediate);
+        _owner._isolates.remove(i);
+      }
+      _inbox.close();
+    });
+    return got;
+  }
+}
+
+class _NativeBytes extends _ByteSource {
+  var _total = 0;
+  int? _at;
+  var _refusalsSeen = 0;
+  var _polling = false;
+  var _finished = false;
+  Future<Object?>? _stopCall;
+
+  @override
+  String get name => 'native';
+  @override
+  int? get countedAt => _at;
+  @override
+  int get total => _total;
+
+  static MethodChannel get _ch => SpeedTest.nativeChannel;
+
+  /// Null when the channel isn't there (an older build, a platform without
+  /// it) or refused: the isolates take over.
+  static Future<_NativeBytes?> start(String url, int connections) async {
+    try {
+      await _ch.invokeMethod<Object?>(
+          'start', {'url': url, 'connections': connections});
+      return _NativeBytes();
+    } on MissingPluginException {
+      return null;
+    } on PlatformException catch (e) {
+      AppLog.add('SpeedTest: native download refused (${e.code}), '
+          'using isolates');
+      return null;
+    }
+  }
+
+  void _take(Object? m, void Function(int, String?) refused) {
+    if (m is! Map) return;
+    final bytes = m['bytes'];
+    if (bytes is int && bytes >= _total) {
+      _total = bytes;
+      _at = clock?.elapsedMilliseconds;
+    }
+    final list = m['refusals'];
+    if (list is List) {
+      for (; _refusalsSeen < list.length; _refusalsSeen++) {
+        final r = list[_refusalsSeen];
+        if (r is List && r.isNotEmpty && r[0] is int) {
+          refused(r[0] as int, r.length > 1 ? r[1] as String? : null);
+        }
+      }
+    }
+    if (m['finished'] == true && !_finished) {
+      _finished = true;
+      onFinished?.call();
+    }
+  }
+
+  @override
+  void tick(void Function(int, String?) refused) {
+    if (_polling || _stopCall != null) return;
+    _polling = true;
+    _ch.invokeMethod<Object?>('poll').then((m) {
+      if (_stopCall == null) _take(m, refused);
+    }, onError: (_) {}).whenComplete(() => _polling = false);
+  }
+
+  @override
+  void stop() {
+    _stopCall ??= _ch.invokeMethod<Object?>('stop').catchError((_) => null);
+  }
+
+  @override
+  Future<int> finish(void Function(int, String?) refused) async {
+    stop();
+    try {
+      // The native side's last count, taken as it stopped.
+      _take(await _stopCall!.timeout(const Duration(seconds: 2)), refused);
+    } catch (_) {
+      // The last poll's count stands.
+    }
+    return _total;
   }
 }
