@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -81,8 +80,9 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('vespertv/assist'),
             (call) async {
-      if (call.method == 'key')
+      if (call.method == 'key') {
         injected.add(call.arguments as Map<Object?, Object?>);
+      }
       return null;
     });
   });

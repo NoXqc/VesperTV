@@ -152,8 +152,9 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
           : tr('Their channel couldn\'t be reloaded.'),
       _ => null,
     };
-    if (text != null)
+    if (text != null) {
       _showNote(text, seconds: r.action == AssistActions.sendLog ? 30 : 6);
+    }
   }
 
   void _showNote(String text, {int seconds = 6}) {
