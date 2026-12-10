@@ -5522,6 +5522,10 @@ const Map<String, String> kPl = {
       "Wyłączone: Sports Trak otwiera się na Wszystkich ligach. Twoja ulubiona liga zachowuje gwiazdkę.",
   // Continue Watching: hold OK > Details (the title's page).
   "Details": "Szczegóły",
+  "An AI app wants to mark {title} as watched.":
+      "Aplikacja AI chce oznaczyć {title} jako obejrzane.",
+  "An AI app wants to mark {title} as unwatched.":
+      "Aplikacja AI chce oznaczyć {title} jako nieobejrzane.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

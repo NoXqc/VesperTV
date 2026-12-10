@@ -5677,6 +5677,10 @@ const Map<String, String> kEs = {
       "Desactivado: Sports Trak se abre en Todas las ligas. Tu liga favorita conserva su estrella.",
   // Continue Watching: hold OK > Details (the title's page).
   "Details": "Detalles",
+  "An AI app wants to mark {title} as watched.":
+      "Una app de IA quiere marcar {title} como visto.",
+  "An AI app wants to mark {title} as unwatched.":
+      "Una app de IA quiere marcar {title} como no visto.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

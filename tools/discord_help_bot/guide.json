@@ -1896,6 +1896,14 @@
     "url": "https://vespertv.app/remote.html#Vesper%20AI"
   },
   {
+    "id": "abed2b2cf5b8dcee",
+    "category": "Vesper AI",
+    "title": "What you watched, for your AI",
+    "answer": "Linked AI apps and your own AI can read what this profile watched: each watch list title's progress (episodes watched out of those aired, the next episode, a movie's percent, finished, when you last watched it), a show's episodes with their watched mark and where you stopped (playlist shows and Media Hub), movies and episodes you finished lately (from this TV, and from Trakt or Simkl when signed in, each saying where it comes from), and your Continue Watching rows. Reading asks nothing on the TV. An AI can also mark a movie or an episode watched or unwatched, like holding OK on an episode; Ask on the TV first asks you to OK it, and the mark goes to Trakt or Simkl too when the title is known there. A date VesperTV never kept is said to be unknown, not guessed.",
+    "controls": "Ask your AI: how far am I in my shows · what did I watch this month · mark episode 3 as watched",
+    "url": "https://vespertv.app/remote.html#Vesper%20AI"
+  },
+  {
     "id": "4d7d0101d74550d2",
     "category": "Vesper AI",
     "title": "Vesper AI privacy",

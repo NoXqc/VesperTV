@@ -5653,6 +5653,10 @@ const Map<String, String> kEl = {
       "Απενεργοποιημένο: το Sports Trak ανοίγει στα Όλα τα πρωταθλήματα. Το αγαπημένο σας πρωτάθλημα κρατά το αστέρι του.",
   // Continue Watching: hold OK > Details (the title's page).
   "Details": "Λεπτομέρειες",
+  "An AI app wants to mark {title} as watched.":
+      "Μια εφαρμογή AI θέλει να σημειώσει το {title} ως παρακολουθημένο.",
+  "An AI app wants to mark {title} as unwatched.":
+      "Μια εφαρμογή AI θέλει να σημειώσει το {title} ως μη παρακολουθημένο.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

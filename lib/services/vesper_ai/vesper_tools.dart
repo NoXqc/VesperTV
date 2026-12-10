@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:video_player_hdr/video_player_hdr.dart';
@@ -30,11 +30,13 @@ import '../archive_stream_size.dart';
 import '../audio_track_preferences.dart';
 import '../channel_copy_fallback.dart';
 import '../channel_name_events.dart';
+import '../continue_watching_entries.dart';
 import '../desktop_audio.dart';
 import '../desktop_player_control.dart';
 import '../desktop_stream_setup.dart';
 import '../device_memory_service.dart';
 import '../dispatcharr.dart';
+import '../episode_alerts.dart';
 import '../live_sources.dart';
 import '../music/music_library.dart';
 import '../music/music_lyrics.dart' show cleanSongTitle;
@@ -58,6 +60,8 @@ import '../real_4k_channels.dart';
 import '../sports_channel_countries.dart';
 import '../sports_channel_matcher.dart';
 import '../sports_service.dart';
+import '../tracker_api.dart';
+import '../tracker_sync.dart';
 import '../storage_service.dart';
 import '../stream_languages.dart';
 import '../subtitle_tracks.dart';
@@ -90,6 +94,7 @@ part 'profiles_tool.dart';
 part 'settings_tool.dart';
 part 'sources_tool.dart';
 part 'vesper_help.dart';
+part 'watched_tool.dart';
 
 /// Who asked: the viewer on the TV (voice / typing / phone microphone, or
 /// their own AI key acting for them) or an AI app linked over MCP from
@@ -178,7 +183,11 @@ class VesperToolbox {
     this.profiles,
     this.hub,
     this.archive,
+    this.episodeAlerts,
   });
+
+  /// "Notify me" shows, for the Continue Watching rows (null = none).
+  final EpisodeAlerts? episodeAlerts;
 
   /// Media Hub for the media_hub tool (null = no Media Hub).
   final VesperHub? hub;
@@ -220,6 +229,7 @@ class VesperToolbox {
       MusicTrack t => 'song:${t.videoId}',
       MusicCollection c => 'card:${c.kind.name}:${c.id}',
       MusicPlaylist p => 'vplaylist:${p.id}',
+      ShowEpisode e => e.key,
       _ => '$item',
     };
     final existing = _refOf[key];
@@ -236,6 +246,7 @@ class VesperToolbox {
       MusicTrack _ => 't',
       MusicCollection _ => 'c',
       MusicPlaylist _ => 'p',
+      ShowEpisode _ => 'e',
       _ => 's',
     };
     final ref = '$prefix${_nextRef++}';
@@ -1568,6 +1579,7 @@ final List<VesperTool> vesperTools = [
       ]
     },
   ),
+  _watchedTool,
   // Owner, 2026-11-27: styles users make, through an AI app (MCP) too.
   VesperTool(
     name: 'live_styles',

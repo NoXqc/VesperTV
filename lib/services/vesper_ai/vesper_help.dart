@@ -34,6 +34,9 @@ VesperTV tools act on the viewer's TV right now.
   add-ons already have (action catalogs lists them).
 - hub_rows: hide / show / pin / move / rename the Media Hub tab's rows
   (add-on catalogs, Continue watching…), like Customize Media Hub.
+- watched: what the viewer watched: the watch list's progress, a show's
+  episodes (watched, resume point), recently finished titles, Continue
+  Watching, mark watched / unwatched. Read topic "watched" first.
 - favorites: also move one favourite or set the whole favourites order.
 - game_channel: save which channel a Sports Trak game card plays. Read
   topic "sports" first.
@@ -451,13 +454,55 @@ Example "make a profile for Emma that only sees the kids channels":
 profiles create name "Emma" kids true -> parental allow_groups profile
 "Emma" contains "kids" preview true -> show the list, drop doubtful ones by
 using more precise words -> allow_groups without preview (PIN on the TV).''',
+  'watched': '''
+WHAT THE VIEWER WATCHED (tool watched)
+
+All of it is the profile in use's own data (each profile has its own), on
+this TV, plus the profile's Trakt / Simkl accounts when signed in (their
+marks are copied onto this TV's titles as they are read). Reading asks
+nothing on the TV; mark may ask the viewer to press OK.
+
+Watched = played to 95 % or more, or marked watched (hold OK on an
+episode, Trakt / Simkl, this tool). A percent known only from Trakt /
+Simkl has no position_min.
+
+- watchlist: every title on the watch list (watchlist tool) with: a
+  movie's percent and finished; a show's episodes_watched / episodes_aired,
+  next_episode (season, episode, title, aired, air_date), finished (every
+  aired episode watched); last_watched with last_watched_source (this TV,
+  Trakt, Simkl) or "unknown" (nothing kept a date: never guess one).
+  done_on_list = the viewer ticked it done on the list (watchlist done).
+  A show's episodes are read from its provider each time (a few seconds).
+- episodes ref | name [season]: every episode of a playlist show or a Media
+  Hub show (ref from search, media_hub search or watchlist) with ref,
+  watched, percent, position_min, duration_min, air_date, aired false for
+  ones still to come. More than 60 episodes: the next episode's season
+  only, unless season is given.
+- history [days 30] [limit 50]: movies and episodes finished lately,
+  newest first. source "this TV" (from: playlist or Media Hub; date = when
+  its last play started here, unknown when it played before dates were
+  kept) or Trakt / Simkl (their watched date). The same title from both is
+  listed once, from this TV.
+- continue: the Home page's Continue Watching rows as they are: playlists
+  and media_hub, with episode, percent, position_min, next_episode (a
+  finished episode's show stays for the next one), new_episode (a followed
+  show's new one), next_airs.
+- mark ref [watched false]: a movie or an episode ref (episodes gives
+  them), or ref / name of a show with season and episode, or a movie name.
+  Also sent to the profile's Trakt / Simkl accounts when the title has an
+  id they know (the answer says). To tick a watch list title done, use
+  the watchlist tool's done / undone.
+
+Example "how far am I in my shows?": watched watchlist, then for a show
+the viewer names: watched episodes ref.''',
 };
 
 final _vesperHelpTool = VesperTool(
   name: 'vesper_help',
   description: 'The manual for VesperTV\'s tools: what they can do, their '
       'rules and limits, with examples. Topics: "overview", '
-      '"playlist_editor", "epg_matching", "sports", "music", "profiles". '
+      '"playlist_editor", "epg_matching", "sports", "music", "profiles", '
+      '"watched". '
       'Read the topic before playlist_editor, epg_matching, game_channel, '
       'profiles, parental or making music playlists.',
   schema: {

@@ -5508,6 +5508,10 @@ const Map<String, String> kUk = {
       "Вимкнено: Sports Trak відкривається на Усіх лігах. Ваша улюблена ліга зберігає свою зірочку.",
   // Continue Watching: hold OK > Details (the title's page).
   "Details": "Деталі",
+  "An AI app wants to mark {title} as watched.":
+      "ШІ-застосунок хоче позначити {title} як переглянуте.",
+  "An AI app wants to mark {title} as unwatched.":
+      "ШІ-застосунок хоче позначити {title} як непереглянуте.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
