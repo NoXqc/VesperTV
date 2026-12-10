@@ -5635,7 +5635,7 @@ const Map<String, String> kEl = {
   "They will see VesperTV's screen and press its buttons until you stop it. Only say yes if they read you this number:": "Θα δει την οθόνη του VesperTV και θα πατά τα κουμπιά του μέχρι να το σταματήσεις. Πες ναι μόνο αν σου διαβάσει αυτόν τον αριθμό:",
   "Yes, let them help": "Ναι, να βοηθήσει",
   "{name} is helping you": "Σε βοηθά: {name}",
-  "They see VesperTV's screen and can press its buttons. You can keep using the remote too. To stop: press Stop here, or hold Back for 3 seconds anywhere.": "Βλέπει την οθόνη του VesperTV και μπορεί να πατά τα κουμπιά του. Μπορείς να συνεχίσεις να χρησιμοποιείς και το τηλεχειριστήριο. Για να σταματήσει: πάτα Διακοπή εδώ ή κράτα πατημένο το Πίσω για 3 δευτερόλεπτα οπουδήποτε.",
+  "They see VesperTV's screen and can press its buttons. You can keep using the remote too. To stop: press Stop here, or hold Back for 3 seconds anywhere.": "Βλέπει την οθόνη του VesperTV και μπορεί να πατά τα κουμπιά του. Μπορείς να συνεχίσεις να χρησιμοποιείς και το τηλεχειριστήριο. Για να το σταματήσεις: πάτα Διακοπή εδώ ή κράτα πατημένο το Πίσω για 3 δευτερόλεπτα οπουδήποτε.",
   "Get a new code": "Νέος κωδικός",
   "Remote assistance": "Απομακρυσμένη βοήθεια",
   "Let someone you trust help from their phone or TV": "Άσε κάποιον που εμπιστεύεσαι να βοηθήσει από το τηλέφωνο ή την τηλεόρασή του",
