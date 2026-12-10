@@ -7718,15 +7718,20 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Hide / Show its groups in this tab only. [allGroups] includes hidden
   /// playlists' groups (so they can be shown again), [groups] is what the
   /// column lists. [rowsAbove] counts the fixed rows including this one,
-  /// for the scroll estimate in [_jumpToGroupRow].
+  /// for the scroll estimate in [_jumpToGroupRow]. [hidden]: no row (Live TV
+  /// with Mix playlists in groups: one list, no playlist to jump to; owner,
+  /// 2026-12-10), the column is still noted for the jumps.
   Widget? _playlistsRow(
       List<M3uGroup> allGroups, List<M3uGroup> groups, PlaylistManager playlist,
       {required bool collapsed,
       required int rowsAbove,
-      String? currentPlaylistId}) {
+      String? currentPlaylistId,
+      bool hidden = false}) {
     _jumpColumn = groups;
     _jumpRowsAbove = rowsAbove;
-    if (allGroups.map((g) => g.playlistId).toSet().length < 2) return null;
+    if (hidden || allGroups.map((g) => g.playlistId).toSet().length < 2) {
+      return null;
+    }
     return _SelectableRow(
       icon: Icons.playlist_play,
       label: tr('Playlists'),
@@ -8030,8 +8035,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     final playlistsRow = _playlistsRow(allGroups, groups, playlist,
         collapsed: collapsed,
-        // Favourites + the Playlists row (+ History).
-        rowsAbove: 2 +
+        hidden: mixed,
+        // Favourites + the Playlists row (+ History); mixed: no Playlists row.
+        rowsAbove: (mixed ? 1 : 2) +
             (_showHistoryGroup ? 1 : 0) +
             (_showCatchupGroup ? 1 : 0) +
             (_showRecentGroup ? 1 : 0) +

@@ -163,13 +163,14 @@ void main() {
         const MethodChannel('vespertv/stats'), (_) async => null);
   });
 
-  Future<void> pumpHome(WidgetTester tester) async {
+  Future<void> pumpHome(WidgetTester tester, {bool mix = false}) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
       AppConstants.keyShowClock: false,
       AppConstants.keyHideCatchupGroup: true,
+      if (mix) AppConstants.keyMixGroupPlaylists: true,
     });
     final storage = StorageService();
     await storage.init();
@@ -200,7 +201,8 @@ void main() {
             home: const TvHomeScreen())));
     await tester.pumpAndSettle();
     final tabFocus = Focus.of(tester.element(find.text('TV')));
-    await tester.tap(find.text('Filler 000'));
+    // Mixed A-Z: that group is far down the one list (not built).
+    if (!mix) await tester.tap(find.text('Filler 000'));
     await tester.pumpAndSettle();
     tabFocus.requestFocus();
     await tester.pumpAndSettle();
@@ -232,6 +234,17 @@ void main() {
     if (context is Element) walk(context);
     return text;
   }
+
+  testWidgets('Mix playlists in groups: no Playlists row on Live TV',
+      (tester) async {
+    await pumpHome(tester, mix: true);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    // One mixed list: no playlist to jump to (owner, 2026-12-10).
+    expect(find.text('Playlists'), findsNothing);
+    expect(find.text('Favourites'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('jump lands on the first group, Back stays alive',
       (tester) async {
