@@ -1639,6 +1639,17 @@ class StorageService {
   Future<void> setSportsHideRedZone(bool value) =>
       _prefs.setBool(_vk(AppConstants.keySportsHideRedZone), value);
 
+  /// Sports Trak sections the viewer shows one row per league (By league
+  /// chip): section kinds `live`, `pre`, `day`, `post`.
+  Set<String> getSportsByLeague() => {
+        for (final k
+            in (_prefs.getString(_vk(AppConstants.keySportsByLeague)) ?? '')
+                .split(','))
+          if (k.isNotEmpty) k
+      };
+  Future<void> setSportsByLeague(Set<String> kinds) =>
+      _prefs.setString(_vk(AppConstants.keySportsByLeague), kinds.join(','));
+
   /// Play a reminded game on its channel when it starts (per viewer, off).
   bool getSportsAutoPlay() =>
       _prefs.getBool(_vk(AppConstants.keySportsAutoPlay)) ?? false;

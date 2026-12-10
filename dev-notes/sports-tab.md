@@ -627,3 +627,19 @@ Settings > Sports Trak > **Open on my favourite league** (per viewer, `vesper_sp
 `sports_open_favourite`). Off: `SportsScreen.initState` opens on All leagues instead of `favoriteSportsLeague` (one line, the only reader).
 The star stays: the player side panel's Live now, launcher channels and Multiview's Live now still use it. A Sports Trak opened for a
 specific game (`initialGameKey`) still goes to that game's league. Tests: sports_mode_test (3).
+
+## By league (Claude, 2026-12-10, branch `claude/sports-by-league`)
+
+Owner (Sports Mode photo, All leagues: "Later today 25 [See all]"): "Beside the see all ... a list/league ... the leagues
+goes under each other's for Today". With All leagues, a section (Live now, Later today / a picked day, Tomorrow and the next
+days, Final; not My Teams) whose games span 2+ leagues gets a **By league** chip after See all (`_byLeagueChip`). On, the
+section is one card row per league (`_splitByLeague`, viewer's league order via `_byLeague`, the section's own order inside
+a league = My Teams' games first): `_sections` returns one `_Section` per league (`id` = `kind|leagueId`, `kind` = the
+section, `head` = the first row, which keeps the title, total count and chips; `all` = every game for See all), each row
+under a `_LeagueHeader` (logo, name, count). Because each league row is a section, every row rule carries over: zones,
+`_lastCardInRow`, lazy rows / `_focusRowCard`, `_headerChipStep` (now over `_headerChipIds`: Up from the first league row's
+cards = the first chip, Down from any chip = that row). Left / Right between a header's chips (See all, By league, Open
+Multiview / Cancel) are explicit (`_onHeaderChipKey`, only with 2+ chips); Left on the first goes on to the rail as before.
+Not while picking Multiview screens. Cards layout only (Guide has its own league lines). Saved per viewer
+(`vesper_sports_by_league`, kinds live / pre / day / post: the next days share `day`). The Sports Mode feed is unchanged
+(`_feedSections` by kind). Tests: test/sports_by_league_test.dart (5).
