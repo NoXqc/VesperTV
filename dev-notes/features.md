@@ -1774,3 +1774,13 @@ tint, bevel, shadow), `_SelectableRow` / `_GroupRow` drop the 4 % white wash, `P
 black with its light edge (no gradient, sheen, shadow; frosted / V-Musik glass untouched). Focused rows keep fill + ring,
 the selected row its marker, group colours / live styles draw. Settings pages, dialogs, Home page, Media Hub: unchanged
 (no scope). The full-video guide's scrims (guide transparency) are the user's own and stay. test/oled_black_test.dart.
+
+## History as a group (2026-12-10)
+Owner: users want History "in the guide as a normal group". The TV tab's History row (sentinel `_historyColorKey`
+= `'__history__'`, also its colour key) now opens in the list / Timeline guide like Favourites: up to 30 live
+channels from `PlaybackService.recentLiveChannels` (newest first; playlists off for the viewer and PIN-locked
+groups left out, as before). `_historySnapshot` freezes the list while the group shows (a channel played from it
+would otherwise jump to the top under the remote) and is read again when History opens next. Hold OK on a channel
+there: Remove from History (`removeFromHistory`); hold OK on the row: Colour… / Delete watched history… as
+before. The old popup of 10 names (`_showHistoryPopup`) is gone. Settings > Appearance > Live TV > History group
+hides it; hidden while open = the usual fallback group. Tests: test/history_group_test.dart (5).
