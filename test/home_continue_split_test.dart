@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/models/channel.dart';
+import 'package:nox_iptv/screens/archive_detail_screen.dart';
 import 'package:nox_iptv/screens/home_screen.dart';
+import 'package:nox_iptv/screens/movie_detail_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_cache.dart';
 import 'package:nox_iptv/services/archive_service.dart';
@@ -138,6 +140,32 @@ void main() {
     expect(cardTop('Heat'), lessThan(top('Continue Watching · Media Hub')));
     expect(top('Continue Watching · Media Hub'), lessThan(cardTop('Dune')));
     expect(cardTop('Dune'), lessThan(top('Watch list')));
+
+    // Hold OK on Heat (a playlist movie) > Details, first: its page.
+    await tester.longPress(card('Heat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Details'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Details')).dy,
+        lessThan(tester.getTopLeft(find.text('Remove from history')).dy));
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MovieDetailScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(MovieDetailScreen), findsNothing);
+
+    // Dune (Media Hub): OK resumes it, hold OK > Details opens its page.
+    await tester.longPress(card('Dune'));
+    await tester.pumpAndSettle();
+    expect(find.text('Details'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Details')).dy,
+        lessThan(tester.getTopLeft(find.text('Remove from history')).dy));
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ArchiveDetailScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ArchiveDetailScreen), findsNothing);
 
     // Hold OK on Dune > Hide this row: only the Media Hub's row goes.
     await tester.longPress(card('Dune'));

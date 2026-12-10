@@ -1,5 +1,6 @@
 import '../widgets/title_hold_menu.dart';
 import '../widgets/archive_discovery_panel.dart';
+import 'archive_detail_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -770,30 +771,50 @@ Future<void> openArchiveSeries(
           )));
 }
 
+/// A Media Hub title's own page, as opening it from a row does: a show on
+/// the show page, a film on [ArchiveDetailScreen].
+Future<void> openArchiveTitlePage(
+    BuildContext context, ArchiveSource source, ArchiveMeta meta) async {
+  if (meta.type == ArchiveType.series) {
+    await openArchiveSeries(context, source, meta);
+  } else {
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ArchiveDetailScreen(source: source, preview: meta)));
+  }
+}
+
 /// Hold OK on a Media Hub title: Recently watched = out of the history,
 /// any other row = into / out of Favourites (with a short confirmation).
 Future<void> holdArchiveTitle(BuildContext context, ArchiveRow row,
     ArchiveSource source, ArchiveMeta meta) async {
   final service = context.read<ArchiveService>();
   if (row.isHistory || row.continuations != null) {
-    final confirmed = await showRollDownMenu<bool>(context,
+    final choice = await showRollDownMenu<String>(context,
         anchor: Rect.fromLTWH(MediaQuery.sizeOf(context).width / 2,
             MediaQuery.sizeOf(context).height * .3, 0, 0),
         centered: true,
         width: 380,
-        title: tr('Remove "{title}" from history?', {'title': meta.name}),
+        // The title's name: a menu now, not the old remove question.
+        title: meta.name,
         items: [
+          // Details first (Kal-el23, Discord): the title's page, to change
+          // the source or the player, instead of resuming.
           RollDownMenuItem(
-              value: false,
-              icon: Icons.close,
-              label: tr('Cancel'),
+              value: 'details',
+              icon: Icons.info_outline,
+              label: tr('Details'),
               selected: true),
           RollDownMenuItem(
-              value: true,
+              value: 'remove',
               icon: Icons.history,
               label: tr('Remove from history')),
+          RollDownMenuItem(
+              value: 'cancel', icon: Icons.close, label: tr('Cancel')),
         ]);
-    if (confirmed == true && context.mounted) {
+    if (!context.mounted) return;
+    if (choice == 'details') {
+      await openArchiveTitlePage(context, source, meta);
+    } else if (choice == 'remove') {
       await service.removeFromHistory(source, meta);
     }
     return;

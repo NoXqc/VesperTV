@@ -28,13 +28,22 @@ import 'tv_dialog_option.dart';
 /// be marked watched (owner, 2026-11-13). [external]: Open in external
 /// player (a movie on Android, owner 2026-12-03). [playOnTv]: Play on TV
 /// (phones, 2026-12-07): handled here, the caller gets null.
-enum TitleHoldAction { favorite, watched, unwatched, external, playOnTv }
+enum TitleHoldAction {
+  favorite,
+  watched,
+  unwatched,
+  external,
+  playOnTv,
+  details
+}
 
 /// [watched] is the movie's state; null for a show, which offers both
 /// (whether every episode is watched isn't known before loading them).
 /// [external]: offer Open in external player (the caller checked
 /// `ExternalPlayer.canOpen`). [playOnTv]: what Play on TV sends (a phone
 /// offers it first; picked, the TV list opens here and null comes back).
+/// [details]: a Continue Watching card's first entry, the title's own page
+/// (Kal-el23, Discord: change the source or the player instead of resuming).
 Future<TitleHoldAction?> showTitleHoldMenu(
   BuildContext context, {
   required String title,
@@ -42,6 +51,7 @@ Future<TitleHoldAction?> showTitleHoldMenu(
   bool? watched,
   bool external = false,
   PlayOnTvItem? playOnTv,
+  bool details = false,
 }) async {
   final show = watched == null;
   final action = await showGlassMenu<TitleHoldAction>(
@@ -50,11 +60,17 @@ Future<TitleHoldAction?> showTitleHoldMenu(
       child: GlassMenuDialog(
         title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
         children: [
+          if (details)
+            TvDialogOption(
+              autofocus: true,
+              onPressed: () => Navigator.pop(ctx, TitleHoldAction.details),
+              child: Text(tr('Details')),
+            ),
           if (playOnTvOption(ctx, playOnTv, TitleHoldAction.playOnTv)
               case final option?)
             option,
           TvDialogOption(
-            autofocus: true,
+            autofocus: !details,
             onPressed: () => Navigator.pop(ctx, TitleHoldAction.favorite),
             child: Text(isFavorite
                 ? tr('Remove from Favourites')
