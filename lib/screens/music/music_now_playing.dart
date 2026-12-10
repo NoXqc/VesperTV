@@ -70,6 +70,7 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
     super.initState();
     _player.addListener(_changed);
     MusicLibrary.instance?.addListener(_changed);
+    MusicLook.instance.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && (context.read<AppPreferences?>()?.isTelevision ?? false)) {
         _playNode.requestFocus();
@@ -81,6 +82,7 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
   void dispose() {
     _player.removeListener(_changed);
     MusicLibrary.instance?.removeListener(_changed);
+    MusicLook.instance.removeListener(_changed);
     _playNode.dispose();
     _panelNode.dispose();
     super.dispose();
@@ -136,7 +138,9 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
       child: Scaffold(
         backgroundColor: MusicStyle.background,
         body: Stack(children: [
-          Positioned.fill(child: _Backdrop(url: song?.thumbnailAt(60))),
+          Positioned.fill(
+              child: _Backdrop(
+                  song: song, wide: wide, panelOpen: _panel != _Panel.art)),
           SafeArea(
             child: song == null
                 ? Center(
@@ -226,9 +230,15 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
             SizedBox(
               width: art,
               child: _panel == _Panel.art
-                  ? Center(
-                      child: MusicArt(
-                          url: song.thumbnailAt(900), size: art, radius: 18))
+                  // Album art as the backdrop: the cover is the page (TV);
+                  // the controls keep their place on the right.
+                  ? (tv && MusicLook.instance.backdrop == MusicBackdrop.art
+                      ? const SizedBox.shrink()
+                      : Center(
+                          child: MusicArt(
+                              url: song.thumbnailAt(900),
+                              size: art,
+                              radius: 18)))
                   : FocusScope(node: _panelNode, child: _panelView(song)),
             ),
             SizedBox(width: tv ? 48 : 28),
@@ -398,19 +408,30 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
       };
 }
 
-/// The artwork, tiny and stretched: a soft blur for nothing (one small
-/// decode, no live blur: CLAUDE.md §10 (13)), darkened.
+/// Behind the page. The cover's colours: the artwork tiny and stretched, a
+/// soft blur for nothing (one small decode, no live blur: CLAUDE.md §10
+/// (13)), darkened. Album art: the cover itself at a real size, full
+/// screen, still (a plain image under fixed shades, nothing live: §10
+/// (19)), changing with a crossfade when the song does.
 class _Backdrop extends StatelessWidget {
-  const _Backdrop({required this.url});
+  const _Backdrop(
+      {required this.song, required this.wide, required this.panelOpen});
 
-  final String? url;
+  final MusicTrack? song;
+
+  /// TV / landscape: the controls are on the right.
+  final bool wide;
+
+  /// A panel (lyrics, queue...) shows on the left instead of the cover.
+  final bool panelOpen;
 
   @override
   Widget build(BuildContext context) {
     // V-Musik settings > Look > Now playing: the cover's colours, lighter,
-    // or plain black.
+    // plain black, or the album art.
     final look = MusicLook.instance.backdrop;
-    final link = look == MusicBackdrop.black ? null : url;
+    if (look == MusicBackdrop.art) return _art(context);
+    final link = look == MusicBackdrop.black ? null : song?.thumbnailAt(60);
     return Stack(fit: StackFit.expand, children: [
       if (link != null)
         CachedNetworkImage(
@@ -441,6 +462,74 @@ class _Backdrop extends StatelessWidget {
           ),
         ),
       ),
+    ]);
+  }
+
+  /// The cover at a real size: asked at 1280 px, decoded at the screen's
+  /// width in device pixels (at most 1920), cropped to fill.
+  Widget _art(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final decode = (media.size.width * media.devicePixelRatio)
+        .clamp(320.0, 1920.0)
+        .round();
+    final link = song?.thumbnailAt(1280);
+    return Stack(fit: StackFit.expand, children: [
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 700),
+        // Both pictures fill the page (the default stack lets a child take
+        // its own size).
+        layoutBuilder: (current, previous) => Stack(
+            fit: StackFit.expand,
+            children: [...previous, if (current != null) current]),
+        child: link == null
+            ? const SizedBox.expand(key: ValueKey('no-art'))
+            : CachedNetworkImage(
+                key: ValueKey(link),
+                cacheManager: MusicCovers.cache,
+                imageUrl: link,
+                fit: BoxFit.cover,
+                memCacheWidth: decode,
+                filterQuality: FilterQuality.medium,
+                fadeInDuration: const Duration(milliseconds: 400),
+                errorWidget: (_, __, ___) => const SizedBox.shrink(),
+              ),
+      ),
+      // Readable on a white cover: a light dim overall, darker where the
+      // title, buttons and seek bar sit (the right side of the wide page,
+      // the lower part of the tall one).
+      DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: wide
+              ? const LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  stops: [0.0, 0.4, 0.5, 1.0],
+                  colors: [
+                    Color(0x40000000),
+                    Color(0x80000000),
+                    Color(0xB8000000),
+                    Color(0xF0000000)
+                  ],
+                )
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0.0, 0.4, 1.0],
+                  colors: [
+                    Color(0x80000000),
+                    Color(0xB8000000),
+                    Color(0xF2000000)
+                  ],
+                ),
+        ),
+      ),
+      // A panel on the left (lyrics, the queue) reads over a darker side.
+      if (wide && panelOpen)
+        const FractionallySizedBox(
+          alignment: Alignment.centerLeft,
+          widthFactor: 0.5,
+          child: ColoredBox(color: Color(0x73000000)),
+        ),
     ]);
   }
 }

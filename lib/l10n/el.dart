@@ -5671,6 +5671,8 @@ const Map<String, String> kEl = {
   'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
       "Η τελευταία ενημέρωση απορρίφθηκε ({date}): ο σύνδεσμος δεν έδωσε λίστα (μια ιστοσελίδα ή μια κενή λίστα). Η αποθηκευμένη λίστα μένει.",
   "By league": "Ανά λίγκα",
+  'Album art':
+      "Εξώφυλλο του άλμπουμ",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

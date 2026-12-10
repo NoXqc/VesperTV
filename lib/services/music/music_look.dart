@@ -22,6 +22,10 @@ enum MusicBackdrop {
 
   /// Plain black.
   black,
+
+  /// The album cover itself, full screen behind the page (owner,
+  /// 2026-12-10). Older builds don't know the name and keep [cover].
+  art,
 }
 
 /// V-Musik's look (owner, 2026-12-05, after a music app's Glass page): the

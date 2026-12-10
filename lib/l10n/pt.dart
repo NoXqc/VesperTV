@@ -5708,6 +5708,8 @@ const Map<String, String> kPt = {
   'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
       "Última atualização recusada ({date}): a ligação não deu uma lista (uma página web ou uma lista vazia). A lista guardada mantém-se.",
   "By league": "Por liga",
+  'Album art':
+      "Capa do álbum",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
