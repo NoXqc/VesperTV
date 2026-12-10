@@ -155,8 +155,9 @@ class AssistHelperSession extends ChangeNotifier {
         }
         if (r.ended) return _endWith(AssistEndReason.hostLeft);
       } on AssistRelayException catch (e) {
-        if (e.problem == AssistRelayProblem.ended)
+        if (e.problem == AssistRelayProblem.ended) {
           return _endWith(AssistEndReason.hostLeft);
+        }
         if (++failures >= 4) return _endWith(AssistEndReason.network);
         await Future<void>.delayed(Duration(seconds: 2 * failures));
       }
@@ -203,8 +204,9 @@ class AssistHelperSession extends ChangeNotifier {
           route: msg['route'] as String?,
         );
       } on AssistRelayException catch (e) {
-        if (e.problem == AssistRelayProblem.ended)
+        if (e.problem == AssistRelayProblem.ended) {
           return _endWith(AssistEndReason.hostLeft);
+        }
         if (++failures >= 4) return _endWith(AssistEndReason.network);
         await Future<void>.delayed(Duration(seconds: 2 * failures));
       }
@@ -215,7 +217,9 @@ class AssistHelperSession extends ChangeNotifier {
   /// long press.
   Future<void> sendKey(int code, {int holdMs = 0}) async {
     if (_state != AssistHelperState.connected ||
-        !AssistKeyCodes.allowed.contains(code)) return;
+        !AssistKeyCodes.allowed.contains(code)) {
+      return;
+    }
     try {
       await _sendJson({'t': 'key', 'code': code, 'hold': holdMs});
     } on AssistRelayException catch (_) {}
@@ -235,7 +239,9 @@ class AssistHelperSession extends ChangeNotifier {
   /// Asks for a quick action ([AssistActions]); the answer comes on [results].
   Future<int?> sendAction(String action) async {
     if (_state != AssistHelperState.connected ||
-        !AssistActions.all.contains(action)) return null;
+        !AssistActions.all.contains(action)) {
+      return null;
+    }
     final id = _nextAction++;
     _pendingActions[id] = action;
     try {

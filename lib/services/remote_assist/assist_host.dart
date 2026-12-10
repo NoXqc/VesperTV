@@ -220,8 +220,9 @@ class AssistHost extends ChangeNotifier {
       case 'text':
         if (!active) return;
         final v = msg['v'];
-        if (v is String && v.isNotEmpty)
+        if (v is String && v.isNotEmpty) {
           _typeText(v.length > 500 ? v.substring(0, 500) : v);
+        }
       case 'action':
         if (!active) return;
         await _runAction(
@@ -265,8 +266,9 @@ class AssistHost extends ChangeNotifier {
   /// Ends the session (Mom's Stop, hold Back, leaving the screen before
   /// anyone joined, leaving VesperTV).
   Future<void> stop([AssistHostEnd why = AssistHostEnd.stopped]) async {
-    if (_state == AssistHostState.idle || _state == AssistHostState.ended)
+    if (_state == AssistHostState.idle || _state == AssistHostState.ended) {
       return;
+    }
     final sid = _sid, token = _token;
     if (active) {
       try {
@@ -278,8 +280,9 @@ class AssistHost extends ChangeNotifier {
   }
 
   void _finish(AssistHostEnd why) {
-    if (_state == AssistHostState.ended || _state == AssistHostState.idle)
+    if (_state == AssistHostState.ended || _state == AssistHostState.idle) {
       return;
+    }
     _generation++;
     _captureTimer?.cancel();
     _captureTimer = null;
@@ -321,11 +324,13 @@ class AssistHost extends ChangeNotifier {
   bool _onMomKey(KeyEvent event) {
     if (!active) return false;
     final key = event.logicalKey;
-    if (key != LogicalKeyboardKey.goBack && key != LogicalKeyboardKey.escape)
+    if (key != LogicalKeyboardKey.goBack && key != LogicalKeyboardKey.escape) {
       return false;
+    }
     final injectedUntil = _expectInjected[AssistKeyCodes.back];
-    if (injectedUntil != null && DateTime.now().isBefore(injectedUntil))
+    if (injectedUntil != null && DateTime.now().isBefore(injectedUntil)) {
       return false;
+    }
     if (event is KeyDownEvent) {
       _momBackDown = DateTime.now();
     } else if (event is KeyRepeatEvent) {
@@ -391,7 +396,11 @@ class AssistHost extends ChangeNotifier {
           ok = true;
           text = code;
         case AssistActions.reloadChannel:
-          await hooks!.reloadChannel();
+          // Answered at once: a reload waits on the provider (up to its
+          // timeouts) and the helper sees the result on the screen anyway.
+          unawaited(hooks!.reloadChannel().catchError((Object e) {
+            debugPrint('Assist: reload failed ($e)');
+          }));
           ok = true;
       }
     } catch (e) {
@@ -440,8 +449,9 @@ class AssistHost extends ChangeNotifier {
         _lastFrameAt = now;
       }
     } on AssistRelayException catch (e) {
-      if (e.problem == AssistRelayProblem.ended)
+      if (e.problem == AssistRelayProblem.ended) {
         _finish(AssistHostEnd.helperLeft);
+      }
     } catch (e) {
       debugPrint('Assist: frame skipped ($e)');
     } finally {

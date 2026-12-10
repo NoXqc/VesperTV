@@ -13,7 +13,9 @@ import 'package:http/http.dart' as http;
 /// Where the "phone not on this Wi-Fi" QR points. A tiny relay on the
 /// project's VPS (`tools/pair_relay/`): it stores one encrypted blob per
 /// session for a few minutes and never sees the key.
-const String kPairRelayBase = 'https://pair.vespertv.app';
+const String kPairRelayBase = String.fromEnvironment('VESPER_PAIR_RELAY',
+    // Only a developer's local relay test overrides it (--dart-define).
+    defaultValue: 'https://pair.vespertv.app');
 
 /// Sent on every app call to the relay so it can tell the official app from
 /// forks that kept [kPairRelayBase] (forks must run their own relay, see

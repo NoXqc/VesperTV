@@ -28,36 +28,43 @@ class RemoteAssistBanner extends StatelessWidget {
           right: 0,
           bottom: 18,
           child: IgnorePointer(
-            child: Center(
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-                decoration: BoxDecoration(
-                  color: const Color(0xE6000000),
-                  borderRadius: BorderRadius.circular(24),
-                  border:
-                      Border.all(color: const Color(0xFFF0C75E), width: 1.5),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.support_agent,
-                        color: Color(0xFFF0C75E), size: 20),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        tr('{name} is helping you · Hold Back to stop',
-                            {'name': name}),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Color(0xFFF0C75E),
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            decoration: TextDecoration.none),
+            // Above the navigator: no Material here, so the app's font and
+            // text style come from this one (else a fallback font).
+            child: Material(
+              type: MaterialType.transparency,
+              child: Center(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xE6000000),
+                    borderRadius: BorderRadius.circular(24),
+                    border:
+                        Border.all(color: const Color(0xFFF0C75E), width: 1.5),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.support_agent,
+                          color: Color(0xFFF0C75E), size: 20),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          tr('{name} is helping you · Hold Back to stop',
+                              {'name': name}),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(
+                                  color: const Color(0xFFF0C75E),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

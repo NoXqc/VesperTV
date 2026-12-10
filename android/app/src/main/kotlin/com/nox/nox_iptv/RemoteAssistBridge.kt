@@ -3,6 +3,7 @@
 package com.nox.nox_iptv
 
 import android.app.Activity
+import android.app.Instrumentation
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -73,26 +74,56 @@ class RemoteAssistBridge(private val activity: Activity) {
         )
     }
 
+    /**
+     * Through Android's input pipeline into this app's own window (no permission needed for one's own
+     * window): Back then reaches the window's back callbacks like the remote's own Back. A press dispatched
+     * straight to the activity skips that stage, and Back did nothing there (Android TV 14 emulator).
+     * Not allowed (another window on top, older firmware) = dispatched to the activity, Back = onBackPressed.
+     */
+    private val injector = Executors.newSingleThreadExecutor()
+    private val instrumentation = Instrumentation()
+
     private fun press(code: Int, hold: Long) {
+        injector.execute {
+            val down = SystemClock.uptimeMillis()
+            if (!inject(event(down, down, KeyEvent.ACTION_DOWN, code, 0))) return@execute fallback(code, hold)
+            if (hold > 0) {
+                // the remote's own rhythm: first repeat after 400 ms, then every 50 ms
+                val end = down + hold
+                var next = down + 400
+                var repeat = 0
+                while (next < end) {
+                    sleepUntil(next)
+                    inject(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, ++repeat))
+                    next += 50
+                }
+                sleepUntil(end)
+            }
+            inject(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
+        }
+    }
+
+    private fun sleepUntil(at: Long) {
+        val wait = at - SystemClock.uptimeMillis()
+        if (wait > 0) Thread.sleep(wait)
+    }
+
+    private fun inject(e: KeyEvent): Boolean = try {
+        instrumentation.sendKeySync(e)
+        true
+    } catch (e: Throwable) {
+        false
+    }
+
+    private fun fallback(code: Int, hold: Long) {
         main.post {
             val down = SystemClock.uptimeMillis()
             activity.dispatchKeyEvent(event(down, down, KeyEvent.ACTION_DOWN, code, 0))
-            if (hold <= 0) {
-                activity.dispatchKeyEvent(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
-                return@post
-            }
-            var repeat = 0
-            var t = 400L
-            while (t < hold) {
-                val n = ++repeat
-                main.postDelayed({
-                    activity.dispatchKeyEvent(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, n))
-                }, t)
-                t += 50
-            }
             main.postDelayed({
                 activity.dispatchKeyEvent(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
-            }, hold)
+                @Suppress("DEPRECATION")
+                if (code == KeyEvent.KEYCODE_BACK) activity.onBackPressed()
+            }, hold.coerceAtLeast(30))
         }
     }
 }
