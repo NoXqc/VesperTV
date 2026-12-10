@@ -2024,6 +2024,14 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "e27b0f422094393f",
+    "category": "Settings",
+    "title": "Get help with remote assistance",
+    "answer": "Let a family member or friend help with your VesperTV from their own phone, TV or computer (Android TV boxes, phones and tablets). It shows a 6-digit code: give it to the person helping, who types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help. A question then appears with a 4-digit number: say yes only if they read you the same number. While they help, a gold bar shows at the top. They see only VesperTV's own screens (a playing video shows black) and press its buttons; they can't leave the app or use anything else on the device, and you can keep using your remote too. Stop on this screen, or holding Back for 3 seconds anywhere, ends it; so does leaving VesperTV, the helper leaving, or an hour passing. Nothing is kept afterwards. No answer in 10 minutes: Get a new code.",
+    "controls": "Settings > Help > Remote assistance",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "296731d117dd94ae",
     "category": "Settings",
     "title": "How fast is my internet, and my provider?",
