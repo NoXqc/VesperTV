@@ -75,6 +75,7 @@ void main() {
     late HttpServer server;
     final seen = <String>[];
     final auth = <String?>[];
+    final apps = <String>[];
     var signIns = 0;
 
     /// What the fake Tuliprox answers to the next sync GET.
@@ -83,12 +84,16 @@ void main() {
     setUp(() async {
       seen.clear();
       auth.clear();
+      apps.clear();
       signIns = 0;
+      SyncClient.appVersion = '1.0.76';
       answer = (_) => (status: 404, body: '');
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((req) async {
         seen.add('${req.method} ${req.uri.path}');
         auth.add(req.headers.value('authorization'));
+        apps.add('${req.headers.value('x-player-app')} | '
+            '${req.headers.value('x-vespertv-app')}');
         await req.drain<void>();
         final res = req.response;
         if (req.headers.value('authorization') == null) {
@@ -156,6 +161,22 @@ void main() {
         'DELETE /admin/api/v1/me/vesper-sync/$id/device',
       ]);
       expect(auth, everyElement('Bearer token-1'));
+      expect(apps, everyElement('vespertv/1.0.76 | 1.0.76'),
+          reason: 'the app named both ways (Tuliprox generic sync rename)');
+    });
+
+    test('our relay keeps its own app header only', () async {
+      final c = await SyncClient.forSecret(
+          List<int>.generate(kSyncSecretLength, (i) => 7 * i),
+          deviceId: 'dev0123456789abcd',
+          server: SyncServer('http://127.0.0.1:${server.port}/api/sync'));
+      try {
+        await c.fetch();
+      } catch (_) {
+        // The fake answers 401 without a sign-in: only the headers matter.
+      }
+      c.close();
+      expect(apps, ['null | 1']);
     });
 
     test('a 401 signs in again once, then the request goes through', () async {
@@ -220,8 +241,16 @@ void main() {
     final t = Tuliprox.instance;
     late List<String> asked;
 
+    /// The sync part of the capabilities for a user who has it (old names:
+    /// a server from before Tuliprox's rename).
+    late Map<String, Object> Function() syncCaps;
+
     setUp(() {
       asked = [];
+      syncCaps = () => {
+            'vesper_sync': true,
+            'vesper_sync_path': '/admin/api/v1/me/vesper-sync',
+          };
       t.api = TuliproxApi(client: MockClient((req) async {
         asked.add('${req.method} ${req.url.path}');
         if (req.url.path.endsWith('/auth/token')) {
@@ -231,12 +260,14 @@ void main() {
               jsonEncode({'token': 'tok-${body['username']}'}), 200);
         }
         if (req.url.path.endsWith('/api/v1/me/capabilities')) {
-          final on = req.headers['authorization'] == 'Bearer tok-syncer';
+          // Each new-names test has its own user: capabilities are kept
+          // 5 min per user on the shared Tuliprox.
+          final on =
+              '${req.headers['authorization']}'.startsWith('Bearer tok-syncer');
           return http.Response(
               jsonEncode({
                 'source_switch': true,
-                'vesper_sync': on,
-                if (on) 'vesper_sync_path': '/admin/api/v1/me/vesper-sync',
+                if (on) ...syncCaps() else 'vesper_sync': false,
               }),
               200);
         }
@@ -257,6 +288,84 @@ void main() {
       final off = TuliproxCapabilities.fromJson({'vesper_sync': false});
       expect(off.vesperSync, isFalse);
       expect(off.vesperSyncPath, isNull);
+    });
+
+    test('the generic sync names (Tuliprox rename) win over the old ones', () {
+      TuliproxCapabilities caps(Map<String, Object> j) =>
+          TuliproxCapabilities.fromJson(j);
+      // A server from before the rename: only the old names.
+      expect(
+          caps({
+            'vesper_sync': true,
+            'vesper_sync_path': '/admin/api/v1/me/vesper-sync',
+          }).syncRoutes,
+          '/admin/api/v1/me/vesper-sync');
+      // After it: both, the new path is used.
+      expect(
+          caps({
+            'vesper_sync': true,
+            'vesper_sync_path': '/admin/api/v1/me/vesper-sync',
+            'sync': true,
+            'sync_path': '/admin/api/v1/me/sync',
+          }).syncRoutes,
+          '/admin/api/v1/me/sync');
+      // Later: only the new names.
+      expect(
+          caps({'sync': true, 'sync_path': '/admin/api/v1/me/sync'}).syncRoutes,
+          '/admin/api/v1/me/sync');
+      // An old server saying vesper_sync without a path: the old routes.
+      expect(caps({'vesper_sync': true}).syncRoutes, Tuliprox.oldSyncRoutes);
+      // Neither on (or sync without a path and no old name): no sync.
+      expect(caps({}).syncRoutes, isNull);
+      expect(
+          caps({
+            'vesper_sync': false,
+            'sync': false,
+            'sync_path': '/admin/api/v1/me/sync',
+          }).syncRoutes,
+          isNull);
+      expect(caps({'sync': true}).syncRoutes, isNull);
+    });
+
+    test('the new routes are put on the base like the old ones', () {
+      expect(
+          Tuliprox.syncRootOf(
+              'https://h.example/admin', '/admin/api/v1/me/sync'),
+          'https://h.example/admin/api/v1/me/sync');
+      expect(
+          Tuliprox.syncRootOf(
+              'https://h.example/proxy/admin', '/admin/api/v1/me/sync'),
+          'https://h.example/proxy/admin/api/v1/me/sync',
+          reason: 'never /api/v1 twice, a proxy prefix kept');
+      expect(Tuliprox.syncRootOf('https://h.example/admin', null),
+          'https://h.example/admin/api/v1/me/vesper-sync');
+    });
+
+    Future<List<TuliproxSyncHome>> homes(String user) => t.syncHomes([
+          (server: 'https://tpx.example.com', user: user, pass: 'right'),
+        ]);
+
+    test('a renamed server (both names): the new routes', () async {
+      syncCaps = () => {
+            'vesper_sync': true,
+            'vesper_sync_path': '/admin/api/v1/me/vesper-sync',
+            'sync': true,
+            'sync_path': '/admin/api/v1/me/sync',
+          };
+      expect((await homes('syncer-renamed')).single.root,
+          'https://tpx.example.com/admin/api/v1/me/sync');
+    });
+
+    test('a server with only the new names', () async {
+      syncCaps = () => {'sync': true, 'sync_path': '/admin/api/v1/me/sync'};
+      expect((await homes('syncer-new')).single.root,
+          'https://tpx.example.com/admin/api/v1/me/sync');
+    });
+
+    test('neither name on: no sync there, no sync route asked', () async {
+      syncCaps = () => {'vesper_sync': false, 'sync': false};
+      expect(await homes('syncer-off'), isEmpty);
+      expect(asked.where((a) => a.contains('sync')), isEmpty);
     });
 
     test('the sync routes sit beside the capabilities request', () {

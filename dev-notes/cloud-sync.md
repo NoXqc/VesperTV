@@ -314,6 +314,26 @@ Found through `GET /api/v1/me/capabilities` (`vesper_sync`, `vesper_sync_path`),
   no revert or bounce, a recovery-code join sent on, a second device moving back follows), sync_tuliprox_screen_test
   (6). Not yet run against the real Tuliprox (box test).
 
+- **Tuliprox renames it to a generic sync API (uzumaki's brief, 2026-12-10, `claude/tuliprox-generic-sync`; not in a
+  Tuliprox release yet, its CHANGELOG "Player sync API renamed to generic sync"):** base `/api/v1/me/vesper-sync` ->
+  `/api/v1/me/sync`, capabilities `vesper_sync` / `vesper_sync_path` -> `sync` / `sync_path`, `player_features
+  .vesper_sync` -> `.sync`, header `X-VesperTV-App: <version>` -> `X-Player-App: vespertv/<version>`. Routes below the
+  base, bodies, ETags, `X-Sync-*`, 403 `feature_disabled`: unchanged; one sync id works on both paths. Servers before the
+  rename have only the old names, servers after it both (the old ones are deprecated aliases, one warning per user in
+  their log), later ones only the new. `TuliproxCapabilities.syncRoutes`: `sync` + `sync_path` first, else `vesper_sync`
+  + `vesper_sync_path`, else `vesper_sync` without a path = the old routes on the base (as 1.0.75 read it), else no
+  sync (no sync request). `Tuliprox.syncRootOf` puts either path on the base (never `/api/v1` twice). Every Tuliprox sync
+  request (`SyncClient.tuliprox`) names the app both ways (`SyncClient.tuliproxAppHeaders`, version from package_info);
+  our relay keeps `X-VesperTV-App: 1` alone (it refuses requests without it). **The old names can go** (the old-path
+  fallback, `X-VesperTV-App` to Tuliprox) once Tuliprox drops the deprecated aliases: that only happens after a VesperTV
+  stable with this change is out and old installs have updated. A device whose sync already lives on a Tuliprox saved the old root (`SyncState.server.root`): after a sync round
+  that went through, `CloudSyncService.renameTuliproxRoot` (at most every 6 h) asks that server's capabilities for the
+  same user; `sync` + `sync_path` offered (same host) and the new path answering for this sync (GET, version not behind)
+  = the saved root moves there, version and base kept, log `Sync: Tuliprox renamed its sync routes, now on ...`. Never
+  with only the old names. The next round failing on the new root puts the old one back and syncs again there
+  (`_renamedFrom`, log `... failed, back on ...`); one round going through confirms it. Tests:
+  tuliprox_sync_server_test (+6), tuliprox_sync_rename_test (5).
+
 ## Sync on the viewer's Dispatcharr (Claude, 2026-12-02, `claude/dispatcharr-sync`)
 Owner (screenshot of Dispatcharr's User > App Data tab): "Can we somehow transfer sync to Dispatcharr server too ?". AMD asked
 the Dispatcharr devs on their Discord: seth and SergeantPanda (lead) don't want an endpoint for one app, but are open to a

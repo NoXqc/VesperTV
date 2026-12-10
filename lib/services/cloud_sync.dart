@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'cloud_transfer.dart';
 import 'device_transfer.dart' show TransferError, TransferException;
@@ -483,6 +484,7 @@ class SyncClient {
       this.auth = const {},
       this.reauth,
       this.appData = false,
+      this.tuliprox = false,
       Duration? settle})
       : _http = client ?? http.Client(),
         root = root ?? SyncServer.relayRoot,
@@ -513,8 +515,30 @@ class SyncClient {
   /// below.
   final bool appData;
 
+  /// A Tuliprox ([SyncServer.tuliprox]): its requests name the app in both
+  /// header forms ([tuliproxAppHeaders]).
+  final bool tuliprox;
+
   /// How long an App Data write waits before reading itself back.
   final Duration _settle;
+
+  /// The app's version for [tuliproxAppHeaders]; read once by [forSecret]
+  /// (tests set it). Empty = unknown.
+  static String? appVersion;
+
+  /// What a Tuliprox sync request says about the app. Tuliprox renamed its
+  /// VesperTV sync to a generic sync API (uzumaki, 2026-12-10): the new name
+  /// is `X-Player-App: vespertv/<version>`, the old `X-VesperTV-App:
+  /// <version>` stays until the deprecated names go. Both are only logged
+  /// there, an unknown one is ignored. Our relay keeps [kRelayAppHeaders]
+  /// (it refuses requests without `X-VesperTV-App`).
+  static Map<String, String> tuliproxAppHeaders(String version) => {
+        'X-VesperTV-App': version.isEmpty ? '1' : version,
+        'X-Player-App': version.isEmpty ? 'vespertv' : 'vespertv/$version',
+      };
+
+  Map<String, String> get _appNameHeaders =>
+      tuliprox ? tuliproxAppHeaders(appVersion ?? '') : kRelayAppHeaders;
 
   /// Tests shorten it.
   static Duration appDataSettle = const Duration(milliseconds: 1500);
@@ -536,6 +560,13 @@ class SyncClient {
     }
     final authFor = SyncServer.authFor;
     final appData = server != null && server.dispatcharr;
+    if (server != null && server.tuliprox && appVersion == null) {
+      try {
+        appVersion = (await PackageInfo.fromPlatform()).version;
+      } catch (_) {
+        appVersion = '';
+      }
+    }
     final auth = appData
         ? {'X-API-Key': server.pass}
         : server == null || authFor == null
@@ -548,6 +579,7 @@ class SyncClient {
         root: server?.root,
         auth: auth,
         appData: appData,
+        tuliprox: server != null && server.tuliprox,
         reauth: server != null && server.tuliprox
             ? () async => authFor == null
                 ? const <String, String>{}
@@ -558,7 +590,7 @@ class SyncClient {
   Uri get _uri => Uri.parse('$root/${keys.id}');
 
   Map<String, String> get _headers => {
-        ...kRelayAppHeaders,
+        ..._appNameHeaders,
         ...auth,
         if (deviceId != null) 'X-Sync-Device': deviceId!,
         if (deviceId != null && label != null) 'X-Sync-Label': label!,
@@ -616,7 +648,7 @@ class SyncClient {
   Future<void> removeDevice(String slot) async {
     if (appData) return _appRemoveDevice(slot);
     final res = await _call(() => _http.delete(Uri.parse('$_devicesUri/$slot'),
-        headers: {...kRelayAppHeaders, ...auth, 'X-Vault-Token': keys.token}));
+        headers: {..._appNameHeaders, ...auth, 'X-Vault-Token': keys.token}));
     if (res.statusCode == 410) throw const SyncRevoked();
     if (res.statusCode != 204 && res.statusCode != 404) {
       throw const TransferException(TransferError.unreachable);
@@ -734,7 +766,7 @@ class SyncClient {
       return;
     }
     final res = await _call(() => _http.delete(_uri,
-        headers: {...kRelayAppHeaders, ...auth, 'X-Vault-Token': keys.token}));
+        headers: {..._appNameHeaders, ...auth, 'X-Vault-Token': keys.token}));
     if (res.statusCode != 204 && res.statusCode != 404) {
       throw const TransferException(TransferError.unreachable);
     }

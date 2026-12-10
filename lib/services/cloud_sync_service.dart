@@ -189,6 +189,19 @@ class CloudSyncService extends ChangeNotifier {
   ({SyncServer from, SyncServerRefused why})? _movedBack;
   ({SyncServer from, SyncServerRefused why})? get movedBack => _movedBack;
 
+  /// The Tuliprox root this device left for the renamed one
+  /// ([renameTuliproxRoot]) until a sync goes through there: a failed one
+  /// puts it back.
+  SyncServer? _renamedFrom;
+
+  /// When [renameTuliproxRoot] last asked the server (at most every 6 h).
+  DateTime? _renameAsked;
+
+  /// Tests replace it: the sync path Tuliprox offers [user] on [base] now.
+  @visibleForTesting
+  static Future<String?> Function(String base, String user, String pass)
+      tuliproxSyncRoutes = Tuliprox.instance.syncRoutesFor;
+
   /// The copy this device synced with said the sync moved ([SyncMoved]):
   /// [syncNow] follows it.
   ({SyncServer? server})? _follow;
@@ -602,8 +615,23 @@ class CloudSyncService extends ChangeNotifier {
   /// [pushLocal]: see [SyncEngine.sync] (false only before the services
   /// load, [syncBeforeLoad]).
   Future<int> syncNow({bool pushLocal = true}) async {
-    final pulled = await _syncOnce(pushLocal: pushLocal);
+    var pulled = await _syncOnce(pushLocal: pushLocal);
+    final renamedFrom = _renamedFrom;
+    if (pulled == null &&
+        renamedFrom != null &&
+        _status == SyncStatus.on &&
+        (_lastError != null || _refusal != null)) {
+      // The renamed Tuliprox routes failed: back on the old ones.
+      _renamedFrom = null;
+      await _putServer(renamedFrom);
+      debugPrint('Sync: the Tuliprox sync path failed, back on '
+          '${Tuliprox.oldSyncRoutes}');
+      pulled = await _syncOnce(pushLocal: pushLocal);
+    } else if (pulled != null) {
+      _renamedFrom = null;
+    }
     if (pulled == null) return _afterRefusal(pushLocal);
+    await renameTuliproxRoot();
     final engine = await _ensureEngine();
     try {
       // Another device moved the sync (to a Tuliprox, or back): follow it.
@@ -619,6 +647,63 @@ class CloudSyncService extends ChangeNotifier {
       debugPrint('Sync: couldn\'t follow the sync ($e)');
     }
     return pulled;
+  }
+
+  /// Tuliprox renamed its VesperTV sync to a generic sync (uzumaki,
+  /// 2026-12-10): `/api/v1/me/vesper-sync` -> `/api/v1/me/sync`, the old
+  /// path an alias until VesperTV has switched. A sync saved on the old
+  /// path moves to the new one when that server offers it to the same user
+  /// (`sync` + `sync_path` in its capabilities), after the new path answered
+  /// for this sync; the next sync failing there puts the old one back
+  /// ([syncNow]). Asked at most every 6 h; never with only the old names.
+  @visibleForTesting
+  Future<void> renameTuliproxRoot() async {
+    final engine = await _ensureEngine();
+    final state = await engine.store.load();
+    final old = state?.server;
+    if (state == null ||
+        old == null ||
+        !old.tuliprox ||
+        !old.root.endsWith(Tuliprox.oldSyncRoutes)) {
+      return;
+    }
+    final now = DateTime.now();
+    final asked = _renameAsked;
+    if (asked != null && now.difference(asked) < const Duration(hours: 6)) {
+      return;
+    }
+    _renameAsked = now;
+    try {
+      final routes = await tuliproxSyncRoutes(old.base, old.user, old.pass);
+      if (routes == null || !routes.endsWith(Tuliprox.syncRoutes)) return;
+      final target = SyncServer(Tuliprox.syncRootOf(old.base, routes),
+          tuliprox: true, base: old.base, user: old.user, pass: old.pass);
+      if (target.root == old.root || target.host != old.host) return;
+      // Both paths hold the same sync: the new one must say so first.
+      final probe = await SyncClient.forSecret(state.secret,
+          deviceId: state.deviceId, server: target);
+      try {
+        if ((await probe.fetch()).version < state.version) return;
+      } finally {
+        probe.close();
+      }
+      await _putServer(target);
+      _renamedFrom = old;
+      debugPrint('Sync: Tuliprox renamed its sync routes, now on '
+          '${Tuliprox.syncRoutes} (${target.host})');
+    } catch (e) {
+      debugPrint('Sync: Tuliprox sync path not changed ($e)');
+    }
+  }
+
+  /// The same sync, same version and base, kept at [server]'s address.
+  Future<void> _putServer(SyncServer server) async {
+    final engine = await _ensureEngine();
+    final state = await engine.store.load();
+    if (state == null) return;
+    await engine.store.save(state.copyWith(server: server));
+    _server = server;
+    notifyListeners();
   }
 
   /// After a sync that didn't go through: follows a copy that says the sync
