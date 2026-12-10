@@ -1,4 +1,5 @@
 import 'music/music_screen.dart';
+import '../services/held_key_swallow.dart';
 import '../services/music/music_catalog.dart';
 import '../services/music/music_player.dart';
 import '../widgets/channel_link_dialog.dart';
@@ -5310,6 +5311,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     if (!mounted) return;
     if (hold) {
+      // One hold = one step into the past: the rest of this press (the
+      // remote's repeats, its release) is swallowed. The repeats used to walk
+      // back a programme each, ~20 a second, past what the viewer wanted,
+      // and at the window's start two of them were the "press again" that
+      // leaves for the groups; back in the guide, on now, a tap opened the
+      // groups again: a loop (owner, 2026-12-10). Further Lefts are taps,
+      // one programme each.
+      HeldKeySwallow.restOfPress(LogicalKeyboardKey.arrowLeft);
       final moved = _timelineGuideKey.currentState?.moveHorizontal(-1) ?? false;
       if (!moved) _handleBrowseLeft();
     } else {
