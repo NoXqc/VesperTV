@@ -5707,6 +5707,7 @@ const Map<String, String> kPt = {
       "Última atualização recusada ({date}): a ligação deu {n} entradas e a lista guardada tem {m}. Atualizar Conteúdo aplica a nova lista na mesma.",
   'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
       "Última atualização recusada ({date}): a ligação não deu uma lista (uma página web ou uma lista vazia). A lista guardada mantém-se.",
+  "By league": "Por liga",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

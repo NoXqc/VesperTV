@@ -1488,6 +1488,14 @@
     "url": "https://vespertv.app/remote.html#Sports%20Trak"
   },
   {
+    "id": "9d33850c55c00fb4",
+    "category": "Sports Trak",
+    "title": "A section's games league by league",
+    "answer": "With All leagues picked, a section whose games come from two or more leagues (Live now, Later today, Tomorrow and the next days, Final) has a By league chip. OK turns its one long row into one row per league, under each other, each with its league's name and count, in your league order (your teams' games first). ▼ / ▲ go from league row to league row, ◀ / ▶ along a row. OK on By league again brings the single row back. Remembered for each section, for this viewer. Card layout, in Sports Trak and Sports Mode.",
+    "controls": "OK on By league (beside See all)",
+    "url": "https://vespertv.app/remote.html#Sports%20Trak"
+  },
+  {
     "id": "f2b323344a59b700",
     "category": "Sports Trak",
     "title": "Follow it (My Teams)",

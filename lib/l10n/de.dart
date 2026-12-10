@@ -5602,6 +5602,7 @@ const Map<String, String> kDe = {
       "Letzte Aktualisierung abgelehnt ({date}): Der Link lieferte {n} Einträge, die gespeicherte Liste hat {m}. Inhalte aktualisieren übernimmt die neue Liste trotzdem.",
   'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
       "Letzte Aktualisierung abgelehnt ({date}): Der Link lieferte keine Playlist (eine Webseite oder eine leere Liste). Die gespeicherte Liste bleibt.",
+  "By league": "Nach Liga",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

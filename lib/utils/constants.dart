@@ -822,6 +822,10 @@ class AppConstants {
 
   /// Settings > Sports Trak: hide the NFL RedZone button (per viewer).
   static const String keySportsHideRedZone = 'vesper_sports_hide_redzone';
+
+  /// Sports Trak game sections shown one row per league (By league chip):
+  /// a comma list of section kinds (live, pre, day, post). Per viewer.
+  static const String keySportsByLeague = 'vesper_sports_by_league';
   static const String keySportsCardSize = 'vesper_sports_card_size';
   static const String keySportsLayout = 'vesper_sports_layout';
   static const String keySportsAutoPlay = 'vesper_sports_auto_play';

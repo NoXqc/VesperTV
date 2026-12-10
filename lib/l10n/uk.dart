@@ -5525,6 +5525,7 @@ const Map<String, String> kUk = {
       "Останнє оновлення відхилено ({date}): посилання дало {n} записів, збережений список має {m}. «Оновити вміст» усе одно застосує новий список.",
   'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
       "Останнє оновлення відхилено ({date}): посилання не дало плейлиста (вебсторінка або порожній список). Збережений список залишається.",
+  "By league": "За лігами",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

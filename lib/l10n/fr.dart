@@ -5717,6 +5717,7 @@ const Map<String, String> kFr = {
       "Dernière mise à jour refusée ({date}) : le lien a donné {n} entrées, la liste enregistrée en a {m}. MAJ du contenu applique quand même la nouvelle liste.",
   'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
       "Dernière mise à jour refusée ({date}) : le lien n'a pas donné de playlist (une page web ou une liste vide). La liste enregistrée est conservée.",
+  "By league": "Par ligue",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

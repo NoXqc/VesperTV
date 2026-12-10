@@ -163,10 +163,32 @@ class SportsScreen extends StatefulWidget {
 }
 
 class _Section {
-  _Section(this.id, this.label, this.games);
+  _Section(this.id, this.label, this.games,
+      {String? kind,
+      this.league,
+      this.head = true,
+      this.splittable = false,
+      List<SportsGame>? all})
+      : kind = kind ?? id,
+        all = all ?? games;
   final String id;
   final String label;
   final List<SportsGame> games;
+
+  /// The section this row belongs to ('live', 'pre', 'day1', 'post'...):
+  /// [id] itself, or the section a By league row was split from.
+  final String kind;
+
+  /// A By league row: its league (one row per league, [head] = the first,
+  /// which keeps the section's title and chips).
+  final SportsLeague? league;
+  final bool head;
+
+  /// Its games span 2+ leagues with every league shown: the By league chip.
+  final bool splittable;
+
+  /// Every game of the section (a By league row's [games] is one league's).
+  final List<SportsGame> all;
 }
 
 class _SportsScreenState extends State<SportsScreen> with RouteAware {
@@ -408,6 +430,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   final Map<String, FocusNode> _chipNodes = {};
   final Map<String, FocusNode> _cardNodes = {};
   final Map<String, String> _lastCardInRow = {};
+
+  /// Section kinds shown one row per league (the By league chip, per
+  /// viewer: `StorageService.getSportsByLeague`).
+  late Set<String> _byLeagueOn;
   final Map<String, GlobalKey> _rowKeys = {};
 
   /// Per card row, for the Windows ‹ › mouse arrows (SportsRowArrows).
@@ -460,6 +486,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       }
     }
     _hideScores = _storage.getSportsHideScores();
+    _byLeagueOn = _storage.getSportsByLeague();
     _railExpanded = _storage.getSportsRailExpanded();
     if (_modeActive) _ensureInitialFocus();
     unawaited(_load());
@@ -912,7 +939,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       _ when _dayOffset < 0 => tr('Not played'),
       _ => tr('Scheduled'),
     };
-    return [
+    final sections = [
       if (followed.isNotEmpty) _Section('teams', tr('My Teams'), followed),
       if (live.isNotEmpty) _Section('live', tr('Live now'), live),
       if (pre.isNotEmpty) _Section('pre', laterLabel, pre),
@@ -924,7 +951,68 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                 followedFirst(games, soonestFirst: true)),
       if (post.isNotEmpty) _Section('post', tr('Final'), post),
     ];
+    // By league (owner, 2026-12-10): a section with games of 2+ leagues
+    // gets the chip; turned on, it is one card row per league, stacked.
+    // Cards only (the Guide layout has its own league lines).
+    if (_guideLayout || _leagueFilter != null) return sections;
+    return [
+      for (final s in sections)
+        if (s.id == 'teams' ||
+            s.games.map((g) => g.league.id).toSet().length < 2)
+          s
+        else if (!_byLeagueOn.contains(_byLeagueKind(s.id)))
+          _Section(s.id, s.label, s.games, splittable: true)
+        else
+          ..._splitByLeague(s),
+    ];
   }
+
+  /// A section's By league setting is kept per kind: the next days share
+  /// one ('day').
+  static String _byLeagueKind(String kind) =>
+      kind.startsWith('day') ? 'day' : kind;
+
+  /// [s] as one row per league, in the viewer's league order; inside a
+  /// league the section's own order (My Teams' games first).
+  List<_Section> _splitByLeague(_Section s) {
+    final ids = <String>{for (final g in _byLeague(s.games)) g.league.id};
+    return [
+      for (final (i, id) in ids.indexed)
+        _Section(
+            '${s.id}|$id',
+            s.label,
+            [
+              for (final g in s.games)
+                if (g.league.id == id) g
+            ],
+            kind: s.id,
+            league: s.games.firstWhere((g) => g.league.id == id).league,
+            head: i == 0,
+            splittable: true,
+            all: s.games),
+    ];
+  }
+
+  /// The By league chip: one mixed row <-> one row per league. The chip
+  /// keeps the focus (its section's first row is rebuilt under it).
+  Future<void> _toggleByLeague(_Section s) async {
+    final kind = _byLeagueKind(s.kind);
+    final on = !_byLeagueOn.contains(kind);
+    setState(() {
+      _byLeagueOn = {..._byLeagueOn};
+      on ? _byLeagueOn.add(kind) : _byLeagueOn.remove(kind);
+    });
+    final node = _chipNode(_byLeagueChipId(s));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_cardBuilt(node)) node.requestFocus();
+      _ensureRowVisible(
+          _sections.firstWhere((x) => x.kind == s.kind, orElse: () => s).id);
+    });
+    await _storage.setSportsByLeague(_byLeagueOn);
+  }
+
+  String _byLeagueChipId(_Section s) => 'byleague-${s.kind}';
 
   // ---------------------------------------------------------------- focus
 
@@ -1021,13 +1109,27 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
 
   /// The chip in [s]'s header: Live now's "See all" (live card grid),
   /// or "See all" (grid, [_openSectionGrid]); null = none.
-  String? _headerChipId(_Section s) => s.id == 'live'
-      ? (_mvPicks != null
-          ? _mvOpenId
-          : _showLiveAll
-              ? _liveAllId
-              : null)
-      : (s.games.length >= _seeAllMin ? 'seeall-${s.id}' : null);
+  String? _headerChipId(_Section s) => !s.head
+      ? null
+      : s.kind == 'live'
+          ? (_mvPicks != null
+              ? _mvOpenId
+              : _showLiveAll
+                  ? _liveAllId
+                  : null)
+          : (s.all.length >= _seeAllMin ? 'seeall-${s.kind}' : null);
+
+  /// [s]'s By league chip, when it has one (not while picking Multiview
+  /// screens: Live now's header holds Open Multiview / Cancel then).
+  String? _byLeagueChip(_Section s) =>
+      s.head && s.splittable && _mvPicks == null ? _byLeagueChipId(s) : null;
+
+  /// Every chip in [s]'s header, first = where Up from its cards lands.
+  List<String> _headerChipIds(_Section s) => [
+        if (_headerChipId(s) case final id?) id,
+        if (s.kind == 'live' && _mvPicks != null) 'mvcancel',
+        if (_byLeagueChip(s) case final id?) id,
+      ];
 
   /// Up from any card in a row reaches its header chip (was only the first
   /// two cards, the ones under it; owner 2026-11-06: a long row's chip was
@@ -1035,10 +1137,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   /// ([_lastCardInRow]), Up to the row (or header) above.
   bool _headerChipStep(int delta, List<_Section> sections) {
     for (final (i, s) in sections.indexed) {
-      final id = _headerChipId(s);
-      if (id == null) continue;
+      final ids = _headerChipIds(s);
+      if (ids.isEmpty) continue;
+      final id = ids.first;
       final zone = _firstRowZone + i;
-      if (_chipNodes[id]?.hasFocus ?? false) {
+      if (ids.any((c) => _chipNodes[c]?.hasFocus ?? false)) {
         if (!_backToFeed(delta, zone)) {
           _focusZone(delta < 0 ? zone - 1 : zone, sections);
         }
@@ -1065,7 +1168,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       MaterialPageRoute(
         builder: (pageContext) => _SectionGridScreen(
           title: s.label,
-          games: s.games,
+          games: s.all,
           cardFor: (g, focusNode, onTap) => _GameCard(
             focusNode: focusNode,
             game: g,
@@ -1084,9 +1187,12 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     );
     if (picked == null || !mounted) return;
     final sections = _sections;
-    final i = sections.indexWhere((x) => x.id == s.id);
-    if (i < 0) return;
     final key = _gameKey(picked);
+    // Its row: the section's, or its league's row when By league is on.
+    final i = sections.indexWhere(
+        (x) => x.kind == s.kind && x.games.any((g) => _gameKey(g) == key));
+    if (i < 0) return;
+    s = sections[i];
     _lastCardInRow[s.id] = key;
     // The row is lazy: scroll near the card first, then focus it.
     final index = sections[i].games.indexWhere((g) => _gameKey(g) == key);
@@ -1250,17 +1356,22 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   /// chip: the rail (default traversal can't be trusted across it).
   KeyEventResult _onContentKey(FocusNode _, KeyEvent event) {
     if ((event is! KeyDownEvent && event is! KeyRepeatEvent) ||
-        event.logicalKey != LogicalKeyboardKey.arrowLeft ||
         _movingLeague != null) {
       return KeyEventResult.ignored;
     }
+    final left = event.logicalKey == LogicalKeyboardKey.arrowLeft;
+    if (!left && event.logicalKey != LogicalKeyboardKey.arrowRight) {
+      return KeyEventResult.ignored;
+    }
     bool has(String id) => _chipNodes[id]?.hasFocus ?? false;
+    if (!left) return KeyEventResult.ignored;
     final edge = has('day:menu') ||
         has('nextgame') ||
         has(_liveAllId) ||
         has(_mvOpenId) ||
-        _chipNodes.entries
-            .any((e) => e.key.startsWith('seeall-') && e.value.hasFocus);
+        _chipNodes.entries.any((e) =>
+            (e.key.startsWith('seeall-') || e.key.startsWith('byleague-')) &&
+            e.value.hasFocus);
     if (!edge) return KeyEventResult.ignored;
     _focusRail();
     return KeyEventResult.handled;
@@ -2836,7 +2947,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   /// card rows under it (Down past the end).
   List<_Section> get _feedSections => [
         for (final s in _sections)
-          if (s.id == 'teams' || s.id == 'live') s
+          if (s.kind == 'teams' || s.kind == 'live') s
       ];
 
   List<SportsGame> get _feedGames =>
@@ -4322,6 +4433,30 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     return KeyEventResult.handled;
   }
 
+  /// Left / Right along a section header's chips (See all, By league,
+  /// Open Multiview / Cancel). Left on the first one goes on (the rail);
+  /// Right on the last one stays.
+  KeyEventResult _onHeaderChipKey(_Section s, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final left = event.logicalKey == LogicalKeyboardKey.arrowLeft;
+    if (!left && event.logicalKey != LogicalKeyboardKey.arrowRight) {
+      return KeyEventResult.ignored;
+    }
+    final ids = _headerChipIds(s);
+    // One chip: as before (default moves).
+    if (ids.length < 2) return KeyEventResult.ignored;
+    final at = ids.indexWhere((id) => _chipNodes[id]?.hasFocus ?? false);
+    if (at < 0) return KeyEventResult.ignored;
+    final next = at + (left ? -1 : 1);
+    if (next >= 0 && next < ids.length) {
+      _chipNode(ids[next]).requestFocus();
+      return KeyEventResult.handled;
+    }
+    return left ? KeyEventResult.ignored : KeyEventResult.handled;
+  }
+
   Widget _buildSection(_Section s, SportsGame? preview, int zoneIndex) {
     // Settings > Sports Trak > Game card size scales the card's box; the
     // row and its scroll math use the same scaled size.
@@ -4336,67 +4471,93 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Flexible(
-                  child: Text(s.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white))),
-              const SizedBox(width: 8),
-              Text('${s.games.length}',
-                  style: const TextStyle(fontSize: 15, color: Colors.white54)),
-              if (s.id == 'live' && _mvPicks != null) ...[
-                const SizedBox(width: 14),
-                SportsChip(
-                  focusNode: _chipNode(_mvOpenId),
-                  label: tr('Open Multiview ({n})', {'n': _mvPicks!.length}),
-                  icon: Icons.grid_view,
-                  compact: true,
-                  selected: true,
-                  onFocus: () => _zone = zoneIndex,
-                  onTap: () => unawaited(_openMultiviewPicks()),
-                ),
-                const SizedBox(width: 8),
-                SportsChip(
-                  focusNode: _chipNode('mvcancel'),
-                  label: tr('Cancel'),
-                  icon: Icons.close,
-                  compact: true,
-                  selected: false,
-                  onFocus: () => _zone = zoneIndex,
-                  onTap: _cancelMultiviewPicks,
-                ),
-              ] else if (s.id == 'live' && _showLiveAll) ...[
-                const SizedBox(width: 14),
-                SportsChip(
-                  focusNode: _chipNode(_liveAllId),
-                  label: tr('See all'),
-                  icon: Icons.grid_view,
-                  compact: true,
-                  selected: false,
-                  onFocus: () {
-                    _zone = zoneIndex;
-                  },
-                  onTap: _openLiveList,
-                ),
-              ] else if (_headerChipId(s) case final id?) ...[
-                const SizedBox(width: 14),
-                SportsChip(
-                  focusNode: _chipNode(id),
-                  label: tr('See all'),
-                  icon: Icons.grid_view,
-                  compact: true,
-                  selected: false,
-                  onFocus: () => _zone = zoneIndex,
-                  onTap: () => _openSectionGrid(s),
-                ),
-              ],
-            ],
-          ),
+          if (s.head)
+            Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: (_, event) => _onHeaderChipKey(s, event),
+              child: Row(
+                children: [
+                  Flexible(
+                      child: Text(s.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white))),
+                  const SizedBox(width: 8),
+                  Text('${s.all.length}',
+                      style:
+                          const TextStyle(fontSize: 15, color: Colors.white54)),
+                  if (s.kind == 'live' && _mvPicks != null) ...[
+                    const SizedBox(width: 14),
+                    SportsChip(
+                      focusNode: _chipNode(_mvOpenId),
+                      label:
+                          tr('Open Multiview ({n})', {'n': _mvPicks!.length}),
+                      icon: Icons.grid_view,
+                      compact: true,
+                      selected: true,
+                      onFocus: () => _zone = zoneIndex,
+                      onTap: () => unawaited(_openMultiviewPicks()),
+                    ),
+                    const SizedBox(width: 8),
+                    SportsChip(
+                      focusNode: _chipNode('mvcancel'),
+                      label: tr('Cancel'),
+                      icon: Icons.close,
+                      compact: true,
+                      selected: false,
+                      onFocus: () => _zone = zoneIndex,
+                      onTap: _cancelMultiviewPicks,
+                    ),
+                  ] else if (s.kind == 'live' && _showLiveAll) ...[
+                    const SizedBox(width: 14),
+                    SportsChip(
+                      focusNode: _chipNode(_liveAllId),
+                      label: tr('See all'),
+                      icon: Icons.grid_view,
+                      compact: true,
+                      selected: false,
+                      onFocus: () {
+                        _zone = zoneIndex;
+                      },
+                      onTap: _openLiveList,
+                    ),
+                  ] else if (_headerChipId(s) case final id?) ...[
+                    const SizedBox(width: 14),
+                    SportsChip(
+                      focusNode: _chipNode(id),
+                      label: tr('See all'),
+                      icon: Icons.grid_view,
+                      compact: true,
+                      selected: false,
+                      onFocus: () => _zone = zoneIndex,
+                      onTap: () => _openSectionGrid(s),
+                    ),
+                  ],
+                  if (_byLeagueChip(s) case final id?) ...[
+                    const SizedBox(width: 8),
+                    SportsChip(
+                      focusNode: _chipNode(id),
+                      label: tr('By league'),
+                      icon: s.league != null
+                          ? Icons.expand_less
+                          : Icons.expand_more,
+                      compact: true,
+                      selected: s.league != null,
+                      onFocus: () => _zone = zoneIndex,
+                      onTap: () => unawaited(_toggleByLeague(s)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          if (s.league case final league?) ...[
+            SizedBox(height: s.head ? 10 : 0),
+            _LeagueHeader(league: league, count: s.games.length),
+          ],
           const SizedBox(height: 8),
           SizedBox(
             height: cardHeight * cardScale + 18 + _HoldHint.height,
@@ -4509,6 +4670,38 @@ class _PageClipper extends CustomClipper<Rect> {
 /// cut the focused card's left frame off (user photo, Homatics, 2026-11-16).
 double _zoomRoom(BuildContext context) =>
     (_GameCard.widthOf(context) * 0.025).ceilToDouble() + 4;
+
+/// A By league row's title: the league's logo, name and its game count
+/// over the row (the [_LeagueDivider] look, laid flat). Not focusable.
+class _LeagueHeader extends StatelessWidget {
+  const _LeagueHeader({required this.league, required this.count});
+  final SportsLeague league;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeFocus(
+      child: Row(children: [
+        SportsLogo(url: league.logoUrl, size: 24, fallback: league.shortName),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(league.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white70)),
+        ),
+        const SizedBox(width: 8),
+        Text('$count',
+            style: const TextStyle(fontSize: 13, color: Colors.white38)),
+        const SizedBox(width: 10),
+        const Expanded(child: Divider(height: 1, color: Colors.white12)),
+      ]),
+    );
+  }
+}
 
 /// Between two leagues' blocks in a game row: the league's logo and short
 /// name over a thin line. Not focusable (row navigation is by game).

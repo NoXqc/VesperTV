@@ -5706,6 +5706,7 @@ const Map<String, String> kIt = {
       "Ultimo aggiornamento rifiutato ({date}): il link ha dato {n} voci, la lista salvata ne ha {m}. Agg. contenuti applica comunque la nuova lista.",
   'Last update refused ({date}): the link did not give a playlist (a web page or an empty list). The saved list stays.':
       "Ultimo aggiornamento rifiutato ({date}): il link non ha dato una playlist (una pagina web o una lista vuota). La lista salvata resta.",
+  "By league": "Per lega",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
