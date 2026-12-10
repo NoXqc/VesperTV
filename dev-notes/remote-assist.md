@@ -75,3 +75,33 @@ CHANNEL_DOWN 167, DEL 67, ENTER 66, 0-9 = 7-16, GUIDE 172. The host refuses anyt
 
 ## Web helper page (`tools/pair_relay/assist.html`, 2026-12-09)
 One file, no external script / font / picture (the relay's CSP for `/help`). Its WebCrypto block (between the `ASSIST-CRYPTO-BEGIN` / `END` markers) is assist_crypto.dart's: X25519 -> HKDF -> AES-GCM, same AADs, same check number. Interop is pinned by `tools/pair_relay/assist_vectors.json` (made by `test/assist_web_vectors_test.dart`; rewrite with `ASSIST_VECTORS_WRITE=1` after a deliberate protocol change) and `node tools/pair_relay/test_assist_page.mjs` (the page's crypto gives Dart's key / check number / sealed bytes and opens Dart's seals; its key list = `AssistKeyCodes.allowed`; nothing from outside). `tools/pair_relay/assist_host_sim.mjs <relay url>` is a stand-in for Mom's box to try the page by hand against a local relay (checked in Chrome 2026-12-09: join, check number, picture, keys incl. digits, text, Send log result, Leave, wrong code). Flow: code (6 digits) -> check number + waiting -> screen + pad -> ended words; English / French by `navigator.language`; the bye is sealed ahead so closing the tab can end the session (`pagehide`, keepalive).
+
+## Mom's box (`assist_host.dart`, `RemoteAssistBridge.kt`, 2026-12-09)
+- Settings > Help > **Remote assistance** (Android only: `AssistHost.supported`; Apple can help, not be helped yet).
+  `RemoteAssistScreen`: code -> "Let {name} help you?" + the check number (Yes / No) -> "{name} is helping you" + Stop.
+  Leaving the page before a helper is connected ends the session; once connected it goes on (gold
+  `RemoteAssistBanner` in the app root's Stack) until Stop, Mom holding Back 3 s (her own Back only: an
+  injected Back is ignored through `_expectInjected`), the helper leaving, or VesperTV leaving the screen
+  (`AppLifecycleListener.onHide`).
+- Presses: only `AssistKeyCodes.allowed`, only while connected. Home = `RemoteButtons.runner('home')`
+  (VesperTV's Home page, never Android's). The rest go through `Instrumentation.sendKeySync` into VesperTV's
+  own window (no permission for one's own window; the same input stage as the remote, so Back reaches the
+  window's back callbacks; a Back dispatched straight to the activity did nothing on Android 14). Holds =
+  repeats after 400 ms, then every 50 ms. Not allowed (another window on top) = `dispatchKeyEvent`, Back =
+  `onBackPressed`.
+- Typing: `EditableTextState.userUpdateTextEditingValue` on the focused field (or the field under the
+  focused widget), as the keyboard would (onChanged fires).
+- Actions: Send log = the usual redacted log + `AppLog.send` (answers the LOG code); Reload = answered at once,
+  `reloadCurrentChannel` runs behind.
+- Screen: `AssistHost.captureKey` = a RepaintBoundary around the app root's builder Stack (main.dart);
+  every 350 ms `toImage` at <= 960 px wide, raw RGBA, a sampled fingerprint (unchanged = skipped, but one
+  every 5 s), JPEG q60 in Kotlin (`encodeJpeg`), sealed, `postFrame` (one in flight, a 429 skips). ~35 KB a
+  frame at 960x540. Video surfaces are not in Flutter's picture: they show black.
+- Local test: `--dart-define=VESPER_PAIR_RELAY=http://10.0.2.2:8931` (emulator -> PC) + `relay.py` with
+  `PAIR_HOST=0.0.0.0 PAIR_PORT=8931 PAIR_PAGE=../../assets/pair/pair.html`.
+
+### Checked (Android TV 14 emulator, local relay, 2026-12-09)
+Scripted Python helper and the web page in Chrome: code, the same check number both sides, live frames, arrows,
+OK, Back (closes the page, the session goes on), typing "sound" into Settings search, Send log result (503 from
+the local relay: no webhook), Leave / bye ending it on the box. Not seen: a hold opening a hold menu, a real box,
+a phone host, a profile switch while helping, the production relay (not deployed).
