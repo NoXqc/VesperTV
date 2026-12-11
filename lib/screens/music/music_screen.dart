@@ -129,6 +129,22 @@ class _MusicScreenState extends State<MusicScreen> {
     }
   }
 
+  /// This page's route, watched for its pop: leaving V-Musik pauses the
+  /// music when Keep playing after leaving V-Musik is off
+  /// ([MusicPlayer.leftMusic]). Never the app's root ([MusicScreen.home]):
+  /// Back there leaves the app.
+  ModalRoute<Object?>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route == null || identical(route, _route)) return;
+    _route = route;
+    if (widget.home) return;
+    unawaited(route.popped.then((_) => MusicPlayer.instance.leftMusic()));
+  }
+
   bool _exitPromptOpen = false;
 
   /// Music only, Back at the root: like the TV home's tabs column (a warm

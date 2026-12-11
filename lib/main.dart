@@ -17,6 +17,7 @@ import 'services/music/music_car.dart';
 import 'services/music/music_library.dart';
 import 'services/music/music_now_playing_apple.dart';
 import 'services/music/music_player.dart';
+import 'services/music/music_remote_keys.dart';
 import 'services/music/music_server_catalog.dart';
 import 'services/music_server/music_server.dart';
 import 'services/youtube_streams.dart';
@@ -861,6 +862,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     ChannelNumberKeys.instance
       ..isActive = (() => _ready && _profileSelection == null)
       ..install();
+    // The remote's Play/Pause pauses V-Musik wherever it plays.
+    MusicRemoteKeys.install();
     _bootstrap();
     // Windows only — a window can't be minimized while it's *in*
     // `fullScreen` mode at all (confirmed directly: the sidebar's
@@ -2401,6 +2404,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     final inGuide = !fullscreen &&
         (_storage.getResumeLastChannelInGuide() ||
             (elsewhere && _storage.getResumeLastChannelAtStartup()));
+    // Settings > Playback > Live TV > Keep the channel playing on Home and
+    // Sports Trak off, and the app opens on one of them: nothing plays
+    // there; the channel plays when the guide shows (TvHomeScreen
+    // .resumeWhenBack), as it does after a visit from the guide.
+    final waitForGuide = inGuide &&
+        !_preferences.keepLiveOnPages &&
+        (_preferences.effectiveStartSection == 'home' ||
+            _preferences.effectiveStartSection == 'sports');
     // Full screen at once from the history's copy of the channel, like
     // TiviMate (owner, 2026-11-19): waiting for every live list (tens of
     // thousands of channels) put the TV home on screen for 3-4 s first.
@@ -2492,10 +2503,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     for (final channel in _playlistManager.visibleChannels(category: 'tv')) {
       if (channel.id == lastId) {
         debugPrint(
-            'Resume: ${fullscreen ? 'full screen' : inGuide ? 'in the guide' : 'pill only'}');
+            'Resume: ${fullscreen ? 'full screen' : waitForGuide ? 'when the guide shows' : inGuide ? 'in the guide' : 'pill only'}');
         _startupLog(
-            '${fullscreen ? 'full screen' : inGuide ? 'in the guide' : 'pill only'} '
+            '${fullscreen ? 'full screen' : waitForGuide ? 'when the guide shows' : inGuide ? 'in the guide' : 'pill only'} '
             'on ${channel.id} after the live lists');
+        if (waitForGuide) {
+          TvHomeScreen.resumeWhenBack(channel, _storage.getActiveViewerId());
+          if (!usesMediaKit) _playbackService.setPendingResumeChannel(channel);
+          return;
+        }
         if (usesMediaKit) {
           if (fullscreen) {
             // No forced landscape on a phone: nobody asked for this one

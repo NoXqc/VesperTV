@@ -197,6 +197,7 @@ void main() {
             {'key': 'groups_follow_focus', 'value': true},
             {'key': 'preview_badges', 'value': false},
             {'key': 'panel_keep_open', 'value': true},
+            {'key': 'keep_live_on_pages', 'value': false},
             {'key': 'panel_zap_on_move', 'value': true},
             {'key': 'catchup_keep_playing', 'value': true},
             {'key': 'hide_home', 'value': true},
@@ -210,6 +211,7 @@ void main() {
     expect(prefs.groupsFollowFocus, isTrue);
     expect(prefs.previewBadges, isFalse);
     expect(prefs.panelKeepOpen, isTrue);
+    expect(prefs.keepLiveOnPages, isFalse);
     expect(prefs.panelZapOnMove, isTrue);
     expect(storage.getCatchupKeepPlaying(), isTrue);
     expect(prefs.hideHome, isTrue);

@@ -1897,3 +1897,36 @@ would otherwise jump to the top under the remote) and is read again when History
 there: Remove from History (`removeFromHistory`); hold OK on the row: Colour… / Delete watched history… as
 before. The old popup of 10 names (`_showHistoryPopup`) is gone. Settings > Appearance > Live TV > History group
 hides it; hidden while open = the usual fallback group. Tests: test/history_group_test.dart (5).
+
+## Stop live TV / V-Musik when you leave (2026-12-11, `claude/leave-stops-playback`)
+Reddit (Flimsy_Program_8551): "when I am on the main sports hub or home page the live tv or vmusic is constantly
+playing...anyway to stop as soon as I go back from that livetv or music page". Owner: "Add both but I think the remote
+play/pause stops a live channel. Not the musik tho".
+- **Settings > Playback > Live TV > Keep playing on Home and Sports Trak** (`AppPreferences.keepLiveOnPages`, per
+  viewer `vesper_keep_live_on_pages`, on; AI key `keep_live_on_pages`). Off: Home (also with its mini player, which
+  then starts empty: `_homeKeepsLive`) and Sports Trak (`_openSports`; not Sports Mode, which is the root) park the
+  channel like Media Hub (`_parkLiveChannel(resumeOnReturn: true)`), and the guide plays it again on return
+  (`_resumeParkedLive` / `_resumeParkedDesktop`). A launch that opens on Home / Sports Trak with the Startup resume
+  in the guide waits for the guide instead of playing behind them (main.dart `waitForGuide` ->
+  `TvHomeScreen.resumeWhenBack`, Send log `Resume: when the guide shows`; kept for that viewer only and at most 1 h:
+  `takeLaunchParked`, a profile switch never plays another viewer's channel). Sports Trak opened without the tabs (a
+  game card on Home, a launcher row) parks too (`SportsScreen.initState` -> `TvHomeScreen.parkLiveForPage`), and
+  any page closing onto the TV tab plays a parked channel again (`didPopNext`). On by default: owner, 2026-10-20
+  (Sports Trak keeps the channel). Settings and Search still keep it.
+- **V-Musik settings > Playback > Listening > Keep playing after leaving V-Musik** (`MusicPlayer.keepAfterLeaving`, in
+  the profile's music settings JSON only when off). Off: `MusicScreen` watches its route's `popped` (never the Music
+  only root) and `MusicPlayer.leftMusic` pauses.
+- **The remote's Play/Pause pauses V-Musik anywhere** (`services/music/music_remote_keys.dart`, `MusicRemoteKeys`: an
+  early key handler installed in main.dart): Play/Pause, Pause or Stop while music plays = pause, the press's repeats
+  and release taken too; paused music = the key goes to the page as before (Home: plays the card / stops its mini
+  player; Sports Trak: preview). Music never plays under a video, so players keep their keys. A learned button with
+  play_pause / stop goes through `pauseIfPlaying` (`RemoteButtonActions.run`) and `MusicRemoteKeys` leaves keys
+  `RemoteButtons.owns` alone: Flutter calls EVERY early handler (handled by one doesn't stop the others), so both
+  acting gave pause + the page's Play/Pause on release. A new press clears a release that never came. Remote
+  assistance (Help someone) suspends it (`MusicRemoteKeys.suspended`). Send log `MusicKeys: ... pauses the music`.
+  Apple TV unchecked: if tvOS also hands the Siri Remote's Play/Pause to MPRemoteCommandCenter (AppDelegate's
+  togglePlayPause), the music could pause then play again: check `MusicKeys:` in a Game Room log.
+- remote.html: Home mini player row + 2 rows; guide.json rebuilt. 4 strings x 8. Tests: test/leave_stops_playback_test.dart
+  (17), vesper_settings_tool_test (+1 key). Reviewed by The Spartan (learned button, launch channel per viewer,
+  lost release, Sports Trak entry points: fixed). Shared Dart: Apple TV / iPhone / computers get the same (the launch path on
+  media_kit through `_resumeParkedDesktop`). Not run on a box.

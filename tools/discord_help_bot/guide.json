@@ -795,8 +795,16 @@
     "id": "8b1446377f0dda91",
     "category": "Home",
     "title": "Home mini player",
-    "answer": "Press OK on a live channel card (Favourite channels, Recent channels, a game on now) and it plays in the mini player at the top right of Home. OK again on the playing card opens it full screen with the same stream; Back returns to Home with it still playing. With Settings > Appearance > Live TV > Preview on highlight on, stopping on a card for a moment plays it by itself. To turn it off without leaving Home, press ⏯ (or Stop), or hold OK on any card and choose Stop mini player. It then stays off while you browse, until OK (or ⏯ ) on a channel card plays one again. A channel already playing when you open Home keeps playing there. Opening a movie or show stops it. Turn it off in Settings > Appearance > Home > Mini player on Home (per profile); Home then stops the channel as before. TVs, boxes and computers only (not phones).",
+    "answer": "Press OK on a live channel card (Favourite channels, Recent channels, a game on now) and it plays in the mini player at the top right of Home. OK again on the playing card opens it full screen with the same stream; Back returns to Home with it still playing. With Settings > Appearance > Live TV > Preview on highlight on, stopping on a card for a moment plays it by itself. To turn it off without leaving Home, press ⏯ (or Stop), or hold OK on any card and choose Stop mini player. It then stays off while you browse, until OK (or ⏯ ) on a channel card plays one again. A channel already playing when you open Home keeps playing there (unless Keep playing on Home and Sports Trak is off, below). Opening a movie or show stops it. Turn it off in Settings > Appearance > Home > Mini player on Home (per profile); Home then stops the channel as before. TVs, boxes and computers only (not phones).",
     "controls": "Home · OK on a channel card",
+    "url": "https://vespertv.app/remote.html#Home"
+  },
+  {
+    "id": "214bf45278e5db5d",
+    "category": "Home",
+    "title": "Stop live TV when you leave the guide",
+    "answer": "On at first: a live channel playing in the guide goes on playing when you open Home (in its mini player) or Sports Trak. Turn it off and the channel stops when you open them, then plays again in the guide when you come back. A launch that opens on Home or Sports Trak then waits for the guide too. Each profile has its own. On Home, ⏯ also stops the mini player.",
+    "controls": "Settings > Playback > Live TV > Keep playing on Home and Sports Trak",
     "url": "https://vespertv.app/remote.html#Home"
   },
   {
@@ -1277,6 +1285,14 @@
     "title": "Loudness, autoplay, stop the music",
     "answer": "Same loudness for every song turns loud songs down to YouTube Music's level. Keep playing similar songs: when an album or playlist ends, a radio of its last song carries on. Stop the music: after 15 to 90 minutes, or at the end of this song.",
     "controls": "Now playing > Sound",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
+    "id": "a55f2798d35f6d24",
+    "category": "V-Musik",
+    "title": "Stop the music when you leave V-Musik",
+    "answer": "Music goes on after you leave V-Musik, like in any music app. The remote's ⏯ (or Pause, Stop) pauses it from anywhere in VesperTV: Home, Sports Trak, the guide. The next press does what that page does as usual. To pause it each time you leave V-Musik, turn off Keep playing after leaving V-Musik (each profile has its own). Starting a channel or a video pauses the music too.",
+    "controls": "⏯ anywhere · V-Musik settings > Playback > Listening",
     "url": "https://vespertv.app/remote.html#V-Musik"
   },
   {

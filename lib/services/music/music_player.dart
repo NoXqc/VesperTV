@@ -591,6 +591,27 @@ class MusicPlayer extends ChangeNotifier {
     _saveSettings();
   }
 
+  /// Music goes on after the viewer leaves V-Musik (V-Musik settings >
+  /// Playback > Listening, on). Off: leaving V-Musik pauses it (Reddit,
+  /// 2026-12-11: "anyway to stop as soon as I go back from that ... music
+  /// page"; `MusicScreen` asks [leftMusic]).
+  bool keepAfterLeaving = true;
+
+  void setKeepAfterLeaving(bool on) {
+    if (keepAfterLeaving == on) return;
+    keepAfterLeaving = on;
+    notifyListeners();
+    _saveSettings();
+  }
+
+  /// V-Musik's page closed (Back, or a jump to another section).
+  void leftMusic() {
+    if (keepAfterLeaving || !playWhenReady) return;
+    debugPrint('MusicPlayer: V-Musik left, music paused (Keep playing after '
+        'leaving V-Musik off)');
+    unawaited(pause());
+  }
+
   Future<void> setLevelling(bool on) async {
     levelling = on;
     notifyListeners();
@@ -610,6 +631,7 @@ class MusicPlayer extends ChangeNotifier {
       'autoplay': autoplay,
       'levelling': levelling,
       if (mergeBars) 'mergeBars': true,
+      if (!keepAfterLeaving) 'keepAfterLeaving': false,
     })));
   }
 
@@ -799,6 +821,7 @@ class MusicPlayer extends ChangeNotifier {
     autoplay = true;
     levelling = true;
     mergeBars = false;
+    keepAfterLeaving = true;
     try {
       final settings = storage.getMusicSettings();
       if (settings != null) {
@@ -807,6 +830,7 @@ class MusicPlayer extends ChangeNotifier {
           autoplay = json['autoplay'] != false;
           levelling = json['levelling'] != false;
           mergeBars = json['mergeBars'] == true;
+          keepAfterLeaving = json['keepAfterLeaving'] != false;
         }
       }
     } catch (_) {}

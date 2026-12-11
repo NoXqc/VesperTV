@@ -9,6 +9,7 @@ import '../services/app_preferences.dart';
 import '../services/epg_service.dart';
 import '../services/external_player.dart';
 import '../services/guide_key.dart';
+import '../services/music/music_remote_keys.dart';
 import '../services/playback_service.dart';
 import '../services/recording_service.dart';
 import '../services/remote_buttons.dart';
@@ -50,6 +51,13 @@ class RemoteButtonActions {
     // Pause on the What's New slideshow never started its trailer: his
     // Play / Pause is a learned button, which took the key before the
     // slideshow saw it). Nothing there takes it = as before.
+    // V-Musik playing: Play / Pause or Stop pauses it, as the remote's own
+    // key does (MusicRemoteKeys); music never plays under a player.
+    if (_player == null &&
+        (action == 'play_pause' || action == 'stop') &&
+        MusicRemoteKeys.pauseIfPlaying('remote button $action')) {
+      return;
+    }
     if (_player == null &&
         action == 'play_pause' &&
         sendMediaKey(LogicalKeyboardKey.mediaPlayPause,
