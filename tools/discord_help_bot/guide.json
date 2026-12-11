@@ -2092,15 +2092,15 @@
     "category": "Settings",
     "title": "Help someone with remote assistance",
     "answer": "Help a family member with their VesperTV from yours: a TV box, Apple TV, phone, tablet or computer. They open Settings > Help > Remote assistance on their box and read you its 6-digit code. Type it in, then read them the 4-digit number your screen shows: they press OK when it matches theirs. You then see their VesperTV and press its buttons. On a TV box or Apple TV your own remote does it (arrows, OK, Back, Menu, Play/Pause, channels, numbers; hold OK or an arrow for a hold there). Hold Back for your options: Type text, Send their log (you get its LOG- code), Reload their channel, Leave. On a phone, tablet or computer a pad sits beside their screen (long-press OK = hold); a computer's keyboard works too (arrows, Enter = OK, Esc or Backspace = Back, Space = Play/Pause, digits). Their video itself shows black: only VesperTV's screens travel. Leaving the screen ends it.",
-    "controls": "Settings > Help > Help someone",
+    "controls": "Settings > Help > Remote assistance > Help someone",
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
     "id": "e27b0f422094393f",
     "category": "Settings",
     "title": "Get help with remote assistance",
-    "answer": "Let a family member or friend help with your VesperTV from their own phone, TV or computer (Android TV boxes, phones and tablets). It shows a 6-digit code: give it to the person helping, who types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help. A question then appears with a 4-digit number: say yes only if they read you the same number. While they help, a gold bar shows at the top. They see only VesperTV's own screens (a playing video shows black) and press its buttons; they can't leave the app or use anything else on the device, and you can keep using your remote too. Stop on this screen, or holding Back for 3 seconds anywhere, ends it; so does leaving VesperTV, the helper leaving, or an hour passing. Nothing is kept afterwards. No answer in 10 minutes: Get a new code.",
-    "controls": "Settings > Help > Remote assistance",
+    "answer": "Remote assistance is one row with a drop-down: Get help or Help someone (on a computer or Apple TV, which can only help, the row opens Help someone straight away). Let a family member or friend help with your VesperTV from their own phone, TV or computer (Android TV boxes, phones and tablets). It shows a 6-digit code: give it to the person helping, who types it in VesperTV (Settings > Help > Remote assistance > Help someone) or at pair.vespertv.app/help. A question then appears with a 4-digit number: say yes only if they read you the same number. While they help, a gold bar shows at the top. They see only VesperTV's own screens (a playing video shows black) and press its buttons; they can't leave the app or use anything else on the device, and you can keep using your remote too. Stop on this screen, or holding Back for 3 seconds anywhere, ends it; so does leaving VesperTV, the helper leaving, or an hour passing. Nothing is kept afterwards. No answer in 10 minutes: Get a new code.",
+    "controls": "Settings > Help > Remote assistance > Get help",
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {

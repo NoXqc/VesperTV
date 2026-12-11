@@ -121,10 +121,15 @@ class SettingsLink extends SettingsItem {
       super.help,
       required this.page,
       this.value,
+      this.keywords,
       this.floating = false});
 
   final WidgetBuilder page;
   final String? value;
+
+  /// Extra words Settings search matches (a row that opens a page named
+  /// differently from itself).
+  final String? keywords;
 
   /// A short page (a form, a QR code): a glass panel over Settings on a TV
   /// box or computer instead of a page of its own ([openSettingsPage]).
@@ -2687,29 +2692,51 @@ class SettingsCatalog {
                 page: (_) => const SendLogScreen()),
             // Owner, 2026-12-09: a family member helps from their own box or
             // phone (dev-notes/remote-assist.md). Presses can only be
-            // injected on Android for now.
+            // injected on Android for now. One row, 2026-12-10 (owner, 1260:
+            // "one setting with a drop down"): Get help (this device shows
+            // a code) or Help someone (the helper's side, every platform).
+            // Where this device can't be helped, only Help someone exists
+            // and the row opens it directly.
             if (AssistHost.supported)
-              SettingsLink(
+              SettingsChoice(
                   id: 'remote_assist',
-                  floating: true,
                   icon: Icons.support_agent,
                   title: tr('Remote assistance'),
                   subtitle:
-                      tr('Let someone you trust help from their phone or TV'),
+                      tr('Get help, or help someone from your phone or TV'),
                   help: tr(
-                      'Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.'),
-                  page: (_) => const RemoteAssistScreen()),
-            // Remote assistance, the helper's side (dev-notes/remote-assist.md):
-            // every platform.
-            SettingsLink(
-                id: 'help_someone',
-                icon: Icons.handshake_outlined,
-                title: tr('Help someone'),
-                subtitle:
-                    tr('See their VesperTV and press its buttons for them'),
-                help: tr(
-                    'They open Settings > Help > Remote assistance and read you the code. Then you see their VesperTV and press its buttons with your remote, phone or computer.'),
-                page: (_) => const AssistHelperScreen()),
+                      'Get help shows a code. The person helping types it in VesperTV (Settings > Help > Remote assistance > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time. Help someone is the other way round: you see their VesperTV and press its buttons.'),
+                  options: [
+                    SettingsOption('get_help', tr('Get help'),
+                        subtitle:
+                            tr('Shows a code for someone you trust to type in')),
+                    SettingsOption('help_someone', tr('Help someone'),
+                        subtitle: tr(
+                            'See their VesperTV and press its buttons for them')),
+                  ],
+                  // A menu to open things from: nothing is "the current one".
+                  selected: '',
+                  onPick: (value) {
+                    final getHelp = value == 'get_help';
+                    openSettingsPage<void>(
+                        context,
+                        (_) => getHelp
+                            ? const RemoteAssistScreen()
+                            : const AssistHelperScreen(),
+                        floating: getHelp);
+                  })
+            else
+              SettingsLink(
+                  id: 'remote_assist',
+                  icon: Icons.support_agent,
+                  title: tr('Remote assistance'),
+                  subtitle:
+                      tr('See their VesperTV and press its buttons for them'),
+                  // Searching "Help someone" finds the row.
+                  keywords: tr('Help someone'),
+                  help: tr(
+                      'They open Settings > Help > Remote assistance and read you the code. Then you see their VesperTV and press its buttons with your remote, phone or computer.'),
+                  page: (_) => const AssistHelperScreen()),
             // Owner, 2026-11-30: how much internet the app is getting.
             SettingsLink(
                 id: 'speed_test',

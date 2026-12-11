@@ -143,7 +143,7 @@ class _RemoteAssistScreenState extends State<RemoteAssistScreen> {
       case AssistHostState.waiting:
         children.addAll([
           Text(
-            tr('Give this code to the person helping you. They open VesperTV > Settings > Help > Help someone, or pair.vespertv.app/help on a phone or computer.'),
+            tr('Give this code to the person helping you. They open VesperTV > Settings > Help > Remote assistance > Help someone, or pair.vespertv.app/help on a phone or computer.'),
             style: text.bodyMedium,
           ),
           const SizedBox(height: 20),

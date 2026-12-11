@@ -5498,7 +5498,7 @@ const Map<String, String> kPl = {
   "Remote assistance stopped when VesperTV was closed.": "Zdalna pomoc zakończyła się po zamknięciu VesperTV.",
   "Remote assistance stopped.": "Zdalna pomoc została zatrzymana.",
   "Getting a code...": "Pobieranie kodu...",
-  "Give this code to the person helping you. They open VesperTV > Settings > Help > Help someone, or pair.vespertv.app/help on a phone or computer.": "Podaj ten kod osobie, która ci pomaga. Otwiera ona VesperTV > Ustawienia > Pomoc > Pomóż komuś albo pair.vespertv.app/help na telefonie lub komputerze.",
+  "Give this code to the person helping you. They open VesperTV > Settings > Help > Remote assistance > Help someone, or pair.vespertv.app/help on a phone or computer.": "Podaj ten kod osobie, która ci pomaga. Otwiera ona VesperTV > Ustawienia > Pomoc > Zdalna pomoc > Pomóż komuś albo pair.vespertv.app/help na telefonie lub komputerze.",
   "Waiting for them to type it...": "Czekam, aż go wpisze...",
   "Someone": "Ktoś",
   "Let {name} help you?": "Czy {name} może ci pomóc?",
@@ -5509,7 +5509,7 @@ const Map<String, String> kPl = {
   "Get a new code": "Pobierz nowy kod",
   "Remote assistance": "Zdalna pomoc",
   "Let someone you trust help from their phone or TV": "Pozwól zaufanej osobie pomóc z jej telefonu lub telewizora",
-  "Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.": "Pokazuje kod. Osoba pomagająca wpisuje go w VesperTV (Ustawienia > Pomoc > Pomóż komuś) lub na pair.vespertv.app/help, a potem widzi ten ekran i naciska jego przyciski. Najpierw ty mówisz tak i możesz to zatrzymać w każdej chwili.",
+  "Get help shows a code. The person helping types it in VesperTV (Settings > Help > Remote assistance > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time. Help someone is the other way round: you see their VesperTV and press its buttons.": "„Uzyskaj pomoc” pokazuje kod. Osoba, która ci pomaga, wpisuje go w VesperTV (Ustawienia > Pomoc > Zdalna pomoc > Pomóż komuś) lub na pair.vespertv.app/help, potem widzi ten ekran i naciska jego przyciski. Najpierw mówisz tak i możesz to przerwać w każdej chwili. „Pomóż komuś” działa odwrotnie: widzisz jego VesperTV i naciskasz jego przyciski.",
   "{name} is helping you · Hold Back to stop": "{name} ci pomaga · Przytrzymaj Wstecz, aby zatrzymać",
   "{name} is helping you · Stop it in Settings > Help": "{name} ci pomaga · Zatrzymaj w Ustawienia > Pomoc",
   // Settings > Appearance > Look > OLED black (2026-12-09).
@@ -5565,6 +5565,10 @@ const Map<String, String> kPl = {
       "OK pisze · przytrzymaj OK: wielka litera · Wstecz zamyka",
   "Go":
       "Przejdź",
+  // Remote assistance: one row with a menu (Settings > Help).
+  "Get help, or help someone from your phone or TV": "Uzyskaj pomoc lub pomóż komuś z telefonu albo telewizora",
+  "Get help": "Uzyskaj pomoc",
+  "Shows a code for someone you trust to type in": "Pokazuje kod, który wpisuje zaufana osoba",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

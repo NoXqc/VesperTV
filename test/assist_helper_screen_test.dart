@@ -13,7 +13,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Settings > Help > Help someone (dev-notes/remote-assist.md): the helper's
+/// Settings > Help > Remote assistance > Help someone (dev-notes/remote-assist.md): the helper's
 /// screen on a fake relay that plays Mom's box.
 const _sid = '0123456789abcdef0123456789abcdef';
 const _code = '123456';

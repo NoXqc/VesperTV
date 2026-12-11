@@ -5629,7 +5629,7 @@ const Map<String, String> kEl = {
   "Remote assistance stopped when VesperTV was closed.": "Η απομακρυσμένη βοήθεια σταμάτησε όταν έκλεισε το VesperTV.",
   "Remote assistance stopped.": "Η απομακρυσμένη βοήθεια σταμάτησε.",
   "Getting a code...": "Λήψη κωδικού...",
-  "Give this code to the person helping you. They open VesperTV > Settings > Help > Help someone, or pair.vespertv.app/help on a phone or computer.": "Δώσε αυτόν τον κωδικό στο άτομο που σε βοηθά. Ανοίγει VesperTV > Ρυθμίσεις > Βοήθεια > Βοήθησε κάποιον, ή pair.vespertv.app/help σε τηλέφωνο ή υπολογιστή.",
+  "Give this code to the person helping you. They open VesperTV > Settings > Help > Remote assistance > Help someone, or pair.vespertv.app/help on a phone or computer.": "Δώσε αυτόν τον κωδικό στο άτομο που σε βοηθά. Ανοίγει VesperTV > Ρυθμίσεις > Βοήθεια > Απομακρυσμένη βοήθεια > Βοήθησε κάποιον, ή pair.vespertv.app/help σε τηλέφωνο ή υπολογιστή.",
   "Waiting for them to type it...": "Αναμονή να τον πληκτρολογήσει...",
   "Someone": "Κάποιος",
   "Let {name} help you?": "Να σε βοηθήσει: {name};",
@@ -5640,7 +5640,7 @@ const Map<String, String> kEl = {
   "Get a new code": "Νέος κωδικός",
   "Remote assistance": "Απομακρυσμένη βοήθεια",
   "Let someone you trust help from their phone or TV": "Άσε κάποιον που εμπιστεύεσαι να βοηθήσει από το τηλέφωνο ή την τηλεόρασή του",
-  "Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.": "Εμφανίζει έναν κωδικό. Το άτομο που βοηθά τον πληκτρολογεί στο VesperTV (Ρυθμίσεις > Βοήθεια > Βοήθησε κάποιον) ή στο pair.vespertv.app/help και μετά βλέπει αυτή την οθόνη και πατά τα κουμπιά της. Πρώτα λες εσύ ναι και μπορείς να το σταματήσεις οποιαδήποτε στιγμή.",
+  "Get help shows a code. The person helping types it in VesperTV (Settings > Help > Remote assistance > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time. Help someone is the other way round: you see their VesperTV and press its buttons.": "Το «Πάρε βοήθεια» δείχνει έναν κωδικό. Το άτομο που σε βοηθά τον πληκτρολογεί στο VesperTV (Ρυθμίσεις > Βοήθεια > Απομακρυσμένη βοήθεια > Βοήθησε κάποιον) ή στο pair.vespertv.app/help, και βλέπει αυτή την οθόνη και πατά τα κουμπιά της. Λες πρώτα ναι και μπορείς να το σταματήσεις οποιαδήποτε στιγμή. Το «Βοήθησε κάποιον» είναι το αντίστροφο: βλέπεις το VesperTV του και πατάς τα κουμπιά του.",
   "{name} is helping you · Hold Back to stop": "Σε βοηθά: {name} · Κράτα πατημένο το Πίσω για διακοπή",
   "{name} is helping you · Stop it in Settings > Help": "Σε βοηθά: {name} · Διακοπή από Ρυθμίσεις > Βοήθεια",
   // Settings > Appearance > Look > OLED black (2026-12-09).
@@ -5696,6 +5696,10 @@ const Map<String, String> kEl = {
       "OK γράφει · κρατήστε OK: κεφαλαίο · Πίσω κλείνει",
   "Go":
       "Μετάβαση",
+  // Remote assistance: one row with a menu (Settings > Help).
+  "Get help, or help someone from your phone or TV": "Πάρε βοήθεια ή βοήθησε κάποιον από το τηλέφωνο ή την τηλεόρασή σου",
+  "Get help": "Πάρε βοήθεια",
+  "Shows a code for someone you trust to type in": "Δείχνει έναν κωδικό που πληκτρολογεί κάποιος που εμπιστεύεσαι",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

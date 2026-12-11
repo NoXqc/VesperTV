@@ -100,7 +100,12 @@ class AssistHost extends ChangeNotifier {
   static final captureKey = GlobalKey(debugLabel: 'remote-assist-capture');
 
   /// Mom's box can be helped from here (presses can be injected).
-  static bool get supported => !kIsWeb && Platform.isAndroid;
+  static bool get supported =>
+      debugSupported ?? (!kIsWeb && Platform.isAndroid);
+
+  /// Tests: pretend this platform can (true) or can't (false) be helped.
+  @visibleForTesting
+  static bool? debugSupported;
 
   final AssistRelay _relay;
   AssistHostHooks? hooks;
