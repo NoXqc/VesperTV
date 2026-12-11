@@ -65,9 +65,23 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
   final _playNode = FocusNode(debugLabel: 'music-play');
   final _panelNode = FocusScopeNode(debugLabel: 'music-panel');
 
+  /// A phone's cover carries the controls as an overlay, like the phone
+  /// video player's (owner: "that part should be an overlay similar to the
+  /// stream playback. This way we can tuck the pill down and clean the
+  /// screen"): up for [_overlayFor] when the page opens, a tap on the cover
+  /// shows / hides it, hidden that long after the last touch while playing,
+  /// kept up while paused.
+  static const _overlayFor = Duration(seconds: 4);
+
+  /// The video player's fade for its bars.
+  static const _overlayFade = Duration(milliseconds: 200);
+  var _overlayShown = true;
+  Timer? _overlayTimer;
+
   @override
   void initState() {
     super.initState();
+    _armOverlay();
     _player.addListener(_changed);
     MusicLibrary.instance?.addListener(_changed);
     MusicLook.instance.addListener(_changed);
@@ -83,13 +97,40 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
     _player.removeListener(_changed);
     MusicLibrary.instance?.removeListener(_changed);
     MusicLook.instance.removeListener(_changed);
+    _overlayTimer?.cancel();
     _playNode.dispose();
     _panelNode.dispose();
     super.dispose();
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // Playing again after a pause: the overlay's time starts now.
+    if (_overlayShown && _overlayTimer == null) _armOverlay();
+    setState(() {});
+  }
+
+  /// (Re)starts the overlay's time; while paused it has none.
+  void _armOverlay() {
+    _overlayTimer?.cancel();
+    _overlayTimer = null;
+    if (!_player.playWhenReady) return;
+    _overlayTimer = Timer(_overlayFor, () {
+      _overlayTimer = null;
+      if (mounted && _player.playWhenReady) {
+        setState(() => _overlayShown = false);
+      }
+    });
+  }
+
+  void _setOverlay(bool shown) {
+    setState(() => _overlayShown = shown);
+    if (shown) {
+      _armOverlay();
+    } else {
+      _overlayTimer?.cancel();
+      _overlayTimer = null;
+    }
   }
 
   /// The remote's media keys anywhere on the page.
@@ -148,7 +189,7 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
                         icon: Icons.music_off, text: tr('Nothing is playing.')))
                 : wide
                     ? _wide(song, tv: tv)
-                    : _tall(song),
+                    : _tall(song, tv: tv),
           ),
         ]),
       ),
@@ -184,20 +225,35 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
         ]),
       );
 
-  /// Phones (portrait): Square's page.
-  Widget _tall(MusicTrack song) {
+  /// Phones (portrait): Square's page. The controls are an overlay on the
+  /// cover (a remote needs them in the page: [tv] keeps the row), so the
+  /// bottom is only the song, its bar and the panel pill, tucked down; with
+  /// a panel open they come back as a small previous / play / next row.
+  Widget _tall(MusicTrack song, {required bool tv}) {
     final width = MediaQuery.sizeOf(context).width;
-    final art = math.min(width - 48, MediaQuery.sizeOf(context).height * 0.42);
+    final height = MediaQuery.sizeOf(context).height;
+    final artView = _panel == _Panel.art;
     return Column(children: [
       _topBar(song),
       Expanded(
-        child: _panel == _Panel.art
-            ? Center(
-                child: MusicArt(
+        child: artView
+            ? LayoutBuilder(builder: (context, box) {
+                // The row left the column: the cover can grow, as far as the
+                // room under the top bar allows.
+                final art = math.max(
+                    0.0,
+                    math.min(
+                        width - 48,
+                        math.min(
+                            box.maxHeight - 8, height * (tv ? 0.42 : 0.5))));
+                final cover = MusicArt(
                     url: song.thumbnailAt(900),
                     size: art,
                     radius: 18,
-                    icon: Icons.music_note))
+                    icon: Icons.music_note);
+                return Center(
+                    child: tv ? cover : _coverWithOverlay(cover, art));
+              })
             : FocusScope(node: _panelNode, child: _panelView(song)),
       ),
       Padding(
@@ -206,26 +262,115 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
           _songPill(song),
           const SizedBox(height: 14),
           _SeekBar(player: _player),
-          const SizedBox(height: 10),
-          _controls(),
-          const SizedBox(height: 14),
+          if (tv) ...[
+            const SizedBox(height: 10),
+            _controls(),
+            const SizedBox(height: 14),
+          ] else if (!artView) ...[
+            const SizedBox(height: 6),
+            _compactTransport(),
+            const SizedBox(height: 10),
+          ] else
+            const SizedBox(height: 14),
           _panelPicker(),
-          const SizedBox(height: 10),
+          const SizedBox(height: 4),
         ]),
       ),
     ]);
   }
+
+  /// The cover with the controls over it: a soft scrim rounded like the
+  /// cover, shuffle · previous · play / pause · next · repeat in the middle.
+  /// A tap on the cover shows it, a tap while shown hides it; touching a
+  /// button keeps it up. Hidden, it takes no taps (the buttons stay in the
+  /// screen reader's tree: a double tap still works).
+  Widget _coverWithOverlay(Widget cover, double art) {
+    final shown = _overlayShown || MediaQuery.accessibleNavigationOf(context);
+    return Listener(
+      onPointerDown: (_) {
+        if (_overlayShown) _armOverlay();
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _setOverlay(!_overlayShown),
+        child: SizedBox(
+          width: art,
+          height: art,
+          child: Stack(fit: StackFit.expand, children: [
+            cover,
+            AnimatedOpacity(
+              opacity: shown ? 1 : 0,
+              duration: _overlayFade,
+              alwaysIncludeSemantics: true,
+              child: IgnorePointer(
+                ignoring: !shown,
+                child: Stack(fit: StackFit.expand, children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.42),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                  ),
+                  Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: _controls(gap: 6, side: 44, skip: 56, play: 72),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// With a panel open: previous · play / pause · next, ~44 px.
+  Widget _compactTransport() => Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _RoundButton(
+            icon: Icons.skip_previous,
+            label: tr('Previous'),
+            size: 44,
+            onTap: () => unawaited(_player.previous()),
+          ),
+          const SizedBox(width: 28),
+          _RoundButton(
+            icon: _player.playWhenReady ? Icons.pause : Icons.play_arrow,
+            label: _player.playWhenReady ? tr('Pause') : tr('Play'),
+            size: 44,
+            busy: _player.buffering,
+            onTap: () => unawaited(_player.toggle()),
+          ),
+          const SizedBox(width: 28),
+          _RoundButton(
+            icon: Icons.skip_next,
+            label: tr('Next'),
+            size: 44,
+            onTap: () => unawaited(_player.next()),
+          ),
+        ],
+      );
 
   /// TV / landscape: the artwork (or the chosen panel) on the left, the
   /// song and the controls on the right.
   Widget _wide(MusicTrack song, {required bool tv}) {
     final size = MediaQuery.sizeOf(context);
     final art = math.min(size.height - 120, size.width * 0.42);
+    // A phone on its side (844 x 390): the right column's gaps and the page's
+    // padding shrink so it fits; a TV (540 and up) keeps its own.
+    final short = size.height < 480;
     return Column(children: [
       _topBar(song),
       Expanded(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(tv ? 48 : 24, 8, tv ? 48 : 24, 16),
+          padding: EdgeInsets.fromLTRB(
+              tv ? 48 : 24, short ? 4 : 8, tv ? 48 : 24, short ? 6 : 16),
           child: Row(children: [
             SizedBox(
               width: art,
@@ -247,11 +392,11 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   _songPill(song),
-                  const SizedBox(height: 22),
+                  SizedBox(height: short ? 8 : 22),
                   _SeekBar(player: _player),
-                  const SizedBox(height: 14),
+                  SizedBox(height: short ? 6 : 14),
                   _controls(),
-                  const SizedBox(height: 22),
+                  SizedBox(height: short ? 8 : 22),
                   _panelPicker(),
                 ],
               ),
@@ -318,55 +463,69 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
     );
   }
 
-  Widget _controls() {
+  Widget _controls(
+      {double gap = 0, double side = 48, double skip = 60, double play = 78}) {
     final accent = Theme.of(context).colorScheme.primary;
     final repeatIcon = switch (_player.repeat) {
       MusicRepeat.one => Icons.repeat_one,
       _ => Icons.repeat,
     };
+    // [gap] > 0 (the cover's overlay): the row is as wide as its buttons.
+    final items = <Widget>[
+      _RoundButton(
+        icon: Icons.shuffle,
+        label: tr('Shuffle'),
+        size: side,
+        lit: _player.shuffle,
+        plain: true,
+        onTap: () => unawaited(_player.setShuffle(!_player.shuffle)),
+      ),
+      _RoundButton(
+        icon: Icons.skip_previous,
+        label: tr('Previous'),
+        size: skip,
+        onTap: () => unawaited(_player.previous()),
+      ),
+      _RoundButton(
+        focusNode: _playNode,
+        icon: _player.playWhenReady ? Icons.pause : Icons.play_arrow,
+        label: _player.playWhenReady ? tr('Pause') : tr('Play'),
+        size: play,
+        busy: _player.buffering,
+        onTap: () => unawaited(_player.toggle()),
+      ),
+      _RoundButton(
+        icon: Icons.skip_next,
+        label: tr('Next'),
+        size: skip,
+        onTap: () => unawaited(_player.next()),
+      ),
+      _RoundButton(
+        icon: repeatIcon,
+        label: switch (_player.repeat) {
+          MusicRepeat.off => tr('Repeat'),
+          MusicRepeat.all => tr('Repeat all'),
+          MusicRepeat.one => tr('Repeat this song'),
+        },
+        size: side,
+        lit: _player.repeat != MusicRepeat.off,
+        plain: true,
+        color: _player.repeat != MusicRepeat.off ? accent : null,
+        onTap: () => unawaited(_player.cycleRepeat()),
+      ),
+    ];
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        _RoundButton(
-          icon: Icons.shuffle,
-          label: tr('Shuffle'),
-          lit: _player.shuffle,
-          plain: true,
-          onTap: () => unawaited(_player.setShuffle(!_player.shuffle)),
-        ),
-        _RoundButton(
-          icon: Icons.skip_previous,
-          label: tr('Previous'),
-          size: 60,
-          onTap: () => unawaited(_player.previous()),
-        ),
-        _RoundButton(
-          focusNode: _playNode,
-          icon: _player.playWhenReady ? Icons.pause : Icons.play_arrow,
-          label: _player.playWhenReady ? tr('Pause') : tr('Play'),
-          size: 78,
-          busy: _player.buffering,
-          onTap: () => unawaited(_player.toggle()),
-        ),
-        _RoundButton(
-          icon: Icons.skip_next,
-          label: tr('Next'),
-          size: 60,
-          onTap: () => unawaited(_player.next()),
-        ),
-        _RoundButton(
-          icon: repeatIcon,
-          label: switch (_player.repeat) {
-            MusicRepeat.off => tr('Repeat'),
-            MusicRepeat.all => tr('Repeat all'),
-            MusicRepeat.one => tr('Repeat this song'),
-          },
-          lit: _player.repeat != MusicRepeat.off,
-          plain: true,
-          color: _player.repeat != MusicRepeat.off ? accent : null,
-          onTap: () => unawaited(_player.cycleRepeat()),
-        ),
-      ],
+      mainAxisSize: gap > 0 ? MainAxisSize.min : MainAxisSize.max,
+      mainAxisAlignment:
+          gap > 0 ? MainAxisAlignment.center : MainAxisAlignment.spaceEvenly,
+      children: gap > 0
+          ? [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) SizedBox(width: gap),
+                items[i],
+              ]
+            ]
+          : items,
     );
   }
 
