@@ -10,6 +10,10 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import io.flutter.embedding.android.FlutterView
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
@@ -23,13 +27,16 @@ import java.util.concurrent.atomic.AtomicInteger
  *  - `key {code, hold}`: a helper's press, dispatched to this activity like the remote's own (same path:
  *    RemoteKeyService aside, Flutter and every key handler see it as a real press). [hold] > 0 = a long
  *    press with the usual repeats (400 ms, then every 50 ms), so hold menus open.
+ *  - `tap {x, y, hold}`: a helper's click on the picture, as a finger on this window ([x], [y] = fractions
+ *    of the Flutter view, which is what the picture shows; [hold] > 0 = a long press).
+ *  - `scroll {x, y, dy}`: the helper's mouse wheel there ([dy] notches, up negative).
  * Only VesperTV's own window: no permission, never another app.
  */
 class RemoteAssistBridge(private val activity: Activity) {
     private val main = Handler(Looper.getMainLooper())
 
     // One thread each for the app's life (an activity made again must not
-    // add threads), and at most [MAX_PENDING] presses waiting: a flood of
+    // add threads), and at most [MAX_PENDING] presses / clicks waiting: a flood of
     // long holds is dropped instead of playing out for minutes.
     companion object {
         private val encoder = Executors.newSingleThreadExecutor()
@@ -45,6 +52,18 @@ class RemoteAssistBridge(private val activity: Activity) {
                 val code = call.argument<Int>("code") ?: return result.error("bad", null, null)
                 val hold = (call.argument<Int>("hold") ?: 0).coerceIn(0, 5000)
                 press(code, hold.toLong())
+                result.success(null)
+            }
+            "tap" -> {
+                val x = call.argument<Double>("x") ?: return result.error("bad", null, null)
+                val y = call.argument<Double>("y") ?: return result.error("bad", null, null)
+                tap(x, y, (call.argument<Int>("hold") ?: 0).toLong())
+                result.success(null)
+            }
+            "scroll" -> {
+                val x = call.argument<Double>("x") ?: return result.error("bad", null, null)
+                val y = call.argument<Double>("y") ?: return result.error("bad", null, null)
+                scroll(x, y, call.argument<Int>("dy") ?: 0)
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -91,43 +110,121 @@ class RemoteAssistBridge(private val activity: Activity) {
      * Back = the activity's back handling only (Flutter's route pops, PopScope): its key events dispatched
      * straight to the activity never reached the back callbacks (Android TV 14 emulator).
      */
-    private fun press(code: Int, hold: Long) {
+    private fun press(code: Int, hold: Long) = queued {
+        if (code == KeyEvent.KEYCODE_BACK) {
+            onMain {
+                @Suppress("DEPRECATION")
+                activity.onBackPressed()
+            }
+            if (hold > 0) Thread.sleep(hold)
+            return@queued
+        }
+        val down = SystemClock.uptimeMillis()
+        onMain { activity.dispatchKeyEvent(event(down, down, KeyEvent.ACTION_DOWN, code, 0)) }
+        if (hold > 0) {
+            val end = down + hold
+            var next = down + 400
+            var repeat = 0
+            while (next < end) {
+                sleepUntil(next)
+                val n = ++repeat
+                onMain {
+                    activity.dispatchKeyEvent(
+                        event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, n))
+                }
+                next += 50
+            }
+            sleepUntil(end)
+        }
+        onMain { activity.dispatchKeyEvent(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0)) }
+    }
+
+    /** One press or click at a time, in the order they came. */
+    private fun queued(block: () -> Unit) {
         if (pending.incrementAndGet() > MAX_PENDING) {
             pending.decrementAndGet()
             return
         }
         injector.execute {
             try {
-                if (code == KeyEvent.KEYCODE_BACK) {
-                    onMain {
-                        @Suppress("DEPRECATION")
-                        activity.onBackPressed()
-                    }
-                    if (hold > 0) Thread.sleep(hold)
-                    return@execute
-                }
-                val down = SystemClock.uptimeMillis()
-                onMain { activity.dispatchKeyEvent(event(down, down, KeyEvent.ACTION_DOWN, code, 0)) }
-                if (hold > 0) {
-                    val end = down + hold
-                    var next = down + 400
-                    var repeat = 0
-                    while (next < end) {
-                        sleepUntil(next)
-                        val n = ++repeat
-                        onMain {
-                            activity.dispatchKeyEvent(
-                                event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, n))
-                        }
-                        next += 50
-                    }
-                    sleepUntil(end)
-                }
-                onMain { activity.dispatchKeyEvent(event(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0)) }
+                block()
             } finally {
                 pending.decrementAndGet()
             }
         }
+    }
+
+    /** A finger down and up (or held) on this window, where the helper clicked. */
+    private fun tap(fx: Double, fy: Double, hold: Long) = queued {
+        val down = SystemClock.uptimeMillis()
+        // Set and read on the main thread only, in posting order: even if it stalls past [onMain]'s
+        // wait, a finger that went down always comes up again.
+        var at: Pair<Float, Float>? = null
+        onMain {
+            at = point(fx, fy)
+            at?.let { touch(down, down, MotionEvent.ACTION_DOWN, it) }
+        }
+        sleepUntil(down + AssistPointerMap.pressMs(hold))
+        onMain { at?.let { touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, it) } }
+    }
+
+    /** The helper's wheel there: a mouse's scroll, which Flutter turns into real scrolling. */
+    private fun scroll(fx: Double, fy: Double, dy: Int) = queued {
+        if (dy == 0) return@queued
+        onMain {
+            val at = point(fx, fy) ?: return@onMain
+            val now = SystemClock.uptimeMillis()
+            val event = motion(
+                now, now, MotionEvent.ACTION_SCROLL, at, MotionEvent.TOOL_TYPE_MOUSE,
+                InputDevice.SOURCE_MOUSE, AssistPointerMap.vscroll(dy),
+            )
+            activity.dispatchGenericMotionEvent(event)
+            event.recycle()
+        }
+    }
+
+    private fun touch(down: Long, now: Long, action: Int, at: Pair<Float, Float>) {
+        val event = motion(
+            down, now, action, at, MotionEvent.TOOL_TYPE_FINGER, InputDevice.SOURCE_TOUCHSCREEN, 0f)
+        activity.dispatchTouchEvent(event)
+        event.recycle()
+    }
+
+    private fun motion(
+        down: Long, now: Long, action: Int, at: Pair<Float, Float>, tool: Int, source: Int, vscroll: Float,
+    ): MotionEvent {
+        val pointer = MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = tool
+        }
+        val coords = MotionEvent.PointerCoords().apply {
+            x = at.first
+            y = at.second
+            pressure = if (action == MotionEvent.ACTION_DOWN) 1f else 0f
+            size = 1f
+            setAxisValue(MotionEvent.AXIS_VSCROLL, vscroll)
+        }
+        return MotionEvent.obtain(
+            down, now, action, 1, arrayOf(pointer), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, source, 0)
+    }
+
+    /** Window pixels of a fraction of the Flutter view (the picture the helper sees). */
+    private fun point(fx: Double, fy: Double): Pair<Float, Float>? {
+        val root = activity.window?.decorView ?: return null
+        val view = flutterView(root) ?: root
+        val origin = IntArray(2)
+        view.getLocationInWindow(origin)
+        return AssistPointerMap.toWindow(fx, fy, origin[0], origin[1], view.width, view.height)
+    }
+
+    private fun flutterView(view: View): View? {
+        if (view is FlutterView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                flutterView(view.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
     }
 
     /** Runs [block] on the main thread and waits for it (keeps down / repeats / up in order). */

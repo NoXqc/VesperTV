@@ -19,7 +19,8 @@ the helper sees VesperTV's screen and presses its buttons. Box to box, phone to 
   native video surfaces show as black), at most every 350 ms and only when it changed, scaled to <= 960 px wide, JPEG
   (Android: `Bitmap.compress` in `RemoteAssistBridge.kt`; elsewhere `package:image` on an isolate), ~30-70 KB.
   A small status rides with each frame: playing channel / title, the screen's route name.
-- **Input**: key presses (Android key codes + a hold duration), text, quick actions. The Android host injects them
+- **Input**: key presses (Android key codes + a hold duration), clicks and the wheel on the picture (see "The mouse and
+  taps"), text, quick actions. The Android host injects them
   with `Activity.dispatchKeyEvent` (our own window: no permission needed; the same path as the real remote, so Fire OS
   quirks, RemoteKeyService, TvTextFieldGate all behave as for Mom's remote). Text = `KeyCharacterMap` events
   (VIRTUAL_KEYBOARD), the way a USB keyboard types into a focused field.
@@ -59,7 +60,9 @@ Host to helper (`h2c`, through `send`): `{"t":"hello","name":"Living room box","
 "text":"LOG-ABC123"}` (a quick action's answer); `{"t":"bye"}`.
 Frames (`frame`): `{"w":960,"h":540,"jpg":b64}` sealed (JSON so the status can ride along: `"playing"`, `"route"`).
 Helper to host (`c2h`): `{"t":"hi","name":"Dom's phone"}` right after join; `{"t":"key","code":19,"hold":0}` (Android
-KEYCODE_*; hold ms > 0 = a long press with repeats); `{"t":"text","v":"abc"}`; `{"t":"action","id":7,"a":"send_log"|
+KEYCODE_*; hold ms > 0 = a long press with repeats); `{"t":"tap","x":0.25,"y":0.75,"hold":0}` (a click on the picture;
+`x` / `y` = fractions of the frame; hold ms > 0 = a long press); `{"t":"scroll","x":0.5,"y":0.5,"dy":-2}` (wheel notches
+there, up negative, at most 10); `{"t":"text","v":"abc"}`; `{"t":"action","id":7,"a":"send_log"|
 "reload_channel"}`; `{"t":"bye"}`.
 Keys the helper can send: DPAD_UP 19, DOWN 20, LEFT 21, RIGHT 22, CENTER 23, BACK 4, HOME 3 (= VesperTV's Home page,
 never Android's home), MENU 82, MEDIA_PLAY_PAUSE 85, MEDIA_REWIND 89, MEDIA_FAST_FORWARD 90, CHANNEL_UP 166,
@@ -69,9 +72,36 @@ CHANNEL_DOWN 167, DEL 67, ENTER 66, 0-9 = 7-16, GUIDE 172. The host refuses anyt
 - `lib/services/remote_assist/assist_crypto.dart` (keys, seal / open, check number), `assist_relay.dart` (HTTP client),
   `assist_host.dart` (Mom's side: session, consent, capture loop, injection, actions), `assist_helper.dart` (helper's
   side: session, frame stream, send).
-- `android/.../RemoteAssistBridge.kt` (channel `vespertv/assist`: `encodeJpeg`, `key`, `text`).
+- `android/.../RemoteAssistBridge.kt` (channel `vespertv/assist`: `encodeJpeg`, `key`, `tap`, `scroll`;
+  `AssistPointerMap.kt` = the pointer maths).
 - UI: `screens/settings/remote_assist_screen.dart` (Mom), `screens/remote_assist/assist_helper_screen.dart` (helper),
-  `widgets/remote_assist_banner.dart`; web helper `tools/pair_relay/assist.html` (WebCrypto X25519 / HKDF / AES-GCM).
+  `widgets/remote_assist_banner.dart`, `widgets/assist_pointer_area.dart` (the clickable picture); web helper `tools/pair_relay/assist.html` (WebCrypto X25519 / HKDF / AES-GCM).
+
+## The mouse and taps (2026-12-11, owner: "Windows can't use the mouse on the box")
+- **Helper** (computer, phone, tablet; `AssistPointerArea`, and the same rules in assist.html's `ASSIST-POINTER` block):
+  left click or finger tap = `tap`; held 550 ms+ = a long press (sent as 700 ms at least); wheel / trackpad = `scroll`
+  (one message per 120 ms at most, a fast wheel adds up); right-click = Back (a `key` 4, so it works on older hosts).
+  A drag (over 14 px) and a second finger are nothing. A gold ring shows where the click went. The picture is drawn
+  "contain", so places are mapped through the letterbox and the black bars do nothing. A TV box / Apple TV helper has no
+  pointer on the picture: its remote forwards as before.
+- **Host** (`RemoteAssistBridge.kt`): the frame is the app root's boundary = the whole Flutter view scaled down, so a
+  fraction maps to the `FlutterView`'s place and size in the window (`AssistPointerMap.toWindow`). A tap = a
+  touchscreen ACTION_DOWN, then ACTION_UP 40 ms (or the hold) later, through `Activity.dispatchTouchEvent`. The wheel =
+  a mouse-source ACTION_SCROLL with AXIS_VSCROLL through `dispatchGenericMotionEvent`; Flutter's
+  `AndroidTouchProcessor` turns that into a real scroll event (read in the engine source). Same queue as the keys (12
+  at most), our own window only, only while connected.
+- The focus highlight stays on a TV (`alwaysTraditional`). A click on a text field there only focuses it
+  (`TvTextFieldGate`): Type text fills it, or OK opens the box's keyboard.
+- A host on an older VesperTV ignores `tap` / `scroll` (its message switch has no default), so clicks do nothing there;
+  right-click Back still works.
+- A native video surface or web view is not in Flutter's picture (black), but a click there still reaches whatever is
+  at that place.
+- Not done: drag (press, move, release) for phone hosts.
+- Checked 2026-12-11: Dart tests (`assist_helper_screen_test.dart`, `remote_assist_host_test.dart`),
+  `AssistPointerMapTest.kt`, `test_assist_page.mjs`, and the web page in Chrome against a local relay and
+  `assist_host_sim.mjs` (click, held click, right-click, wheel, black bars; the wheel with dispatched `WheelEvent`s).
+  **Not run on any box or emulator**: the injected touch and scroll in a real VesperTV are unconfirmed. The web page
+  needs deploying to `/opt/pair-relay/assist.html` (owner's OK).
 
 ## Web helper page (`tools/pair_relay/assist.html`, 2026-12-09)
 One file, no external script / font / picture (the relay's CSP for `/help`). Its WebCrypto block (between the `ASSIST-CRYPTO-BEGIN` / `END` markers) is assist_crypto.dart's: X25519 -> HKDF -> AES-GCM, same AADs, same check number. Interop is pinned by `tools/pair_relay/assist_vectors.json` (made by `test/assist_web_vectors_test.dart`; rewrite with `ASSIST_VECTORS_WRITE=1` after a deliberate protocol change) and `node tools/pair_relay/test_assist_page.mjs` (the page's crypto gives Dart's key / check number / sealed bytes and opens Dart's seals; its key list = `AssistKeyCodes.allowed`; nothing from outside). `tools/pair_relay/assist_host_sim.mjs <relay url>` is a stand-in for Mom's box to try the page by hand against a local relay (checked in Chrome 2026-12-09: join, check number, picture, keys incl. digits, text, Send log result, Leave, wrong code). Flow: code (6 digits) -> check number + waiting -> screen + pad -> ended words; English / French by `navigator.language`; the bye is sealed ahead so closing the tab can end the session (`pagehide`, keepalive).

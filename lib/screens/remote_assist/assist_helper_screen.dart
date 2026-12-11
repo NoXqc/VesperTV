@@ -13,7 +13,9 @@
 ///   panel instead (Type text, Send their log, Reload, Leave).
 /// - A phone / tablet / computer helper gets a pad beside her screen;
 ///   computers also forward their keyboard (arrows, Enter, Esc / Backspace,
-///   Space, digits).
+///   Space, digits). Her screen itself takes a click or a finger tap (held =
+///   a long press), the mouse wheel and a right-click for Back
+///   ([AssistPointerArea]).
 library;
 
 import 'dart:async';
@@ -31,6 +33,7 @@ import '../../services/remote_assist/assist_crypto.dart';
 import '../../services/remote_assist/assist_helper.dart';
 import '../../utils/desktop_platform.dart';
 import '../../utils/tv_theme.dart';
+import '../../widgets/assist_pointer_area.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/tv_text_field_gate.dart';
@@ -828,16 +831,34 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
                       style: const TextStyle(color: Colors.white60)))
               // Fills its box (contain): a 960 px frame grows on a big
               // window too, instead of staying at its own pixel size.
-              : SizedBox.expand(
-                  child: Image.memory(
-                    shot.jpeg,
-                    key: const ValueKey('assistFrame'),
-                    gaplessPlayback: true,
-                    fit: BoxFit.contain,
+              : _clickable(
+                  shot,
+                  SizedBox.expand(
+                    child: Image.memory(
+                      shot.jpeg,
+                      key: const ValueKey('assistFrame'),
+                      gaplessPlayback: true,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ),
         ),
       );
+
+  /// A mouse or a finger on her picture (a TV box helper has neither: its
+  /// remote's presses go over as they are).
+  Widget _clickable(AssistScreen shot, Widget picture) {
+    if (_remote) return picture;
+    return AssistPointerArea(
+      frame: Size(shot.width.toDouble(), shot.height.toDouble()),
+      onTap: (at, holdMs) =>
+          unawaited(_session.sendTap(at.dx, at.dy, holdMs: holdMs)),
+      onScroll: (at, notches) =>
+          unawaited(_session.sendScroll(at.dx, at.dy, notches)),
+      onBack: () => _press(AssistKeyCodes.back),
+      child: picture,
+    );
+  }
 
   Widget _statusBar(String? hint) => ValueListenableBuilder<AssistScreen?>(
         valueListenable: _session.screen,

@@ -81,14 +81,19 @@ class FakeRelay extends AssistRelay {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final injected = <Map<Object?, Object?>>[];
+  final pointer = <(String, Map<Object?, Object?>)>[];
 
   setUp(() {
     injected.clear();
+    pointer.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('vespertv/assist'),
             (call) async {
       if (call.method == 'key') {
         injected.add(call.arguments as Map<Object?, Object?>);
+      }
+      if (call.method == 'tap' || call.method == 'scroll') {
+        pointer.add((call.method, call.arguments as Map<Object?, Object?>));
       }
       return null;
     });
@@ -167,6 +172,46 @@ void main() {
     injected.clear();
     await helper({'t': 'key', 'code': AssistKeyCodes.down, 'hold': 0});
     expect(injected, isEmpty);
+  });
+
+  testWidgets('clicks and the wheel go through once she said yes',
+      (tester) async {
+    final (host, relay, seal, _) = await connected(tester);
+    Future<void> helper(Map<String, Object?> m) async {
+      relay.helperSend((await tester
+          .runAsync(() => seal.sealJson(m, AssistDirection.helperToHost)))!);
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 150)));
+    }
+
+    await helper({'t': 'tap', 'x': 0.5, 'y': 0.5, 'hold': 0});
+    expect(pointer, isEmpty, reason: 'not before she says yes');
+    await tester.runAsync(host.accept);
+
+    await helper({'t': 'tap', 'x': 0.25, 'y': 1, 'hold': 0});
+    await helper({'t': 'tap', 'x': 0, 'y': 0.5, 'hold': 99999});
+    await helper({'t': 'scroll', 'x': 0.5, 'y': 0.5, 'dy': -2});
+    await helper({'t': 'scroll', 'x': 0.5, 'y': 0.5, 'dy': 500});
+    // Off the picture, nothing to turn, or not a number: ignored.
+    await helper({'t': 'tap', 'x': 1.5, 'y': 0.5, 'hold': 0});
+    await helper({'t': 'tap', 'x': '0.5', 'y': 0.5});
+    await helper({'t': 'scroll', 'x': 0.5, 'y': 0.5, 'dy': 0});
+    await helper({'t': 'scroll', 'x': 0.5, 'y': -0.1, 'dy': 1});
+    // A message from a newer helper: ignored, the session goes on.
+    await helper({'t': 'drag', 'x': 0.5, 'y': 0.5});
+    expect(host.state, AssistHostState.active);
+    expect([for (final p in pointer) p.$1], ['tap', 'tap', 'scroll', 'scroll']);
+    expect([for (final p in pointer) p.$2], [
+      {'x': 0.25, 'y': 1.0, 'hold': 0},
+      {'x': 0.0, 'y': 0.5, 'hold': 5000},
+      {'x': 0.5, 'y': 0.5, 'dy': -2},
+      {'x': 0.5, 'y': 0.5, 'dy': 10},
+    ]);
+
+    await tester.runAsync(host.stop);
+    pointer.clear();
+    await helper({'t': 'tap', 'x': 0.5, 'y': 0.5, 'hold': 0});
+    expect(pointer, isEmpty, reason: 'ended');
   });
 
   testWidgets('a message sealed for the other direction is ignored',

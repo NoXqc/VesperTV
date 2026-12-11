@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:nox_iptv/services/remote_assist/assist_crypto.dart';
 import 'package:nox_iptv/services/remote_assist/assist_helper.dart';
 import 'package:nox_iptv/services/remote_assist/assist_relay.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/widgets/assist_pointer_area.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -193,6 +195,157 @@ void main() {
         {'t': 'result', 'id': action['id'], 'ok': true, 'text': 'LOG-ABC123'});
     await settle(tester);
     expect(find.text('Their log was sent: LOG-ABC123'), findsOneWidget);
+  });
+
+  List<Map<String, Object?>> sentOf(String type) => [
+        for (final m in relay.sent)
+          if (m['t'] == type) m
+      ];
+
+  /// Where the 16:9 picture is drawn in its box.
+  Rect picture(WidgetTester tester) {
+    final box =
+        tester.getRect(find.byKey(const ValueKey('assistPointer')));
+    return AssistPointerArea.pictureRect(box.size, const Size(960, 540))
+        .shift(box.topLeft);
+  }
+
+  Offset at(Rect r, double x, double y) =>
+      Offset(r.left + r.width * x, r.top + r.height * y);
+
+  test('a click is mapped to the fitted picture, not the black bars', () {
+    const frame = Size(960, 540);
+    // Wider than the picture: bars left and right.
+    expect(AssistPointerArea.pictureRect(const Size(2000, 900), frame),
+        const Rect.fromLTWH(200, 0, 1600, 900));
+    expect(
+        AssistPointerArea.fractionAt(
+            const Offset(600, 450), const Size(2000, 900), frame),
+        const Offset(0.25, 0.5));
+    expect(
+        AssistPointerArea.fractionAt(
+            const Offset(100, 450), const Size(2000, 900), frame),
+        isNull);
+    // Taller than the picture: bars above and below.
+    expect(
+        AssistPointerArea.fractionAt(
+            const Offset(480, 300), const Size(960, 600), frame),
+        const Offset(0.5, 0.5));
+    expect(
+        AssistPointerArea.fractionAt(
+            const Offset(480, 10), const Size(960, 600), frame),
+        isNull);
+    expect(AssistPointerArea.fractionAt(Offset.zero, Size.zero, frame), isNull);
+  });
+
+  testWidgets('computer: click, held click, right-click on her screen',
+      (tester) async {
+    var now = DateTime(2026, 12, 11, 20);
+    AssistPointerArea.debugNow = () => now;
+    addTearDown(() => AssistPointerArea.debugNow = DateTime.now);
+    await open(tester, remote: false, size: const Size(1280, 600));
+    await joinOnPhone(tester);
+    await accept(tester);
+    final pic = picture(tester);
+
+    await tester.tapAt(at(pic, 0.25, 0.75), kind: PointerDeviceKind.mouse);
+    await settle(tester);
+    expect(sentOf('tap'), [
+      {'t': 'tap', 'x': 0.25, 'y': 0.75, 'hold': 0}
+    ]);
+    // The ring where it landed went away again.
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('assistRing')), findsNothing);
+
+    final held = await tester.startGesture(at(pic, 0.5, 0.5),
+        kind: PointerDeviceKind.mouse);
+    now = now.add(const Duration(milliseconds: 900));
+    await held.up();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('assistRing')), findsOneWidget);
+    await settle(tester);
+    expect(sentOf('tap').last, {'t': 'tap', 'x': 0.5, 'y': 0.5, 'hold': 900});
+
+    // A drag is not a click.
+    final drag = await tester.startGesture(at(pic, 0.5, 0.5),
+        kind: PointerDeviceKind.mouse);
+    await drag.moveBy(const Offset(60, 0));
+    await drag.up();
+    await settle(tester);
+    expect(sentOf('tap').length, 2);
+
+    await tester.tapAt(at(pic, 0.5, 0.5),
+        kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    await settle(tester);
+    expect(sentOf('tap').length, 2);
+    expect(relay.keys.single['code'], AssistKeyCodes.back);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('computer: the wheel scrolls her screen, a fast one adds up',
+      (tester) async {
+    await open(tester, remote: false, size: const Size(1280, 600));
+    await joinOnPhone(tester);
+    await accept(tester);
+    final pic = picture(tester);
+    final mouse = TestPointer(7, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(at(pic, 0.5, 0.25)));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 100)));
+    // Within the same moment: sent together after it.
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 100)));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 53)));
+    await settle(tester);
+    expect(sentOf('scroll'), [
+      {'t': 'scroll', 'x': 0.5, 'y': 0.25, 'dy': 1},
+      {'t': 'scroll', 'x': 0.5, 'y': 0.25, 'dy': 2},
+    ]);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, -100)));
+    await settle(tester);
+    expect(sentOf('scroll').last['dy'], -1);
+
+    // A trackpad's small steps count once they add up to a notch.
+    await tester.pump(const Duration(seconds: 1));
+    final before = sentOf('scroll').length;
+    for (var i = 0; i < 3; i++) {
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, 15)));
+    }
+    await settle(tester);
+    expect(sentOf('scroll').length, before + 1);
+    expect(sentOf('scroll').last['dy'], 1);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('phone: a finger tap presses there, the black bars do nothing',
+      (tester) async {
+    await open(tester, remote: false, size: const Size(900, 420));
+    await joinOnPhone(tester);
+    await accept(tester);
+    final box =
+        tester.getRect(find.byKey(const ValueKey('assistPointer')));
+    final pic = picture(tester);
+    expect(pic.width < box.width || pic.height < box.height, isTrue,
+        reason: 'this size has bars');
+    final bar = pic.width < box.width
+        ? Offset(box.left + 2, box.center.dy)
+        : Offset(box.center.dx, box.top + 2);
+    await tester.tapAt(bar);
+    await settle(tester);
+    expect(sentOf('tap'), isEmpty);
+    await tester.tapAt(at(pic, 0.75, 0.25));
+    await settle(tester);
+    expect(sentOf('tap'), [
+      {'t': 'tap', 'x': 0.75, 'y': 0.25, 'hold': 0}
+    ]);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('TV helper: her picture takes no clicks', (tester) async {
+    await open(tester, remote: true);
+    await joinOnTv(tester);
+    await accept(tester);
+    expect(find.byKey(const ValueKey('assistFrame')), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistPointer')), findsNothing);
   });
 
   testWidgets('TV: the remote presses her buttons, a long OK is a hold',
