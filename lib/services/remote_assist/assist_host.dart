@@ -3,8 +3,9 @@
 
 /// Mom's side of remote assistance (dev-notes/remote-assist.md): open a
 /// session and show its code, ask Mom before anyone gets in, then send her
-/// screen and take the helper's presses. Android only for now ([supported]):
-/// presses are injected through the activity (RemoteAssistBridge.kt).
+/// screen and take the helper's presses and clicks. Android only for now
+/// ([supported]): they are injected through the activity
+/// (RemoteAssistBridge.kt).
 library;
 
 import 'dart:async';
@@ -256,6 +257,27 @@ class AssistHost extends ChangeNotifier {
         if (!AssistKeyCodes.allowed.contains(code)) return;
         await _injectKey(code, hold);
         if (gen != _generation) return;
+      case 'tap':
+        if (!active) return;
+        final at = _spot(msg);
+        final hold = msg['hold'];
+        if (at == null) return;
+        await _injectPointer('tap', {
+          'x': at.dx,
+          'y': at.dy,
+          'hold':
+              hold is num && hold.isFinite ? hold.toInt().clamp(0, 5000) : 0,
+        });
+        if (gen != _generation) return;
+      case 'scroll':
+        if (!active) return;
+        final at = _spot(msg);
+        final dy = msg['dy'];
+        if (at == null || dy is! num || !dy.isFinite) return;
+        final notches = dy.toInt().clamp(-10, 10);
+        if (notches == 0) return;
+        await _injectPointer('scroll', {'x': at.dx, 'y': at.dy, 'dy': notches});
+        if (gen != _generation) return;
       case 'text':
         if (!active) return;
         final v = msg['v'];
@@ -403,6 +425,26 @@ class AssistHost extends ChangeNotifier {
       // not on Android: nothing to inject with
     } on PlatformException catch (e) {
       debugPrint('Assist: key $code not injected (${e.code})');
+    }
+  }
+
+  /// Where a click is, as fractions of the frame; null for anything else.
+  static Offset? _spot(Map<String, Object?> msg) {
+    final x = msg['x'], y = msg['y'];
+    if (x is! num || y is! num) return null;
+    // Written this way round so NaN is refused too.
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return null;
+    return Offset(x.toDouble(), y.toDouble());
+  }
+
+  /// A click or a wheel turn on VesperTV's own window.
+  Future<void> _injectPointer(String method, Map<String, Object?> args) async {
+    try {
+      await _channel.invokeMethod<void>(method, args);
+    } on MissingPluginException {
+      // not on Android: nothing to inject with
+    } on PlatformException catch (e) {
+      debugPrint('Assist: $method not injected (${e.code})');
     }
   }
 

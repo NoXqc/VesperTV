@@ -3,8 +3,9 @@
 
 /// The helper's side of remote assistance (dev-notes/remote-assist.md): join
 /// with the code Mom reads out, show the check number, then follow her
-/// screen and send presses. The screen (screens/remote_assist/) only draws
-/// this session's state and calls [sendKey] / [sendText] / [sendAction].
+/// screen and send presses and clicks. The screen (screens/remote_assist/)
+/// only draws this session's state and calls [sendKey] / [sendTap] /
+/// [sendScroll] / [sendText] / [sendAction].
 library;
 
 import 'dart:async';
@@ -224,6 +225,38 @@ class AssistHelperSession extends ChangeNotifier {
       await _sendJson({'t': 'key', 'code': code, 'hold': holdMs});
     } on AssistRelayException catch (_) {}
   }
+
+  /// A click on her screen at [x], [y] (fractions of the picture, 0..1);
+  /// [holdMs] > 0 = a long press.
+  Future<void> sendTap(double x, double y, {int holdMs = 0}) async {
+    if (_state != AssistHelperState.connected || !_onScreen(x, y)) return;
+    try {
+      await _sendJson(
+          {'t': 'tap', 'x': _round(x), 'y': _round(y), 'hold': holdMs});
+    } on AssistRelayException catch (_) {}
+  }
+
+  /// The mouse wheel there: [notches], up negative.
+  Future<void> sendScroll(double x, double y, int notches) async {
+    if (_state != AssistHelperState.connected ||
+        !_onScreen(x, y) ||
+        notches == 0) {
+      return;
+    }
+    try {
+      await _sendJson({
+        't': 'scroll',
+        'x': _round(x),
+        'y': _round(y),
+        'dy': notches.clamp(-10, 10),
+      });
+    } on AssistRelayException catch (_) {}
+  }
+
+  static bool _onScreen(double x, double y) =>
+      x >= 0 && x <= 1 && y >= 0 && y <= 1;
+
+  static double _round(double v) => (v * 10000).roundToDouble() / 10000;
 
   /// Types [text] into the field Mom's box has focused.
   Future<void> sendText(String text) async {

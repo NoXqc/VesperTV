@@ -105,8 +105,14 @@
   .screen {
     background: #050505; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
     aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; position: relative;
+    /* Their screen takes clicks and taps; a finger can still scroll the page. */
+    touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
-  .screen img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .screen img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+  .screen .ring {
+    position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; box-sizing: border-box;
+    border: 3px solid var(--gold); border-radius: 50%; pointer-events: none;
+  }
   .screen .none { color: var(--muted); padding: 20px; text-align: center; }
   .status { margin: 8px 2px; font-size: 14px; color: var(--muted); }
   .status b { color: var(--text); font-weight: 600; }
@@ -159,7 +165,7 @@
   <section id="vLive" class="hidden">
     <div class="live">
       <div>
-        <div class="screen" id="screen"><div class="none" id="noPic"></div><img id="pic" alt="" class="hidden"></div>
+        <div class="screen" id="screen"><div class="none" id="noPic"></div><img id="pic" alt="" class="hidden"><div class="ring hidden" id="ring"></div></div>
         <div class="status" id="status"></div>
         <div class="hint hidden" id="blackHint"></div>
       </div>
@@ -816,6 +822,100 @@ const AssistCrypto = (() => {
     show('vEntry');
     code.focus();
   });
+
+  /* ASSIST-POINTER-BEGIN */
+  // Where on their screen a click is, and what the wheel means. The picture is
+  // drawn "contain" in its box: nothing on the black bars. Same rules as the
+  // app's helper (lib/widgets/assist_pointer_area.dart).
+  const P = (() => {
+    const HOLD_AFTER = 550, MIN_HOLD = 700, SLOP = 14, EVERY = 120;
+    function fraction(x, y, bw, bh, fw, fh) {
+      if (!(bw > 0 && bh > 0 && fw > 0 && fh > 0)) return null;
+      const s = Math.min(bw / fw, bh / fh);
+      const fx = (x - (bw - fw * s) / 2) / (fw * s);
+      const fy = (y - (bh - fh * s) / 2) / (fh * s);
+      if (!(fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1)) return null;
+      const round = (v) => Math.round(v * 10000) / 10000;
+      return { x: round(fx), y: round(fy) };
+    }
+    const holdFor = (ms) => ms >= HOLD_AFTER ? Math.min(Math.max(ms, MIN_HOLD), 5000) : 0;
+    // A wheel notch comes as one big step, a trackpad as many small ones.
+    // Returns the notches to send (up negative).
+    function wheel() {
+      let smooth = 0;
+      return (dy, mode) => {
+        const px = mode === 1 ? dy * 33 : mode === 2 ? dy * 100 : dy;
+        if (!px) return 0;
+        if (Math.abs(px) >= 20) return Math.sign(px) * Math.min(10, Math.max(1, Math.round(Math.abs(px) / 100)));
+        smooth += px;
+        const n = Math.trunc(smooth / 40);
+        smooth -= n * 40;
+        return n;
+      };
+    }
+    return { SLOP, EVERY, fraction, holdFor, wheel };
+  })();
+  /* ASSIST-POINTER-END */
+
+  // Their screen: a click or a tap = a touch there (held = a long press), the
+  // wheel scrolls, right-click = Back.
+  (() => {
+    const box = $('screen'), pic = $('pic'), ring = $('ring');
+    const notchesOf = P.wheel();
+    let press = null, ringTimer = 0, pending = 0, spot = null, timer = 0;
+    const live = () => !!sess && sess.state === 'live' && !ended;
+    function at(e) {
+      if (!live() || pic.classList.contains('hidden')) return null;
+      const r = pic.getBoundingClientRect();
+      return P.fraction(e.clientX - r.left, e.clientY - r.top, r.width, r.height, pic.naturalWidth, pic.naturalHeight);
+    }
+    function showRing(e) {
+      const r = box.getBoundingClientRect();
+      ring.style.left = (e.clientX - r.left - box.clientLeft) + 'px';
+      ring.style.top = (e.clientY - r.top - box.clientTop) + 'px';
+      ring.classList.remove('hidden');
+      clearTimeout(ringTimer);
+      ringTimer = setTimeout(() => ring.classList.add('hidden'), 450);
+    }
+    box.addEventListener('pointerdown', (e) => {
+      if (press) { press = null; return; } // a second finger: neither is a click
+      const p = at(e);
+      if (!p) return;
+      if (e.pointerType === 'mouse' && e.button === 2) { showRing(e); key(4); return; }
+      if (e.button !== 0) return;
+      press = { id: e.pointerId, p, x: e.clientX, y: e.clientY, since: Date.now() };
+      try { box.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > P.SLOP) press = null;
+    });
+    box.addEventListener('pointerup', (e) => {
+      if (!press || e.pointerId !== press.id) return;
+      const { p, since } = press;
+      press = null;
+      if (!live()) return;
+      showRing(e);
+      sendMsg({ t: 'tap', x: p.x, y: p.y, hold: P.holdFor(Date.now() - since) }).catch(sendFailed);
+    });
+    box.addEventListener('pointercancel', () => { press = null; });
+    box.addEventListener('contextmenu', (e) => e.preventDefault());
+    // At most one scroll message at a time: a fast wheel adds up.
+    function flush() {
+      const n = Math.max(-10, Math.min(10, pending));
+      pending = 0;
+      if (!n || !spot || !live()) { timer = 0; return; }
+      sendMsg({ t: 'scroll', x: spot.x, y: spot.y, dy: n }).catch(sendFailed);
+      timer = setTimeout(flush, P.EVERY);
+    }
+    box.addEventListener('wheel', (e) => {
+      const p = at(e);
+      if (!p || e.ctrlKey) return; // Ctrl + wheel / pinch: the page's own zoom
+      e.preventDefault();
+      spot = p;
+      pending += notchesOf(e.deltaY, e.deltaMode);
+      if (!timer) flush();
+    }, { passive: false });
+  })();
 
   // Pad buttons.
   for (const b of $('pad').querySelectorAll('button[data-key]')) {

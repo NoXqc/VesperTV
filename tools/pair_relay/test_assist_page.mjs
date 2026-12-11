@@ -130,4 +130,25 @@ await test('the relay calls match the spec (route names, app header)', () => {
   assert.ok(html.includes('X-Assist-Seq'));
 });
 
+await test('a click is mapped to the fitted picture; the wheel counts notches', () => {
+  const block = html.split('/* ASSIST-POINTER-BEGIN */')[1]?.split('/* ASSIST-POINTER-END */')[0];
+  assert.ok(block, 'the pointer block is delimited by its BEGIN / END markers');
+  const P = new Function(`${block}; return P;`)();
+  // Wider than the picture: bars left and right.
+  assert.deepEqual(P.fraction(600, 450, 2000, 900, 960, 540), { x: 0.25, y: 0.5 });
+  assert.equal(P.fraction(100, 450, 2000, 900, 960, 540), null);
+  // Taller: bars above and below.
+  assert.deepEqual(P.fraction(480, 300, 960, 600, 960, 540), { x: 0.5, y: 0.5 });
+  assert.equal(P.fraction(480, 10, 960, 600, 960, 540), null);
+  assert.equal(P.fraction(0, 0, 0, 0, 960, 540), null);
+  assert.deepEqual([P.holdFor(40), P.holdFor(550), P.holdFor(900), P.holdFor(99999)], [0, 700, 900, 5000]);
+  const w = P.wheel();
+  assert.equal(w(100, 0), 1);
+  assert.equal(w(-100, 0), -1);
+  assert.equal(w(53, 0), 1);
+  assert.equal(w(3, 1), 1, 'Firefox: a notch in lines');
+  assert.equal(w(5000, 0), 10);
+  assert.deepEqual([w(15, 0), w(15, 0), w(15, 0)], [0, 0, 1], 'a trackpad adds up');
+});
+
 console.log(`${passed} passed`);
