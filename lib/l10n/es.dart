@@ -5745,6 +5745,12 @@ const Map<String, String> kEs = {
       "Eliminar del historial de reproducción",
   "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
       "Quita los títulos de esta pestaña del Historial y de Seguir viendo. Se conserva dónde te quedaste en cada uno.",
+  "Reminder position":
+      "Posición del recordatorio",
+  "Bottom middle":
+      "Abajo en el centro",
+  "Where the resume reminder sits on the screen.":
+      "Dónde aparece en la pantalla el recordatorio para reanudar.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

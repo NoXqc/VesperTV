@@ -9,7 +9,6 @@ import '../screens/desktop_player_screen.dart';
 import '../services/app_preferences.dart';
 import '../services/desktop_mini_player.dart';
 import 'live_resume_hint.dart';
-import '../l10n/l10n.dart';
 
 /// Windows equivalent of `LiveResumeHint` — same "small reminder pill,
 /// tap to resume fullscreen" idea, driven by `DesktopMiniPlayer` instead
@@ -46,6 +45,7 @@ class _DesktopLiveResumeHintState extends State<DesktopLiveResumeHint> {
     DesktopMiniPlayer.instance.channel.addListener(_onChanged);
     LiveResumeHint.hiddenBy.addListener(_onHiddenChanged);
     LiveResumeHint.pillEnabled.addListener(_onHiddenChanged);
+    LiveResumeHint.pillPlace.addListener(_onHiddenChanged);
     FocusManager.instance.addEarlyKeyEventHandler(_handleGlobalKey);
   }
 
@@ -54,6 +54,7 @@ class _DesktopLiveResumeHintState extends State<DesktopLiveResumeHint> {
     DesktopMiniPlayer.instance.channel.removeListener(_onChanged);
     LiveResumeHint.hiddenBy.removeListener(_onHiddenChanged);
     LiveResumeHint.pillEnabled.removeListener(_onHiddenChanged);
+    LiveResumeHint.pillPlace.removeListener(_onHiddenChanged);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleGlobalKey);
     _holdTimer?.cancel();
     super.dispose();
@@ -125,88 +126,23 @@ class _DesktopLiveResumeHintState extends State<DesktopLiveResumeHint> {
     }
     final remote = _remote;
 
-    return Positioned(
-      bottom: 24,
-      left: 0,
-      right: 0,
-      child: Center(
-        // Transparent Material: see LiveResumeHint — without it the Text
-        // falls back to Flutter's yellow-underline debug style.
-        child: Material(
-          type: MaterialType.transparency,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: _resume,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.black87,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: Theme.of(context).colorScheme.primary, width: 1.5),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.circle, color: Colors.redAccent, size: 10),
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 320),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            channel.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600),
-                          ),
-                          if (remote)
-                            // LiveResumeHint's line: the D-pad's Right.
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  tr('Hold '),
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 11),
-                                ),
-                                const Icon(Icons.keyboard_arrow_right,
-                                    color: Colors.white70, size: 14),
-                                Text(
-                                  tr(' to resume'),
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 11),
-                                ),
-                              ],
-                            )
-                          else
-                            Text(
-                              tr('Click to resume'),
-                              style: const TextStyle(
-                                  color: Colors.white70, fontSize: 11),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (!remote) ...[
-                      const SizedBox(width: 10),
-                      const Icon(Icons.fullscreen,
-                          color: Colors.white70, size: 18),
-                    ],
-                  ],
-                ),
-              ),
+    return resumePillPositioned(
+        context,
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: _resume,
+            child: ResumePill(
+              name: channel.name,
+              // LiveResumeHint's line: the D-pad's Right.
+              hint: remote ? ResumePill.holdRight() : ResumePill.click(),
+              trailing: remote
+                  ? null
+                  : const Icon(Icons.fullscreen,
+                      color: Colors.white70, size: 14),
             ),
           ),
         ),
-      ),
-    );
+        clearTabBar: false);
   }
 }

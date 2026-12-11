@@ -5768,6 +5768,12 @@ const Map<String, String> kFr = {
       "Retirer de l'historique de visionnage",
   "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
       "Retire les titres de cet onglet de l'Historique et de Continuer à regarder. L'endroit où vous vous êtes arrêté dans chacun est conservé.",
+  "Reminder position":
+      "Position du rappel",
+  "Bottom middle":
+      "En bas au centre",
+  "Where the resume reminder sits on the screen.":
+      "Où le rappel de reprise s'affiche à l'écran.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

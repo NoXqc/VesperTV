@@ -5653,6 +5653,12 @@ const Map<String, String> kDe = {
       "Aus dem Wiedergabeverlauf entfernen",
   "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
       "Entfernt die Titel dieses Tabs aus Verlauf und Weiterschauen. Wo du jeweils aufgehört hast, bleibt gespeichert.",
+  "Reminder position":
+      "Position der Erinnerung",
+  "Bottom middle":
+      "Unten Mitte",
+  "Where the resume reminder sits on the screen.":
+      "Wo die Erinnerung zum Fortsetzen auf dem Bildschirm erscheint.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -5758,6 +5758,12 @@ const Map<String, String> kPt = {
       "Remover do histórico de visualização",
   "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
       "Retira os títulos deste separador do Histórico e de Continuar a Ver. O ponto onde parou em cada um é mantido.",
+  "Reminder position":
+      "Posição do lembrete",
+  "Bottom middle":
+      "Em baixo ao centro",
+  "Where the resume reminder sits on the screen.":
+      "Onde o lembrete de retomar aparece no ecrã.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

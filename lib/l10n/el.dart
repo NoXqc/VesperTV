@@ -5721,6 +5721,12 @@ const Map<String, String> kEl = {
       "Αφαίρεση από το ιστορικό παρακολούθησης",
   "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
       "Αφαιρεί τους τίτλους αυτής της καρτέλας από το Ιστορικό και τη Συνέχεια παρακολούθησης. Το σημείο όπου σταματήσατε σε καθέναν διατηρείται.",
+  "Reminder position":
+      "Θέση της υπενθύμισης",
+  "Bottom middle":
+      "Κάτω στο κέντρο",
+  "Where the resume reminder sits on the screen.":
+      "Πού εμφανίζεται στην οθόνη η υπενθύμιση συνέχισης.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

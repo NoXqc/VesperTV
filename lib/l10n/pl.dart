@@ -5590,6 +5590,12 @@ const Map<String, String> kPl = {
       "Usuń z historii oglądania",
   "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
       "Usuwa tytuły tej karty z Historii i z Kontynuuj oglądanie. Miejsce, w którym skończyłeś każdy z nich, zostaje zapamiętane.",
+  "Reminder position":
+      "Położenie przypomnienia",
+  "Bottom middle":
+      "Środek dołu",
+  "Where the resume reminder sits on the screen.":
+      "Gdzie na ekranie pojawia się przypomnienie o wznowieniu.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

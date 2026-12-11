@@ -1429,6 +1429,16 @@ class StorageService {
   Future<void> setShowResumePill(bool value) =>
       _prefs.setBool(AppConstants.keyShowResumePill, value);
 
+  /// Where the resume reminder sits ([LiveResumeHint.pillPlace]): 'middle'
+  /// (bottom middle, the default), 'right' or 'left'.
+  String getResumePillPlace() {
+    final v = _prefs.getString(AppConstants.keyResumePillPlace);
+    return v == 'right' || v == 'left' ? v! : 'middle';
+  }
+
+  Future<void> setResumePillPlace(String value) =>
+      _prefs.setString(AppConstants.keyResumePillPlace, value);
+
   /// Hide only the active viewer's Home profiles strip.
   bool getHideProfiles() =>
       _prefs.getBool(_vk(AppConstants.keyHideProfiles)) ?? false;

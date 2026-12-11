@@ -5576,6 +5576,12 @@ const Map<String, String> kUk = {
       "Видалити з історії перегляду",
   "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
       "Прибирає назви цієї вкладки з Історії та з «Продовжити перегляд». Місце, де ви зупинилися в кожній, зберігається.",
+  "Reminder position":
+      "Розташування нагадування",
+  "Bottom middle":
+      "Унизу посередині",
+  "Where the resume reminder sits on the screen.":
+      "Де на екрані з’являється нагадування про відновлення.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

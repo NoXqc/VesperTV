@@ -459,6 +459,9 @@ class AppConstants {
       'vesper_resume_last_channel_in_guide';
   static const String keyShowResumePill = 'vesper_show_resume_pill';
 
+  /// Where the resume reminder sits: 'middle' (default), 'right', 'left'.
+  static const String keyResumePillPlace = 'vesper_resume_pill_place';
+
   /// Hides the Movies and TV Shows tabs (and their search results) — for
   /// people who get movies/shows elsewhere (debrid etc.).
   static const String keyHideMoviesShows = 'vesper_hide_movies_shows';

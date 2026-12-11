@@ -288,6 +288,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "b0845f572d2336f7",
+    "category": "Live TV",
+    "title": "Move the resume reminder",
+    "answer": "The \"Hold > to resume\" pill is a small one at the bottom middle of the screen. With the reminder on, Reminder position moves it to the bottom right or the bottom left corner instead (24 px from the edge, inside the safe area), so it stays out of the way of the guide. On a portrait phone it stays above the tab bar. This device only.",
+    "controls": "Settings → Advanced → Info and tips → Reminder position",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "8815bf18764f57ca",
     "category": "Live TV",
     "title": "See further ahead in the guide",

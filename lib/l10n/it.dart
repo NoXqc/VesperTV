@@ -5757,6 +5757,12 @@ const Map<String, String> kIt = {
       "Rimuovi dalla cronologia di visione",
   "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
       "Toglie i titoli di questa scheda dalla Cronologia e da Continua a guardare. Il punto in cui ti eri fermato in ognuno resta.",
+  "Reminder position":
+      "Posizione del promemoria",
+  "Bottom middle":
+      "In basso al centro",
+  "Where the resume reminder sits on the screen.":
+      "Dove compare sullo schermo il promemoria per riprendere.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
