@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -48,7 +53,8 @@ class GroupCatalogScreen extends StatefulWidget {
     required this.playlistId,
     required this.title,
   })  : favouriteMovies = null,
-        favouriteSeries = null;
+        favouriteSeries = null,
+        allGroups = null;
 
   /// The Favourites tab's Expand catalog (owner, 2026-12-09): the viewer's
   /// starred movies ([movies]) or shows ([series], or [movies] again for M3U
@@ -64,10 +70,27 @@ class GroupCatalogScreen extends StatefulWidget {
   })  : category = series == null ? 'vod' : 'series',
         playlistId = favouritesPlaylistId,
         favouriteMovies = movies,
-        favouriteSeries = series;
+        favouriteSeries = series,
+        allGroups = null;
+
+  /// Movies / TV Shows' All as one catalog (owner, 2026-12-11: "All doesn't
+  /// have an expand catalog so a user could filter and see all movies"):
+  /// every title of [groups] (category names by playlist id: the groups the
+  /// tab shows), read from the catalog database a page at a time. A big
+  /// provider has 250k movies: only their row ids stay in memory.
+  const GroupCatalogScreen.all({
+    super.key,
+    required this.category,
+    required this.title,
+    required Map<String, List<String>> groups,
+  })  : playlistId = allPlaylistId,
+        favouriteMovies = null,
+        favouriteSeries = null,
+        allGroups = groups;
 
   /// Stands in for a playlist id in the remembered Year choice's key.
   static const favouritesPlaylistId = '__favourites__';
+  static const allPlaylistId = '__all__';
 
   /// 'vod' or 'series'.
   final String category;
@@ -78,7 +101,11 @@ class GroupCatalogScreen extends StatefulWidget {
   final List<Channel>? favouriteMovies;
   final List<XtreamSeries>? favouriteSeries;
 
+  /// Set only by [GroupCatalogScreen.all].
+  final Map<String, List<String>>? allGroups;
+
   bool get isFavourites => playlistId == favouritesPlaylistId;
+  bool get isAll => allGroups != null;
 
   @override
   State<GroupCatalogScreen> createState() => _GroupCatalogScreenState();
@@ -162,6 +189,31 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
   List<XtreamSeries> _seriesItems = [];
   bool _loading = true;
 
+  // --- All ([GroupCatalogScreen.all]): titles by page -----------------------
+
+  /// Every title's row id, in the Sort's order ([CatalogDatabase
+  /// .allCatalogKeys]).
+  Int32List _allKeys = Int32List(0);
+
+  /// What the grid shows: [_allKeys] the Year choice keeps.
+  Int32List _keys = Int32List(0);
+
+  static const _pageSize = 60;
+
+  /// Pages kept at once (the grid's screenful and around it).
+  static const _pagesKept = 24;
+
+  /// Loaded pages of [_keys] (titles, null for a row gone since), newest
+  /// use last; a sort or Year change ([_pagesRun]) drops them.
+  final Map<int, List<Object?>> _pages = {};
+  final Set<int> _pagesLoading = {};
+  int _pagesRun = 0;
+
+  /// Each title's year by row id (row ids ascending), read when the Year
+  /// menu first opens or a kept choice needs it.
+  ({Int32List keys, Uint16List years})? _yearIndex;
+  bool _yearsLoading = false;
+
   /// The grid's titles by index, so Right at the end of a row can go to the
   /// next row's first title (see [_rowWrap]).
   final Map<int, FocusNode> _gridNodes = {};
@@ -190,6 +242,14 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
       };
 
   Future<void> _loadItems() async {
+    if (widget.isAll) {
+      await context
+          .read<CatalogDatabase>()
+          .setAllCatalogGroups(widget.allGroups!);
+      if (!mounted) return;
+      await _loadAllKeys();
+      return;
+    }
     if (widget.isFavourites) {
       // The starred titles are already in memory (the tab's rows list the
       // same ones): no database query, which is by category anyway.
@@ -228,9 +288,112 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     _resumeTmdbSort();
   }
 
+  /// All: the titles' row ids in the Sort's order, then the Year choice
+  /// (its index first, when a kept choice needs it).
+  Future<void> _loadAllKeys() async {
+    final watch = Stopwatch()..start();
+    final sort = _sort;
+    final keys = await context.read<CatalogDatabase>().allCatalogKeys(
+        series: widget.category != 'vod', orderBy: sort.orderBy);
+    // Another sort picked meanwhile: its own load shows.
+    if (!mounted || sort != _sort) return;
+    debugPrint('AllCatalog: ${widget.category} ${keys.length} titles, '
+        'sort ${_sort.name}, keys in ${watch.elapsedMilliseconds} ms');
+    _allKeys = keys;
+    if (_yearFilter != null) await _ensureYearIndex();
+    if (!mounted) return;
+    final shown = await _keysFor(_yearFilter);
+    if (!mounted) return;
+    setState(() {
+      _keys = shown;
+      _pages.clear();
+      _pagesRun++;
+      _loading = false;
+    });
+    _spotFirst();
+  }
+
+  /// [_allKeys] whose year [filter] keeps (all without one), worked out off
+  /// the UI isolate (250k titles).
+  Future<Int32List> _keysFor(CatalogYearFilter? filter) async {
+    final index = _yearIndex;
+    if (filter == null || index == null) return _allKeys;
+    return compute(keepAllCatalogYear, (
+      keys: _allKeys,
+      index: index,
+      value: filter.value,
+      decade: filter.isDecade,
+    ));
+  }
+
+  Future<void> _ensureYearIndex() async {
+    if (_yearIndex != null || _yearsLoading) return;
+    _yearsLoading = true;
+    if (mounted) setState(() {});
+    final watch = Stopwatch()..start();
+    try {
+      _yearIndex = await context.read<CatalogDatabase>().allCatalogYears(
+          series: widget.category != 'vod', yearOfName: searchTitleYear);
+      debugPrint('AllCatalog: years of ${_yearIndex!.keys.length} titles in '
+          '${watch.elapsedMilliseconds} ms');
+    } finally {
+      _yearsLoading = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// All: the title at [index] of the grid, or null while its page loads
+  /// (asked for here).
+  Object? _allItemAt(int index) {
+    final page = index ~/ _pageSize;
+    final items = _pages[page];
+    if (items == null) {
+      _loadPage(page);
+      return null;
+    }
+    // Most recently used last: the oldest pages go first.
+    _pages.remove(page);
+    _pages[page] = items;
+    final i = index % _pageSize;
+    return i < items.length ? items[i] : null;
+  }
+
+  void _loadPage(int page) {
+    if (!_pagesLoading.add(page)) return;
+    final run = _pagesRun;
+    final start = page * _pageSize;
+    final keys =
+        _keys.sublist(start, math.min(start + _pageSize, _keys.length));
+    final db = context.read<CatalogDatabase>();
+    Future<List<Object?>> load() async => widget.category == 'vod'
+        ? await db.vodByKeys(keys)
+        : await db.seriesByKeys(keys);
+    load().then((items) {
+      if (!mounted || run != _pagesRun) return;
+      _pagesLoading.remove(page);
+      while (_pages.length >= _pagesKept) {
+        _pages.remove(_pages.keys.first);
+      }
+      setState(() => _pages[page] = items);
+      if (page == 0 && _spot.value == null) _spotFirst();
+    }, onError: (Object e) {
+      _pagesLoading.remove(page);
+      debugPrint('AllCatalog: page $page failed: $e');
+    });
+  }
+
   /// The spotlight on the grid's first title (on load and after a Year
   /// choice), or empty when the grid is.
   void _spotFirst() {
+    if (widget.isAll) {
+      final first = _keys.isEmpty ? null : _allItemAt(0);
+      _spot.value = switch (first) {
+        final Channel c => _Spot.vod(c),
+        final XtreamSeries s => _Spot.series(s),
+        _ => null,
+      };
+      return;
+    }
     if (widget.category == 'vod') {
       final first = _shownVod().firstOrNull;
       _spot.value = first == null ? null : _Spot.vod(first);
@@ -285,9 +448,15 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
   @override
   Widget build(BuildContext context) {
     final vod = widget.category == 'vod';
-    final shownVod = _loading || !vod ? const <Channel>[] : _shownVod();
+    final all = widget.isAll;
+    final shownVod = _loading || !vod || all ? const <Channel>[] : _shownVod();
     final shownSeries =
-        _loading || vod ? const <XtreamSeries>[] : _shownSeries();
+        _loading || vod || all ? const <XtreamSeries>[] : _shownSeries();
+    final count = all
+        ? _keys.length
+        : vod
+            ? shownVod.length
+            : shownSeries.length;
     final narrow = MediaQuery.sizeOf(context).width < 600;
     return withTvThemeIfNeeded(
         context,
@@ -326,9 +495,7 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
                             _loading
                                 ? _shownTitle
                                 : '$_shownTitle   ·   ${tr('{n} titles', {
-                                        'n': vod
-                                            ? shownVod.length
-                                            : shownSeries.length
+                                        'n': count
                                       })}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -376,8 +543,19 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
                               _buildEnrichmentBanner(context),
                             Expanded(
                               child: vod
-                                  ? _buildVodGrid(context, shownVod)
-                                  : _buildSeriesGrid(context, shownSeries),
+                                  ? _buildVodGrid(
+                                      context,
+                                      count,
+                                      all
+                                          ? (i) => _allItemAt(i) as Channel?
+                                          : (i) => shownVod[i])
+                                  : _buildSeriesGrid(
+                                      context,
+                                      count,
+                                      all
+                                          ? (i) =>
+                                              _allItemAt(i) as XtreamSeries?
+                                          : (i) => shownSeries[i]),
                             ),
                           ],
                         ),
@@ -388,14 +566,26 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
 
   /// A saved TMDB sort needs its lookups once the items are in.
   void _resumeTmdbSort() {
-    if (_sort == CatalogSort.tmdb && !_enrichmentStarted) {
+    if (_sort == CatalogSort.tmdb && !_enrichmentStarted && !widget.isAll) {
       _enrichmentStarted = true;
       _startEnrichment();
     }
   }
 
   void _onSortSelected(CatalogSort mode) {
-    setState(() => _sort = mode);
+    setState(() {
+      _sort = mode;
+      // All: the database orders it (TMDB = the release dates it has; no
+      // lookups for a whole catalog).
+      if (widget.isAll) {
+        _loading = true;
+        _pagesRun++;
+      }
+    });
+    if (widget.isAll) {
+      if (_gridScroll.hasClients) _gridScroll.jumpTo(0);
+      unawaited(_loadAllKeys());
+    }
     context
         .read<StorageService>()
         .setCatalogSort(widget.category, mode.name)
@@ -404,7 +594,7 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
         context.read<PlaylistManager>().applyCatalogSort(widget.category);
       }
     });
-    if (mode == CatalogSort.tmdb && !_enrichmentStarted) {
+    if (mode == CatalogSort.tmdb && !_enrichmentStarted && !widget.isAll) {
       _enrichmentStarted = true;
       _startEnrichment();
     }
@@ -470,7 +660,14 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
   /// check and the focus (one step to the next year).
   Future<void> _pickYear() async {
     if (_loading) return;
-    final choices = catalogYearChoices(_years());
+    if (widget.isAll) await _ensureYearIndex();
+    if (!mounted) return;
+    final index = _yearIndex;
+    final choices = widget.isAll
+        ? catalogYearChoices(index == null
+            ? const <int?>[]
+            : [for (final y in index.years) y == 0 ? null : y])
+        : catalogYearChoices(_years());
     final current = _yearFilter;
     // A kept choice this category no longer has: All years takes the focus.
     final listed = current != null &&
@@ -534,8 +731,19 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     }
     // The grid starts over at its first title, which the spotlight shows.
     if (_gridScroll.hasClients) _gridScroll.jumpTo(0);
+    if (widget.isAll) {
+      unawaited(_keysFor(filter).then((shown) {
+        if (!mounted || _yearFilter != filter) return;
+        setState(() {
+          _keys = shown;
+          _pages.clear();
+          _pagesRun++;
+        });
+        _spotFirst();
+      }));
+    }
     setState(() => _yearFilter = filter);
-    _spotFirst();
+    if (!widget.isAll) _spotFirst();
   }
 
   /// The remote on Back, Sort and Year: Left / Right walk them, Down goes
@@ -660,12 +868,14 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     return context.read<PlaylistManager>();
   }
 
-  Widget _buildVodGrid(BuildContext context, List<Channel> items) {
+  Widget _buildVodGrid(
+      BuildContext context, int count, Channel? Function(int) itemAt) {
     final playlist = _playlist(context);
     final storage = context.read<StorageService>();
     final wide = _wide(context);
     return _posterGrid(
-      items,
+      count,
+      itemAt,
       wide: wide,
       (c, node) => PosterCard(
         focusNode: node,
@@ -698,11 +908,13 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     );
   }
 
-  Widget _buildSeriesGrid(BuildContext context, List<XtreamSeries> items) {
+  Widget _buildSeriesGrid(
+      BuildContext context, int count, XtreamSeries? Function(int) itemAt) {
     final playlist = _playlist(context);
     final wide = _wide(context);
     return _posterGrid(
-      items,
+      count,
+      itemAt,
       wide: wide,
       (s, node) => PosterCard(
         focusNode: node,
@@ -805,13 +1017,15 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
   /// app has repeatedly hit elsewhere is specifically about *many rows of
   /// differing length*, not a single regular grid like this one. Except
   /// at a row's ends: [_rowWrap].
-  Widget _posterGrid<T>(
-      List<T> items, Widget Function(T, FocusNode) posterBuilder,
+  Widget _posterGrid<T extends Object>(int count, T? Function(int) itemAt,
+      Widget Function(T, FocusNode) posterBuilder,
       {bool wide = false}) {
-    if (items.isEmpty) {
-      final group = widget.category == 'vod' ? _vodItems : _seriesItems;
+    if (count == 0) {
+      final empty = widget.isAll
+          ? _allKeys.isEmpty
+          : (widget.category == 'vod' ? _vodItems : _seriesItems).isEmpty;
       return Center(
-          child: Text(group.isEmpty
+          child: Text(empty
               ? tr('No items in this group.')
               : tr('No titles match these filters.')));
     }
@@ -835,13 +1049,23 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
           crossAxisSpacing: spacing,
           mainAxisSpacing: spacing,
         ),
-        itemCount: items.length,
-        itemBuilder: (context, i) => Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          onKeyEvent: (_, event) => _rowWrap(event, i, columns, items.length),
-          child: posterBuilder(items[i], _gridNode(i)),
-        ),
+        itemCount: count,
+        itemBuilder: (context, i) {
+          final item = itemAt(i);
+          return Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (_, event) => _rowWrap(event, i, columns, count),
+            // All: a title whose page is loading holds its place (and the
+            // remote's focus) until it comes.
+            child: item == null
+                ? Focus(
+                    focusNode: _gridNode(i),
+                    child: const _LoadingCard(),
+                  )
+                : posterBuilder(item, _gridNode(i)),
+          );
+        },
       );
     });
   }
@@ -951,4 +1175,66 @@ class _Spot {
     if (v == null || v <= 0) return null;
     return v.toStringAsFixed(1);
   }
+}
+
+/// All's place for a title whose page is still loading: the card's shape,
+/// dimmed, a ring while the remote is on it.
+class _LoadingCard extends StatelessWidget {
+  const _LoadingCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final focused = Focus.of(context).hasFocus;
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(8),
+          border: focused
+              ? Border.all(
+                  color: Theme.of(context).colorScheme.primary, width: 2)
+              : null,
+        ),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+}
+
+/// [GroupCatalogScreen.all]'s Year choice (an isolate's job): the keys
+/// whose year (from the row-id-ascending index) a decade or year keeps.
+@visibleForTesting
+Int32List keepAllCatalogYear(
+    ({
+      Int32List keys,
+      ({Int32List keys, Uint16List years}) index,
+      int value,
+      bool decade,
+    }) input) {
+  final index = input.index;
+  int? yearOf(int key) {
+    var lo = 0, hi = index.keys.length - 1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      final k = index.keys[mid];
+      if (k == key) return index.years[mid];
+      if (k < key) {
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return null;
+  }
+
+  final out = <int>[];
+  for (final k in input.keys) {
+    final y = yearOf(k);
+    if (y == null || y == 0) continue;
+    if (input.decade ? y - y % 10 == input.value : y == input.value) {
+      out.add(k);
+    }
+  }
+  return Int32List.fromList(out);
 }

@@ -5557,6 +5557,17 @@ const Map<String, String> kUk = {
   "Get help, or help someone from your phone or TV": "Отримайте допомогу або допоможіть комусь зі свого телефона чи телевізора",
   "Get help": "Отримати допомогу",
   "Shows a code for someone you trust to type in": "Показує код, який вводить довірена людина",
+  // Movies / TV Shows: History group, Remove from watch history.
+  "History in Movies and TV Shows":
+      "Історія у Фільмах і Серіалах",
+  "A History group in Movies and TV Shows: the titles you watched, newest first. Each profile has its own.":
+      "Група «Історія» у Фільмах і Серіалах: назви, які ви дивилися, від найновіших. Кожен профіль має свою.",
+  "Hide History in Movies and TV Shows":
+      "Сховати Історію у Фільмах і Серіалах",
+  "Remove from watch history":
+      "Видалити з історії перегляду",
+  "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
+      "Прибирає назви цієї вкладки з Історії та з «Продовжити перегляд». Місце, де ви зупинилися в кожній, зберігається.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

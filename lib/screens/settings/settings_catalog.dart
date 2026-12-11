@@ -1105,6 +1105,14 @@ class SettingsCatalog {
                   'Movies and TV Shows groups open the full poster grid instead of the rows.'),
               value: prefs.expandedBrowse,
               onChanged: prefs.setExpandedBrowse),
+          SettingsToggle(
+              id: 'browse_history',
+              icon: Icons.history,
+              title: tr('History in Movies and TV Shows'),
+              help: tr(
+                  'A History group in Movies and TV Shows: the titles you watched, newest first. Each profile has its own.'),
+              value: !prefs.hideBrowseHistory,
+              onChanged: (v) => prefs.setHideBrowseHistory(!v)),
         ]),
       ],
     );

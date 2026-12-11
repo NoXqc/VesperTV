@@ -34,7 +34,8 @@ enum TitleHoldAction {
   unwatched,
   external,
   playOnTv,
-  details
+  details,
+  removeFromHistory
 }
 
 /// [watched] is the movie's state; null for a show, which offers both
@@ -44,6 +45,8 @@ enum TitleHoldAction {
 /// offers it first; picked, the TV list opens here and null comes back).
 /// [details]: a Continue Watching card's first entry, the title's own page
 /// (Kal-el23, Discord: change the source or the player instead of resuming).
+/// [removeFromHistory]: a watch-history card's first entry, Remove from
+/// watch history ([TitleHoldAction.removeFromHistory]).
 Future<TitleHoldAction?> showTitleHoldMenu(
   BuildContext context, {
   required String title,
@@ -52,6 +55,7 @@ Future<TitleHoldAction?> showTitleHoldMenu(
   bool external = false,
   PlayOnTvItem? playOnTv,
   bool details = false,
+  bool removeFromHistory = false,
 }) async {
   final show = watched == null;
   final action = await showGlassMenu<TitleHoldAction>(
@@ -60,9 +64,18 @@ Future<TitleHoldAction?> showTitleHoldMenu(
       child: GlassMenuDialog(
         title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
         children: [
-          if (details)
+          // A watch-history card (Movies / TV Shows' History, Continue
+          // Watching): first, as on Home's cards (owner, 2026-12-11).
+          if (removeFromHistory)
             TvDialogOption(
               autofocus: true,
+              onPressed: () =>
+                  Navigator.pop(ctx, TitleHoldAction.removeFromHistory),
+              child: Text(tr('Remove from watch history')),
+            ),
+          if (details)
+            TvDialogOption(
+              autofocus: !removeFromHistory,
               onPressed: () => Navigator.pop(ctx, TitleHoldAction.details),
               child: Text(tr('Details')),
             ),
@@ -70,7 +83,7 @@ Future<TitleHoldAction?> showTitleHoldMenu(
               case final option?)
             option,
           TvDialogOption(
-            autofocus: !details,
+            autofocus: !details && !removeFromHistory,
             onPressed: () => Navigator.pop(ctx, TitleHoldAction.favorite),
             child: Text(isFavorite
                 ? tr('Remove from Favourites')

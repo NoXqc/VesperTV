@@ -1897,3 +1897,43 @@ would otherwise jump to the top under the remote) and is read again when History
 there: Remove from History (`removeFromHistory`); hold OK on the row: Colour… / Delete watched history… as
 before. The old popup of 10 names (`_showHistoryPopup`) is gone. Settings > Appearance > Live TV > History group
 hides it; hidden while open = the usual fallback group. Tests: test/history_group_test.dart (5).
+
+## Movies / TV Shows: History group, Remove from watch history, All as a catalog (2026-12-11, Claude, `claude/browse-history`)
+
+Owner: "Currently our MOVIE and tv show (IPTV) Watch history only shows up when we press the ALL group. And a hold OK
+on a title doesn't offer remove from watch history ... Also All doesn't have an expand catalog".
+
+- **History group** (`_showHistory`, under Favourites in the Movies / TV Shows groups column): one row of the tab's
+  watched titles, newest first (`services/browse_history.dart`: `loadBrowseHistory` over
+  `PlaybackService.recentlyPlayed`, which already drops PIN-locked titles). Kind = `xt_vod_` / `xt_ep_` (or a
+  series id), M3U entries by `M3uParser.entryCategory`. Kept: playlist shown for the viewer
+  (`isPlaylistEnabled`), movie group not hidden / locked / allowed on a kids profile (`canSeeMovie`); a show is one
+  card (its newest episode) checked by its own category read from the catalog database
+  (`PlaylistManager.seriesByIds` + `canSeeShow`: an episode only knows its show's name); a show missing there is kept
+  except on a kids profile. Media Hub plays have their own playlist id and stay out. Read when History opens and kept
+  while it shows (like the TV tab's `_historySnapshot`). OK: movie page / show page / an M3U episode plays.
+- **History size:** the history kept 30 entries in all, so an evening of zapping pushed the films out. Now 30 live
+  channels + 100 movies / episodes (`PlaybackService.keepRecentlyPlayed`).
+- **Remove from watch history** (`TitleHoldAction.removeFromHistory`, first in `showTitleHoldMenu`) on History's cards
+  and on All's Continue Watching cards: `PlaybackService.removeFromHistory`, as Home's card does (an episode takes its
+  whole show; a movie paused on Trakt / Simkl is hidden from Continue Watching). **Resume points are kept** (Home's
+  choice): the title leaves History and Continue Watching, playing it again carries on. Hold OK on the History row:
+  Delete watched history… for that tab (`removeTitlesFromHistory`, positions kept too; Settings' clear still drops
+  them). No Colour… on the browse rows (the browse groups have no colours).
+- **Switch:** Settings > Appearance > Movies & TV Shows > History in Movies and TV Shows (per viewer
+  `vesper_hide_browse_history`, shown by default; AI key `hide_browse_history`). Its own switch, not the TV tab's
+  History group one: one viewer may want channel history and not movie history.
+- **All: Expand catalog** (hold OK on All; OK too with Open groups as expanded catalog): `GroupCatalogScreen.all`, every
+  title of the groups the tab shows (`vodGroups` / `seriesGroups` not hidden, minus playlists hidden on the tab), with
+  Sort + Year. Paged from the catalog database, never all titles in memory: the groups go into a temp table
+  (`setAllCatalogGroups`: hundreds of groups are past SQLite's parameter limit on older Androids), the titles' row ids
+  are sorted once into a TEMP table (`pos` follows the sort) and read back 50,000 at a time as `group_concat` strings,
+  each parsed in `compute` (`allCatalogKeys`, an `Int32List`, ~1 MB for 250k; one row of 250k ids came close to
+  Android's 2 MB CursorWindow; no window functions, Android 7-10's SQLite is older than 3.25; one read at a time), pages of
+  60 are read by row id (`vodByKeys` / `seriesByKeys`, 24 pages kept, a loading card holds a title's place and the
+  remote's focus). Year: the year index (`allCatalogYears`: row id -> year of the name / provider / TMDB date, 5,000
+  rows a read, names checked in `compute`) is read the first time the Year menu opens (or a kept choice needs it), then
+  the keys are filtered in Dart. TMDB sort = the release dates already known (no lookups for a whole catalog). Gone
+  series (`GoneSeries`) are not filtered in All. Send log: `AllCatalog: vod N titles, sort X, keys in N ms`,
+  `AllCatalog: years of N titles in N ms`, `BrowseHistory: Movies N title(s)`.
+- Tests: test/browse_history_test.dart, test/all_catalog_test.dart.

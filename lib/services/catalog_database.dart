@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -1641,6 +1642,153 @@ class CatalogDatabase {
     return rows.map(_rowToSeries).toList();
   }
 
+  // --- Expand catalog on All (owner, 2026-12-11) --------------------------
+  //
+  // Every title of Movies or TV Shows at once: 247,501 movies for one user
+  // (LOG-HEATF2). Never all of them in memory: the grid gets the titles'
+  // row ids in the sort's order ([allCatalogKeys], ~1 MB for 250k), then
+  // reads the titles it shows a page at a time ([vodByKeys] /
+  // [seriesByKeys]). The groups the tab shows go into a temporary table
+  // once per open ([setAllCatalogGroups]): hundreds of them are past
+  // SQLite's parameter limit on older Androids.
+
+  static const _allGroupsTable = 'all_catalog_groups';
+  static const _inAllGroups = 'EXISTS (SELECT 1 FROM $_allGroupsTable g '
+      'WHERE g.p = playlist_id AND g.c = category_name)';
+
+  /// The groups (category names by playlist id) the All catalog shows.
+  Future<void> setAllCatalogGroups(Map<String, List<String>> groups) async {
+    final db = await _database;
+    await db.execute('CREATE TEMP TABLE IF NOT EXISTS $_allGroupsTable '
+        '(p TEXT NOT NULL, c TEXT NOT NULL, PRIMARY KEY (p, c)) WITHOUT ROWID');
+    final batch = db.batch()..rawDelete('DELETE FROM $_allGroupsTable');
+    groups.forEach((playlistId, titles) {
+      for (final title in titles) {
+        batch.rawInsert(
+            'INSERT OR IGNORE INTO $_allGroupsTable (p, c) VALUES (?, ?)',
+            [playlistId, title]);
+      }
+    });
+    await batch.commit(noResult: true);
+  }
+
+  /// The row ids of every title in [setAllCatalogGroups]' groups, in
+  /// [orderBy]'s order (`CatalogSort.orderBy`; null = the order they were
+  /// saved in, the provider's). Sorted once into a TEMP table (its `pos`
+  /// follows the sort), then read back [allKeysChunk] at a time: Android
+  /// reads results through a 2 MB CursorWindow, and one `group_concat` row
+  /// of 250k ids came close to it. Each chunk's numbers are read off the UI
+  /// isolate. No window functions: Android 7-10's SQLite is older than 3.25.
+  Future<Int32List> allCatalogKeys({required bool series, String? orderBy}) {
+    // One at a time: a new sort while one is read must not drop its table.
+    final run = _allKeysRun
+        .catchError((_) => Int32List(0))
+        .then((_) => _allCatalogKeys(series: series, orderBy: orderBy));
+    _allKeysRun = run;
+    return run;
+  }
+
+  Future<Int32List> _allKeysRun = Future.value(Int32List(0));
+
+  Future<Int32List> _allCatalogKeys(
+      {required bool series, String? orderBy}) async {
+    final db = await _database;
+    final table = series ? 'series_items' : 'vod_channels';
+    final order = orderBy == null ? 'rowid' : '$orderBy, rowid';
+    await db.execute('DROP TABLE IF EXISTS $_allKeysTable');
+    await db.execute('CREATE TEMP TABLE $_allKeysTable '
+        '(pos INTEGER PRIMARY KEY, k INTEGER NOT NULL)');
+    await db.execute('INSERT INTO $_allKeysTable (k) '
+        'SELECT rowid FROM $table WHERE $_inAllGroups ORDER BY $order');
+    final total = Sqflite.firstIntValue(
+            await db.rawQuery('SELECT count(*) FROM $_allKeysTable')) ??
+        0;
+    final keys = Int32List(total);
+    var filled = 0;
+    for (var from = 0; from < total; from += allKeysChunk) {
+      final rows = await db.rawQuery(
+          'SELECT group_concat(k) AS keys FROM (SELECT k FROM $_allKeysTable '
+          'WHERE pos > ? AND pos <= ? ORDER BY pos)',
+          [from, from + allKeysChunk]);
+      final joined = rows.firstOrNull?['keys'] as String?;
+      if (joined == null || joined.isEmpty) continue;
+      final chunk = await compute(_parseKeys, joined);
+      keys.setRange(filled, filled + chunk.length, chunk);
+      filled += chunk.length;
+    }
+    await db.execute('DROP TABLE IF EXISTS $_allKeysTable');
+    return filled == total ? keys : Int32List.sublistView(keys, 0, filled);
+  }
+
+  static const _allKeysTable = 'all_catalog_keys';
+
+  /// Row ids per read in [allCatalogKeys] (~350 KB of text).
+  @visibleForTesting
+  static int allKeysChunk = 50000;
+
+  /// The movies of [keys] (row ids), in [keys]' order; null for a row gone
+  /// since the keys were read.
+  Future<List<Channel?>> vodByKeys(List<int> keys) async => [
+        for (final row in await _rowsByKeys('vod_channels', keys))
+          row == null ? null : _rowToChannel(row)
+      ];
+
+  /// [vodByKeys] for shows.
+  Future<List<XtreamSeries?>> seriesByKeys(List<int> keys) async => [
+        for (final row in await _rowsByKeys('series_items', keys))
+          row == null ? null : _rowToSeries(row)
+      ];
+
+  Future<List<Map<String, Object?>?>> _rowsByKeys(
+      String table, List<int> keys) async {
+    if (keys.isEmpty) return const [];
+    final db = await _database;
+    final rows = await db.rawQuery(
+        'SELECT rowid AS k, * FROM $table WHERE rowid IN '
+        '(${List.filled(keys.length, '?').join(', ')})',
+        keys);
+    final byKey = {for (final r in rows) r['k'] as int: r};
+    return [for (final k in keys) byKey[k]];
+  }
+
+  /// Each title's year in [setAllCatalogGroups]' groups, for the Year menu:
+  /// row ids ascending ([keys]) and their years (0 = none): the year in the
+  /// name ([yearOfName], `searchTitleYear`), else the provider's, else the
+  /// TMDB release date's, like a group's Expand catalog. Read 5,000 rows at
+  /// a time, the names checked off the UI isolate.
+  Future<({Int32List keys, Uint16List years})> allCatalogYears(
+      {required bool series,
+      required int? Function(String name) yearOfName}) async {
+    final db = await _database;
+    final table = series ? 'series_items' : 'vod_channels';
+    final keys = <int>[];
+    final years = <int>[];
+    var after = -1;
+    while (true) {
+      final rows = await db.rawQuery(
+          'SELECT rowid AS k, name, provider_year, release_date FROM $table '
+          'WHERE rowid > ? AND $_inAllGroups ORDER BY rowid LIMIT 5000',
+          [after]);
+      if (rows.isEmpty) break;
+      final names = [for (final r in rows) r['name'] as String];
+      final nameYears = await compute(_namesToYears, (names, yearOfName));
+      for (var i = 0; i < rows.length; i++) {
+        final r = rows[i];
+        final released = r['release_date'] as int?;
+        final year = nameYears[i] ??
+            r['provider_year'] as int? ??
+            (released == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(released).year);
+        keys.add(r['k'] as int);
+        years.add(year == null || year < 0 || year > 65535 ? 0 : year);
+      }
+      after = rows.last['k'] as int;
+      if (rows.length < 5000) break;
+    }
+    return (keys: Int32List.fromList(keys), years: Uint16List.fromList(years));
+  }
+
   /// See [getRecentlyAddedVod]'s doc comment — same idea for series.
   Future<List<XtreamSeries>> getRecentlyAddedSeries(List<String> playlistIds,
           {int limit = 5}) =>
@@ -1869,4 +2017,16 @@ class CatalogDatabase {
     _db = null;
     _indexedForSearch.clear();
   }
+}
+
+List<int?> _namesToYears((List<String>, int? Function(String)) input) =>
+    [for (final name in input.$1) input.$2(name)];
+
+Int32List _parseKeys(String joined) {
+  final parts = joined.split(',');
+  final keys = Int32List(parts.length);
+  for (var i = 0; i < parts.length; i++) {
+    keys[i] = int.parse(parts[i]);
+  }
+  return keys;
 }

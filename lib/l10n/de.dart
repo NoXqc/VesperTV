@@ -5634,6 +5634,17 @@ const Map<String, String> kDe = {
   "Get help, or help someone from your phone or TV": "Hilfe bekommen oder jemandem von deinem Handy oder Fernseher aus helfen",
   "Get help": "Hilfe bekommen",
   "Shows a code for someone you trust to type in": "Zeigt einen Code, den eine vertraute Person eingibt",
+  // Movies / TV Shows: History group, Remove from watch history.
+  "History in Movies and TV Shows":
+      "Verlauf in Filme und Serien",
+  "A History group in Movies and TV Shows: the titles you watched, newest first. Each profile has its own.":
+      "Eine Verlauf-Gruppe in Filme und Serien: die Titel, die du geschaut hast, die neuesten zuerst. Jedes Profil hat seinen eigenen.",
+  "Hide History in Movies and TV Shows":
+      "Verlauf in Filme und Serien ausblenden",
+  "Remove from watch history":
+      "Aus dem Wiedergabeverlauf entfernen",
+  "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
+      "Entfernt die Titel dieses Tabs aus Verlauf und Weiterschauen. Wo du jeweils aufgehört hast, bleibt gespeichert.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

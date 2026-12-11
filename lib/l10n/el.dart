@@ -5702,6 +5702,17 @@ const Map<String, String> kEl = {
   "Get help, or help someone from your phone or TV": "Πάρε βοήθεια ή βοήθησε κάποιον από το τηλέφωνο ή την τηλεόρασή σου",
   "Get help": "Πάρε βοήθεια",
   "Shows a code for someone you trust to type in": "Δείχνει έναν κωδικό που πληκτρολογεί κάποιος που εμπιστεύεσαι",
+  // Movies / TV Shows: History group, Remove from watch history.
+  "History in Movies and TV Shows":
+      "Ιστορικό σε Ταινίες και Σειρές",
+  "A History group in Movies and TV Shows: the titles you watched, newest first. Each profile has its own.":
+      "Μια ομάδα Ιστορικό σε Ταινίες και Σειρές: οι τίτλοι που παρακολουθήσατε, πρώτα οι πιο πρόσφατοι. Κάθε προφίλ έχει το δικό του.",
+  "Hide History in Movies and TV Shows":
+      "Απόκρυψη του Ιστορικού σε Ταινίες και Σειρές",
+  "Remove from watch history":
+      "Αφαίρεση από το ιστορικό παρακολούθησης",
+  "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
+      "Αφαιρεί τους τίτλους αυτής της καρτέλας από το Ιστορικό και τη Συνέχεια παρακολούθησης. Το σημείο όπου σταματήσατε σε καθέναν διατηρείται.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

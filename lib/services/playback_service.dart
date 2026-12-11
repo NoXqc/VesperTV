@@ -259,7 +259,13 @@ class PlaybackService extends ChangeNotifier {
   }
 
   static const _recentlyPlayedCacheKey = 'recently_played';
+
+  /// How many live channels and how many movies / episodes the history
+  /// keeps. One cap of 30 for both kept few titles for long: an evening of
+  /// zapping pushed the films out (Movies / TV Shows' History group, owner
+  /// 2026-12-11).
   static const _maxRecentlyPlayed = 30;
+  static const _maxRecentTitles = 100;
 
   /// Main keeps the bare `recently_played` cache file name an upgrading
   /// install already has — every other viewer gets its own, so "Continue
@@ -716,6 +722,41 @@ class PlaybackService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The newest [_maxRecentlyPlayed] live channels and [_maxRecentTitles]
+  /// movies / episodes of [history] (newest first), in its order.
+  @visibleForTesting
+  static List<Channel> keepRecentlyPlayed(List<Channel> history) {
+    var live = 0, titles = 0;
+    return [
+      for (final c in history)
+        if (c.isLive
+            ? ++live <= _maxRecentlyPlayed
+            : ++titles <= _maxRecentTitles)
+          c
+    ];
+  }
+
+  /// Movies / TV Shows' History > Delete watched history: the [which] titles
+  /// leave the history (and Continue Watching), as Remove from watch history
+  /// does one at a time; their resume points stay.
+  Future<void> removeTitlesFromHistory(bool Function(Channel c) which) async {
+    final before = _recentlyPlayed.length;
+    final gone = [
+      for (final c in _recentlyPlayed)
+        if (!c.isLive && which(c)) c
+    ];
+    _recentlyPlayed.removeWhere((c) => !c.isLive && which(c));
+    if (_recentlyPlayed.length == before) return;
+    await _storage.writeCacheFile(_recentlyPlayedCacheKeyForViewer,
+        jsonEncode(_recentlyPlayed.map((c) => c.toJson()).toList()));
+    for (final c in gone) {
+      if (c.seriesId == null) {
+        await TrackerSync.instance.hidePausedMovie(_storage, c.id);
+      }
+    }
+    notifyListeners();
+  }
+
   /// Settings > General history clearing, for the active viewer. [live]
   /// true drops the live channels (the "History" popup); false drops the
   /// movies/episodes (Continue Watching) plus their saved positions.
@@ -740,9 +781,7 @@ class PlaybackService extends ChangeNotifier {
     }
     _recentlyPlayed.removeWhere((c) => c.id == channel.id);
     _recentlyPlayed.insert(0, channel);
-    if (_recentlyPlayed.length > _maxRecentlyPlayed) {
-      _recentlyPlayed = _recentlyPlayed.sublist(0, _maxRecentlyPlayed);
-    }
+    _recentlyPlayed = keepRecentlyPlayed(_recentlyPlayed);
     await _storage.writeCacheFile(
       _recentlyPlayedCacheKeyForViewer,
       jsonEncode(_recentlyPlayed.map((c) => c.toJson()).toList()),
