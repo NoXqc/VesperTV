@@ -5746,6 +5746,17 @@ const Map<String, String> kIt = {
       "Continua la riproduzione dopo aver lasciato V-Musik",
   "Off: the music pauses when you go back from V-Musik.":
       "Disattivato: la musica va in pausa quando esci da V-Musik.",
+  // Movies / TV Shows: History group, Remove from watch history.
+  "History in Movies and TV Shows":
+      "Cronologia in Film e Serie TV",
+  "A History group in Movies and TV Shows: the titles you watched, newest first. Each profile has its own.":
+      "Un gruppo Cronologia in Film e Serie TV: i titoli che hai guardato, dal più recente. Ogni profilo ha la sua.",
+  "Hide History in Movies and TV Shows":
+      "Nascondi la Cronologia in Film e Serie TV",
+  "Remove from watch history":
+      "Rimuovi dalla cronologia di visione",
+  "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
+      "Toglie i titoli di questa scheda dalla Cronologia e da Continua a guardare. Il punto in cui ti eri fermato in ognuno resta.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -623,6 +623,7 @@ last picture up.
   ExcludeFocus. Previews / under 640 px wide: logo, name, "Radio".
 - Send log: `Radio: "<name>" plays without a picture: radio screen` / `... shows a picture again`.
 - 1 string ("Radio") x 8 languages; remote.html "A radio channel" + guide.json. test/radio_screen_test.dart (10).
+
 ## Connection check (2026-12-02, Claude, `claude/connection-check`)
 Critical (#suggestions "Track connections": "when there are multiple playlists, if the total connections are already in use
 for the provider and you attempt to open a new one, drop down to a different provider"). Owner: "I don't want to slow 90% of
@@ -677,6 +678,7 @@ description. Also ... show active connections for a server with 5 and if 2 peopl
   in use (this device: K: Blcktv x1)`; a provider still counting closed streams shows there as N > K + the others.
 - 8 strings x 8 languages; remote.html row + guide.json. Tests: connection_check_test (12), connection_badge_test (5).
   Not box-tested.
+
 ## Search: Row / List per category (2026-12-02, Claude, `claude/search-lists`)
 Owner: "I'd like to improve our global search too. Especially channels. A single row isn't great. Maybe add the options to view
 each categories as List and for channel show the EPG similar to the Live view guide"; chose a switch per category, Live TV as
@@ -700,6 +702,7 @@ a list by default.
   with `Scrollable.ensureVisible` jumps (keepVisibleAtEnd / AtStart by direction; the first line shows the heading).
 - 3 strings x 8 languages; remote.html "Search channels" row + guide.json. Tests: test/search_lists_test.dart (4);
   global_title_search_test + search_source_menu_test pinned to the row view (written for the cards). Not box-tested.
+
 ## External player: per stream + automatic (2026-12-03, Claude, `claude/external-player`)
 Discord: a NordVPN user (ESPN blocks VPN servers, so Sports Trak failed) wanted VesperTV left out of the VPN (split
 tunnelling) while the video still goes through it in another player app. Owner: "easier job for us to allow external
@@ -815,6 +818,7 @@ see the record rows; View (the users' default) / None get one line saying record
 Recordings), View lists and plays. Shared Dart: Android, Apple TV, iPhone, computers (Recordings shows there once
 `DispatcharrDvr.serverDvr` is on). Details, endpoints, permissions, gaps: dev-notes/dispatcharr.md (last section). 19
 strings x 8 languages; remote.html Recordings row + guide.json.
+
 ## Guide updates: Every hour + the Updating cue (2026-12-03, Claude, `claude/epg-hourly-cue`)
 Users: "Have a 1h interval option" and "Have a visual cue that it's still loading". Owner: TiviMate shows no programmes
 while it refreshes, "but that would cost the loss of the current EPG": the current guide stays on screen, a light cue says
@@ -1371,6 +1375,7 @@ opened its page (cold and warm), ACTION_SEARCH opened Search with the text, a st
 has no Google app for Android TV (Katniss), so its launcher's Search sends ASSIST (an app chooser) and no launcher results
 could be seen: **the real launcher row needs a real Android TV box** (Homatics: check Settings > Google Assistant >
 Searchable apps lists VesperTV). Phone emulator: no index (not a TV), provider empty, app fine.
+
 ## Play on TV (2026-12-07, Claude, `claude/play-on-tv`)
 Owner: "Play on TV option from a phone. Using same wifi or maybe with syncd devices (since now our sync see devices
 name/Id)" -> both: the same Wi-Fi first, the sync relay when the TV isn't on that network. Discord suggestion '"Play
@@ -1490,6 +1495,7 @@ header, hold OK = full screen (no Enlarge), Add screen up to the places, the not
 tile (mpv falls back to software decoding instead of failing; `DesktopLiveRecovery` handles stream errors). Tests:
 desktop_multiview_test (+2, + opening case), desktop_multiview_remote_test (+1, round test extended). Not run on a
 device: no Apple TV / iPhone / Mac run, Swift untouched.
+
 ## Playback speed (2026-12-07, Claude, `claude/playback-speed`)
 Jfrsn (Discord): "Don't want to sit through a 3 hour nfl game". 0.75 / 1 / 1.25 / 1.5 / 2 / 3x for what isn't live
 (`Channel.isLive` false: movies, episodes, recordings, downloads, network folder, server DVR, catch-up, trailers and
@@ -1930,3 +1936,43 @@ play/pause stops a live channel. Not the musik tho".
   (17), vesper_settings_tool_test (+1 key). Reviewed by The Spartan (learned button, launch channel per viewer,
   lost release, Sports Trak entry points: fixed). Shared Dart: Apple TV / iPhone / computers get the same (the launch path on
   media_kit through `_resumeParkedDesktop`). Not run on a box.
+
+## Movies / TV Shows: History group, Remove from watch history, All as a catalog (2026-12-11, Claude, `claude/browse-history`)
+
+Owner: "Currently our MOVIE and tv show (IPTV) Watch history only shows up when we press the ALL group. And a hold OK
+on a title doesn't offer remove from watch history ... Also All doesn't have an expand catalog".
+
+- **History group** (`_showHistory`, under Favourites in the Movies / TV Shows groups column): one row of the tab's
+  watched titles, newest first (`services/browse_history.dart`: `loadBrowseHistory` over
+  `PlaybackService.recentlyPlayed`, which already drops PIN-locked titles). Kind = `xt_vod_` / `xt_ep_` (or a
+  series id), M3U entries by `M3uParser.entryCategory`. Kept: playlist shown for the viewer
+  (`isPlaylistEnabled`), movie group not hidden / locked / allowed on a kids profile (`canSeeMovie`); a show is one
+  card (its newest episode) checked by its own category read from the catalog database
+  (`PlaylistManager.seriesByIds` + `canSeeShow`: an episode only knows its show's name); a show missing there is kept
+  except on a kids profile. Media Hub plays have their own playlist id and stay out. Read when History opens and kept
+  while it shows (like the TV tab's `_historySnapshot`). OK: movie page / show page / an M3U episode plays.
+- **History size:** the history kept 30 entries in all, so an evening of zapping pushed the films out. Now 30 live
+  channels + 100 movies / episodes (`PlaybackService.keepRecentlyPlayed`).
+- **Remove from watch history** (`TitleHoldAction.removeFromHistory`, first in `showTitleHoldMenu`) on History's cards
+  and on All's Continue Watching cards: `PlaybackService.removeFromHistory`, as Home's card does (an episode takes its
+  whole show; a movie paused on Trakt / Simkl is hidden from Continue Watching). **Resume points are kept** (Home's
+  choice): the title leaves History and Continue Watching, playing it again carries on. Hold OK on the History row:
+  Delete watched history… for that tab (`removeTitlesFromHistory`, positions kept too; Settings' clear still drops
+  them). No Colour… on the browse rows (the browse groups have no colours).
+- **Switch:** Settings > Appearance > Movies & TV Shows > History in Movies and TV Shows (per viewer
+  `vesper_hide_browse_history`, shown by default; AI key `hide_browse_history`). Its own switch, not the TV tab's
+  History group one: one viewer may want channel history and not movie history.
+- **All: Expand catalog** (hold OK on All; OK too with Open groups as expanded catalog): `GroupCatalogScreen.all`, every
+  title of the groups the tab shows (`vodGroups` / `seriesGroups` not hidden, minus playlists hidden on the tab), with
+  Sort + Year. Paged from the catalog database, never all titles in memory: the groups go into a temp table
+  (`setAllCatalogGroups`: hundreds of groups are past SQLite's parameter limit on older Androids), the titles' row ids
+  are sorted once into a TEMP table (`pos` follows the sort) and read back 50,000 at a time as `group_concat` strings,
+  each parsed in `compute` (`allCatalogKeys`, an `Int32List`, ~1 MB for 250k; one row of 250k ids came close to
+  Android's 2 MB CursorWindow; no window functions, Android 7-10's SQLite is older than 3.25; one read at a time), pages of
+  60 are read by row id (`vodByKeys` / `seriesByKeys`, 24 pages kept, a loading card holds a title's place and the
+  remote's focus). Year: the year index (`allCatalogYears`: row id -> year of the name / provider / TMDB date, 5,000
+  rows a read, names checked in `compute`) is read the first time the Year menu opens (or a kept choice needs it), then
+  the keys are filtered in Dart. TMDB sort = the release dates already known (no lookups for a whole catalog). Gone
+  series (`GoneSeries`) are not filtered in All. Send log: `AllCatalog: vod N titles, sort X, keys in N ms`,
+  `AllCatalog: years of N titles in N ms`, `BrowseHistory: Movies N title(s)`.
+- Tests: test/browse_history_test.dart, test/all_catalog_test.dart.

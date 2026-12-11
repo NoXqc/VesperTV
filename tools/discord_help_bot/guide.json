@@ -928,6 +928,22 @@
     "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
   },
   {
+    "id": "98474748c7da1f04",
+    "category": "Movies & Shows",
+    "title": "The titles you watched",
+    "answer": "Movies and TV Shows have a History group under Favourites: the movies (or shows) you played, newest first, partly watched ones with their progress bar and finished ones marked watched. A show is one card that opens its page, as in Continue Watching. Only what this profile can see: a playlist turned off for it, a hidden group or one locked with the PIN stays out, and a Kids profile sees only its allowed groups. Hold OK on a title: Remove from watch history comes first (a show takes all its episodes with it; it also leaves Continue Watching, and where you stopped is kept, so playing it again carries on). The same choice is on Continue Watching's cards in All. Hold OK on History itself: Delete watched history clears that tab's titles at once. Settings > Appearance > Movies & TV Shows > History in Movies and TV Shows hides the group; just for this profile.",
+    "controls": "History in the groups column",
+    "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
+  },
+  {
+    "id": "2aef4cd56d3370fd",
+    "category": "Movies & Shows",
+    "title": "Expand catalog of every title",
+    "answer": "Every movie (or show) of the tab as one grid, across your playlists, with Sort and Year like a group's: hidden or locked groups and playlists turned off for this profile stay out. Big catalogs are fine: the titles load as you scroll. With Open groups as expanded catalog on, OK on All opens it too. The TMDB sort uses the release dates already looked up (no lookups for a whole catalog).",
+    "controls": "Hold OK on All",
+    "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
+  },
+  {
     "id": "c023d132dc4a5bc6",
     "category": "Movies & Shows",
     "title": "Hide or rename a Movies / TV Shows category",

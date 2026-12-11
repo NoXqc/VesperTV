@@ -56,6 +56,7 @@ import '../services/recording_service.dart';
 import '../widgets/programme_actions.dart';
 import 'recordings_screen.dart';
 import 'external_player_open.dart';
+import '../services/browse_history.dart';
 import '../services/playback_service.dart';
 import '../services/guide_key.dart';
 import '../services/profile_gate.dart';
@@ -600,6 +601,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   final FocusNode _favouriteShowsRailNode =
       FocusNode(debugLabel: 'favourites-shows-rail');
 
+  /// Movies / TV Shows' All row: its Expand catalog returns to it.
+  final FocusNode _allRowFocusNode = FocusNode(debugLabel: 'browse-all-row');
+
   /// Sort groups, drawn in the top bar above the groups column (owner,
   /// 2026-11-11: above Favourites it pushed the groups lower than the
   /// tabs). Its focus belongs to the groups column (`parentNode`), and
@@ -696,6 +700,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// groups column): starred titles, then every favourited group — what
   /// the old Favorites tab held. Same lifecycle as [_showWhatsNew].
   bool _showFavorites = false;
+
+  /// Movies / TV Shows showing their History group (owner, 2026-12-11: the
+  /// watch history showed only in All's Continue Watching row): the titles
+  /// played, newest first ([loadBrowseHistory]). Same lifecycle as
+  /// [_showFavorites]. [_browseHistory] is read when the group opens and
+  /// kept while it shows, like the TV tab's History ([_historySnapshot]):
+  /// a title played from it doesn't jump under the remote. Null = loading.
+  bool _showHistory = false;
+  List<BrowseHistoryEntry>? _browseHistory;
+  int _browseHistoryRun = 0;
 
   /// The carousel's Play button, owned here (like
   /// [_groupFirstPosterFocusNodes]/[_continueWatchingFirstFocusNode]) so
@@ -2928,6 +2942,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       // category switches to the posters.
       _showWhatsNew = _hasWhatsNew(tab) && !_hideWhatsNew;
       _showFavorites = false;
+      _showHistory = false;
+      _browseHistory = null;
     });
     // The previous tab's slide must not flash behind the new carousel.
     _whatsNewArt.value = null;
@@ -3655,10 +3671,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 .isNotEmpty);
     final firstRow = _browseRowKeys.firstOrNull;
     final targetNode = !_showFavorites &&
+            !_showHistory &&
             _hasContinueWatchingRow(isMovies ? 'xt_vod_' : 'xt_ep_')
         ? _continueWatchingFirstFocusNode
-        // Favourites view: whatever row it starts with.
-        : _showFavorites
+        // Favourites / History view: whatever row it starts with.
+        : _showFavorites || _showHistory
             ? (firstRow == null
                 ? null
                 : _firstPosterFocusNodeForGroup(
@@ -3735,13 +3752,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       });
       return;
     }
-    if (!_showWhatsNew && !_showFavorites) {
+    if (!_showWhatsNew && !_showFavorites && !_showHistory) {
       jump();
       return;
     }
     setState(() {
       _showWhatsNew = false;
       _showFavorites = false;
+      _showHistory = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) jump();
@@ -4344,6 +4362,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     _firstGroupRowFocusNode.dispose();
     _favouriteShowsRailNode.dispose();
+    _allRowFocusNode.dispose();
     _groupSortFocusNode.dispose();
     _playlistsRowFocusNode.dispose();
     _groupsScroll.dispose();
@@ -6265,6 +6284,233 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         .showSnackBar(SnackBar(content: Text(tr('Favourites cleared.'))));
   }
 
+  // --- Movies / TV Shows: History and All (owner, 2026-12-11) -------------
+
+  BrowseHistoryKind get _historyKind =>
+      _tab == 'Movies' ? BrowseHistoryKind.movies : BrowseHistoryKind.shows;
+
+  /// The History row: the tab's watched titles in place of the rows.
+  void _openBrowseHistory() {
+    setState(() {
+      _showHistory = true;
+      _showFavorites = false;
+      _showWhatsNew = false;
+      _browseHistory = null;
+      if (_compact) _phonePage = 2;
+    });
+    unawaited(_loadBrowseHistory());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scrollBrowseToTop();
+    });
+  }
+
+  Future<void> _loadBrowseHistory() async {
+    final run = ++_browseHistoryRun;
+    final tab = _tab;
+    final entries = await loadBrowseHistory(context.read<PlaylistManager>(),
+        context.read<PlaybackService>().recentlyPlayed, _historyKind);
+    if (!mounted || run != _browseHistoryRun || tab != _tab || !_showHistory) {
+      return;
+    }
+    debugPrint('BrowseHistory: $tab ${entries.length} title(s)');
+    setState(() => _browseHistory = entries);
+  }
+
+  /// Hold OK on the History row: Delete watched history… for this tab's
+  /// titles (Movies or TV Shows), after a confirm. They leave History and
+  /// Continue Watching; where each was left stays, as with Remove from
+  /// watch history on one card.
+  Future<void> _browseHistoryMenu() async {
+    final kind = _historyKind;
+    final ok = await showGlassMenu<bool>(
+      context: context,
+      // Opened by a hold: see _confirmClearChannelHistory.
+      builder: (dialogContext) => SwallowHeldActivate(
+          child: GlassMenuDialog(
+        title: Text(tr('Delete watched history?')),
+        content: Text(tr(
+            "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.")),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(tr('Delete')),
+          ),
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr('Cancel')),
+          ),
+        ],
+      )),
+    );
+    if (ok != true || !mounted) return;
+    await context
+        .read<PlaybackService>()
+        .removeTitlesFromHistory((c) => browseHistoryKindOf(c) == kind);
+    if (!mounted) return;
+    if (_showHistory) setState(() => _browseHistory = const []);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(tr('Watched history deleted.'))));
+  }
+
+  /// Pseudo-group title of the History row in [_browseRowKeys].
+  static const _historyRowTitle = '__browse_history__';
+
+  /// The History view of Movies / TV Shows: one row of the watched titles,
+  /// newest first (partly watched with their progress, finished ones
+  /// marked). A show is one card that opens its page, as in Continue
+  /// Watching. Hold OK: Remove from watch history first.
+  Widget _buildHistoryBrowse(PlaylistManager playlist) {
+    final entries = _browseHistory;
+    final storage = context.read<StorageService>();
+    final rowKey = _keyForGroup('', _historyRowTitle);
+    _browseRowKeys = [
+      if (entries != null && entries.isNotEmpty)
+        (playlistId: '', title: _historyRowTitle),
+    ];
+    if (entries == null) {
+      return _buildBrowseScaffold(rows: const [], emptyText: tr('Loading...'));
+    }
+    final row = KeyedSubtree(
+      key: rowKey,
+      child: _CategoryRow<BrowseHistoryEntry>(
+        title: tr('History'),
+        items: entries,
+        itemBuilder: (e, index) {
+          final c = e.channel;
+          final show = e.show;
+          final title = show?.name ?? c.name;
+          final imageUrl = show == null
+              ? c.logoUrl
+              : (show.posterUrl ?? show.coverUrl ?? c.seriesCoverUrl);
+          return PosterCard(
+            title: title,
+            imageUrl: imageUrl,
+            rating: show?.rating ?? c.rating,
+            watched: storage.isFullyWatched(c.id),
+            progressFraction: storage.getWatchedFraction(c.id),
+            cardWidth: _browsePosterWidth,
+            cardPosterHeight: _browsePosterHeight,
+            wideStyle: _wideBrowseCards,
+            backdropUrl: show == null ? c.anyBackdropUrl : show.anyBackdropUrl,
+            artKey: show?.id ?? c.id,
+            loadBackdrop: show == null && c.rawId.startsWith('xt_vod_')
+                ? _movieBackdropLoader(c)
+                : null,
+            tapToPreview: _touchPreview,
+            focusNode: index == 0
+                ? _firstPosterFocusNodeForGroup('', _historyRowTitle)
+                : null,
+            onToggleFavorite: () => show != null
+                ? _holdSeries(show, resume: c, details: true, inHistory: true)
+                : _holdMovie(c,
+                    details: _historyKind == BrowseHistoryKind.movies,
+                    inHistory: true),
+            onTap: () => show != null
+                ? _openSeries(show)
+                : _historyKind == BrowseHistoryKind.movies
+                    ? _openMovie(c)
+                    : _selectChannel(c),
+            onFocusGained: () {
+              _updateBrowseFocus(
+                playlist: playlist,
+                id: show?.id ?? c.id,
+                title: title,
+                imageUrl: imageUrl,
+                backdropUrl:
+                    show == null ? c.anyBackdropUrl : show.anyBackdropUrl,
+                backdropOf: () =>
+                    show == null ? c.anyBackdropUrl : show.anyBackdropUrl,
+                fetchDescription: () => show != null
+                    ? playlist.getHeroSeriesDescription(show)
+                    : playlist.getHeroVodDescription(c),
+              );
+              _ensureRowVisible(rowKey);
+              _setFocusedBrowseRow(0);
+            },
+          );
+        },
+      ),
+    );
+    return _buildBrowseScaffold(
+      rows: [if (entries.isNotEmpty) row],
+      emptyText: entries.isEmpty ? tr('Nothing watched yet.') : null,
+    );
+  }
+
+  /// All in the groups column: the tab's rows from the top, or with Settings
+  /// > Appearance > Movies & TV Shows > Open groups as expanded catalog, the
+  /// whole tab as one catalog ([_expandAll]).
+  void _openAll() {
+    if (context.read<AppPreferences>().expandedBrowse &&
+        context.read<PlaylistManager>().hasCatalogDb) {
+      _expandAll();
+      return;
+    }
+    _leaveWhatsNewThen(_scrollBrowseToTop);
+  }
+
+  /// Hold OK on All: Expand catalog (the hold menu a group has).
+  Future<void> _allMenu() async {
+    if (!context.read<PlaylistManager>().hasCatalogDb) return;
+    final choice = await showGlassMenu<String>(
+      context: context,
+      builder: (context) => SwallowHeldActivate(
+        child: GlassMenuDialog(
+          maxWidth: 280,
+          title: Text(tr('All'), maxLines: 1, overflow: TextOverflow.ellipsis),
+          children: [
+            TvDialogOption(
+              autofocus: true,
+              onPressed: () => Navigator.of(context).pop('expand'),
+              child: Text(tr('Expand catalog')),
+            ),
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(tr('Cancel')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice != 'expand') return;
+    _expandAll();
+  }
+
+  /// Every title of the tab, across the playlists and groups it shows (a
+  /// group hidden or locked, a playlist off for this profile or hidden on
+  /// this tab: left out), as the Expand catalog grid, read from the catalog
+  /// database a page at a time (`GroupCatalogScreen.all`).
+  void _expandAll() {
+    final playlist = context.read<PlaylistManager>();
+    final movies = _tab == 'Movies';
+    final category = movies ? 'vod' : 'series';
+    final groups = <String, List<String>>{};
+    for (final g in _withoutHiddenPlaylists(
+        (movies ? playlist.vodGroups : playlist.seriesGroups)
+            .where((g) => !g.isHidden),
+        category)) {
+      (groups[g.playlistId] ??= []).add(g.title);
+    }
+    Navigator.of(context)
+        .push(MaterialPageRoute(
+            builder: (_) => GroupCatalogScreen.all(
+                category: category,
+                title:
+                    '${tr('All')}  ·  ${movies ? tr('Movies') : tr('TV Shows')}',
+                groups: groups)))
+        .then((_) {
+      if (!mounted) return;
+      setState(() => _focusDepth = 1);
+      _col1Scope.requestFocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _focusNodeBuilt(_allRowFocusNode)) {
+          _allRowFocusNode.requestFocus();
+        }
+      });
+    });
+  }
+
   /// A window can't be minimized while it's *in* `fullScreen` mode at all
   /// — confirmed directly: a bare `windowManager.minimize()` call did
   /// nothing. Exiting fullscreen first is what actually makes the
@@ -6444,6 +6690,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         // can exercise the same hidden-column layout as a real foldable.
         !isDesktopTarget;
     if (_showWhatsNew && prefs.hideWhatsNew) _showWhatsNew = false;
+    if (_showHistory && prefs.hideBrowseHistory) _showHistory = false;
     _fullArt = isBrowseTab && _showWhatsNew && !_compact;
 
     return Theme(
@@ -8432,6 +8679,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       setState(() {
         _showFavorites = true;
         _showWhatsNew = false;
+        _showHistory = false;
         if (_compact) _phonePage = 2;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -8439,10 +8687,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       });
     }
 
+    final history = !context.watch<AppPreferences>().hideBrowseHistory;
     final playlistsRow = _playlistsRow(allGroups, groups, playlist,
         collapsed: collapsed,
-        rowsAbove:
-            (whatsNew ? 4 : 3) + (_watchListFor(_tab).isNotEmpty ? 1 : 0));
+        rowsAbove: (whatsNew ? 4 : 3) +
+            (history ? 1 : 0) +
+            (_watchListFor(_tab).isNotEmpty ? 1 : 0));
 
     return ListView(
       key: ValueKey(_tab),
@@ -8463,6 +8713,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               if (!_showWhatsNew) _whatsNewArt.value = null;
               _showWhatsNew = true;
               _showFavorites = false;
+              _showHistory = false;
               if (_compact) _phonePage = 2;
             }),
           ),
@@ -8482,6 +8733,23 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             onLongPress: _confirmClearFavorites,
           ),
         ),
+        // The titles watched, newest first (owner, 2026-12-11; Settings >
+        // Appearance > Movies & TV Shows > History in Movies and TV Shows).
+        // Hold Select = Delete watched history….
+        if (history)
+          HoldToActivate(
+            onTap: _openBrowseHistory,
+            onHold: _browseHistoryMenu,
+            child: _SelectableRow(
+              icon: Icons.history,
+              label: tr('History'),
+              selected: _showHistory,
+              collapsed: collapsed,
+              fontSize: _groupFontSize,
+              onTap: _openBrowseHistory,
+              onLongPress: _browseHistoryMenu,
+            ),
+          ),
         // Jumps to the Watch list row (only when this tab has one).
         if (_watchListFor(_tab).isNotEmpty)
           _SelectableRow(
@@ -8493,13 +8761,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             onTap: () => _leaveWhatsNewThen(
                 () => _scrollToBrowseGroup('', _watchListRowTitle)),
           ),
-        _SelectableRow(
-          icon: Icons.apps,
-          label: tr('All'),
-          selected: false,
-          collapsed: collapsed,
-          fontSize: _groupFontSize,
-          onTap: () => _leaveWhatsNewThen(_scrollBrowseToTop),
+        // Hold Select = Expand catalog: every title of the tab (owner,
+        // 2026-12-11); with Open groups as expanded catalog on, OK too.
+        HoldToActivate(
+          onTap: _openAll,
+          onHold: _allMenu,
+          child: _SelectableRow(
+            icon: Icons.apps,
+            label: tr('All'),
+            selected: false,
+            collapsed: collapsed,
+            fontSize: _groupFontSize,
+            focusNode: _allRowFocusNode,
+            onTap: _openAll,
+            onLongPress: _allMenu,
+          ),
         ),
         if (playlistsRow != null) playlistsRow,
         ..._groupRowsWithPlaylistDividers(
@@ -9604,10 +9880,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   /// Hold OK on a movie poster: favourite, or mark watched / unwatched.
-  Future<void> _holdMovie(Channel movie, {bool details = false}) async {
+  Future<void> _holdMovie(Channel movie,
+      {bool details = false, bool inHistory = false}) async {
     final watched = context.read<StorageService>().isFullyWatched(movie.id);
     final action = await showTitleHoldMenu(context,
         details: details,
+        removeFromHistory: inHistory,
         title: movie.name,
         isFavorite: movie.isFavorite,
         watched: watched,
@@ -9615,6 +9893,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         playOnTv:
             PlayOnTvItems.channel(context.read<PlaylistManager>(), movie));
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.removeFromHistory) {
+      await _removeFromWatchHistory(movie);
+      return;
+    }
     if (action == TitleHoldAction.details) {
       _openMovie(movie);
       return;
@@ -9637,7 +9919,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// unwatched. [resume] (a Continue Watching card): the episode it plays,
   /// offered in the external player too.
   Future<void> _holdSeries(XtreamSeries series,
-      {Channel? resume, bool details = false}) async {
+      {Channel? resume, bool details = false, bool inHistory = false}) async {
     if (resume != null) {
       // Built from the history entry: its favourite state is the playlist's.
       series.isFavorite =
@@ -9646,6 +9928,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final playlist = context.read<PlaylistManager>();
     final action = await showTitleHoldMenu(context,
         details: details,
+        removeFromHistory: inHistory && resume != null,
         title: series.name,
         isFavorite: series.isFavorite,
         external: resume != null && ExternalPlayer.instance.canOpen(resume),
@@ -9654,6 +9937,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             (resume == null ? null : PlayOnTvItems.channel(playlist, resume)) ??
                 PlayOnTvItems.show(playlist, series));
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.removeFromHistory && resume != null) {
+      // Every episode of the show leaves the history.
+      await _removeFromWatchHistory(resume);
+      return;
+    }
     if (action == TitleHoldAction.details) {
       _openSeries(series);
       return;
@@ -9670,6 +9958,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     await setSeriesWatched(context, series,
         watched: action == TitleHoldAction.watched);
     if (mounted) setState(() {});
+  }
+
+  /// Remove from watch history (a History card, a Continue Watching card):
+  /// what Home's card does ([PlaybackService.removeFromHistory]: an episode
+  /// takes its whole show; a movie paused on Trakt / Simkl stays hidden
+  /// from Continue Watching). Resume points stay: playing it again carries
+  /// on where it was.
+  Future<void> _removeFromWatchHistory(Channel channel) async {
+    await context.read<PlaybackService>().removeFromHistory(channel);
+    if (!mounted) return;
+    setState(() => _browseHistory?.removeWhere((e) =>
+        e.channel.id == channel.id ||
+        (channel.seriesId != null &&
+            e.channel.seriesId == channel.seriesId &&
+            e.channel.playlistId == channel.playlistId)));
   }
 
   void _toggleSeriesFavoriteWithFeedback(
@@ -9947,8 +10250,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             // Details first: the title's own page (an episode with no show
             // to open has none).
             onToggleFavorite: () => asSeries
-                ? _holdSeries(show(), resume: c, details: true)
-                : _holdMovie(c, details: idPrefix == 'xt_vod_'),
+                ? _holdSeries(show(), resume: c, details: true, inHistory: true)
+                : _holdMovie(c,
+                    details: idPrefix == 'xt_vod_', inHistory: true),
             onTap: () => asSeries ? _openSeries(show()) : onTap(c),
             onFocusGained: () {
               // asSeries alone isn't a safe "definitely a movie" proxy —
@@ -10255,6 +10559,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   Widget _buildMoviesBrowse(PlaylistManager playlist) {
+    if (_showHistory) return _buildHistoryBrowse(playlist);
     if (_showFavorites) unawaited(playlist.ensureFavoriteCatalogLoaded());
     // !isHidden matters here, not just in the groups quick-jump column —
     // without it, a category filtered out via the content filter or Group
@@ -10491,6 +10796,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   Widget _buildShowsBrowse(PlaylistManager playlist) {
+    if (_showHistory) return _buildHistoryBrowse(playlist);
     if (_showFavorites) unawaited(playlist.ensureFavoriteCatalogLoaded());
     // Temporary diagnostic — see _buildMoviesBrowse's matching comment.
     debugPrint('BuildShows at ${DateTime.now().toIso8601String()}');

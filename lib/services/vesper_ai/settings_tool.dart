@@ -863,6 +863,14 @@ final List<_AiSetting> _aiSettings = [
       (b) => b.prefs.hideHistoryGroup,
       (b, on) => b.prefs.setHideHistoryGroup(on)),
   _switch(
+      'hide_browse_history',
+      'tabs',
+      'Hide History in Movies and TV Shows',
+      'Hides the History group of Movies and TV Shows (the titles watched, '
+          'this profile).',
+      (b) => b.prefs.hideBrowseHistory,
+      (b, on) => b.prefs.setHideBrowseHistory(on)),
+  _switch(
       'hide_catch_up_group',
       'tabs',
       'Hide Catch-up group',

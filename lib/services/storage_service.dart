@@ -1376,6 +1376,10 @@ class StorageService {
       _prefs.getBool(_vk(AppConstants.keyHideHistoryGroup)) ?? false;
   Future<void> setHideHistoryGroup(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHideHistoryGroup), value);
+  bool getHideBrowseHistory() =>
+      _prefs.getBool(_vk(AppConstants.keyHideBrowseHistory)) ?? false;
+  Future<void> setHideBrowseHistory(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyHideBrowseHistory), value);
   bool getHideMultiview() =>
       _prefs.getBool(_vk(AppConstants.keyHideMultiview)) ?? false;
   Future<void> setHideMultiview(bool value) =>

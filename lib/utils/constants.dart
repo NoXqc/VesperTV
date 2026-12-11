@@ -491,6 +491,8 @@ class AppConstants {
   static const String keyHideCatchupGroup = 'vesper_hide_catchup_group';
   // The TV tab's History group (per viewer, like the Tabs switches).
   static const String keyHideHistoryGroup = 'vesper_hide_history_group';
+  // Movies and TV Shows' History row (per viewer, shown by default).
+  static const String keyHideBrowseHistory = 'vesper_hide_browse_history';
   static const String keyHideMultiview = 'vesper_hide_multiview';
   static const String keyHideHome = 'vesper_hide_home';
 

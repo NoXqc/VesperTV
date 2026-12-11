@@ -5579,6 +5579,17 @@ const Map<String, String> kPl = {
       "Odtwarzaj dalej po wyjściu z V-Musik",
   "Off: the music pauses when you go back from V-Musik.":
       "Wyłączone: muzyka zatrzymuje się, gdy wychodzisz z V-Musik.",
+  // Movies / TV Shows: History group, Remove from watch history.
+  "History in Movies and TV Shows":
+      "Historia w Filmach i Serialach",
+  "A History group in Movies and TV Shows: the titles you watched, newest first. Each profile has its own.":
+      "Grupa Historia w Filmach i Serialach: tytuły, które oglądałeś, od najnowszych. Każdy profil ma własną.",
+  "Hide History in Movies and TV Shows":
+      "Ukryj Historię w Filmach i Serialach",
+  "Remove from watch history":
+      "Usuń z historii oglądania",
+  "Removes this tab's titles from History and Continue Watching. Where you stopped in each is kept.":
+      "Usuwa tytuły tej karty z Historii i z Kontynuuj oglądanie. Miejsce, w którym skończyłeś każdy z nich, zostaje zapamiętane.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -325,6 +325,25 @@ class PlaylistManager extends ChangeNotifier {
       isPlaylistEnabled(movie.playlistId) &&
       !_isHiddenForActiveViewer(movie.playlistId, movie.group, 'vod');
 
+  /// [canSeeMovie] for a show: its playlist and category ([XtreamSeries
+  /// .categoryId] holds the category's name).
+  bool canSeeShow(XtreamSeries show) =>
+      isPlaylistEnabled(show.playlistId) &&
+      !_isHiddenForActiveViewer(show.playlistId, show.categoryId, 'series');
+
+  /// The shows of [ids] ([XtreamSeries.id]) found in the catalog database,
+  /// by id. Movies / TV Shows' History reads a watched episode's show here:
+  /// the episode only knows the show's name, not its category.
+  Future<Map<String, XtreamSeries>> seriesByIds(List<String> ids) async {
+    if (ids.isEmpty) return const {};
+    final rows = await _catalogDb.getSeriesByIds(ids);
+    return {for (final s in rows) s.id: s};
+  }
+
+  /// A kids (restricted) profile is in use: anything not checked against
+  /// its allowed groups stays out.
+  bool get viewerRestricted => _activeViewerRestricted;
+
   /// The profile in use turned [playlistId] off (its own list only; a
   /// playlist off for the household isn't on it). Recall lists and the
   /// computers' / Apple's player (`desktopPlaylistOff`) leave its channels

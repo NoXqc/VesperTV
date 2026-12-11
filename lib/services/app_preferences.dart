@@ -161,6 +161,10 @@ class AppPreferences extends ChangeNotifier {
   /// The TV tab's History row (owner, 2026-11-29), per viewer.
   late bool hideHistoryGroup;
 
+  /// Movies and TV Shows' History row (the titles watched, owner
+  /// 2026-12-11), per viewer.
+  late bool hideBrowseHistory;
+
   /// The TV tab's "Recently added" channels group (opt in).
   late bool recentChannelsGroup;
 
@@ -815,6 +819,7 @@ class AppPreferences extends ChangeNotifier {
     hideRecordings = _storage.getHideRecordings();
     hideCatchupGroup = _storage.getHideCatchupGroup();
     hideHistoryGroup = _storage.getHideHistoryGroup();
+    hideBrowseHistory = _storage.getHideBrowseHistory();
     recentChannelsGroup = _storage.getRecentChannelsGroup();
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
@@ -913,6 +918,7 @@ class AppPreferences extends ChangeNotifier {
     _readTabLayout();
     _readColumnTabOrder();
     hideHistoryGroup = _storage.getHideHistoryGroup();
+    hideBrowseHistory = _storage.getHideBrowseHistory();
     notifyListeners();
   }
 
@@ -1292,6 +1298,12 @@ class AppPreferences extends ChangeNotifier {
   void setHideHistoryGroup(bool value) {
     hideHistoryGroup = value;
     _storage.setHideHistoryGroup(value);
+    notifyListeners();
+  }
+
+  void setHideBrowseHistory(bool value) {
+    hideBrowseHistory = value;
+    _storage.setHideBrowseHistory(value);
     notifyListeners();
   }
 
