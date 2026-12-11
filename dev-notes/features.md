@@ -1887,6 +1887,27 @@ issue, flutter#154924). Not reproducible on the Android TV emulator. Owner-appro
 - Tests: test/vesper_keyboard_test.dart (keys, formatters, password, holds, Back key / held Back / popRoute / root page,
   arrows after Back, Next, Enter after close, the offer), test/vesper_keyboard_screens_test.dart (Add Playlist, Settings
   search, a dialog field).
+- **Apple TV (2026-12-11, owner: "Could vesper keyboard work with TvOS? I find the apple keyboard to be so bad"):** the
+  same setting shows on Apple TV (default Apple's; its help says what's lost: dictation, typing from the iPhone's keyboard
+  notification). There NO input connection opens at all: flutter-tvos opens tvOS's full-screen keyboard from a proxy text
+  field whenever a connection does, and whether it honours `TextInputType.none` is unknown (engine source not public). So
+  the gate keeps the field read-only (`_ownDirect`) and `VesperKeyboard.open(field: EditableTextState)` types into it
+  directly: `userUpdateTextEditingValue(v, SelectionChangedCause.keyboard)` (formatters, max length, `onChanged` all run
+  on a read-only field) and `performAction` for Done / Search / Next; no `setInputControl` / `restorePlatformInputControl`,
+  no `TextInput.hide` from `_stopTyping`. The press that opened it reaches the keyboard's early handler in the same
+  dispatch and the field is already there to type into (on Android `_client` isn't attached yet): `_justOpened` (until a
+  microtask) swallows it. While it's up none of the `_fullScreenKeyboard` workarounds apply: `isEditing` is true (Add
+  Playlist's / the Multiview picker's field-to-field handlers leave its arrows alone), the PopScope doesn't let the page go
+  (Menu = popRoute pops the keyboard's route first), the app going to the background ends typing. **Touch surface:** the
+  engine sends a swipe as a run of separate arrow presses (stock 80-110 ms apart), each a KeyDown, which would wrap round
+  at every edge: on Apple TV (`debugSwipeArrows`) a press within `swipeGap` 250 ms of the last one in the same direction
+  is the same swipe and stops at the edge; a new swipe / click wraps. Click-slides after OK are already dropped by
+  `AppleTvRemote.clickSlide`. Held OK repeats come from `HeldOkRepeat` (500 ms, then 50 ms: Backspace repeats, a letter
+  becomes its capital once). Play/Pause isn't the keyboard's (ignored, as on Android). Panel: 30 above the bottom on the
+  960x540 canvas (tvOS's 60 pt bottom safe area; `TvCanvas` reports no padding). Tests:
+  test/vesper_keyboard_apple_tv_test.dart (10: no text input at all, read-only, typing, formatters / number-only,
+  password, Search action, Menu / Back close only it, swipes), vesper_keyboard_screens_test runs its 3 screens on Apple
+  TV too. Not run on an Apple TV (CI build not run yet either).
 
 ## History as a group (2026-12-10)
 Owner: users want History "in the guide as a normal group". The TV tab's History row (sentinel `_historyColorKey`

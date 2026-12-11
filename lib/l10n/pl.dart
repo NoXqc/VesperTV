@@ -5549,6 +5549,8 @@ const Map<String, String> kPl = {
       "Klawiatura ekranowa",
   "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only.":
       "Klawiatura, która pojawia się po naciśnięciu OK w polu tekstowym. Klawiatura VesperTV: dla telewizora, którego klawiatura nie reaguje na pilota. Tylko to urządzenie.",
+  "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
+      "Klawiatura, która pojawia się po kliknięciu pola tekstowego. Domyślna jest pełnoekranowa klawiatura Apple. Klawiatura VesperTV pisze pilotem nad stroną, bez dyktowania (Siri) i bez pisania z powiadomienia klawiatury na iPhonie. Tylko to urządzenie.",
   "TV keyboard":
       "Klawiatura telewizora",
   "VesperTV's keyboard":

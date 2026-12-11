@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../l10n/l10n.dart';
 import '../services/app_preferences.dart';
 import '../services/held_key_swallow.dart';
+import '../utils/desktop_platform.dart';
 import '../utils/refined_finish.dart';
 
 /// VesperTV's own on-screen keyboard for a TV box whose system keyboard
@@ -44,8 +45,17 @@ import '../utils/refined_finish.dart';
 /// after it to catch Android 16's popRoute ([_guardAfterBack]). Either way
 /// the connection closes ([hide]). The panel shows the field's text and cursor in its own line,
 /// so it never matters what it covers.
+///
+/// Apple TV (Settings > Advanced > Device fixes > On-screen keyboard, owner
+/// 2026-12-11: "I find the apple keyboard to be so bad"): no input
+/// connection at all, so tvOS never brings up its full-screen keyboard. The
+/// field stays read-only and the keyboard types into it directly
+/// ([EditableTextState.userUpdateTextEditingValue]: formatters, max length
+/// and `onChanged` apply the same) and runs its action
+/// ([EditableTextState.performAction]); see [open]'s `field`.
 class VesperKeyboard with TextInputControl {
-  VesperKeyboard._(this._navigator, this._onDone, this._onBack, this._large);
+  VesperKeyboard._(
+      this._navigator, this._onDone, this._onBack, this._large, this._field);
 
   static VesperKeyboard? _current;
 
@@ -81,6 +91,10 @@ class VesperKeyboard with TextInputControl {
 
   _KeyboardRoute? _route;
 
+  /// Apple TV: the read-only field typed into directly, no input
+  /// connection ([open]).
+  final EditableTextState? _field;
+
   /// After a Back key closed the keyboard, the route stays this long (or
   /// until the popRoute Android 16 sends for that same press pops it).
   static const _guardAfterBack = Duration(milliseconds: 700);
@@ -115,11 +129,19 @@ class VesperKeyboard with TextInputControl {
   final Set<LogicalKeyboardKey> _openingKeys =
       Set.of(HardwareKeyboard.instance.logicalKeysPressed);
 
+  /// Until the key event that opened it has gone through.
+  bool _justOpened = true;
+
   /// Sets VesperTV's keyboard as Flutter's text input control and shows its
   /// panel; call before the field opens its input connection (the gate
   /// turns read-only off right after), so Android is told "no keyboard".
+  ///
+  /// With [field] (Apple TV), nothing goes through Flutter's text input:
+  /// the field stays read-only and gets every key from here.
   static VesperKeyboard open(BuildContext context,
-      {required VoidCallback onDone, required VoidCallback onBack}) {
+      {required VoidCallback onDone,
+      required VoidCallback onBack,
+      EditableTextState? field}) {
     _current?._close();
     var large = false;
     try {
@@ -128,16 +150,40 @@ class VesperKeyboard with TextInputControl {
       // No preferences above (a test page): normal size.
     }
     final keyboard = VesperKeyboard._(
-        Navigator.of(context, rootNavigator: true), onDone, onBack, large);
+        Navigator.of(context, rootNavigator: true),
+        onDone,
+        onBack,
+        large,
+        field);
     _current = keyboard;
-    TextInput.setInputControl(keyboard);
+    if (field != null) {
+      keyboard._client = field;
+      keyboard._config = _configOf(field.widget);
+      keyboard._value = field.textEditingValue;
+    } else {
+      TextInput.setInputControl(keyboard);
+    }
     keyboard._route = _KeyboardRoute(keyboard);
     _guarding.add(keyboard);
     unawaited(keyboard._navigator.push(keyboard._route!));
     FocusManager.instance.addEarlyKeyEventHandler(keyboard._onKey);
-    debugPrint('TextGate: VesperTV keyboard opened');
+    scheduleMicrotask(() => keyboard._justOpened = false);
+    debugPrint('TextGate: VesperTV keyboard opened'
+        '${field != null ? ' (no system keyboard)' : ''}');
     return keyboard;
   }
+
+  /// What the field's input connection would have said: the action key,
+  /// dots for a password.
+  static TextInputConfiguration _configOf(EditableText w) =>
+      TextInputConfiguration(
+        inputType: w.keyboardType,
+        obscureText: w.obscureText,
+        inputAction: w.textInputAction ??
+            (w.keyboardType == TextInputType.multiline
+                ? TextInputAction.newline
+                : TextInputAction.done),
+      );
 
   /// Closes the panel now and gives typing back to the system's keyboard.
   static void closeNow() => _current?._close();
@@ -147,7 +193,7 @@ class VesperKeyboard with TextInputControl {
     _closing = true;
     FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
     if (_current == this) _current = null;
-    TextInput.restorePlatformInputControl();
+    if (_field == null) TextInput.restorePlatformInputControl();
     _bump(force: true);
     if (_backAt != null &&
         DateTime.now().difference(_backAt!) < _guardAfterBack) {
@@ -230,6 +276,14 @@ class VesperKeyboard with TextInputControl {
 
   void _send(TextEditingValue v) {
     if (_client == null) return;
+    final field = _field;
+    if (field != null) {
+      if (!field.mounted) return;
+      field.userUpdateTextEditingValue(v, SelectionChangedCause.keyboard);
+      _value = field.textEditingValue;
+      _bump();
+      return;
+    }
     TextInput.updateEditingValue(v);
     _value = _client?.currentTextEditingValue ?? v;
     _bump();
@@ -436,7 +490,9 @@ class VesperKeyboard with TextInputControl {
     final key = event.logicalKey;
     if (_openingKeys.contains(key)) {
       if (event is! KeyRepeatEvent) _openingKeys.remove(key);
-      if (event is! KeyDownEvent) return KeyEventResult.handled;
+      // The very press that opened it, on its way past the early handlers
+      // (Apple TV: the field is already there to type into).
+      if (event is! KeyDownEvent || _justOpened) return KeyEventResult.handled;
       // A new press of that key (its release was lost): an ordinary one.
     }
     if (_isBack(key)) {
@@ -452,7 +508,7 @@ class VesperKeyboard with TextInputControl {
     if (arrow != null) {
       if (event is! KeyUpEvent) {
         _presses.value++;
-        _move(arrow, wrap: event is KeyDownEvent);
+        _move(arrow, wrap: event is KeyDownEvent && !_swipeGoesOn(arrow));
       }
       return KeyEventResult.handled;
     }
@@ -465,6 +521,38 @@ class VesperKeyboard with TextInputControl {
     }
     return KeyEventResult.handled;
   }
+
+  /// Apple TV: a swipe on the Siri Remote's touch surface comes as a run
+  /// of separate arrow presses (the engine makes one per stretch of the
+  /// pad), so a press that follows the last one in the same direction
+  /// within [swipeGap] is the same swipe going on: it stops at the edge
+  /// like a held arrow, and only a new swipe or click wraps round. Android
+  /// keeps its rule (every new press wraps).
+  bool _swipeGoesOn(TraversalDirection arrow) {
+    if (!(debugSwipeArrows ?? isAppleTv)) return false;
+    final now = debugNow();
+    final last = _lastArrowAt;
+    final same = _lastArrow == arrow;
+    _lastArrow = arrow;
+    _lastArrowAt = now;
+    return same && last != null && now.difference(last) < swipeGap;
+  }
+
+  TraversalDirection? _lastArrow;
+  DateTime? _lastArrowAt;
+
+  /// Longer than the engine's gap between the arrows of one swipe and its
+  /// auto-repeat (80-110 ms, [AppleTvRemote]), shorter than two deliberate
+  /// swipes.
+  static const swipeGap = Duration(milliseconds: 250);
+
+  /// Tests: Apple TV's swipe rule ([_swipeGoesOn]) on or off.
+  @visibleForTesting
+  static bool? debugSwipeArrows;
+
+  /// Tests: the clock [_swipeGoesOn] reads.
+  @visibleForTesting
+  static DateTime Function() debugNow = DateTime.now;
 
   /// Tests: puts the remote on the key typing [name] (a character, a
   /// quick key's text) or named by its kind (shift, page, space,
@@ -573,7 +661,9 @@ class _KeyboardPanel extends StatelessWidget {
     return Positioned(
       left: (media.size.width - width) / 2,
       width: width,
-      bottom: 10 + media.padding.bottom,
+      // Apple TV: inside tvOS's safe area (60 pt at the bottom = 30 on
+      // the app's 960x540 canvas, which reports no padding: TvCanvas).
+      bottom: (isAppleTv ? 30 : 10) + media.padding.bottom,
       child: Material(
         type: MaterialType.transparency,
         // Its own sizes: the TV's text scale (or Large) already chose them.
@@ -698,8 +788,8 @@ class _KeyCap extends StatelessWidget {
               ? k.text.toUpperCase()
               : k.text,
           style: TextStyle(fontSize: 16 * s)),
-      _Kind.text => FittedBox(
-          fit: BoxFit.scaleDown, child: Text(k.text, style: quick)),
+      _Kind.text =>
+        FittedBox(fit: BoxFit.scaleDown, child: Text(k.text, style: quick)),
       _Kind.page => FittedBox(
           fit: BoxFit.scaleDown, child: Text(k.label ?? '', style: quick)),
       _Kind.space => Icon(Icons.space_bar, size: 18 * s),

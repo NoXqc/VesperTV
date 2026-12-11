@@ -5680,6 +5680,8 @@ const Map<String, String> kEl = {
       "Πληκτρολόγιο οθόνης",
   "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only.":
       "Το πληκτρολόγιο που ανοίγει όταν πατάτε OK σε ένα πεδίο κειμένου. Πληκτρολόγιο του VesperTV: για τηλεόραση της οποίας το πληκτρολόγιο δεν κινείται με το τηλεχειριστήριο. Μόνο αυτή η συσκευή.",
+  "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
+      "Το πληκτρολόγιο που εμφανίζεται όταν πατάτε σε ένα πεδίο κειμένου. Προεπιλογή είναι το πληκτρολόγιο πλήρους οθόνης της Apple. Το πληκτρολόγιο του VesperTV γράφει με το τηλεχειριστήριο πάνω από τη σελίδα, χωρίς υπαγόρευση (Siri) ούτε πληκτρολόγηση από την ειδοποίηση πληκτρολογίου του iPhone σας. Μόνο αυτή η συσκευή.",
   "TV keyboard":
       "Πληκτρολόγιο τηλεόρασης",
   "VesperTV's keyboard":

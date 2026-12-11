@@ -5704,6 +5704,8 @@ const Map<String, String> kEs = {
       "Teclado en pantalla",
   "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only.":
       "El teclado que aparece al pulsar OK en un campo de texto. Teclado de VesperTV: para un televisor cuyo teclado no se mueve con el mando. Solo en este dispositivo.",
+  "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
+      "El teclado que aparece al hacer clic en un campo de texto. El teclado a pantalla completa de Apple es el predeterminado. El teclado de VesperTV escribe con el mando sobre la página, sin dictado (Siri) ni escritura desde la notificación de teclado de tu iPhone. Solo este dispositivo.",
   "TV keyboard":
       "Teclado del televisor",
   "VesperTV's keyboard":

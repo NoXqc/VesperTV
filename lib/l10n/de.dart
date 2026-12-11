@@ -5612,6 +5612,8 @@ const Map<String, String> kDe = {
       "Bildschirmtastatur",
   "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only.":
       "Die Tastatur, die erscheint, wenn du auf einem Textfeld OK drückst. VesperTVs Tastatur: für einen Fernseher, dessen eigene Tastatur nicht auf die Fernbedienung reagiert. Nur dieses Gerät.",
+  "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
+      "Die Tastatur, die erscheint, wenn du ein Textfeld anklickst. Standard ist Apples Vollbild-Tastatur. Die VesperTV-Tastatur tippt mit der Fernbedienung über der Seite, ohne Diktat (Siri) und ohne Eingabe über die Tastatur-Mitteilung deines iPhones. Nur dieses Gerät.",
   "TV keyboard":
       "TV-Tastatur",
   "VesperTV's keyboard":

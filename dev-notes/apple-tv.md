@@ -815,3 +815,9 @@ needs 17), HDR10 / Dolby Vision, 4K60 max, shipped with the touch-surface Siri
 Remote. Good for the player, remote and speed (the slowest 4K box); it can't
 show tvOS 27-only behaviour. Not the Apple TV HD (4th gen, 2015): 1080p only,
 no HDR, no tvOS 27.
+
+## VesperTV's keyboard on Apple TV (2026-12-11)
+
+Settings > Advanced > Device fixes > On-screen keyboard now shows on Apple TV: VesperTV's keyboard
+types into a read-only field with no input connection, so tvOS's full-screen keyboard never opens.
+Details: dev-notes/features.md "VesperTV's own on-screen keyboard", Apple TV bullet.
