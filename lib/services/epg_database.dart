@@ -716,6 +716,18 @@ class EpgDatabase {
     return {for (final r in rows) r['channel_id'] as String};
   }
 
+  /// Each channel's last programme end and the guide (address) that sent
+  /// it: when the stored guide runs out (`GuideRunsOut`). One pass over the
+  /// table in its own order (channel, start): no sort.
+  Future<List<({String source, int stop})>> lastStopPerChannel() async {
+    final rows = await _read('SELECT source_url AS s, MAX(stop) AS m '
+        'FROM programme GROUP BY channel_id');
+    return [
+      for (final r in rows)
+        (source: r['s'] as String? ?? '', stop: (r['m'] as num?)?.toInt() ?? 0)
+    ];
+  }
+
   /// How many programmes are on at [atMs] — one per channel with guide
   /// data then.
   Future<int> countAiringAt(int atMs) async {

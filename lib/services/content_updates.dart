@@ -11,6 +11,7 @@ import '../models/playlist_profile.dart';
 import 'box_in_use.dart';
 import 'catalog_database.dart';
 import 'epg_service.dart';
+import 'guide_runs_out.dart';
 import 'playlist_manager.dart';
 import 'storage_service.dart';
 import 'playlist_dns.dart';
@@ -224,6 +225,8 @@ class ContentUpdates {
       ))
           .toJson();
     });
+    EpgService.guideScheduleChanged =
+        () => unawaited(saveNextDue(storage).catchError((_) {}));
     _lifecycle?.dispose();
     _lifecycle = AppLifecycleListener(
         onHide: () => unawaited(saveNextDue(storage).catchError((_) {})));
@@ -240,12 +243,29 @@ class ContentDue {
   static final _overdue = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// When the guide is next due; null when no enabled playlist has one.
+  ///
+  /// The job only runs while the box isn't in use (closed, or on screen
+  /// with nobody at it: [BoxInUse]), so the guide gets the playlists' early
+  /// window ([earlyFor]), never sooner than [minGuideMinutes] after the
+  /// last update; and sooner still when the stored guide runs out before
+  /// that ([GuideRunsOut]). Owner's Homatics, 2026-12-11: a 12 h interval,
+  /// a provider guide of ~10 h, the job ran every hour overnight with
+  /// nothing due, and from ~08:00 a thousand channels had no programmes.
   static DateTime? guide(StorageService storage) {
     final hasGuide =
         storage.getPlaylists().any((p) => p.enabled && p.guideUrls.isNotEmpty);
     if (!hasGuide) return null;
     final last = storage.getEpgLastUpdated();
-    return last == null ? _overdue : last.add(guideInterval(storage));
+    if (last == null) return _overdue;
+    final interval = guideInterval(storage);
+    final floor = last.add(const Duration(minutes: minGuideMinutes));
+    var due = last.add(interval - earlyFor(interval));
+    if (due.isBefore(floor)) due = floor;
+    final early = GuideRunsOut.fromJson(storage.getEpgRunsOut())?.earlyDue(
+        scheduled: due,
+        lastStart: last,
+        gap: const Duration(minutes: minGuideMinutes));
+    return early ?? due;
   }
 
   /// Closed, the guide updates every [minGuideMinutes] at most: with Every
