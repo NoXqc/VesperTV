@@ -121,14 +121,14 @@ void main() {
       await tester.tap(find.widgetWithText(SettingRow, 'Search settings'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'help someone');
-      // Results follow the text after a pause in typing (TypingPause).
-      await tester.pump(TypingPause.defaultDelay);
+      // Results follow the text after a pause in typing (TypingWait).
+      await tester.pump(TypingWait.defaultTextWait);
       await tester.pumpAndSettle();
       expect(
           find.widgetWithText(SettingRow, 'Remote assistance'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'remote');
-      // Results follow the text after a pause in typing (TypingPause).
-      await tester.pump(TypingPause.defaultDelay);
+      // Results follow the text after a pause in typing (TypingWait).
+      await tester.pump(TypingWait.defaultTextWait);
       await tester.pumpAndSettle();
       expect(
           find.widgetWithText(SettingRow, 'Remote assistance'), findsOneWidget);
