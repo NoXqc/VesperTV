@@ -333,11 +333,21 @@ void main() {
     expect(focused(), 'tv-tab-${AppPreferences.favouritesTab}');
   });
 
-  testWidgets('phone: in the bottom pill; Movies opens the posters page',
+  testWidgets(
+      'phone: in the On Demand sub-pill; Movies opens the posters page',
       (tester) async {
     await pumpHome(tester, size: const Size(390, 844), television: false);
+    // No slot of its own in the bottom pill (owner, 2026-12-11: "Favorites
+    // should be in that same sub menu like the TV"): On Demand holds it.
+    expect(
+        find.descendant(
+            of: find.byType(PhonePillBar), matching: find.text('Favourites')),
+        findsNothing);
+    await tester.tap(find.descendant(
+        of: find.byType(PhonePillBar), matching: find.text('On Demand')));
+    await tester.pumpAndSettle();
     final slot = find.descendant(
-        of: find.byType(PhonePillBar), matching: find.text('Favourites'));
+        of: find.byType(PhonePillSubBar), matching: find.text('Favourites'));
     expect(slot, findsOneWidget);
     await tester.tap(slot);
     await tester.pumpAndSettle();

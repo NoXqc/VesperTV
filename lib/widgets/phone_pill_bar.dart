@@ -457,6 +457,56 @@ class PhonePillBar extends StatelessWidget {
   }
 }
 
+/// A small pill floating just above the tab pill ([PhonePillBar]) with the
+/// choices of the tab on screen: On Demand's Movies / Series / Favourites
+/// (owner, 2026-12-11: "the same thing as TV pill. on demand with the two
+/// options as sub menus"). The same glass and slots as the tab pill, one
+/// slot wide enough for its label; centred.
+class PhonePillSubBar extends StatelessWidget {
+  const PhonePillSubBar({
+    super.key,
+    required this.items,
+    this.frosted = false,
+    this.glass,
+  });
+
+  final List<PhonePillItem> items;
+  final bool frosted;
+  final PillGlass? glass;
+
+  /// A choice's slot: the tab pill's slot width on a 390 px phone with six
+  /// slots, a little more for "Favourites".
+  static const slotWidth = 88.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    // Never wider than the screen minus the tab pill's own margins.
+    final each = math.min(slotWidth, (width - 24) / math.max(1, items.length));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 6, 0, 0),
+      child: Center(
+        child: PhonePillShell(
+          frosted: frosted,
+          glass: glass,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final item in items)
+              SizedBox(
+                width: each,
+                child: PhonePillSlot(
+                  icon: item.icon,
+                  label: item.label,
+                  selected: item.selected,
+                  onTap: item.onTap,
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// A phone page and its tab pill ([PhonePillBar]) at the bottom. Off: the
 /// page ends above the pill, as it always did. [frosted]: the page runs on
 /// down behind the see-through pill and its lists end above it: like
