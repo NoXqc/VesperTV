@@ -11,7 +11,7 @@
 ///   stems end before accents and case endings).
 library;
 
-import 'sports_channel_matcher.dart' show sportsNormalize;
+import 'sports_text.dart' show sportsNormalize;
 
 /// True when [s] has any Greek letter.
 bool hasGreek(String s) {

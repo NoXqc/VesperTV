@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 import '../utils/title_search.dart';
 import 'app_database_open.dart';
 import 'perf_diagnostics.dart';
+import 'sports_text.dart';
 
 /// One programme row as stored in [EpgDatabase] — times are epoch
 /// milliseconds (UTC), so reading a row back never goes through
@@ -638,6 +639,32 @@ class EpgDatabase {
     return future;
   }
 
+  /// Titles whose description Sports Trak reads too: UK guides title the
+  /// strand ("Live Premier League Football", "Super Sunday") and name the
+  /// teams only in the description (LOG-HEATF2). Only these keep their
+  /// description in the slice cache, its first 300 characters (the teams
+  /// come first; a slice is ~18k rows on a 200k-programme guide). SQLite's
+  /// LIKE ignores ASCII case.
+  static const sportsCues = [
+    'live',
+    'league',
+    'football',
+    'soccer',
+    'match',
+    'cup',
+    'premiership',
+    'championship',
+    'super sunday',
+    'monday night',
+    'friday night',
+    'derby',
+    'rugby',
+    'efl',
+    'spfl',
+  ];
+  static final _sportsCueSql =
+      sportsCues.map((c) => "title LIKE '%$c%'").join(' OR ');
+
   Future<List<EpgRow>> _readSportsSlice(int from) async {
     try {
       final db = await _database;
@@ -651,7 +678,9 @@ class EpgDatabase {
       // Keyset pagination keeps each DB turn small and avoids OFFSET rescans.
       while (true) {
         final batch = await _read(
-          'SELECT channel_id, start, stop, title FROM programme '
+          'SELECT channel_id, start, stop, title, '
+          'CASE WHEN $_sportsCueSql THEN substr(descr, 1, 300) END AS descr '
+          'FROM programme '
           'INDEXED BY idx_programme_start WHERE start >= ? AND start < ? '
           '${channel == null ? '' : 'AND (start > ? OR (start = ? AND channel_id > ?)) '}'
           'ORDER BY start, channel_id LIMIT 1000',
@@ -667,7 +696,7 @@ class EpgDatabase {
             startMs: r['start'] as int,
             stopMs: r['stop'] as int,
             title: r['title'] as String,
-            description: null
+            description: r['descr'] as String?
           ));
         }
         if (batch.length < 1000) break;
@@ -1062,17 +1091,53 @@ class EpgSyncRun {
       '${channelsKept == 0 ? '' : ', $channelsKept missing channel(s) kept'}';
 }
 
-/// Isolate entry point; preserve literal case-insensitive substring semantics.
+/// Isolate entry point. A term written like [sportsNormalize]'s phrases
+/// ([isFoldedSportsTerm]: team names) matches whole words of the folded
+/// title, or of the folded description a cue title kept
+/// ([EpgDatabase.sportsCues]): "Brighton & Hove Albion", "Atlético" and
+/// "Nott'm" now find their terms, "man u" never finds "Manuel". Other terms
+/// (team codes, Greek stems) keep the literal case-insensitive substring.
 List<EpgRow> filterSportsTitles((List<EpgRow>, List<String>, int, int) input) {
   final (rows, terms, from, to) = input;
-  final needles =
-      terms.map((s) => s.toLowerCase()).where((s) => s.isNotEmpty).toList();
+  // Folded terms by their first word: a text is read word by word, and
+  // only a term starting with one of its words is checked (hundreds of
+  // terms, a few words per title).
+  final folded = <String, List<String>>{};
+  final literal = <String>[];
+  for (final t in terms) {
+    if (t.isEmpty) continue;
+    if (isFoldedSportsTerm(t)) {
+      (folded[t.split(' ').first] ??= []).add(' $t ');
+    } else {
+      literal.add(t.toLowerCase());
+    }
+  }
+  bool hit(String? text) {
+    if (text == null || text.isEmpty) return false;
+    if (literal.isNotEmpty) {
+      final lower = text.toLowerCase();
+      if (literal.any(lower.contains)) return true;
+    }
+    if (folded.isEmpty) return false;
+    final norm = sportsNormalize(text);
+    var at = 1;
+    while (at < norm.length) {
+      final end = norm.indexOf(' ', at);
+      final starting = folded[norm.substring(at, end)];
+      if (starting != null && starting.any((t) => norm.startsWith(t, at - 1))) {
+        return true;
+      }
+      at = end + 1;
+    }
+    return false;
+  }
+
   return [
     for (final r in rows)
       if (r.startMs >= from &&
           r.startMs < to &&
           r.stopMs > from &&
-          needles.any(r.title.toLowerCase().contains))
+          (hit(r.title) || hit(r.description)))
         r
   ];
 }
