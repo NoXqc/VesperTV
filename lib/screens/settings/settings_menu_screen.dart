@@ -9,6 +9,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../l10n/l10n.dart';
 import '../../services/external_player.dart';
 import '../../services/recording_service.dart';
+import '../../utils/reveal_on_screen.dart';
 import '../../utils/title_search.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/glass_menu.dart';
@@ -332,23 +333,32 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SettingsPaneHeader(category: c),
+            // Outside the list: text can't take focus, so a version line
+            // under the last row was never seen (owner, 1260).
+            if (c.id == 'help') const SettingsVersionLine(),
             // Non-lazy on purpose: every row has a context, so the remote
             // reaches the last one (a lazy list once left Media Hub's Add
             // field unbuilt and unreachable, CLAUDE.md §13).
             Expanded(
-              child: SingleChildScrollView(
-                key: ValueKey(c.id),
-                padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ...settingsSectionWidgets(c,
-                        refresh: _refresh,
-                        help: _help,
-                        firstNode: first == null ? null : _firstEntryNode,
-                        first: first),
-                    if (c.id == 'help') const SettingsFooter(),
-                  ],
+              // The remote reaching the last row brings the notes under it
+              // (credits) into view: text can't take focus.
+              child: RevealListEnd(
+                maxHidden: 0.7,
+                child: SingleChildScrollView(
+                  key: ValueKey(c.id),
+                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ...settingsSectionWidgets(c,
+                          refresh: _refresh,
+                          help: _help,
+                          firstNode: first == null ? null : _firstEntryNode,
+                          first: first),
+                      if (c.id == 'help')
+                        const SettingsFooter(showVersion: false),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -609,6 +619,7 @@ List<Widget> settingsSearchResults(
           c.title,
           section.title ?? '',
           if (item is SettingsChoice) ...item.options.map((o) => o.label),
+          if (item is SettingsLink) item.keywords ?? '',
         ].join(' '));
         if (!words.every(text.contains)) continue;
         rows.add(SettingsItemTile(
@@ -1052,10 +1063,12 @@ class _SettingsCategoryScreenState extends State<SettingsCategoryScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SettingsPaneHeader(category: category),
+              if (category.id == 'help') const SettingsVersionLine(),
               // No focus to follow on a touch screen: each row shows its
               // explanation itself (two lines).
               ...settingsSectionWidgets(category, refresh: _refresh),
-              if (category.id == 'help') const SettingsFooter(),
+              if (category.id == 'help')
+                const SettingsFooter(showVersion: false),
             ],
           ),
         ),
@@ -1074,10 +1087,51 @@ String fullVersion(PackageInfo info) {
   return build.isEmpty ? info.version : '${info.version} ($build)';
 }
 
+/// "Version 1.0.76 (1260)": reads whatever code is actually running via
+/// PackageInfo (same source CheckUpdatesScreen's "Current version" line
+/// uses) rather than a hand-typed constant — requested directly: "so I can
+/// confirm easily the current version inside the app".
+class SettingsVersionText extends StatelessWidget {
+  const SettingsVersionText({super.key, required this.style});
+
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<PackageInfo>(
+        future: PackageInfo.fromPlatform(),
+        builder: (context, snapshot) {
+          final info = snapshot.data;
+          return Text(
+            info == null
+                ? tr('Version —')
+                : tr('Version {version}', {'version': fullVersion(info)}),
+            style: style,
+          );
+        },
+      );
+}
+
+/// The version on a line of its own under the Help page's header, where it
+/// is always in view (it sat under the last row, which the remote never
+/// scrolled to: owner, 1260). Not focusable.
+class SettingsVersionLine extends StatelessWidget {
+  const SettingsVersionLine({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.fromLTRB(24, 0, 24, 6),
+        child: SettingsVersionText(
+            style: TextStyle(fontSize: 12, color: Colors.white54)),
+      );
+}
+
 /// Version, bug-report address and the TMDB / Trakt / Simkl / sports
-/// data credits.
+/// data credits. [showVersion] false = the Help page, which shows the
+/// version at its top ([SettingsVersionLine]).
 class SettingsFooter extends StatelessWidget {
-  const SettingsFooter({super.key});
+  const SettingsFooter({super.key, this.showVersion = true});
+
+  final bool showVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -1085,25 +1139,13 @@ class SettingsFooter extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Reads whatever code is actually running via PackageInfo (same
-        // source CheckUpdatesScreen's "Current version" line uses) rather
-        // than a hand-typed constant — requested directly: "so I can
-        // confirm easily the current version inside the app".
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: FutureBuilder<PackageInfo>(
-            future: PackageInfo.fromPlatform(),
-            builder: (context, snapshot) {
-              final info = snapshot.data;
-              return Text(
-                info == null
-                    ? tr('Version —')
-                    : tr('Version {version}', {'version': fullVersion(info)}),
-                style: small,
-              );
-            },
-          ),
-        ),
+        if (showVersion)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: SettingsVersionText(style: small),
+          )
+        else
+          const SizedBox(height: 12),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Text(tr('Report any bugs or glitches to noxqcx@gmail.com'),

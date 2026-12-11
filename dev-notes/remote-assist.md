@@ -5,11 +5,11 @@ Mom's box from their own [box] or their phone". Version 1 = **VesperTV only** (n
 the helper sees VesperTV's screen and presses its buttons. Box to box, phone to box, computer to box, or a web page.
 
 ## Who does what
-- **Mom (the host)**: Settings > Help > **Remote assistance** shows a 6-digit code. When someone joins: "Let
+- **Mom (the host)**: Settings > Help > **Remote assistance** (one row with a drop-down: Get help / Help someone; where Mom's box can't be helped, only Help someone, and the row opens it directly) > **Get help** shows a 6-digit code. When someone joins: "Let
   <helper device> help you? Check number <NNNN>" (OK = yes). While a helper is connected a gold banner stays on screen
   ("<helper> is helping you · Hold Back to stop"). Holding Back 3 s, leaving VesperTV, the helper leaving or 60 min
   ends it. Nothing is kept afterwards.
-- **The helper**: Settings > Help > **Help someone** (any VesperTV: box, phone, computer, Apple) or
+- **The helper**: Settings > Help > Remote assistance > **Help someone** (any VesperTV: box, phone, computer, Apple) or
   `https://pair.vespertv.app/help` (nothing to install). Type the code, read the check number to Mom, then see her
   VesperTV and press its buttons: arrows, OK, Back, Home, Menu, Play/Pause, typing, and quick actions (Send log,
   Reload the channel). Everything else the helper reaches with the remote.
@@ -123,3 +123,5 @@ Guide / media keys could leave VesperTV; the profile selector had no capture bou
 rendered the root every 350 ms even on a still screen (now only after Flutter drew a frame, keyframe =
 the last JPEG again); a stale seal could land in a new session; Send log held presses; Mom's 3 s Back
 release popped a page; typing could reach an unfocused field; executors leaked per activity.
+
+One row, and the version (2026-12-10, owner on 1260: "the build version and number is now hidden in the help page ... they should be one setting with a drop down"): Help had two rows (`remote_assist` = Android only, `help_someone`) and the footer's version line sat below the last row where text can't take focus. Now `remote_assist` is one `SettingsChoice` (Get help / Help someone; `AssistHost.supported`, test hook `debugSupported`) or, elsewhere, a `SettingsLink` straight to Help someone; the id `help_someone` is gone (nothing linked to it). The Help page shows `SettingsVersionLine` under its header (outside the scroll list, always in view) and its footer keeps only the bug address + credits; the TV pane's list is in a `RevealListEnd` (maxHidden 0.7) so reaching the last row brings the credits up. Tests: test/settings_help_assist_test.dart.

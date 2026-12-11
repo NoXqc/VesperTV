@@ -5676,7 +5676,7 @@ const Map<String, String> kFr = {
   "Remote assistance stopped when VesperTV was closed.": "L'assistance à distance s'est arrêtée à la fermeture de VesperTV.",
   "Remote assistance stopped.": "L'assistance à distance s'est arrêtée.",
   "Getting a code...": "Obtention d'un code...",
-  "Give this code to the person helping you. They open VesperTV > Settings > Help > Help someone, or pair.vespertv.app/help on a phone or computer.": "Donnez ce code à la personne qui vous aide. Elle ouvre VesperTV > Paramètres > Aide > Aider quelqu'un, ou pair.vespertv.app/help sur un téléphone ou un ordinateur.",
+  "Give this code to the person helping you. They open VesperTV > Settings > Help > Remote assistance > Help someone, or pair.vespertv.app/help on a phone or computer.": "Donnez ce code à la personne qui vous aide. Elle ouvre VesperTV > Paramètres > Aide > Assistance à distance > Aider quelqu'un, ou pair.vespertv.app/help sur un téléphone ou un ordinateur.",
   "Waiting for them to type it...": "En attente de la saisie du code...",
   "Someone": "Quelqu'un",
   "Let {name} help you?": "Autoriser {name} à vous aider?",
@@ -5687,7 +5687,7 @@ const Map<String, String> kFr = {
   "Get a new code": "Obtenir un nouveau code",
   "Remote assistance": "Assistance à distance",
   "Let someone you trust help from their phone or TV": "Laissez une personne de confiance vous aider depuis son téléphone ou sa télé",
-  "Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.": "Affiche un code. La personne qui vous aide le saisit dans VesperTV (Paramètres > Aide > Aider quelqu'un) ou sur pair.vespertv.app/help, puis voit cet écran et appuie sur ses boutons. Vous dites oui d'abord, et vous pouvez l'arrêter à tout moment.",
+  "Get help shows a code. The person helping types it in VesperTV (Settings > Help > Remote assistance > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time. Help someone is the other way round: you see their VesperTV and press its buttons.": "« Obtenir de l'aide » affiche un code. La personne qui vous aide le saisit dans VesperTV (Paramètres > Aide > Assistance à distance > Aider quelqu'un) ou sur pair.vespertv.app/help, puis voit cet écran et appuie sur ses boutons. Vous dites oui d'abord, et vous pouvez l'arrêter à tout moment. « Aider quelqu'un » est l'inverse : vous voyez son VesperTV et appuyez sur ses boutons.",
   "{name} is helping you · Hold Back to stop": "{name} vous aide · Maintenez Retour pour arrêter",
   "{name} is helping you · Stop it in Settings > Help": "{name} vous aide · Arrêtez dans Paramètres > Aide",
   // Settings > Appearance > Look > OLED black (2026-12-09).
@@ -5743,6 +5743,10 @@ const Map<String, String> kFr = {
       "OK écrit · maintenir OK : majuscule · Retour ferme",
   "Go":
       "OK",
+  // Remote assistance: one row with a menu (Settings > Help).
+  "Get help, or help someone from your phone or TV": "Recevez de l'aide, ou aidez quelqu'un depuis votre téléphone ou votre télé",
+  "Get help": "Obtenir de l'aide",
+  "Shows a code for someone you trust to type in": "Affiche un code que la personne de confiance saisit",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

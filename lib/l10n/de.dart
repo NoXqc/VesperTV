@@ -5561,7 +5561,7 @@ const Map<String, String> kDe = {
   "Remote assistance stopped when VesperTV was closed.": "Die Fernhilfe wurde beendet, als VesperTV geschlossen wurde.",
   "Remote assistance stopped.": "Die Fernhilfe wurde beendet.",
   "Getting a code...": "Code wird abgerufen...",
-  "Give this code to the person helping you. They open VesperTV > Settings > Help > Help someone, or pair.vespertv.app/help on a phone or computer.": "Gib diesen Code an die Person, die dir hilft. Sie öffnet VesperTV > Einstellungen > Hilfe > Jemandem helfen oder pair.vespertv.app/help auf einem Handy oder Computer.",
+  "Give this code to the person helping you. They open VesperTV > Settings > Help > Remote assistance > Help someone, or pair.vespertv.app/help on a phone or computer.": "Gib diesen Code an die Person, die dir hilft. Sie öffnet VesperTV > Einstellungen > Hilfe > Fernhilfe > Jemandem helfen oder pair.vespertv.app/help auf einem Handy oder Computer.",
   "Waiting for them to type it...": "Warte, bis sie ihn eingibt...",
   "Someone": "Jemand",
   "Let {name} help you?": "Soll {name} dir helfen?",
@@ -5572,7 +5572,7 @@ const Map<String, String> kDe = {
   "Get a new code": "Neuen Code holen",
   "Remote assistance": "Fernhilfe",
   "Let someone you trust help from their phone or TV": "Lass eine Person, der du vertraust, von ihrem Handy oder Fernseher aus helfen",
-  "Shows a code. The person helping types it in VesperTV (Settings > Help > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time.": "Zeigt einen Code. Die helfende Person gibt ihn in VesperTV (Einstellungen > Hilfe > Jemandem helfen) oder auf pair.vespertv.app/help ein, sieht dann diesen Bildschirm und drückt seine Tasten. Du sagst zuerst Ja und kannst es jederzeit beenden.",
+  "Get help shows a code. The person helping types it in VesperTV (Settings > Help > Remote assistance > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time. Help someone is the other way round: you see their VesperTV and press its buttons.": "„Hilfe bekommen“ zeigt einen Code. Die helfende Person gibt ihn in VesperTV (Einstellungen > Hilfe > Fernhilfe > Jemandem helfen) oder auf pair.vespertv.app/help ein, sieht dann diesen Bildschirm und drückt seine Tasten. Du sagst zuerst Ja und kannst es jederzeit beenden. „Jemandem helfen“ ist das Gegenteil: Du siehst sein VesperTV und drückst seine Tasten.",
   "{name} is helping you · Hold Back to stop": "{name} hilft dir · Zurück gedrückt halten zum Beenden",
   "{name} is helping you · Stop it in Settings > Help": "{name} hilft dir · Beenden unter Einstellungen > Hilfe",
   // Settings > Appearance > Look > OLED black (2026-12-09).
@@ -5628,6 +5628,10 @@ const Map<String, String> kDe = {
       "OK schreibt · OK halten: Großbuchstabe · Zurück schließt",
   "Go":
       "Los",
+  // Remote assistance: one row with a menu (Settings > Help).
+  "Get help, or help someone from your phone or TV": "Hilfe bekommen oder jemandem von deinem Handy oder Fernseher aus helfen",
+  "Get help": "Hilfe bekommen",
+  "Shows a code for someone you trust to type in": "Zeigt einen Code, den eine vertraute Person eingibt",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-/// Settings > Help > Help someone (dev-notes/remote-assist.md): the helper
+/// Settings > Help > Remote assistance > Help someone (dev-notes/remote-assist.md): the helper
 /// types the 6-digit code Mom reads out, reads her the check number, then
 /// sees her VesperTV and presses its buttons.
 ///
