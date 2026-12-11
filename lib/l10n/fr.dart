@@ -5727,6 +5727,8 @@ const Map<String, String> kFr = {
       "Clavier à l'écran",
   "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only.":
       "Le clavier qui s'ouvre quand vous appuyez sur OK dans un champ de texte. Clavier de VesperTV : pour un téléviseur dont le clavier ne bouge pas avec la télécommande. Cet appareil seulement.",
+  "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
+      "Le clavier qui s'ouvre quand vous cliquez sur un champ de texte. Le clavier plein écran d'Apple est celui par défaut. Le clavier de VesperTV tape avec la télécommande par-dessus la page, sans dictée (Siri) ni saisie depuis la notification de clavier de votre iPhone. Cet appareil seulement.",
   "TV keyboard":
       "Clavier du téléviseur",
   "VesperTV's keyboard":

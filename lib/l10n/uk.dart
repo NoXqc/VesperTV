@@ -5535,6 +5535,8 @@ const Map<String, String> kUk = {
       "Екранна клавіатура",
   "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only.":
       "Клавіатура, що з'являється, коли ви натискаєте OK у текстовому полі. Клавіатура VesperTV: для телевізора, чия клавіатура не реагує на пульт. Лише цей пристрій.",
+  "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
+      "Клавіатура, що з'являється, коли ви натискаєте на текстове поле. Типово — повноекранна клавіатура Apple. Клавіатура VesperTV друкує пультом поверх сторінки, без диктування (Siri) і без введення зі сповіщення клавіатури на iPhone. Лише цей пристрій.",
   "TV keyboard":
       "Клавіатура телевізора",
   "VesperTV's keyboard":

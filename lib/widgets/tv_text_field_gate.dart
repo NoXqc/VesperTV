@@ -74,8 +74,13 @@ class TvTextFieldGate extends StatefulWidget {
   /// some of which run before the gate's ([_TvTextFieldGateState._onKey]
   /// ends typing): Add Playlist's fields, the Multiview picker, channel
   /// linking, EPG matching. So the first Down after the keyboard is theirs.
-  static bool isEditing(FocusNode? node) =>
-      !_fullScreenKeyboard && (_editors[node]?._typing ?? false);
+  /// VesperTV's keyboard on Apple TV is the app's own: while it's up the
+  /// field is editing there too, so those handlers leave its arrows alone.
+  static bool isEditing(FocusNode? node) {
+    final gate = _editors[node];
+    if (gate == null || !gate._typing) return false;
+    return !_fullScreenKeyboard || gate._own != null;
+  }
 
   /// Apple TV: the system keyboard is a full-screen page that has the remote
   /// to itself, and Menu closes it without telling the app (no inset, no
@@ -245,7 +250,8 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
       // likely cause of "voice search shuts it down immediately"
       // (cleverclogs17, TestFlight 954; the TextGate lines in Send log tell).
       // The next arrow or Menu ends typing there anyway.
-      if (TvTextFieldGate._fullScreenKeyboard) return;
+      // VesperTV's keyboard there is the app's own: typing ends as elsewhere.
+      if (TvTextFieldGate._fullScreenKeyboard && _own == null) return;
       if (_typing && mounted) setState(() => _typing = false);
     }
   }
@@ -260,7 +266,7 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     _keyboardShown = false;
     _rehide?.cancel();
     setState(() => _typing = false);
-    if (_canRecover) {
+    if (_canRecover && !_ownDirect) {
       SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
       if (!_isFireOs) _hideAgainLater();
     }
@@ -389,12 +395,19 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     // Stuck keys count within one typing session only.
     TvTextFieldGate._stuckKeys.clear();
     _textAtStart = _fieldText;
-    if (_ownKeyboardOn) {
-      _own = VesperKeyboard.open(context, onDone: _ownDone, onBack: () {
+    // Apple TV: VesperTV's keyboard types into the read-only field itself,
+    // so no input connection opens and tvOS's keyboard never comes up.
+    final field = TvTextFieldGate._fullScreenKeyboard ? _editable : null;
+    if (_ownKeyboardOn &&
+        (!TvTextFieldGate._fullScreenKeyboard || field != null)) {
+      _ownDirect = field != null;
+      _own = VesperKeyboard.open(context, onDone: _ownDone, field: field,
+          onBack: () {
         if (_typing && mounted) _stopTyping();
       });
       _keyboardShown = false;
     } else {
+      _ownDirect = false;
       _keyboardShown = (View.maybeOf(context)?.viewInsets.bottom ?? 0) > 0;
     }
     _log('typing');
@@ -404,16 +417,23 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   /// VesperTV's keyboard while it's up (this field's typing).
   VesperKeyboard? _own;
 
+  /// Apple TV: [_own] types into the field directly, which stays read-only
+  /// (no input connection, so no tvOS keyboard).
+  bool _ownDirect = false;
+
+  EditableTextState? get _editable =>
+      widget.focusNode.context?.findAncestorStateOfType<EditableTextState>();
+
   /// When VesperTV's keyboard last closed: an Enter right after (Fire OS
   /// sends a numpadEnter when its keyboard closes; a remote's held key) is
   /// not a new OK, so it doesn't reopen it.
   DateTime? _ownClosedAt;
 
-  /// Android TV boxes with Settings > On-screen keyboard: VesperTV's
-  /// keyboard. Never Apple TV (its own full-screen keyboard works).
-  bool get _ownKeyboardOn =>
-      !TvTextFieldGate._fullScreenKeyboard &&
-      context.read<AppPreferences>().tvKeyboard;
+  /// Settings > Advanced > Device fixes > On-screen keyboard: VesperTV's
+  /// keyboard. Android TV boxes, and Apple TV since 2026-12-11 (owner: "I
+  /// find the apple keyboard to be so bad"; there it never opens an input
+  /// connection, [_startTyping]).
+  bool get _ownKeyboardOn => context.read<AppPreferences>().tvKeyboard;
 
   /// Done on VesperTV's keyboard after the field's own action: like the
   /// TV keyboard's action key, the keyboard closes (unless the action
@@ -480,10 +500,7 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   /// works (one that forwards cursor arrows to the app is not stuck).
   String? _textAtStart;
 
-  String? get _fieldText => widget.focusNode.context
-      ?.findAncestorStateOfType<EditableTextState>()
-      ?.textEditingValue
-      .text;
+  String? get _fieldText => _editable?.textEditingValue.text;
 
   void _countStuck(DateTime at) {
     if (!_typing || !_canRecover || TvTextFieldGate._offerDone) return;
@@ -587,6 +604,7 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   Widget build(BuildContext context) {
     // Every way typing ends comes through here (a setState).
     if (!_typing && _own != null) _ownGone();
+    if (!_typing) _ownDirect = false;
     if (!context.read<AppPreferences>().isTelevision) {
       return widget.builder(context, false);
     }
@@ -594,7 +612,9 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     // on the keyboard closes it inside the system), so Back goes back at
     // once; it used to end typing first, one extra press before Down worked
     // (cleverclogs17's Xtream fields: "hit the back button and then go down").
-    final fullScreenKeyboard = TvTextFieldGate._fullScreenKeyboard;
+    // VesperTV's keyboard is up there: its own route takes Menu first.
+    final fullScreenKeyboard =
+        TvTextFieldGate._fullScreenKeyboard && _own == null;
     return PopScope(
       canPop: !_typing || fullScreenKeyboard,
       onPopInvokedWithResult: (didPop, _) {
@@ -624,7 +644,7 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
                       : TraversalDirection.left),
                 ),
               },
-        child: widget.builder(context, !_typing),
+        child: widget.builder(context, !_typing || _ownDirect),
       ),
     );
   }

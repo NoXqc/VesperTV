@@ -2728,8 +2728,8 @@ class SettingsCatalog {
                       'Get help shows a code. The person helping types it in VesperTV (Settings > Help > Remote assistance > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time. Help someone is the other way round: you see their VesperTV and press its buttons.'),
                   options: [
                     SettingsOption('get_help', tr('Get help'),
-                        subtitle:
-                            tr('Shows a code for someone you trust to type in')),
+                        subtitle: tr(
+                            'Shows a code for someone you trust to type in')),
                     SettingsOption('help_someone', tr('Help someone'),
                         subtitle: tr(
                             'See their VesperTV and press its buttons for them')),
@@ -2796,14 +2796,19 @@ class SettingsCatalog {
           SettingsSection(title: tr('Device fixes'), [
             // r/VesperTV, 2026-12-10 (Hisense U8QG Google TV): the TV's keyboard
             // came up but never got the remote. Android TV boxes, Fire TV too
-            // (chosen by hand there: no offer, see TvTextFieldGate).
-            if (Platform.isAndroid && prefs.isTelevision)
+            // (chosen by hand there: no offer, see TvTextFieldGate). Apple TV
+            // too since 2026-12-11 (owner: "I find the apple keyboard to be so
+            // bad").
+            if ((Platform.isAndroid && prefs.isTelevision) || isAppleTv)
               SettingsChoice(
                   id: 'tv_keyboard',
                   icon: Icons.keyboard_outlined,
                   title: tr('On-screen keyboard'),
-                  help: tr(
-                      "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only."),
+                  help: isAppleTv
+                      ? tr(
+                          "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.")
+                      : tr(
+                          "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only."),
                   options: [
                     SettingsOption('tv', tr('TV keyboard'),
                         subtitle: tr('Default')),

@@ -5716,6 +5716,8 @@ const Map<String, String> kIt = {
       "Tastiera su schermo",
   "The keyboard that comes up when you press OK on a text field. VesperTV's keyboard: for a TV whose own keyboard doesn't move with the remote. This device only.":
       "La tastiera che si apre premendo OK su un campo di testo. Tastiera di VesperTV: per una TV la cui tastiera non si muove con il telecomando. Solo questo dispositivo.",
+  "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
+      "La tastiera che compare quando fai clic su un campo di testo. La tastiera a schermo intero di Apple è quella predefinita. La tastiera di VesperTV scrive con il telecomando sopra la pagina, senza dettatura (Siri) né digitazione dalla notifica tastiera dell'iPhone. Solo questo dispositivo.",
   "TV keyboard":
       "Tastiera della TV",
   "VesperTV's keyboard":
