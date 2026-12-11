@@ -885,6 +885,14 @@ class StorageService {
   Future<void> setTvKeyboard(bool value) =>
       _prefs.setBool(AppConstants.keyTvKeyboard, value);
 
+  /// The first-setup walkthrough's progress, JSON ([AppConstants
+  /// .keyWalkthrough]); null removes it.
+  String? getWalkthroughProgress() =>
+      _prefs.getString(AppConstants.keyWalkthrough);
+  Future<void> setWalkthroughProgress(String? json) => json == null
+      ? _prefs.remove(AppConstants.keyWalkthrough)
+      : _prefs.setString(AppConstants.keyWalkthrough, json);
+
   bool getAskBeforeExit() =>
       _prefs.getBool(AppConstants.keyAskBeforeExit) ?? false;
 
@@ -3223,6 +3231,8 @@ class StorageService {
     AppConstants.keySavedLiveGen,
     // Which keyboard takes this box's remote: this device's own.
     AppConstants.keyTvKeyboard,
+    // Where this device is in the first-setup walkthrough.
+    AppConstants.keyWalkthrough,
   ];
 
   static const _goalPhoneCheckpoint = 'vesper_goal_phone_checkpoint';

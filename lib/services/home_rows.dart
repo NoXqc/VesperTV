@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'storage_service.dart';
 
 /// The Home page's rows, in the order a new viewer gets them.
@@ -46,6 +48,11 @@ class HomeRows {
 
   final List<HomeRowKind> order;
   final Set<HomeRowKind> hidden;
+
+  /// Bumped when the rows are changed away from Home (the setup
+  /// walkthrough's page), so a Home still open underneath reads them again
+  /// instead of keeping, and later saving, its old list.
+  static final editedElsewhere = ValueNotifier<int>(0);
 
   List<HomeRowKind> get visible => [
         for (final k in order)

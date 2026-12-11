@@ -90,6 +90,7 @@ import 'tmdb_settings_screen.dart';
 import 'trackers_screen.dart';
 import 'transfer_screen.dart';
 import 'vesper_ai_settings_screen.dart';
+import '../walkthrough/walkthrough_screen.dart';
 
 /// One row of a Settings category. [title] stays short, [subtitle] is one
 /// line at most, and [help] (the full explanation) shows under the list
@@ -2106,6 +2107,10 @@ class SettingsCatalog {
     );
   }
 
+  /// Open by itself as Settings picks it (the setup walkthrough's remote
+  /// page): saved, then what this box still needs for it.
+  Future<void> pickAutoStart(String choice) => _pickAutoStart(choice);
+
   /// Open by itself: saves the choice, then says what this box still needs
   /// for it (the add-on, or Android's Display over other apps), if anything.
   Future<void> _pickAutoStart(String choice) async {
@@ -2779,6 +2784,14 @@ class SettingsCatalog {
                   help: tr(
                       'VesperTV is free, with no ads. See how you can help keep it running.'),
                   page: (_) => const SupportScreen()),
+            // Owner, 2026-12-11: the first-setup walkthrough, again from
+            // its first page (dev-notes/walkthrough.md).
+            SettingsAction(
+                id: 'setup_walkthrough',
+                icon: Icons.assistant_navigation,
+                title: tr('Setup walkthrough'),
+                subtitle: tr('Playlist, groups, the look and more, step by step'),
+                run: WalkthroughScreen.rerunFrom),
           ]),
         ],
       );

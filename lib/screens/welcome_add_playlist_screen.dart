@@ -13,6 +13,10 @@ enum WelcomeChoice {
 
   /// Sync, a transfer or a backup ([FromAnotherDeviceScreen]).
   fromAnotherDevice,
+
+  /// The first-setup walkthrough: "First time on VesperTV?" Yes, or a
+  /// walkthrough a restart left part-way ([WalkthroughScreen]).
+  walkthrough,
 }
 
 /// Shown once, from main.dart's bootstrap gate, the very first time the app
@@ -23,7 +27,12 @@ enum WelcomeChoice {
 /// own" situation, same reason it reads [AppPreferences.palette] itself
 /// instead of inheriting a theme.
 class WelcomeAddPlaylistScreen extends StatelessWidget {
-  const WelcomeAddPlaylistScreen({super.key, required this.onRespond});
+  const WelcomeAddPlaylistScreen(
+      {super.key, required this.onRespond, this.standalone = true});
+
+  /// False = a page inside the app (pushed after the setup walkthrough was
+  /// left with no playlist): no MaterialApp of its own.
+  final bool standalone;
 
   /// [WelcomeChoice.addPlaylist] opens [AddPlaylistScreen] right after
   /// bootstrap finishes, [WelcomeChoice.fromAnotherDevice] opens
@@ -36,13 +45,7 @@ class WelcomeAddPlaylistScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.watch<AppPreferences>().palette;
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: buildPaletteColorScheme(palette, Brightness.dark),
-        useMaterial3: true,
-      ),
-      home: Scaffold(
+    final page = Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
           // Scrolls and stacks the buttons: with a phone's largest font and
@@ -177,7 +180,15 @@ class WelcomeAddPlaylistScreen extends StatelessWidget {
             },
           ),
         ),
+      );
+    if (!standalone) return page;
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: buildPaletteColorScheme(palette, Brightness.dark),
+        useMaterial3: true,
       ),
+      home: page,
     );
   }
 }

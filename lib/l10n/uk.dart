@@ -5584,6 +5584,207 @@ const Map<String, String> kUk = {
       "Унизу посередині",
   "Where the resume reminder sits on the screen.":
       "Де на екрані з’являється нагадування про відновлення.",
+  // Setup walkthrough (2026-12-11).
+  'If asked, allow VesperTV to find devices on your network.':
+      "Якщо з'явиться запит, дозвольте VesperTV знаходити пристрої у вашій мережі.",
+  'Yes, walk me through it': "Так, проведіть мене",
+  'No, I know my way': "Ні, я розберуся",
+  'First time on VesperTV?': "Вперше у VesperTV?",
+  'A short walkthrough helps you add your playlist, tidy it up and set up the app the way you like. Every part can be skipped.':
+      "Короткий посібник допоможе додати плейлист, навести в ньому лад і налаштувати застосунок під себе. Кожну частину можна пропустити.",
+  'Back: return to the setup walkthrough':
+      "Назад: повернутися до майстра налаштування",
+  'Welcome': "Вітаємо",
+  'Groups': "Групи",
+  'TV guide': "Телегід",
+  'Devices': "Пристрої",
+  'All set': "Усе готово",
+  'Leave the walkthrough?': "Вийти з майстра?",
+  'You can run it again any time: Settings > Help > Setup walkthrough.':
+      "Ви можете запустити його знову будь-коли: Налаштування > Довідка > Майстер налаштування.",
+  'Everything you set here is in Settings, to change any time.':
+      "Усе, що ви налаштуєте тут, є в Налаштуваннях, щоб змінити будь-коли.",
+  'Every hold menu and remote shortcut: Settings > Help > Remote tips (a code to open on your phone).':
+      "Усі меню довгого натискання та скорочення пульта: Налаштування > Довідка > Поради щодо пульта (код, який відкривається на телефоні).",
+  'Ask Vesper: say or type what you want, like "play the hockey game" or "make the text bigger". Vesper AI is with the tabs.':
+      "Запитайте Vesper: скажіть або введіть, що хочете, наприклад «увімкни хокейний матч» чи «збільш текст». Vesper AI поруч із вкладками.",
+  'Run this again: Settings > Help > Setup walkthrough.':
+      "Щоб запустити знову: Налаштування > Довідка > Майстер налаштування.",
+  "You're all set": "Усе готово",
+  'Enjoy VesperTV.': "Приємного перегляду з VesperTV.",
+  'Tidy up your groups': "Наведіть лад у групах",
+  'Most providers send hundreds of groups: countries, languages, sports, adult. Group Management hides the ones you never watch, so the guide is shorter, easier to browse and faster on small boxes. Nothing is deleted: you can show them again any time.\n\nA small playlist with a few groups? You can skip this.':
+      "Більшість провайдерів надсилають сотні груп: країни, мови, спорт, для дорослих. Керування групами ховає ті, які ви ніколи не дивитеся, тож програма коротша, її легше гортати, а на малих приставках вона швидша. Нічого не видаляється: їх можна показати знову будь-коли.\n\nНевеликий плейлист із кількома групами? Можна пропустити.",
+  'Open Group Management': "Відкрити Керування групами",
+  'Skip this part': "Пропустити цю частину",
+  'Want to use your phone? Go all the way right on the top bar and pick Use your phone. Done when you are finished.':
+      "Хочете скористатися телефоном? Перейдіть на верхній панелі до крайнього правого пункту й виберіть Використати телефон. Готово, коли закінчите.",
+  'Untick the groups you never watch, then Done.':
+      "Зніміть позначку з груп, які ніколи не дивитеся, потім Готово.",
+  'Hide the groups you never watch. Later: Settings > Playlist Manager > your playlist > Group Management.':
+      "Сховайте групи, які ніколи не дивитеся. Пізніше: Налаштування > Менеджер плейлистів > ваш плейлист > Керування групами.",
+  'Where do you want the tabs?': "Де розмістити вкладки?",
+  'Live TV, Movies, TV Shows and the other tabs: in a column on the left, or in a pill along the top. The pill can also slide away while you browse (Up brings it back).':
+      "Ефір, Фільми, Серіали та інші вкладки: у стовпці ліворуч або в капсулі вгорі. Капсула також може ховатися під час перегляду (Вгору повертає її).",
+  'How big should things be?': "Якого розміру елементи?",
+  'Compact fits more on screen. Large has bigger text and rows, easier to read from the couch.':
+      "Компактний вміщує більше на екрані. Великий має більший текст і рядки, їх легше читати з дивана.",
+  'Pick a colour': "Виберіть колір",
+  'News': "Новини",
+  'Pick what your provider gave you: Xtream Codes (server, username, password), an M3U URL or a File. From phone lets you type it all on your phone.':
+      "Виберіть те, що дав вам провайдер: Xtream Codes (сервер, ім’я користувача, пароль), M3U URL або Файл. З телефона дає змогу ввести все на телефоні.",
+  'Pick what your provider gave you: Xtream Codes (server, username, password), an M3U URL or a File.':
+      "Виберіть те, що дав вам провайдер: Xtream Codes (сервер, ім’я користувача, пароль), M3U URL або Файл.",
+  'Add your playlist': "Додайте свій плейлист",
+  'A playlist is what your TV provider gave you: an Xtream login (server, username and password), an M3U link, or a file. VesperTV comes with no channels of its own: everything you watch comes from your playlist.':
+      "Плейлист — це те, що дав вам ТБ-провайдер: вхід Xtream (сервер, ім’я користувача та пароль), посилання M3U або файл. VesperTV не має власних каналів: усе, що ви дивитеся, походить із вашого плейлиста.",
+  'Add another playlist': "Додати ще один плейлист",
+  'Add a playlist': "Додати плейлист",
+  'You already have 1 playlist.': "У вас уже є 1 плейлист.",
+  'You already have {n} playlists.': "У вас уже є плейлистів: {n}.",
+  'No playlist was added. Try again, or skip this part and add one later in Settings > Playlist Manager.':
+      "Плейлист не додано. Спробуйте ще раз або пропустіть цю частину й додайте його пізніше в Налаштування > Менеджер плейлистів.",
+  "I'll walk you through adding your playlist, setting it up and setting up the app. Any part can be skipped, and Back goes to the page before.":
+      "Я проведу вас через додавання плейлиста, його налаштування та налаштування застосунку. Будь-яку частину можна пропустити, а Назад повертає на попередню сторінку.",
+  "Let's start": "Почнімо",
+  'Not now': "Не зараз",
+  'Setup walkthrough': "Майстер налаштування",
+  'Playlist, groups, the look and more, step by step':
+      "Плейлист, групи, вигляд і більше, крок за кроком",
+  // First-setup walkthrough: profile, home and Sports Trak pages.
+  "A kids profile only shows the groups you allow, and its settings ask for your PIN.":
+      "Дитячий профіль показує лише дозволені вами групи, а його налаштування запитують ваш PIN-код.",
+  "Add a kids profile":
+      "Додати дитячий профіль",
+  "Add a team, then hold OK on a team in the standings to follow it. Back when you are done.":
+      "Додайте команду, потім утримуйте OK на команді в таблиці, щоб стежити за нею. Назад, коли закінчите.",
+  "Add another kids profile":
+      "Додати ще один дитячий профіль",
+  "Add another profile":
+      "Додати ще один профіль",
+  "Add leagues from the bank. OK shows or hides one of yours; hold OK to make it your favourite or send it back. Back when you are done.":
+      "Додайте ліги з банку. OK показує або ховає одну з ваших; утримуйте OK, щоб зробити її улюбленою або повернути назад. Назад, коли закінчите.",
+  "Choose a wallpaper":
+      "Вибрати шпалери",
+  "Choose leagues":
+      "Вибрати ліги",
+  "Choose my teams":
+      "Вибрати мої команди",
+  "Choose rows":
+      "Вибрати рядки",
+  "Choose what you see when VesperTV opens.":
+      "Виберіть, що ви бачите під час відкриття VesperTV.",
+  "Edit my profile":
+      "Редагувати мій профіль",
+  "Follow your teams to see their next games and scores first, and get a reminder when they play.":
+      "Стежте за своїми командами, щоб спершу бачити їхні наступні матчі та рахунки й отримувати нагадування, коли вони грають.",
+  "Give your profile a name and a picture. Each profile keeps its own favourites, history and settings.":
+      "Дайте своєму профілю ім'я та зображення. Кожен профіль має власні вибрані, історію та налаштування.",
+  "Give yourself a name and a picture, and choose what VesperTV shows first when it opens.":
+      "Дайте собі ім'я та зображення й виберіть, що VesperTV показує першим під час відкриття.",
+  "Home shows rows: your recent channels, favourites, movies and more. Choose the ones you want to see.":
+      "Головна показує рядки: нещодавні канали, вибране, фільми та інше. Виберіть ті, які хочете бачити.",
+  "How VesperTV starts":
+      "Як запускається VesperTV",
+  "Is there a child watching?":
+      "Чи дивиться дитина?",
+  "Live scores, schedules and standings for the leagues you follow, with the channel showing each game. Choose the leagues you want to see.":
+      "Рахунки наживо, розклади й таблиці ліг, за якими ви стежите, разом із каналом, що показує кожен матч. Виберіть ліги, які хочете бачити.",
+  "Name the kids profile and pick a colour, then create it. Back when you are done.":
+      "Назвіть дитячий профіль, виберіть колір і створіть його. Назад, коли закінчите.",
+  "Name the new profile and create it. Back when you are done.":
+      "Назвіть новий профіль і створіть його. Назад, коли закінчите.",
+  "Open Sports Trak on":
+      "Відкривати Sports Trak на",
+  "Open VesperTV on":
+      "Відкривати VesperTV на",
+  "Pick a picture, or send one from your phone. Back when you are done.":
+      "Виберіть зображення або надішліть його з телефона. Назад, коли закінчите.",
+  "Put a picture of your own behind Home. You can send it from your phone. This is optional.":
+      "Поставте власне зображення за Головною. Можна надіслати його з телефона. Це необов'язково.",
+  "Set up a profile and a home screen?":
+      "Налаштувати профіль і головний екран?",
+  "Set up my profile":
+      "Налаштувати мій профіль",
+  "Skip it":
+      "Пропустити",
+  "Skip the profile setup?":
+      "Пропустити налаштування профілю?",
+  "Start on all your leagues, or on one favourite league. You can change this any time in Settings.":
+      "Починайте з усіх ваших ліг або з однієї улюбленої. Це можна змінити будь-коли в Налаштуваннях.",
+  "Switch off the rows you do not want. Back when you are done.":
+      "Вимкніть рядки, які вам не потрібні. Назад, коли закінчите.",
+  "Type your name and save it, then pick a picture: send one from your phone or choose a photo. Back when you are done.":
+      "Введіть своє ім'я та збережіть його, потім виберіть зображення: надішліть його з телефона або виберіть фото. Назад, коли закінчите.",
+  "You can do this later in Settings > Profiles.":
+      "Це можна зробити пізніше в Налаштування > Профілі.",
+  "Your profile":
+      "Ваш профіль",
+  // Setup walkthrough: Media Hub, V-Musik, TV guide, devices (The Senate).
+  "Start a sync here, or join one with its link code. Press Back to go on.":
+      "Почніть синхронізацію тут або приєднайтеся до неї за кодом зв'язування. Натисніть Назад, щоб продовжити.",
+  "VesperTV on another device too?":
+      "VesperTV і на іншому пристрої?",
+  "Sync keeps your playlists, favourites, settings and where you stopped the same on every device you link. Link one later with its code in Settings > Backup & devices > Sync.":
+      "Синхронізація зберігає однакові плейлисти, улюблене, налаштування та місце, де ви зупинилися, на кожному пов'язаному пристрої. Пов'яжіть інший пізніше за його кодом у Налаштування > Резервні копії та пристрої > Синхронізація.",
+  "Set up Sync":
+      "Налаштувати синхронізацію",
+  "Skip devices":
+      "Пропустити пристрої",
+  "Play on TV: hold a channel, a film or an episode on this phone and pick Play on TV to start it on a TV with VesperTV.":
+      "Відтворити на телевізорі: утримуйте канал, фільм або серію на цьому телефоні та оберіть Відтворити на телевізорі, щоб запустити їх на телевізорі з VesperTV.",
+  "Your remote":
+      "Ваш пульт",
+  "A few things that make the remote nicer. All of them are optional and stay in Settings.":
+      "Кілька речей, які роблять пульт зручнішим. Усі вони необов'язкові й залишаються в Налаштуваннях.",
+  "Scan the code with your phone for every remote move. Press Back to go on.":
+      "Скануйте код телефоном, щоб побачити всі дії пульта. Натисніть Назад, щоб продовжити.",
+  "Give a spare button on your remote a job. Press Back to go on.":
+      "Призначте функцію вільній кнопці пульта. Натисніть Назад, щоб продовжити.",
+  "How full the guide is shows here once your channels load.":
+      "Тут буде видно, наскільки повний телегід, щойно канали завантажаться.",
+  "{n} of {m} channels have a guide.":
+      "{n} із {m} каналів мають телегід.",
+  "Your playlist's own guide loads by itself and updates on its own. It shows what is on now and next on each channel.":
+      "Телегід вашого плейлиста завантажується й оновлюється сам. Він показує, що йде зараз і далі на кожному каналі.",
+  "Skip TV guide":
+      "Пропустити телегід",
+  "Tick the countries you want, pick Add, then press Back to go on.":
+      "Позначте потрібні країни, оберіть Додати, потім натисніть Назад, щоб продовжити.",
+  "Only {p} % of your channels have a guide. Free guides by country can fill many of the others: the countries your groups name are ticked already.":
+      "Лише {p} % ваших каналів мають телегід. Безкоштовні телегіди за країною можуть заповнити багато інших: країни, названі у ваших групах, уже позначено.",
+  "Add free guides":
+      "Додати безкоштовні телегіди",
+  "Guide updates":
+      "Оновлення телегіда",
+  "How often the guide downloads again. Every 12 hours suits most playlists; a slow box is happier with fewer updates.":
+      "Як часто телегід завантажується знову. Кожні 12 годин підходить більшості плейлистів; повільна приставка віддає перевагу рідшим оновленням.",
+  "The guide and your playlists stay fresh overnight, ready when you open the app.":
+      "Телегід і ваші плейлисти оновлюються вночі, готові, коли ви відкриєте застосунок.",
+  "Your own media server: Jellyfin, Emby, Plex or Silo.":
+      "Ваш власний медіасервер: Jellyfin, Emby, Plex або Silo.",
+  "A V-Musik server: an Android box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
+      "Сервер V-Musik: приставка Android або комп'ютер із VesperTV ділиться своїм V-Musik. Додайте його адресу як сервер Jellyfin.",
+  "Trakt or Simkl: your watch list and what you watched, as rows.":
+      "Trakt або Simkl: ваш список для перегляду й те, що ви дивилися, рядками.",
+  "Media Hub plays films and shows from sources you add yourself. VesperTV comes with no content of its own. You can add them now or later in Settings > Media Hub sources.":
+      "Media Hub відтворює фільми й серіали з джерел, які ви додаєте самі. VesperTV не містить власного контенту. Ви можете додати їх зараз або пізніше в Налаштування > Джерела Media Hub.",
+  "Skip Media Hub":
+      "Пропустити Media Hub",
+  "Add a source, then press Back to go on.":
+      "Додайте джерело, потім натисніть Назад, щоб продовжити.",
+  "When you are done here, press Back to go on.":
+      "Коли закінчите тут, натисніть Назад, щоб продовжити.",
+  "Skip V-Musik":
+      "Пропустити V-Musik",
+  "A longer swipe moves the selection: a light touch does nothing.":
+      "Вибір переміщує лише довший свайп: легкий дотик нічого не робить.",
+  "Right for most people. VesperTV starts on this one.":
+      "Підходить більшості. VesperTV починає з цього налаштування.",
+  "The lightest touch moves the selection.":
+      "Найлегший дотик переміщує вибір.",
+  "Try a swipe after picking: it changes at once.":
+      "Після вибору спробуйте свайп: зміна діє одразу.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -5764,4 +5965,11 @@ const Map<String, String> kUkStreams = {
       "YouTube Music вийшов з вашого облікового запису: увійдіть знову",
   "V-Musik downloads no songs: they play from YouTube Music.":
       "V-Musik не завантажує пісні: вони грають з YouTube Music.",
+  // Setup walkthrough: Media Hub, V-Musik, TV guide, devices (The Senate).
+  "Add-ons, by their link (it ends with manifest.json). Several links at once work too.":
+      "Додатки за їхнім посиланням (воно закінчується на manifest.json). Кілька посилань одразу теж працюють.",
+  "Import from Stremio: sign in once, then pick your add-ons.":
+      "Імпорт зі Stremio: увійдіть один раз, потім оберіть свої додатки.",
+  "V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.":
+      "V-Musik — вкладка з музикою. Увійдіть, щоб мати власні швидкі добірки, плейлисти та бібліотеку, або перенесіть свої плейлисти зі Spotify. Обидва кроки необов'язкові й залишаються в налаштуваннях V-Musik.",
 };

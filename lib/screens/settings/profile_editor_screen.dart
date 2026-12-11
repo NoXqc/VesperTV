@@ -104,7 +104,10 @@ Widget _layout(Widget preview, Widget form, {ScrollController? controller}) =>
                     children: [preview, const SizedBox(height: 20), form])));
 
 class AddProfileScreen extends StatefulWidget {
-  const AddProfileScreen({super.key});
+  /// [kids]: opens with Kids profile already on (the first-setup
+  /// walkthrough sets the household PIN before it opens this).
+  const AddProfileScreen({super.key, this.kids = false});
+  final bool kids;
   @override
   State<AddProfileScreen> createState() => _AddProfileScreenState();
 }
@@ -117,7 +120,8 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
   final _scroll = ScrollController();
   final _options = <ProfileCopy>{};
   int _colour = 0;
-  bool _restricted = false, _saving = false;
+  late bool _restricted = widget.kids;
+  bool _saving = false;
   Uint8List? _photo;
   @override
   void initState() {

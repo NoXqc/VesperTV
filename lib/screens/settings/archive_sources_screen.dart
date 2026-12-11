@@ -71,7 +71,10 @@ enum _Pane {
 /// A phone gets the filters as chips over the list; tap a row for its
 /// options, the switch to turn it on or off.
 class ArchiveSourcesScreen extends StatefulWidget {
-  const ArchiveSourcesScreen({super.key});
+  const ArchiveSourcesScreen({super.key, this.startOnAdd = false});
+
+  /// Opens with Add a source picked (the setup walkthrough), not All.
+  final bool startOnAdd;
 
   @override
   State<ArchiveSourcesScreen> createState() => _ArchiveSourcesScreenState();
@@ -86,7 +89,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
   final _toolNodes = <String, FocusNode>{};
   final _help = ValueNotifier<String?>(null);
   final _addPane = GlobalKey<_AddSourceState>();
-  _Pane _selected = _Pane.all;
+  late _Pane _selected = widget.startOnAdd ? _Pane.add : _Pane.all;
   bool _inPane = false;
 
   /// Manage from phone's page, once the link started.
@@ -310,7 +313,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
         child: SettingRow(
           key: ValueKey('sources-rail-${p.name}'),
           focusNode: _railNode(p),
-          autofocus: p == _Pane.all,
+          autofocus: p == (widget.startOnAdd ? _Pane.add : _Pane.all),
           icon: icon,
           title: title,
           selected: p == _selected,

@@ -27,6 +27,7 @@ import '../../widgets/tv_text_field_gate.dart';
 import '../../widgets/tv_menu_tile.dart';
 import '../catalog_sync_screen.dart';
 import 'group_management_screen.dart';
+import '../walkthrough/walkthrough_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/refined_finish.dart';
 import '../../utils/reveal_on_screen.dart';
@@ -76,6 +77,12 @@ class AddPlaylistScreen extends StatefulWidget {
 
   /// The File choice's picker and copies (tests); null = the system's.
   final PlaylistFileImport? fileImport;
+
+  /// Playlists added in this run whose groups were picked in Group
+  /// Management (Done) before their download: "Choose Groups First" /
+  /// "Choose on your phone". The setup walkthrough then leaves out its
+  /// groups pages for them.
+  static final Set<String> groupsChosenFirst = {};
 
   @override
   State<AddPlaylistScreen> createState() => _AddPlaylistScreenState();
@@ -1196,7 +1203,10 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
         // still with a text field focused, instead of on the TV/Movies/
         // TV Shows tabs. `scaffoldMessengerKey` is app-wide (see main.dart),
         // so the snackbar above still shows after this pop.
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        // Opened by the setup walkthrough: back to it, not the app root.
+        Navigator.of(context).popUntil((route) =>
+            route.isFirst ||
+            route.settings.name == WalkthroughScreen.routeName);
       }
     } finally {
       await _dropUnusedDns(manager, newId);
@@ -1298,6 +1308,8 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
         // right where they left off whenever they're ready.
         return;
       }
+      // The setup walkthrough's groups pages are done already.
+      AddPlaylistScreen.groupsChosenFirst.add(playlistId);
     }
 
     // Was `unawaited(playlist.warmAllCategories(playlistId))` — fired the

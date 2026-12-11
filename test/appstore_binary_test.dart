@@ -144,6 +144,10 @@ const _streamsAllowed = {
   'Pick the ZIP from Spotify\'s email (my_spotify_data.zip), or the JSON files inside it.',
   'Signed out by YouTube Music: sign in again',
   'V-Musik downloads no songs: they play from YouTube Music.',
+  // Setup walkthrough (The Senate): Media Hub's add-on lines, V-Musik's.
+  'Add-ons, by their link (it ends with manifest.json). Several links at once work too.',
+  'Import from Stremio: sign in once, then pick your add-ons.',
+  'V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.',
 };
 
 void main() {

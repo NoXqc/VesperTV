@@ -401,6 +401,7 @@ class _HomeScreenState extends State<HomeScreen> {
     TrackerSync.instance.pausedMoviesChanged.addListener(_episodesChanged);
     StartupJobs.settled.addListener(_launchSettled);
     _rowsConfig = HomeRows.load(context.read<StorageService>());
+    HomeRows.editedElsewhere.addListener(_rowsEdited);
     HardwareKeyboard.instance.addHandler(_noteKey);
     RemoteButtons.instance.home = _onRemoteAction;
     _playback = context.read<PlaybackService>()..addListener(_historyChanged);
@@ -470,6 +471,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // _miniHistory keeps running: the channel plays on behind TV (Back).
     _miniTimer?.cancel();
     WatchList.instance.changes.removeListener(_watchListChanged);
+    HomeRows.editedElsewhere.removeListener(_rowsEdited);
     HomeWallpaper.instance.changes.removeListener(_loadWallpaper);
     _episodeAlerts?.removeListener(_episodesChanged);
     TrackerSync.instance.pausedMoviesChanged.removeListener(_episodesChanged);
@@ -1105,6 +1107,13 @@ class _HomeScreenState extends State<HomeScreen> {
       preview: c,
       open: (ctx) => _playChannel(ctx, c),
     );
+  }
+
+  /// The rows were changed on another page (the setup walkthrough).
+  void _rowsEdited() {
+    if (!mounted) return;
+    _rowsConfig = HomeRows.load(context.read<StorageService>());
+    unawaited(_load());
   }
 
   /// Vesper AI / AI apps changed the watch list (maybe from the phone).

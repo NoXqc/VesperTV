@@ -720,6 +720,10 @@ class AppConstants {
   /// 2026-12-10). This device only: never transferred, synced or backed up.
   static const String keyTvKeyboard = 'vesper_tv_keyboard';
 
+  /// The first-setup walkthrough's progress (step, Back history, answers):
+  /// a restart resumes there. Device-only, cleared when it ends.
+  static const String keyWalkthrough = 'vesper_walkthrough';
+
   /// Settings > Interface > TV home screen (Android TV, on by default):
   /// Continue watching / Watch list in the launcher's Watch Next row and a
   /// Favourite channels row (LauncherChannels). Device-only.

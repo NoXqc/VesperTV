@@ -44,6 +44,10 @@ import 'screens/home_screen.dart';
 import 'screens/archive_screen.dart';
 import 'screens/sports_screen.dart';
 import 'screens/welcome_add_playlist_screen.dart';
+import 'screens/walkthrough/first_time_screen.dart';
+import 'screens/walkthrough/walkthrough_coach.dart';
+import 'screens/walkthrough/walkthrough_screen.dart';
+import 'screens/walkthrough/walkthrough_store.dart';
 import 'screens/from_another_device_screen.dart';
 import 'screens/startup_profile_screen.dart';
 import 'services/app_log.dart';
@@ -377,7 +381,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _storage.getLastChannelId() != null &&
       // Live TV plays in another app: no early play, no cover (the resume
       // below shows its pill instead).
-      !ExternalPlayer.takesLiveTv(_storage);
+      !ExternalPlayer.takesLiveTv(_storage) &&
+      // The setup walkthrough opens again where it was: no channel over it.
+      !WalkthroughScreen.hasProgress(_storage);
 
   /// Read at launch for the early resume (then not again after the UI).
   bool _historyReadEarly = false;
@@ -421,6 +427,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     }
     if (_preferences.sportsMode) return 'Sports Mode';
     if (_preferences.hideLiveTv) return 'Live TV hidden';
+    if (WalkthroughScreen.hasProgress(_storage)) return 'setup walkthrough';
     if (_preferences.effectiveStartSection != 'tv') {
       return 'Open on ${_preferences.effectiveStartSection}';
     }
@@ -812,6 +819,56 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     _newUserPromptCompleter = completer;
     if (mounted) setState(() => _newUserPromptPending = true);
     return completer.future;
+  }
+
+  /// "First time on VesperTV?" was answered No: the usual welcome screen.
+  bool _firstTimeAnswered = false;
+
+  /// The setup walkthrough opened at launch ended (Done or Leave): the app
+  /// is built again from its first route, so it opens on Startup > Open on
+  /// as chosen in the walkthrough.
+  void _walkthroughDone() {
+    if (!mounted || !_ready || _relaunching || _profileSelection != null) {
+      return;
+    }
+    debugPrint('Walkthrough: done, opens on '
+        '${_preferences.effectiveStartSection}');
+    _startupRoutes.reopen(_storage);
+    setState(() => _relaunching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _relaunching = false);
+    });
+  }
+
+  /// The launch walkthrough was left part-way: no playlist yet = the usual
+  /// welcome screen (Add Playlist / From another device / Skip), else as
+  /// [_walkthroughDone].
+  void _walkthroughLeft() {
+    if (_playlistManager.profiles.isNotEmpty) {
+      _walkthroughDone();
+      return;
+    }
+    final nav = _navigatorKey.currentState;
+    if (nav == null) return;
+    debugPrint('Walkthrough: left with no playlist, the welcome screen');
+    unawaited(nav.push(MaterialPageRoute<void>(
+        builder: (context) => WelcomeAddPlaylistScreen(
+            standalone: false,
+            onRespond: (choice) {
+              final next = switch (choice) {
+                WelcomeChoice.addPlaylist => const AddPlaylistScreen(),
+                WelcomeChoice.fromAnotherDevice =>
+                  const FromAnotherDeviceScreen(),
+                WelcomeChoice.walkthrough || WelcomeChoice.skip => null,
+              };
+              final navigator = Navigator.of(context);
+              if (next == null) {
+                navigator.pop();
+              } else {
+                navigator.pushReplacement(
+                    MaterialPageRoute<void>(builder: (_) => next));
+              }
+            }))));
   }
 
   void _respondToNewUserPrompt(WelcomeChoice choice) {
@@ -1829,9 +1886,17 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // Not when the app was opened by a scanned Link a device QR: that
       // phone is about to get its playlists from sync (SyncLinks).
       // Music only: V-Musik needs no playlist.
-      if (!AppPreferences.musicOnly &&
-          _playlistManager.profiles.isEmpty &&
-          !await SyncLinks.instance.hasPending) {
+      // A setup walkthrough the app closed in the middle of: it opens again
+      // on its page, no question first.
+      final launch = WalkthroughScreen.launchChoice(
+          hasProgress: WalkthroughScreen.hasProgress(_storage),
+          hasPlaylists: _playlistManager.profiles.isNotEmpty,
+          musicOnly: AppPreferences.musicOnly,
+          syncLinkPending: _playlistManager.profiles.isEmpty &&
+              await SyncLinks.instance.hasPending);
+      if (launch == WalkthroughLaunch.resume) {
+        _welcomeChoice = WelcomeChoice.walkthrough;
+      } else if (launch == WalkthroughLaunch.ask) {
         _welcomeChoice = await _askNewUser();
       }
 
@@ -2056,7 +2121,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       final welcome = switch (_welcomeChoice) {
         WelcomeChoice.addPlaylist => const AddPlaylistScreen(),
         WelcomeChoice.fromAnotherDevice => const FromAnotherDeviceScreen(),
-        WelcomeChoice.skip => null,
+        WelcomeChoice.walkthrough || WelcomeChoice.skip => null,
       };
       if (welcome != null) {
         // Same reasoning as the toast above — the real Navigator this
@@ -2065,6 +2130,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _navigatorKey.currentState
               ?.push(MaterialPageRoute(builder: (_) => welcome));
+        });
+      } else if (_welcomeChoice == WelcomeChoice.walkthrough) {
+        _welcomeChoice = WelcomeChoice.skip;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _navigatorKey.currentState?.push(WalkthroughScreen.route(
+              store: StorageWalkthroughStore(_storage),
+              onFinished: _walkthroughDone,
+              onLeft: _walkthroughLeft));
         });
       }
       // Profile selection waits for the application's first frame above. Any
@@ -2378,6 +2451,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       return skipped('a notification or launcher card opened the app');
     }
     if (await _musicPlaying()) return skipped('V-Musik is playing');
+    // The setup walkthrough is open (or opens again where a restart left it).
+    if (WalkthroughScreen.hasProgress(_storage)) {
+      return skipped('setup walkthrough');
+    }
     // The sports home starts with its dashboard, never an unrelated stream.
     if (_preferences.sportsMode || _preferences.hideLiveTv) {
       return skipped('sports mode or Live TV hidden');
@@ -2772,6 +2849,17 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   Widget _buildReadyContent(BuildContext context) {
     if (_newUserPromptPending) {
+      // First "First time on VesperTV?": Yes = the setup walkthrough, No =
+      // the usual welcome screen.
+      if (!_firstTimeAnswered) {
+        return FirstTimeQuestionScreen(onAnswer: (yes) {
+          if (yes) {
+            _respondToNewUserPrompt(WelcomeChoice.walkthrough);
+          } else {
+            setState(() => _firstTimeAnswered = true);
+          }
+        });
+      }
       return WelcomeAddPlaylistScreen(onRespond: _respondToNewUserPrompt);
     }
 
@@ -2824,6 +2912,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           navigatorKey: _navigatorKey,
           navigatorObservers: [
             appRouteObserver,
+            WalkthroughCoach.observer,
             AppleTvMenu.observer,
             AppleTvRenderSize.coverObserver,
           ],

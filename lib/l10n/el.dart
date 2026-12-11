@@ -5729,6 +5729,207 @@ const Map<String, String> kEl = {
       "Κάτω στο κέντρο",
   "Where the resume reminder sits on the screen.":
       "Πού εμφανίζεται στην οθόνη η υπενθύμιση συνέχισης.",
+  // Setup walkthrough (2026-12-11).
+  'If asked, allow VesperTV to find devices on your network.':
+      'Αν σας ζητηθεί, επιτρέψτε στο VesperTV να βρίσκει συσκευές στο δίκτυό σας.',
+  'Yes, walk me through it': "Ναι, καθοδηγήστε με",
+  'No, I know my way': "Όχι, τα βγάζω πέρα",
+  'First time on VesperTV?': "Πρώτη φορά στο VesperTV;",
+  'A short walkthrough helps you add your playlist, tidy it up and set up the app the way you like. Every part can be skipped.':
+      "Ένας σύντομος οδηγός σας βοηθά να προσθέσετε τη λίστα σας, να την τακτοποιήσετε και να ρυθμίσετε την εφαρμογή όπως θέλετε. Κάθε βήμα μπορεί να παραλειφθεί.",
+  'Back: return to the setup walkthrough':
+      "Πίσω: επιστροφή στον οδηγό ρύθμισης",
+  'Welcome': "Καλώς ήρθατε",
+  'Groups': "Ομάδες",
+  'TV guide': "Οδηγός TV",
+  'Devices': "Συσκευές",
+  'All set': "Όλα έτοιμα",
+  'Leave the walkthrough?': "Έξοδος από τον οδηγό;",
+  'You can run it again any time: Settings > Help > Setup walkthrough.':
+      "Μπορείτε να τον ξανατρέξετε όποτε θέλετε: Ρυθμίσεις > Βοήθεια > Οδηγός ρύθμισης.",
+  'Everything you set here is in Settings, to change any time.':
+      "Ό,τι ρυθμίσετε εδώ βρίσκεται στις Ρυθμίσεις, για να το αλλάξετε όποτε θέλετε.",
+  'Every hold menu and remote shortcut: Settings > Help > Remote tips (a code to open on your phone).':
+      "Όλα τα μενού παρατεταμένου πατήματος και οι συντομεύσεις του τηλεχειριστηρίου: Ρυθμίσεις > Βοήθεια > Συμβουλές τηλεχειριστηρίου (ένας κωδικός για να ανοίξετε στο κινητό σας).",
+  'Ask Vesper: say or type what you want, like "play the hockey game" or "make the text bigger". Vesper AI is with the tabs.':
+      "Ρωτήστε τη Vesper: πείτε ή γράψτε τι θέλετε, όπως «παίξε τον αγώνα χόκεϊ» ή «μεγάλωσε το κείμενο». Η Vesper AI βρίσκεται μαζί με τις καρτέλες.",
+  'Run this again: Settings > Help > Setup walkthrough.':
+      "Για να το ξανακάνετε: Ρυθμίσεις > Βοήθεια > Οδηγός ρύθμισης.",
+  "You're all set": "Όλα έτοιμα",
+  'Enjoy VesperTV.': "Καλή θέαση με το VesperTV.",
+  'Tidy up your groups': "Τακτοποιήστε τις ομάδες σας",
+  'Most providers send hundreds of groups: countries, languages, sports, adult. Group Management hides the ones you never watch, so the guide is shorter, easier to browse and faster on small boxes. Nothing is deleted: you can show them again any time.\n\nA small playlist with a few groups? You can skip this.':
+      "Οι περισσότεροι πάροχοι στέλνουν εκατοντάδες ομάδες: χώρες, γλώσσες, αθλήματα, ενηλίκων. Η Διαχείριση ομάδων κρύβει όσες δεν βλέπετε ποτέ, ώστε ο οδηγός να είναι πιο σύντομος, πιο εύκολος στην περιήγηση και πιο γρήγορος σε μικρά box. Τίποτα δεν διαγράφεται: μπορείτε να τις εμφανίσετε ξανά όποτε θέλετε.\n\nΜικρή λίστα με λίγες ομάδες; Μπορείτε να το παραλείψετε.",
+  'Open Group Management': "Άνοιγμα Διαχείρισης ομάδων",
+  'Skip this part': "Παράλειψη αυτού του βήματος",
+  'Want to use your phone? Go all the way right on the top bar and pick Use your phone. Done when you are finished.':
+      "Θέλετε να χρησιμοποιήσετε το κινητό σας; Πηγαίνετε τέρμα δεξιά στην επάνω γραμμή και επιλέξτε Χρήση του κινητού σας. Τέλος όταν ολοκληρώσετε.",
+  'Untick the groups you never watch, then Done.':
+      "Αποεπιλέξτε τις ομάδες που δεν βλέπετε ποτέ και μετά πατήστε Τέλος.",
+  'Hide the groups you never watch. Later: Settings > Playlist Manager > your playlist > Group Management.':
+      "Κρύψτε τις ομάδες που δεν βλέπετε ποτέ. Αργότερα: Ρυθμίσεις > Διαχείριση λιστών > η λίστα σας > Διαχείριση ομάδων.",
+  'Where do you want the tabs?': "Πού θέλετε τις καρτέλες;",
+  'Live TV, Movies, TV Shows and the other tabs: in a column on the left, or in a pill along the top. The pill can also slide away while you browse (Up brings it back).':
+      "Ζωντανή TV, Ταινίες, Σειρές και οι υπόλοιπες καρτέλες: σε στήλη αριστερά ή σε κάψουλα στο πάνω μέρος. Η κάψουλα μπορεί επίσης να εξαφανίζεται όσο περιηγείστε (το Πάνω τη φέρνει πίσω).",
+  'How big should things be?': "Πόσο μεγάλα να είναι τα στοιχεία;",
+  'Compact fits more on screen. Large has bigger text and rows, easier to read from the couch.':
+      "Το Συμπαγές χωράει περισσότερα στην οθόνη. Το Μεγάλο έχει μεγαλύτερο κείμενο και γραμμές, πιο εύκολα στην ανάγνωση από τον καναπέ.",
+  'Pick a colour': "Διαλέξτε χρώμα",
+  'News': "Τα νέα",
+  'Pick what your provider gave you: Xtream Codes (server, username, password), an M3U URL or a File. From phone lets you type it all on your phone.':
+      "Διαλέξτε τι σας έδωσε ο πάροχός σας: Xtream Codes (διακομιστής, όνομα χρήστη, κωδικός), μια M3U URL ή ένα Αρχείο. Το Από το κινητό σας επιτρέπει να τα πληκτρολογήσετε όλα στο κινητό.",
+  'Pick what your provider gave you: Xtream Codes (server, username, password), an M3U URL or a File.':
+      "Διαλέξτε τι σας έδωσε ο πάροχός σας: Xtream Codes (διακομιστής, όνομα χρήστη, κωδικός), μια M3U URL ή ένα Αρχείο.",
+  'Add your playlist': "Προσθέστε τη λίστα σας",
+  'A playlist is what your TV provider gave you: an Xtream login (server, username and password), an M3U link, or a file. VesperTV comes with no channels of its own: everything you watch comes from your playlist.':
+      "Λίστα είναι αυτό που σας έδωσε ο πάροχος τηλεόρασής σας: μια σύνδεση Xtream (διακομιστής, όνομα χρήστη και κωδικός), ένας σύνδεσμος M3U ή ένα αρχείο. Το VesperTV δεν έχει δικά του κανάλια: ό,τι βλέπετε προέρχεται από τη λίστα σας.",
+  'Add another playlist': "Προσθήκη άλλης λίστας",
+  'Add a playlist': "Προσθήκη λίστας",
+  'You already have 1 playlist.': "Έχετε ήδη 1 λίστα.",
+  'You already have {n} playlists.': "Έχετε ήδη {n} λίστες.",
+  'No playlist was added. Try again, or skip this part and add one later in Settings > Playlist Manager.':
+      "Δεν προστέθηκε λίστα. Δοκιμάστε ξανά ή παραλείψτε αυτό το βήμα και προσθέστε μία αργότερα στις Ρυθμίσεις > Διαχείριση λιστών.",
+  "I'll walk you through adding your playlist, setting it up and setting up the app. Any part can be skipped, and Back goes to the page before.":
+      "Θα σας καθοδηγήσω να προσθέσετε τη λίστα σας, να τη ρυθμίσετε και να στήσετε την εφαρμογή. Κάθε βήμα μπορεί να παραλειφθεί και το Πίσω επιστρέφει στην προηγούμενη σελίδα.",
+  "Let's start": "Ξεκινάμε",
+  'Not now': "Όχι τώρα",
+  'Setup walkthrough': "Οδηγός ρύθμισης",
+  'Playlist, groups, the look and more, step by step':
+      "Λίστα, ομάδες, εμφάνιση και άλλα, βήμα προς βήμα",
+  // First-setup walkthrough: profile, home and Sports Trak pages.
+  "A kids profile only shows the groups you allow, and its settings ask for your PIN.":
+      "Ένα παιδικό προφίλ δείχνει μόνο τις ομάδες που επιτρέπετε και οι ρυθμίσεις του ζητούν το PIN σας.",
+  "Add a kids profile":
+      "Προσθήκη παιδικού προφίλ",
+  "Add a team, then hold OK on a team in the standings to follow it. Back when you are done.":
+      "Προσθέστε μια ομάδα και κρατήστε πατημένο το OK σε μια ομάδα της βαθμολογίας για να την ακολουθήσετε. Πίσω όταν τελειώσετε.",
+  "Add another kids profile":
+      "Προσθήκη άλλου παιδικού προφίλ",
+  "Add another profile":
+      "Προσθήκη άλλου προφίλ",
+  "Add leagues from the bank. OK shows or hides one of yours; hold OK to make it your favourite or send it back. Back when you are done.":
+      "Προσθέστε πρωταθλήματα από την τράπεζα. Το OK εμφανίζει ή κρύβει ένα δικό σας· κρατήστε πατημένο το OK για να το κάνετε αγαπημένο ή να το επιστρέψετε. Πίσω όταν τελειώσετε.",
+  "Choose a wallpaper":
+      "Επιλογή ταπετσαρίας",
+  "Choose leagues":
+      "Επιλογή πρωταθλημάτων",
+  "Choose my teams":
+      "Επιλογή των ομάδων μου",
+  "Choose rows":
+      "Επιλογή σειρών",
+  "Choose what you see when VesperTV opens.":
+      "Επιλέξτε τι βλέπετε όταν ανοίγει το VesperTV.",
+  "Edit my profile":
+      "Επεξεργασία του προφίλ μου",
+  "Follow your teams to see their next games and scores first, and get a reminder when they play.":
+      "Ακολουθήστε τις ομάδες σας για να βλέπετε πρώτα τα επόμενα παιχνίδια και τα σκορ τους και να λαμβάνετε υπενθύμιση όταν παίζουν.",
+  "Give your profile a name and a picture. Each profile keeps its own favourites, history and settings.":
+      "Δώστε στο προφίλ σας ένα όνομα και μια εικόνα. Κάθε προφίλ κρατά τα δικά του αγαπημένα, το ιστορικό και τις ρυθμίσεις του.",
+  "Give yourself a name and a picture, and choose what VesperTV shows first when it opens.":
+      "Δώστε στον εαυτό σας ένα όνομα και μια εικόνα και επιλέξτε τι δείχνει πρώτο το VesperTV όταν ανοίγει.",
+  "Home shows rows: your recent channels, favourites, movies and more. Choose the ones you want to see.":
+      "Η Αρχική δείχνει σειρές: τα πρόσφατα κανάλια, τα αγαπημένα, ταινίες και άλλα. Επιλέξτε αυτές που θέλετε να βλέπετε.",
+  "How VesperTV starts":
+      "Πώς ξεκινά το VesperTV",
+  "Is there a child watching?":
+      "Βλέπει και κάποιο παιδί;",
+  "Live scores, schedules and standings for the leagues you follow, with the channel showing each game. Choose the leagues you want to see.":
+      "Ζωντανά σκορ, προγράμματα και βαθμολογίες για τα πρωταθλήματα που ακολουθείτε, με το κανάλι που δείχνει κάθε παιχνίδι. Επιλέξτε τα πρωταθλήματα που θέλετε να βλέπετε.",
+  "Name the kids profile and pick a colour, then create it. Back when you are done.":
+      "Δώστε όνομα στο παιδικό προφίλ, επιλέξτε χρώμα και δημιουργήστε το. Πίσω όταν τελειώσετε.",
+  "Name the new profile and create it. Back when you are done.":
+      "Δώστε όνομα στο νέο προφίλ και δημιουργήστε το. Πίσω όταν τελειώσετε.",
+  "Open Sports Trak on":
+      "Άνοιγμα του Sports Trak σε",
+  "Open VesperTV on":
+      "Άνοιγμα του VesperTV σε",
+  "Pick a picture, or send one from your phone. Back when you are done.":
+      "Επιλέξτε μια εικόνα ή στείλτε μία από το τηλέφωνό σας. Πίσω όταν τελειώσετε.",
+  "Put a picture of your own behind Home. You can send it from your phone. This is optional.":
+      "Βάλτε μια δική σας εικόνα πίσω από την Αρχική. Μπορείτε να τη στείλετε από το τηλέφωνό σας. Είναι προαιρετικό.",
+  "Set up a profile and a home screen?":
+      "Να ρυθμίσουμε ένα προφίλ και μια αρχική οθόνη;",
+  "Set up my profile":
+      "Ρύθμιση του προφίλ μου",
+  "Skip it":
+      "Παράλειψη",
+  "Skip the profile setup?":
+      "Παράλειψη της ρύθμισης προφίλ;",
+  "Start on all your leagues, or on one favourite league. You can change this any time in Settings.":
+      "Ξεκινήστε από όλα τα πρωταθλήματά σας ή από ένα αγαπημένο. Μπορείτε να το αλλάξετε οποτεδήποτε στις Ρυθμίσεις.",
+  "Switch off the rows you do not want. Back when you are done.":
+      "Απενεργοποιήστε τις σειρές που δεν θέλετε. Πίσω όταν τελειώσετε.",
+  "Type your name and save it, then pick a picture: send one from your phone or choose a photo. Back when you are done.":
+      "Πληκτρολογήστε το όνομά σας και αποθηκεύστε το, μετά επιλέξτε μια εικόνα: στείλτε μία από το τηλέφωνό σας ή επιλέξτε μια φωτογραφία. Πίσω όταν τελειώσετε.",
+  "You can do this later in Settings > Profiles.":
+      "Μπορείτε να το κάνετε αργότερα στις Ρυθμίσεις > Προφίλ.",
+  "Your profile":
+      "Το προφίλ σας",
+  // Setup walkthrough: Media Hub, V-Musik, TV guide, devices (The Senate).
+  "Start a sync here, or join one with its link code. Press Back to go on.":
+      "Ξεκινήστε εδώ έναν συγχρονισμό ή συμμετάσχετε σε έναν με τον κωδικό σύνδεσής του. Πατήστε Πίσω για να συνεχίσετε.",
+  "VesperTV on another device too?":
+      "VesperTV και σε άλλη συσκευή;",
+  "Sync keeps your playlists, favourites, settings and where you stopped the same on every device you link. Link one later with its code in Settings > Backup & devices > Sync.":
+      "Ο συγχρονισμός κρατά ίδιες τις λίστες, τα αγαπημένα, τις ρυθμίσεις και το σημείο που σταματήσατε σε κάθε συνδεδεμένη συσκευή. Συνδέστε μια αργότερα με τον κωδικό της στο Ρυθμίσεις > Αντίγραφα και συσκευές > Συγχρονισμός.",
+  "Set up Sync":
+      "Ρύθμιση συγχρονισμού",
+  "Skip devices":
+      "Παράλειψη συσκευών",
+  "Play on TV: hold a channel, a film or an episode on this phone and pick Play on TV to start it on a TV with VesperTV.":
+      "Αναπαραγωγή στην τηλεόραση: κρατήστε πατημένο ένα κανάλι, μια ταινία ή ένα επεισόδιο σε αυτό το τηλέφωνο και επιλέξτε Αναπαραγωγή στην τηλεόραση για να ξεκινήσει σε τηλεόραση με VesperTV.",
+  "Your remote":
+      "Το τηλεχειριστήριό σας",
+  "A few things that make the remote nicer. All of them are optional and stay in Settings.":
+      "Μερικά πράγματα που κάνουν το τηλεχειριστήριο πιο βολικό. Όλα είναι προαιρετικά και μένουν στις Ρυθμίσεις.",
+  "Scan the code with your phone for every remote move. Press Back to go on.":
+      "Σαρώστε τον κωδικό με το τηλέφωνό σας για να δείτε όλες τις κινήσεις του τηλεχειριστηρίου. Πατήστε Πίσω για να συνεχίσετε.",
+  "Give a spare button on your remote a job. Press Back to go on.":
+      "Δώστε λειτουργία σε ένα ελεύθερο κουμπί του τηλεχειριστηρίου. Πατήστε Πίσω για να συνεχίσετε.",
+  "How full the guide is shows here once your channels load.":
+      "Πόσο πλήρης είναι ο οδηγός θα εμφανιστεί εδώ μόλις φορτωθούν τα κανάλια σας.",
+  "{n} of {m} channels have a guide.":
+      "{n} από {m} κανάλια έχουν οδηγό.",
+  "Your playlist's own guide loads by itself and updates on its own. It shows what is on now and next on each channel.":
+      "Ο οδηγός της λίστας σας φορτώνεται και ενημερώνεται μόνος του. Δείχνει τι παίζει τώρα και μετά σε κάθε κανάλι.",
+  "Skip TV guide":
+      "Παράλειψη οδηγού TV",
+  "Tick the countries you want, pick Add, then press Back to go on.":
+      "Επιλέξτε τις χώρες που θέλετε, πατήστε Προσθήκη και μετά Πίσω για να συνεχίσετε.",
+  "Only {p} % of your channels have a guide. Free guides by country can fill many of the others: the countries your groups name are ticked already.":
+      "Μόνο το {p} % των καναλιών σας έχει οδηγό. Οι δωρεάν οδηγοί ανά χώρα μπορούν να συμπληρώσουν πολλά ακόμη: οι χώρες που αναφέρουν οι ομάδες σας είναι ήδη επιλεγμένες.",
+  "Add free guides":
+      "Προσθήκη δωρεάν οδηγών",
+  "Guide updates":
+      "Ενημερώσεις οδηγού",
+  "How often the guide downloads again. Every 12 hours suits most playlists; a slow box is happier with fewer updates.":
+      "Κάθε πότε κατεβαίνει ξανά ο οδηγός. Ανά 12 ώρες ταιριάζει στις περισσότερες λίστες· ένα αργό box προτιμά λιγότερες ενημερώσεις.",
+  "The guide and your playlists stay fresh overnight, ready when you open the app.":
+      "Ο οδηγός και οι λίστες σας ανανεώνονται τη νύχτα, έτοιμα όταν ανοίξετε την εφαρμογή.",
+  "Your own media server: Jellyfin, Emby, Plex or Silo.":
+      "Ο δικός σας διακομιστής πολυμέσων: Jellyfin, Emby, Plex ή Silo.",
+  "A V-Musik server: an Android box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
+      "Ένας διακομιστής V-Musik: ένα box Android ή υπολογιστής με VesperTV μοιράζεται το V-Musik του. Προσθέστε τη διεύθυνσή του όπως έναν διακομιστή Jellyfin.",
+  "Trakt or Simkl: your watch list and what you watched, as rows.":
+      "Trakt ή Simkl: η λίστα παρακολούθησης και ό,τι έχετε δει, σε σειρές.",
+  "Media Hub plays films and shows from sources you add yourself. VesperTV comes with no content of its own. You can add them now or later in Settings > Media Hub sources.":
+      "Το Media Hub παίζει ταινίες και σειρές από πηγές που προσθέτετε εσείς. Το VesperTV δεν έχει δικό του περιεχόμενο. Μπορείτε να τις προσθέσετε τώρα ή αργότερα στο Ρυθμίσεις > Πηγές Media Hub.",
+  "Skip Media Hub":
+      "Παράλειψη Media Hub",
+  "Add a source, then press Back to go on.":
+      "Προσθέστε μια πηγή και μετά πατήστε Πίσω για να συνεχίσετε.",
+  "When you are done here, press Back to go on.":
+      "Όταν τελειώσετε εδώ, πατήστε Πίσω για να συνεχίσετε.",
+  "Skip V-Musik":
+      "Παράλειψη V-Musik",
+  "A longer swipe moves the selection: a light touch does nothing.":
+      "Χρειάζεται μεγαλύτερο σύρσιμο για να μετακινηθεί η επιλογή: ένα ελαφρύ άγγιγμα δεν κάνει τίποτα.",
+  "Right for most people. VesperTV starts on this one.":
+      "Ταιριάζει στους περισσότερους. Το VesperTV ξεκινά με αυτή τη ρύθμιση.",
+  "The lightest touch moves the selection.":
+      "Το πιο ελαφρύ άγγιγμα μετακινεί την επιλογή.",
+  "Try a swipe after picking: it changes at once.":
+      "Δοκιμάστε ένα σύρσιμο μετά την επιλογή: αλλάζει αμέσως.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -5909,4 +6110,11 @@ const Map<String, String> kElStreams = {
       "Το YouTube Music σας αποσύνδεσε: συνδεθείτε ξανά",
   "V-Musik downloads no songs: they play from YouTube Music.":
       "Το V-Musik δεν κατεβάζει τραγούδια: παίζουν από το YouTube Music.",
+  // Setup walkthrough: Media Hub, V-Musik, TV guide, devices (The Senate).
+  "Add-ons, by their link (it ends with manifest.json). Several links at once work too.":
+      "Add-ons, με τον σύνδεσμό τους (τελειώνει σε manifest.json). Λειτουργούν και πολλοί σύνδεσμοι μαζί.",
+  "Import from Stremio: sign in once, then pick your add-ons.":
+      "Εισαγωγή από το Stremio: συνδεθείτε μία φορά και επιλέξτε τα add-ons σας.",
+  "V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.":
+      "Το V-Musik είναι η καρτέλα μουσικής. Συνδεθείτε για τις δικές σας γρήγορες επιλογές, λίστες και βιβλιοθήκη, ή φέρτε τις λίστες σας από το Spotify. Και τα δύο είναι προαιρετικά και μένουν στις ρυθμίσεις του V-Musik.",
 };

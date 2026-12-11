@@ -5766,6 +5766,207 @@ const Map<String, String> kPt = {
       "Em baixo ao centro",
   "Where the resume reminder sits on the screen.":
       "Onde o lembrete de retomar aparece no ecrã.",
+  // Setup walkthrough (2026-12-11).
+  'If asked, allow VesperTV to find devices on your network.':
+      'Se lhe for pedido, permita que o VesperTV encontre dispositivos na sua rede.',
+  'Yes, walk me through it': "Sim, guie-me",
+  'No, I know my way': "Não, eu desenrasco-me",
+  'First time on VesperTV?': "É a primeira vez no VesperTV?",
+  'A short walkthrough helps you add your playlist, tidy it up and set up the app the way you like. Every part can be skipped.':
+      "Um guia curto ajuda a adicionar a sua lista, a arrumá-la e a configurar a app ao seu gosto. Cada parte pode ser ignorada.",
+  'Back: return to the setup walkthrough':
+      "Voltar: regressar ao guia de configuração",
+  'Welcome': "Bem-vindo",
+  'Groups': "Grupos",
+  'TV guide': "Guia TV",
+  'Devices': "Dispositivos",
+  'All set': "Tudo pronto",
+  'Leave the walkthrough?': "Sair do guia?",
+  'You can run it again any time: Settings > Help > Setup walkthrough.':
+      "Pode voltar a executá-lo quando quiser: Definições > Ajuda > Guia de configuração.",
+  'Everything you set here is in Settings, to change any time.':
+      "Tudo o que definir aqui está nas Definições, para alterar quando quiser.",
+  'Every hold menu and remote shortcut: Settings > Help > Remote tips (a code to open on your phone).':
+      "Todos os menus de manter premido e atalhos do comando: Definições > Ajuda > Dicas do comando (um código para abrir no telemóvel).",
+  'Ask Vesper: say or type what you want, like "play the hockey game" or "make the text bigger". Vesper AI is with the tabs.':
+      "Pergunte ao Vesper: diga ou escreva o que quer, como «põe o jogo de hóquei» ou «aumenta o texto». O Vesper AI está junto aos separadores.",
+  'Run this again: Settings > Help > Setup walkthrough.':
+      "Para repetir: Definições > Ajuda > Guia de configuração.",
+  "You're all set": "Tudo pronto",
+  'Enjoy VesperTV.': "Bom divertimento com o VesperTV.",
+  'Tidy up your groups': "Arrume os seus grupos",
+  'Most providers send hundreds of groups: countries, languages, sports, adult. Group Management hides the ones you never watch, so the guide is shorter, easier to browse and faster on small boxes. Nothing is deleted: you can show them again any time.\n\nA small playlist with a few groups? You can skip this.':
+      "A maioria dos fornecedores envia centenas de grupos: países, idiomas, desporto, adultos. A Gestão de Grupos oculta os que nunca vê, para o guia ser mais curto, mais fácil de percorrer e mais rápido em caixas pequenas. Nada é apagado: pode voltar a mostrá-los quando quiser.\n\nUma lista pequena com poucos grupos? Pode ignorar isto.",
+  'Open Group Management': "Abrir a Gestão de Grupos",
+  'Skip this part': "Ignorar esta parte",
+  'Want to use your phone? Go all the way right on the top bar and pick Use your phone. Done when you are finished.':
+      "Quer usar o telemóvel? Vá até ao fim à direita na barra de cima e escolha Usar o telemóvel. Concluir quando terminar.",
+  'Untick the groups you never watch, then Done.':
+      "Desmarque os grupos que nunca vê e depois Concluir.",
+  'Hide the groups you never watch. Later: Settings > Playlist Manager > your playlist > Group Management.':
+      "Oculte os grupos que nunca vê. Mais tarde: Definições > Gestor de Listas > a sua lista > Gestão de Grupos.",
+  'Where do you want the tabs?': "Onde quer os separadores?",
+  'Live TV, Movies, TV Shows and the other tabs: in a column on the left, or in a pill along the top. The pill can also slide away while you browse (Up brings it back).':
+      "TV em Direto, Filmes, Séries e os outros separadores: numa coluna à esquerda ou numa pílula em cima. A pílula também pode esconder-se enquanto navega (Cima traz de volta).",
+  'How big should things be?': "Que tamanho devem ter os elementos?",
+  'Compact fits more on screen. Large has bigger text and rows, easier to read from the couch.':
+      "Compacto cabe mais no ecrã. Grande tem texto e linhas maiores, mais fáceis de ler do sofá.",
+  'Pick a colour': "Escolha uma cor",
+  'News': "O telejornal",
+  'Pick what your provider gave you: Xtream Codes (server, username, password), an M3U URL or a File. From phone lets you type it all on your phone.':
+      "Escolha o que o seu fornecedor lhe deu: Xtream Codes (servidor, nome de utilizador, palavra-passe), um M3U URL ou um Ficheiro. A partir do telemóvel permite escrever tudo no telemóvel.",
+  'Pick what your provider gave you: Xtream Codes (server, username, password), an M3U URL or a File.':
+      "Escolha o que o seu fornecedor lhe deu: Xtream Codes (servidor, nome de utilizador, palavra-passe), um M3U URL ou um Ficheiro.",
+  'Add your playlist': "Adicione a sua lista",
+  'A playlist is what your TV provider gave you: an Xtream login (server, username and password), an M3U link, or a file. VesperTV comes with no channels of its own: everything you watch comes from your playlist.':
+      "Uma lista é o que o seu fornecedor de TV lhe deu: um acesso Xtream (servidor, nome de utilizador e palavra-passe), uma ligação M3U ou um ficheiro. O VesperTV não traz canais próprios: tudo o que vê vem da sua lista.",
+  'Add another playlist': "Adicionar outra lista",
+  'Add a playlist': "Adicionar uma lista",
+  'You already have 1 playlist.': "Já tem 1 lista.",
+  'You already have {n} playlists.': "Já tem {n} listas.",
+  'No playlist was added. Try again, or skip this part and add one later in Settings > Playlist Manager.':
+      "Nenhuma lista foi adicionada. Tente de novo, ou ignore esta parte e adicione uma mais tarde em Definições > Gestor de Listas.",
+  "I'll walk you through adding your playlist, setting it up and setting up the app. Any part can be skipped, and Back goes to the page before.":
+      "Vou guiá-lo para adicionar a sua lista, configurá-la e configurar a app. Qualquer parte pode ser ignorada e Voltar regressa à página anterior.",
+  "Let's start": "Vamos começar",
+  'Not now': "Agora não",
+  'Setup walkthrough': "Guia de configuração",
+  'Playlist, groups, the look and more, step by step':
+      "Lista, grupos, o aspeto e mais, passo a passo",
+  // First-setup walkthrough: profile, home and Sports Trak pages.
+  "A kids profile only shows the groups you allow, and its settings ask for your PIN.":
+      "Um perfil infantil só mostra os grupos que permitir, e as suas definições pedem o seu PIN.",
+  "Add a kids profile":
+      "Adicionar um perfil infantil",
+  "Add a team, then hold OK on a team in the standings to follow it. Back when you are done.":
+      "Adicione uma equipa e mantenha OK premido numa equipa da classificação para a seguir. Voltar quando terminar.",
+  "Add another kids profile":
+      "Adicionar outro perfil infantil",
+  "Add another profile":
+      "Adicionar outro perfil",
+  "Add leagues from the bank. OK shows or hides one of yours; hold OK to make it your favourite or send it back. Back when you are done.":
+      "Adicione ligas do banco. OK mostra ou oculta uma das suas; mantenha OK premido para a tornar favorita ou devolvê-la. Voltar quando terminar.",
+  "Choose a wallpaper":
+      "Escolher um fundo de ecrã",
+  "Choose leagues":
+      "Escolher ligas",
+  "Choose my teams":
+      "Escolher as minhas equipas",
+  "Choose rows":
+      "Escolher linhas",
+  "Choose what you see when VesperTV opens.":
+      "Escolha o que vê quando o VesperTV abre.",
+  "Edit my profile":
+      "Editar o meu perfil",
+  "Follow your teams to see their next games and scores first, and get a reminder when they play.":
+      "Siga as suas equipas para ver primeiro os próximos jogos e resultados e receber um lembrete quando jogam.",
+  "Give your profile a name and a picture. Each profile keeps its own favourites, history and settings.":
+      "Dê um nome e uma imagem ao seu perfil. Cada perfil tem os seus próprios favoritos, histórico e definições.",
+  "Give yourself a name and a picture, and choose what VesperTV shows first when it opens.":
+      "Dê a si próprio um nome e uma imagem e escolha o que o VesperTV mostra primeiro ao abrir.",
+  "Home shows rows: your recent channels, favourites, movies and more. Choose the ones you want to see.":
+      "O Início mostra linhas: os seus canais recentes, favoritos, filmes e mais. Escolha as que quer ver.",
+  "How VesperTV starts":
+      "Como o VesperTV arranca",
+  "Is there a child watching?":
+      "Há alguma criança a ver?",
+  "Live scores, schedules and standings for the leagues you follow, with the channel showing each game. Choose the leagues you want to see.":
+      "Resultados em direto, calendários e classificações das ligas que segue, com o canal que transmite cada jogo. Escolha as ligas que quer ver.",
+  "Name the kids profile and pick a colour, then create it. Back when you are done.":
+      "Dê um nome ao perfil infantil, escolha uma cor e crie-o. Voltar quando terminar.",
+  "Name the new profile and create it. Back when you are done.":
+      "Dê um nome ao novo perfil e crie-o. Voltar quando terminar.",
+  "Open Sports Trak on":
+      "Abrir o Sports Trak em",
+  "Open VesperTV on":
+      "Abrir o VesperTV em",
+  "Pick a picture, or send one from your phone. Back when you are done.":
+      "Escolha uma imagem ou envie uma do seu telemóvel. Voltar quando terminar.",
+  "Put a picture of your own behind Home. You can send it from your phone. This is optional.":
+      "Ponha uma imagem sua atrás do Início. Pode enviá-la do telemóvel. É opcional.",
+  "Set up a profile and a home screen?":
+      "Configurar um perfil e um ecrã inicial?",
+  "Set up my profile":
+      "Configurar o meu perfil",
+  "Skip it":
+      "Ignorar",
+  "Skip the profile setup?":
+      "Ignorar a configuração do perfil?",
+  "Start on all your leagues, or on one favourite league. You can change this any time in Settings.":
+      "Comece em todas as suas ligas ou numa liga favorita. Pode alterar isto a qualquer momento nas Definições.",
+  "Switch off the rows you do not want. Back when you are done.":
+      "Desative as linhas que não quer. Voltar quando terminar.",
+  "Type your name and save it, then pick a picture: send one from your phone or choose a photo. Back when you are done.":
+      "Escreva o seu nome e guarde-o; depois escolha uma imagem: envie uma do telemóvel ou escolha uma foto. Voltar quando terminar.",
+  "You can do this later in Settings > Profiles.":
+      "Pode fazer isto mais tarde em Definições > Perfis.",
+  "Your profile":
+      "O seu perfil",
+  // Setup walkthrough: Media Hub, V-Musik, TV guide, devices (The Senate).
+  "Start a sync here, or join one with its link code. Press Back to go on.":
+      "Inicie aqui uma sincronização ou junte-se a uma com o respetivo código de ligação. Prima Voltar para continuar.",
+  "VesperTV on another device too?":
+      "VesperTV também noutro dispositivo?",
+  "Sync keeps your playlists, favourites, settings and where you stopped the same on every device you link. Link one later with its code in Settings > Backup & devices > Sync.":
+      "A sincronização mantém as suas listas, favoritos, definições e o ponto onde parou iguais em todos os dispositivos ligados. Ligue outro mais tarde com o respetivo código em Definições > Cópia e dispositivos > Sincronização.",
+  "Set up Sync":
+      "Configurar a sincronização",
+  "Skip devices":
+      "Saltar dispositivos",
+  "Play on TV: hold a channel, a film or an episode on this phone and pick Play on TV to start it on a TV with VesperTV.":
+      "Reproduzir na TV: mantenha premido um canal, um filme ou um episódio neste telemóvel e escolha Reproduzir na TV para o iniciar numa TV com VesperTV.",
+  "Your remote":
+      "O seu comando",
+  "A few things that make the remote nicer. All of them are optional and stay in Settings.":
+      "Algumas coisas que tornam o comando mais agradável. Todas são opcionais e ficam nas Definições.",
+  "Scan the code with your phone for every remote move. Press Back to go on.":
+      "Leia o código com o telemóvel para ver todos os movimentos do comando. Prima Voltar para continuar.",
+  "Give a spare button on your remote a job. Press Back to go on.":
+      "Dê uma função a um botão livre do seu comando. Prima Voltar para continuar.",
+  "How full the guide is shows here once your channels load.":
+      "O quão completo está o guia aparece aqui quando os seus canais carregarem.",
+  "{n} of {m} channels have a guide.":
+      "{n} de {m} canais têm guia.",
+  "Your playlist's own guide loads by itself and updates on its own. It shows what is on now and next on each channel.":
+      "O guia da sua lista carrega e atualiza-se sozinho. Mostra o que está a dar agora e a seguir em cada canal.",
+  "Skip TV guide":
+      "Saltar o guia de TV",
+  "Tick the countries you want, pick Add, then press Back to go on.":
+      "Assinale os países que quer, escolha Adicionar e prima Voltar para continuar.",
+  "Only {p} % of your channels have a guide. Free guides by country can fill many of the others: the countries your groups name are ticked already.":
+      "Apenas {p} % dos seus canais têm guia. Os guias gratuitos por país podem preencher muitos outros: os países indicados pelos seus grupos já estão assinalados.",
+  "Add free guides":
+      "Adicionar guias gratuitos",
+  "Guide updates":
+      "Atualizações do guia",
+  "How often the guide downloads again. Every 12 hours suits most playlists; a slow box is happier with fewer updates.":
+      "Com que frequência o guia é transferido de novo. De 12 em 12 horas serve à maioria das listas; uma box lenta fica melhor com menos atualizações.",
+  "The guide and your playlists stay fresh overnight, ready when you open the app.":
+      "O guia e as suas listas ficam atualizados durante a noite, prontos quando abrir a app.",
+  "Your own media server: Jellyfin, Emby, Plex or Silo.":
+      "O seu próprio servidor multimédia: Jellyfin, Emby, Plex ou Silo.",
+  "A V-Musik server: an Android box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
+      "Um servidor V-Musik: uma box Android ou um computador com VesperTV partilha o seu V-Musik. Adicione o respetivo endereço como a um servidor Jellyfin.",
+  "Trakt or Simkl: your watch list and what you watched, as rows.":
+      "Trakt ou Simkl: a sua lista para ver e o que já viu, em filas.",
+  "Media Hub plays films and shows from sources you add yourself. VesperTV comes with no content of its own. You can add them now or later in Settings > Media Hub sources.":
+      "O Media Hub reproduz filmes e séries de fontes que adiciona você mesmo. O VesperTV não traz conteúdo próprio. Pode adicioná-las agora ou mais tarde em Definições > Fontes do Media Hub.",
+  "Skip Media Hub":
+      "Saltar o Media Hub",
+  "Add a source, then press Back to go on.":
+      "Adicione uma fonte e prima Voltar para continuar.",
+  "When you are done here, press Back to go on.":
+      "Quando terminar aqui, prima Voltar para continuar.",
+  "Skip V-Musik":
+      "Saltar o V-Musik",
+  "A longer swipe moves the selection: a light touch does nothing.":
+      "É preciso deslizar mais para mover a seleção: um toque leve não faz nada.",
+  "Right for most people. VesperTV starts on this one.":
+      "Adequado para a maioria das pessoas. O VesperTV começa com esta definição.",
+  "The lightest touch moves the selection.":
+      "O toque mais leve move a seleção.",
+  "Try a swipe after picking: it changes at once.":
+      "Experimente deslizar depois de escolher: a mudança é imediata.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -5946,4 +6147,11 @@ const Map<String, String> kPtStreams = {
       "O YouTube Music terminou a tua sessão: inicia sessão novamente",
   "V-Musik downloads no songs: they play from YouTube Music.":
       "O V-Musik não descarrega músicas: tocam a partir do YouTube Music.",
+  // Setup walkthrough: Media Hub, V-Musik, TV guide, devices (The Senate).
+  "Add-ons, by their link (it ends with manifest.json). Several links at once work too.":
+      "Add-ons, pela ligação (termina em manifest.json). Várias ligações de uma vez também funcionam.",
+  "Import from Stremio: sign in once, then pick your add-ons.":
+      "Importar do Stremio: inicie sessão uma vez e escolha os seus add-ons.",
+  "V-Musik is the music tab. Sign in for your own quick picks, playlists and library, or bring your Spotify playlists. Both are optional and stay in V-Musik settings.":
+      "O V-Musik é o separador de música. Inicie sessão para as suas escolhas rápidas, listas e biblioteca, ou traga as suas listas do Spotify. Ambos são opcionais e ficam nas definições do V-Musik.",
 };

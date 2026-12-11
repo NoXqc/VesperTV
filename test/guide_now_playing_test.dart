@@ -94,6 +94,18 @@ class _Playlist extends PlaylistManager {
 class _Epg extends EpgService {
   _Epg(super.storage);
   final _now = DateTime.now();
+
+  /// Where the narrow blocks start: 5 minutes ago, but never before the
+  /// half-hour the guide opens scrolled to. A block starting off the left
+  /// edge draws its box from the view's edge (the sticky title), which
+  /// leaves less room: for 5 minutes after every :00 and :30 the tag hid
+  /// and "a narrow block keeps its title" failed (12:30:29, 2026-12-11).
+  late final _narrowStart = () {
+    final slot = DateTime(_now.year, _now.month, _now.day, _now.hour,
+        _now.minute - _now.minute % 30);
+    final fiveAgo = _now.subtract(const Duration(minutes: 5));
+    return fiveAgo.isBefore(slot) ? slot : fiveAgo;
+  }();
   late final _programmes = <String, List<EpgProgram>>{
     'a.ca': [
       EpgProgram(
@@ -112,16 +124,16 @@ class _Epg extends EpgService {
       EpgProgram(
           channelId: 'd.ca',
           title: _shortTitle,
-          start: _now.subtract(const Duration(minutes: 5)),
-          stop: _now.add(const Duration(minutes: 15))),
+          start: _narrowStart,
+          stop: _narrowStart.add(const Duration(minutes: 20))),
     ],
     // 10 minutes (60 px): only the title fits.
     'e.ca': [
       EpgProgram(
           channelId: 'e.ca',
           title: _tinyTitle,
-          start: _now.subtract(const Duration(minutes: 5)),
-          stop: _now.add(const Duration(minutes: 5))),
+          start: _narrowStart,
+          stop: _narrowStart.add(const Duration(minutes: 10))),
     ],
     'c.ca': [
       EpgProgram(
