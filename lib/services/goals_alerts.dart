@@ -32,7 +32,11 @@ class GoalAlertNotice {
 class _ScoreSample {
   _ScoreSample(
       this.score, this.state, this.at, this.owner, this.start, this.gameKey,
-      {int? peak, this.goalAt, this.goalPreviousScore, this.overturnedAt})
+      {int? peak,
+      this.goalAt,
+      this.goalPreviousScore,
+      this.overturnedAt,
+      this.dropAt})
       : peak = peak ?? score;
   final int score;
   final GameState state;
@@ -50,9 +54,20 @@ class _ScoreSample {
   /// one is a real goal even though it doesn't beat [peak] (1-0, disallowed
   /// to 0-0, a real goal makes it 1-0 again).
   final DateTime? overturnedAt;
+
+  /// The first poll that showed this team back at its pre-goal score. One
+  /// such poll proves nothing (a scoreboard copy a poll old, a cached
+  /// fallback, gives exactly that): "disallowed" is raised only when a poll
+  /// at least [_confirmDrop] later still shows it (owner, 1262: a Habs goal
+  /// that stood was reported disallowed, 3-3).
+  final DateTime? dropAt;
 }
 
 const _reboundWindow = Duration(minutes: 2);
+
+/// How long a drop back to the pre-goal score has to stand before the goal
+/// is reported disallowed.
+const _confirmDrop = Duration(seconds: 45);
 
 class _MatchScoreWatch {
   const _MatchScoreWatch(this.league, this.id, this.start);
@@ -125,7 +140,8 @@ class GoalsAlerts extends ChangeNotifier {
             goalPreviousScore: item['goalPreviousScore'] is int
                 ? item['goalPreviousScore'] as int
                 : null,
-            overturnedAt: DateTime.tryParse('${item['overturnedAt']}'));
+            overturnedAt: DateTime.tryParse('${item['overturnedAt']}'),
+            dropAt: DateTime.tryParse('${item['dropAt']}'));
       }
     } catch (_) {/* Invalid samples are a silent first baseline. */}
   }
@@ -325,6 +341,8 @@ class GoalsAlerts extends ChangeNotifier {
     _busyEpoch = epoch;
     try {
       final all = <SportsGame>[];
+      // Leagues whose scoreboard fell back to an older cached copy this poll.
+      final fellBack = <String>{};
       final todo = leagues.values.toList();
       var index = 0;
       Future<void> worker() async {
@@ -369,7 +387,12 @@ class GoalsAlerts extends ChangeNotifier {
           }
           for (final day in dates) {
             try {
+              final fallbacks = SportsService.instance.fallbackCount(league.id);
               all.addAll(await _loadGames([league], day));
+              if (SportsService.instance.fallbackCount(league.id) !=
+                  fallbacks) {
+                fellBack.add(league.id);
+              }
             } catch (_) {
               /* Preserve samples through a temporary feed failure. */
             }
@@ -416,9 +439,16 @@ class GoalsAlerts extends ChangeNotifier {
           final key = '${game.league.id}:${game.id}|${team.id}';
           final score = team.id == game.home.id ? home : away;
           final previous = _scores[key];
+          // A goal waiting to be reviewed, and this league's scoreboard is
+          // an older cached copy (a failed fetch): no news, so it can
+          // neither show a drop nor stand in for the poll that confirms it.
+          if (previous?.goalAt != null && fellBack.contains(game.league.id)) {
+            continue;
+          }
           var goalAt = previous?.goalAt;
           var goalPreviousScore = previous?.goalPreviousScore;
           var overturnedAt = previous?.overturnedAt;
+          var dropAt = previous?.dropAt;
           final afterOverturn = overturnedAt != null &&
               at.difference(overturnedAt) > _reboundWindow;
           final eligible = game.state == GameState.live ||
@@ -435,39 +465,65 @@ class GoalsAlerts extends ChangeNotifier {
             goalAt = at;
             goalPreviousScore = previous.score;
             overturnedAt = null;
+            dropAt = null;
             notices.add(GoalAlertNotice(
                 viewerId: viewer,
                 game: game,
                 team: team,
                 observedAt: at,
                 previousScore: previous.score));
-          } else if (previous != null &&
-              game.state == GameState.live &&
-              previous.state == GameState.live &&
-              game.league.sport != 'basketball' &&
-              score < previous.score &&
-              goalAt != null &&
-              !at.isBefore(goalAt) &&
-              at.difference(goalAt) <= const Duration(minutes: 15) &&
-              score == goalPreviousScore) {
-            notices.add(GoalAlertNotice(
-                viewerId: viewer,
-                game: game,
-                team: team,
-                observedAt: at,
-                previousScore: previous.score,
-                overturned: true));
-            // Consume the matching goal, including across headless restarts.
-            goalAt = null;
-            goalPreviousScore = null;
-            overturnedAt = at;
+          } else if (previous != null) {
+            final label = '${game.league.id} '
+                '${game.away.abbreviation}-${game.home.abbreviation}';
+            final watching = game.state == GameState.live &&
+                previous.state == GameState.live &&
+                game.league.sport != 'basketball' &&
+                goalAt != null &&
+                !at.isBefore(goalAt) &&
+                at.difference(goalAt) <= const Duration(minutes: 15);
+            if (watching && score == goalPreviousScore) {
+              final since = dropAt;
+              if (since == null) {
+                // The first poll back at the pre-goal score: wait for a
+                // later one (a scoreboard copy a poll old shows this too).
+                if (score < previous.score) {
+                  dropAt = at;
+                  debugPrint(
+                      'GoalsAlert: $label drop to $score seen, waiting');
+                }
+              } else if (at.difference(since) >= _confirmDrop) {
+                debugPrint('GoalsAlert: $label drop to $score confirmed');
+                notices.add(GoalAlertNotice(
+                    viewerId: viewer,
+                    game: game,
+                    team: team,
+                    observedAt: at,
+                    previousScore: previous.peak,
+                    overturned: true));
+                // Consume the matching goal, including across headless
+                // restarts.
+                goalAt = null;
+                goalPreviousScore = null;
+                overturnedAt = at;
+                dropAt = null;
+              }
+              // Else a poll closer than the confirmation (a quick manual
+              // refresh): keep waiting.
+            } else if (dropAt != null) {
+              // Back up (or the game moved on) before it was confirmed.
+              if (watching) {
+                debugPrint('GoalsAlert: $label back up, ignored');
+              }
+              dropAt = null;
+            }
           }
           _scores[key] = _ScoreSample(
               score, game.state, at, owner, game.start, gameKey(game),
               peak: math.max(score, previous?.peak ?? score),
               goalAt: goalAt,
               goalPreviousScore: goalPreviousScore,
-              overturnedAt: overturnedAt);
+              overturnedAt: overturnedAt,
+              dropAt: dropAt);
         }
       }
       while (_scores.length > 512) {
@@ -500,7 +556,9 @@ class GoalsAlerts extends ChangeNotifier {
                 if (entry.value.goalPreviousScore != null)
                   'goalPreviousScore': entry.value.goalPreviousScore,
                 if (entry.value.overturnedAt != null)
-                  'overturnedAt': entry.value.overturnedAt!.toIso8601String()
+                  'overturnedAt': entry.value.overturnedAt!.toIso8601String(),
+                if (entry.value.dropAt != null)
+                  'dropAt': entry.value.dropAt!.toIso8601String()
               }
           ]
         });

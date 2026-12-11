@@ -110,6 +110,18 @@ class SportsService {
   final Map<String, _CacheEntry> _cache = {};
   final Map<String, Future<List<SportsGame>>> _inFlight = {};
   final Set<String> _failedScheduleKeys = {};
+
+  /// Times a league's scoreboard fetch failed and an older cached copy (of
+  /// any age: a copy is kept for the session) was handed back instead.
+  /// Goal alerts compare it around a poll: a copy a poll old would show a
+  /// goal gone ([GoalsAlerts]).
+  final Map<String, int> _fallbacks = {};
+  int fallbackCount(String leagueId) => _fallbacks[leagueId] ?? 0;
+
+  /// Tests: a fetch of [leagueId] fell back to an older copy.
+  @visibleForTesting
+  void debugCountFallback(String leagueId) =>
+      _fallbacks[leagueId] = fallbackCount(leagueId) + 1;
   bool _cflScheduleKnown = false;
 
   /// Empty is safe to hide only after every date needed for the local day
@@ -222,6 +234,7 @@ class SportsService {
       debugPrint('SportsService: CFL scores failed: $e');
       _cflScheduleKnown = false;
       lastError = tr('Some scores could not be loaded. Check the connection.');
+      _fallbacks['cfl'] = fallbackCount('cfl') + 1;
       return _cfl.cachedGames;
     }
   }
@@ -928,6 +941,7 @@ class SportsService {
       debugPrint('SportsService: ${league.id} ${_espnDate(date)} failed: $e');
       _failedScheduleKeys.add(key);
       lastError = _failureText(e);
+      _fallbacks[league.id] = fallbackCount(league.id) + 1;
       return _cache[key]?.games ?? const [];
     }
   }

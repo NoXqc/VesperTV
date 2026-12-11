@@ -23,6 +23,7 @@ Future<PhoneGoalPollResult> pollPhoneGoals(
   required Future<bool> Function(StorageService, String?, String) save,
   required Future<void> Function(StorageService, GoalAlertNotice) post,
   Future<List<SportsGame>> Function(List<SportsLeague>, DateTime)? loadGames,
+  DateTime Function()? now,
 }) async {
   final viewers = items.map((i) => i['viewer']).whereType<String>().toSet();
   final finished = <String>{};
@@ -48,6 +49,7 @@ Future<PhoneGoalPollResult> pollPhoneGoals(
               '${item['key']}':
                   DateTime.fromMillisecondsSinceEpoch(item['startAt'] as int)
         },
+        now: now,
         loadGames: loadGames);
     goals.canPoll = allowed;
     goals.saveCheckpoint = (expected, data) => save(storage, expected, data);
