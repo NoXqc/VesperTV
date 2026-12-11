@@ -2702,6 +2702,14 @@ class StorageService {
   Future<void> setEpgLastUpdated(DateTime time) =>
       _prefs.setString(AppConstants.keyEpgLastUpdated, time.toIso8601String());
 
+  /// When the stored guide runs out (`GuideRunsOut.toJson`), null when
+  /// never measured.
+  String? getEpgRunsOut() => _prefs.getString(AppConstants.keyEpgRunsOut);
+
+  Future<void> setEpgRunsOut(String? json) => json == null
+      ? _prefs.remove(AppConstants.keyEpgRunsOut)
+      : _prefs.setString(AppConstants.keyEpgRunsOut, json);
+
   // --- Full catalog sync (per playlist) -----------------------------------
   // Sync frequency itself lives directly on PlaylistProfile.syncFrequencyDays
   // now (see StorageService.setPlaylists) — only the "when did it last
@@ -3114,6 +3122,7 @@ class StorageService {
   static const _transferSkipExact = {
     AppConstants.keyEpgCache,
     AppConstants.keyEpgLastUpdated,
+    AppConstants.keyEpgRunsOut,
     AppConstants.keyLayoutMode,
     AppConstants.keyWindowsWindowed,
     AppConstants.keyWindowsBounds,
@@ -3250,6 +3259,7 @@ class StorageService {
   static const _backupSkipExact = {
     AppConstants.keyEpgCache,
     AppConstants.keyEpgLastUpdated,
+    AppConstants.keyEpgRunsOut,
     AppConstants.keyPinFailCount,
     AppConstants.keyPinLockedUntil,
     AppConstants.keyCloudTransfer,
@@ -3694,6 +3704,7 @@ class StorageService {
   Future<void> clearCache() async {
     await _prefs.remove(AppConstants.keyEpgCache);
     await _prefs.remove(AppConstants.keyEpgLastUpdated);
+    await _prefs.remove(AppConstants.keyEpgRunsOut);
     await _prefs.remove(AppConstants.keyLastFullSyncAt);
     final positionKeys = _prefs
         .getKeys()

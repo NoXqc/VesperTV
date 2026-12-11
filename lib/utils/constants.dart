@@ -350,6 +350,9 @@ class AppConstants {
       'nox_migrated_multi_playlist';
   static const String keyEpgCache = 'nox_epg_cache';
   static const String keyEpgLastUpdated = 'nox_epg_last_updated';
+
+  /// When the stored guide runs out (`GuideRunsOut`), device-only.
+  static const String keyEpgRunsOut = 'vesper_epg_runs_out';
   static const String keyLastChannelId = 'nox_last_channel_id';
   static const String keyLastPositionPrefix = 'nox_last_position_';
   static const String keyLastDurationPrefix = 'nox_last_duration_';

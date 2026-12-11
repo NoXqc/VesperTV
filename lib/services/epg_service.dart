@@ -16,6 +16,7 @@ import 'user_activity.dart';
 import '../utils/constants.dart';
 import 'epg_database.dart';
 import 'epg_channel_info.dart';
+import 'guide_runs_out.dart';
 import 'playlist_user_agent.dart';
 import 'programme_search.dart';
 import 'xmltv_parser.dart';
@@ -433,6 +434,17 @@ class EpgService extends ChangeNotifier {
       _nowPlayingCatalog[normalizeEpgId(id)];
 
   DateTime? lastUpdated;
+
+  /// When the stored guide runs out, measured after each update
+  /// ([_measureRunsOut]); a guide that runs out before the next scheduled
+  /// update updates early ([runsOutTick]). Null when never measured.
+  GuideRunsOut? runsOut;
+
+  /// Told when [runsOut] changes: the closed-app job's next due time
+  /// (`ContentUpdates.saveNextDue`) follows it.
+  static void Function()? guideScheduleChanged;
+
+  Timer? _runsOutTimer;
   bool isLoading = false;
   String? error;
 
@@ -498,6 +510,7 @@ class EpgService extends ChangeNotifier {
 
   Future<void> _init() async {
     lastUpdated = _storage.getEpgLastUpdated();
+    runsOut = GuideRunsOut.fromJson(_storage.getEpgRunsOut());
     // Leftover from the pre-database JSON cache — tens of MB on a big feed.
     unawaited(_storage
         .deleteCacheFile(AppConstants.cacheFileEpgPrograms)
@@ -598,6 +611,94 @@ class EpgService extends ChangeNotifier {
       _refreshTimer =
           Timer.periodic(interval, (_) => unawaited(autoRefreshTick()));
     });
+    // Never measured (a guide stored before this build): measured off the
+    // launch, then an early update if it already ran out.
+    if (runsOut == null && lastUpdated != null) {
+      _runsOutTimer?.cancel();
+      _runsOutTimer = Timer(const Duration(seconds: 20), () async {
+        await _measureRunsOut(since: lastUpdated);
+        _scheduleRunsOut();
+      });
+    } else {
+      _scheduleRunsOut();
+    }
+  }
+
+  /// Tests: the launch's measure of a guide stored before this build.
+  @visibleForTesting
+  Future<void> debugMeasureRunsOut({DateTime? since}) =>
+      _measureRunsOut(since: since);
+
+  /// When the next update is due on the interval alone.
+  DateTime? get _scheduledUpdate => lastUpdated?.add(_autoInterval);
+
+  /// When the guide updates before it runs out: [GuideRunsOut.lead] before
+  /// [runsOut], at most once an hour, only when that comes before the next
+  /// scheduled update. Null = the interval's update comes first.
+  DateTime? runsOutDue() {
+    final scheduled = _scheduledUpdate;
+    if (scheduled == null) return null;
+    return runsOut?.earlyDue(
+        scheduled: scheduled, lastStart: _lastUpdateStart ?? lastUpdated);
+  }
+
+  void _scheduleRunsOut() {
+    _runsOutTimer?.cancel();
+    _runsOutTimer = null;
+    if (_sourcesProvider == null) return;
+    final due = runsOutDue();
+    if (due == null) return;
+    var delay = due.difference(DateTime.now());
+    if (delay < _minFirstRefreshDelay) delay = _minFirstRefreshDelay;
+    _runsOutTimer = Timer(delay, () => unawaited(runsOutTick()));
+  }
+
+  /// The early update: the stored guide runs out before the next scheduled
+  /// update ([runsOutDue] has come). True when it updated. [now]: tests.
+  Future<bool> runsOutTick({DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    if (isLoading) return false;
+    final due = runsOutDue();
+    final ends = runsOut;
+    if (due == null || ends == null || due.isAfter(at)) {
+      _scheduleRunsOut();
+      return false;
+    }
+    final scheduled = _scheduledUpdate;
+    debugPrint('EpgService: updating early: guide ${ends.host} runs out '
+        '${GuideRunsOut.clock(ends.endsAt)} (${ends.channels} channel(s)), '
+        'the next update was due '
+        '${scheduled == null ? '?' : GuideRunsOut.clock(scheduled)}');
+    // Marked first: if this update brings no later listings, the next
+    // measure keeps the mark and the interval takes over again.
+    runsOut = ends.tried();
+    await _storage.setEpgRunsOut(runsOut!.toJson());
+    await refreshAll();
+    return true;
+  }
+
+  /// Measures when the stored guide runs out ([GuideRunsOut.measure]);
+  /// [since]: when it was downloaded, if not just now.
+  Future<void> _measureRunsOut({DateTime? since}) async {
+    try {
+      final now = DateTime.now();
+      final stops = await _db.lastStopPerChannel();
+      final measured =
+          GuideRunsOut.measure(stops, now, since: since)?.keepTried(runsOut);
+      runsOut = measured;
+      await _storage.setEpgRunsOut(measured?.toJson());
+      final due = runsOutDue();
+      final scheduled = _scheduledUpdate;
+      debugPrint('EpgService: guide runs out '
+          '${measured?.toString() ?? 'never (no listings to come)'}; next '
+          'update ${scheduled == null ? '?' : GuideRunsOut.clock(scheduled)}'
+          '${due == null ? '' : ', early at ${GuideRunsOut.clock(due)}'}'
+          '${measured?.triedEnd == null ? '' : ' (an early update brought '
+              'nothing later)'}');
+      guideScheduleChanged?.call();
+    } catch (e) {
+      debugPrint('EpgService: guide end unknown: $e');
+    }
   }
 
   /// A full update that started less than this before a tick, and loaded,
@@ -624,6 +725,8 @@ class EpgService extends ChangeNotifier {
         loaded != null &&
         !loaded.isBefore(started) &&
         at.difference(started) < minAutoGap(_autoInterval)) {
+      final early = runsOutDue();
+      if (early != null && !early.isAfter(at)) return runsOutTick(now: at);
       debugPrint('EpgService: auto-update skipped: the guide updated '
           '${at.difference(started).inMinutes} min ago');
       return false;
@@ -635,6 +738,8 @@ class EpgService extends ChangeNotifier {
   void stopAutoRefresh() {
     _refreshTimer?.cancel();
     _refreshTimer = null;
+    _runsOutTimer?.cancel();
+    _runsOutTimer = null;
     _retryTimer?.cancel();
     _retryTimer = null;
   }
@@ -907,6 +1012,8 @@ class EpgService extends ChangeNotifier {
         // Search's title list, on the update's own connection (a guide
         // without the title index gets both from buildSearchIndexWhenIdle).
         if (await _db.hasTitleIndex()) await _db.rebuildTitleList();
+        await _measureRunsOut();
+        _scheduleRunsOut();
       }
       await _reloadCaches();
     } finally {
@@ -928,6 +1035,8 @@ class EpgService extends ChangeNotifier {
     _sourceChannels.clear();
     await _db.clearAll();
     lastUpdated = null;
+    runsOut = null;
+    unawaited(_storage.setEpgRunsOut(null));
     _soonRows = {};
     _soonDone.clear();
     _withData = {};
@@ -1529,6 +1638,7 @@ class EpgService extends ChangeNotifier {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _runsOutTimer?.cancel();
     _retryTimer?.cancel();
     _soonTimer?.cancel();
     guideRowsLoaded.dispose();
