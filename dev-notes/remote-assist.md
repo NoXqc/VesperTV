@@ -101,7 +101,7 @@ CHANNEL_DOWN 167, DEL 67, ENTER 66, 0-9 = 7-16, GUIDE 172. The host refuses anyt
   `AssistPointerMapTest.kt`, `test_assist_page.mjs`, and the web page in Chrome against a local relay and
   `assist_host_sim.mjs` (click, held click, right-click, wheel, black bars; the wheel with dispatched `WheelEvent`s).
   **Not run on any box or emulator**: the injected touch and scroll in a real VesperTV are unconfirmed. The web page
-  needs deploying to `/opt/pair-relay/assist.html` (owner's OK).
+  is deployed (2026-12-11, tools/pair_relay/README.md).
 
 ## Web helper page (`tools/pair_relay/assist.html`, 2026-12-09)
 One file, no external script / font / picture (the relay's CSP for `/help`). Its WebCrypto block (between the `ASSIST-CRYPTO-BEGIN` / `END` markers) is assist_crypto.dart's: X25519 -> HKDF -> AES-GCM, same AADs, same check number. Interop is pinned by `tools/pair_relay/assist_vectors.json` (made by `test/assist_web_vectors_test.dart`; rewrite with `ASSIST_VECTORS_WRITE=1` after a deliberate protocol change) and `node tools/pair_relay/test_assist_page.mjs` (the page's crypto gives Dart's key / check number / sealed bytes and opens Dart's seals; its key list = `AssistKeyCodes.allowed`; nothing from outside). `tools/pair_relay/assist_host_sim.mjs <relay url>` is a stand-in for Mom's box to try the page by hand against a local relay (checked in Chrome 2026-12-09: join, check number, picture, keys incl. digits, text, Send log result, Leave, wrong code). Flow: code (6 digits) -> check number + waiting -> screen + pad -> ended words; English / French by `navigator.language`; the bye is sealed ahead so closing the tab can end the session (`pagehide`, keepalive).

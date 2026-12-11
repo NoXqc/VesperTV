@@ -185,6 +185,13 @@ Checked over https: `/help` 200, a full session with `assist_host_sim.mjs` + a s
 frames, keys, bye), a 700 KB frame 204 (900 KB = the relay's 400, not nginx's 413). Rollback: the `relay.py.bak`
 back in place + the nginx backup, `nginx -t`, reload.
 
+## Remote assistance mouse page (deployed 2026-12-11, owner: "Yes")
+
+`assist.html` only (clicks, holds, wheel, right-click = Back; also the undeployed 096f5dc3 wording). The relay reads
+the page on every request: no restart, nginx untouched. Backup `/opt/pair-relay/assist.html.bak.20261211-142136`;
+`test_assist_page.mjs` 12 passed first; https `/help` 200 and the served page's sha256 = the repo file (LF).
+Rollback: the backup back in place.
+
 ## Fresh install (VPS)
 
 ```sh
