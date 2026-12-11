@@ -1214,6 +1214,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           persistSamples: Platform.isAndroid,
           sampleFreshness: const Duration(minutes: 3));
       LiveResumeHint.pillEnabled.value = _storage.getShowResumePill();
+      LiveResumeHint.pillPlace.value = _storage.getResumePillPlace();
       ArchivePosters.pattern = _storage.getArchivePosterPattern();
       // Loads its pack the first time a source list needs it.
       StreamBadges.instance.attach(_storage);

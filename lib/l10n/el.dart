@@ -5702,6 +5702,12 @@ const Map<String, String> kEl = {
   "Get help, or help someone from your phone or TV": "Πάρε βοήθεια ή βοήθησε κάποιον από το τηλέφωνο ή την τηλεόρασή σου",
   "Get help": "Πάρε βοήθεια",
   "Shows a code for someone you trust to type in": "Δείχνει έναν κωδικό που πληκτρολογεί κάποιος που εμπιστεύεσαι",
+  "Reminder position":
+      "Θέση της υπενθύμισης",
+  "Bottom middle":
+      "Κάτω στο κέντρο",
+  "Where the resume reminder sits on the screen.":
+      "Πού εμφανίζεται στην οθόνη η υπενθύμιση συνέχισης.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

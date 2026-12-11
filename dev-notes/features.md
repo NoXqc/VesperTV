@@ -1897,3 +1897,7 @@ would otherwise jump to the top under the remote) and is read again when History
 there: Remove from History (`removeFromHistory`); hold OK on the row: Colour… / Delete watched history… as
 before. The old popup of 10 names (`_showHistoryPopup`) is gone. Settings > Appearance > Live TV > History group
 hides it; hidden while open = the usual fallback group. Tests: test/history_group_test.dart (5).
+
+## The resume reminder: smaller, and where it sits (2026-12-11, `claude/resume-pill-place`)
+
+Owner (a TV photo of the pill over the guide): "can we make it smaller and add the option to move it. Middle bottom. Bottom right". `ResumePill` (live_resume_hint.dart, shared by `LiveResumeHint` and the computers' `DesktopLiveResumeHint`) is about 70 % of the first one (padding 10x5, radius 16, border 1, dot 7, name 11, hint 9.5 with an 11 arrow, 240 wide at most). Settings > Advanced > Info and tips > Reminder position, only while the reminder is on (`resume_pill_place`, device key `vesper_resume_pill_place`, `LiveResumeHint.pillPlace`, moves at once): Bottom middle (default) / Bottom right / Bottom left, 24 px from the edge inside the SafeArea (`resumePillPositioned`); a portrait phone keeps its 104 px bottom clearance. Taps and hold-Right unchanged. 3 strings x 8 (Bottom left / right reused). Tests: test/live_resume_pill_test.dart (10).

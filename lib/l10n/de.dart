@@ -5634,6 +5634,12 @@ const Map<String, String> kDe = {
   "Get help, or help someone from your phone or TV": "Hilfe bekommen oder jemandem von deinem Handy oder Fernseher aus helfen",
   "Get help": "Hilfe bekommen",
   "Shows a code for someone you trust to type in": "Zeigt einen Code, den eine vertraute Person eingibt",
+  "Reminder position":
+      "Position der Erinnerung",
+  "Bottom middle":
+      "Unten Mitte",
+  "Where the resume reminder sits on the screen.":
+      "Wo die Erinnerung zum Fortsetzen auf dem Bildschirm erscheint.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -5557,6 +5557,12 @@ const Map<String, String> kUk = {
   "Get help, or help someone from your phone or TV": "Отримайте допомогу або допоможіть комусь зі свого телефона чи телевізора",
   "Get help": "Отримати допомогу",
   "Shows a code for someone you trust to type in": "Показує код, який вводить довірена людина",
+  "Reminder position":
+      "Розташування нагадування",
+  "Bottom middle":
+      "Унизу посередині",
+  "Where the resume reminder sits on the screen.":
+      "Де на екрані з’являється нагадування про відновлення.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

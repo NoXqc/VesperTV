@@ -2916,6 +2916,25 @@ class SettingsCatalog {
                       LiveResumeHint.pillEnabled.value = v;
                       await _storage.setShowResumePill(v);
                     })),
+            // Only while the reminder is on (owner, 2026-12-11: "make it
+            // smaller and add the option to move it. Middle bottom.
+            // Bottom right").
+            if (_storage.getShowResumePill())
+              SettingsChoice(
+                  id: 'resume_pill_place',
+                  icon: Icons.open_with,
+                  title: tr('Reminder position'),
+                  help: tr('Where the resume reminder sits on the screen.'),
+                  options: [
+                    SettingsOption('middle', tr('Bottom middle')),
+                    SettingsOption('right', tr('Bottom right')),
+                    SettingsOption('left', tr('Bottom left')),
+                  ],
+                  selected: _storage.getResumePillPlace(),
+                  onPick: (v) => _save(() async {
+                        LiveResumeHint.pillPlace.value = v;
+                        await _storage.setResumePillPlace(v);
+                      })),
           ]),
           // Numbers kept on screen while a stream plays, like a game's
           // performance overlay (widgets/data_pool_overlay.dart).

@@ -62,6 +62,11 @@ class LiveResumeHint extends StatefulWidget {
   /// hold-Right gesture keeps working.
   static final ValueNotifier<bool> pillEnabled = ValueNotifier(true);
 
+  /// Settings > Playback > "Reminder position": 'middle' (bottom middle,
+  /// the default), 'right' or 'left' (24 px from that edge). Device-only,
+  /// like the switch; the pill moves at once.
+  static final ValueNotifier<String> pillPlace = ValueNotifier('middle');
+
   /// Whether a pill may be drawn right now (setting on, no screen hiding it).
   static bool get pillAllowed => pillEnabled.value && hiddenBy.value == 0;
 
@@ -112,6 +117,7 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
     _playback.addListener(_onPlaybackChanged);
     LiveResumeHint.hiddenBy.addListener(_onHiddenChanged);
     LiveResumeHint.pillEnabled.addListener(_onHiddenChanged);
+    LiveResumeHint.pillPlace.addListener(_onHiddenChanged);
     // Two earlier versions of this each got half of it right and not the
     // other — see [_handleGlobalKey] for why neither the pill's own
     // "consume everything, synthesize a substitute on release" pattern
@@ -132,6 +138,7 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
     _playback.removeListener(_onPlaybackChanged);
     LiveResumeHint.hiddenBy.removeListener(_onHiddenChanged);
     LiveResumeHint.pillEnabled.removeListener(_onHiddenChanged);
+    LiveResumeHint.pillPlace.removeListener(_onHiddenChanged);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleGlobalKey);
     _holdTimer?.cancel();
     super.dispose();
@@ -288,91 +295,115 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
           bottom: 24, left: 0, right: 0, child: SizedBox.shrink());
     }
 
-    // Portrait phone: clear TvHomeScreen's bottom tab bar.
-    final size = MediaQuery.sizeOf(context);
-    final phonePortrait = size.width < 600 && size.height > size.width;
-    return Positioned(
-      bottom: phonePortrait ? 104 : 24,
-      left: 0,
-      right: 0,
-      child: Center(
-        child: SafeArea(
-          top: false,
-          // A sibling of the Navigator has no Material ancestor, so plain
-          // Text here fell back to Flutter's debug style (yellow double
-          // underline, monospace). The transparent Material supplies the
-          // app's normal text style.
-          child: Material(
-            type: MaterialType.transparency,
-            child: GestureDetector(
-              onTap: _resume,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.black87,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: Theme.of(context).colorScheme.primary, width: 1.5),
-                ),
-                child: Row(
+    return resumePillPositioned(
+        context,
+        GestureDetector(
+          onTap: _resume,
+          child: ResumePill(name: channel.name, hint: ResumePill.holdRight()),
+        ));
+  }
+}
+
+/// The reminder itself: a small dark pill with a red dot, the channel's name
+/// and, under it, how to resume. About 70 % of its first size (owner,
+/// 2026-12-11: "can we make it smaller"); still readable on a TV's 960 x 540
+/// canvas. [LiveResumeHint] (Android) and `DesktopLiveResumeHint` (computers,
+/// Apple) draw it the same.
+class ResumePill extends StatelessWidget {
+  const ResumePill(
+      {super.key, required this.name, required this.hint, this.trailing});
+
+  final String name;
+
+  /// The line under the name ([holdRight], [click]).
+  final Widget hint;
+
+  /// After the text (a computer's full-screen icon).
+  final Widget? trailing;
+
+  static const _hintStyle = TextStyle(color: Colors.white70, fontSize: 9.5);
+
+  /// "Hold > to resume": the D-pad's Right.
+  static Widget holdRight() => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(tr('Hold '), style: _hintStyle),
+          const Icon(Icons.keyboard_arrow_right,
+              color: Colors.white70, size: 11),
+          Text(tr(' to resume'), style: _hintStyle),
+        ],
+      );
+
+  /// A mouse's "Click to resume".
+  static Widget click() => Text(tr('Click to resume'), style: _hintStyle);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.black87,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+              color: Theme.of(context).colorScheme.primary, width: 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.circle, color: Colors.redAccent, size: 7),
+            const SizedBox(width: 6),
+            // Flexible inside the cap: a long name shortens, the line under
+            // it stays whole.
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 240),
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.circle, color: Colors.redAccent, size: 10),
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 320),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            channel.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600),
-                          ),
-                          // Was a single line ending in "— hold ▶ to resume"
-                          // — reported directly as confusing on two counts:
-                          // the ▶ glyph reads as "the remote's physical
-                          // Play/Pause button", not "the D-pad's Right
-                          // button" (what actually resumes here — see
-                          // [_handleGlobalKey]), and a long channel name
-                          // pushed the instruction itself off the end,
-                          // truncated. A real right-arrow icon, on its own
-                          // smaller second line, fixes both — nothing left
-                          // to truncate away, and the icon actually matches
-                          // the key being held.
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                tr('Hold '),
-                                style: const TextStyle(
-                                    color: Colors.white70, fontSize: 11),
-                              ),
-                              const Icon(Icons.keyboard_arrow_right,
-                                  color: Colors.white70, size: 14),
-                              Text(
-                                tr(' to resume'),
-                                style: const TextStyle(
-                                    color: Colors.white70, fontSize: 11),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600),
                     ),
+                    hint,
                   ],
                 ),
               ),
             ),
-          ),
+            if (trailing case final trailing?) ...[
+              const SizedBox(width: 8),
+              trailing,
+            ],
+          ],
         ),
-      ),
-    );
-  }
+      );
+}
+
+/// Where [pill] sits: [LiveResumeHint.pillPlace] (bottom middle, or 24 px
+/// from the right / left edge), inside the safe area; [clearTabBar] lifts it
+/// above a portrait phone's tab bar. Always a Positioned (see the comment in
+/// [_LiveResumeHintState.build]).
+Widget resumePillPositioned(BuildContext context, Widget pill,
+    {bool clearTabBar = true}) {
+  final size = MediaQuery.sizeOf(context);
+  final phonePortrait =
+      clearTabBar && size.width < 600 && size.height > size.width;
+  final bottom = phonePortrait ? 104.0 : 24.0;
+  // A sibling of the Navigator has no Material ancestor, so plain Text here
+  // fell back to Flutter's debug style (yellow double underline, monospace).
+  // The transparent Material supplies the app's normal text style.
+  final body = SafeArea(
+    top: false,
+    child: Material(type: MaterialType.transparency, child: pill),
+  );
+  return switch (LiveResumeHint.pillPlace.value) {
+    'right' => Positioned(bottom: bottom, right: 24, child: body),
+    'left' => Positioned(bottom: bottom, left: 24, child: body),
+    _ => Positioned(
+        bottom: bottom, left: 0, right: 0, child: Center(child: body)),
+  };
 }
