@@ -1021,9 +1021,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   static const _liveStylesChoice = '__live__';
 
   /// Colour… on Favourites / History / Catch-up / Recently added: kept with
-  /// the own groups' colours under these keys (the rows' sentinels; History
-  /// has none of its own).
+  /// the own groups' colours under these keys (the rows' sentinels). Also
+  /// the History group's own sentinel since it opens in the guide like the
+  /// others (owner, 2026-12-10; it was a popup of 10 names).
   static const _historyColorKey = '__history__';
+
+  /// The History group's channels while it shows: read when it opens and
+  /// kept until another group shows, so a channel played from it doesn't
+  /// jump to the top under the remote. Remove from History and Delete
+  /// watched history change it in place.
+  List<Channel>? _historySnapshot;
+  static const _historyGroupMax = 30;
 
   /// A saved colour id that names a live style ([LiveGroupStyles]), else
   /// null.
@@ -1791,6 +1799,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onPressed: () => Navigator.of(context).pop('uncopy'),
               child: Text(tr('Remove from {group}', {'group': copyGroup})),
             ),
+          if (group == _historyColorKey)
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('unhistory'),
+              child:
+                  Text(tr('Remove from {group}', {'group': tr('History')})),
+            ),
           if (RecordingService.supported && recording != null)
             TvDialogOption(
               onPressed: () => Navigator.of(context).pop('record'),
@@ -1931,6 +1945,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       case 'uncopy':
         final from = _effectiveLiveGroup(playlist);
         if (from != null) await playlist.removeCopyFrom(channel, from);
+      case 'unhistory':
+        await playbackNow.removeFromHistory(channel);
+        if (!mounted) return;
+        setState(() =>
+            _historySnapshot?.removeWhere((c) => c.id == channel.id));
       case 'ungroup':
         await playlist.moveChannelToGroup(channel, null);
         if (!mounted) return;
@@ -3329,7 +3348,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         _selectedGroup = group;
         _guideFocus.value = (null, null);
       });
-      if (group == _catchupGroupSentinel || group == _recentGroupSentinel) {
+      if (group == _catchupGroupSentinel ||
+          group == _recentGroupSentinel ||
+          group == _historyColorKey) {
         // Xtream live lists load lazily per playlist (after launch).
         unawaited(context.read<PlaylistManager>().ensureLiveChannelsLoaded());
       }
@@ -3354,7 +3375,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _guideFocus.value = (null, null);
     });
     if (group == null) return;
-    if (group == _catchupGroupSentinel || group == _recentGroupSentinel) {
+    if (group == _catchupGroupSentinel ||
+        group == _recentGroupSentinel ||
+        group == _historyColorKey) {
       // Xtream live lists load lazily per playlist (after launch).
       unawaited(context.read<PlaylistManager>().ensureLiveChannelsLoaded());
       _resetLiveListFocus();
@@ -4476,6 +4499,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// [_restoreLiveFocus] can find the playing channel's index in the exact
   /// same list instead of risking the two falling out of sync.
   List<Channel> _currentLiveChannels(PlaylistManager playlist) {
+    if (_effectiveLiveGroup(playlist) == _historyColorKey) {
+      return List.of(_historySnapshot ??= context
+          .read<PlaybackService>()
+          .recentLiveChannels(limit: _historyGroupMax));
+    }
+    _historySnapshot = null;
     if (_effectiveLiveGroup(playlist) == _catchupGroupSentinel) {
       return _catchupChannels(playlist);
     }
@@ -4569,7 +4598,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // A Catch-up row hidden (Settings) while selected: as if none was.
     if (_selectedGroup != null &&
         (_selectedGroup != _catchupGroupSentinel || _showCatchupGroup) &&
-        (_selectedGroup != _recentGroupSentinel || _showRecentGroup)) {
+        (_selectedGroup != _recentGroupSentinel || _showRecentGroup) &&
+        (_selectedGroup != _historyColorKey || _showHistoryGroup)) {
       return _selectedGroup;
     }
     final groups = _withoutHiddenPlaylists(
@@ -6085,45 +6115,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
   }
 
-  /// "History" row under Favourites: a popup of the last 10 live channels
-  /// watched (same source as the player's Recall, which shows 4). Picking
-  /// one plays it like picking it from the channel list.
-  Future<void> _showHistoryPopup() async {
-    final channels =
-        context.read<PlaybackService>().recentLiveChannels(limit: 10);
-    final picked = await showGlassMenu<Channel>(
-      context: context,
-      builder: (dialogContext) => GlassMenuDialog(
-        title: Text(tr('History')),
-        children: [
-          if (channels.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-              child: Text(tr('No channels watched yet.'),
-                  style: const TextStyle(color: Colors.white70)),
-            ),
-          for (final c in channels)
-            TvDialogOption(
-              autofocus: true,
-              onPressed: () => Navigator.of(dialogContext).pop(c),
-              child: Row(
-                children: [
-                  const Icon(Icons.tv, size: 18, color: Colors.white54),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(c.name,
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-    if (picked == null || !mounted) return;
-    await _selectChannel(picked);
-  }
-
   /// Hold Select on the History row: clears the live channel History only
   /// (Settings > General also clears recent searches). Cancel is focused
   /// first so a stray Select can't wipe anything.
@@ -6152,6 +6143,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (ok != true || !mounted) return;
     await context.read<PlaybackService>().clearRecentlyPlayed(live: true);
     if (!mounted) return;
+    setState(() => _historySnapshot = null);
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(tr('Watched history deleted.'))));
   }
@@ -7036,6 +7028,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               _tab == 'TV' ? _effectiveLiveGroup(playlist) : _selectedGroup) {
               null => tr(_tab == 'TV' ? 'TV' : 'All'),
               _favoritesGroupSentinel => tr('Favourites'),
+              _historyColorKey => tr('History'),
               _catchupGroupSentinel => tr('Catch-up'),
               _recentGroupSentinel => tr('Recently added'),
               final group => group,
@@ -8093,24 +8086,27 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             _onGroupHighlighted(_favoritesGroupSentinel),
                       ),
                     ),
-                    // Hold Select = shortcut to Settings > General's channel-history
-                    // clear (same HoldToActivate-over-InkWell shape as the live list).
+                    // A group like Favourites (owner, 2026-12-10): the
+                    // channels watched last, newest first, in the list or
+                    // guide. Hold Select = Colour… / Delete watched history.
                     if (_showHistoryGroup)
                       HoldToActivate(
-                        onTap: _showHistoryPopup,
+                        onTap: () => _onGroupSelected(_historyColorKey),
                         onHold: () => _specialRowMenu(_historyColorKey),
                         child: _SelectableRow(
                           icon: Icons.history,
                           label: tr('History'),
-                          selected: false,
+                          selected: effectiveGroup == _historyColorKey,
                           collapsed: collapsed,
                           fontSize: _groupFontSize,
                           tint: GroupColor.of(
                               playlist.groupColorOf(null, _historyColorKey)),
                           liveStyleId: _liveStyleIdOf(
                               playlist.groupColorOf(null, _historyColorKey)),
-                          onTap: _showHistoryPopup,
+                          onTap: () => _onGroupSelected(_historyColorKey),
                           onLongPress: () => _specialRowMenu(_historyColorKey),
+                          onHighlight: () =>
+                              _onGroupHighlighted(_historyColorKey),
                         ),
                       ),
                     // Hold Select = which playlists this group shows.
@@ -9630,7 +9626,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           _selectedGroup == _favoritesGroupSentinel
               ? tr(
                   'No favorite channels yet — press Down while watching one to add it.')
-              : _selectedGroup == _catchupGroupSentinel
+              : _selectedGroup == _historyColorKey
+                  ? tr('No channels watched yet.')
+                  : _selectedGroup == _catchupGroupSentinel
                   ? tr('No channels with catch-up.')
                   : _selectedGroup == _recentGroupSentinel
                       ? tr('No channels added in the last 14 days.')

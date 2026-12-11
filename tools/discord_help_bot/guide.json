@@ -192,6 +192,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "728dfd86f873ee62",
+    "category": "Live TV",
+    "title": "The channels you watched, as a group",
+    "answer": "History opens in the list or the Timeline guide like any group: the last 30 channels you watched, newest first, with what's on now. The order stays put while you are in it (a channel you play doesn't jump to the top under the remote) and is updated the next time you open it. Hold OK on a channel there, then Remove from History, takes it off.",
+    "controls": "OK on History",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "00d8e8a6e5b32020",
     "category": "Live TV",
     "title": "Colour or clear channel history",

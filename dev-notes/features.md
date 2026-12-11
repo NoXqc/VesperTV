@@ -1874,3 +1874,13 @@ issue, flutter#154924). Not reproducible on the Android TV emulator. Owner-appro
 - Tests: test/vesper_keyboard_test.dart (keys, formatters, password, holds, Back key / held Back / popRoute / root page,
   arrows after Back, Next, Enter after close, the offer), test/vesper_keyboard_screens_test.dart (Add Playlist, Settings
   search, a dialog field).
+
+## History as a group (2026-12-10)
+Owner: users want History "in the guide as a normal group". The TV tab's History row (sentinel `_historyColorKey`
+= `'__history__'`, also its colour key) now opens in the list / Timeline guide like Favourites: up to 30 live
+channels from `PlaybackService.recentLiveChannels` (newest first; playlists off for the viewer and PIN-locked
+groups left out, as before). `_historySnapshot` freezes the list while the group shows (a channel played from it
+would otherwise jump to the top under the remote) and is read again when History opens next. Hold OK on a channel
+there: Remove from History (`removeFromHistory`); hold OK on the row: Colour… / Delete watched history… as
+before. The old popup of 10 names (`_showHistoryPopup`) is gone. Settings > Appearance > Live TV > History group
+hides it; hidden while open = the usual fallback group. Tests: test/history_group_test.dart (5).
