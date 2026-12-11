@@ -177,7 +177,7 @@ void main() {
             theme: ThemeData.dark(),
             home: const SearchScreen(initialScope: 'all'))));
     await tester.enterText(find.byType(TextField), 'dune');
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
 
     final cards = tester.widgetList<PosterCard>(find.byType(PosterCard));

@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -52,6 +53,17 @@ class VesperKeyboard with TextInputControl {
   static VesperKeyboard? get current => _current;
 
   static bool get isOpen => _current != null;
+
+  /// Counts every remote press the keyboard takes (arrows, OK, repeats), so
+  /// a search can wait for the remote to rest, not only for the letters: the
+  /// way to the next letter takes longer than a short wait, and a search
+  /// that runs on the way stalls this keyboard (owner, 1261).
+  static ValueListenable<int> get presses => _presses;
+  static final _presses = ValueNotifier<int>(0);
+
+  /// Tests: a remote press on the keyboard.
+  @visibleForTesting
+  static void debugPress() => _presses.value++;
 
   final NavigatorState _navigator;
 
@@ -438,10 +450,14 @@ class VesperKeyboard with TextInputControl {
     }
     final arrow = _arrows[key];
     if (arrow != null) {
-      if (event is! KeyUpEvent) _move(arrow, wrap: event is KeyDownEvent);
+      if (event is! KeyUpEvent) {
+        _presses.value++;
+        _move(arrow, wrap: event is KeyDownEvent);
+      }
       return KeyEventResult.handled;
     }
     if (!_isOk(key)) return KeyEventResult.ignored;
+    if (event is! KeyUpEvent) _presses.value++;
     if (event is KeyDownEvent) {
       _press(_focused);
     } else if (event is KeyRepeatEvent) {
