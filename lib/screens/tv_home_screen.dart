@@ -15610,8 +15610,16 @@ class _ChannelLabel extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _IfPlaying(
+      channelId: channel.id,
+      builder: (context, playing) => _content(context, playing));
+
+  /// [playing]: this channel is the one playing (see [_IfPlaying]).
+  Widget _content(BuildContext context, bool playing) {
     final tag = playlistTag;
+    // The top strip (playlist name, Now playing, REC, 4K) takes room above
+    // the row's content.
+    final strip = tag != null || playing;
     // Number, logo and name on one line (TiviMate's guide); Compact UI
     // smaller.
     final logo = _compactUi ? 24.0 : (_largeUi ? 42.0 : 32.0);
@@ -15630,7 +15638,7 @@ class _ChannelLabel extends StatelessWidget {
       height: _TimelineGuideState._rowHeight,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-            8, tag == null ? 0 : (_compactUi ? 11 : 12), 8, 0),
+            8, !strip ? 0 : (_compactUi ? 11 : 12), 8, 0),
         child: Row(
           children: [
             if (number case final n?)
@@ -15669,7 +15677,7 @@ class _ChannelLabel extends StatelessWidget {
               Expanded(
                 child: GuideChannelName(
                   channel: channel,
-                  twoLines: wrap && !(_compactUi && tag != null),
+                  twoLines: wrap && !(_compactUi && strip),
                   style: TextStyle(color: Colors.white, fontSize: fontSize),
                 ),
               ),
@@ -15680,15 +15688,27 @@ class _ChannelLabel extends StatelessWidget {
         ),
       ),
     );
+    final scheme = Theme.of(context).colorScheme;
+    // The playing channel: a faint fill and a bar on the left edge. The
+    // amber "moving" outline stays outermost.
+    final shown = !playing
+        ? row
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.12),
+              border: Border(left: BorderSide(color: scheme.primary, width: 3)),
+            ),
+            child: row,
+          );
     final marked = moving
         ? DecoratedBox(
             decoration: BoxDecoration(
               border: Border.all(color: Colors.amber, width: 2),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: row,
+            child: shown,
           )
-        : row;
+        : shown;
     // The 4K tag sits in the top-right corner, over the row, so it never
     // takes width from the channel name (owner photo, 2026-10-20).
     final corner = Positioned(
@@ -15702,18 +15722,14 @@ class _ChannelLabel extends StatelessWidget {
         ],
       ),
     );
-    if (tag == null) return Stack(children: [marked, corner]);
-    final scheme = Theme.of(context).colorScheme;
-    return Stack(
-      children: [
-        marked,
-        corner,
-        Positioned(
-          top: 2,
-          left: 6,
-          right: 6,
-          child: Align(
-            alignment: Alignment.centerLeft,
+    if (!strip) return Stack(children: [marked, corner]);
+    // One strip for the playlist name and the corner, so they never
+    // overlap: the name keeps its ellipsis, the corner (Now playing, REC,
+    // 4K) scales down in a narrow column.
+    final tagChip = tag == null
+        ? const SizedBox.shrink()
+        : Flexible(
+            flex: 3,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               decoration: BoxDecoration(
@@ -15732,9 +15748,81 @@ class _ChannelLabel extends StatelessWidget {
                 ),
               ),
             ),
+          );
+    return Stack(
+      children: [
+        marked,
+        Positioned(
+          top: 2,
+          left: 6,
+          right: 4,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              tagChip,
+              Flexible(
+                flex: 2,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (playing)
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Container(
+                            margin: const EdgeInsets.only(right: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: scheme.primary),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              tr('Now playing').toUpperCase(),
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                color: scheme.primary,
+                                fontSize: _largeUi ? 10 : 9,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    RecDot(channel: channel, size: 7),
+                    Real4kTag(channelId: channel.id, compact: true),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Tells its [builder] whether [channelId] is the live channel playing
+/// (a catch-up programme counts as its live channel). One `select` per
+/// label: a zap rebuilds only the two labels whose answer changes, never
+/// the TV screen (CLAUDE.md §10, frame cost). Apple TV / iPhone / computers
+/// play nothing through PlaybackService: there the mini player's channel
+/// answers (the rule of `_playingLive` in the TV screen).
+class _IfPlaying extends StatelessWidget {
+  const _IfPlaying({required this.channelId, required this.builder});
+
+  final String channelId;
+  final Widget Function(BuildContext context, bool playing) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final byPlayback = context.select<PlaybackService, bool>(
+        (p) => p.liveChannel?.id == channelId);
+    if (byPlayback || !usesMediaKitTarget) return builder(context, byPlayback);
+    return ValueListenableBuilder<Channel?>(
+      valueListenable: DesktopMiniPlayer.instance.channel,
+      builder: (context, mini, _) => builder(context, mini?.id == channelId),
     );
   }
 }

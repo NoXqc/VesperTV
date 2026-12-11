@@ -1041,6 +1041,19 @@ system for that login check (the M3U download that follows uses the playlist's D
 a playlist added or edited while running on Apple TV / iPhone now (it only did on Android, so a DNS choice waited for
 a restart there), and the remote reaches the pickers with Down from the guide field (WireGuard's was jumped over).
 
+## Now playing in the guide (2026-12-10, Claude, `claude/guide-now-playing`)
+
+Owner: "We should add a *Now playing* on the channel currently playing in the guide". The Timeline guide's channel label
+(`_ChannelLabel`, tv_home_screen.dart) of the live channel that plays wears a **NOW PLAYING** pill (outlined, the theme colour,
+like the player drawer's WATCHING tag; 9 px, 10 on Large), a faint theme-colour fill and a 3 px bar on its left edge (the
+amber "Move" outline stays outermost). The playlist name and the corner (Now playing, REC dot, 4K tag) share ONE top strip so they
+cannot overlap: the name keeps its ellipsis, the corner scales down (French "EN COURS DE LECTURE" in the 136 px Logos only /
+Compact / phone column). A catch-up programme counts as its live channel (`PlaybackService.liveChannel`); on Apple TV /
+iPhone / computers (nothing plays through PlaybackService) the mini player's channel answers, as `_playingLive` does.
+Why a `select` and not a setState: `_IfPlaying` does one `context.select<PlaybackService, bool>` per label, so a zap rebuilds
+only the two labels whose answer changes, never the TV screen (CLAUDE.md §10, frame cost 3 / 18). No new string ("Now playing"
+existed). The plain Live list already marked its playing row and is unchanged. Tests: test/guide_now_playing_test.dart.
+
 ## Logos only (2026-12-04, Claude, `claude/hub-wide-ready`)
 Owner: "Can we add a option to hide channel names keeping the logos only", then "narrower and logo is the way. Build it".
 Settings > Appearance > Live TV > **Logos only** (`AppPreferences.guideLogosOnly`, per viewer `vesper_guide_logos_only`,
