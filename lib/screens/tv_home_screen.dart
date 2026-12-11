@@ -359,6 +359,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// see-through tab pill ([PhonePillLayout]). Refreshed every build.
   bool _frostedPill = false;
 
+  /// The phone's On Demand sub-pill (Movies · Series · Favourites) is open:
+  /// a tap on On Demand opens it, a pick, another slot, a scroll or leaving
+  /// the tab closes it (owner, 1267: "the sub menu pill should disappear
+  /// when a selection has been made. Clicking on demand again will reopen
+  /// it").
+  bool _phoneSubOpen = false;
+
   /// A phone held sideways: the TV layout, but under 500 points tall. The
   /// fixed TV sizes (16 px margins, the title bar, the 160 px preview row)
   /// left room for one guide row on an iPhone 8 / Android phone in
@@ -2695,9 +2702,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// One choice left: On Demand is that tab, the remote stays on it.
   void _openOnDemand() {
     final prefs = context.read<AppPreferences>();
-    final tab = _isOnDemandTab(_tab) && prefs.onDemandTabs.contains(_tab)
-        ? _tab
-        : prefs.onDemandOpens;
+    final tab = _onDemandTarget(prefs);
     if (tab == null) return;
     if (_tab != tab) _onTabChanged(tab);
     if (prefs.onDemandTabs.length < 2) {
@@ -2720,6 +2725,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _focusWhenBuilt(_tabFocusNode(tab), 3);
     }
   }
+
+  /// The tab OK on On Demand lands on: the one on screen when it is an On
+  /// Demand choice, else the default; null = no choice left.
+  String? _onDemandTarget(AppPreferences prefs) =>
+      _isOnDemandTab(_tab) && prefs.onDemandTabs.contains(_tab)
+          ? _tab
+          : prefs.onDemandOpens;
 
   /// Opens the top pill's sub-pill (from [TvTopPill]'s own Down too).
   final _pillController = TvTopPillController();
@@ -2839,15 +2851,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   bool get _touchPreview =>
       Platform.isAndroid && !context.read<AppPreferences>().isTelevision;
 
-  /// [_tabs] minus the content tabs that Settings > Interface hides.
-  /// Watches AppPreferences, so toggling it rebuilds the tabs column.
-  List<String> get _visibleTabs {
-    final prefs = context.watch<AppPreferences>();
-    return _tabs.where((t) => !prefs.isTabHidden(t)).toList();
-  }
-
   void _onTabChanged(String tab, {bool restoreLiveFocus = true}) {
     final prefs = context.read<AppPreferences>();
+    _phoneSubOpen = false;
     if (prefs.isTabHidden(tab)) tab = prefs.fallbackTab;
     _endTabMove(refocus: false);
     ++_browseFocusRequest;
@@ -7096,20 +7102,30 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           child: PhonePillLayout(
             frosted: _frostedPill,
             pill: _buildPhoneTabBar(),
-            body: IndexedStack(
-              index: _phonePage,
-              sizing: StackFit.expand,
-              children: [
-                _tabsScope(collapsed: false),
-                if (_tab == 'Home')
-                  _homeScope()
-                else
-                  _groupsScope(playlist, isBrowseTab, collapsed: false),
-                if (_tab == 'Home')
-                  const SizedBox.shrink()
-                else
-                  _contentScope(playlist, epg, isBrowseTab),
-              ],
+            // The first scroll by the viewer's finger closes On Demand's
+            // choices.
+            body: NotificationListener<ScrollStartNotification>(
+              onNotification: (n) {
+                if (_phoneSubOpen && n.dragDetails != null) {
+                  setState(() => _phoneSubOpen = false);
+                }
+                return false;
+              },
+              child: IndexedStack(
+                index: _phonePage,
+                sizing: StackFit.expand,
+                children: [
+                  _tabsScope(collapsed: false),
+                  if (_tab == 'Home')
+                    _homeScope()
+                  else
+                    _groupsScope(playlist, isBrowseTab, collapsed: false),
+                  if (_tab == 'Home')
+                    const SizedBox.shrink()
+                  else
+                    _contentScope(playlist, epg, isBrowseTab),
+                ],
+              ),
             ),
           ),
         ),
@@ -7154,6 +7170,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       items: [
         RollDownMenuItem(
             value: 'settings', icon: Icons.settings, label: tr('Settings')),
+        // The tabs the viewer moved to More (Settings > Appearance > Tabs).
+        for (final (id, spec) in _shownMoreTabs())
+          if (_phonePillIds.contains(id))
+            RollDownMenuItem(
+                value: 'tab:$id', icon: spec.icon, label: spec.label),
         if (!prefs.hideMultiview)
           RollDownMenuItem(
               value: 'multiview',
@@ -7181,6 +7202,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       ],
     );
     if (!mounted || picked == null) return;
+    if (picked.startsWith('tab:')) {
+      _openPhoneDest(picked.substring(4));
+      return;
+    }
     switch (picked) {
       case 'settings':
         unawaited(_openSettings());
@@ -7203,51 +7228,120 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Widget _buildPhoneTabBar() {
     final prefs = context.watch<AppPreferences>();
     final onTabs = _phonePage != 0;
-    return PhonePillBar(
+    // The same slots as the TV's top pill, in the viewer's tab order and
+    // with its More ([_shownTabs]); Search and Multiview have their own
+    // places on a phone (the header's icon, the ☰ menu) and the tabs moved
+    // to More wait in the ☰ menu ([_phoneMoreTabs]).
+    bool selected(String id) => switch (id) {
+          'Home' => _tab == 'Home',
+          'TV' => onTabs && _tab == 'TV',
+          'ondemand' => onTabs && _isOnDemandTab(_tab),
+          _ => false,
+        };
+    final bar = PhonePillBar(
         frosted: _frostedPill,
         // The screen's SafeArea leaves the bottom to the pill then: the
         // same margin under it either way.
         bottomMinimum: _frostedPill ? _safeMinimum.bottom : 0,
         items: [
-          if (!prefs.homeHidden)
-            PhonePillItem(
-                icon: Icons.home_outlined,
-                label: tr('Home'),
-                selected: _tab == 'Home',
-                onTap: _openHome),
-          for (final tab in _visibleTabs)
-            PhonePillItem(
-                icon: _tabIcons[tab]!,
-                label: _tabLabel(tab),
-                selected: onTabs && _tab == tab,
-                onTap: () {
-                  if (_tab == tab) {
-                    setState(() => _phonePage = 1);
-                  } else {
-                    _onTabChanged(tab);
-                  }
-                }),
-          // Extras always has its slot (owner, 2026-10-18); Settings >
-          // General > Tabs > Hide Extras removes it.
-          if (!prefs.hideArchive)
-            PhonePillItem(
-                icon: Icons.local_movies_outlined,
-                label: tr('Media Hub'),
-                onTap: () {
-                  _returnToTv = true;
-                  _parkLiveChannel(resumeOnReturn: true);
-                  Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const ArchiveScreen()));
-                }),
-          if (!prefs.musicTabHidden)
-            PhonePillItem(
-                icon: Icons.graphic_eq, label: 'V-Musik', onTap: _openMusic),
-          if (!prefs.sportsTabHidden)
-            PhonePillItem(
-                icon: Icons.sports_hockey,
-                label: AppConstants.sportsTabName,
-                onTap: _openSports),
+          for (final (id, spec) in _shownTabs())
+            if (_phonePillIds.contains(id))
+              PhonePillItem(
+                  icon: spec.icon,
+                  label: spec.label,
+                  selected: selected(id),
+                  onTap: () => _openPhoneDest(id)),
         ]);
+    final sub = _phoneOnDemandItems(prefs);
+    if (sub.isEmpty) return bar;
+    // On Demand's choices float just above the pill; the pill part's height
+    // is theirs too, so the page above (or under, frosted) keeps its last
+    // row clear of both ([PhonePillLayout]).
+    return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [PhonePillSubBar(frosted: _frostedPill, items: sub), bar]);
+  }
+
+  /// The main tabs that have a slot on a portrait phone.
+  static const _phonePillIds = {
+    'Home',
+    'TV',
+    'ondemand',
+    'hub',
+    'music',
+    'sports'
+  };
+
+  /// A pill slot (or a ☰ entry): Home, TV, On Demand, Media Hub, V-Musik,
+  /// Sports Trak. A tab already on screen goes on to its groups page.
+  void _openPhoneDest(String id) {
+    if (id == 'ondemand') {
+      _openPhoneOnDemand();
+      return;
+    }
+    // Any other slot closes On Demand's choices.
+    if (_phoneSubOpen) setState(() => _phoneSubOpen = false);
+    switch (id) {
+      case 'Home':
+        _openHome();
+      case 'TV':
+        _phoneShowTab('TV');
+      case 'hub':
+        _openMediaHub();
+      case 'music':
+        _openMusic();
+      case 'sports':
+        unawaited(_openSports());
+    }
+  }
+
+  /// A tap on On Demand: on one of its tabs it opens / closes the choices
+  /// and stays where it is; from another tab it opens the default choice
+  /// with the choices in reach. One choice = that tab, no sub-pill.
+  void _openPhoneOnDemand() {
+    final prefs = context.read<AppPreferences>();
+    final tab = _onDemandTarget(prefs);
+    if (tab == null) return;
+    final many = prefs.onDemandTabs.length > 1;
+    if (_isOnDemandTab(_tab) && _phonePage != 0 && many) {
+      setState(() => _phoneSubOpen = !_phoneSubOpen);
+      return;
+    }
+    _phoneShowTab(tab);
+    if (many) setState(() => _phoneSubOpen = true);
+  }
+
+  void _phoneShowTab(String tab) {
+    if (_tab == tab) {
+      setState(() => _phonePage = 1);
+    } else {
+      _onTabChanged(tab);
+    }
+  }
+
+  /// On Demand's choices (Movies, Series, the Favourites tab) while one of
+  /// them is on screen with two or more to pick from; with one left On
+  /// Demand is that tab.
+  List<PhonePillItem> _phoneOnDemandItems(AppPreferences prefs) {
+    final tabs = prefs.onDemandTabs;
+    if (!_phoneSubOpen ||
+        tabs.length < 2 ||
+        !_isOnDemandTab(_tab) ||
+        _phonePage == 0) {
+      return const [];
+    }
+    return [
+      for (final tab in tabs)
+        PhonePillItem(
+            icon: _tabIcons[tab]!,
+            label: _onDemandLabel(tab),
+            selected: _tab == tab,
+            onTap: () {
+              _phoneShowTab(tab);
+              // A pick closes the choices, the tab on screen included.
+              setState(() => _phoneSubOpen = false);
+            }),
+    ];
   }
 
   /// A passed column hides completely instead of leaving the icon strip:
