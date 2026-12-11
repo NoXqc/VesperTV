@@ -2,10 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../models/channel.dart';
 import '../models/epg_program.dart';
 import '../models/sports.dart';
 import 'greek_sports_names.dart';
+import 'sports_text.dart';
+
+export 'sports_text.dart' show sportsNormalize;
 import 'perf_diagnostics.dart';
 import '../utils/channel_name_matching.dart';
 import 'epg_service.dart';
@@ -342,90 +347,6 @@ class _EventPick {
   final String channelId;
   final int savedAtMs;
 }
-
-/// Lower-case, accent-free, punctuation as spaces, single-spaced and padded
-/// with a space each side — so `' red wings '` matches a whole phrase and
-/// never the inside of another word.
-String sportsNormalize(String s) {
-  // Greek guides and channel names compare in Latin (greek_sports_names).
-  if (hasGreek(s)) s = greekToLatin(s);
-  final buffer = StringBuffer(' ');
-  var lastSpace = true;
-  // Code-unit checks, not a RegExp per character: this runs over every
-  // channel name (tens of thousands) when the tab opens.
-  for (final rune in s.toLowerCase().runes) {
-    final isAscii = (rune >= 0x61 && rune <= 0x7a) ||
-        (rune >= 0x30 && rune <= 0x39) ||
-        rune == 0x2b;
-    String? ch = isAscii ? String.fromCharCode(rune) : null;
-    if (ch == null && rune > 0x7f) ch = _foldAccents[String.fromCharCode(rune)];
-    if (ch != null) {
-      buffer.write(ch);
-      lastSpace = false;
-    } else if (!lastSpace) {
-      buffer.write(' ');
-      lastSpace = true;
-    }
-  }
-  if (!lastSpace) buffer.write(' ');
-  return buffer.toString();
-}
-
-const Map<String, String> _foldAccents = {
-  'à': 'a',
-  'á': 'a',
-  'â': 'a',
-  'ã': 'a',
-  'ä': 'a',
-  'å': 'a',
-  'ç': 'c',
-  'è': 'e',
-  'é': 'e',
-  'ê': 'e',
-  'ë': 'e',
-  'ì': 'i',
-  'í': 'i',
-  'î': 'i',
-  'ï': 'i',
-  'ñ': 'n',
-  'ò': 'o',
-  'ó': 'o',
-  'ô': 'o',
-  'õ': 'o',
-  'ö': 'o',
-  'ø': 'o',
-  'ù': 'u',
-  'ú': 'u',
-  'û': 'u',
-  'ü': 'u',
-  'ý': 'y',
-  'ß': 'ss',
-  // Balkan, Turkish and Central European guides (Sport Klub, Arena:
-  // "Beşiktaş", "Žalgiris", "Crvena zvezda") — unfolded they split words.
-  'č': 'c',
-  'ć': 'c',
-  'š': 's',
-  'ž': 'z',
-  'đ': 'd',
-  'ş': 's',
-  'ğ': 'g',
-  'ı': 'i',
-  'ł': 'l',
-  'ą': 'a',
-  'ę': 'e',
-  'ń': 'n',
-  'ś': 's',
-  'ź': 'z',
-  'ż': 'z',
-  'ő': 'o',
-  'ű': 'u',
-  'ř': 'r',
-  'ě': 'e',
-  'ů': 'u',
-  'ț': 't',
-  'ș': 's',
-  'ă': 'a',
-};
 
 /// Streaming-only services ESPN lists that have no linear channel to find.
 const Set<String> _streamingOnly = {
@@ -972,7 +893,13 @@ class SportsChannelMatcher {
     final out = <String>{};
     for (final s in [t.shortName, t.name]) {
       final n = sportsNormalize(s);
-      if (n.trim().length >= 4) out.add(n);
+      if (n.trim().length >= 4 ||
+          (league != null &&
+              _rugbyUnionBank.contains(league.id) &&
+              _shortWholeName(n) &&
+              n.trim() != sportsNormalize(t.abbreviation).trim())) {
+        out.add(n);
+      }
       // A Greek club: how a transliterated Greek title spells it (short
       // ones like "aek" included — they're whole words).
       if (greekTeamFor(n) case final greek?) out.addAll(greek.phrases);
@@ -987,8 +914,119 @@ class SportsChannelMatcher {
         if (city.trim().length >= 4) out.add(city);
       }
     }
+    // Football: the ways UK guides and event channels write a club
+    // (LOG-HEATF2: "Man United", "Manchester Utd", "Coventry v Villa").
+    // Whole words only (every phrase is padded), and the other team must
+    // be named too, so "villa" never finds Villarreal or "man u" Manuel.
+    if (league != null && league.soccer) {
+      for (final p in out.toList()) {
+        for (final (a, b) in const [
+          (' united ', ' utd '),
+          (' utd ', ' united '),
+          (' manchester ', ' man '),
+          (' man ', ' manchester '),
+        ]) {
+          if (p.contains(a)) out.add(p.replaceAll(a, b));
+        }
+      }
+      for (final p in out.toList()) {
+        out.addAll(_footballNicknames[p] ?? const []);
+      }
+    }
+    // Rugby union clubs ESPN names one way and guides another ("Pau" =
+    // "Section Paloise", "Stade Toulousain" = "Toulouse"): whole words, both
+    // teams still required.
+    if (league != null && _rugbyUnionBank.contains(league.id)) {
+      for (final p in out.toList()) {
+        out.addAll(_rugbyNicknames[p] ?? const []);
+      }
+    }
     return out.toList();
   }
+
+  /// A team whose whole name is one word of three letters ("Pau"): too
+  /// short for the 4-letter rule, but as a padded whole word it is never
+  /// inside "Paul" or "pause", and the other team must be named too. Rugby
+  /// union only: WNBA's Sky and Sun are words of every UK "Sky Sports"
+  /// channel and guide title, and no soccer club is known to need it. A
+  /// feed's own 3-letter code ("DET", the name written as the code) is not
+  /// a name: [_teamPhrases] leaves it out.
+  static bool _shortWholeName(String padded) {
+    final word = padded.trim();
+    return word.length == 3 && RegExp(r'^[a-z]{3}$').hasMatch(word);
+  }
+
+  /// The bank leagues whose clubs [_rugbyNicknames] knows (ESPN rugby union
+  /// competitions with French, English, Scottish, Irish, Welsh, Italian clubs).
+  static const _rugbyUnionBank = {
+    'rugby.champions-cup',
+    'rugby.top14',
+    'rugby.urc',
+    'rugby.prem',
+  };
+
+  /// Rugby union clubs by the folded name ESPN gives (its team lists for
+  /// Champions Cup 271937, Top 14 270559, URC 270557, Premiership 267979,
+  /// 2026-12-11) and the other ways guides and event channels write them.
+  /// Never a word that several clubs share: "lions", "bulls", "sharks",
+  /// "racing" and "paris" alone stay out.
+  static const _rugbyNicknames = <String, List<String>>{
+    ' bath rugby ': [' bath '],
+    ' bayonne ': [' aviron bayonnais ', ' bayonnais '],
+    ' bordeaux begles ': [' union bordeaux begles ', ' ubb '],
+    ' bristol rugby ': [' bristol bears ', ' bristol '],
+    ' cardiff blues ': [' cardiff rugby ', ' cardiff '],
+    ' castres olympique ': [' castres '],
+    ' clermont auvergne ': [' asm clermont ', ' clermont '],
+    ' connacht ': [' connacht rugby '],
+    ' edinburgh ': [' edinburgh rugby '],
+    ' exeter chiefs ': [' exeter '],
+    ' glasgow warriors ': [' glasgow '],
+    ' gloucester rugby ': [' gloucester '],
+    ' harlequins ': [' quins '],
+    ' la rochelle ': [' stade rochelais ', ' stade la rochelle '],
+    ' leicester tigers ': [' leicester '],
+    ' lyon ': [' lou ', ' lou rugby '],
+    ' montpellier herault ': [' montpellier ', ' mhr '],
+    ' newcastle falcons ': [' newcastle '],
+    ' northampton saints ': [' northampton ', ' saints '],
+    ' oyonnax ': [' us oyonnax '],
+    ' pau ': [' section paloise ', ' paloise '],
+    ' perpignan ': [' usap ', ' usa perpignan '],
+    ' sale sharks ': [' sale '],
+    ' saracens ': [' sarries '],
+    ' stade francais paris ': [' stade francais '],
+    ' stade toulousain ': [' toulouse '],
+    ' toulon ': [' rc toulon ', ' toulonnais '],
+    ' ulster ': [' ulster rugby '],
+    ' benetton treviso ': [' benetton ', ' treviso '],
+    ' zebre ': [' zebre parma '],
+  };
+
+  /// Club nicknames, by the folded name or short name ESPN / TheSportsDB
+  /// give. Never a word another club's name holds as a whole word
+  /// ("forest": Forest Green Rovers).
+  static const _footballNicknames = <String, List<String>>{
+    ' manchester united ': [' man u ', ' man utd ', ' man united '],
+    ' manchester city ': [' man city '],
+    ' tottenham hotspur ': [' spurs ', ' tottenham '],
+    ' aston villa ': [' villa '],
+    ' nottingham forest ': [' nottm forest ', ' notts forest '],
+    ' crystal palace ': [' palace ', ' c palace '],
+    ' wolverhampton wanderers ': [' wolves '],
+    ' brighton hove albion ': [' brighton '],
+    ' west bromwich albion ': [' west brom ', ' wba '],
+    ' middlesbrough ': [' boro '],
+    ' sheffield united ': [' sheff utd ', ' sheffield utd '],
+    ' sheffield wednesday ': [' sheff wed ', ' sheffield wed '],
+    ' queens park rangers ': [' qpr '],
+    ' hibernian ': [' hibs '],
+    ' heart of midlothian ': [' hearts '],
+    ' newcastle united ': [' newcastle '],
+    ' west ham united ': [' west ham '],
+    ' afc bournemouth ': [' bournemouth '],
+    ' paris saint germain ': [' psg '],
+  };
 
   /// The name groups a channel name or guide title must all contain (one
   /// phrase from each). Team sports: the two teams. Fights: the two
@@ -1268,8 +1306,23 @@ class SportsChannelMatcher {
     for (final t in tokens) {
       if (home.contains(t) || t == own) return 20;
     }
-    for (final t in tokens) {
+    // "PL" is the Premier League in UK names ("UK | PL 02 | Brighton v
+    // Everton", "PL 03: Arsenal v Chelsea"), not Poland: beside an English
+    // tag, or followed by a number on an English league's game (LOG-HEATF2:
+    // such event channels lost 30 points, or were skipped). "PL: Canal+
+    // Sport" stays Polish, and Polish leagues rank it first ([homeTags]).
+    final english = tokens.any(_englishTags.contains);
+    final englishLeague = league?.id.startsWith('eng.') ?? false;
+    for (var n = 0; n < tokens.length; n++) {
+      final t = tokens[n];
       if (_englishTags.contains(t)) bias = math.max(bias, 10);
+      if (t == 'pl' &&
+          (english ||
+              (englishLeague &&
+                  n + 1 < tokens.length &&
+                  int.tryParse(tokens[n + 1]) != null))) {
+        continue;
+      }
       if (_foreignTags.contains(t)) return -30;
     }
     return bias;
@@ -1295,6 +1348,16 @@ class SportsChannelMatcher {
     final last = _lastTerms;
     if (last != null && last.$1 == key) return last.$2;
     final terms = <String>{};
+    // Team names match whole words ([isFoldedSportsTerm]): "man u" doesn't
+    // cover "man utd". Codes and Greek stems are plain substrings. Only a
+    // term of the same kind can make another one unneeded.
+    final folded = {for (final t in byLength) t: isFoldedSportsTerm(t)};
+    bool covers(String kept, String t) {
+      final keptFolded = folded[kept]!;
+      if (keptFolded != folded[t]!) return false;
+      return keptFolded ? ' $t '.contains(' $kept ') : t.contains(kept);
+    }
+
     Set<String> done() {
       _lastTerms = (key, terms);
       return terms;
@@ -1304,7 +1367,7 @@ class SportsChannelMatcher {
       for (var i = from; i < byLength.length; i++) {
         if (i % 32 == 31 && breather.due) await breather.pause();
         final t = byLength[i];
-        if (!terms.any(t.contains)) terms.add(t);
+        if (!terms.any((kept) => covers(kept, t))) terms.add(t);
       }
       return done();
     }
@@ -1312,7 +1375,7 @@ class SportsChannelMatcher {
     for (var i = 0; i < byLength.length; i++) {
       if (i % 32 == 31 && breather.due) return rest(i);
       final t = byLength[i];
-      if (!terms.any(t.contains)) terms.add(t);
+      if (!terms.any((kept) => covers(kept, t))) terms.add(t);
     }
     return done();
   }
@@ -1489,6 +1552,10 @@ class SportsChannelMatcher {
     if (latest.isAfter(upper)) latest = upper;
     final List<EpgProgram> programmes =
         _byEpgId.isEmpty ? const [] : await _guideHits(earliest, latest, terms);
+    // Send log: once per day, league set and guide update ([_logRun]).
+    final logKey = _logRun(anchor, games);
+    final described = <SportsGame>{};
+    final noneDetails = <String, String>{};
 
     // Team leagues with series phrases (EuroLeague): a title naming the
     // series but not this game's teams still counts — Greek guides write
@@ -1516,6 +1583,7 @@ class SportsChannelMatcher {
       });
     final starts = [for (final i in byStart) programmes[i].start];
     final titles = List<String?>.filled(programmes.length, null);
+    final descriptions = List<String?>.filled(programmes.length, null);
 
     for (final g in games) {
       if (breather.due) await breather.pause();
@@ -1697,26 +1765,45 @@ class SportsChannelMatcher {
             codes != null &&
             title.contains(codes.$1) &&
             title.contains(codes.$2);
-        if (!byName && !byCode && !series.any(title.contains)) continue;
+        // UK guides title the strand ("Live Premier League Football",
+        // "Super Sunday") and name the teams in the description, which the
+        // guide scan keeps for such titles only (EpgDatabase.sportsCues,
+        // LOG-HEATF2). It counts when it names both teams and no other game
+        // of the league.
+        var byDescription = false;
+        if (!byName && !byCode && p.description != null) {
+          final text =
+              descriptions[window[n]] ??= sportsNormalize(p.description!);
+          byDescription = groups.every((group) => group.any(text.contains)) &&
+              !(g.league.kind == SportsKind.team && namesOtherGame(g, text));
+        }
+        if (!byName &&
+            !byCode &&
+            !byDescription &&
+            !series.any(title.contains)) {
+          continue;
+        }
         // A series title alone ("Premier League") doesn't make a long block
         // this game's: only the teams do.
-        if (covers && !byName && !byCode) continue;
+        if (covers && !byName && !byCode && !byDescription) continue;
         if (!byName &&
             g.league.kind == SportsKind.team &&
             namesOtherGame(g, title)) {
           continue;
         }
+        if (byDescription) described.add(g);
         final diff = g.end != null || covers
             ? 0 // golf: all day; a block on at kickoff: right on time
             : start.difference(g.start).inMinutes;
-        if ((byName || byCode) && !_byEpgId.containsKey(p.channelId)) {
+        if ((byName || byCode || byDescription) &&
+            !_byEpgId.containsKey(p.channelId)) {
           hiddenInGuide ??= _hiddenByEpgId[p.channelId];
         }
         for (final i in _byEpgId[p.channelId] ?? const <int>[]) {
           add(
               i,
               MatchReason.guide,
-              (byName ? 80 : (byCode ? 75 : 70)) -
+              (byName ? 80 : (byDescription ? 78 : (byCode ? 75 : 70))) -
                   math.min(diff.abs(), 60) ~/ 6 +
                   _regionBias(i, g.league),
               p.title,
@@ -1839,9 +1926,124 @@ class SportsChannelMatcher {
       _noMatch[key] = NoMatch(coverage != null && coverage < 0.5
           ? NoMatchCause.guideNotReaching
           : NoMatchCause.notFound);
+      if (logKey != null &&
+          noneDetails.length < _noneLinesPerRun &&
+          _loggedNone.add('$key|${_epg.lastUpdated?.millisecondsSinceEpoch}')) {
+        noneDetails[key] = await _noneDetail(
+            g, groups, [for (final i in window) programmes[i]], breather);
+      }
     }
     _dropStationsShowingOtherGames(games, out);
+    if (logKey != null) {
+      _logSummary(logKey, games, out, described, noneDetails, terms.length,
+          programmes.length);
+    }
     return out;
+  }
+
+  // --------------------------------------------------------------- Send log
+
+  /// Runs already summed up in Send log (day, leagues, games, guide update,
+  /// channels): the 30 s poll asks the same again and logs nothing.
+  static final _loggedRuns = <String>{};
+
+  /// Games whose "none for" line was written (with the guide update).
+  static final _loggedNone = <String>{};
+
+  static const _noneLinesPerRun = 10;
+
+  /// Tests: forget what was logged.
+  static void debugResetLog() {
+    _loggedRuns.clear();
+    _loggedNone.clear();
+  }
+
+  /// The Send-log key of this run, or null when it was logged already.
+  String? _logRun(SportsGame anchor, List<SportsGame> games) {
+    final day = anchor.start.toUtc().toIso8601String().substring(0, 10);
+    final leagues = {for (final g in games) g.league.id}.toList()..sort();
+    final key = '$day|${leagues.join(',')}|${games.length}|'
+        '${_epg.lastUpdated?.millisecondsSinceEpoch}|${_channels.length}';
+    if (_loggedRuns.contains(key)) return null;
+    if (_loggedRuns.length >= 64) _loggedRuns.remove(_loggedRuns.first);
+    _loggedRuns.add(key);
+    return '$day ${leagues.join(',')}';
+  }
+
+  void _logSummary(
+      String run,
+      List<SportsGame> games,
+      Map<String, List<ChannelMatch>> out,
+      Set<SportsGame> described,
+      Map<String, String> noneDetails,
+      int terms,
+      int rows) {
+    final by = <MatchReason, int>{};
+    final causes = <NoMatchCause, int>{};
+    var found = 0;
+    for (final g in games) {
+      final key = SportsChannelPicks.eventKey(g);
+      final list = out[key] ?? const <ChannelMatch>[];
+      if (list.isNotEmpty) {
+        found++;
+        for (final r in {for (final m in list) m.reason}) {
+          by.update(r, (n) => n + 1, ifAbsent: () => 1);
+        }
+      } else if (_noMatch[key] case final why?) {
+        causes.update(why.cause, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    // Per reason: the games with at least one channel found that way.
+    debugPrint('SportsMatch: $run ${games.length} games, $found with '
+        'channels (${[
+      for (final r in MatchReason.values) '${r.name} ${by[r] ?? 0}'
+    ].join(', ')}; description ${described.length}), '
+        '${games.length - found} none [${[
+      for (final c in NoMatchCause.values) '${c.name} ${causes[c] ?? 0}'
+    ].join(', ')}]; guide $rows rows over $terms terms, '
+        '${_channels.length} channels');
+    for (final g in games) {
+      final detail = noneDetails[SportsChannelPicks.eventKey(g)];
+      if (detail == null) continue;
+      debugPrint('SportsMatch: none for ${g.home.name} v ${g.away.name} '
+          '${g.start.toUtc().toIso8601String().substring(11, 16)}Z '
+          '${g.league.id}: $detail');
+    }
+  }
+
+  /// What was near a game left without a channel: channel names with one
+  /// team, and the guide rows of its window the day's scan found (they name
+  /// the home team in the title, or in a cue title's description), with
+  /// ESPN's broadcasters. Says at once whether it's team spellings, guide
+  /// data or broadcasters. No guide read of its own.
+  Future<String> _noneDetail(SportsGame g, List<List<String>> groups,
+      List<EpgProgram> window, _Breather breather) async {
+    String quote(String s) =>
+        '"${s.length > 60 ? '${s.substring(0, 60)}...' : s}"';
+    final named = <int>{};
+    for (final group in groups) {
+      named.addAll(_channelsNaming(group));
+    }
+    final home = groups.isEmpty ? const <String>[] : groups.first;
+    var inGuide = 0;
+    String? guideExample;
+    for (var n = 0; n < window.length; n++) {
+      if (n % 64 == 63 && breather.due) await breather.pause();
+      final p = window[n];
+      final text = '${sportsNormalize(p.title)}'
+          '${sportsNormalize(p.description ?? '')}';
+      if (!home.any(text.contains)) continue;
+      inGuide++;
+      final i = _byEpgId[p.channelId]?.firstOrNull;
+      guideExample ??= '${quote(p.title)} on '
+          '${i == null ? 'a channel not in the list' : _channels[i].name}';
+    }
+    final example =
+        named.isEmpty ? '' : ' (${quote(_channels[named.first].name)})';
+    return 'channel names with one team ${named.length}$example, '
+        'guide rows naming ${g.home.name} $inGuide'
+        '${guideExample == null ? '' : ' ($guideExample)'}, '
+        'broadcasts ${g.broadcasts.isEmpty ? 'none' : g.broadcasts.join(', ')}';
   }
 
   /// Games at the same time must not all point to one station: a channel
