@@ -1800,6 +1800,14 @@
     "url": "https://vespertv.app/remote.html#Multiview"
   },
   {
+    "id": "ce0bfa6c211e8679",
+    "category": "Recordings",
+    "title": "Find your recordings and downloads on a phone",
+    "answer": "A portrait phone has no tabs column, so Recordings (your recordings and your downloads) is in the ☰ menu, whether it is in More or among your tabs; it is not a slot of the bottom bar. A phone on its side and a tablet have it in the tabs column or its More. Settings › Appearance › Tabs › Hide Recordings removes it everywhere.",
+    "controls": "Phone (portrait) · the round ☰ button at the top right → Recordings",
+    "url": "https://vespertv.app/remote.html#Recordings"
+  },
+  {
     "id": "40b36e677d77dd3b",
     "category": "Recordings",
     "title": "Play it",
