@@ -5749,6 +5749,14 @@ const Map<String, String> kFr = {
   "Get help, or help someone from your phone or TV": "Recevez de l'aide, ou aidez quelqu'un depuis votre téléphone ou votre télé",
   "Get help": "Obtenir de l'aide",
   "Shows a code for someone you trust to type in": "Affiche un code que la personne de confiance saisit",
+  "Keep playing on Home and Sports Trak":
+      "Continuer la lecture sur Accueil et Sports Trak",
+  "A live channel playing in the guide goes on playing when you open Home (in its mini player) or {tab}. Off: it stops when you leave the guide and plays again when you come back to it. Just for this profile.":
+      "Une chaîne en direct lue dans le guide continue quand vous ouvrez Accueil (dans son mini-lecteur) ou {tab}. Désactivé : elle s'arrête quand vous quittez le guide et reprend quand vous y revenez. Pour ce profil seulement.",
+  "Keep playing after leaving V-Musik":
+      "Continuer la lecture après avoir quitté V-Musik",
+  "Off: the music pauses when you go back from V-Musik.":
+      "Désactivé : la musique se met en pause quand vous revenez de V-Musik.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

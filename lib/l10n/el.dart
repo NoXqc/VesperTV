@@ -5702,6 +5702,14 @@ const Map<String, String> kEl = {
   "Get help, or help someone from your phone or TV": "Πάρε βοήθεια ή βοήθησε κάποιον από το τηλέφωνο ή την τηλεόρασή σου",
   "Get help": "Πάρε βοήθεια",
   "Shows a code for someone you trust to type in": "Δείχνει έναν κωδικό που πληκτρολογεί κάποιος που εμπιστεύεσαι",
+  "Keep playing on Home and Sports Trak":
+      "Συνέχεια αναπαραγωγής στην Αρχική και στο Sports Trak",
+  "A live channel playing in the guide goes on playing when you open Home (in its mini player) or {tab}. Off: it stops when you leave the guide and plays again when you come back to it. Just for this profile.":
+      "Ένα ζωντανό κανάλι που παίζει στον οδηγό συνεχίζει να παίζει όταν ανοίγετε την Αρχική (στο μίνι πρόγραμμα αναπαραγωγής της) ή το {tab}. Απενεργοποιημένο: σταματά όταν φεύγετε από τον οδηγό και παίζει ξανά όταν επιστρέφετε σε αυτόν. Μόνο για αυτό το προφίλ.",
+  "Keep playing after leaving V-Musik":
+      "Συνέχεια αναπαραγωγής μετά την έξοδο από το V-Musik",
+  "Off: the music pauses when you go back from V-Musik.":
+      "Απενεργοποιημένο: η μουσική μπαίνει σε παύση όταν βγαίνετε από το V-Musik.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

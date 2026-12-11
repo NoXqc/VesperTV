@@ -181,6 +181,40 @@ class TvHomeScreen extends StatefulWidget {
   final bool startupSportsCovered;
   final bool startupBrowseCovered;
 
+  /// The Startup resume's channel for [viewerId], played when the guide
+  /// shows (see `_TvHomeScreenState._launchParked`).
+  static void resumeWhenBack(Channel channel, String viewerId) =>
+      _TvHomeScreenState._launchParked =
+          (channel: channel, viewer: viewerId, at: DateTime.now());
+
+  /// The channel [resumeWhenBack] left for [viewerId], taken once; null for
+  /// another viewer (a profile switch: never their channel, which could be
+  /// in a group hidden for this one) or after an hour.
+  @visibleForTesting
+  static Channel? takeLaunchParked(String viewerId, {DateTime? now}) {
+    final parked = _TvHomeScreenState._launchParked;
+    _TvHomeScreenState._launchParked = null;
+    if (parked == null) return null;
+    final old = (now ?? DateTime.now()).difference(parked.at) >
+        const Duration(hours: 1);
+    if (parked.viewer != viewerId || old) {
+      debugPrint('StartupResume: dropped the launch channel waiting for the '
+          'guide (${old ? 'too old' : 'another profile'})');
+      return null;
+    }
+    return parked.channel;
+  }
+
+  /// Settings > Playback > Live TV > Keep playing on Home and Sports Trak
+  /// off: Sports Trak opened another way than the guide's tabs (a game card
+  /// on Home, a launcher row) stops a live channel playing behind it, as the
+  /// tabs do; the guide plays it again on return. No TV home = nothing.
+  static void parkLiveForPage() {
+    final home = _TvHomeScreenState._current;
+    if (home == null || !home.mounted) return;
+    unawaited(home._parkLiveChannel(resumeOnReturn: true));
+  }
+
   @override
   State<TvHomeScreen> createState() => _TvHomeScreenState();
 }
@@ -2917,8 +2951,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _resumeParkedDesktop();
       _resumeParkedLive();
     }
-    if (_isBrowseTab(tab) ||
-        (tab == 'Home' && !HomeScreen.showsMiniPlayer(context))) {
+    if (_isBrowseTab(tab) || (tab == 'Home' && !_homeKeepsLive())) {
       unawaited(_parkLiveChannel(
           keepNativeSurface: _isBrowseTab(tab), resumeOnReturn: true));
     }
@@ -2975,9 +3008,25 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Nothing happens when something else plays by then.
   Channel? _parkedLiveChannel;
 
+  /// The Startup resume's channel at a launch that opened on Home or Sports
+  /// Trak with Keep the channel playing on Home and Sports Trak off
+  /// (main.dart `_autoResumeLastChannel`): it plays when the guide comes
+  /// back, like a channel [_parkLiveChannel] stopped. Static: the launch
+  /// sets it without a TV home at hand.
+  static ({Channel channel, String viewer, DateTime at})? _launchParked;
+
+  /// [_launchParked] for the viewer in use ([TvHomeScreen.takeLaunchParked]).
+  Channel? _takeLaunchParked() => TvHomeScreen.takeLaunchParked(
+      context.read<StorageService>().getActiveViewerId());
+
+  /// The mounted TV home ([TvHomeScreen.parkLiveForPage]); a profile switch
+  /// mounts a new one before the old one is disposed.
+  static _TvHomeScreenState? _current;
+
   void _resumeParkedLive() {
-    final parked = _parkedLiveChannel;
+    var parked = _parkedLiveChannel;
     _parkedLiveChannel = null;
+    if (!usesMediaKit) parked ??= _takeLaunchParked();
     // Windows / iPhone never get here: their preview is DesktopMiniPlayer.
     if (parked == null) return;
     // Back from V-Musik with music on: the channel waits behind "Hold > to
@@ -2997,7 +3046,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Channel? _parkedDesktopChannel;
 
   void _resumeParkedDesktop() {
-    final parked = _parkedDesktopChannel;
+    var parked = _parkedDesktopChannel;
+    if (usesMediaKit) parked ??= _takeLaunchParked();
     if (parked == null) return;
     _parkedDesktopChannel = null;
     if ((MusicPlayer.supported || MusicPlayer.serverOnly) &&
@@ -4114,6 +4164,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   @override
   void initState() {
     super.initState();
+    _current = this;
     GuideKey.register(this);
     // The remote's number keys on the Live TV tab (when the setting is on).
     ChannelNumberKeys.instance.register(this);
@@ -4183,6 +4234,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       // the selected screen's first paint or changing resume behavior.
       // Home with its mini player keeps the channel (see _openHome).
       final homeKeepsLive = HomeScreen.showsMiniPlayer(context) &&
+          prefs.keepLiveOnPages &&
           prefs.effectiveStartSection == 'home';
       if (_isBrowseTab(_initialTab) ||
           ((_initialTab == 'Home' || widget.startupBrowseCovered) &&
@@ -4237,6 +4289,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   @override
   void dispose() {
+    if (identical(_current, this)) _current = null;
     AppleTvMenu.setAtRoot(false);
     _playlistListened?.removeListener(_onPlaylistChanged);
     GuideKey.unregister(this);
@@ -4385,6 +4438,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _returnHomeToFavorites = false;
       _restoreTvTab(startOnFavorites: startOnFavorites);
       return;
+    }
+    // A page that parked the channel without coming through the tabs
+    // (Sports Trak from a launcher row: TvHomeScreen.parkLiveForPage): back
+    // on the guide, it plays again.
+    if (_tab == 'TV') {
+      _resumeParkedDesktop();
+      _resumeParkedLive();
     }
     _scheduleFocusRecovery();
     final isBrowseTab = _isBrowseTab(_tab);
@@ -5413,9 +5473,22 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       return Future.value();
     }
     _returnToTv = true;
+    // Settings > Playback > Live TV > Keep the channel playing on Home and
+    // Sports Trak off: stopped like Media Hub does, back in the guide's
+    // preview on return ([_resumeParkedLive]).
+    if (!context.read<AppPreferences>().keepLiveOnPages) {
+      _parkLiveChannel(resumeOnReturn: true);
+    }
     return _pushOverLiveVideo(
         MaterialPageRoute(builder: (_) => const SportsScreen()));
   }
+
+  /// Home keeps a live channel playing when it opens (in its mini player)
+  /// instead of parking it: the mini player is on and so is Settings >
+  /// Playback > Live TV > Keep the channel playing on Home and Sports Trak.
+  bool _homeKeepsLive() =>
+      HomeScreen.showsMiniPlayer(context) &&
+      context.read<AppPreferences>().keepLiveOnPages;
 
   /// Sports Trak, Settings and Search open over a background live channel
   /// and keep it playing (owner, 2026-10-20: the parking added in 1.0.24
@@ -5981,6 +6054,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // disposed one (Home turned into an error box).
     final route = MaterialPageRoute<void>(builder: (_) => const HomeScreen());
     if (HomeScreen.showsMiniPlayer(context)) {
+      // Settings > Playback > Live TV > Keep the channel playing on Home and
+      // Sports Trak off: Home's mini player starts empty.
+      if (!_homeKeepsLive()) _parkLiveChannel(resumeOnReturn: true);
       unawaited(_pushOverLiveVideo(route));
       return;
     }

@@ -5557,6 +5557,14 @@ const Map<String, String> kUk = {
   "Get help, or help someone from your phone or TV": "Отримайте допомогу або допоможіть комусь зі свого телефона чи телевізора",
   "Get help": "Отримати допомогу",
   "Shows a code for someone you trust to type in": "Показує код, який вводить довірена людина",
+  "Keep playing on Home and Sports Trak":
+      "Далі грати на Головній і в Sports Trak",
+  "A live channel playing in the guide goes on playing when you open Home (in its mini player) or {tab}. Off: it stops when you leave the guide and plays again when you come back to it. Just for this profile.":
+      "Канал наживо, що грає в телегіді, грає далі, коли ви відкриваєте Головну (у її мініплеєрі) або {tab}. Вимкнено: він зупиняється, коли ви виходите з телегіду, і знову грає, коли ви повертаєтеся. Лише для цього профілю.",
+  "Keep playing after leaving V-Musik":
+      "Далі грати після виходу з V-Musik",
+  "Off: the music pauses when you go back from V-Musik.":
+      "Вимкнено: музика ставиться на паузу, коли ви виходите з V-Musik.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

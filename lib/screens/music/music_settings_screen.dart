@@ -262,6 +262,13 @@ class MusicPlaybackSettingsScreen extends StatelessWidget {
                 value: player.autoplay,
                 onChanged: player.setAutoplay,
               ),
+              MusicSettingSwitch(
+                title: tr('Keep playing after leaving V-Musik'),
+                subtitle: tr(
+                    'Off: the music pauses when you go back from V-Musik.'),
+                value: player.keepAfterLeaving,
+                onChanged: player.setKeepAfterLeaving,
+              ),
             ],
           ),
         ],

@@ -346,6 +346,15 @@ final List<_AiSetting> _aiSettings = [
       (b) => _hubPlayback(b).avoidHdr,
       (b, on) => _setHubPlayback(b, avoidHdr: on)),
   _switch(
+      'keep_live_on_pages',
+      'playback',
+      'Keep playing on Home and Sports Trak',
+      'On (default) = a live channel playing in the guide goes on playing '
+          'on Home (in its mini player) and in Sports Trak; off = it stops '
+          'there and plays again back in the guide.',
+      (b) => b.prefs.keepLiveOnPages,
+      (b, on) => b.prefs.setKeepLiveOnPages(on)),
+  _switch(
       'panel_keep_open',
       'playback',
       'Keep the side panel open',

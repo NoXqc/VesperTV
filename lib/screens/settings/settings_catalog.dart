@@ -1460,6 +1460,18 @@ class SettingsCatalog {
                         await _storage.setLiveRewindMinutes(m);
                         LiveTimeshift.minutes = m;
                       })),
+            // Reddit, 2026-12-11: the channel went on playing on Home and
+            // Sports Trak. On by default (owner, 2026-10-20).
+            if (!prefs.homeHidden || !prefs.sportsTabHidden)
+              SettingsToggle(
+                  id: 'keep_live_on_pages',
+                  icon: Icons.play_circle_outline,
+                  title: tr('Keep playing on Home and Sports Trak'),
+                  help: tr(
+                      'A live channel playing in the guide goes on playing when you open Home (in its mini player) or {tab}. Off: it stops when you leave the guide and plays again when you come back to it. Just for this profile.',
+                      {'tab': AppConstants.sportsTabName}),
+                  value: prefs.keepLiveOnPages,
+                  onChanged: prefs.setKeepLiveOnPages),
             SettingsToggle(
                 id: 'panel_keep_open',
                 icon: Icons.view_sidebar_outlined,

@@ -842,6 +842,7 @@ class AppConstants {
 
   /// Home's mini player (top right), per viewer; null = on.
   static const String keyHomeMiniPlayer = 'vesper_home_mini_player';
+  static const String keyKeepLiveOnPages = 'vesper_keep_live_on_pages';
   // Settings > Appearance > Home > What's New on Home (per viewer, off).
   static const String keyHomeWhatsNew = 'vesper_home_whats_new';
   static const String keyHomeContinueApart = 'vesper_home_continue_apart';

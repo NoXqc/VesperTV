@@ -200,6 +200,19 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A live channel keeps playing when the viewer leaves the guide for Home
+  /// (in its mini player) or Sports Trak. Off: those two stop it like Media
+  /// Hub does, and it plays again when the guide comes back (Reddit,
+  /// 2026-12-11: "anyway to stop as soon as I go back from that livetv").
+  /// Per viewer, on by default (owner, 2026-10-20: Sports Trak keeps the
+  /// channel).
+  bool get keepLiveOnPages => _storage.getKeepLiveOnPages();
+
+  void setKeepLiveOnPages(bool value) {
+    _storage.setKeepLiveOnPages(value);
+    notifyListeners();
+  }
+
   /// Media Hub's What's New slideshow at the top of Home (films just out
   /// on digital + new seasons). Per viewer, off by default.
   bool get homeWhatsNew => _storage.getHomeWhatsNew();

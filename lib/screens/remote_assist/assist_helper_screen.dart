@@ -26,6 +26,7 @@ import '../../l10n/l10n.dart';
 import '../../services/cloud_sync_service.dart' show describeSyncDevice;
 import '../../services/device_memory_service.dart';
 import '../../services/held_key_swallow.dart';
+import '../../services/music/music_remote_keys.dart';
 import '../../services/remote_assist/assist_crypto.dart';
 import '../../services/remote_assist/assist_helper.dart';
 import '../../utils/desktop_platform.dart';
@@ -107,6 +108,8 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
   @override
   void initState() {
     super.initState();
+    // Play/Pause goes to the other device, never to this one's music.
+    MusicRemoteKeys.suspended++;
     _startSession();
   }
 
@@ -167,6 +170,7 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
 
   @override
   void dispose() {
+    MusicRemoteKeys.suspended--;
     _noteTimer?.cancel();
     _backTimer?.cancel();
     _resultsSub?.cancel();

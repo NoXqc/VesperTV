@@ -453,6 +453,15 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     if (_desktopSports) {
       DesktopMiniPlayer.instance.channel.addListener(_onMiniPlayerChanged);
     }
+    // Settings > Playback > Live TV > Keep playing on Home and Sports Trak
+    // off: a channel playing behind Sports Trak stops however it opened (the
+    // tabs park it first; a Home or launcher game card doesn't).
+    if (!widget.home &&
+        !(context.read<AppPreferences?>()?.keepLiveOnPages ?? true)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) TvHomeScreen.parkLiveForPage();
+      });
+    }
     // After ESPN refused this connection (a VPN), opening Sports Trak tries
     // once more: the viewer may have turned the VPN off since.
     _service.retryIfRefused();

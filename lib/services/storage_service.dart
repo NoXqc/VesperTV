@@ -1456,6 +1456,12 @@ class StorageService {
   Future<void> setHomeMiniPlayer(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHomeMiniPlayer), value);
 
+  /// Settings > Playback > Live TV (per viewer, on by default).
+  bool getKeepLiveOnPages() =>
+      _prefs.getBool(_vk(AppConstants.keyKeepLiveOnPages)) ?? true;
+  Future<void> setKeepLiveOnPages(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyKeepLiveOnPages), value);
+
   /// Home's What's New spotlight (Media Hub's, `HubSpotlight`): per viewer,
   /// off by default.
   bool getHomeWhatsNew() =>
