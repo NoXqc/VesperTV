@@ -56,6 +56,10 @@ class UserActivity {
   /// How long one-time builds wait for the remote to rest.
   static const buildQuiet = Duration(seconds: 30);
 
+  /// The last key, touch or mouse move (null before [begin] and before
+  /// the first one): `BoxInUse`'s 30 minutes.
+  static DateTime? get lastInput => _last;
+
   @visibleForTesting
   static void debugNote(DateTime? at) => _last = at;
 }

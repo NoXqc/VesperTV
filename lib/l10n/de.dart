@@ -1833,8 +1833,8 @@ const Map<String, String> kDe = {
       "Drücken Sie Zurück, um die App sofort zu nutzen. Filme und Serien werden im Hintergrund weiter aktualisiert.",
   "Update while VesperTV is closed":
       "Aktualisieren, wenn VesperTV geschlossen ist",
-  "The guide and your playlists update on their usual schedule even when the app is closed, so they are ready when you open it. Some boxes pause this in standby.":
-      "Der Programmführer und deine Playlists werden auch bei geschlossener App im gewohnten Rhythmus aktualisiert und sind beim Öffnen bereit. Manche Boxen pausieren das im Standby.",
+  "The guide and your playlists update on their usual schedule even when the app is closed, so they are ready when you open it. Some boxes pause this in standby. Also while VesperTV stays on screen with nobody using it: never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
+      "Der Programmführer und deine Playlists werden auch bei geschlossener App im gewohnten Rhythmus aktualisiert und sind beim Öffnen bereit. Manche Boxen pausieren das im Standby. Auch wenn VesperTV ungenutzt auf dem Bildschirm bleibt: nie, während etwas läuft, aufnimmt oder V-Musik spielt, und nicht in den 30 Minuten nach der Fernbedienung.",
   "Update in the background": "Im Hintergrund aktualisieren",
   "When a content update is due, open on Live TV right away and update Movies and TV Shows behind it. They fill in over the next few minutes, and the remote can feel slower until it finishes. Applies from the next start.":
       "Wenn ein Inhalts-Update fällig ist, öffnet die App sofort Live-TV und aktualisiert Filme und Serien im Hintergrund. Sie füllen sich in den nächsten Minuten, und die Fernbedienung kann bis dahin langsamer reagieren. Gilt ab dem nächsten Start.",

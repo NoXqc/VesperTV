@@ -33,6 +33,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * screen. lib/services/content_updates.dart decides what's due.
  *  - The app's own engine still exists (Back > Exit only hides the app): it updates itself
  *    (`runInApp`), no second copy of the catalog in memory.
+ *  - On screen (the app in front): `runInApp` with onScreen; the Dart side answers
+ *    `busy(in_use)` while someone uses the box (player open, Multiview, V-Musik, a recording,
+ *    the remote in the last 30 min) and runs behind the UI otherwise (owner, 2026-12-10: his
+ *    box keeps VesperTV on screen all day, so this job skipped every hour and the next launch
+ *    asked "Update content now?"). Never a headless engine while on screen.
  *  - Otherwise a headless engine runs `contentUpdateBackgroundMain` with only the plugins the
  *    update needs. It stops when the app comes on screen (the gate), and the app waits for it
  *    at launch (`isRunning`). Both engines share sqflite's native connection (static, one per
@@ -98,6 +103,13 @@ object ContentUpdateWork {
         context.getSharedPreferences(STATUS, Context.MODE_PRIVATE).edit()
             .putLong("lastCheck", System.currentTimeMillis()).apply()
     }
+
+    /**
+     * An on-screen check that found the box in use (`busy(in_use)`, every hour while someone
+     * watches) isn't kept: the Dart side logs it and Send log shows the last one.
+     */
+    fun shouldRecord(outcome: Map<*, *>?): Boolean =
+        (outcome?.get("result") as? String)?.startsWith("busy") != true
 
     /** One run that did something: kept with the 5 before it. */
     fun record(context: Context, outcome: Map<*, *>?, path: String, startedAt: Long) {
@@ -177,7 +189,8 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
     private val startedAt = System.currentTimeMillis()
     private var engine: FlutterEngine? = null
     private var lease: Long? = null
-    /** "app" (the app's own engine) or "closed" (a headless one), for the record. */
+    /** "app" (the app's own engine, hidden), "screen" (on screen) or "closed" (a headless
+     *  one), for the record. */
     @Volatile private var path = "app"
     /** Last call from the headless engine's Dart side (it asks every second). */
     @Volatile private var lastHeard = 0L
@@ -189,10 +202,11 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
             return Result.success()
         }
         ContentUpdateWork.checked(context)
-        // On screen: the app updates itself (launch sync, guide timer).
-        if (ContentUpdateWork.gate.foreground) return Result.success()
         if (System.currentTimeMillis() < ContentUpdateWork.nextDue(context)) return Result.success()
-        main.post { start() }
+        // On screen: only through the app's own engine, which decides whether the box is in use.
+        val onScreen = ContentUpdateWork.gate.foreground
+        if (onScreen) path = "screen"
+        main.post { start(onScreen) }
         try {
             // Android stops a job after 10 minutes; the Dart side stops at 8.
             val deadline = startedAt + TimeUnit.MINUTES.toMillis(9)
@@ -216,20 +230,27 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
         return Result.success()
     }
 
-    private fun start() {
+    private fun start(onScreen: Boolean) {
         if (closed.get() || isStopped) {
             finished.countDown()
             return
         }
         val app = ContentUpdateWork.app
-        if (app != null) runInApp(app) else startEngine()
+        when {
+            app != null -> runInApp(app, onScreen)
+            // On screen without the app's engine (still starting): its launch sync runs.
+            onScreen || ContentUpdateWork.gate.foreground -> finished.countDown()
+            else -> startEngine()
+        }
     }
 
-    private fun runInApp(app: MethodChannel) {
-        app.invokeMethod("runInApp", null, object : MethodChannel.Result {
+    private fun runInApp(app: MethodChannel, onScreen: Boolean) {
+        val where = if (onScreen) "screen" else "app"
+        app.invokeMethod("runInApp", mapOf("onScreen" to onScreen), object : MethodChannel.Result {
             override fun success(result: Any?) {
-                if (!closed.get()) {
-                    ContentUpdateWork.record(applicationContext, result as? Map<*, *>, "app", startedAt)
+                val outcome = result as? Map<*, *>
+                if (!closed.get() && ContentUpdateWork.shouldRecord(outcome)) {
+                    ContentUpdateWork.record(applicationContext, outcome, where, startedAt)
                 }
                 finished.countDown()
             }
@@ -237,7 +258,7 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
             override fun error(code: String, message: String?, details: Any?) {
                 if (!closed.get()) {
                     ContentUpdateWork.record(applicationContext, mapOf("result" to "error(app)"),
-                        "app", startedAt)
+                        where, startedAt)
                 }
                 finished.countDown()
             }

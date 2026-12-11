@@ -112,10 +112,13 @@ void main() {
           const Duration(minutes: 15));
       expect(ContentDue.earlyFor(const Duration(hours: 6)),
           const Duration(hours: 1, minutes: 30));
+      // Owner, 2026-12-10: a quarter of the interval, at most 12 h.
       expect(ContentDue.earlyFor(const Duration(days: 1)),
-          const Duration(hours: 3));
+          const Duration(hours: 6));
+      expect(ContentDue.earlyFor(const Duration(hours: 72)),
+          const Duration(hours: 12));
       expect(ContentDue.earlyFor(const Duration(days: 7)),
-          const Duration(hours: 3));
+          const Duration(hours: 12));
 
       await storage.setPlaylists([
         PlaylistProfile(
@@ -133,11 +136,12 @@ void main() {
           'daily', now.subtract(const Duration(hours: 22)));
       expect(ContentDue.playlistsDue(storage, now), 1);
       expect(ContentDue.next(storage, now),
-          now.subtract(const Duration(hours: 1)));
-      // 20 h ago: not yet (the job's time is 1 h away).
+          now.subtract(const Duration(hours: 4)));
+      // 17 h ago: not yet (the job's time, 6 h early, is 1 h away).
       await storage.setLastFullSyncAt(
-          'daily', now.subtract(const Duration(hours: 20)));
+          'daily', now.subtract(const Duration(hours: 17)));
       expect(ContentDue.playlistsDue(storage, now), 0);
+      expect(ContentDue.next(storage, now), now.add(const Duration(hours: 1)));
     });
 
     test('disabled playlists and M3U playlists never sync', () async {
@@ -148,6 +152,104 @@ void main() {
       expect(ContentDue.playlistsDue(storage, now), 0);
       // The disabled one's guide doesn't count either.
       expect(ContentDue.guideDue(storage, now), isFalse);
+    });
+  });
+
+  // Owner, 2026-12-10: VesperTV on screen all day, the job skipped every
+  // hour, the next launch asked "Update content now?". "Playing = in use".
+  group('on screen (runInApp onScreen)', () {
+    test('not in use: runs the guide and the due playlists', () async {
+      await storage.setPlaylists([playlist('a', epg: 'http://x/epg.xml')]);
+      final steps = <String>[];
+      final outcome = await ContentUpdates.runInApp(
+        storage: storage,
+        onScreen: true,
+        inUse: () => null,
+        refreshGuide: () async {
+          steps.add('guide');
+          return true;
+        },
+        syncPlaylists: (stop) async {
+          steps.add('sync');
+          return (1, 1);
+        },
+      );
+      expect(steps, ['guide', 'sync']);
+      expect(outcome.result, 'ok');
+      expect(ContentUpdates.lastInUse, isNull);
+      expect(ContentUpdates.screenDiagnostics(storage),
+          contains('not in use, ran'));
+    });
+
+    test('in use: busy at once, nothing runs', () async {
+      await storage.setPlaylists([playlist('a', epg: 'http://x/epg.xml')]);
+      final outcome = await ContentUpdates.runInApp(
+        storage: storage,
+        onScreen: true,
+        inUse: () => 'player',
+        refreshGuide: () async => fail('no guide'),
+        syncPlaylists: (stop) async => fail('no sync'),
+      );
+      expect(outcome.result, 'busy(in_use)');
+      expect(ContentUpdates.screenDiagnostics(storage),
+          contains('in use (player)'));
+    });
+
+    test('a key press mid-run stops it between steps', () async {
+      await storage.setPlaylists([playlist('a', epg: 'http://x/epg.xml')]);
+      String? why;
+      var stopSeen = false;
+      final outcome = await ContentUpdates.runInApp(
+        storage: storage,
+        onScreen: true,
+        inUse: () => why,
+        refreshGuide: () async {
+          why = 'remote 0 min ago'; // the viewer pressed a key
+          return true;
+        },
+        syncPlaylists: (stop) async {
+          stopSeen = stop();
+          return (0, 1);
+        },
+      );
+      expect(stopSeen, isFalse, reason: 'the sync never started');
+      expect(outcome.result, 'stopped(in_use)');
+      expect(outcome.guide, 'updated');
+      expect(outcome.synced, 0, reason: 'not a full sync');
+    });
+
+    test('hidden (not on screen): in use is not asked', () async {
+      await storage.setPlaylists([playlist('a', epg: 'http://x/epg.xml')]);
+      final outcome = await ContentUpdates.runInApp(
+        storage: storage,
+        inUse: () => 'recording',
+        refreshGuide: () async => true,
+        syncPlaylists: (stop) async => (1, 1),
+      );
+      expect(outcome.result, 'ok');
+    });
+
+    test('the early window: 72 h, 24 h and 6 h playlists', () async {
+      PlaylistProfile every(String id, int hours) => PlaylistProfile(
+          id: id,
+          name: id,
+          mode: 'xtream',
+          enabled: true,
+          sortOrder: 0,
+          syncFrequencyHours: hours,
+          createdAt: DateTime(2026));
+      await storage.setPlaylists([every('h72', 72), every('h24', 24), every('h6', 6)]);
+      final last = now.subtract(const Duration(hours: 1));
+      for (final id in ['h72', 'h24', 'h6']) {
+        await storage.setLastFullSyncAt(id, last);
+      }
+      final due = ContentDue.playlists(storage);
+      expect(due['h72'], last.add(const Duration(hours: 60)));
+      expect(due['h24'], last.add(const Duration(hours: 18)));
+      expect(due['h6'], last.add(const Duration(hours: 4, minutes: 30)));
+      expect(ContentUpdates.screenDiagnostics(storage),
+          allOf(contains('72 h -> 12 h early'), contains('24 h -> 6 h early'),
+              contains('6 h -> 1.5 h early')));
     });
   });
 

@@ -1910,8 +1910,8 @@ const Map<String, String> kPt = {
       "Prime Voltar para usar a aplicação já. Filmes e Séries continuam a atualizar em segundo plano.",
   "Update while VesperTV is closed":
       "Atualizar enquanto o VesperTV está fechado",
-  "The guide and your playlists update on their usual schedule even when the app is closed, so they are ready when you open it. Some boxes pause this in standby.":
-      "O guia e as tuas listas atualizam-se no horário habitual mesmo com a aplicação fechada, para estarem prontos quando a abrires. Algumas boxes suspendem isto em modo de espera.",
+  "The guide and your playlists update on their usual schedule even when the app is closed, so they are ready when you open it. Some boxes pause this in standby. Also while VesperTV stays on screen with nobody using it: never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
+      "O guia e as tuas listas atualizam-se no horário habitual mesmo com a aplicação fechada, para estarem prontos quando a abrires. Algumas boxes suspendem isto em modo de espera. Também quando o VesperTV fica no ecrã sem ninguém a usá-lo: nunca enquanto algo está a reproduzir, a gravar ou o V-Musik a tocar, nem durante 30 minutos depois do comando.",
   "Update in the background": "Atualizar em segundo plano",
   "When a content update is due, open on Live TV right away and update Movies and TV Shows behind it. They fill in over the next few minutes, and the remote can feel slower until it finishes. Applies from the next start.":
       "Quando é devida uma atualização de conteúdo, abre logo em TV em Direto e atualiza Filmes e Séries em segundo plano. Preenchem-se ao longo dos minutos seguintes, e o comando pode ficar mais lento até terminar. Aplica-se a partir do próximo arranque.",

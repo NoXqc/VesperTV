@@ -1821,8 +1821,8 @@ const Map<String, String> kUk = {
   "Press Back to use the app now. Movies and TV Shows keep updating behind it.":
       "Натисніть «Назад», щоб користуватися застосунком зараз. Фільми й серіали оновлюються далі у фоні.",
   "Update while VesperTV is closed": "Оновлювати, коли VesperTV закрито",
-  "The guide and your playlists update on their usual schedule even when the app is closed, so they are ready when you open it. Some boxes pause this in standby.":
-      "Телегід і ваші плейлисти оновлюються за звичайним розкладом навіть із закритим застосунком, тож вони готові, коли ви його відкриваєте. Деякі пристрої призупиняють це в режимі очікування.",
+  "The guide and your playlists update on their usual schedule even when the app is closed, so they are ready when you open it. Some boxes pause this in standby. Also while VesperTV stays on screen with nobody using it: never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
+      "Телегід і ваші плейлисти оновлюються за звичайним розкладом навіть із закритим застосунком, тож вони готові, коли ви його відкриваєте. Деякі пристрої призупиняють це в режимі очікування. Також коли VesperTV лишається на екрані й ним ніхто не користується: ніколи під час відтворення, запису чи V-Musik і не протягом 30 хвилин після пульта.",
   "Update in the background": "Оновлювати у фоні",
   "When a content update is due, open on Live TV right away and update Movies and TV Shows behind it. They fill in over the next few minutes, and the remote can feel slower until it finishes. Applies from the next start.":
       "Коли настає час оновлення вмісту, одразу відкривати «Ефір», а фільми й серіали оновлювати у фоні. Вони заповнюються протягом кількох хвилин, і пульт може реагувати повільніше, доки не завершиться. Діє з наступного запуску.",

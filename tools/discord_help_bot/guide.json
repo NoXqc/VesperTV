@@ -2131,7 +2131,7 @@
     "id": "3686d09906f0f358",
     "category": "Settings",
     "title": "Startup and updates",
-    "answer": "Open on picks where the app opens: Home, TV, Movies, TV Shows, Media Hub, Sports Trak, or V-Musik (Android and computers: no channel plays at start then). It's that device's own choice, never synced. Fast startup opens Live TV while Movies and TV Shows still load. Update in the background keeps updating while you watch, and Update while VesperTV is closed refreshes the guide and playlists with the app closed. Ask before exiting makes Back at the start ask Exit or Stay. Exit VesperTV in More closes it fully; Back keeps it ready.",
+    "answer": "Open on picks where the app opens: Home, TV, Movies, TV Shows, Media Hub, Sports Trak, or V-Musik (Android and computers: no channel plays at start then). It's that device's own choice, never synced. Fast startup opens Live TV while Movies and TV Shows still load. Update in the background keeps updating while you watch, and Update while VesperTV is closed refreshes the guide and playlists with the app closed, and also while VesperTV stays on screen with nobody using it (nothing playing, recording or on V-Musik, and no remote press for 30 minutes), so Update content now? rarely shows at launch. A playlist is updated up to a quarter of its interval early (at most 12 hours) at such a time. Ask before exiting makes Back at the start ask Exit or Stay. Exit VesperTV in More closes it fully; Back keeps it ready.",
     "controls": "Settings > Profiles & startup > Startup",
     "url": "https://vespertv.app/remote.html#Settings"
   },

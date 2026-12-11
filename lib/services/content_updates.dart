@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/l10n.dart';
 import '../models/playlist_profile.dart';
+import 'box_in_use.dart';
 import 'catalog_database.dart';
 import 'epg_service.dart';
 import 'playlist_manager.dart';
@@ -74,12 +75,16 @@ class ContentUpdates {
 
   /// Send log: whether it's on, when the job last looked, its last runs.
   static Future<String> diagnostics() async {
+    final storage = _storage;
+    String native;
     try {
-      return await channel.invokeMethod<String>('diagnostics') ??
+      native = await channel.invokeMethod<String>('diagnostics') ??
           'ContentUpdateBg: status unavailable';
     } catch (_) {
-      return 'ContentUpdateBg: status unavailable';
+      native = 'ContentUpdateBg: status unavailable';
     }
+    if (storage == null) return native;
+    return '$native\n${screenDiagnostics(storage)}';
   }
 
   /// At launch, before the databases open: a headless run that is still
@@ -113,6 +118,86 @@ class ContentUpdates {
 
   static AppLifecycleListener? _lifecycle;
 
+  /// The app's storage, once attached (Send log's lines).
+  static StorageService? _storage;
+
+  /// The last on-screen check (Send log): when, and why the box was in use
+  /// (null = it wasn't, the update ran).
+  static DateTime? lastScreenCheck;
+  static String? lastInUse;
+
+  /// One job run in the app's own engine. [onScreen]: VesperTV is in front
+  /// (the job used to skip it then: a box that keeps VesperTV on screen all
+  /// day never updated, and the next launch asked "Update content now?",
+  /// owner 2026-12-10). On screen it runs only while the box isn't in use
+  /// ([BoxInUse]): in use = `busy(in_use)` at once, nothing loaded; once
+  /// started, a key press or playback stops it between steps
+  /// (`stopped(in_use)`; a stopped pass is not a full sync, the next hourly
+  /// check carries on). Off screen (box asleep, another app in front): as
+  /// before.
+  @visibleForTesting
+  static Future<ContentUpdateOutcome> runInApp({
+    required StorageService storage,
+    required Future<bool> Function() refreshGuide,
+    required Future<(int, int)> Function(bool Function() stop) syncPlaylists,
+    bool onScreen = false,
+    String? Function()? inUse,
+  }) async {
+    final busy = inUse ?? BoxInUse.current;
+    if (onScreen) {
+      lastScreenCheck = DateTime.now();
+      final why = lastInUse = busy();
+      if (why != null) {
+        debugPrint('ContentUpdateBg: on screen, in use ($why)');
+        return const ContentUpdateOutcome('busy(in_use)');
+      }
+    }
+    final started = DateTime.now();
+    String? stopReason() {
+      if (DateTime.now().difference(started) >= budget) return 'time';
+      if (onScreen) {
+        final why = busy();
+        if (why != null) {
+          lastInUse = why;
+          return 'in_use';
+        }
+      }
+      return null;
+    }
+
+    final outcome = await ContentUpdateRunner(
+      storage: storage,
+      refreshGuide: refreshGuide,
+      syncPlaylists: () => syncPlaylists(() => stopReason() != null),
+      stopReason: stopReason,
+    ).run();
+    debugPrint('ContentUpdates: ${onScreen ? 'on screen, not in use' : 'in the app'} '
+        '${outcome.describe()} '
+        'took=${DateTime.now().difference(started).inSeconds}s');
+    await saveNextDue(storage);
+    return outcome;
+  }
+
+  /// Send log: the last on-screen check and the early windows in use.
+  static String screenDiagnostics(StorageService storage) {
+    String hours(Duration d) => d.inMinutes % 60 == 0
+        ? '${d.inHours} h'
+        : '${(d.inMinutes / 60).toStringAsFixed(1)} h';
+    final windows = <String>{
+      for (final p in storage.getPlaylists())
+        if (p.enabled && (p.isXtream || ContentDue.updatesOnSchedule(p)))
+          '${hours(p.syncInterval)} -> ${hours(ContentDue.earlyFor(p.syncInterval))} early',
+    };
+    final at = lastScreenCheck;
+    final check = at == null
+        ? 'none this run'
+        : '${at.hour.toString().padLeft(2, '0')}:'
+            '${at.minute.toString().padLeft(2, '0')} '
+            '${lastInUse == null ? 'not in use, ran' : 'in use (${lastInUse!})'}';
+    return 'ContentUpdates: on-screen check $check; '
+        'early window ${windows.isEmpty ? 'none' : windows.join(', ')}';
+  }
+
   /// The app's own engine, once it's ready: the job runs the update here
   /// while the app is hidden instead of starting a second engine. Also
   /// keeps the next-due time current each time the app goes away (it may
@@ -126,21 +211,18 @@ class ContentUpdates {
     required Future<(int, int)> Function(bool Function() stop) syncPlaylists,
   }) {
     if (!supported) return;
+    _storage = storage;
     channel.setMethodCallHandler((call) async {
       if (call.method != 'runInApp') throw MissingPluginException();
-      final started = DateTime.now();
-      String? stopReason() =>
-          DateTime.now().difference(started) >= budget ? 'time' : null;
-      final outcome = await ContentUpdateRunner(
+      final args = call.arguments;
+      final onScreen = args is Map && args['onScreen'] == true;
+      return (await runInApp(
         storage: storage,
         refreshGuide: refreshGuide,
-        syncPlaylists: () => syncPlaylists(() => stopReason() != null),
-        stopReason: stopReason,
-      ).run();
-      debugPrint('ContentUpdates: in the app ${outcome.describe()} '
-          'took=${DateTime.now().difference(started).inSeconds}s');
-      await saveNextDue(storage);
-      return outcome.toJson();
+        syncPlaylists: syncPlaylists,
+        onScreen: onScreen,
+      ))
+          .toJson();
     });
     _lifecycle?.dispose();
     _lifecycle = AppLifecycleListener(
@@ -181,15 +263,21 @@ class ContentDue {
   }
 
   /// How much earlier than due the job syncs a playlist: a quarter of its
-  /// interval, at most 3 hours. Each sync starts the next interval, so a
-  /// playlist updated at launch came due again right around the next launch,
-  /// and the hourly job rarely got there first: "Update content now?" at
-  /// launch anyway (owner, 2026-11-27).
+  /// interval, at most [earlyMost] (72 h = 12 h early, 24 h = 6 h, 6 h =
+  /// 1.5 h). Each sync starts the next interval, so a playlist updated at
+  /// launch came due again right around the next launch, and the hourly job
+  /// rarely got there first: "Update content now?" at launch anyway (owner,
+  /// 2026-11-27). The job only runs while the box isn't in use (closed, or
+  /// on screen with nobody at it: [BoxInUse]), so a wide window costs
+  /// nothing; the launch prompt still asks only when truly overdue (owner,
+  /// 2026-12-10: "the 72h update is due in 5h and the box is not in use so
+  /// I'll do it now"). Was at most 3 h.
   static Duration earlyFor(Duration interval) {
     final quarter = interval ~/ 4;
-    const most = Duration(hours: 3);
-    return quarter < most ? quarter : most;
+    return quarter < earlyMost ? quarter : earlyMost;
   }
+
+  static const earlyMost = Duration(hours: 12);
 
   /// Playlist id -> when the job syncs it next: [earlyFor] before its full
   /// sync is due. Only enabled Xtream playlists and M3U links sync

@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../utils/focus_look.dart';
 import '../models/channel.dart';
+import '../services/box_in_use.dart';
 import '../services/app_preferences.dart';
 import '../services/channel_copy_fallback.dart';
 import '../services/playlist_edits.dart';
@@ -2674,6 +2675,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     // its screensaver mid-test.
     unawaited(WakelockPlus.enable());
     GlassBlur.videoScreenOpened();
+    // In use: no content update behind it (BoxInUse).
+    BoxInUse.multiviewOpen++;
     _statsTimer =
         Timer.periodic(const Duration(seconds: 10), (_) => _logTiles());
     _headerScope.addListener(_onHeaderFocus);
@@ -2807,6 +2810,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     _barFirst.dispose();
     _barScope.dispose();
     GlassBlur.videoScreenClosed();
+    BoxInUse.multiviewOpen--;
     if (RecordingService.supported) {
       RecordingService.instance.multiviewChanged(const []);
     }
