@@ -6,6 +6,7 @@ import 'package:nox_iptv/screens/settings/settings_menu_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/remote_assist/assist_host.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/utils/typing_pause.dart';
 import 'package:nox_iptv/widgets/setting_row.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -120,10 +121,14 @@ void main() {
       await tester.tap(find.widgetWithText(SettingRow, 'Search settings'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'help someone');
+      // Results follow the text after a pause in typing (TypingPause).
+      await tester.pump(TypingPause.defaultDelay);
       await tester.pumpAndSettle();
       expect(
           find.widgetWithText(SettingRow, 'Remote assistance'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'remote');
+      // Results follow the text after a pause in typing (TypingPause).
+      await tester.pump(TypingPause.defaultDelay);
       await tester.pumpAndSettle();
       expect(
           find.widgetWithText(SettingRow, 'Remote assistance'), findsOneWidget);
