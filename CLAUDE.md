@@ -536,6 +536,7 @@ off a timed cue that now starts after the position (CEA-608 keeps its text). `Su
   (or whose rows were built again) still answers `node.context != null`. "Built" = `node.context?.mounted
   ?? false`. Sports Trak took such a card for built: no scroll to it, no focus, but its zone moved on, so the
   next Down / Up skipped a row (`_cardBuilt`, `_focusRowCard`).
+- **Never pass a typed list (`Int32List`, a `sublistView`) as sqflite arguments** (2026-12-11, box 1265): the platform channel sends it as a Java `int[]` and sqflite on Android casts its arguments to a `List`: `ClassCastException` on its own thread = the app dies (All catalog's first page). The PC's ffi SQLite takes it, so tests pass: copy into a plain list (`CatalogDatabase.sqlKeyArgs`).
 - **Never call `notifyListeners()` mid-build.** `PlaylistManager.notifyListeners` defers anything
   fired during the build phase (fixed Group Management checkmarks not repainting).
 - **A platform channel the native side calls on its own (lifecycle, PiP, links): keep one Dart handler for the app's

@@ -1746,10 +1746,18 @@ class CatalogDatabase {
     final rows = await db.rawQuery(
         'SELECT rowid AS k, * FROM $table WHERE rowid IN '
         '(${List.filled(keys.length, '?').join(', ')})',
-        keys);
+        sqlKeyArgs(keys));
     final byKey = {for (final r in rows) r['k'] as int: r};
     return [for (final k in keys) byKey[k]];
   }
+
+  /// [keys] as SQL arguments: a plain list. [keys] is often a view of an
+  /// Int32List, which the platform channel sends as a Java int[], and
+  /// sqflite on Android casts its arguments to a List: the app crashed on
+  /// All's first page (owner's Homatics, box 1265). The PC's ffi SQLite takes
+  /// either, so only a box showed it.
+  @visibleForTesting
+  static List<Object?> sqlKeyArgs(List<int> keys) => List<Object?>.of(keys);
 
   /// Each title's year in [setAllCatalogGroups]' groups, for the Year menu:
   /// row ids ascending ([keys]) and their years (0 = none): the year in the
