@@ -2078,7 +2078,7 @@ class SettingsCatalog {
                 icon: Icons.update,
                 title: tr('Update while VesperTV is closed'),
                 help: tr(
-                    'The guide and your playlists update on their usual schedule even when the app is closed, so they are ready when you open it. Some boxes pause this in standby.'),
+                    'The guide and your playlists update on their usual schedule even when the app is closed, so they are ready when you open it. Some boxes pause this in standby. Also while VesperTV stays on screen with nobody using it: never while something plays, records or V-Musik plays, or for 30 minutes after the remote.'),
                 value: prefs.contentUpdates,
                 onChanged: prefs.setContentUpdates),
         ]),

@@ -126,3 +126,32 @@ again on a manual Update Content. Owner: "there is no reason" M3U can't be sched
   BOM + HTML / empty / header-only / HTTP 403 / cut / three-times acceptance / backoff / good answer, manager launch +
   closed-app paths with the real import, no Xtream switch from the job, big list left to launch).
 
+
+## While VesperTV sits unused (2026-12-10, `claude/idle-updates`)
+Owner, Homatics 1261: "Update content now? Your catalog was last fully synced 3 days ago" again, then "Is there not a way
+for the app (in the background) to see *oh the 72h update is due in 5h and the box is not in use so I'll do it now*";
+he picked "Playing = in use". His box keeps VesperTV on screen playing TV all day: `ContentUpdateWorker.doWork` returned
+at once whenever `gate.foreground` (16:30-19:30, ~5 ms each), nothing on screen syncs playlists, and the next launch asked.
+- **The job on screen:** `doWork` no longer leaves when the app is in front: after the `nextDue` short-cut it calls the
+  app's engine (`runInApp`, argument `onScreen: true`, record path `screen`); never a headless engine while on screen
+  (no app engine yet = nothing, the launch sync runs).
+- **In use** (`lib/services/box_in_use.dart`, `BoxInUse.reasonOf` pure + `current` live): the player has a channel
+  (`PlaybackService.isPlayingSomething`: playing or paused, main player, guide preview / mini player), Multiview open
+  (`BoxInUse.multiviewOpen`, Android `MultiviewScreen` init / dispose), V-Musik playing or buffering, a recording or
+  download in `RecState.recording`, or a key / touch / mouse in the last 30 min (`UserActivity.lastInput`: the existing
+  HardwareKeyboard handler + global pointer route, which also sees keys VesperTV's own keyboard takes). Hooks set in
+  main.dart beside `attachApp`.
+- **Dart:** `ContentUpdates.runInApp(onScreen:)`: in use = `busy(in_use)` at once, nothing loaded, debugPrint
+  `ContentUpdateBg: on screen, in use (why)`, not kept in the job's run list (`ContentUpdateWork.shouldRecord`). Not in
+  use = the same `ContentUpdateRunner` (guide, then due playlists, `closedApp: true` so the 50,000-entry M3U limit applies),
+  no prompt, no page; its stop check adds in use -> `stopped(in_use)` between steps / categories (a stopped pass is not
+  a full sync: the next hourly check carries on). Off screen (asleep, another app in front): as before, in use not asked.
+- **Early window:** `ContentDue.earlyFor` = a quarter of the interval, at most 12 h (was 3 h): 72 h = 12 h early, 24 h =
+  6 h, 6 h = 1.5 h. Used only by the job (both paths) and `nextDue`; the launch prompt still asks only when truly due
+  (`needsFullSync()` without `early`). The guide's closed minimum (3 h) is unchanged; on screen the app's own guide timer
+  keeps the guide fresh, so the job rarely finds it due.
+- **Send log:** after the job's lines, `ContentUpdates: on-screen check HH:MM in use (player) | not in use, ran; early
+  window 72 h -> 12 h early, ...` (this run only; `ContentUpdates.screenDiagnostics`).
+- Tests: test/box_in_use_test.dart (each reason, the 30 min clock, the live hooks), test/content_updates_test.dart group
+  "on screen" (idle runs, in use = busy, a key press mid-run stops it, hidden ignores in use, the 72 / 24 / 6 h windows),
+  ContentUpdateWorkTest.kt (busy not recorded). Not run on a box.

@@ -72,6 +72,7 @@ import 'services/stream_badges.dart';
 import 'services/my_live_styles.dart';
 import 'services/catalog_database.dart';
 import 'services/cloud_sync_service.dart';
+import 'services/box_in_use.dart';
 import 'services/content_updates.dart';
 import 'services/device_defaults.dart';
 import 'services/device_memory_service.dart';
@@ -2139,7 +2140,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         PerfDiagnostics.mark('epgInit');
         _epgService.startAutoRefresh(
             _storage.getRefreshInterval(), _epgSources);
-        // With the app hidden, the closed-app update runs here.
+        // With the app hidden, the closed-app update runs here; on screen
+        // too while nobody uses the box (BoxInUse).
+        BoxInUse.playerOpen = () => _playbackService.isPlayingSomething;
+        BoxInUse.musicPlaying = () =>
+            MusicPlayer.instance.playing || MusicPlayer.instance.buffering;
+        BoxInUse.recordingNow = () => RecordingService.instance.items
+            .any((e) => e.state == RecState.recording);
         ContentUpdates.attachApp(
           storage: _storage,
           refreshGuide: () =>
