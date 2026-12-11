@@ -1267,7 +1267,7 @@
     "id": "ee1bcdc664b42ec4",
     "category": "V-Musik",
     "title": "Now playing",
-    "answer": "What plays shows at the bottom (above the tabs on a phone): Play / Pause and Next are right there; OK on the song opens Now playing. There: Like, Add to playlist and Start radio beside the title, the bar (on a remote, Left / Right skip 10 seconds while it is selected), Shuffle, Previous, Play / Pause, Next and Repeat (all / this song). Along the bottom: Lyrics (they follow the song when timed lyrics exist), Up next (the queue: OK plays a song, hold OK to remove or move it), Sound and Info. The remote's Play / Pause, Next, Previous, Fast forward and Rewind keys work in V-Musik.",
+    "answer": "What plays shows at the bottom (above the tabs on a phone): Play / Pause and Next are right there; OK on the song opens Now playing. There: Like, Add to playlist and Start radio beside the title, the bar (on a remote, Left / Right skip 10 seconds while it is selected), Shuffle, Previous, Play / Pause, Next and Repeat (all / this song). On a phone these sit over the cover, like the video player's: they show for 4 seconds when the page opens, tap the cover to show or hide them (they stay while paused), and with Lyrics, Up next, Sound or Info open a small Previous / Play / Next row sits under the bar instead. Along the bottom: Lyrics (they follow the song when timed lyrics exist), Up next (the queue: OK plays a song, hold OK to remove or move it), Sound and Info. The remote's Play / Pause, Next, Previous, Fast forward and Rewind keys work in V-Musik.",
     "controls": "The mini player · OK",
     "url": "https://vespertv.app/remote.html#V-Musik"
   },
