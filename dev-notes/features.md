@@ -1897,3 +1897,7 @@ would otherwise jump to the top under the remote) and is read again when History
 there: Remove from History (`removeFromHistory`); hold OK on the row: Colour… / Delete watched history… as
 before. The old popup of 10 names (`_showHistoryPopup`) is gone. Settings > Appearance > Live TV > History group
 hides it; hidden while open = the usual fallback group. Tests: test/history_group_test.dart (5).
+
+## Home: a V-Musik button beside the Settings gear (2026-12-11, `claude/home-music-shortcut`)
+
+Owner: "Home should have a VMusik shortcut ... beside the setting shortcut to the left". Home's profiles row has a second slim tab (profile index -2, `_musicNode`, `Icons.graphic_eq`, tooltip "V-Musik", a brand) left of the Settings gear's (-1); both open into a round button on Left / hover. Left walks profile -> gear -> V-Musik -> out of Home, Right walks back. OK = `openMusic` over Home (`_parkMini` first: a channel in the mini player stops and waits behind the resume pill, as for a movie; a song starting stops a live channel by itself, `MusicPlayer.stopVideo`); Back lands on the button. Only with the gear and `!AppPreferences.musicTabHidden` (hidden, a kids profile, Apple with no V-Musik server): else the gear alone as before. Phones unchanged (their pill has V-Musik). Tests: test/home_settings_gear_test.dart (3).

@@ -808,10 +808,10 @@
     "url": "https://vespertv.app/remote.html#Home"
   },
   {
-    "id": "0003d39fb149a3e6",
+    "id": "0b2c4581749bff7b",
     "category": "Home",
-    "title": "Settings from Home",
-    "answer": "The small gear left of the first profile opens Settings (a Kids profile asks for the PIN). Going up to the profiles lands on your profile; press Left to reach the gear and OK to open it. Left again leaves Home.",
+    "title": "Settings and V-Musik from Home",
+    "answer": "The small gear left of the first profile opens Settings (a Kids profile asks for the PIN). Going up to the profiles lands on your profile; press Left to reach the gear and OK to open it. Left again reaches V-Musik (a round button left of the gear, only when V-Musik is available on this profile; OK opens it over Home and Back returns to the button), and Left once more leaves Home.",
     "controls": "Home · profiles row · Left from the first profile",
     "url": "https://vespertv.app/remote.html#Home"
   },

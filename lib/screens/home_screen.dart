@@ -1,3 +1,4 @@
+import 'music/music_screen.dart' show openMusic;
 import '../widgets/baked_backdrop.dart';
 import '../widgets/native_video_hole.dart';
 import '../widgets/glass_menu.dart';
@@ -287,6 +288,14 @@ class _HomeScreenState extends State<HomeScreen> {
   /// phone rows keep their own menu button.
   final _settingsNode = FocusNode(debugLabel: 'home settings');
   bool _gearShown = false;
+
+  /// The V-Musik button left of the gear (owner, 2026-12-11: "a VMusik
+  /// shortcut ... beside the setting shortcut to the left"). Profile index
+  /// -2. Shown with the gear when V-Musik can open here
+  /// ([AppPreferences.musicTabHidden]: hidden, a kids profile, Apple with
+  /// no V-Musik server).
+  final _musicNode = FocusNode(debugLabel: 'home music');
+  bool _musicShown = false;
   final _emptyFocus = FocusNode(debugLabel: 'home empty');
 
   /// The top pill's own focus scope ([HomeScreen.topPill]).
@@ -480,6 +489,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     _addProfileNode.dispose();
     _settingsNode.dispose();
+    _musicNode.dispose();
     _emptyFocus.dispose();
     super.dispose();
   }
@@ -1716,12 +1726,15 @@ class _HomeScreenState extends State<HomeScreen> {
     // The gear only by Left (or coming back from Settings): a plain return
     // to the row lands on the profile in use.
     _profileIndex =
-        (index ?? _activeProfileIndex()).clamp(_gearShown ? -1 : 0, count);
+        (index ?? _activeProfileIndex())
+            .clamp(_musicShown ? -2 : (_gearShown ? -1 : 0), count);
     setState(() => _inProfiles = true);
     if (_pageScroll.hasClients) _pageScroll.jumpTo(0);
-    _focusWhenBuilt(_profileIndex < 0
-        ? _settingsNode
-        : _profileIndex == count
+    _focusWhenBuilt(_profileIndex == -2
+        ? _musicNode
+        : _profileIndex < 0
+            ? _settingsNode
+            : _profileIndex == count
             ? _addProfileNode
             : _profileNode(_profileIndex));
   }
@@ -1805,9 +1818,11 @@ class _HomeScreenState extends State<HomeScreen> {
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.arrowLeft) {
-        // First profile -> the Settings gear; Left again still leads to the
-        // tabs column.
-        if (_profileIndex > 0 || (_profileIndex == 0 && _gearShown)) {
+        // First profile -> the Settings gear -> V-Musik; Left again still
+        // leads to the tabs column.
+        if (_profileIndex > 0 ||
+            (_profileIndex == 0 && _gearShown) ||
+            (_profileIndex == -1 && _musicShown)) {
           _focusProfiles(_profileIndex - 1);
         } else {
           Navigator.of(context).maybePop();
@@ -1937,6 +1952,17 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const SettingsMenuScreen()));
     if (mounted) _focusProfiles(-1);
+  }
+
+  /// The V-Musik button: music opens over Home (a channel in the mini
+  /// player is parked first, as for a movie; starting a song stops a live
+  /// channel by itself, `MusicPlayer.stopVideo`). Back lands on the button.
+  Future<void> _openMusic() async {
+    if (context.read<AppPreferences>().musicTabHidden) return;
+    await _parkMini();
+    if (!mounted) return;
+    await openMusic(context);
+    if (mounted) _focusProfiles(-2);
   }
 
   // ---------------------------------------------------------- row editing --
@@ -2222,6 +2248,7 @@ class _HomeScreenState extends State<HomeScreen> {
         prefs.homeMiniPlayer && size.width >= HomeScreen.miniPlayerMinWidth;
     _gearShown =
         !hideProfiles && phoneMini == null && widget.phoneHeader == null;
+    _musicShown = _gearShown && !prefs.musicTabHidden;
     final miniHeight = heroHeight - 16;
     _loadSpotlight();
     final spotOn = !phone && _spotlightOn;
@@ -2370,6 +2397,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           nodes: _profileNode,
                           settingsNode: _settingsNode,
                           onSettings: _openSettings,
+                          musicNode: _musicShown ? _musicNode : null,
+                          onMusic: _openMusic,
                           addNode: _addProfileNode,
                           onPick: _switchProfile,
                           onEdit: _editProfile,
@@ -3605,6 +3634,8 @@ class _ProfilesStrip extends StatelessWidget {
       required this.onFocus,
       this.settingsNode,
       this.onSettings,
+      this.musicNode,
+      this.onMusic,
       this.showBack = false,
       this.inline = false,
       this.compact = false});
@@ -3614,6 +3645,10 @@ class _ProfilesStrip extends StatelessWidget {
   /// The Settings gear before the first profile (both or neither).
   final FocusNode? settingsNode;
   final VoidCallback? onSettings;
+
+  /// V-Musik's button left of the gear (both or neither; only with the gear).
+  final FocusNode? musicNode;
+  final VoidCallback? onMusic;
 
   /// Only the scrolling cards, for the phone's title row (no padding,
   /// Back arrow or clock).
@@ -3682,6 +3717,16 @@ class _ProfilesStrip extends StatelessWidget {
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                 ),
+              if (musicNode case final node?)
+                _SettingsGear(
+                    focusNode: node,
+                    compact: compact,
+                    scale: scale,
+                    icon: Icons.graphic_eq,
+                    // A brand, not translated.
+                    tooltip: 'V-Musik',
+                    onTap: onMusic!,
+                    onFocused: () => onFocus(-2)),
               if (settingsNode case final node?)
                 _SettingsGear(
                     focusNode: node,
@@ -3704,10 +3749,16 @@ class _SettingsGear extends StatefulWidget {
       {required this.focusNode,
       required this.onTap,
       required this.onFocused,
+      this.icon = Icons.settings_outlined,
+      this.tooltip,
       this.compact = false,
       this.scale = 1});
   final FocusNode focusNode;
   final VoidCallback onTap, onFocused;
+  final IconData icon;
+
+  /// Null = "Settings" (translated).
+  final String? tooltip;
   final bool compact;
   final double scale;
 
@@ -3744,7 +3795,7 @@ class _SettingsGearState extends State<_SettingsGear> {
             if (f) widget.onFocused();
           },
           child: Tooltip(
-            message: tr('Settings'),
+            message: widget.tooltip ?? tr('Settings'),
             child: Padding(
               // A wider touch / click target than the slim tab.
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -3771,7 +3822,7 @@ class _SettingsGearState extends State<_SettingsGear> {
                     minHeight: 0,
                     maxWidth: size,
                     maxHeight: size,
-                    child: Icon(Icons.settings_outlined,
+                    child: Icon(widget.icon,
                         size: size * 0.55,
                         color: ThemeData.estimateBrightnessForColor(primary) ==
                                 Brightness.dark
