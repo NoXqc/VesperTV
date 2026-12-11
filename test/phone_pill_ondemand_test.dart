@@ -4,6 +4,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/services/tuliprox.dart';
+import 'package:nox_iptv/services/recording_service.dart';
+import 'package:nox_iptv/screens/recordings_screen.dart';
 import 'package:nox_iptv/screens/tv_home_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
@@ -290,5 +293,79 @@ void main() {
     expect(inset(), 844 - tester.getRect(find.byType(PhonePillBar)).top);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('Recordings and Downloads in the phone ☰ menu', () {
+    // The suite's default is an Apple-like device (no downloads); Android
+    // phones have them (test/flutter_test_config.dart).
+    tearDown(() => RecordingService.debugDownloadsSupported = false);
+
+    String label() => RecordingService.supported ? 'Recordings' : 'Downloads';
+
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget, reason: 'the menu is up');
+    }
+
+    testWidgets(
+        'an Android phone: it is there (it sits in More by default), opens '
+        'the screen, never twice', (tester) async {
+      RecordingService.debugDownloadsSupported = true;
+      await pumpHome(tester);
+      expect(prefs.moreTabs, contains('recordings'));
+      await openMenu(tester);
+      expect(find.text(label()), findsOneWidget);
+      await tester.tap(find.text(label()));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordingsScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('moved among the tabs it is still one entry, no pill slot',
+        (tester) async {
+      RecordingService.debugDownloadsSupported = true;
+      prefs.setTabLayout(
+          ['Home', 'TV', 'ondemand', 'hub', 'music', 'sports', 'recordings'],
+          const []);
+      await pumpHome(tester);
+      expect(prefs.tabOrder, contains('recordings'));
+      expect(labels(tester), isNot(contains(label())));
+      await openMenu(tester);
+      expect(find.text(label()), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('Hide Recordings on: gone', (tester) async {
+      RecordingService.debugDownloadsSupported = true;
+      prefs.setHideRecordings(true);
+      await pumpHome(tester);
+      await openMenu(tester);
+      expect(find.text(label()), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets(
+        'an iPhone (no downloads): nothing unless a server or a '
+        'network folder has recordings', (tester) async {
+      RecordingService.debugDownloadsSupported = false;
+      await pumpHome(tester);
+      await openMenu(tester);
+      expect(find.text('Recordings'), findsNothing);
+      expect(find.text('Downloads'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('an iPhone with a server DVR on: Recordings, once',
+        (tester) async {
+      RecordingService.debugDownloadsSupported = false;
+      Tuliprox.instance.serverDvr.value = true;
+      addTearDown(() => Tuliprox.instance.serverDvr.value = false);
+      await pumpHome(tester);
+      await openMenu(tester);
+      expect(find.text('Recordings'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 }

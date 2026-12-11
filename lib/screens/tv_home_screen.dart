@@ -7180,15 +7180,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               value: 'multiview',
               icon: Icons.grid_view,
               label: tr('Multiview')),
-        // iPhone: the Tuliprox server's recordings / the network folder's
-        // videos (a portrait phone has no tabs column).
-        if (RecordingService.serverRecordingsOnly &&
-            !prefs.hideRecordings &&
-            _serverRecordingsShown)
+        // Recordings (Android: recordings and downloads; iPhone: the
+        // Tuliprox server's recordings / the network folder's videos): a
+        // portrait phone has no tabs column and no pill slot for it, so it
+        // is here whether the viewer keeps it in More or among the tabs
+        // (owner: "I also can't find the downloaded movies on my android
+        // phone"). One entry; [_destSpec] says whether it shows.
+        if (_destSpec('recordings') case final spec?)
           RollDownMenuItem(
-              value: 'recordings',
-              icon: Icons.fiber_smart_record_outlined,
-              label: tr('Recordings')),
+              value: 'recordings', icon: spec.icon, label: spec.label),
         RollDownMenuItem(
             value: 'update',
             icon: Icons.playlist_add_check,
