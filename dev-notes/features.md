@@ -1839,7 +1839,8 @@ issue, flutter#154924). Not reproducible on the Android TV emulator. Owner-appro
   next focus), then the keyboard closes after the frame (the action's own focus change lands first; ending typing before it
   left an unfocus with nothing focused). The connection closing (`hide`) removes the panel and restores the platform control.
 - **Remote:** the field keeps Flutter's focus; an early key handler (`FocusManager.addEarlyKeyEventHandler`) takes arrows
-  (explicit grid: Left / Right along the row, no wrap; Up / Down = the nearest key by its middle), OK (type; repeats:
+  (explicit grid: Left / Right along the row, Up / Down = the nearest key by its middle; at an edge a new press wraps to the
+  row's other end / the bottom or top row, a held arrow's repeats stop at the edge: owner, 2026-12-10), OK (type; repeats:
   Backspace / cursor keys repeat, a letter just typed becomes its capital once) and **Back** (closes only the keyboard;
   `HeldKeySwallow.restOfPress` keeps its repeats / release from the page). **Android 16 (target SDK 36 = predictive back)
   sends popRoute for the remote's Back even when the app took the key** (emulator, 2026-12-10: Settings went back to its
@@ -1848,10 +1849,18 @@ issue, flutter#154924). Not reproducible on the Android TV emulator. Owner-appro
   animation): popRoute pops it, never the page; after a Back key it stays 700 ms to catch that popRoute. The page below isn't
   "current" meanwhile: `TvTextFieldGate._canRecover` accepts it (`VesperKeyboard.guards`). The press that opened it types nothing (`_openingKeys`). An
   Enter / numpadEnter within 2 s of a close doesn't reopen it (Fire OS sends one when its keyboard closes).
-- **Panel:** bottom, up to 960 wide; its own line shows the field's text + cursor (dots for a password), so what it covers
+- **Panel:** bottom centre, ~55 % of the screen's width (460-620, x1.15 on Large interface size; 528 x 241 at 960 x 540:
+  the first one was 960 wide and the owner's Homatics 1260 said "takes up the whole screen"), keys 31 high, letters 16; its own line shows the field's text + cursor (dots for a password), so what it covers
   doesn't matter. Letters page: digits, qwerty, Backspace, Shift (once / caps lock / off), `. @`, bottom row ?123 / .com /
   http:// / https:// / space / ← / → / Done (labelled Next / Search / Go / Send / Done from the field's action). Symbols page:
   `@ . - _ / : ? = & %`, `# ! + * $ , ; ( )`, `~ ' " [ ] { } < > |`. Latin only, no voice.
+- **Skippy on the Homatics (1260):** the panel is drawn by Flutter in the page's frames (Gboard is its own window), so a
+  page rebuilding on every letter froze it: presses queued and the highlight jumped. Settings search rebuilt every
+  category's rows + all results per change, cursor-only included (1.36 s for the first letter on the box). Now
+  `TypingPause` (lib/utils/typing_pause.dart): results follow the text 220 ms after typing stops, empty at once, never for
+  the cursor alone; Settings search shows 20 results + "N more settings match: keep typing" (search key = results at once).
+  PC widget benchmark (test/settings_search_typing_cost_test.dart): one letter's frame 213-335 ms -> 6-15 ms. Same pause on
+  Multiview's channel search and Channel linking / EPG channel matching (each filtered every channel per letter).
 - **The offer** (`TvTextFieldGate._noteStuckKey`): setting off, typing with the TV keyboard, an arrow or OK reaching the
   field while the keyboard is up (an inset says so; else `keyboardShown`, null = nothing) twice within 10 s in one typing
   session = "The TV's keyboard isn't taking the remote." [Use VesperTV's keyboard] [Keep the TV keyboard]. Use = the setting

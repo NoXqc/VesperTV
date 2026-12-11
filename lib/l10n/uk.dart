@@ -3280,6 +3280,8 @@ const Map<String, String> kUk = {
       "Введіть слово, наприклад «субтитри», «годинник» чи Atmos. OK на результаті змінює його просто там.",
   "No setting matches \"{query}\".":
       "Жодне налаштування не відповідає «{query}».",
+  "{count} more settings match: keep typing.":
+      "Підходить ще {count} налаштувань: пишіть далі.",
   "Streams": "Потоки",
   "Media servers": "Медіасервери",
   "Manage from phone": "Керувати з телефона",

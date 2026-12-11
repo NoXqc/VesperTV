@@ -5,8 +5,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
+import '../services/app_preferences.dart';
 import '../services/held_key_swallow.dart';
 import '../utils/refined_finish.dart';
 
@@ -27,8 +29,9 @@ import '../utils/refined_finish.dart';
 ///
 /// The field keeps Flutter's focus the whole time (focus leaving it ends
 /// typing, [TvTextFieldGate]); the remote's keys are taken first by an
-/// early key handler: arrows move over the keys (explicit grid moves, no
-/// wrap at a row's ends), OK types. Back closes the keyboard and nothing
+/// early key handler: arrows move over the keys (explicit grid moves; a
+/// new press at an edge wraps to the other side, a held arrow's repeats
+/// stop at the edge), OK types. Back closes the keyboard and nothing
 /// else. The panel is a small route of its own on top ([_KeyboardRoute],
 /// no focus taken, the field keeps it), so a system Back (popRoute) pops
 /// that route, never the page: Android 16 sends popRoute for the remote's
@@ -41,7 +44,7 @@ import '../utils/refined_finish.dart';
 /// the connection closes ([hide]). The panel shows the field's text and cursor in its own line,
 /// so it never matters what it covers.
 class VesperKeyboard with TextInputControl {
-  VesperKeyboard._(this._navigator, this._onDone, this._onBack);
+  VesperKeyboard._(this._navigator, this._onDone, this._onBack, this._large);
 
   static VesperKeyboard? _current;
 
@@ -51,6 +54,10 @@ class VesperKeyboard with TextInputControl {
   static bool get isOpen => _current != null;
 
   final NavigatorState _navigator;
+
+  /// Settings > Appearance > Look > Interface size: Large = a little bigger
+  /// keys and text (not a wider panel).
+  final bool _large;
 
   /// Done pressed after the field's action: the gate ends typing when the
   /// action didn't (a real TV keyboard closes on its action key too).
@@ -102,8 +109,14 @@ class VesperKeyboard with TextInputControl {
   static VesperKeyboard open(BuildContext context,
       {required VoidCallback onDone, required VoidCallback onBack}) {
     _current?._close();
+    var large = false;
+    try {
+      large = Provider.of<AppPreferences>(context, listen: false).largeUi;
+    } catch (_) {
+      // No preferences above (a test page): normal size.
+    }
     final keyboard = VesperKeyboard._(
-        Navigator.of(context, rootNavigator: true), onDone, onBack);
+        Navigator.of(context, rootNavigator: true), onDone, onBack, large);
     _current = keyboard;
     TextInput.setInputControl(keyboard);
     keyboard._route = _KeyboardRoute(keyboard);
@@ -268,6 +281,8 @@ class VesperKeyboard with TextInputControl {
 
   bool get _upper => _shift != _Shift.off;
 
+  double get _scale => _large ? 1.15 : 1.0;
+
   void _press(_Key k) {
     _heldLetter = null;
     switch (k.kind) {
@@ -330,19 +345,33 @@ class VesperKeyboard with TextInputControl {
       s.length == 1 && s.toUpperCase() != s.toLowerCase();
 
   /// Up / Down: the key of the next row nearest under the focused one's
-  /// middle; Left / Right: the next key of the row, nothing past its ends.
-  void _move(TraversalDirection d) {
+  /// middle; Left / Right: the next key of the row. At an edge, [wrap]
+  /// (a new press, owner 2026-12-10) goes round to the other side: the
+  /// row's other end, the bottom / top row. A held arrow's repeats never
+  /// wrap, so a hold stops at the edge instead of going round and round.
+  void _move(TraversalDirection d, {bool wrap = false}) {
     final rows = _rows;
     _focused;
     switch (d) {
       case TraversalDirection.left:
-        if (_col > 0) _col--;
+        if (_col > 0) {
+          _col--;
+        } else if (wrap) {
+          _col = rows[_row].length - 1;
+        }
       case TraversalDirection.right:
-        if (_col < rows[_row].length - 1) _col++;
+        if (_col < rows[_row].length - 1) {
+          _col++;
+        } else if (wrap) {
+          _col = 0;
+        }
       case TraversalDirection.up:
       case TraversalDirection.down:
-        final to = _row + (d == TraversalDirection.up ? -1 : 1);
-        if (to < 0 || to >= rows.length) return;
+        var to = _row + (d == TraversalDirection.up ? -1 : 1);
+        if (to < 0 || to >= rows.length) {
+          if (!wrap) return;
+          to = to < 0 ? rows.length - 1 : 0;
+        }
         final mid = _middle(rows[_row], _col);
         var best = 0;
         var bestGap = double.infinity;
@@ -409,7 +438,7 @@ class VesperKeyboard with TextInputControl {
     }
     final arrow = _arrows[key];
     if (arrow != null) {
-      if (event is! KeyUpEvent) _move(arrow);
+      if (event is! KeyUpEvent) _move(arrow, wrap: event is KeyDownEvent);
       return KeyEventResult.handled;
     }
     if (!_isOk(key)) return KeyEventResult.ignored;
@@ -520,21 +549,24 @@ class _KeyboardPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final width = (media.size.width - 48).clamp(320.0, 960.0);
+    final s = keyboard._scale;
+    final width = _KeyboardPanel.widthFor(media.size.width, s);
     final scheme = Theme.of(context).colorScheme;
     final rows = keyboard._rows;
     final focused = keyboard._focused;
     return Positioned(
       left: (media.size.width - width) / 2,
       width: width,
-      bottom: 12 + media.padding.bottom,
+      bottom: 10 + media.padding.bottom,
       child: Material(
         type: MaterialType.transparency,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        // Its own sizes: the TV's text scale (or Large) already chose them.
+        child: MediaQuery.withNoTextScaling(
+            child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
           decoration: BoxDecoration(
             color: const Color(0xFF141418),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: Colors.white24),
             boxShadow: GlassBlur.shadows(const [
               BoxShadow(color: Colors.black54, blurRadius: 24),
@@ -542,10 +574,10 @@ class _KeyboardPanel extends StatelessWidget {
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             _TypedLine(keyboard: keyboard, accent: scheme.primary),
-            const SizedBox(height: 8),
+            const SizedBox(height: 5),
             for (var r = 0; r < rows.length; r++)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.symmetric(vertical: 1.5),
                 child: Row(children: [
                   for (var c = 0; c < rows[r].length; c++)
                     Expanded(
@@ -561,14 +593,23 @@ class _KeyboardPanel extends StatelessWidget {
                     ),
                 ]),
               ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(tr('OK types · hold OK: capital · Back closes'),
-                style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.white54, fontSize: 11 * s)),
           ]),
-        ),
+        )),
       ),
     );
   }
+
+  /// About 55 % of a TV's width (owner, Homatics 1260: the first panel,
+  /// 960 wide, "takes up the whole screen"), never wider than the screen.
+  static double widthFor(double screen, double scale) =>
+      ((screen * 0.55).clamp(460.0, 620.0) * scale)
+          .clamp(0.0, screen - 24)
+          .toDouble();
 }
 
 /// The field's text as the keyboard sees it, with its cursor: the panel
@@ -590,10 +631,11 @@ class _TypedLine extends StatelessWidget {
     if (keyboard._config.obscureText) {
       at = v.text.substring(0, at).characters.length;
     }
-    const style = TextStyle(color: Colors.white, fontSize: 20);
+    final s = keyboard._scale;
+    final style = TextStyle(color: Colors.white, fontSize: 16 * s);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(10),
@@ -604,7 +646,7 @@ class _TypedLine extends StatelessWidget {
           TextSpan(text: text.substring(0, at)),
           WidgetSpan(
               alignment: PlaceholderAlignment.middle,
-              child: Container(width: 2, height: 22, color: accent)),
+              child: Container(width: 2, height: 18 * s, color: accent)),
           TextSpan(text: text.substring(at)),
         ]),
         maxLines: 1,
@@ -631,35 +673,36 @@ class _KeyCap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final upper = keyboard._upper;
+    final s = keyboard._scale;
+    final quick = TextStyle(fontSize: 13 * s);
     final shiftOn = k.kind == _Kind.shift && keyboard._shift != _Shift.off;
     final Widget face = switch (k.kind) {
       _Kind.char => Text(
           VesperKeyboard._isLetter(k.text) && upper
               ? k.text.toUpperCase()
               : k.text,
-          style: const TextStyle(fontSize: 19)),
+          style: TextStyle(fontSize: 16 * s)),
       _Kind.text => FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(k.text, style: const TextStyle(fontSize: 15))),
-      _Kind.page => Text(k.label ?? '', style: const TextStyle(fontSize: 15)),
-      _Kind.space => const Icon(Icons.space_bar, size: 22),
-      _Kind.backspace => const Icon(Icons.backspace_outlined, size: 20),
-      _Kind.left => const Icon(Icons.chevron_left, size: 24),
-      _Kind.right => const Icon(Icons.chevron_right, size: 24),
+          fit: BoxFit.scaleDown, child: Text(k.text, style: quick)),
+      _Kind.page => FittedBox(
+          fit: BoxFit.scaleDown, child: Text(k.label ?? '', style: quick)),
+      _Kind.space => Icon(Icons.space_bar, size: 18 * s),
+      _Kind.backspace => Icon(Icons.backspace_outlined, size: 16 * s),
+      _Kind.left => Icon(Icons.chevron_left, size: 20 * s),
+      _Kind.right => Icon(Icons.chevron_right, size: 20 * s),
       _Kind.shift => Icon(
           keyboard._shift == _Shift.locked
               ? Icons.keyboard_capslock
               : Icons.arrow_upward,
-          size: 20),
+          size: 16 * s),
       _Kind.done => FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(_doneLabel(keyboard._config.inputAction),
-              style: const TextStyle(fontSize: 15))),
+          child: Text(_doneLabel(keyboard._config.inputAction), style: quick)),
     };
     final fg = focused ? Colors.black : Colors.white;
     return Container(
-      height: 44,
-      margin: const EdgeInsets.symmetric(horizontal: 2),
+      height: 31 * s,
+      margin: const EdgeInsets.symmetric(horizontal: 1.5),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: focused
@@ -667,9 +710,9 @@ class _KeyCap extends StatelessWidget {
             : shiftOn || k.kind == _Kind.done
                 ? accent.withValues(alpha: 0.28)
                 : Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(
-            color: focused ? Colors.white : Colors.transparent, width: 2),
+            color: focused ? Colors.white : Colors.transparent, width: 1.5),
       ),
       child: IconTheme(
         data: IconThemeData(color: fg),

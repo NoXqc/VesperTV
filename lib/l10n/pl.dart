@@ -3274,6 +3274,8 @@ const Map<String, String> kPl = {
       "Wpisz słowo, np. napisy, zegar lub Atmos. OK na wyniku zmienia ustawienie od razu.",
   "No setting matches \"{query}\".":
       "Żadne ustawienie nie pasuje do „{query}”.",
+  "{count} more settings match: keep typing.":
+      "Pasuje jeszcze {count} ustawień: pisz dalej.",
   "Streams": "Strumienie",
   "Media servers": "Serwery multimediów",
   "Manage from phone": "Zarządzaj z telefonu",

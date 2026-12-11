@@ -7,6 +7,7 @@ import '../../services/playlist_manager.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/auto_pair_flow.dart';
 import '../../widgets/settings_scaffold.dart';
+import '../../utils/typing_pause.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../../l10n/l10n.dart';
 
@@ -40,6 +41,14 @@ class ChannelLinkingScreen extends StatefulWidget {
 
 class _ChannelLinkingScreenState extends State<ChannelLinkingScreen> {
   final _searchController = TextEditingController();
+
+  /// The filter's text, a short pause after typing: every channel is
+  /// filtered per change (VesperTV's keyboard froze with it).
+  late final _typed = TypingPause(_searchController, _typedChanged)..listen();
+
+  void _typedChanged() {
+    if (mounted) setState(() {});
+  }
   final _searchFocus = FocusNode(debugLabel: 'channel-pairing-search');
   final _autoPairFocus = FocusNode(debugLabel: 'channel-pairing-auto-pair');
 
@@ -100,6 +109,7 @@ class _ChannelLinkingScreenState extends State<ChannelLinkingScreen> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleSearchEscape);
+    _typed.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
     _autoPairFocus.dispose();
@@ -115,7 +125,7 @@ class _ChannelLinkingScreenState extends State<ChannelLinkingScreen> {
     // list needs to show all of them side by side (with which playlist
     // each row belongs to) rather than picking one as "the" source.
     final channels = playlist.visibleChannels(category: 'tv');
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _typed.text.trim().toLowerCase();
     final reviewFilter = _reviewFilter;
     final filtered = (query.isEmpty
             ? channels
@@ -182,9 +192,11 @@ class _ChannelLinkingScreenState extends State<ChannelLinkingScreen> {
                 prefixIcon: const Icon(Icons.search),
                 border: const OutlineInputBorder(),
               ),
-              onChanged: (value) => setState(() {
-                if (value.isNotEmpty) _reviewFilter = null;
-              }),
+              onChanged: (value) {
+                if (value.isNotEmpty && _reviewFilter != null) {
+                  setState(() => _reviewFilter = null);
+                }
+              },
             ),
           ),
         ),
@@ -278,8 +290,17 @@ class _PickLinkedChannelScreen extends StatefulWidget {
 class _PickLinkedChannelScreenState extends State<_PickLinkedChannelScreen> {
   final _searchController = TextEditingController();
 
+  /// The filter's text, a short pause after typing: every channel is
+  /// filtered per change (VesperTV's keyboard froze with it).
+  late final _typed = TypingPause(_searchController, _typedChanged)..listen();
+
+  void _typedChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _typed.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -291,7 +312,7 @@ class _PickLinkedChannelScreenState extends State<_PickLinkedChannelScreen> {
         .visibleChannels(category: 'tv')
         .where((c) => c.playlistId != widget.source.playlistId)
         .toList();
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _typed.text.trim().toLowerCase();
     final filtered = query.isEmpty
         ? candidates
         : candidates
@@ -319,7 +340,6 @@ class _PickLinkedChannelScreenState extends State<_PickLinkedChannelScreen> {
                     prefixIcon: const Icon(Icons.search),
                     border: const OutlineInputBorder(),
                   ),
-                  onChanged: (_) => setState(() {}),
                 ),
               ),
             ),

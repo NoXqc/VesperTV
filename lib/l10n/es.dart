@@ -3428,6 +3428,8 @@ const Map<String, String> kEs = {
   "Type a word, like subtitles, clock or Atmos. OK on a result changes it right there.":
       "Escribe una palabra, como subtítulos, hora o Atmos. OK en un resultado lo cambia ahí mismo.",
   "No setting matches \"{query}\".": "Ningún ajuste coincide con «{query}».",
+  "{count} more settings match: keep typing.":
+      "{count} ajustes más coinciden: sigue escribiendo.",
   // Media Hub sources as one list, Manage from phone, row eye (2026-11-11).
   "Streams": "Streams",
   "Media servers": "Servidores multimedia",

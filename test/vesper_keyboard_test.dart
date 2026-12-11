@@ -231,26 +231,124 @@ void main() {
     expect(controller.text, 'Ka');
   });
 
-  testWidgets('arrows move over the keys, no wrap, field keeps focus',
-      (tester) async {
+  testWidgets('arrows move over the keys, field keeps focus', (tester) async {
     await open(tester, own: true);
     final kb = VesperKeyboard.current!;
     expect(kb.debugPlace, (1, 0)); // q
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    expect(kb.debugPlace, (1, 0), reason: 'no wrap at the row start');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     expect(kb.debugPlace, (2, 0)); // a
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     expect(kb.debugPlace, (0, 0)); // 1
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    expect(kb.debugPlace, (0, 0));
     await tester.pump();
     expect(field.hasPrimaryFocus, isTrue);
     expect(below.hasFocus, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump();
     expect(controller.text, '1');
+  });
+
+  // Owner, 2026-12-10: "a left - right - right - left wrap and up down
+  // down up".
+  testWidgets('Left on a row start wraps to its end', (tester) async {
+    await open(tester, own: true);
+    final kb = VesperKeyboard.current!;
+    expect(kb.debugPlace, (1, 0)); // q
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    expect(kb.debugPlace, (1, 9)); // p
+  });
+
+  testWidgets('Right on a row end wraps to its start', (tester) async {
+    await open(tester, own: true);
+    final kb = VesperKeyboard.current!;
+    kb.debugFocus('p');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(kb.debugPlace, (1, 0)); // q
+    kb.debugFocus('done'); // the bottom row's last, a wide key
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(kb.debugPlace, (4, 0)); // ?123
+  });
+
+  testWidgets('Up on the top row wraps to the bottom row', (tester) async {
+    await open(tester, own: true);
+    final kb = VesperKeyboard.current!;
+    kb.debugFocus('1');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    expect(kb.debugPlace, (4, 0), reason: '?123 under the 1');
+    kb.debugFocus('0');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    expect(kb.debugPlace, (4, 7), reason: 'Done under the 0');
+  });
+
+  testWidgets('Down on the bottom row wraps to the top row', (tester) async {
+    await open(tester, own: true);
+    final kb = VesperKeyboard.current!;
+    kb.debugFocus('done');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(kb.debugPlace, (0, 9)); // 0
+    kb.debugFocus('page');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(kb.debugPlace, (0, 0)); // 1
+  });
+
+  testWidgets('a held arrow stops at the edge, a new press wraps',
+      (tester) async {
+    await open(tester, own: true);
+    final kb = VesperKeyboard.current!;
+    expect(kb.debugPlace, (1, 0)); // q
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    for (var i = 0; i < 15; i++) {
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+    }
+    expect(kb.debugPlace, (1, 9), reason: 'the repeats stop at p');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(kb.debugPlace, (1, 0), reason: 'a new press wraps');
+    // Held Down from the top: to the bottom row and stays there.
+    kb.debugFocus('1');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    for (var i = 0; i < 8; i++) {
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    expect(kb.debugPlace.$1, 4, reason: 'stopped on the bottom row');
+  });
+
+  testWidgets('the panel is small on a 960x540 TV', (tester) async {
+    tester.view.physicalSize = const Size(960, 540);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(tester, own: true);
+    await tester.pump();
+    final panel = find.byWidgetPredicate((w) =>
+        w is Container &&
+        w.decoration is BoxDecoration &&
+        (w.decoration as BoxDecoration).color == const Color(0xFF141418));
+    expect(panel, findsOneWidget);
+    final size = tester.getSize(panel);
+    // ignore: avoid_print
+    print('VesperKeyboard panel at 960x540: $size');
+    expect(size.width, lessThan(960 * 0.65));
+    expect(size.height, lessThan(540 * 0.5));
+    expect(tester.takeException(), isNull, reason: 'no overflow');
+    // Large interface size: a little bigger, still not the whole width.
+    VesperKeyboard.closeNow();
+    await tester.pumpAndSettle();
+    prefs.setUiSize('large');
+    await tester.pump();
+    field.unfocus();
+    await tester.pumpAndSettle();
+    field.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(VesperKeyboard.isOpen, isTrue);
+    final large = tester.getSize(panel);
+    // ignore: avoid_print
+    print('VesperKeyboard panel at 960x540, Large: $large');
+    expect(large.width, greaterThan(size.width));
+    expect(large.width, lessThan(960 * 0.8));
+    expect(tester.takeException(), isNull, reason: 'no overflow');
   });
 
   testWidgets("Done runs the field's action and closes", (tester) async {

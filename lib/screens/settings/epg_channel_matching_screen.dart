@@ -7,6 +7,7 @@ import '../../services/playlist_manager.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/auto_pair_flow.dart';
 import '../../widgets/settings_scaffold.dart';
+import '../../utils/typing_pause.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../../l10n/l10n.dart';
 
@@ -40,6 +41,14 @@ class EpgChannelMatchingScreen extends StatefulWidget {
 
 class _EpgChannelMatchingScreenState extends State<EpgChannelMatchingScreen> {
   final _searchController = TextEditingController();
+
+  /// The filter's text, a short pause after typing: every channel is
+  /// filtered per change (VesperTV's keyboard froze with it).
+  late final _typed = TypingPause(_searchController, _typedChanged)..listen();
+
+  void _typedChanged() {
+    if (mounted) setState(() {});
+  }
   final _searchFocus = FocusNode(debugLabel: 'epg-matching-search');
   final _autoPairFocus = FocusNode(debugLabel: 'epg-matching-auto-pair');
 
@@ -118,6 +127,7 @@ class _EpgChannelMatchingScreenState extends State<EpgChannelMatchingScreen> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleSearchEscape);
+    _typed.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
     _autoPairFocus.dispose();
@@ -133,7 +143,7 @@ class _EpgChannelMatchingScreenState extends State<EpgChannelMatchingScreen> {
     // the sidebar itself shows, so nothing turns up here the user can't
     // otherwise see and wouldn't recognize.
     final channels = playlist.visibleChannels(category: 'tv');
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _typed.text.trim().toLowerCase();
     final reviewFilter = _reviewFilter;
     final filtered = (query.isEmpty
             ? channels
@@ -189,9 +199,11 @@ class _EpgChannelMatchingScreenState extends State<EpgChannelMatchingScreen> {
                 prefixIcon: const Icon(Icons.search),
                 border: const OutlineInputBorder(),
               ),
-              onChanged: (value) => setState(() {
-                if (value.isNotEmpty) _reviewFilter = null;
-              }),
+              onChanged: (value) {
+                if (value.isNotEmpty && _reviewFilter != null) {
+                  setState(() => _reviewFilter = null);
+                }
+              },
             ),
           ),
         ),
@@ -281,8 +293,17 @@ class _AssignEpgScreen extends StatefulWidget {
 class _AssignEpgScreenState extends State<_AssignEpgScreen> {
   final _searchController = TextEditingController();
 
+  /// The filter's text, a short pause after typing: every channel is
+  /// filtered per change (VesperTV's keyboard froze with it).
+  late final _typed = TypingPause(_searchController, _typedChanged)..listen();
+
+  void _typedChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _typed.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -290,7 +311,7 @@ class _AssignEpgScreenState extends State<_AssignEpgScreen> {
   @override
   Widget build(BuildContext context) {
     final epg = context.watch<EpgService>();
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _typed.text.trim().toLowerCase();
     final entries = epg.channelCatalog.entries
         .where((e) => query.isEmpty || e.value.toLowerCase().contains(query))
         .toList()
@@ -326,7 +347,6 @@ class _AssignEpgScreenState extends State<_AssignEpgScreen> {
                     prefixIcon: const Icon(Icons.search),
                     border: const OutlineInputBorder(),
                   ),
-                  onChanged: (_) => setState(() {}),
                 ),
               ),
             ),
