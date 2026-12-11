@@ -3439,6 +3439,8 @@ const Map<String, String> kPt = {
       "Escreve uma palavra, como legendas, relógio ou Atmos. OK num resultado altera-o logo ali.",
   "No setting matches \"{query}\".":
       "Nenhuma definição corresponde a «{query}».",
+  "{count} more settings match: keep typing.":
+      "Mais {count} definições correspondem: continue a escrever.",
   // Media Hub sources as one list, Manage from phone, row eye (2026-11-11).
   "Streams": "Streams",
   "Media servers": "Servidores multimédia",

@@ -3447,6 +3447,8 @@ const Map<String, String> kFr = {
       "Tapez un mot, comme sous-titres, heure ou Atmos. OK sur un résultat le change sur place.",
   "No setting matches \"{query}\".":
       "Aucun paramètre ne correspond à « {query} ».",
+  "{count} more settings match: keep typing.":
+      "{count} autres paramètres correspondent : continuez à taper.",
   // Media Hub sources as one list, Manage from phone, row eye (2026-11-11).
   "Streams": "Flux",
   "Media servers": "Serveurs multimédias",

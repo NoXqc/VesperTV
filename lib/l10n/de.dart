@@ -3336,6 +3336,8 @@ const Map<String, String> kDe = {
   "Type a word, like subtitles, clock or Atmos. OK on a result changes it right there.":
       "Gib ein Wort ein, etwa Untertitel, Uhr oder Atmos. OK auf einem Ergebnis ändert es direkt dort.",
   "No setting matches \"{query}\".": "Keine Einstellung passt zu „{query}“.",
+  "{count} more settings match: keep typing.":
+      "{count} weitere Einstellungen passen: weitertippen.",
   // Media Hub sources as one list, Manage from phone, row eye (2026-11-11).
   "Streams": "Streams",
   "Media servers": "Medienserver",

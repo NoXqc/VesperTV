@@ -3398,6 +3398,8 @@ const Map<String, String> kEl = {
       "Πληκτρολογήστε μια λέξη, όπως υπότιτλοι, ώρα ή Atmos. Το OK σε ένα αποτέλεσμα το αλλάζει επί τόπου.",
   "No setting matches \"{query}\".":
       "Καμία ρύθμιση δεν ταιριάζει με «{query}».",
+  "{count} more settings match: keep typing.":
+      "Ταιριάζουν ακόμη {count} ρυθμίσεις: συνεχίστε να πληκτρολογείτε.",
   // Media Hub sources as one list, Manage from phone, row eye (2026-11-11).
   "Streams": "Ροές",
   "Media servers": "Διακομιστές πολυμέσων",

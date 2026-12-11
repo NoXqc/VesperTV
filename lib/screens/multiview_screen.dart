@@ -54,6 +54,7 @@ import '../services/playlist_wireguard.dart';
 import '../widgets/wireguard_down_dialog.dart';
 import '../services/music/music_player.dart';
 import '../utils/app_store.dart';
+import '../utils/typing_pause.dart';
 
 /// TV-remote-first multiview grid — several live channels playing at
 /// once, one with audio focus at a time. Same idea/UX as
@@ -3783,7 +3784,12 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
         _ => Icons.live_tv,
       };
 
-  String _query = '';
+  /// The filter's text, a short pause after typing (VesperTV's keyboard
+  /// froze while every channel was filtered on each letter).
+  late final _typed = TypingPause(_searchController, () {
+    if (mounted) setState(() {});
+  });
+  String get _query => _typed.text;
 
   /// Portrait phone: a group was picked, its channels show (see build).
   bool _narrowShowChannels = false;
@@ -3791,6 +3797,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
   @override
   void initState() {
     super.initState();
+    _typed.listen();
     final seen = <String>{};
     final groups = <String>[];
     for (final c in widget.channels) {
@@ -3826,6 +3833,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleSearchFieldEscapeKey);
+    _typed.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
     _firstResultFocus.dispose();
@@ -3994,7 +4002,6 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
                               const Icon(Icons.search, color: Colors.white54),
                           border: const OutlineInputBorder(),
                         ),
-                        onChanged: (v) => setState(() => _query = v),
                       ),
                     ),
                   ),

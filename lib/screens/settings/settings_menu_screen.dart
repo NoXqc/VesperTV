@@ -11,6 +11,7 @@ import '../../services/external_player.dart';
 import '../../services/recording_service.dart';
 import '../../utils/reveal_on_screen.dart';
 import '../../utils/title_search.dart';
+import '../../utils/typing_pause.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/native_video_hole.dart';
@@ -52,6 +53,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
   final _help = ValueNotifier<String?>(null);
   final _searchNode = FocusNode(debugLabel: 'settings-search');
   final _query = TextEditingController();
+  late final _shown = TypingPause(_query, _refresh);
 
   /// The rail's entries: 0 = Search, then the categories.
   int _selected = 1;
@@ -62,7 +64,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
   void initState() {
     super.initState();
     _paneScope.addListener(_onPaneFocus);
-    _query.addListener(_refresh);
+    _shown.listen();
     if (Platform.isAndroid) {
       NativeVideoSurface.statusLine().then((s) {
         if (mounted) setState(() => _nativeStatus = s);
@@ -117,6 +119,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
     _firstEntryNode.dispose();
     _help.dispose();
     _searchNode.dispose();
+    _shown.dispose();
     _query.dispose();
     for (final n in _railNodes) {
       n.dispose();
@@ -302,14 +305,14 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
               child: SettingsSearchField(
-                  controller: _query, focusNode: _searchNode),
+                  controller: _query, focusNode: _searchNode, pause: _shown),
             ),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: settingsSearchResults(categories, _query.text,
+                  children: settingsSearchResults(categories, _shown.text,
                       refresh: _refresh, help: _help),
                 ),
               ),
@@ -608,6 +611,7 @@ List<Widget> settingsSearchResults(
       .toList();
   if (words.isEmpty) return const [];
   final rows = <Widget>[];
+  var more = 0;
   for (final c in categories) {
     for (final section in c.sections) {
       for (final item in section.items) {
@@ -622,6 +626,10 @@ List<Widget> settingsSearchResults(
           if (item is SettingsLink) item.keywords ?? '',
         ].join(' '));
         if (!words.every(text.contains)) continue;
+        if (rows.length >= settingsSearchMax) {
+          more++;
+          continue;
+        }
         rows.add(SettingsItemTile(
           key: ValueKey('search-${item.id}'),
           item: item,
@@ -639,18 +647,88 @@ List<Widget> settingsSearchResults(
       child: Text(tr('No setting matches "{query}".', {'query': query.trim()}),
           style: const TextStyle(color: Colors.white70)),
     ));
+  } else if (more > 0) {
+    rows.add(Padding(
+      padding: const EdgeInsets.all(16),
+      child: Text(
+          tr('{count} more settings match: keep typing.',
+              {'count': '$more'}),
+          style: const TextStyle(color: Colors.white70)),
+    ));
   }
   return rows;
 }
 
+/// At most this many results are built: a word's first letter matched
+/// almost every setting, each a working row (a switch, a choice), all built
+/// in the key press's frame (Homatics 1260: 1.36 s for the "s" of "sport",
+/// while VesperTV's keyboard, drawn in the same frame, froze). Every result
+/// stays reachable: the rest are one more letter away.
+const settingsSearchMax = 20;
+
 /// The search text: gated on a TV box (OK opens the keyboard,
 /// CLAUDE.md §10), Down goes on to the results.
-class SettingsSearchField extends StatelessWidget {
+class SettingsSearchField extends StatefulWidget {
   const SettingsSearchField(
-      {super.key, required this.controller, required this.focusNode});
+      {super.key,
+      required this.controller,
+      required this.focusNode,
+      this.pause});
 
   final TextEditingController controller;
   final FocusNode focusNode;
+
+  /// The results' text: the search key shows the results at once, then
+  /// goes on to the first.
+  final TypingPause? pause;
+
+  @override
+  State<SettingsSearchField> createState() => _SettingsSearchFieldState();
+}
+
+/// Rebuilds itself when the text becomes empty or not (the clear X): the
+/// screen's results follow the text only after a pause.
+class _SettingsSearchFieldState extends State<SettingsSearchField> {
+  TextEditingController get controller => widget.controller;
+  FocusNode get focusNode => widget.focusNode;
+  late bool _empty = controller.text.isEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    controller.addListener(_onText);
+  }
+
+  @override
+  void didUpdateWidget(SettingsSearchField old) {
+    super.didUpdateWidget(old);
+    if (old.controller != controller) {
+      old.controller.removeListener(_onText);
+      controller.addListener(_onText);
+      _empty = controller.text.isEmpty;
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(_onText);
+    super.dispose();
+  }
+
+  void _onText() {
+    if (controller.text.isEmpty != _empty) {
+      setState(() => _empty = controller.text.isEmpty);
+    }
+  }
+
+  void _toResults() {
+    if (focusNode.focusInDirection(TraversalDirection.down)) return;
+    if (TvTextFieldGate.isEditing(focusNode)) {
+      TvTextFieldGate.stopEditing(focusNode);
+    } else {
+      focusNode.unfocus();
+    }
+  }
 
   @override
   Widget build(BuildContext context) => TvTextFieldGate(
@@ -666,17 +744,21 @@ class SettingsSearchField extends StatelessWidget {
           // given its focus back to the pane and the move started from
           // nothing, landing on the clear X (cillfog, 2026-11-26).
           onEditingComplete: () {
-            if (focusNode.focusInDirection(TraversalDirection.down)) return;
-            if (TvTextFieldGate.isEditing(focusNode)) {
-              TvTextFieldGate.stopEditing(focusNode);
-            } else {
-              focusNode.unfocus();
+            final pause = widget.pause;
+            if (pause != null && pause.text != controller.text) {
+              // Typed within the pause: the results first.
+              pause.now();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _toResults();
+              });
+              return;
             }
+            _toResults();
           },
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
             hintText: tr('Search settings'),
-            suffixIcon: controller.text.isEmpty
+            suffixIcon: _empty
                 ? null
                 : IconButton(
                     icon: const Icon(Icons.close),
@@ -700,15 +782,17 @@ class _SettingsSearchScreenState extends State<SettingsSearchScreen>
     with _RecordingVolumes {
   final _query = TextEditingController();
   final _focus = FocusNode(debugLabel: 'settings-search-phone');
+  late final _shown = TypingPause(_query, _refresh);
 
   @override
   void initState() {
     super.initState();
-    _query.addListener(_refresh);
+    _shown.listen();
   }
 
   @override
   void dispose() {
+    _shown.dispose();
     _query.dispose();
     _focus.dispose();
     super.dispose();
@@ -729,9 +813,10 @@ class _SettingsSearchScreenState extends State<SettingsSearchScreen>
         body: ListView(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
           children: [
-            SettingsSearchField(controller: _query, focusNode: _focus),
+            SettingsSearchField(
+                controller: _query, focusNode: _focus, pause: _shown),
             const SizedBox(height: 8),
-            ...settingsSearchResults(categories, _query.text,
+            ...settingsSearchResults(categories, _shown.text,
                 refresh: _refresh),
           ],
         ),

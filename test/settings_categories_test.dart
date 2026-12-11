@@ -200,6 +200,8 @@ void main() {
     // OK opens the text box (gated on a TV), then type.
     await key(tester, LogicalKeyboardKey.enter);
     await tester.enterText(find.byType(TextField), 'atmos');
+    // The results follow a short pause in typing (TypingPause).
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     final result =
         find.widgetWithText(SettingRow, 'Surround passthrough (Dolby Atmos)');
@@ -212,6 +214,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(prefs.audioPassthrough, isTrue);
     await tester.enterText(find.byType(TextField), 'zzzz');
+    // The results follow a short pause in typing (TypingPause).
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(find.text('No setting matches "zzzz".'), findsOneWidget);
     expect(tester.takeException(), isNull);

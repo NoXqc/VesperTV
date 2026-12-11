@@ -3440,6 +3440,8 @@ const Map<String, String> kIt = {
       "Scrivi una parola, come sottotitoli, ora o Atmos. OK su un risultato lo cambia lì.",
   "No setting matches \"{query}\".":
       "Nessuna impostazione corrisponde a «{query}».",
+  "{count} more settings match: keep typing.":
+      "Altre {count} impostazioni corrispondono: continua a scrivere.",
   // Media Hub sources as one list, Manage from phone, row eye (2026-11-11).
   "Streams": "Stream",
   "Media servers": "Server multimediali",
