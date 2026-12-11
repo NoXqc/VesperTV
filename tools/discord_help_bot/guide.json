@@ -67,7 +67,7 @@
     "id": "ba9cc8950d070a30",
     "category": "Live TV",
     "title": "Search channels",
-    "answer": "Open Search from the side menu and enter the channel name. Matching channels appear under Live TV, with matching movies, TV shows and Media Hub titles below. Move to a channel and press OK to play it; hold OK to add it to your favourites. Each heading has a switch: Row shows cards side by side (so you see every kind of result at once). For channels the other choice is List : one channel per line with the programme on now (and how far along it is) and what's next, like the Live view. For movies, TV shows and Media Hub titles it is Grid : lines of posters filling the screen, or 16:9 cards when Settings > Appearance > Wide cards is on. Press Up from a result (or Left at the start of a row) to reach the switch, then OK to switch; each heading remembers its choice. In a grid, Up / Down move a line and Left / Right go on to the next or previous line. A list or grid shows the first 150 results: type more to narrow it down.",
+    "answer": "Open Search from the side menu and enter the channel name. Matching channels appear under Live TV, with matching movies, TV shows and Media Hub titles below. Move to a channel and press OK to play it; hold OK to add it to your favourites. Each heading has a switch: Row shows cards side by side (so you see every kind of result at once). For channels the other choice is List : one channel per line with the programme on now (and how far along it is) and what's next, like the Live view. For movies, TV shows and Media Hub titles it is Grid : lines of posters filling the screen, or 16:9 cards when Settings > Appearance > Wide cards is on. Press Up from a result (or Left at the start of a row) to reach the switch, then OK to switch; each heading remembers its choice. In a grid, Up / Down move a line and Left / Right go on to the next or previous line. A list or grid shows the first 150 results: type more to narrow it down. The results come when typing has rested: a second after your last press on VesperTV's keyboard (moving between the letters counts), or 1.5 seconds after the last letter on your TV's own keyboard, so nothing slows you down on the way to the next letter. One letter alone isn't searched; the keyboard's search key shows the results at once, even for one letter.",
     "controls": "Search (magnifying glass) in the side menu",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
@@ -2051,7 +2051,7 @@
     "id": "e02a04861d2aa487",
     "category": "Settings",
     "title": "Find a setting by name",
-    "answer": "Press OK on the search box, type a word (subtitles, clock, Atmos…), then go down to the results. They work right there: a switch flips without leaving the search.",
+    "answer": "Press OK on the search box, type a word (subtitles, clock, Atmos…), then go down to the results. They work right there: a switch flips without leaving the search. Like Search, the results come a second after your last press on VesperTV's keyboard (1.5 seconds after the last letter on the TV's own keyboard), and the search key shows them at once.",
     "controls": "Search settings (top of the list)",
     "url": "https://vespertv.app/remote.html#Settings"
   },

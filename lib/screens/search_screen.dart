@@ -36,6 +36,7 @@ import '../services/storage_service.dart';
 import '../services/tmdb_enrichment_service.dart';
 import '../utils/tv_theme.dart';
 import '../utils/title_search.dart';
+import '../utils/typing_pause.dart';
 import '../widgets/title_hold_menu.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/search_list_tiles.dart';
@@ -198,13 +199,15 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _focusResultsWhenReady = false;
   String _query = '';
 
-  /// What the results show: [_query] once typing pauses ([_settleDelay]).
-  /// Each keystroke rebuilt the whole page (every live channel ranked, every
-  /// row built): 425-517 ms builds on a Fire Stick, the keyboard waiting on
-  /// them (LOG-EV8DPH, 2026-12-08). Now a keystroke only updates the field.
+  /// What the results show: [_query] once typing has rested ([_wait]: 1 s
+  /// after the last remote press on VesperTV's keyboard, arrows included, or
+  /// 1.5 s after the last letter on a system keyboard), and never for one
+  /// letter. Each keystroke rebuilt the whole page (every live channel
+  /// ranked, every row built): 425-517 ms builds on a Fire Stick, the
+  /// keyboard waiting on them (LOG-EV8DPH, 2026-12-08); and 350 ms after the
+  /// last letter still ran between letters, the way to the next one taking
+  /// longer (owner, 1261). Now a keystroke only updates the field.
   String _shown = '';
-
-  static const _settleDelay = Duration(milliseconds: 350);
 
   // ---- Sort and Year chips (Movies, TV Shows, Media Hub) ------------------
   // cillfog (Discord, 2026-12-08) and the owner: "newer" or by years.
@@ -547,7 +550,7 @@ class _SearchScreenState extends State<SearchScreen> {
   /// empty list (a real "nothing found").
   List<Channel>? _dbVodResults;
   List<XtreamSeries>? _dbSeriesResults;
-  Timer? _searchDebounce;
+  final _wait = TypingWait();
 
   /// The TV guide's programmes whose title matches (Discord suggestion
   /// "Program search": "like on Tivimate"), each with the channel it airs
@@ -730,7 +733,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
+    _wait.cancel();
     _hubDebounce?.cancel();
     _hubPublish?.cancel();
     for (final node in [
@@ -760,22 +763,25 @@ class _SearchScreenState extends State<SearchScreen> {
     UserActivity.note();
     // The clear button shows / goes.
     if (wasEmpty != value.isEmpty) setState(() {});
-    _searchDebounce?.cancel();
+    _wait.cancel();
     _hubDebounce?.cancel();
     final trimmed = value.trim();
-    if (trimmed.isEmpty) {
+    // Empty, or one letter (it matches nearly everything): the empty state.
+    if (TitleSearch(trimmed).compact.runes.length <
+        TypingPause.defaultMinLetters) {
       _applyQuery('');
       return;
     }
-    _searchDebounce = Timer(_settleDelay, () => _applyQuery(trimmed));
+    _wait.schedule(() => _applyQuery(trimmed));
   }
 
-  /// The keyboard's search key: the results now, not after the pause.
+  /// The keyboard's search key: the results now, not after the wait, and
+  /// for one letter too.
   void _submit(String value) {
     _recordSearch(value);
     final trimmed = value.trim();
     if (trimmed == _shown) return;
-    _searchDebounce?.cancel();
+    _wait.cancel();
     _applyQuery(trimmed);
   }
 
@@ -1006,7 +1012,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _controller.text = query;
     _controller.selection = TextSelection.collapsed(offset: query.length);
     _query = query;
-    _searchDebounce?.cancel();
+    _wait.cancel();
     _hubDebounce?.cancel();
     _applyQuery(query.trim());
   }
@@ -1524,7 +1530,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       tooltip: tr('Clear'),
                       icon: const Icon(Icons.clear),
                       onPressed: () {
-                        _searchDebounce?.cancel();
+                        _wait.cancel();
                         _hubDebounce?.cancel();
                         setState(() {
                           _controller.clear();

@@ -61,7 +61,7 @@ void main() {
             home: const SearchScreen(initialScope: 'all'))));
     await tester.enterText(find.byType(TextField), 'spiderman');
     // Results follow the text once typing pauses.
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
     expect(
         tester
@@ -102,7 +102,7 @@ void main() {
             home: const SearchScreen(initialScope: 'all'))));
     await tester.enterText(find.byType(TextField), 'spiderman');
     // Results follow the text once typing pauses.
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
 
     String focusedTitle() {

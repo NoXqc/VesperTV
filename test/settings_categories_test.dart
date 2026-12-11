@@ -5,9 +5,11 @@ import 'package:nox_iptv/screens/settings/settings_menu_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/device_memory_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/utils/typing_pause.dart';
 import 'package:nox_iptv/widgets/glass_menu.dart';
 import 'package:nox_iptv/widgets/setting_row.dart';
 import 'package:nox_iptv/widgets/settings_scaffold.dart';
+import 'package:nox_iptv/widgets/vesper_keyboard.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -200,8 +202,8 @@ void main() {
     // OK opens the text box (gated on a TV), then type.
     await key(tester, LogicalKeyboardKey.enter);
     await tester.enterText(find.byType(TextField), 'atmos');
-    // The results follow a short pause in typing (TypingPause).
-    await tester.pump(const Duration(milliseconds: 300));
+    // The results follow typing once it has rested (TypingPause, 1.5 s).
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
     final result =
         find.widgetWithText(SettingRow, 'Surround passthrough (Dolby Atmos)');
@@ -214,12 +216,83 @@ void main() {
     await tester.pumpAndSettle();
     expect(prefs.audioPassthrough, isTrue);
     await tester.enterText(find.byType(TextField), 'zzzz');
-    // The results follow a short pause in typing (TypingPause).
-    await tester.pump(const Duration(milliseconds: 300));
+    // The results follow typing once it has rested (TypingPause, 1.5 s).
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
     expect(find.text('No setting matches "zzzz".'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  // Owner, 1261: results come once typing has rested: 1 s after the last
+  // press on VesperTV's keyboard (arrows too), 1.5 s after the last letter
+  // on another one; never for one letter; the search key at once.
+  group('Search settings waits for typing to rest', () {
+    tearDown(() => TypingWait.debugKeyboard = null);
+
+    Future<void> openSearch(WidgetTester tester) async {
+      await pump(tester);
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.enter);
+    }
+
+    final none = find.text('No setting matches "zz".');
+
+    testWidgets("VesperTV's keyboard: 1 s after the last press, arrows too",
+        (tester) async {
+      TypingWait.debugKeyboard = true;
+      await openSearch(tester);
+      await tester.enterText(find.byType(TextField), 'zz');
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+        VesperKeyboard.debugPress();
+      }
+      expect(none, findsNothing, reason: 'the remote is still travelling');
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(none, findsNothing);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(none, findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('another keyboard: 1.5 s after the last letter',
+        (tester) async {
+      TypingWait.debugKeyboard = false;
+      await openSearch(tester);
+      await tester.enterText(find.byType(TextField), 'zz');
+      await tester.pump(const Duration(milliseconds: 1400));
+      expect(none, findsNothing);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(none, findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('one letter never searches, the search key does at once',
+        (tester) async {
+      TypingWait.debugKeyboard = false;
+      await openSearch(tester);
+      // A result row says where it lives ("Playback › Audio & subtitles").
+      final results = find.textContaining(' › ');
+      await tester.enterText(find.byType(TextField), 'a');
+      await tester.pump(const Duration(seconds: 5));
+      expect(results, findsNothing);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(results, findsWidgets);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('emptying the field is instant', (tester) async {
+      TypingWait.debugKeyboard = false;
+      await openSearch(tester);
+      await tester.enterText(find.byType(TextField), 'zz');
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pumpAndSettle();
+      expect(none, findsOneWidget);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      expect(none, findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  });
 
   testWidgets('a short page floats over Settings on a TV', (tester) async {
     DeviceTypeService.television = true;

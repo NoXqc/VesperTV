@@ -17,7 +17,9 @@ import 'package:nox_iptv/services/tmdb_enrichment_service.dart';
 import 'package:nox_iptv/widgets/glass_filter_chip.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:nox_iptv/widgets/search_list_tiles.dart';
+import 'package:nox_iptv/utils/typing_pause.dart';
 import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
+import 'package:nox_iptv/widgets/vesper_keyboard.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -191,8 +193,8 @@ void main() {
             home: const SearchScreen(initialScope: 'all'))));
     if (text != null) {
       await tester.enterText(find.byType(TextField), text);
-      // Results follow the text once typing pauses.
-      await tester.pump(const Duration(milliseconds: 400));
+      // Results follow the text once typing has rested (1.5 s).
+      await tester.pump(const Duration(milliseconds: 1600));
     }
     await tester.pumpAndSettle();
   }
@@ -452,8 +454,8 @@ void main() {
         // On TV the field takes typing after OK (TvTextFieldGate).
         await press(tester, LogicalKeyboardKey.select);
         await tester.enterText(find.byType(TextField), 'tsn');
-        // Results follow the text once typing pauses.
-        await tester.pump(const Duration(milliseconds: 400));
+        // Results follow the text once typing has rested (1.5 s).
+        await tester.pump(const Duration(milliseconds: 1600));
         await tester.pumpAndSettle();
         // The keyboard closes (Back on the remote): the field is read-only
         // again and Down goes to the results.
@@ -489,7 +491,7 @@ void main() {
 
   // Discord suggestion "Program search" ("like on Tivimate").
   Future<void> programmesIn(WidgetTester tester) async {
-    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
   }
 
@@ -527,13 +529,13 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(epg.calls, 0, reason: 'nothing typed');
     await tester.enterText(find.byType(TextField), 'ts');
-    // Results follow the text once typing pauses.
-    await tester.pump(const Duration(milliseconds: 400));
+    // Results follow the text once typing has rested (1.5 s).
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(epg.calls, 0, reason: 'two letters');
     await tester.enterText(find.byType(TextField), 'tsn');
-    // Results follow the text once typing pauses.
-    await tester.pump(const Duration(milliseconds: 400));
+    // Results follow the text once typing has rested (1.5 s).
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(epg.calls, 1);
     await done(tester);
@@ -549,7 +551,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 120));
     }
     expect(epg.asked, isEmpty, reason: 'still typing');
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
     expect(epg.asked, ['tsn ho']);
     await done(tester);
@@ -562,7 +564,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
     expect(epg.asked, ['tsn']);
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
     expect(epg.asked, ['tsn'], reason: 'asked once');
     await done(tester);
@@ -574,7 +576,7 @@ void main() {
     final gate = epg.gate = Completer<void>();
     Future<void> typeAndPause(String t) async {
       await tester.enterText(find.byType(TextField), t);
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 1600));
     }
 
     await typeAndPause('tsn');
@@ -586,6 +588,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(epg.asked, ['tsn', 'tsn ho'], reason: 'the newest words only');
     await done(tester);
+  });
+
+  // Owner, 1261: "the search filtering content as you type slows the input
+  // and makes it hard to get to our letters". Results come once typing has
+  // rested: 1 s after the last press on VesperTV's keyboard (arrows too),
+  // 1.5 s after the last letter on another keyboard; never for one letter.
+  group('results wait for typing to rest', () {
+    tearDown(() => TypingWait.debugKeyboard = null);
+
+    testWidgets("VesperTV's keyboard: 1 s after the last press, arrows too",
+        (tester) async {
+      TypingWait.debugKeyboard = true;
+      await pump(tester, programmes: true, text: null);
+      await tester.enterText(find.byType(TextField), 'tsn');
+      // The remote travels to the next letter: presses 0.5 s apart.
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+        VesperKeyboard.debugPress();
+      }
+      expect(epg.asked, isEmpty, reason: 'nothing runs while it travels');
+      expect(find.text('TSN 1'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(epg.asked, isEmpty);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(epg.asked, ['tsn']);
+      expect(find.text('TSN 1'), findsWidgets);
+      await done(tester);
+    });
+
+    testWidgets('another keyboard: 1.5 s after the last letter',
+        (tester) async {
+      TypingWait.debugKeyboard = false;
+      await pump(tester, programmes: true, text: null);
+      await tester.enterText(find.byType(TextField), 'tsn');
+      await tester.pump(const Duration(milliseconds: 1400));
+      expect(epg.asked, isEmpty);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(epg.asked, ['tsn']);
+      await done(tester);
+    });
+
+    testWidgets('one letter never searches; its search key does',
+        (tester) async {
+      TypingWait.debugKeyboard = false;
+      await pump(tester, programmes: true, text: null);
+      await tester.enterText(find.byType(TextField), 't');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('TSN 1'), findsNothing, reason: 'the empty state');
+      expect(epg.asked, isEmpty);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.text('TSN 1'), findsWidgets, reason: 'at once, one letter');
+      await done(tester);
+    });
+
+    testWidgets('clearing the field is instant', (tester) async {
+      TypingWait.debugKeyboard = false;
+      await pump(tester, programmes: true, text: null);
+      await tester.enterText(find.byType(TextField), 'tsn');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.text('TSN 1'), findsWidgets);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      expect(find.text('TSN 1'), findsNothing);
+      await done(tester);
+    });
   });
 
   // cillfog (Discord) and the owner, 2026-12-08: sort the results, filter

@@ -1602,8 +1602,10 @@ Tests: trakt_movie_lookup_test (3), trakt_paused_continue_test (4).
 ## Search: typing, ranking, Sort and Year (2026-12-08, Claude, `claude/search-typing`)
 Owner's work Fire Stick (1239, LOG-EV8DPH), cillfog (Discord suggestion "Add sorting / filtering to search", LOG-MCDWXJ) and
 the owner ("newer" or by years).
-- **Typing**: a keystroke only updates the field (`_query`); the results follow 350 ms after typing pauses (`_shown`,
-  `_applyQuery`). Before, each key rebuilt the page (every live channel ranked, every row built: 425-517 ms on the stick,
+- **Typing**: a keystroke only updates the field (`_query`); the results follow once typing has RESTED (`_shown`,
+  `_applyQuery`; `TypingWait`: 1 s after the last remote press on VesperTV's keyboard, arrows included, 1.5 s after the
+  last letter on another keyboard; one letter never searches, the search key does at once, emptying is instant: owner on
+  1261, 350 ms after the last letter still ran between letters, see TypingPause below). Before, each key rebuilt the page (every live channel ranked, every row built: 425-517 ms on the stick,
   Fire OS's keyboard waiting on it) and asked the catalog 250 ms later (8 searches in 13 s, queueing). The catalog and the
   guide are asked one at a time per kind (`_askOneAtATime`): words typed meanwhile wait, the newest only is asked.
 - **Ranking** (`CatalogDatabase._searchRows`): the candidates (row id + name key, off the search index alone, 5000 max) are
@@ -1857,8 +1859,10 @@ issue, flutter#154924). Not reproducible on the Android TV emulator. Owner-appro
 - **Skippy on the Homatics (1260):** the panel is drawn by Flutter in the page's frames (Gboard is its own window), so a
   page rebuilding on every letter froze it: presses queued and the highlight jumped. Settings search rebuilt every
   category's rows + all results per change, cursor-only included (1.36 s for the first letter on the box). Now
-  `TypingPause` (lib/utils/typing_pause.dart): results follow the text 220 ms after typing stops, empty at once, never for
-  the cursor alone; Settings search shows 20 results + "N more settings match: keep typing" (search key = results at once).
+  `TypingPause` (lib/utils/typing_pause.dart): results follow the text once typing has rested (1261: 220 ms was still
+  shorter than the way to the next letter; now `TypingWait`: 1 s after the last remote press on VesperTV's keyboard, arrows
+  included (`VesperKeyboard.presses`), 1.5 s after the last letter on another keyboard), empty at once (also down to one
+  letter: `minLetters` 2, the search key `now()` shows any length), never for the cursor alone; Settings search shows 20 results + "N more settings match: keep typing" (search key = results at once).
   PC widget benchmark (test/settings_search_typing_cost_test.dart): one letter's frame 213-335 ms -> 6-15 ms. Same pause on
   Multiview's channel search and Channel linking / EPG channel matching (each filtered every channel per letter).
 - **The offer** (`TvTextFieldGate._noteStuckKey`): setting off, typing with the TV keyboard, an arrow or OK reaching the
