@@ -1976,3 +1976,7 @@ on a title doesn't offer remove from watch history ... Also All doesn't have an 
   series (`GoneSeries`) are not filtered in All. Send log: `AllCatalog: vod N titles, sort X, keys in N ms`,
   `AllCatalog: years of N titles in N ms`, `BrowseHistory: Movies N title(s)`.
 - Tests: test/browse_history_test.dart, test/all_catalog_test.dart.
+
+## Home: a V-Musik button beside the Settings gear (2026-12-11, `claude/home-music-shortcut`)
+
+Owner: "Home should have a VMusik shortcut ... beside the setting shortcut to the left". Home's profiles row has a second slim tab (profile index -2, `_musicNode`, `Icons.graphic_eq`, tooltip "V-Musik", a brand) left of the Settings gear's (-1); both open into a round button on Left / hover. Left walks profile -> gear -> V-Musik -> out of Home, Right walks back. OK = `openMusic` over Home (`_parkMini` first: a channel in the mini player stops and waits behind the resume pill, as for a movie; a song starting stops a live channel by itself, `MusicPlayer.stopVideo`); Back lands on the button. Only with the gear and `!AppPreferences.musicTabHidden` (hidden, a kids profile, Apple with no V-Musik server): else the gear alone as before. Phones unchanged (their pill has V-Musik). Tests: test/home_settings_gear_test.dart (3).
