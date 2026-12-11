@@ -78,6 +78,17 @@ class _PagedCatalog extends CatalogDatabase {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // Owner's Homatics, box 1265: All's first page crashed the app
+  // ("int[] cannot be cast to java.util.List" in sqflite's Java thread):
+  // the page's keys were an Int32List view, which the platform channel
+  // sends as int[]. The ffi SQLite here takes it, so check the arguments.
+  test('page reads send the keys as a plain list (Android sqflite)', () {
+    final keys = Int32List.sublistView(Int32List.fromList([9, 3, 7, 1]), 1, 3);
+    final args = CatalogDatabase.sqlKeyArgs(keys);
+    expect(args, isNot(isA<TypedData>()));
+    expect(args, [3, 7]);
+  });
+
   group('the catalog database', () {
     late CatalogDatabase catalog;
     setUp(() async {

@@ -1937,3 +1937,5 @@ on a title doesn't offer remove from watch history ... Also All doesn't have an 
   series (`GoneSeries`) are not filtered in All. Send log: `AllCatalog: vod N titles, sort X, keys in N ms`,
   `AllCatalog: years of N titles in N ms`, `BrowseHistory: Movies N title(s)`.
 - Tests: test/browse_history_test.dart, test/all_catalog_test.dart.
+
+- Box 1265 (owner's Homatics): All's first page crashed the app: the page's keys (an `Int32List` view) went to sqflite as arguments, which Android's sqflite casts to a List (`int[] cannot be cast to java.util.List`). `CatalogDatabase.sqlKeyArgs` copies them into a plain list; rule in CLAUDE.md §10. Keys for 131,385 titles (TMDB sort) took 3.8 s there.
