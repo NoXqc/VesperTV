@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/services/goals_alerts.dart';
+import 'package:nox_iptv/services/sports_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 
 SportsGame scoreGame(DateTime time,
@@ -135,6 +136,9 @@ void main() {
     games = [scoreGame(time, home: '1')];
     expect((await service.poll()).length, 1);
     games = [scoreGame(time, home: '0')];
+    // One poll back at 0-0 proves nothing: a later one has to agree.
+    expect(await service.poll(), isEmpty);
+    time = time.add(const Duration(seconds: 60));
     final correction = (await service.poll()).single;
     expect(correction.overturned, isTrue);
     expect(correction.team.score, '0');
@@ -160,6 +164,8 @@ void main() {
     expect((await service.poll()).single.overturned, isFalse);
     time = time.add(const Duration(minutes: 3));
     games = [scoreGame(time)];
+    expect(await service.poll(), isEmpty);
+    time = time.add(const Duration(seconds: 60));
     expect((await service.poll()).single.overturned, isTrue);
     // The feed flipping back right away stays silent...
     time = time.add(const Duration(minutes: 1));
@@ -215,8 +221,10 @@ void main() {
     await service.poll();
     games = [scoreGame(time, away: '1')];
     await service.poll();
-    time = time.add(const Duration(minutes: 15));
+    time = time.add(const Duration(minutes: 14));
     games = [scoreGame(time)];
+    expect(await service.poll(), isEmpty);
+    time = time.add(const Duration(seconds: 50));
     final notice = (await service.poll()).single;
     expect(notice.team.id, 'buf');
     expect(notice.overturned, isTrue);
@@ -239,6 +247,164 @@ void main() {
     expect(await service.poll(), isEmpty);
   });
 
+  // Owner, 1262: "My Habs goal alert just got a goal disallowed after review
+  // but it wasn't. It's 3-3". One scoreboard copy a poll old (a cache edge,
+  // or the copy kept when a fetch fails) shows 3 -> 2 for one poll.
+  group('a disallowed goal needs a second poll', () {
+    Future<void> goalTo(String score) async {
+      games = [scoreGame(time, home: '2')];
+      await service.poll();
+      games = [scoreGame(time, home: score)];
+      expect((await service.poll()).single.overturned, isFalse);
+    }
+
+    test('one stale poll, then back up: nothing, and no second goal', () async {
+      await storage.setGoalsAlert(true);
+      await goalTo('3');
+      time = time.add(const Duration(seconds: 30));
+      games = [scoreGame(time, home: '2')]; // the old copy
+      expect(await service.poll(), isEmpty);
+      time = time.add(const Duration(seconds: 30));
+      games = [scoreGame(time, home: '3')];
+      expect(await service.poll(), isEmpty, reason: 'no disallowed, no goal');
+      // The wait is over: a later drop is a fresh one.
+      time = time.add(const Duration(seconds: 60));
+      games = [scoreGame(time, home: '2')];
+      expect(await service.poll(), isEmpty);
+      time = time.add(const Duration(seconds: 60));
+      expect((await service.poll()).single.overturned, isTrue,
+          reason: 'a drop that stands is still reported');
+    });
+
+    test('a drop seen at t and again at t + 60 s: one notice', () async {
+      await storage.setGoalsAlert(true);
+      await goalTo('3');
+      time = time.add(const Duration(seconds: 30));
+      games = [scoreGame(time, home: '2')];
+      expect(await service.poll(), isEmpty);
+      time = time.add(const Duration(seconds: 60));
+      final notice = (await service.poll()).single;
+      expect(notice.overturned, isTrue);
+      expect(notice.previousScore, 3);
+      time = time.add(const Duration(seconds: 60));
+      expect(await service.poll(), isEmpty, reason: 'once');
+    });
+
+    test('two polls 20 s apart do not confirm (a quick refresh)', () async {
+      await storage.setGoalsAlert(true);
+      await goalTo('3');
+      time = time.add(const Duration(seconds: 30));
+      games = [scoreGame(time, home: '2')];
+      expect(await service.poll(), isEmpty);
+      time = time.add(const Duration(seconds: 20));
+      expect(await service.poll(), isEmpty);
+      time = time.add(const Duration(seconds: 20));
+      expect(await service.poll(), isEmpty, reason: '40 s since the drop');
+      time = time.add(const Duration(seconds: 10));
+      expect((await service.poll()).single.overturned, isTrue);
+    });
+
+    test('the game ending before the second poll reports nothing', () async {
+      await storage.setGoalsAlert(true);
+      await goalTo('3');
+      games = [scoreGame(time, home: '2')];
+      expect(await service.poll(), isEmpty);
+      time = time.add(const Duration(seconds: 60));
+      games = [scoreGame(time, home: '2', state: GameState.post)];
+      expect(await service.poll(), isEmpty);
+    });
+
+    test('a confirmed drop, then a real goal after the rebound window',
+        () async {
+      await storage.setGoalsAlert(true);
+      await goalTo('3');
+      games = [scoreGame(time, home: '2')];
+      expect(await service.poll(), isEmpty);
+      time = time.add(const Duration(seconds: 60));
+      expect((await service.poll()).single.overturned, isTrue);
+      time = time.add(const Duration(minutes: 3));
+      games = [scoreGame(time, home: '3')];
+      final goal = (await service.poll()).single;
+      expect(goal.overturned, isFalse);
+    });
+
+    test('the pending drop survives a save / restore of the samples', () async {
+      await storage.setGoalsAlert(true);
+      final phone = GoalsAlerts(storage,
+          persistSamples: true,
+          now: () => time,
+          loadGames: (leagues, day) async => games);
+      addTearDown(phone.dispose);
+      games = [scoreGame(time, home: '2')];
+      await phone.poll();
+      games = [scoreGame(time, home: '3')];
+      expect((await phone.poll()).single.overturned, isFalse);
+      time = time.add(const Duration(seconds: 30));
+      games = [scoreGame(time, home: '2')];
+      expect(await phone.poll(), isEmpty);
+      expect(storage.getGoalPhoneCheckpoint(), contains('dropAt'));
+      // The headless path starts from the saved samples.
+      final restored = GoalsAlerts(storage,
+          persistSamples: true,
+          now: () => time,
+          loadGames: (leagues, day) async => games);
+      addTearDown(restored.dispose);
+      time = time.add(const Duration(seconds: 60));
+      games = [scoreGame(time, home: '2')];
+      expect((await restored.poll()).single.overturned, isTrue);
+    });
+
+    test("a failed fetch's older copy cannot show or confirm a drop", () async {
+      await storage.setGoalsAlert(true);
+      var stale = false;
+      final polling = GoalsAlerts(storage,
+          now: () => time,
+          loadGames: (leagues, day) async {
+            if (stale) {
+              SportsService.instance.debugCountFallback(leagues.single.id);
+            }
+            return games;
+          });
+      addTearDown(polling.dispose);
+      games = [scoreGame(time, home: '2')];
+      await polling.poll();
+      games = [scoreGame(time, home: '3')];
+      expect((await polling.poll()).single.overturned, isFalse);
+      // The fetch fails and hands back the copy from before the goal, poll
+      // after poll: no drop is seen, none is confirmed.
+      stale = true;
+      games = [scoreGame(time, home: '2')];
+      for (var i = 0; i < 3; i++) {
+        time = time.add(const Duration(seconds: 60));
+        expect(await polling.poll(), isEmpty);
+      }
+      // Fresh again, the goal stands: still nothing, no replay.
+      stale = false;
+      games = [scoreGame(time, home: '3')];
+      time = time.add(const Duration(seconds: 30));
+      expect(await polling.poll(), isEmpty);
+      // A real drop is still found.
+      games = [scoreGame(time, home: '2')];
+      time = time.add(const Duration(seconds: 30));
+      expect(await polling.poll(), isEmpty);
+      time = time.add(const Duration(seconds: 60));
+      expect((await polling.poll()).single.overturned, isTrue);
+    });
+
+    test('basketball stays excluded', () async {
+      await storage.setGoalsAlert(true);
+      await storage.setSportsFollowedTeams(['nba|mtl']);
+      games = [scoreGame(time, league: 'nba', home: '50')];
+      await service.poll();
+      games = [scoreGame(time, league: 'nba', home: '53')];
+      expect((await service.poll()).single.overturned, isFalse);
+      games = [scoreGame(time, league: 'nba', home: '50')];
+      expect(await service.poll(), isEmpty);
+      time = time.add(const Duration(seconds: 60));
+      expect(await service.poll(), isEmpty);
+    });
+  });
+
   for (final league in ['eng.1', 'nfl']) {
     test('$league uses the sport-specific review text', () async {
       await storage.setGoalsAlert(true);
@@ -250,6 +416,8 @@ void main() {
       ];
       await service.poll();
       games = [scoreGame(time, league: league)];
+      expect(await service.poll(), isEmpty);
+      time = time.add(const Duration(seconds: 60));
       final notice = (await service.poll()).single;
       expect(notice.overturned, isTrue);
       expect(

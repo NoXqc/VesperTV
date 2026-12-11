@@ -190,7 +190,13 @@ void main() {
     expect(lookups, 1);
     await tick(tester, 8);
     score = '0';
+    // The drop is seen on the next check, and has to stand for a later one
+    // (the polls are 30 s apart, a confirmation takes 45 s): about a minute.
     await tick(tester, 22);
+    expect(find.text('Goal disallowed after review'), findsNothing);
+    await tick(tester, 30);
+    expect(find.text('Goal disallowed after review'), findsNothing);
+    await tick(tester, 30);
     expect(find.text('Goal disallowed after review'), findsOneWidget);
     expect(find.textContaining('0 – 0'), findsOneWidget);
     expect(lookups, 1);

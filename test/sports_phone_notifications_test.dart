@@ -230,6 +230,7 @@ void main() {
             return true;
           },
           post: (_, notice) async => posted.add(notice),
+          now: () => now,
           loadGames: (_, __) async => [game]);
     }
 
@@ -237,6 +238,9 @@ void main() {
     game = fixture(now, home: '1');
     await poll();
     game = fixture(now);
+    await poll();
+    expect(posted, hasLength(1), reason: 'a drop is confirmed by a later poll');
+    now = now.add(const Duration(seconds: 60));
     await poll();
     expect(posted.map((n) => n.overturned), [false, true]);
     expect(posted.last.team.score, '0');
@@ -264,9 +268,11 @@ void main() {
     await goals.poll();
     game = fixture(now, home: '1');
     await goals.poll();
+    game = fixture(now);
+    expect(await goals.poll(), isEmpty, reason: 'first poll back at 0');
+    now = now.add(const Duration(seconds: 60));
     final before = storage.getGoalPhoneCheckpoint();
     goals.saveCheckpoint = (_, __) async => false;
-    game = fixture(now);
     expect(await goals.poll(), isEmpty);
     expect(storage.getGoalPhoneCheckpoint(), before);
     goals.saveCheckpoint = null;
