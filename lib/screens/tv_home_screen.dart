@@ -15566,6 +15566,16 @@ class _ChannelLabel extends StatelessWidget {
     return Size(h * 2, h);
   }
 
+  /// [_logosOnly]: the room kept above the logo for the top strip (playlist
+  /// name, REC, 4K), so a tag never covers it (owner photo, 2026-12-11: the
+  /// old Now playing tag ran over CP24's logo).
+  static const double logoOnlyTopRoom = 18;
+
+  /// [_logosOnly]: the logo's height, [logoOnlyBox]'s unless the row is
+  /// too short to hold it under [logoOnlyTopRoom] (Compact UI's 40 px).
+  static double get logoOnlyHeight => math.min(logoOnlyBox.height,
+      _TimelineGuideState._rowHeight - logoOnlyTopRoom - 2);
+
   /// [_logosOnly]: the channel column = the row's padding, the number (when
   /// the guide shows numbers) and the logo; never narrower than the search
   /// and Catch-up day buttons above it.
@@ -15590,19 +15600,33 @@ class _ChannelLabel extends StatelessWidget {
               style: TextStyle(color: Colors.white, fontSize: fontSize)),
         );
     final url = channel.logoUrl;
-    if (url == null || url.isEmpty) return name();
+    // The name standing in for a logo goes under the playlist name (the
+    // REC / 4K corner is on the right, the name on the left).
+    if (url == null || url.isEmpty) {
+      return Padding(
+          padding: EdgeInsets.only(
+              top: playlistTag == null ? 0 : logoOnlyTopRoom),
+          child: name());
+    }
+    // The logo always leaves the top strip's room: REC / 4K come and go,
+    // and a logo that moved with them would jump.
     final box = logoOnlyBox;
-    return Center(
-      child: SizedBox(
-        width: box.width,
-        height: box.height,
-        child: CachedNetworkImage(
-            imageUrl: url,
-            fit: BoxFit.contain,
-            // Decoded at the box's size (see the logo below).
-            memCacheWidth:
-                (box.width * MediaQuery.of(context).devicePixelRatio).round(),
-            errorWidget: (_, __, ___) => name()),
+    return Padding(
+      padding: const EdgeInsets.only(top: logoOnlyTopRoom),
+      child: Center(
+        child: SizedBox(
+          key: const ValueKey('guide-logo-only'),
+          width: box.width,
+          height: logoOnlyHeight,
+          child: CachedNetworkImage(
+              imageUrl: url,
+              fit: BoxFit.contain,
+              // Decoded at the box's size (see the logo below).
+              memCacheWidth:
+                  (box.width * MediaQuery.of(context).devicePixelRatio)
+                      .round(),
+              errorWidget: (_, __, ___) => name()),
+        ),
       ),
     );
   }
@@ -15612,12 +15636,14 @@ class _ChannelLabel extends StatelessWidget {
       channelId: channel.id,
       builder: (context, playing) => _content(context, playing));
 
-  /// [playing]: this channel is the one playing (see [_IfPlaying]).
+  /// [playing]: this channel is the one playing (see [_IfPlaying]): the
+  /// gold bar and fill. Its NOW PLAYING tag is on the programme row
+  /// ([_BlockNowPlaying]): in the column it ran over Logos only's logo.
   Widget _content(BuildContext context, bool playing) {
     final tag = playlistTag;
-    // The top strip (playlist name, Now playing, REC, 4K) takes room above
-    // the row's content.
-    final strip = tag != null || playing;
+    // The top strip (playlist name, REC, 4K) takes room above the row's
+    // content; Logos only keeps that room above its logo already.
+    final strip = tag != null;
     // Number, logo and name on one line (TiviMate's guide); Compact UI
     // smaller.
     final logo = _compactUi ? 24.0 : (_largeUi ? 42.0 : 32.0);
@@ -15636,7 +15662,7 @@ class _ChannelLabel extends StatelessWidget {
       height: _TimelineGuideState._rowHeight,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-            8, !strip ? 0 : (_compactUi ? 11 : 12), 8, 0),
+            8, !strip || _logosOnly ? 0 : (_compactUi ? 11 : 12), 8, 0),
         child: Row(
           children: [
             if (number case final n?)
@@ -15720,13 +15746,10 @@ class _ChannelLabel extends StatelessWidget {
         ],
       ),
     );
-    if (!strip) return Stack(children: [marked, corner]);
+    if (tag == null) return Stack(children: [marked, corner]);
     // One strip for the playlist name and the corner, so they never
-    // overlap: the name keeps its ellipsis, the corner (Now playing, REC,
-    // 4K) scales down in a narrow column.
-    final tagChip = tag == null
-        ? const SizedBox.shrink()
-        : Flexible(
+    // overlap: the name keeps its ellipsis, the corner (REC, 4K) stays.
+    final tagChip = Flexible(
             flex: 3,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -15763,31 +15786,6 @@ class _ChannelLabel extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (playing)
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Container(
-                            margin: const EdgeInsets.only(right: 3),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: scheme.primary),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              tr('Now playing').toUpperCase(),
-                              maxLines: 1,
-                              softWrap: false,
-                              style: TextStyle(
-                                color: scheme.primary,
-                                fontSize: _largeUi ? 10 : 9,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                     RecDot(channel: channel, size: 7),
                     Real4kTag(channelId: channel.id, compact: true),
                   ],
@@ -16003,6 +16001,7 @@ class _TimelineRow extends StatelessWidget {
             program: null,
             placeholderLabel: noGuideDataLabel(epgLoading),
             isNow: false,
+            nowMark: _markFor(windowStart, windowEnd, now),
             translucent: translucent,
             onOpen: onOpen,
             onShowOptions: onShowOptions,
@@ -16053,6 +16052,8 @@ class _TimelineRow extends StatelessWidget {
                 isNow: program.isNowPlaying(now),
                 ended: !program.stop.isAfter(now),
                 replayable: replayable(program),
+                nowMark: _markFor(program.start, program.stop, now,
+                    replayable: replayable(program)),
                 translucent: translucent,
                 onOpen: replayable(program)
                     ? () => onOpenCatchup!(program.start)
@@ -16089,6 +16090,17 @@ class _TimelineRow extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// What lets a block wear NOW PLAYING ([_BlockNowPlaying]): the block on
+  /// now (a programme or a placeholder), or one catch-up can replay. Null
+  /// for every other block: no `select` there.
+  _NowMark? _markFor(DateTime start, DateTime end, DateTime now,
+      {bool replayable = false}) {
+    final live = !start.isAfter(now) && end.isAfter(now);
+    if (!live && !replayable) return null;
+    return _NowMark(
+        channelId: channel.id, start: start, end: end, live: live);
   }
 
   /// A hole shorter than this stays empty (a guide's rounding between two
@@ -16143,6 +16155,7 @@ class _TimelineRow extends StatelessWidget {
         placeholderLabel: noGuideDataLabel(epgLoading),
         isNow: false,
         ended: !h.end.isAfter(DateTime.now()),
+        nowMark: _markFor(h.start, h.end, DateTime.now()),
         translucent: translucent,
         onOpen: onOpen,
         onShowOptions: onShowOptions,
@@ -16206,6 +16219,7 @@ class _TimelineRow extends StatelessWidget {
         isNow: false,
         ended: true,
         replayable: true,
+        nowMark: _markFor(g.start, g.end, DateTime.now(), replayable: true),
         translucent: translucent,
         onOpen: () => onOpenCatchup!(g.start),
         onShowOptions: onShowOptions,
@@ -16239,6 +16253,7 @@ class _TimelineRow extends StatelessWidget {
         program: null,
         placeholderLabel: noGuideDataLabel(epgLoading),
         isNow: false,
+        nowMark: _markFor(from, windowEnd, DateTime.now()),
         translucent: translucent,
         onOpen: onOpen,
         onShowOptions: onShowOptions,
@@ -16296,7 +16311,11 @@ class _ProgramBlock extends StatefulWidget {
       this.replayable = false,
       this.onFocusedDispose,
       this.channel,
+      this.nowMark,
       this.translucent = false});
+
+  /// Set on a block that may wear NOW PLAYING ([_BlockNowPlaying]).
+  final _NowMark? nowMark;
 
   /// Disposed while focused (see [_TimelineRow.onFocusedBlockGone]).
   final VoidCallback? onFocusedDispose;
@@ -16595,21 +16614,23 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                           focusOnly: true),
                       alignment: Alignment.centerLeft,
                       padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
-                      child: replay || rec
-                          ? Row(children: [
-                              if (rec)
-                                _ProgrammeRecMark(
-                                    channel: widget.channel!,
-                                    program: widget.program!),
-                              if (replay)
-                                const Padding(
-                                  padding: EdgeInsets.only(right: 4),
-                                  child: Icon(Icons.history,
-                                      size: 13, color: Colors.amber),
-                                ),
-                              Expanded(child: title),
-                            ])
-                          : title,
+                      child: _BlockNowPlaying.wrap(
+                          widget.nowMark,
+                          replay || rec
+                              ? Row(children: [
+                                  if (rec)
+                                    _ProgrammeRecMark(
+                                        channel: widget.channel!,
+                                        program: widget.program!),
+                                  if (replay)
+                                    const Padding(
+                                      padding: EdgeInsets.only(right: 4),
+                                      child: Icon(Icons.history,
+                                          size: 13, color: Colors.amber),
+                                    ),
+                                  Expanded(child: title),
+                                ])
+                              : title),
                     )),
                   );
                 },
@@ -16647,6 +16668,106 @@ class _ProgramBlockState extends State<_ProgramBlock> {
         ]);
       },
     );
+  }
+}
+
+/// A guide block that may wear NOW PLAYING ([_TimelineRow._markFor]).
+class _NowMark {
+  const _NowMark(
+      {required this.channelId,
+      required this.start,
+      required this.end,
+      required this.live});
+
+  final String channelId;
+  final DateTime start;
+  final DateTime end;
+
+  /// The block covers now (when the row was built).
+  final bool live;
+}
+
+/// NOW PLAYING at the right end of the playing channel's block that is on
+/// now, or, in catch-up, of the block being watched (owner, 2026-12-11: in
+/// the channel column it ran over Logos only's logo). The title keeps the
+/// room before it and goes first: the tag shrinks, then hides, in a narrow
+/// block. One `select` per marked block (a few per screen), so a zap
+/// rebuilds only the blocks whose answer changes (CLAUDE.md §10, frame
+/// cost 3), as [_IfPlaying] does for the channel column.
+class _BlockNowPlaying extends StatelessWidget {
+  const _BlockNowPlaying({required this.mark, required this.child});
+
+  final _NowMark mark;
+  final Widget child;
+
+  static Widget wrap(_NowMark? mark, Widget child) =>
+      mark == null ? child : _BlockNowPlaying(mark: mark, child: child);
+
+  /// The title's room kept before the tag; under it the tag hides.
+  static const double minTitle = 56;
+
+  /// The tag under this width hides (shrunk any more, it can't be read).
+  static const double minTag = 40;
+
+  bool _covers(DateTime t) => !t.isBefore(mark.start) && t.isBefore(mark.end);
+
+  @override
+  Widget build(BuildContext context) {
+    final byPlayback = context.select<PlaybackService, bool>((p) {
+      final cu = p.catchup;
+      // Catch-up: the block holding the point it was opened at.
+      if (cu != null) {
+        return cu.live.id == mark.channelId &&
+            _covers(cu.playhead(cu.startOffset));
+      }
+      return mark.live && p.currentChannel?.id == mark.channelId;
+    });
+    if (byPlayback || !usesMediaKitTarget || !mark.live) {
+      return _withTag(context, byPlayback);
+    }
+    // Apple TV / iPhone / computers: the mini player's channel (live).
+    return ValueListenableBuilder<Channel?>(
+      valueListenable: DesktopMiniPlayer.instance.channel,
+      builder: (context, mini, _) =>
+          _withTag(context, mini?.id == mark.channelId),
+    );
+  }
+
+  Widget _withTag(BuildContext context, bool playing) {
+    if (!playing) return child;
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(builder: (context, box) {
+      final room = box.maxWidth - minTitle;
+      if (!box.hasBoundedWidth || room < minTag) return child;
+      return Row(children: [
+        Expanded(child: child),
+        const SizedBox(width: 4),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: room - 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              key: const ValueKey('guide-block-now-playing'),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                border: Border.all(color: scheme.primary),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                tr('Now playing').toUpperCase(),
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  color: scheme.primary,
+                  fontSize: _largeUi ? 10 : 9,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]);
+    });
   }
 }
 

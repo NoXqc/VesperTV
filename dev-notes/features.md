@@ -1054,6 +1054,18 @@ Why a `select` and not a setState: `_IfPlaying` does one `context.select<Playbac
 only the two labels whose answer changes, never the TV screen (CLAUDE.md §10, frame cost 3 / 18). No new string ("Now playing"
 existed). The plain Live list already marked its playing row and is unchanged. Tests: test/guide_now_playing_test.dart.
 
+**Moved onto the programme row (2026-12-11, `claude/now-playing-row`):** owner's photo (Logos only, numbers on): the tag in
+the column's top-right corner ran over CP24's logo; "Can we have the Now playing in the guide itself on the channel EPG?". The
+channel column keeps the fill, the bar, the playlist name, REC and 4K, never the tag. The tag (same gold outline, 9 / 10 px) sits
+at the right end of the playing row's block on now, vertically centred (`_BlockNowPlaying`): a programme, or the placeholder
+when nothing is listed then ("No program data available", a hole, "No game at this time"); in catch-up the block holding the
+point it was opened at (`CatchupSession.playhead(startOffset)`). The window scrolled to another time = no tag, the bar stays.
+The title keeps 56 px before it and ellipsizes; the tag scales down, and hides under 40 px (title first). Only blocks that can
+wear it (on now, or replayable) get a `select` (`_TimelineRow._markFor` -> `_NowMark`), so a zap rebuilds only those blocks.
+Logos only: the logo always leaves the top strip's 18 px (`_ChannelLabel.logoOnlyTopRoom`, height `logoOnlyHeight`: 20 px on
+Compact UI's 40 px rows), so the playlist name / REC / 4K never cover it; a name standing in for a logo moves down only under a
+playlist name. The plain Live list shows REC / 4K after the programme (no overlap there): unchanged.
+
 ## Logos only (2026-12-04, Claude, `claude/hub-wide-ready`)
 Owner: "Can we add a option to hide channel names keeping the logos only", then "narrower and logo is the way. Build it".
 Settings > Appearance > Live TV > **Logos only** (`AppPreferences.guideLogosOnly`, per viewer `vesper_guide_logos_only`,

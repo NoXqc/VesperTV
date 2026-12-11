@@ -323,7 +323,7 @@
     "id": "e9effa3eb8d88a8a",
     "category": "Live TV",
     "title": "How the list and guide look",
-    "answer": "Compact guide, Channel numbers, Your provider's channel numbers, Logos only, Long channel names on two lines, Channel name width, Show group counts, Guide transparency, Quality on the preview, Keep groups open and Show channels while moving through groups all live here. Logos only shows each channel's logo, bigger, without its name, and narrows the guide's channel column so the programmes get more room; a channel without a logo keeps its name. Channel name width (Timeline) makes the channel column Wide or Wider so long names fit; the programmes get less room. The channel playing wears a Now playing tag in the Timeline guide's channel column, with a faint highlight and a bar on its left edge.",
+    "answer": "Compact guide, Channel numbers, Your provider's channel numbers, Logos only, Long channel names on two lines, Channel name width, Show group counts, Guide transparency, Quality on the preview, Keep groups open and Show channels while moving through groups all live here. Logos only shows each channel's logo, bigger, without its name, and narrows the guide's channel column so the programmes get more room; a channel without a logo keeps its name. Channel name width (Timeline) makes the channel column Wide or Wider so long names fit; the programmes get less room. The channel playing has a faint highlight and a bar on its left edge in the Timeline guide's channel column, and a Now playing tag on its programme on now (or on what you watch in catch-up).",
     "controls": "Settings > Appearance > Live TV",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },

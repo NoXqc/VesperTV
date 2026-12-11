@@ -12,6 +12,7 @@ import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
+import 'package:nox_iptv/services/real_4k_channels.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
@@ -27,24 +28,56 @@ final _a = Channel(
   name: 'V Sport UHD',
   group: 'Sports',
   url: 'http://host:80/live/u/pw/21.ts',
+  logoUrl: 'http://host/logo/a.png',
 );
 final _b = Channel(
-    id: 'p::b.ca',
+    id: 'q::b.ca',
     rawId: 'b.ca',
-    playlistId: 'p',
+    playlistId: 'q',
     name: 'BBC One London',
     group: 'Sports',
-    url: 'http://host:80/live/u/pw/22.ts');
+    url: 'http://host:80/live/u/pw/22.ts',
+    logoUrl: 'http://host/logo/b.png');
+final _c = Channel(
+    id: 'q::c.ca',
+    rawId: 'c.ca',
+    playlistId: 'q',
+    name: 'CP24',
+    group: 'Sports',
+    url: 'http://host:80/live/u/pw/23.ts',
+    logoUrl: 'http://host/logo/c.png');
+
+final _d = Channel(
+    id: 'p::d.ca',
+    rawId: 'd.ca',
+    playlistId: 'p',
+    name: 'Short Channel',
+    group: 'Sports',
+    url: 'http://host:80/live/u/pw/24.ts');
+final _e = Channel(
+    id: 'p::e.ca',
+    rawId: 'e.ca',
+    playlistId: 'p',
+    name: 'Tiny Channel',
+    group: 'Sports',
+    url: 'http://host:80/live/u/pw/25.ts');
+
+const _onNowTitle = 'The Long Evening Match Between Two Old Rivals';
+const _nextTitle = 'Highlights';
+const _laterTitle = 'Late News';
+const _shortTitle = 'Short Show Title';
+const _tinyTitle = 'Tiny';
 
 class _Playlist extends PlaylistManager {
   _Playlist(StorageService storage) : super(storage, CatalogDatabase());
   @override
-  List<Channel> get channels => [_a, _b];
+  List<Channel> get channels => [_a, _b, _c, _d, _e];
   @override
   List<M3uGroup> get tvGroups => [
-        M3uGroup(title: 'Sports', playlistId: 'p', channels: [_a, _b])
+        M3uGroup(
+            title: 'Sports', playlistId: 'p', channels: [_a, _b, _c, _d, _e])
       ];
-  final _list = [_a, _b];
+  final _list = [_a, _b, _c, _d, _e];
   @override
   List<Channel> visibleChannels(
           {String? playlistId, String? groupTitle, required String category}) =>
@@ -55,10 +88,52 @@ class _Playlist extends PlaylistManager {
   List<Channel> catchupLiveChannels() => const [];
 }
 
+/// V Sport: a programme on now, then one after it. BBC One: no guide at
+/// all (the row's placeholder). CP24: nothing until an hour from now (a
+/// hole over now), then a show.
 class _Epg extends EpgService {
   _Epg(super.storage);
+  final _now = DateTime.now();
+  late final _programmes = <String, List<EpgProgram>>{
+    'a.ca': [
+      EpgProgram(
+          channelId: 'a.ca',
+          title: _onNowTitle,
+          start: _now.subtract(const Duration(minutes: 20)),
+          stop: _now.add(const Duration(minutes: 40))),
+      EpgProgram(
+          channelId: 'a.ca',
+          title: _nextTitle,
+          start: _now.add(const Duration(minutes: 40)),
+          stop: _now.add(const Duration(minutes: 52))),
+    ],
+    // 20 minutes (120 px): the tag shrinks beside the title.
+    'd.ca': [
+      EpgProgram(
+          channelId: 'd.ca',
+          title: _shortTitle,
+          start: _now.subtract(const Duration(minutes: 5)),
+          stop: _now.add(const Duration(minutes: 15))),
+    ],
+    // 10 minutes (60 px): only the title fits.
+    'e.ca': [
+      EpgProgram(
+          channelId: 'e.ca',
+          title: _tinyTitle,
+          start: _now.subtract(const Duration(minutes: 5)),
+          stop: _now.add(const Duration(minutes: 5))),
+    ],
+    'c.ca': [
+      EpgProgram(
+          channelId: 'c.ca',
+          title: _laterTitle,
+          start: _now.add(const Duration(hours: 1)),
+          stop: _now.add(const Duration(hours: 2))),
+    ],
+  };
   @override
-  List<EpgProgram> getPrograms(String channelId) => const [];
+  List<EpgProgram> getPrograms(String channelId) =>
+      _programmes[channelId] ?? const [];
 }
 
 class _Platform extends VideoPlayerPlatform {
@@ -70,10 +145,10 @@ class _Platform extends VideoPlayerPlatform {
   Future<void> dispose(int id) async {}
 }
 
-/// "Now playing" on the channel playing in the Timeline guide's channel
-/// column (owner, 2026-12-10): a tag + a faint fill and a bar on the row,
-/// moving with the playing channel, never overlapping the other corner
-/// items.
+/// "Now playing" in the Timeline guide (owner, 2026-12-10): the playing
+/// channel's column gets a faint fill and a bar; since 2026-12-11 its NOW
+/// PLAYING tag sits on that row's programme on now (in the column it ran
+/// over Logos only's logo).
 class _Playback extends PlaybackService {
   _Playback(super.storage, super.playlist);
 
@@ -101,8 +176,13 @@ void main() {
   });
 
   Future<_Playback> pumpHome(WidgetTester tester,
-      {bool logosOnly = false, bool compact = false, Channel? playing}) async {
-    tester.view.physicalSize = const Size(1280, 720);
+      {bool logosOnly = false,
+      bool compact = false,
+      bool large = false,
+      bool fullVideo = false,
+      Channel? playing,
+      Size size = const Size(1280, 720)}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
@@ -114,9 +194,10 @@ void main() {
     await prefs.init();
     prefs.isTelevision = true;
     prefs.guideViewMode = 'timeline';
-    prefs.guideFullVideo = false;
+    prefs.guideFullVideo = fullVideo;
     if (logosOnly) prefs.setGuideLogosOnly(true);
     if (compact) prefs.setUiSize('compact');
+    if (large) prefs.setUiSize('large');
     final playlist = _Playlist(storage);
     final playback = _Playback(storage, playlist);
     playback.currentChannel = playing;
@@ -159,69 +240,164 @@ void main() {
     return playback;
   }
 
-  /// The channel's name in the guide's channel column (the playing one is
-  /// also the preview's title).
-  Finder nameOf(String name) => find.descendant(
-      of: find.byWidgetPredicate(
-          (w) => w is GuideChannelName && w.channel.name == name),
-      matching: find.text(name));
+  Finder tag() => find.text(_tagText);
 
-  /// The tag sits in the row of [name] (rows are 64 px tall).
-  bool tagInRowOf(WidgetTester tester, String name) {
-    final tag = find.text(_tagText);
-    if (tag.evaluate().length != 1) return false;
-    final dy = (tester.getCenter(tag).dy - tester.getCenter(nameOf(name)).dy);
-    return dy.abs() < 32;
+  /// The programme block (or placeholder) holding [label].
+  Finder blockOf(String label) =>
+      find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first;
+
+  /// [f] is drawn inside the block (InkWell) that shows [label].
+  bool insideBlock(WidgetTester tester, Finder f, String label) {
+    final block = find.ancestor(of: f, matching: find.byType(InkWell)).first;
+    if (find
+        .descendant(of: block, matching: find.text(label))
+        .evaluate()
+        .isEmpty) {
+      return false;
+    }
+    final r = tester.getRect(f);
+    final b = tester.getRect(block);
+    return r.left >= b.left &&
+        r.right <= b.right + 0.5 &&
+        r.top >= b.top &&
+        r.bottom <= b.bottom + 0.5;
   }
 
-  testWidgets('only the playing channel wears the tag, and it moves',
+  testWidgets('the tag sits on the on-now block of the playing row only',
       (tester) async {
     final playback = await pumpHome(tester, playing: _a);
-    expect(find.text(_tagText), findsOneWidget);
-    expect(tagInRowOf(tester, 'V Sport UHD'), isTrue);
-
-    playback.playing(_b);
-    await tester.pump();
-    expect(find.text(_tagText), findsOneWidget);
-    expect(tagInRowOf(tester, 'BBC One London'), isTrue,
-        reason: 'the tag follows the zap');
+    expect(tag(), findsOneWidget);
+    expect(insideBlock(tester, tag(), _onNowTitle), isTrue);
+    expect(find.descendant(of: blockOf(_nextTitle), matching: tag()),
+        findsNothing);
+    // At the block's right end, centred on it, after the title.
+    final t = tester.getRect(tag());
+    final b = tester.getRect(blockOf(_onNowTitle));
+    expect(b.right - t.right, lessThan(16));
+    expect((t.center.dy - b.center.dy).abs(), lessThan(2));
+    expect(tester.getRect(find.text(_onNowTitle)).right,
+        lessThanOrEqualTo(t.left));
 
     playback.playing(null);
     await tester.pump();
-    expect(find.text(_tagText), findsNothing);
+    expect(tag(), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final layout in ['normal', 'compact', 'large', 'logos', 'full']) {
+    testWidgets('no NOW PLAYING in the channel column ($layout)',
+        (tester) async {
+      await pumpHome(tester,
+          playing: _a,
+          compact: layout == 'compact',
+          large: layout == 'large',
+          logosOnly: layout == 'logos',
+          fullVideo: layout == 'full');
+      // The channel column (its search button spans it).
+      final search =
+          tester.getRect(find.bySemanticsLabel('Search channels').first);
+      expect(tag(), findsOneWidget);
+      expect(tester.getRect(tag()).left, greaterThan(search.right + 4));
+      expect(insideBlock(tester, tag(), _onNowTitle), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a row with no guide data: the placeholder wears it',
+      (tester) async {
+    final playback = await pumpHome(tester, playing: _b);
+    expect(tag(), findsOneWidget);
+    expect(insideBlock(tester, tag(), 'No program data available'), isTrue);
+    expect(tag().evaluate().length, 1);
+
+    // A hole over now: the hole's placeholder.
+    playback.playing(_c);
+    await tester.pump();
+    expect(tag(), findsOneWidget);
+    final hole = tester.getRect(
+        find.ancestor(of: tag(), matching: find.byType(InkWell)).first);
+    final later = tester.getRect(blockOf(_laterTitle));
+    expect(hole.right, lessThanOrEqualTo(later.left + 1),
+        reason: 'on the hole before the later show, not on the show');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the tag moves with the zap', (tester) async {
+    final playback = await pumpHome(tester, playing: _a);
+    expect(insideBlock(tester, tag(), _onNowTitle), isTrue);
+    playback.playing(_b);
+    await tester.pump();
+    expect(tag(), findsOneWidget);
+    expect(insideBlock(tester, tag(), 'No program data available'), isTrue);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('nothing playing: no tag', (tester) async {
     await pumpHome(tester);
-    expect(find.text(_tagText), findsNothing);
-    expect(find.text('V Sport UHD'), findsOneWidget);
+    expect(tag(), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a long translation scales down in the narrow columns',
+  testWidgets('a narrow block keeps its title: the tag shrinks, then hides',
       (tester) async {
-    final playback = await pumpHome(tester, logosOnly: true);
-    // The channel column (its search button spans it, less 4 px each side).
-    final search =
-        tester.getRect(find.bySemanticsLabel('Search channels').first);
+    final playback = await pumpHome(tester, playing: _d);
+    expect(tag(), findsOneWidget);
+    final t = tester.getRect(tag());
+    final title = tester.getRect(find.text(_shortTitle));
+    expect(title.width, greaterThanOrEqualTo(40));
+    expect(title.right, lessThanOrEqualTo(t.left));
+    expect(insideBlock(tester, tag(), _shortTitle), isTrue);
+
+    playback.playing(_e);
+    await tester.pump();
+    expect(tag(), findsNothing, reason: 'too narrow for both: title first');
+    expect(find.text(_tinyTitle), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a long translation stays inside its block', (tester) async {
+    final playback = await pumpHome(tester);
     L10n.code = 'fr';
     expect(_tagText, 'EN COURS DE LECTURE');
     playback.playing(_a);
     await tester.pump();
-    expect(find.text(_tagText), findsOneWidget);
-    expect(tester.takeException(), isNull, reason: 'Logos only, 136 px');
-    expect(tester.getRect(find.text(_tagText)).right,
-        lessThanOrEqualTo(search.right + 4),
-        reason: 'inside the column');
+    expect(insideBlock(tester, tag(), _onNowTitle), isTrue);
+    expect(tester.getRect(find.text(_onNowTitle)).right,
+        lessThanOrEqualTo(tester.getRect(tag()).left));
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a long translation in the Compact UI column', (tester) async {
-    final playback = await pumpHome(tester, compact: true);
-    L10n.code = 'fr';
-    playback.playing(_b);
-    await tester.pump();
-    expect(find.text(_tagText), findsOneWidget);
-    expect(tester.takeException(), isNull);
+  testWidgets('Logos only at 960x540: tags never cover a logo', (tester) async {
+    Real4kChannels.ids.value = {_a.id, _b.id, _c.id};
+    addTearDown(() => Real4kChannels.ids.value = const {});
+    for (final compact in [false, true]) {
+      await pumpHome(tester,
+          logosOnly: true,
+          compact: compact,
+          playing: _b,
+          size: const Size(960, 540));
+      final logos = find.byKey(const ValueKey('guide-logo-only'));
+      expect(logos, findsWidgets);
+      final tags = [
+        ...find.text('4K').evaluate(),
+        // The playlist names (two playlists in the list).
+        ...find.text('p').evaluate(),
+        ...find.text('q').evaluate(),
+        ...find.text('Playlist').evaluate(),
+      ];
+      expect(tags, isNotEmpty);
+      for (final logo in logos.evaluate()) {
+        final l = tester.getRect(find.byWidget(logo.widget));
+        for (final t in tags) {
+          final r = tester.getRect(find.byWidget(t.widget));
+          expect(l.overlaps(r), isFalse,
+              reason: 'compact=$compact: $r over the logo $l');
+        }
+      }
+      // And no NOW PLAYING in the column: the one tag is on a block.
+      expect(tag(), findsOneWidget);
+      expect(insideBlock(tester, tag(), 'No program data available'), isTrue);
+      expect(tester.takeException(), isNull);
+    }
   });
 }
