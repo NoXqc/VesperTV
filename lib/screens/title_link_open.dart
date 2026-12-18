@@ -45,11 +45,29 @@ Future<void> openTitleLink(NavigatorState nav, TitleLink link) async {
   final tmdbKey = storage.getTmdbApiKey() ?? '';
   final opens = TitleLinkOpens.of(storage.getTitleLinkOpens());
   final hubAllowed = !prefs.hideArchive && !playlist.activeViewerRestricted;
-  final (hub, own) = await (
-    hubAllowed ? _hubPage(archive, link, tmdbKey) : Future.value(null),
-    _playlistPage(playlist, link),
-  ).wait;
-  if (!nav.mounted) return;
+  final watch = Stopwatch()..start();
+  Future<_HubPage?> hubLookup() =>
+      hubAllowed ? _hubPage(archive, link, tmdbKey) : Future.value(null);
+  // Only what the setting needs (owner, 2026-12-18: titles from Vesper Home
+  // opened 11-15 s later once the playlists were looked up too). Media Hub
+  // (or playlists) chosen: that side first, the other only when it doesn't
+  // have the title. Ask each time: both, side by side.
+  final _HubPage? hub;
+  final _OwnPage? own;
+  switch (opens) {
+    case TitleLinkOpens.hub:
+      hub = await hubLookup();
+      own = hub == null ? await _playlistPage(playlist, link) : null;
+    case TitleLinkOpens.playlists:
+      own = await _playlistPage(playlist, link);
+      hub = own == null ? await hubLookup() : null;
+    case TitleLinkOpens.ask:
+      (hub, own) = await (hubLookup(), _playlistPage(playlist, link)).wait;
+  }
+  if (!nav.mounted || !context.mounted) return;
+  debugPrint('TitleLink: looked up in ${watch.elapsedMilliseconds} ms '
+      '(${opens.name}: Media Hub ${hub != null ? 'has it' : 'no'}, '
+      'playlists ${own != null ? 'have it' : 'no'})');
   final page =
       titleLinkPage(hub: hub != null, playlists: own != null, opens: opens);
   final what = link.describe();
