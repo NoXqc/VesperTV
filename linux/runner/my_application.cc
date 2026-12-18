@@ -57,6 +57,17 @@ static void my_application_activate(GApplication* application) {
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
+  // VESPERTV_IMPELLER=0 draws with Skia instead of Impeller, for comparing
+  // the two on a user's machine without a new build (GitHub #30). Release
+  // builds ignore FLUTTER_ENGINE_SWITCHES, so the runner reads its own
+  // variable. Flatpak: flatpak run --env=VESPERTV_IMPELLER=0 app.vespertv.VesperTV
+  const gchar* impeller = g_getenv("VESPERTV_IMPELLER");
+  if (impeller != nullptr && (g_strcmp0(impeller, "0") == 0 ||
+                              g_ascii_strcasecmp(impeller, "off") == 0)) {
+    fl_dart_project_set_enable_impeller(project, FALSE);
+    g_message("VesperTV: Impeller off (VESPERTV_IMPELLER=%s), drawing with Skia",
+              impeller);
+  }
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;

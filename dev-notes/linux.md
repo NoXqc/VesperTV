@@ -115,3 +115,43 @@ Flutter app and a domain check on vespertv.app) is a later step.
 - **4K choppy with Software video on**: the CPU path (copy per frame, max 1920x1080): expected; the GPU path is
   the answer.
 - **Opens full screen**: by design on computers; Windowed (tabs column / More) is remembered.
+
+### #30 round 2: the GPU path never started (1117, LOG-UQES6P, 2026-12-02; `claude/linux-gpu`, Flatpak 1129)
+
+- **What 1117 showed:** the window opened on XWayland, but with Software video off the terminal said
+  `media_kit: VideoOutput: EGL display or context is invalid.` then `S/W rendering`. 4K dropped ~113 frames in
+  6 s; FHD was clean.
+- **Root cause (checked in source at Flutter 3.47.9 and reproduced in Docker, Mesa llvmpipe, Xvfb + headless
+  Weston):**
+  - media_kit_video 2.0.1's `video_output_new` runs on the GTK main thread and takes whatever EGL display /
+    context is current there.
+  - Flutter's three GLES contexts (`fl_opengl_manager.cc`) are only current on its raster thread, so nothing is.
+  - On X11 GDK leaves its GLX context current after each paint, and libglvnd refuses an EGL `eglMakeCurrent` on
+    that thread (EGL_BAD_ACCESS 0x3002).
+  - Impeller off (`fl_dart_project_set_enable_impeller`) changes nothing; a Skia build failed the same way.
+- **The tester's suggested fix freezes the window:** the Moonfin fork (RadicalMuffinMan/media-kit PR #1) skips
+  GDK's context around dispose, so the whole window stopped repainting after the first player closed on X11.
+- **Fix:** `third_party/media_kit_video` = 2.0.1 + `VESPERTV-linux.patch` (VESPERTV.md there), based on
+  media-kit PR #1466:
+  - an isolated EGL context on Flutter's own EGL display;
+  - GDK's context set aside around every make-current;
+  - an EGLImage self-test;
+  - upstream f702a643 (`BLOCK_FOR_TARGET_TIME=0`);
+  - a private render texture (#1463);
+  - an EGL fence;
+  - one dispose lock.
+  In Docker it drew on the GPU on X11 and Wayland, with two players in a row and at once.
+- **Still a limit on X11:** Flutter copies the whole window through the CPU every frame (`fl_view_renderer.cc`
+  marks X11 not shareable; `fl_compositor_opengl.cc` reads back with glReadPixels). The cost grows with the
+  window size; whether 4K full screen keeps up on X11 is unproven. Wayland has no such copy.
+- **Wayland black window:** not ours. Mesa 26.2.8 (freedesktop `GL.default//26.08`, from 2026-11-30; CachyOS host
+  Mesa 26.3.x too) stopped advertising APIs it doesn't build. GTK 3 asks EGL for a config without a renderable
+  type (default = OpenGL ES 1), so it finds none: "No available configurations for the given pixel format".
+  - LocalSend, RustDesk and other apps hit the same.
+  - GTK's fix (gtk-3-24 386e7cb0ad, 2026-11-26) isn't in a release yet.
+  - `GDK_GL=gles` reportedly doesn't help.
+  - Test variant: the workflow's `gnome50` input also builds `VesperTV-<ver>-gnome50-x86_64.flatpak` on the GNOME
+    50 runtime (freedesktop 25.08, Mesa 26.2.7). Lasting options: GNOME 50, a bundled GTK 3 with the fix, or
+    Flutter 3.50 (own Wayland subsurface, no GTK GL context; its own Wayland regressions open).
+- **Impeller A/B without a rebuild:** `VESPERTV_IMPELLER=0` (runner, `my_application.cc`; release builds ignore
+  `FLUTTER_ENGINE_SWITCHES`).
