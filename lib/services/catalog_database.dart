@@ -460,8 +460,11 @@ class CatalogDatabase {
 
   /// A title link's lookup by TMDB id ([idsWithTmdb]; Vesper Home opening a
   /// movie): without it every link read the whole table, 11-15 s on the
-  /// owner's Homatics (2026-12-18). Made and dropped with the search indexes
-  /// (never at open, never kept through a big write).
+  /// owner's Homatics (2026-12-18). Made only once a link asks ([idsWithTmdb]
+  /// starts it after its answer, never during a write pass), dropped with
+  /// the search indexes through a big write: built with them it cost every
+  /// device 16-19 s more after each playlist of an Update Content (owner's
+  /// box, LOG-VRSNLL), used or not.
   static const _tmdbIndexes = {
     'vod_channels': 'idx_vod_tmdb',
     'series_items': 'idx_series_tmdb',
@@ -629,22 +632,38 @@ class CatalogDatabase {
         debugPrint('CatalogSearch: index built in '
             '${watch.elapsedMilliseconds} ms ($index)');
       }
-      for (final MapEntry(key: table, value: index) in _tmdbIndexes.entries) {
-        if (_indexedForTmdb.contains(table)) continue;
-        if (_searchDropped) return;
-        final drops = _searchDrops;
-        final watch = Stopwatch()..start();
-        await db.execute(
-            'CREATE INDEX IF NOT EXISTS $index ON $table(tmdb_id)');
-        if (drops != _searchDrops) return;
-        _indexedForTmdb.add(table);
-        debugPrint('CatalogSearch: index built in '
-            '${watch.elapsedMilliseconds} ms ($index)');
-      }
     } catch (e) {
       // Search works without; tried again at the next search.
       debugPrint('CatalogSearch: index not built: $e');
     }
+  }
+
+  Future<void>? _tmdbBuild;
+
+  /// Makes the TMDB id indexes a title link reads, once, after a link asked
+  /// for one (never during a write pass; a drop meanwhile = not kept).
+  Future<void> _buildTmdbIndexes() {
+    if (_bulkPasses > 0 || _searchDropped) return Future.value();
+    return _tmdbBuild ??= () async {
+      try {
+        final db = await _database;
+        for (final MapEntry(key: table, value: index) in _tmdbIndexes.entries) {
+          if (_indexedForTmdb.contains(table)) continue;
+          if (_bulkPasses > 0 || _searchDropped) return;
+          final drops = _searchDrops;
+          final watch = Stopwatch()..start();
+          await db
+              .execute('CREATE INDEX IF NOT EXISTS $index ON $table(tmdb_id)');
+          if (drops != _searchDrops) return;
+          _indexedForTmdb.add(table);
+          debugPrint('CatalogSearch: index built in '
+              '${watch.elapsedMilliseconds} ms ($index)');
+        }
+      } catch (e) {
+        debugPrint('CatalogSearch: TMDB index not built: $e');
+      }
+    }()
+        .whenComplete(() => _tmdbBuild = null);
   }
 
   /// Movie + show rows stored for [playlistId].
@@ -1760,6 +1779,10 @@ class CatalogDatabase {
         where: 'tmdb_id = ?',
         whereArgs: [tmdbId],
         limit: limit);
+    // Asked once: the next links read the index (made after this answer).
+    if (!_indexedForTmdb.contains(series ? 'series_items' : 'vod_channels')) {
+      unawaited(_buildTmdbIndexes());
+    }
     return [for (final r in rows) r['id'] as String];
   }
 
