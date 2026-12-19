@@ -2542,8 +2542,14 @@ class _HomeScreenState extends State<HomeScreen> {
     // Deep blue (utils/deep_blue.dart): the night sky under the cards' art
     // and the wallpaper, in place of black.
     final deepBlue = prefs.deepBlueOn;
+    // Inside the TV home (a phone's Home tab): its own full-screen sky is
+    // under this page already. A second one sized to this box didn't line
+    // up with it: a darker rectangle with edges behind the header (owner's
+    // phone, 2026-12-19).
+    final ownSky = deepBlue && !widget.embedded;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor:
+          deepBlue && widget.embedded ? Colors.transparent : Colors.black,
       body: DeepBlue(
         on: deepBlue,
         child: FrostScope(
@@ -2564,7 +2570,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     secondary: prefs.palette.secondary),
               )
             else ...[
-            if (deepBlue) const DeepBlueBackdrop(),
+            if (ownSky) const DeepBlueBackdrop(),
             RepaintBoundary(
               child: ListenableBuilder(
                 listenable: Listenable.merge([_focusTick, _spotUp]),

@@ -27,7 +27,8 @@ import 'wide_guide_back_test.dart' show GuidePlaylist;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<void> open(WidgetTester tester, {required bool deepBlue}) async {
+  Future<void> open(WidgetTester tester,
+      {required bool deepBlue, bool embedded = false}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -67,7 +68,7 @@ void main() {
       ChangeNotifierProvider<ViewerProfileService>.value(value: viewers),
       ChangeNotifierProvider<EpgService>.value(value: epg),
       ChangeNotifierProvider<ArchiveService>.value(value: archive),
-    ], child: const MaterialApp(home: HomeScreen())));
+    ], child: MaterialApp(home: HomeScreen(embedded: embedded))));
     await tester.pumpAndSettle();
   }
 
@@ -85,5 +86,16 @@ void main() {
     await open(tester, deepBlue: false);
     expect(find.byType(DeepBlueBackdrop), findsNothing);
     expect(find.byType(BakedBackdrop), findsNothing);
+  });
+
+  // Owner's phone, 2026-12-19: inside the TV home (a phone's Home tab) the
+  // page drew a second sky sized to its own box, a darker rectangle with
+  // edges behind the header. The TV home's full-screen sky shows through.
+  testWidgets('phone Home tab, Deep blue: no second sky, see-through page',
+      (tester) async {
+    await open(tester, deepBlue: true, embedded: true);
+    expect(find.byType(DeepBlueBackdrop), findsNothing);
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    expect(scaffold.backgroundColor, Colors.transparent);
   });
 }
