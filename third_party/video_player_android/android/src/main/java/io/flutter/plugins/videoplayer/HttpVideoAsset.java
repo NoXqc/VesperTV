@@ -31,6 +31,11 @@ import java.util.Map;
 
 final class HttpVideoAsset extends VideoAsset {
   static final int LIVE_READ_TIMEOUT_MS = 30_000;
+  // VesperTV patch: a movie / episode (onDemand) gives up on a silent connection after 10 s and
+  // ExoPlayer's retry opens it again. With the live 30 s a dead reopen after a provider drop
+  // held the player 30 s while the buffer ran out (owner's Homatics, blcktv.com, 2026-12-18:
+  // Vimu reconnected the same file by itself). Files don't come in live's 8-9 s bursts.
+  static final int VOD_READ_TIMEOUT_MS = 10_000;
   @NonNull private final StreamingFormat streamingFormat;
   @NonNull private final Map<String, String> httpHeaders;
   @Nullable private final String userAgent;
@@ -161,7 +166,8 @@ final class HttpVideoAsset extends VideoAsset {
   @VisibleForTesting
   MediaSource.Factory getMediaSourceFactory(
       Context context, DefaultHttpDataSource.Factory initialFactory) {
-    unstableUpdateDataSourceFactory(initialFactory, httpHeaders, userAgent);
+    unstableUpdateDataSourceFactory(initialFactory, httpHeaders, userAgent,
+        onDemand ? VOD_READ_TIMEOUT_MS : LIVE_READ_TIMEOUT_MS);
     // The playlist's DNS (StreamDns): OkHttp with the same agent, headers and timeouts; every
     // other stream keeps media3's default source.
     final DataSource.Factory base;
@@ -235,14 +241,16 @@ final class HttpVideoAsset extends VideoAsset {
   private static void unstableUpdateDataSourceFactory(
       @NonNull DefaultHttpDataSource.Factory factory,
       @NonNull Map<String, String> httpHeaders,
-      @Nullable String userAgent) {
+      @Nullable String userAgent,
+      int readTimeoutMs) {
     factory.setUserAgent(userAgent).setAllowCrossProtocolRedirects(true);
     // VesperTV patch: wait up to 30 s for data, not media3's 8 s. Some IPTV servers send live
     // .ts in bursts with 8-9.5 s of silence between them (Blcktv, measured 2026-11-03: 48
     // such gaps in 30 min on one healthy connection). At 8 s the player timed out, reconnected
     // and the server replayed seconds already shown: the "skips back 5-10 s" repeat. Opening
     // still fails fast (connect timeout unchanged), so channel changes are not slower.
-    factory.setReadTimeoutMs(LIVE_READ_TIMEOUT_MS);
+    // Movies / episodes: VOD_READ_TIMEOUT_MS.
+    factory.setReadTimeoutMs(readTimeoutMs);
     if (!httpHeaders.isEmpty()) {
       factory.setDefaultRequestProperties(httpHeaders);
     }
