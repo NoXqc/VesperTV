@@ -1231,6 +1231,12 @@ class AppConstants {
   /// home on pure black, rows without a box until the remote is on them.
   static const String keyOledBlack = 'vesper_oled_black';
 
+  /// 'yes' on an install that started with this build (no playlist, no look
+  /// picked): OLED black, no column lines and Dark / Gold until the viewer
+  /// picks otherwise. 'no' for an install that already had its look
+  /// (owner, 2026-12-19: new users only). Decided once; this device only.
+  static const String keyNewLookDefaults = 'vesper_new_look_defaults';
+
   /// Settings > Appearance > Look > Frost theme (utils/frost_look.dart):
   /// frosted glass panels over a soft glow or the Home wallpaper. Per
   /// viewer, off.

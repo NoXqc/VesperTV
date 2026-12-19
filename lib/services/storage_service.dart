@@ -228,6 +228,7 @@ class StorageService {
         _prefs.getString(AppConstants.keyActiveViewerId) ??
         AppConstants.mainViewerId;
     if (migrate) {
+      await _decideNewLookDefaults();
       await _migrateViewerPalettes();
       await _migrateViewerTabs();
       await _migrateViewerWideCards();
@@ -242,6 +243,30 @@ class StorageService {
       _vk(AppConstants.keyEpisodeAlerts, viewerId: viewerId);
 
   String getLanguage() => _prefs.getString(AppConstants.keyLanguage) ?? 'auto';
+
+  /// [AppConstants.keyNewLookDefaults], decided at the first start of this
+  /// build: a new install has no playlist, no theme picked and nothing
+  /// watched.
+  Future<void> _decideNewLookDefaults() async {
+    if (!debugDecideNewLook) return;
+    if (_prefs.containsKey(AppConstants.keyNewLookDefaults)) return;
+    final fresh = getPlaylists().isEmpty &&
+        !_prefs.containsKey(AppConstants.keyPaletteId) &&
+        !_prefs.containsKey(AppConstants.keyLastChannelId) &&
+        !_prefs.containsKey(AppConstants.keyOledBlack) &&
+        !_prefs.containsKey(AppConstants.keyColumnLines);
+    await _prefs.setString(
+        AppConstants.keyNewLookDefaults, fresh ? 'yes' : 'no');
+  }
+
+  /// Tests: off in flutter_test_config (their empty settings would count as
+  /// a new install); new_install_look_test turns it on.
+  @visibleForTesting
+  static bool debugDecideNewLook = true;
+
+  /// A new install's look: OLED black, no column lines, Dark / Gold.
+  bool get newLookDefaults =>
+      _prefs.getString(AppConstants.keyNewLookDefaults) == 'yes';
 
   /// Snapshot the old shared colour for existing viewers once. Main's
   /// original key is read only; future profiles start with the default.
@@ -2053,7 +2078,9 @@ class StorageService {
 
   String getPaletteId() =>
       _prefs.getString(_vk(AppConstants.keyPaletteId)) ??
-      AppConstants.cyberpunkPalettes.first.id;
+      (newLookDefaults
+          ? 'dark_gold'
+          : AppConstants.cyberpunkPalettes.first.id);
   Future<void> setPaletteId(String id) =>
       _prefs.setString(_vk(AppConstants.keyPaletteId), id);
 
@@ -2210,7 +2237,8 @@ class StorageService {
 
   /// See [AppConstants.keyColumnLines]; '' = the theme's lines.
   String getColumnLines() =>
-      _prefs.getString(_vk(AppConstants.keyColumnLines)) ?? '';
+      _prefs.getString(_vk(AppConstants.keyColumnLines)) ??
+      (newLookDefaults ? 'none' : '');
   Future<void> setColumnLines(String value) =>
       _prefs.setString(_vk(AppConstants.keyColumnLines), value);
 
@@ -2229,7 +2257,7 @@ class StorageService {
   /// See [AppConstants.keyFrostedTabBar]; off unless set.
   /// See [AppConstants.keyOledBlack].
   bool getOledBlack() =>
-      _prefs.getBool(_vk(AppConstants.keyOledBlack)) ?? false;
+      _prefs.getBool(_vk(AppConstants.keyOledBlack)) ?? newLookDefaults;
   Future<void> setOledBlack(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyOledBlack), value);
 
@@ -3528,6 +3556,7 @@ class StorageService {
     AppConstants.keyTraktPausedHidden,
     AppConstants.keyLastFullSyncAt,
     AppConstants.keyM3uRefusal,
+    AppConstants.keyNewLookDefaults,
     AppConstants.keyM3uEntries,
     // TMDB programme pictures found on this device: a cache.
     AppConstants.keyProgrammeArtCache,
