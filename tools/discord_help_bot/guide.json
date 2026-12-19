@@ -2144,6 +2144,14 @@
     "url": "https://vespertv.app/remote.html#Vesper%20AI"
   },
   {
+    "id": "da550d0ddb9aba99",
+    "category": "Vesper AI",
+    "title": "Make your own groups of movies and shows",
+    "answer": "Hold OK on a movie or a show (in the rows, Expand catalog or Search) and pick Add to group…: choose one of your own groups (a check marks the ones it is in) or New group… and give it a name. The title is copied in: it stays in its category too, and it can be in several groups. Hold OK on All or a category, then New group…, to make an empty group first. Your groups show after Favourites and in the groups column; hold OK on a title there for Remove from (group), on a group for Rename… or Delete. Each profile has its own groups. An AI sort by streaming service leaves groups you made by hand as you made them.",
+    "controls": "Movies / TV Shows → a movie or show → Hold OK → Add to group… · Hold OK on All or a category → New group…",
+    "url": "https://vespertv.app/remote.html#Vesper%20AI"
+  },
+  {
     "id": "def38b9200f483be",
     "category": "Vesper AI",
     "title": "Sort movies into your own groups with an AI",

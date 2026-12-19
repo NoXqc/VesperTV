@@ -7119,6 +7119,16 @@ const Map<String, String> kPt = {
       "Azul profundo",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "O aspeto original sobre um azul de céu noturno com estrelas douradas e, de vez em quando, uma estrela cadente. Desliga Tema gelo e Preto OLED. Só para este perfil.",
+  "Add {name} to":
+      "Adicionar {name} a",
+  "Added to {group}":
+      "Adicionado a {group}",
+  "Already in {group}":
+      "Já está em {group}",
+  "Your own groups are full: remove some titles first.":
+      "Os seus grupos estão cheios: remova primeiro alguns títulos.",
+  "{group} created. Hold OK on a movie or show > Add to group… to add titles.":
+      "{group} criado. Mantenha OK num filme ou série > Adicionar ao grupo… para adicionar títulos.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

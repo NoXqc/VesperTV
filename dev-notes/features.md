@@ -2574,3 +2574,20 @@ Owner's box (1352): the AI sort by streaming service placed almost nothing; his 
   `skipped_no_tmdb` kept with the same number), `unknown`. The `streaming` action for refs uses the same fallback
   (`matched_by_name`, `not_found_on_tmdb`). vesper_help topic vod_groups says so.
 - Tests: test/streaming_by_name_test.dart (10); streaming_sort_job / vod_groups_tool counts updated for the search.
+
+## Own Movies / TV Shows groups by hand (2026-12-19, Claude, `claude/vod-groups-manual`)
+Owner (via El Capitain): own groups could only be made / filled by an AI (`my_groups` tool). Now on the TV, phones and
+computers (the same menus):
+- `showTitleHoldMenu(addToGroup:)` -> `TitleHoldAction.addToGroup` (after Add to Favourites) -> `addTitleToVodGroup`
+  (widgets/vod_group_pick.dart): the profile's own groups of that kind with a check on those holding the title,
+  "New group…" (`askGroupName`), then `PlaylistManager.addToVodGroup` (copied in, stays in its category, any number of
+  groups; "Already in {group}" / full). Movies tab rows, Expand catalog (category 'vod') and Search take movies; every
+  show (XtreamSeries) everywhere. Not offered: an M3U show entry on TV Shows (a channel, kind 'vod' would be wrong),
+  Media Hub titles (their ids aren't catalog ids), title pages (no hold menu).
+- Groups column: hold OK on a Movies / TV Shows category or on All > New group… (`_createMyVodGroup`; All's menu shows
+  it without a catalog database too, Expand catalog only with one).
+- Groups made by hand have `auto == null` (`VodGroupList.create` without auto), so the streaming sort's hand-made rule
+  applies to them.
+- 5 strings x 8 (the snack bar names each language's own "Add to group…"); remote.html row + guide.json.
+- Tests: tv_own_vod_groups_test (+4: add to a group with the check + saved form + several groups + "Already in", New
+  group… from the title (no auto, saved), All > New group…, category > New group…).

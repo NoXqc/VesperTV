@@ -38,7 +38,8 @@ enum TitleHoldAction {
   details,
   removeFromHistory,
   searchLayout,
-  removeFromGroup
+  removeFromGroup,
+  addToGroup
 }
 
 /// [watched] is the movie's state; null for a show, which offers both
@@ -64,6 +65,7 @@ Future<TitleHoldAction?> showTitleHoldMenu(
   bool removeFromHistory = false,
   bool? searchGrid,
   String? removeFromGroup,
+  bool addToGroup = false,
 }) async {
   final show = watched == null;
   final action = await showGlassMenu<TitleHoldAction>(
@@ -109,6 +111,13 @@ Future<TitleHoldAction?> showTitleHoldMenu(
                 ? tr('Remove from Favourites')
                 : tr('Add to Favourites')),
           ),
+          // Own Movies / TV Shows groups by hand (owner, 2026-12-19): copied
+          // in, it stays in its category (vod_group_pick.dart).
+          if (addToGroup)
+            TvDialogOption(
+              onPressed: () => Navigator.pop(ctx, TitleHoldAction.addToGroup),
+              child: Text(tr('Add to group…')),
+            ),
           if (show || watched == false)
             TvDialogOption(
               onPressed: () => Navigator.pop(ctx, TitleHoldAction.watched),

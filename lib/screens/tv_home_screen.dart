@@ -116,6 +116,7 @@ import '../widgets/hold_to_activate.dart';
 import '../widgets/live_resume_hint.dart';
 import '../widgets/mode_button.dart';
 import '../widgets/move_to_group_dialog.dart';
+import '../widgets/vod_group_pick.dart';
 import '../widgets/phone_pill_bar.dart';
 import '../widgets/player_controls.dart';
 import '../widgets/poster_card.dart';
@@ -950,11 +951,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 child: Text(tr("Use the provider's name")),
               ),
           ],
-          if (category == null)
-            TvDialogOption(
-              onPressed: () => Navigator.of(context).pop('new_group'),
-              child: Text(tr('New group…')),
-            ),
+          // Live: an own channel group; Movies / TV Shows: an own group of
+          // titles (owner, 2026-12-19: by hand, not only by an AI).
+          TvDialogOption(
+            onPressed: () => Navigator.of(context)
+                .pop(category == null ? 'new_group' : 'new_vod_group'),
+            child: Text(tr('New group…')),
+          ),
           // The parental PIN on this group (owner, 2026-12-04): its
           // channels / titles stay out of sight until the PIN opens it.
           if (!hasLock)
@@ -1058,6 +1061,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         await _renameLiveGroup(playlistId, title, '');
       case 'new_group':
         await _createMyGroup();
+      case 'new_vod_group':
+        await _createMyVodGroup();
       case 'settings':
         await _openSettings();
       case 'lock':
@@ -8229,7 +8234,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   /// Hold OK on All: Expand catalog (the hold menu a group has).
   Future<void> _allMenu() async {
-    if (!context.read<PlaylistManager>().hasCatalogDb) return;
+    // Expand catalog reads the catalog database; New group… doesn't.
+    final expand = context.read<PlaylistManager>().hasCatalogDb;
     final choice = await showGlassMenu<String>(
       context: context,
       builder: (context) => SwallowHeldActivate(
@@ -8237,10 +8243,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           maxWidth: 280,
           title: Text(tr('All'), maxLines: 1, overflow: TextOverflow.ellipsis),
           children: [
+            if (expand)
+              TvDialogOption(
+                autofocus: true,
+                onPressed: () => Navigator.of(context).pop('expand'),
+                child: Text(tr('Expand catalog')),
+              ),
             TvDialogOption(
-              autofocus: true,
-              onPressed: () => Navigator.of(context).pop('expand'),
-              child: Text(tr('Expand catalog')),
+              autofocus: !expand,
+              onPressed: () => Navigator.of(context).pop('new_vod_group'),
+              child: Text(tr('New group…')),
             ),
             TvDialogOption(
               onPressed: () => Navigator.of(context).pop(),
@@ -8250,8 +8262,27 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         ),
       ),
     );
-    if (!mounted || choice != 'expand') return;
+    if (!mounted) return;
+    if (choice == 'new_vod_group') return _createMyVodGroup();
+    if (choice != 'expand') return;
     _expandAll();
+  }
+
+  /// Movies / TV Shows: hold OK on All or a category > New group…: an empty
+  /// own group of this tab's kind, made by hand (no `auto`).
+  Future<void> _createMyVodGroup() async {
+    final name = await askGroupName(context);
+    if (name == null || !mounted) return;
+    final title =
+        await context.read<PlaylistManager>().createVodGroup(_vodKind, name);
+    if (!mounted) return;
+    setState(() => _focusGroupKeyOnBuild = _groupKey(_myVodGroupsId, title));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(tr(
+          '{group} created. Hold OK on a movie or show > Add to group… to add titles.',
+          {'group': title})),
+      duration: const Duration(seconds: 4),
+    ));
   }
 
   /// Every title of the tab, across the playlists and groups it shows (a
@@ -12027,6 +12058,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         details: details,
         removeFromHistory: inHistory,
         removeFromGroup: ownGroup,
+        // An M3U show entry on TV Shows is a channel: not a movie's group.
+        addToGroup: _vodKind == 'vod',
         searchGrid: searchResult == null ? null : _tabGrid,
         title: movie.name,
         isFavorite: movie.isFavorite,
@@ -12039,6 +12072,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       await context
           .read<PlaylistManager>()
           .removeFromVodGroup('vod', ownGroup, [movie.id]);
+      return;
+    }
+    if (action == TitleHoldAction.addToGroup) {
+      await addTitleToVodGroup(context,
+          kind: 'vod', id: movie.id, name: movie.name);
       return;
     }
     if (action == TitleHoldAction.searchLayout) {
@@ -12086,6 +12124,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         details: details,
         removeFromHistory: inHistory && resume != null,
         removeFromGroup: ownGroup,
+        addToGroup: true,
         searchGrid: searchResult == null ? null : _tabGrid,
         title: series.name,
         isFavorite: series.isFavorite,
@@ -12097,6 +12136,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (!mounted || action == null) return;
     if (action == TitleHoldAction.removeFromGroup && ownGroup != null) {
       await playlist.removeFromVodGroup('series', ownGroup, [series.id]);
+      return;
+    }
+    if (action == TitleHoldAction.addToGroup) {
+      await addTitleToVodGroup(context,
+          kind: 'series', id: series.id, name: series.name);
       return;
     }
     if (action == TitleHoldAction.searchLayout) {
