@@ -7013,6 +7013,12 @@ const Map<String, String> kDe = {
       "Tiefblau",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "Das ursprüngliche Aussehen auf tiefem Nachthimmelblau mit goldenen Sternen und ab und zu einer Sternschnuppe. Schaltet Frost-Design und OLED-Schwarz aus. Nur für dieses Profil.",
+  "Switch {tv} to your profile first, then try again.":
+      "Wechsle {tv} zuerst zu deinem Profil und versuch es dann noch einmal.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "{phone} möchte etwas für {profile} abspielen. Wechsle zuerst zu {profile}.",
+  "another profile":
+      "ein anderes Profil",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../../utils/desktop_platform.dart';
+import '../cloud_sync.dart' show SyncDeviceSlots;
 import '../cloud_sync_service.dart';
 import '../device_memory_service.dart' show DeviceTypeService;
 import '../music/music_catalog.dart' show MusicCatalog;
@@ -160,6 +161,10 @@ class PlayOnTv extends ChangeNotifier {
   bool Function()? ready;
   void Function(String phoneName)? onNotReady;
 
+  /// A phone asked through a profile's own sync while another profile is
+  /// on screen ([profileName] = that profile's name here). Set by the app.
+  void Function(String phoneName, String profileName)? onOtherProfile;
+
   /// A TV box, an Apple TV or a computer: listens for phones.
   static bool get canReceive =>
       DeviceTypeService.television || isAppleTv || isDesktop;
@@ -238,6 +243,16 @@ class PlayOnTv extends ChangeNotifier {
       features: _features,
       trust: _Trust(this),
       syncAccess: _access,
+      // Only the profile on screen: what comes through a profile's sync
+      // plays only for it, and each poll is ~72 requests an hour against
+      // the relay's per-address budget (SYNC_PER_HOUR, 1200).
+      profileAccesses: () async => [
+        for (final a in await _profileAccesses())
+          if (a.viewer == _storage?.getActiveViewerId()) a,
+      ],
+      viewerOnScreen: (viewer) => _storage?.getActiveViewerId() == viewer,
+      onOtherProfile: (phone, viewer) =>
+          onOtherProfile?.call(phone, _profileName(viewer)),
       handler: (message, {required via}) async {
         final h = handler;
         if (h == null) return const PlayOnTvAnswer(PlayOnTvResult.failed);
@@ -287,6 +302,21 @@ class PlayOnTv extends ChangeNotifier {
 
   /// This device's place on its sync; null = not syncing.
   Future<PlayOnTvSyncAccess?> _access() async => await _sync?.playOnTvAccess();
+
+  /// The profile syncs this device is on (cloud_sync_service's
+  /// playOnTvAccesses less the household's).
+  Future<List<PlayOnTvSyncAccess>> _profileAccesses() async => [
+        for (final a in await _sync?.playOnTvAccesses() ?? const [])
+          if (a.viewer != null) a,
+      ];
+
+  String _profileName(String viewer) =>
+      _storage
+          ?.getViewerProfiles()
+          .where((p) => p.id == viewer)
+          .firstOrNull
+          ?.name ??
+      '';
 
   void _syncChanged() => _receiver?.syncChanged();
 
@@ -387,6 +417,9 @@ class PlayOnTv extends ChangeNotifier {
         name: () => _name.isEmpty ? 'Phone' : _name,
         syncAccess: _access,
         syncedDevices: _syncedDevices,
+        profileAccesses: _profileAccesses,
+        syncedDevicesOn: (access) async =>
+            _devicesOf(await _sync!.playOnTvDevicesOn(access)),
         appHeaders: kRelayAppHeaders,
       );
 
@@ -398,7 +431,10 @@ class PlayOnTv extends ChangeNotifier {
   Future<List<PlayOnTvSyncedDevice>> _syncedDevices() async {
     final sync = _sync;
     if (sync == null) return const [];
-    final slots = await sync.devices();
+    return _devicesOf(await sync.devices());
+  }
+
+  static List<PlayOnTvSyncedDevice> _devicesOf(SyncDeviceSlots slots) {
     return [
       for (final d in slots.devices)
         if (!d.you && d.label != null)

@@ -7119,6 +7119,12 @@ const Map<String, String> kPt = {
       "Azul profundo",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "O aspeto original sobre um azul de céu noturno com estrelas douradas e, de vez em quando, uma estrela cadente. Desliga Tema gelo e Preto OLED. Só para este perfil.",
+  "Switch {tv} to your profile first, then try again.":
+      "Mude primeiro {tv} para o seu perfil e tente novamente.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "{phone} quer reproduzir algo para {profile}. Mude primeiro para {profile}.",
+  "another profile":
+      "outro perfil",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

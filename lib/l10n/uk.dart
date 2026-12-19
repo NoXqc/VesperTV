@@ -6937,6 +6937,12 @@ const Map<String, String> kUk = {
       "Глибокий синій",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "Початковий вигляд на глибокому синьому нічному небі із золотими зірками та час від часу падаючою зіркою. Вимикає тему «Іній» і Чорний OLED. Лише для цього профілю.",
+  "Switch {tv} to your profile first, then try again.":
+      "Спершу перемкніть {tv} на свій профіль, а потім спробуйте ще раз.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "{phone} хоче відтворити щось для профілю {profile}. Спершу перемкніть на {profile}.",
+  "another profile":
+      "інший профіль",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

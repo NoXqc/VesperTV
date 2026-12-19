@@ -59,6 +59,9 @@ class PlayOnTvReceiver {
     this.features = _noFeatures,
     required this.trust,
     required this.syncAccess,
+    this.profileAccesses = _noAccesses,
+    this.viewerOnScreen = _anyViewer,
+    this.onOtherProfile,
     required this.handler,
     required this.askAllow,
     this.askRemote,
@@ -86,6 +89,22 @@ class PlayOnTvReceiver {
   final List<String>? Function() features;
   final PlayOnTvTrust trust;
   final Future<PlayOnTvSyncAccess?> Function() syncAccess;
+
+  /// The profile syncs this TV listens on ([PlayOnTvSyncAccess.viewer]
+  /// set; the app gives the one of the profile on screen): its profiles' own
+  /// syncs and profiles shared here from another home. Each gets its own
+  /// relay poll beside the household's; a change (another profile) is
+  /// picked up at the next poll of any sync, a sync gone ends its poll.
+  final Future<List<PlayOnTvSyncAccess>> Function() profileAccesses;
+
+  /// Whether [viewer] is the profile on screen now: what comes through a
+  /// profile's own sync plays only for that profile (never switches the
+  /// TV's profile, which could leave a Kids profile or skip a PIN).
+  final bool Function(String viewer) viewerOnScreen;
+
+  /// A phone asked through [viewer]'s sync while another profile is on
+  /// screen (at most one call in 10 s).
+  final void Function(String phoneName, String viewer)? onOtherProfile;
   final PlayOnTvHandler handler;
   final PlayOnTvAsk askAllow;
 
@@ -119,6 +138,8 @@ class PlayOnTvReceiver {
   static void _print(String line) => debugPrint(line);
   static List<String>? _noFeatures() => const [];
   static bool _always() => true;
+  static Future<List<PlayOnTvSyncAccess>> _noAccesses() async => const [];
+  static bool _anyViewer(String _) => true;
 
   RawDatagramSocket? _udp;
   HttpServer? _http;
@@ -128,9 +149,12 @@ class PlayOnTvReceiver {
   /// Why the relay poll last didn't run (logged once per change).
   String? _relayIdle;
 
-  /// The generation whose relay poll runs, and whether it still does.
-  int _loopGen = -1;
-  bool _loopActive = false;
+  /// The relay polls running: sync id -> its generation.
+  final Map<String, int> _polls = {};
+
+  /// The sync ids being polled now (tests).
+  @visibleForTesting
+  Set<String> get polling => _polls.keys.toSet();
 
   /// The HTTP server's port while running (null = not listening).
   int? get port => _http?.port;
@@ -153,6 +177,7 @@ class PlayOnTvReceiver {
   bool _asking = false;
   final _askTimes = <DateTime>[];
   DateTime? _toldNotReady;
+  DateTime? _toldOtherProfile;
 
   Future<void> start() async {
     if (_running) return;
@@ -203,7 +228,7 @@ class PlayOnTvReceiver {
 
   /// The sync changed (linked, stopped, moved): the relay poll follows.
   void syncChanged() {
-    if (!_running || _loopActive) return;
+    if (!_running) return;
     unawaited(_relayLoop(_generation));
   }
 
@@ -576,13 +601,23 @@ class PlayOnTvReceiver {
   }
 
   Future<PlayOnTvAnswer> _handle(PlayOnTvMessage message,
-      {required String via, required String trust}) async {
+      {required String via, required String trust, String? viewer}) async {
     if (_seen.contains(message.id)) {
       return const PlayOnTvAnswer(PlayOnTvResult.refused);
     }
     _seen.add(message.id);
     if (_seen.length > 200) _seen.removeAt(0);
     if (!ready()) return _notReady(message.fromName);
+    if (viewer != null && !viewerOnScreen(viewer)) {
+      log('PlayOnTv: through a profile\'s sync, another profile on screen');
+      final now = DateTime.now();
+      final last = _toldOtherProfile;
+      if (last == null || now.difference(last).inSeconds >= 10) {
+        _toldOtherProfile = now;
+        onOtherProfile?.call(message.fromName, viewer);
+      }
+      return const PlayOnTvAnswer(PlayOnTvResult.otherprofile);
+    }
     log('PlayOnTv: ${message.item.kind.name} from a ${message.fromKind} '
         'via $via ($trust)');
     try {
@@ -597,21 +632,52 @@ class PlayOnTvReceiver {
 
   // ------------------------------------------------------------------ relay
 
+  /// Every sync this TV is on gets its own long poll on the relay (the
+  /// household's and each profile sync's): starts the ones not running.
   Future<void> _relayLoop(int gen) async {
-    if (_loopActive && _loopGen == gen) return;
-    _loopGen = gen;
-    _loopActive = true;
+    final all = await _allAccesses();
+    if (!_running || gen != _generation) return;
+    if (all.isEmpty) {
+      _idle('not syncing');
+      return;
+    }
+    if (all.every((a) => a.relayRoot == null)) {
+      _idle('the sync is not on VesperTV\'s server');
+      return;
+    }
+    for (final a in all) {
+      if (a.relayRoot == null || _polls[a.syncId] == gen) continue;
+      unawaited(_poll(gen, a.syncId));
+    }
+  }
+
+  Future<List<PlayOnTvSyncAccess>> _allAccesses() async {
+    final home = await _access();
+    List<PlayOnTvSyncAccess> profiles;
+    try {
+      profiles = await profileAccesses();
+    } catch (_) {
+      profiles = const [];
+    }
+    return [
+      if (home != null) home,
+      for (final p in profiles)
+        if (p.syncId != home?.syncId) p,
+    ];
+  }
+
+  /// One sync's poll, until it stops being a sync of this TV, the relay
+  /// refuses it or the receiver stops.
+  Future<void> _poll(int gen, String syncId) async {
+    _polls[syncId] = gen;
     var failures = 0;
     try {
-      while (_running && gen == _generation && _loopGen == gen) {
-        final access = await _access();
+      while (_running && gen == _generation && _polls[syncId] == gen) {
+        final access = (await _allAccesses())
+            .where((a) => a.syncId == syncId)
+            .firstOrNull;
         final root = access?.relayRoot;
-        if (access == null || root == null) {
-          _idle(access == null
-              ? 'not syncing'
-              : 'the sync is not on VesperTV\'s server');
-          return;
-        }
+        if (access == null || root == null) return;
         Duration? wait;
         try {
           final res = await _client
@@ -622,7 +688,8 @@ class PlayOnTvReceiver {
           if (!_running) return;
           if (res.statusCode == 200 || res.statusCode == 204) {
             if (_relayIdle != null || failures > 0) {
-              log('PlayOnTv: listening through the sync');
+              log('PlayOnTv: listening through the '
+                  '${access.viewer == null ? 'sync' : 'profile\'s sync'}');
             }
             _relayIdle = null;
           }
@@ -654,9 +721,11 @@ class PlayOnTvReceiver {
           wait = Duration(seconds: min(60, 2 << min(failures, 5)));
         }
         if (wait != null) await Future<void>.delayed(wait);
+        // Another profile on screen, a profile sync joined: its poll starts.
+        unawaited(_relayLoop(gen));
       }
     } finally {
-      if (_loopGen == gen) _loopActive = false;
+      if (_polls[syncId] == gen) _polls.remove(syncId);
     }
   }
 
@@ -674,7 +743,8 @@ class PlayOnTvReceiver {
         access.keys.key, item['b'], PlayOnTvAad.relay(access.slot)));
     final answer = message == null
         ? const PlayOnTvAnswer(PlayOnTvResult.refused)
-        : await _handle(message, via: 'sync', trust: 'sync');
+        : await _handle(message,
+            via: 'sync', trust: 'sync', viewer: access.viewer);
     try {
       final sealed = await sealPlayOnTvJson(access.keys.key, answer.toJson(),
           PlayOnTvAad.answer(message?.id ?? id));

@@ -1977,6 +1977,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               '{phone} wants to play something. Pick a profile first.',
               {'phone': phone.isEmpty ? tr('Phone') : phone}));
         }
+        // Through a profile's own sync: only for that profile (the TV's
+        // profile is never switched from a phone).
+        ..onOtherProfile = (phone, profile) {
+          TopNotice.show(tr(
+              '{phone} wants to play for {profile}. Switch to {profile} first.',
+              {
+                'phone': phone.isEmpty ? tr('Phone') : phone,
+                'profile': profile.isEmpty ? tr('another profile') : profile,
+              }));
+        }
         ..attach(_storage, _cloudSync);
       _playOnTvLifecycle = AppLifecycleListener(
         onHide: PlayOnTv.instance.hidden,

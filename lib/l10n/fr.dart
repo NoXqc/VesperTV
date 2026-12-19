@@ -7129,6 +7129,12 @@ const Map<String, String> kFr = {
       "Bleu nuit",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "L'apparence d'origine sur un bleu de ciel nocturne avec des étoiles dorées et, de temps en temps, une étoile filante. Désactive Thème givré et Noir OLED. Pour ce profil seulement.",
+  "Switch {tv} to your profile first, then try again.":
+      "Mettez d'abord {tv} sur votre profil, puis réessayez.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "{phone} veut lire quelque chose pour {profile}. Passez d'abord sur {profile}.",
+  "another profile":
+      "un autre profil",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

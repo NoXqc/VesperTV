@@ -7081,6 +7081,12 @@ const Map<String, String> kEl = {
       "Βαθύ μπλε",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "Η αρχική εμφάνιση σε βαθύ μπλε νυχτερινού ουρανού με χρυσά αστέρια και, πού και πού, ένα πεφταστέρι. Απενεργοποιεί το Θέμα παγωμένου γυαλιού και το Μαύρο OLED. Μόνο για αυτό το προφίλ.",
+  "Switch {tv} to your profile first, then try again.":
+      "Αλλάξτε πρώτα το {tv} στο προφίλ σας και δοκιμάστε ξανά.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "Το {phone} θέλει να παίξει κάτι για το {profile}. Αλλάξτε πρώτα στο {profile}.",
+  "another profile":
+      "άλλο προφίλ",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

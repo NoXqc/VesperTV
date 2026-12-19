@@ -284,6 +284,63 @@ void main() {
     expect(storage.exportForSync()['$pos$sfx${added.id}'], i(99));
   });
 
+  // cillfog (2026-12-18): Play on TV / the remote away from the Wi-Fi went
+  // through the household's sync only; a phone on Anna's sync alone never
+  // found the TV.
+  group('Play on TV through Anna\'s sync', () {
+    tearDown(() => CloudSyncService.playOnTvLabel = null);
+
+    Future<void> check({required bool household}) async {
+      await boyfriendsTv(household: household);
+      final (anna, code) = await annasSync();
+      final id = (await tv.addSharedProfile(code)).id;
+      await tv.syncNow();
+      final accesses = await tv.playOnTvAccesses();
+      final annaSync =
+          (await VaultKeys.fromMaster(anna.store.state!.secret)).id;
+      expect(accesses.map((a) => (a.viewer, a.syncId)), [
+        if (household) (null, (await tv.playOnTvAccess())!.syncId),
+        (id, annaSync),
+      ]);
+      // The TV's place there is its household's when it has one.
+      final onAnna = accesses.last;
+      if (household) {
+        expect(onAnna.deviceId, store.state!.deviceId);
+      }
+      // Listening: its label (Play on TV id) goes to Anna's sync too, where
+      // her phone looks for TVs.
+      CloudSyncService.playOnTvLabel =
+          () => (id: 'tv-play-1', host: null, port: null, features: const []);
+      await tv.refreshPlayOnTvLabel();
+      final phone = await SyncClient.forSecret(anna.store.state!.secret,
+          deviceId: anna.store.state!.deviceId);
+      try {
+        final seen = (await phone.devices())
+            .devices
+            .where((d) => d.label?.playId == 'tv-play-1')
+            .toList();
+        expect(seen, hasLength(1), reason: 'the TV on her sync, findable');
+        expect(seen.single.id, syncDeviceSlot(onAnna.deviceId));
+      } finally {
+        phone.close();
+      }
+      // And the TV lists her sync's devices (her phone) through it.
+      final there = await tv.playOnTvDevicesOn(onAnna);
+      expect(there.devices.map((d) => d.label?.name),
+          contains("Anna's phone"));
+    }
+
+    test('his TV with its own sync: both syncs', () async {
+      if (relay == null) return markTestSkipped('python not found');
+      await check(household: true);
+    });
+
+    test('his TV without a sync of its own: Anna\'s alone', () async {
+      if (relay == null) return markTestSkipped('python not found');
+      await check(household: false);
+    });
+  });
+
   test("a Kids profile's own PIN guards it on his TV", () async {
     if (relay == null) return markTestSkipped('python not found');
     await boyfriendsTv();

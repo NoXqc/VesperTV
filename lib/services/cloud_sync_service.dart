@@ -342,10 +342,16 @@ class CloudSyncService extends ChangeNotifier {
   /// changed (its Wi-Fi address), one light sync takes it to the relay now
   /// instead of at the next 5-minute sync (a 304 when nothing else changed).
   Future<void> refreshPlayOnTvLabel() async {
-    if (_status != SyncStatus.on || _syncing) return;
-    final engine = _engine;
+    if (_syncing) return;
+    // The household's sync and every profile sync this device is on (a
+    // phone on a profile's sync looks for TVs there too).
+    final engines = [
+      if (_status == SyncStatus.on && _engine != null) _engine!,
+      ..._profileEngines.values,
+    ];
+    if (engines.isEmpty) return;
     final label = await _deviceLabel();
-    if (engine == null || label == null || engine.deviceLabel == label) return;
+    if (label == null || engines.every((e) => e.deviceLabel == label)) return;
     try {
       await syncNow(pushLocal: false);
     } catch (e) {
@@ -354,6 +360,67 @@ class CloudSyncService extends ChangeNotifier {
   }
 
   ({List<int> secret, PlayOnTvSyncKeys keys, VaultKeys vault})? _playKeys;
+
+  /// Play on TV's keys of each profile sync, by its secret.
+  final Map<String, ({PlayOnTvSyncKeys keys, VaultKeys vault})> _profilePlayKeys =
+      {};
+
+  /// Play on TV through every sync this device is on: the household's
+  /// ([playOnTvAccess], first) and each profile sync it has joined, its own
+  /// profiles' or one shared here from another home
+  /// ([PlayOnTvSyncAccess.viewer] = that profile). cillfog (2026-12-18): a
+  /// phone on profile A's sync only and a Fire Stick with A shared to it
+  /// found each other on the Wi-Fi, never away from it (only the household
+  /// sync's relay path was used).
+  Future<List<PlayOnTvSyncAccess>> playOnTvAccesses() async {
+    final out = <PlayOnTvSyncAccess>[];
+    final home = await playOnTvAccess();
+    if (home != null) out.add(home);
+    for (final MapEntry(key: viewer, value: engine)
+        in _profileEngines.entries.toList()) {
+      if (_profileError.containsKey(viewer)) continue;
+      final SyncState? state;
+      try {
+        state = await engine.store.load();
+      } catch (_) {
+        continue;
+      }
+      final deviceId = state?.deviceId;
+      if (state == null || deviceId == null) continue;
+      final cacheKey = base64Url.encode(state.secret);
+      final cached = _profilePlayKeys[cacheKey] ??= (
+        keys: await PlayOnTvSyncKeys.fromSecret(state.secret),
+        vault: await VaultKeys.fromMaster(state.secret),
+      );
+      if (out.any((a) => a.syncId == cached.vault.id)) continue;
+      out.add(PlayOnTvSyncAccess(
+          syncId: cached.vault.id,
+          token: cached.vault.token,
+          deviceId: deviceId,
+          keys: cached.keys,
+          viewer: viewer,
+          relayRoot: state.server == null ? SyncServer.relayRoot : null));
+    }
+    if (_profilePlayKeys.length > 16) _profilePlayKeys.clear();
+    return out;
+  }
+
+  /// The devices of the sync [access] is on (Play on TV's TV list): the
+  /// household's Devices list, or that profile sync's.
+  Future<SyncDeviceSlots> playOnTvDevicesOn(PlayOnTvSyncAccess access) async {
+    final viewer = access.viewer;
+    if (viewer == null) return devices();
+    final link = _storage.getProfileSyncs()[viewer] ??
+        _storage.getGuestProfileLinks()[viewer];
+    if (link == null) return const SyncDeviceSlots(kSyncMaxDevices, []);
+    final client = await SyncClient.forSecret(link.secret,
+        deviceId: access.deviceId, server: link.server);
+    try {
+      return await client.devices();
+    } finally {
+      client.close();
+    }
+  }
 
   /// Play on TV: this device's place on its sync (null = not syncing), with
   /// the keys every device of the sync derives from its secret. The relay
