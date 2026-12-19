@@ -16,6 +16,7 @@ import 'epg_service.dart';
 import 'guide_runs_out.dart';
 import 'playlist_manager.dart';
 import 'storage_service.dart';
+import 'playlists_here.dart';
 import 'playlist_session.dart' show PlaylistSession;
 import 'playlist_dns.dart';
 import 'playlist_wireguard.dart';
@@ -253,7 +254,8 @@ class ContentUpdates {
         : '${(d.inMinutes / 60).toStringAsFixed(1)} h';
     final windows = <String>{
       for (final p in storage.getPlaylists())
-        if (p.enabled && (p.isXtream || ContentDue.updatesOnSchedule(p)))
+        if (PlaylistsHere.used(storage, p) &&
+            (p.isXtream || ContentDue.updatesOnSchedule(p)))
           '${hours(p.syncInterval)} -> ${hours(ContentDue.earlyFor(p.syncInterval))} early',
     };
     final at = lastScreenCheck;
@@ -416,7 +418,8 @@ class ContentDue {
   /// nothing due, and from ~08:00 a thousand channels had no programmes.
   static DateTime? guide(StorageService storage) {
     final hasGuide =
-        storage.getPlaylists().any((p) => p.enabled && p.guideUrls.isNotEmpty);
+        storage.getPlaylists().any(
+            (p) => PlaylistsHere.used(storage, p) && p.guideUrls.isNotEmpty);
     if (!hasGuide) return null;
     final last = storage.getEpgLastUpdated();
     if (last == null) return _overdue;
@@ -467,9 +470,9 @@ class ContentDue {
   /// (`PlaylistSession.needsFullSync`; a playlist from a file never does).
   static Map<String, DateTime> playlists(StorageService storage) => {
         for (final p in storage.getPlaylists())
-          if (p.enabled && p.isXtream)
+          if (PlaylistsHere.used(storage, p) && p.isXtream)
             p.id: _xtreamDue(storage, p)
-          else if (p.enabled &&
+          else if (PlaylistsHere.used(storage, p) &&
               updatesOnSchedule(p) &&
               closedAppM3u(storage, p))
             p.id: _m3uDue(storage, p),

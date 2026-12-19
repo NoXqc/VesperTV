@@ -29,6 +29,7 @@ import 'channel_name_events.dart';
 import 'epg_service.dart';
 import 'live_stream_format.dart';
 import 'playlist_session.dart';
+import 'playlists_here.dart';
 import 'saved_live_channels.dart';
 import 'storage_service.dart';
 import 'local_playlist_files.dart';
@@ -277,8 +278,11 @@ class PlaylistManager extends ChangeNotifier {
 
   /// Every playlist some profile uses: loaded, updated, guides read and
   /// paired for all of them, whoever is watching right now.
-  List<PlaylistSession> get _loadedSessionsSorted =>
-      _sessions.where((s) => s.profile.enabled).toList()
+  ///
+  /// Only those a profile offered on this device uses ([PlaylistsHere]).
+  List<PlaylistSession> get _loadedSessionsSorted => _sessions
+      .where((s) => PlaylistsHere.used(_storage, s.profile))
+      .toList()
         ..sort((a, b) => a.profile.sortOrder.compareTo(b.profile.sortOrder));
 
   /// Same as [_enabledSessionsSorted], ordered by [tabCategory]'s own
@@ -792,7 +796,10 @@ class PlaylistManager extends ChangeNotifier {
     await updatePlaylist(profile);
     debugPrint('PlaylistGuides: ${profile.id} names ${urls.length} '
         'guide(s)${profile.epgUrl?.isNotEmpty ?? false ? ' (typed one used)' : ''}');
-    if (!profile.enabled || (profile.epgUrl?.isNotEmpty ?? false)) return;
+    if (!PlaylistsHere.used(_storage, profile) ||
+        (profile.epgUrl?.isNotEmpty ?? false)) {
+      return;
+    }
     final added = [
       for (final url in urls)
         if (!(before ?? const <String>[]).contains(url)) url
@@ -1028,6 +1035,21 @@ class PlaylistManager extends ChangeNotifier {
         '${idle.gone.length} gone');
     notifyListeners();
     return idle.off.length + idle.gone.length;
+  }
+
+  /// Settings > Profiles > Show here / Profiles on this device changed:
+  /// playlists a profile now offered here uses load. One no longer used
+  /// here stays in memory until the next start, unloaded then.
+  Future<void> profilesHereChanged() async {
+    final now = [
+      for (final s in _loadedSessionsSorted)
+        if (s.channels.isEmpty && s.liveChannels.isEmpty) s
+    ];
+    debugPrint('PlaylistsHere: ${_loadedSessionsSorted.length} of '
+        '${_sessions.where((s) => s.profile.enabled).length} playlist(s) used '
+        'on this device${now.isEmpty ? '' : ', ${now.length} to load'}');
+    await Future.wait(now.map((s) => s.restoreOrLoad()));
+    notifyListeners();
   }
 
   Future<void> setPlaylistEnabled(String playlistId, bool enabled) async {
@@ -2838,7 +2860,7 @@ class PlaylistManager extends ChangeNotifier {
   /// on an M3U = the guides its list names ([PlaylistProfile.guideUrls]).
   List<EpgSource> epgSources() => [
         for (final p in profiles)
-          if (p.enabled)
+          if (PlaylistsHere.used(_storage, p))
             for (final url in p.guideUrls)
               (url: url, knownChannelIds: knownChannelIdsFor(p.id)),
       ];
@@ -2858,7 +2880,7 @@ class PlaylistManager extends ChangeNotifier {
   Map<String, Set<String>?> guideFilters() {
     final out = <String, Set<String>?>{};
     for (final p in profiles) {
-      if (!p.enabled) continue;
+      if (!PlaylistsHere.used(_storage, p)) continue;
       final ids = _shownGuideIds(p.id);
       for (final url in p.guideUrls) {
         if (url.isEmpty) continue;
