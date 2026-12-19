@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import '../utils/app_store.dart';
 import 'remote_buttons.dart' show AddonInstall, RemoteKeys;
 
 /// The "VesperTV VPN helper" add-on (android/sportshelper, 2026-12-03; was
@@ -93,13 +94,16 @@ class SportsHelper {
 
   /// V-Musik's lookups the add-on does (its HelperRules.allowedMusic):
   /// change both.
+  /// None in App Store builds (V-Musik isn't there; check_binary bans the
+  /// path).
   static const _musicPaths = {
-    '/youtubei/v1/player': 'POST',
-    '/sw.js_data': 'GET',
+    if (!kAppStoreBinary) '/youtubei/v1/player': 'POST',
+    if (!kAppStoreBinary) '/sw.js_data': 'GET',
   };
 
   /// Whether [method] [url] goes through the add-on (V-Musik's lookups).
   static bool routesMusic(Uri url, String method) {
+    if (kAppStoreBinary) return false;
     if (!installedForMusic || url.scheme != 'https') return false;
     if (url.host == 'www.youtube.com') return _musicPaths[url.path] == method;
     return url.host == 'manifest.googlevideo.com' && method == 'GET';
