@@ -131,6 +131,7 @@ import 'services/sports_goal_background.dart' show sportsGoalBackgroundMain;
 import 'widgets/game_reminder_overlay.dart';
 import 'widgets/goals_alert_overlay.dart';
 import 'widgets/top_notice_overlay.dart';
+import 'widgets/vpn_helper_prompt.dart';
 import 'widgets/channel_number_overlay.dart';
 import 'widgets/native_video_hole.dart';
 import 'services/viewer_profile_service.dart';
@@ -1780,6 +1781,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           }
         };
         MusicPlayer.notice = (message) => TopNotice.show(message);
+        // A VPN blocked: offer the VPN helper (Android, never App Store).
+        MusicPlayer.vpnHelperPrompt = () async {
+          final ctx = _navigatorKey.currentContext;
+          if (kAppStoreBinary || ctx == null || !Platform.isAndroid) {
+            return false;
+          }
+          return showMusicVpnHelperPrompt(ctx);
+        };
         MusicPlayer.openNowPlaying = () {
           final nav = _navigatorKey.currentState;
           if (nav != null) unawaited(openNowPlayingOn(nav));

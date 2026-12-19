@@ -6937,6 +6937,34 @@ const Map<String, String> kUk = {
       "Глибокий синій",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "Початковий вигляд на глибокому синьому нічному небі із золотими зірками та час від часу падаючою зіркою. Вимикає тему «Іній» і Чорний OLED. Лише для цього профілю.",
+  "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "ESPN відхилив і помічника VPN: у застосунку VPN виключіть VesperTV VPN helper з VPN (розділене тунелювання).",
+  "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
+      "ESPN відхилив це з'єднання. VPN часто блокують: спробуйте інший сервер VPN, вимкніть VPN або додайте помічника VPN (Налаштування > Sports Trak) і виключіть його з VPN.",
+  "Your VPN's address is blocked by the scores service. Add the free VesperTV VPN helper: it asks for the scores on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "Сервіс результатів блокує адресу вашого VPN. Додайте безкоштовного помічника VPN VesperTV: він запитує результати через ваше власне з'єднання, а VesperTV і канали лишаються у VPN. Потім виключіть його з VPN у застосунку VPN.",
+  "Your VPN's address is blocked by the music service. Add the free VesperTV VPN helper: it looks songs up on your own connection, while VesperTV and your music stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "Музичний сервіс блокує адресу вашого VPN. Додайте безкоштовного помічника VPN VesperTV: він шукає пісні через ваше власне з'єднання, а VesperTV і музика лишаються у VPN. Потім виключіть його з VPN у застосунку VPN.",
+  "Your VPN helper only does scores. Update it so V-Musik can look songs up through it too.":
+      "Ваш помічник VPN вміє лише результати. Оновіть його, щоб V-Musik теж шукав пісні через нього.",
+  "The VPN helper is installed but still inside the VPN. In your VPN app, leave VesperTV VPN helper out of the VPN: look for split tunneling, apps to bypass or exclude apps.":
+      "Помічника VPN встановлено, але він досі у VPN. У застосунку VPN виключіть VesperTV VPN helper з VPN: шукайте розділене тунелювання, обхід застосунків або виключення застосунків.",
+  "Add the VPN helper":
+      "Додати помічника VPN",
+  "Update the VPN helper":
+      "Оновити помічника VPN",
+  "Open VPN settings":
+      "Відкрити налаштування VPN",
+  "Open your VPN app and look for split tunneling (apps to bypass).":
+      "Відкрийте застосунок VPN і знайдіть розділене тунелювання (обхід застосунків).",
+  "Music refused on this VPN":
+      "Музику відхилено в цьому VPN",
+  "VPN helper installed":
+      "Помічника VPN встановлено",
+  "ESPN, where Sports Trak gets its scores, and V-Musik's song lookups refuse most VPN servers. The free VesperTV VPN helper is a small separate app: leave it out of your VPN (split tunneling) and those requests skip the VPN, while VesperTV, your channels and your music stay in it. It only does that, only for VesperTV.":
+      "ESPN, звідки Sports Trak бере результати, і пошук пісень V-Musik відхиляють більшість серверів VPN. Безкоштовний помічник VPN VesperTV — це маленький окремий застосунок: виключіть його з VPN (розділене тунелювання), і ці запити обходитимуть VPN, а VesperTV, канали й музика лишаться в ньому. Він робить лише це, лише для VesperTV.",
+  "The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "Помічника VPN встановлено. У застосунку VPN виключіть VesperTV VPN helper з VPN (розділене тунелювання).",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

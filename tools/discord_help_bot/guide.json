@@ -1536,6 +1536,14 @@
     "url": "https://vespertv.app/remote.html#V-Musik"
   },
   {
+    "id": "ec3684911540a241",
+    "category": "V-Musik",
+    "title": "Songs refused on a VPN",
+    "answer": "The music service refuses most VPN servers (\"confirm you're not a bot\"). When a song is refused with a VPN on, V-Musik pauses and offers the same VesperTV VPN helper as Sports Trak: Add the VPN helper (or Update the VPN helper if yours only did scores), then leave it out of the VPN in your VPN app. Only the song lookups go through the helper; the music itself still plays through VesperTV, inside your VPN.",
+    "controls": "V-Musik with a VPN on (Android)",
+    "url": "https://vespertv.app/remote.html#V-Musik"
+  },
+  {
     "id": "072f7798ddc94b7f",
     "category": "V-Musik",
     "title": "V-Musik in the car",
@@ -1571,7 +1579,7 @@
     "id": "e4983d3c7375ece1",
     "category": "Sports Trak",
     "title": "No scores with a VPN",
-    "answer": "Sports Trak gets its scores from ESPN, which refuses most VPN servers (NordVPN, vpnify and others). When that happens Sports Trak says \"ESPN refused this connection\" instead of loading. Try another VPN server, or turn the VPN off, then open Sports Trak again: it tries once more each time it opens. On Android you can keep the VPN instead: Settings > Sports Trak > Scores with a VPN adds the free VesperTV Sports helper , a small separate app. In your VPN app, leave the Sports helper out of the VPN (split tunneling, also called apps to bypass or exclude apps): Sports Trak's scores then skip the VPN while VesperTV and your channels stay in it. The helper only fetches scores, only for VesperTV.",
+    "answer": "Sports Trak gets its scores from ESPN, which refuses most VPN servers (NordVPN, vpnify and others). On Android, when that happens with a VPN on, Sports Trak's page says your VPN's address is blocked and shows a button: Add the VPN helper installs the free VesperTV VPN helper (a small separate app; it was called Sports helper). Then, in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling, also called apps to bypass or exclude apps): the scores then skip the VPN while VesperTV and your channels stay in it. Still refused with the helper installed? The page says it is still inside the VPN, and Open VPN settings opens Android's VPN page where the device has one. Coming back from the installer or the VPN app, Sports Trak checks again. Without a VPN, or off Android: try another VPN server, or turn the VPN off. Settings > Sports Trak > Scores with a VPN adds or updates the helper too. It only fetches scores and V-Musik's song lookups, only for VesperTV.",
     "controls": "Sports Trak with a VPN on",
     "url": "https://vespertv.app/remote.html#Sports%20Trak"
   },

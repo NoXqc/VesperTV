@@ -7081,6 +7081,34 @@ const Map<String, String> kEl = {
       "Βαθύ μπλε",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "Η αρχική εμφάνιση σε βαθύ μπλε νυχτερινού ουρανού με χρυσά αστέρια και, πού και πού, ένα πεφταστέρι. Απενεργοποιεί το Θέμα παγωμένου γυαλιού και το Μαύρο OLED. Μόνο για αυτό το προφίλ.",
+  "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "Το ESPN απέρριψε και τον βοηθό VPN: στην εφαρμογή VPN, αφήστε το VesperTV VPN helper εκτός VPN (split tunneling).",
+  "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
+      "Το ESPN απέρριψε αυτή τη σύνδεση. Τα VPN συχνά μπλοκάρονται: δοκιμάστε άλλον διακομιστή VPN, κλείστε το VPN ή προσθέστε τον βοηθό VPN (Ρυθμίσεις > Sports Trak) και αφήστε τον εκτός VPN.",
+  "Your VPN's address is blocked by the scores service. Add the free VesperTV VPN helper: it asks for the scores on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "Η υπηρεσία αποτελεσμάτων μπλοκάρει τη διεύθυνση του VPN σας. Προσθέστε τον δωρεάν βοηθό VPN του VesperTV: ζητά τα αποτελέσματα από τη δική σας σύνδεση, ενώ το VesperTV και τα κανάλια σας μένουν στο VPN. Μετά αφήστε τον εκτός VPN στην εφαρμογή VPN.",
+  "Your VPN's address is blocked by the music service. Add the free VesperTV VPN helper: it looks songs up on your own connection, while VesperTV and your music stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "Η υπηρεσία μουσικής μπλοκάρει τη διεύθυνση του VPN σας. Προσθέστε τον δωρεάν βοηθό VPN του VesperTV: ψάχνει τα τραγούδια από τη δική σας σύνδεση, ενώ το VesperTV και η μουσική σας μένουν στο VPN. Μετά αφήστε τον εκτός VPN στην εφαρμογή VPN.",
+  "Your VPN helper only does scores. Update it so V-Musik can look songs up through it too.":
+      "Ο βοηθός VPN σας κάνει μόνο αποτελέσματα. Ενημερώστε τον ώστε το V-Musik να ψάχνει και τραγούδια μέσω αυτού.",
+  "The VPN helper is installed but still inside the VPN. In your VPN app, leave VesperTV VPN helper out of the VPN: look for split tunneling, apps to bypass or exclude apps.":
+      "Ο βοηθός VPN είναι εγκατεστημένος αλλά ακόμα μέσα στο VPN. Στην εφαρμογή VPN, αφήστε το VesperTV VPN helper εκτός VPN: ψάξτε split tunneling, εφαρμογές παράκαμψης ή εξαίρεση εφαρμογών.",
+  "Add the VPN helper":
+      "Προσθήκη βοηθού VPN",
+  "Update the VPN helper":
+      "Ενημέρωση βοηθού VPN",
+  "Open VPN settings":
+      "Ρυθμίσεις VPN",
+  "Open your VPN app and look for split tunneling (apps to bypass).":
+      "Ανοίξτε την εφαρμογή VPN και ψάξτε το split tunneling (εφαρμογές παράκαμψης).",
+  "Music refused on this VPN":
+      "Η μουσική απορρίφθηκε σε αυτό το VPN",
+  "VPN helper installed":
+      "Ο βοηθός VPN είναι εγκατεστημένος",
+  "ESPN, where Sports Trak gets its scores, and V-Musik's song lookups refuse most VPN servers. The free VesperTV VPN helper is a small separate app: leave it out of your VPN (split tunneling) and those requests skip the VPN, while VesperTV, your channels and your music stay in it. It only does that, only for VesperTV.":
+      "Το ESPN, από όπου το Sports Trak παίρνει τα αποτελέσματα, και οι αναζητήσεις τραγουδιών του V-Musik απορρίπτουν τους περισσότερους διακομιστές VPN. Ο δωρεάν βοηθός VPN του VesperTV είναι μια μικρή ξεχωριστή εφαρμογή: αφήστε τον εκτός VPN (split tunneling) και αυτά τα αιτήματα παρακάμπτουν το VPN, ενώ το VesperTV, τα κανάλια και η μουσική σας μένουν σε αυτό. Κάνει μόνο αυτό, μόνο για το VesperTV.",
+  "The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "Ο βοηθός VPN είναι εγκατεστημένος. Στην εφαρμογή VPN, αφήστε το VesperTV VPN helper εκτός VPN (split tunneling).",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
