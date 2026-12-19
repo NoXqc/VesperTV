@@ -48,19 +48,22 @@ Future<void> openTitleLink(NavigatorState nav, TitleLink link) async {
   final watch = Stopwatch()..start();
   Future<_HubPage?> hubLookup() =>
       hubAllowed ? _hubPage(archive, link, tmdbKey) : Future.value(null);
-  // Only what the setting needs (owner, 2026-12-18: titles from Vesper Home
-  // opened 11-15 s later once the playlists were looked up too). Media Hub
-  // (or playlists) chosen: that side first, the other only when it doesn't
-  // have the title. Ask each time: both, side by side.
-  final _HubPage? hub;
-  final _OwnPage? own;
+  // Playlists chosen or Ask: both sides at once, the choice made when the
+  // one the setting needs has answered (owner, 2026-12-18: the playlist
+  // lookup then the Media Hub one, one after the other, took 11.5 s on the
+  // Homatics). Media Hub chosen: Media Hub alone, the playlists (a catalog
+  // read) only when Media Hub doesn't have the title.
+  _HubPage? hub;
+  _OwnPage? own;
   switch (opens) {
     case TitleLinkOpens.hub:
       hub = await hubLookup();
       own = hub == null ? await _playlistPage(playlist, link) : null;
     case TitleLinkOpens.playlists:
+      final hubFuture = hubLookup();
       own = await _playlistPage(playlist, link);
-      hub = own == null ? await hubLookup() : null;
+      final found = await hubFuture;
+      hub = own == null ? found : null;
     case TitleLinkOpens.ask:
       (hub, own) = await (hubLookup(), _playlistPage(playlist, link)).wait;
   }
