@@ -173,3 +173,28 @@ LOG-63BD76 (idle, indexes built).
   programme search (title list) ...` and `EpgDatabase: title list N titles in X ms`.
 
 `title_list` keeps each title's folded key between updates (only new titles are folded), so a change to `TitleSearch`'s folding needs the table emptied once (or its rows would keep the old keys).
+
+## MainStall names its work (2026-12-19, `claude/stall-diag`, diagnostics only)
+The owner's Homatics (LOG-FZA7RM, 1362): idle `MainStall:` of 0.7-0.8 s about once a minute with `jobs=[]`, and
+`dbWait catalog=19714ms` 90 s after launch, with nothing saying what held either.
+- `slow=[...]` on `MainStall:` (only when the window had a stall): the slowest 4 Dart callbacks that ran 250 ms or more on
+  their own (time in slow callbacks they ran themselves is theirs), e.g. `slow=[timer live_refresh.dart:88
+  PlaylistManager._tick 812ms, async catalog_database.dart:2090 CatalogDatabase.vodTmdbIds 304ms]`. `timer` = a timer's
+  callback, by where it was made; `async` = an async function's continuation, a `.then`, a stream event, by where it was
+  registered; `call X` = a callback the zone never saw registered (the engine's frame callback: `_handleBeginFrame`).
+  `slow=[none in Dart callbacks]` = the stall was outside Dart callbacks: a GC (`rss` beside it) or the engine.
+  `lib/services/slow_calls.dart` = the app zone's run / runUnary / runBinary / register* / createTimer hooks
+  (`AppLog.capture`): one Stopwatch read per callback, one stack capture (return addresses only, turned into text only for
+  a slow one) per registration and timer.
+- `catalog busy[...]` on `MainStall:` when the catalog ping was slow: the catalog's calls still out, oldest first (sqflite
+  runs one database's calls one at a time: the first is running, the rest wait behind it), at most 3 + `+N more`, each
+  `operation table in method<-caller N.Ns`, e.g. `catalog busy[query vod_channels in vodTmdbIds<-TrackerSync.syncCatalog
+  18.4s, select vod_channels in categoryCounts<-... 9.1s]`. No SQL text or values, only the statement's first word and
+  table. `lib/services/db_busy.dart`: `CatalogDatabase._database` hands out `DbBusy.track('catalog', db)` (every call to the
+  real database unchanged; batches by `batch N <first statement>`, transactions as a whole).
+- The 19.7 s in LOG-FZA7RM, read from the log alone (the new line will say for sure): `TrackerSync.syncCatalog` (the
+  `trackers` startup job, 09:57:39-09:58:10) reads every film with a TMDB id of every enabled playlist
+  (`CatalogDatabase.vodTmdbIds`: `playlist_id IN (...) AND tmdb_id ...`, no tmdb_id index), ~742k vod rows over the 4
+  household playlists; `categoryCounts vod_channels 2746ms` finished right after the ping got its answer (09:58:16), queued
+  behind it.
+- Tests: stall_diag_test (6).

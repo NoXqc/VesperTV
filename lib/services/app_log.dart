@@ -21,6 +21,7 @@ import 'episode_alerts_background.dart';
 import 'sports_phone_notifications.dart';
 import 'phone_pairing_service.dart' show kPairRelayBase, kRelayAppHeaders;
 import 'playlist_user_agent.dart';
+import 'slow_calls.dart';
 
 /// Settings > Device & data > Send log. Keeps the app's own `print` /
 /// `debugPrint` output and uncaught errors in memory and in a file, so a
@@ -84,6 +85,15 @@ class AppLog {
           add(line);
           parent.print(zone, line);
         },
+        // MainStall's `slow=[...]`: which callbacks held the UI thread.
+        run: SlowCalls.run,
+        runUnary: SlowCalls.runUnary,
+        runBinary: SlowCalls.runBinary,
+        registerCallback: SlowCalls.registerCallback,
+        registerUnaryCallback: SlowCalls.registerUnaryCallback,
+        registerBinaryCallback: SlowCalls.registerBinaryCallback,
+        createTimer: SlowCalls.createTimer,
+        createPeriodicTimer: SlowCalls.createPeriodicTimer,
       ),
     );
     return done.future;
