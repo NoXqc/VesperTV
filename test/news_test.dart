@@ -309,13 +309,15 @@ void main() {
 
     test('country + region: national, the region\'s own, Google News',
         () async {
-      await news.setPrefs(const NewsPrefs(countries: ['CA'], regions: ['CA:QC']));
+      await news
+          .setPrefs(const NewsPrefs(countries: ['CA'], regions: ['CA:QC']));
       expect(news.outlets().map((o) => o.id).toList(),
           ['cbc', 'lapresse', 'gnews-ca']);
     });
 
     test('a region with no outlet reads Google News for that place', () async {
-      await news.setPrefs(const NewsPrefs(countries: ['CA'], regions: ['CA:NU']));
+      await news
+          .setPrefs(const NewsPrefs(countries: ['CA'], regions: ['CA:NU']));
       final regional = news.outlets()[1];
       expect(regional.id, 'gnews-ca-nu');
       expect(regional.feeds['top'],
@@ -324,8 +326,8 @@ void main() {
 
     test('hiding an outlet, topics, and the choices survive a reload',
         () async {
-      await news
-          .setPrefs(const NewsPrefs(countries: ['CA'], topics: ['world', 'top']));
+      await news.setPrefs(
+          const NewsPrefs(countries: ['CA'], topics: ['world', 'top']));
       await news.hideOutlet('cbc');
       expect(news.outlets().map((o) => o.id), ['gnews-ca']);
       final p = NewsPrefs.parse(news.prefs.encode());
@@ -364,7 +366,8 @@ void main() {
     });
 
     test('pick / unpick a region keeps the others', () async {
-      await news.setPrefs(const NewsPrefs(countries: ['CA'], regions: ['CA:QC']));
+      await news
+          .setPrefs(const NewsPrefs(countries: ['CA'], regions: ['CA:QC']));
       final ca = news.bank.countries['CA']!;
       await news.pickRegion(ca, ca.regions['ON']!, true);
       expect(news.prefs.regions, ['CA:QC', 'CA:ON']);
@@ -383,7 +386,8 @@ void main() {
       prefs = AppPreferences(storage);
       await prefs.init();
       news = NewsService(storage)..debugSetBank(NewsBank.parse(_bankJson)!);
-      await news.setPrefs(const NewsPrefs(countries: ['CA'], regions: ['CA:QC']));
+      await news
+          .setPrefs(const NewsPrefs(countries: ['CA'], regions: ['CA:QC']));
       news.debugFetch = (url) async => _rss;
     });
 
@@ -425,6 +429,25 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump();
       expect(focused(), 'news-header');
+    });
+
+    // GitHub #58 (Samsung Fold 7 folded): the TV's list + preview squeezed
+    // every title to a word. A narrow phone: the list alone, full width.
+    testWidgets('a narrow phone: one column, no preview, no remote hints',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 860);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ChangeNotifierProvider.value(
+          value: prefs, child: MaterialApp(home: NewsScreen(service: news))));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final title = find.text('Storm knocks out power to 200,000 in Quebec');
+      expect(title, findsOneWidget, reason: 'in the list only, no preview');
+      expect(tester.getSize(title.first).width, greaterThan(150),
+          reason: 'the title gets the width, not a word per line');
+      expect(find.textContaining('Hold OK'), findsNothing);
+      expect(find.text('Refresh'), findsNothing, reason: 'icon only');
     });
   });
 
@@ -593,8 +616,8 @@ void main() {
     final prefs = AppPreferences(storage);
     await prefs.init();
     final news = NewsService(storage)..debugSetBank(NewsBank.parse(_bankJson)!);
-    await news
-        .setPrefs(const NewsPrefs(countries: ['CA'], regions: ['CA:QC', 'CA:ON']));
+    await news.setPrefs(
+        const NewsPrefs(countries: ['CA'], regions: ['CA:QC', 'CA:ON']));
     news.debugFetch = (url) async => url.contains('cbc-on')
         ? _rss.replaceAll('example.ca/', 'example.ca/on-')
         : _rss;
@@ -719,12 +742,13 @@ void main() {
           ['US', 'CA']);
       expect(NewsPrefs.parse('{}').countries, isEmpty);
       // A build from before several countries still reads the main one.
-      expect(jsonDecode(const NewsPrefs(countries: ['US', 'CA']).encode())['country'],
+      expect(
+          jsonDecode(
+              const NewsPrefs(countries: ['US', 'CA']).encode())['country'],
           'US');
     });
 
-    test('pick / unpick countries; outlets of each, no outlet twice',
-        () async {
+    test('pick / unpick countries; outlets of each, no outlet twice', () async {
       await news.setPrefs(const NewsPrefs(countries: ['CA']));
       await news.pickCountry(news.bank.countries['US']!, true);
       expect(news.prefs.countries, ['CA', 'US']);
@@ -781,7 +805,8 @@ void main() {
     });
   });
 
-  testWidgets('the chip row: All, each country, each region; the outlets follow',
+  testWidgets(
+      'the chip row: All, each country, each region; the outlets follow',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
@@ -789,8 +814,8 @@ void main() {
     final prefs = AppPreferences(storage);
     await prefs.init();
     final news = NewsService(storage)..debugSetBank(NewsBank.parse(_bankJson)!);
-    await news.setPrefs(
-        const NewsPrefs(countries: ['CA', 'US'], regions: ['CA:QC']));
+    await news
+        .setPrefs(const NewsPrefs(countries: ['CA', 'US'], regions: ['CA:QC']));
     news.debugFetch = (url) async => _rss;
     await tester.binding.setSurfaceSize(const Size(960, 540));
     addTearDown(() => tester.binding.setSurfaceSize(null));

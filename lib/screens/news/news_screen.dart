@@ -325,8 +325,16 @@ class _NewsScreenState extends State<NewsScreen> {
   }
 
   /// Side margin: inside the screen with room for a TV's overscan.
-  static double _pageMargin(BuildContext context) =>
-      (MediaQuery.sizeOf(context).width * 0.04).clamp(24.0, 64.0);
+  static double _pageMargin(BuildContext context) => _narrow(context)
+      ? 12
+      : (MediaQuery.sizeOf(context).width * 0.04).clamp(24.0, 64.0);
+
+  /// A phone held upright (or a folded Fold's outer screen): one column,
+  /// the list alone (a tap opens the story), the header's buttons as icons.
+  /// The TV's list + preview squeezed every title to a word (GitHub #58,
+  /// Samsung Fold 7 folded).
+  static bool _narrow(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 600;
 
   @override
   Widget build(BuildContext context) {
@@ -345,6 +353,7 @@ class _NewsScreenState extends State<NewsScreen> {
       final firstRow = regions.isEmpty ? _outletRow : _regionRow;
       final current =
           stories.isEmpty ? null : stories[_story.clamp(0, stories.length - 1)];
+      final narrow = _narrow(context);
       return Scaffold(
         backgroundColor: Colors.black,
         body: Stack(fit: StackFit.expand, children: [
@@ -368,10 +377,12 @@ class _NewsScreenState extends State<NewsScreen> {
                             fontSize: 22, fontWeight: FontWeight.bold)),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(place,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white60)),
+                      child: narrow
+                          ? const SizedBox()
+                          : Text(place,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white60)),
                     ),
                     Focus(
                       focusNode: _header,
@@ -387,6 +398,7 @@ class _NewsScreenState extends State<NewsScreen> {
                       child: Row(children: [
                         _Chip(
                           label: tr('Refresh'),
+                          iconOnly: narrow,
                           icon: Icons.refresh,
                           focused: _header.hasFocus && _headerIndex == 0,
                           selected: false,
@@ -395,6 +407,7 @@ class _NewsScreenState extends State<NewsScreen> {
                         const SizedBox(width: 8),
                         _Chip(
                           label: tr('Settings'),
+                          iconOnly: narrow,
                           icon: Icons.settings_outlined,
                           focused: _header.hasFocus && _headerIndex == 1,
                           selected: false,
@@ -490,7 +503,8 @@ class _NewsScreenState extends State<NewsScreen> {
                                           selected: i == _story,
                                           accent: accent,
                                           onTap: () {
-                                            if (_story == i) {
+                                            if (_story == i || narrow) {
+                                              setState(() => _story = i);
                                               _openStory(stories[i]);
                                             } else {
                                               setState(() => _story = i);
@@ -502,28 +516,31 @@ class _NewsScreenState extends State<NewsScreen> {
                                       ),
                           ),
                         ),
-                        const SizedBox(width: 18),
-                        Expanded(
-                          flex: 7,
-                          child: current == null
-                              ? const SizedBox()
-                              : _StoryPreview(
-                                  story: current,
-                                  region: _news.regionNameOf(current.outletId),
-                                  outlet: _news
-                                          .outletById(current.outletId)
-                                          ?.name ??
-                                      '',
-                                ),
-                        ),
+                        if (!narrow) const SizedBox(width: 18),
+                        if (!narrow)
+                          Expanded(
+                            flex: 7,
+                            child: current == null
+                                ? const SizedBox()
+                                : _StoryPreview(
+                                    story: current,
+                                    region:
+                                        _news.regionNameOf(current.outletId),
+                                    outlet: _news
+                                            .outletById(current.outletId)
+                                            ?.name ??
+                                        '',
+                                  ),
+                          ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(tr('OK: read the story · Hold OK: hide this outlet · Outlets and region: Settings > News'),
-                      textAlign: TextAlign.center,
-                      style:
-                          const TextStyle(color: Colors.white38, fontSize: 12)),
+                  if (!narrow) const SizedBox(height: 6),
+                  if (!narrow)
+                    Text(tr('OK: read the story · Hold OK: hide this outlet · Outlets and region: Settings > News'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: Colors.white38, fontSize: 12)),
                 ],
               ),
             ),
@@ -604,10 +621,14 @@ class _Chip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.icon,
+    this.iconOnly = false,
   });
 
   final String label;
   final IconData? icon;
+
+  /// Just the icon (a narrow phone's header), the label as its tooltip.
+  final bool iconOnly;
   final bool focused;
   final bool selected;
   final VoidCallback onTap;
@@ -618,6 +639,21 @@ class _Chip extends StatelessWidget {
     final quiet = FocusLook.of(context);
     final text =
         focused ? FocusLook.focusedText(context, scheme.primary) : Colors.white;
+    if (iconOnly && icon != null) {
+      return Tooltip(
+        message: label,
+        child: GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: const EdgeInsets.all(8),
+            decoration: _newsFocusDecoration(scheme, quiet,
+                radius: 18, focused: focused, selected: selected),
+            child: Icon(icon, size: 20, color: text),
+          ),
+        ),
+      );
+    }
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
