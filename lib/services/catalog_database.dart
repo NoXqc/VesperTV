@@ -440,6 +440,16 @@ class CatalogDatabase {
         debugPrint('CatalogDatabase: $index not checked: $e');
       }
     }
+    for (final MapEntry(key: table, value: index) in _tmdbIndexes.entries) {
+      try {
+        final has = await db.rawQuery(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+            [index]);
+        if (has.isNotEmpty) _indexedForTmdb.add(table);
+      } catch (e) {
+        debugPrint('CatalogDatabase: $index not checked: $e');
+      }
+    }
     return db;
   }
 
@@ -447,6 +457,18 @@ class CatalogDatabase {
     'vod_channels': 'idx_vod_search',
     'series_items': 'idx_series_search',
   };
+
+  /// A title link's lookup by TMDB id ([idsWithTmdb]; Vesper Home opening a
+  /// movie): without it every link read the whole table, 11-15 s on the
+  /// owner's Homatics (2026-12-18). Made and dropped with the search indexes
+  /// (never at open, never kept through a big write).
+  static const _tmdbIndexes = {
+    'vod_channels': 'idx_vod_tmdb',
+    'series_items': 'idx_series_tmdb',
+  };
+
+  /// The tables whose TMDB index this instance made or found.
+  final Set<String> _indexedForTmdb = {};
 
   /// The tables whose search index exists.
   final Set<String> _indexedForSearch = {};
@@ -568,7 +590,8 @@ class CatalogDatabase {
     _searchDrops++;
     _searchBuild = null;
     _indexedForSearch.clear();
-    for (final index in _searchIndexes.values) {
+    _indexedForTmdb.clear();
+    for (final index in [..._searchIndexes.values, ..._tmdbIndexes.values]) {
       try {
         await db.execute('DROP INDEX IF EXISTS $index');
       } catch (e) {
@@ -603,6 +626,18 @@ class CatalogDatabase {
         // Dropped again meanwhile: not there.
         if (drops != _searchDrops) return;
         _indexedForSearch.add(table);
+        debugPrint('CatalogSearch: index built in '
+            '${watch.elapsedMilliseconds} ms ($index)');
+      }
+      for (final MapEntry(key: table, value: index) in _tmdbIndexes.entries) {
+        if (_indexedForTmdb.contains(table)) continue;
+        if (_searchDropped) return;
+        final drops = _searchDrops;
+        final watch = Stopwatch()..start();
+        await db.execute(
+            'CREATE INDEX IF NOT EXISTS $index ON $table(tmdb_id)');
+        if (drops != _searchDrops) return;
+        _indexedForTmdb.add(table);
         debugPrint('CatalogSearch: index built in '
             '${watch.elapsedMilliseconds} ms ($index)');
       }
@@ -1714,8 +1749,9 @@ class CatalogDatabase {
 
   /// See [getVodByIds]'s doc comment — same idea for series.
   /// Row ids of the movies (or, [series], the shows) carrying TMDB id
-  /// [tmdbId], at most [limit]: a `vespertv://title` link (TitleLink). No
-  /// index on tmdb_id: one scan, once per link.
+  /// [tmdbId], at most [limit]: a `vespertv://title` link (TitleLink).
+  /// `idx_vod_tmdb` / `idx_series_tmdb` once made (see [_tmdbIndexes]);
+  /// before that one scan.
   Future<List<String>> idsWithTmdb(String tmdbId,
       {bool series = false, int limit = 20}) async {
     final db = await _database;
@@ -2226,6 +2262,7 @@ class CatalogDatabase {
     await _db?.close();
     _db = null;
     _indexedForSearch.clear();
+    _indexedForTmdb.clear();
   }
 }
 

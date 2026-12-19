@@ -45,11 +45,32 @@ Future<void> openTitleLink(NavigatorState nav, TitleLink link) async {
   final tmdbKey = storage.getTmdbApiKey() ?? '';
   final opens = TitleLinkOpens.of(storage.getTitleLinkOpens());
   final hubAllowed = !prefs.hideArchive && !playlist.activeViewerRestricted;
-  final (hub, own) = await (
-    hubAllowed ? _hubPage(archive, link, tmdbKey) : Future.value(null),
-    _playlistPage(playlist, link),
-  ).wait;
-  if (!nav.mounted) return;
+  final watch = Stopwatch()..start();
+  Future<_HubPage?> hubLookup() =>
+      hubAllowed ? _hubPage(archive, link, tmdbKey) : Future.value(null);
+  // Playlists chosen or Ask: both sides at once, the choice made when the
+  // one the setting needs has answered (owner, 2026-12-18: the playlist
+  // lookup then the Media Hub one, one after the other, took 11.5 s on the
+  // Homatics). Media Hub chosen: Media Hub alone, the playlists (a catalog
+  // read) only when Media Hub doesn't have the title.
+  _HubPage? hub;
+  _OwnPage? own;
+  switch (opens) {
+    case TitleLinkOpens.hub:
+      hub = await hubLookup();
+      own = hub == null ? await _playlistPage(playlist, link) : null;
+    case TitleLinkOpens.playlists:
+      final hubFuture = hubLookup();
+      own = await _playlistPage(playlist, link);
+      final found = await hubFuture;
+      hub = own == null ? found : null;
+    case TitleLinkOpens.ask:
+      (hub, own) = await (hubLookup(), _playlistPage(playlist, link)).wait;
+  }
+  if (!nav.mounted || !context.mounted) return;
+  debugPrint('TitleLink: looked up in ${watch.elapsedMilliseconds} ms '
+      '(${opens.name}: Media Hub ${hub != null ? 'has it' : 'no'}, '
+      'playlists ${own != null ? 'have it' : 'no'})');
   final page =
       titleLinkPage(hub: hub != null, playlists: own != null, opens: opens);
   final what = link.describe();
