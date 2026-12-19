@@ -146,6 +146,7 @@ flutter:
   # the adaptive-icon foreground/background layers composited by hand.
   assets:
     - assets/icon/icon_flat.png
+    - assets/splash/vesper_v.png
     # The phone-side form for Add Playlist > "From my phone" — served by the
     # TV over Wi-Fi; the same file is deployed to the pairing relay.
     - assets/pair/pair.html
