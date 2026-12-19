@@ -2150,17 +2150,18 @@ class SettingsCatalog {
                   id: 'sports_helper',
                   icon: Icons.vpn_lock_outlined,
                   title: SportsHelper.installed
-                      ? tr('Sports helper installed')
-                      : tr('Add the Sports helper'),
+                      ? tr('VPN helper installed')
+                      : tr('Add the VPN helper'),
                   help: tr(
-                      "ESPN, where Sports Trak gets its scores, refuses most VPN servers. The free Sports helper is a small separate app: leave it out of your VPN (split tunneling) and Sports Trak's score requests skip the VPN, while VesperTV and your channels stay in it. It only fetches scores, only for VesperTV."),
+                      "ESPN, where Sports Trak gets its scores, and V-Musik's song lookups refuse most VPN servers. The free VesperTV VPN helper is a small separate app: leave it out of your VPN (split tunneling) and those requests skip the VPN, while VesperTV, your channels and your music stay in it. It only does that, only for VesperTV."),
                   value: SportsHelper.installed
                       ? tr('Leave it out of your VPN')
                       : null,
                   run: (context) async {
-                    if (await SportsHelper.refresh()) {
+                    if (await SportsHelper.refresh() &&
+                        SportsHelper.installedForMusic) {
                       _tell(tr(
-                          'The Sports helper is installed. In your VPN app, leave VesperTV Sports helper out of the VPN (split tunneling).'));
+                          'The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).'));
                       return;
                     }
                     final message =

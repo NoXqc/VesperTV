@@ -7129,6 +7129,34 @@ const Map<String, String> kFr = {
       "Bleu nuit",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "L'apparence d'origine sur un bleu de ciel nocturne avec des étoiles dorées et, de temps en temps, une étoile filante. Désactive Thème givré et Noir OLED. Pour ce profil seulement.",
+  "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "ESPN a aussi refusé l’assistant VPN : dans votre app VPN, laissez VesperTV VPN helper hors du VPN (tunnel fractionné).",
+  "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
+      "ESPN a refusé cette connexion. Les VPN sont souvent bloqués : essayez un autre serveur VPN, désactivez le VPN, ou ajoutez l’assistant VPN (Paramètres > Sports Trak) et laissez-le hors du VPN.",
+  "Your VPN's address is blocked by the scores service. Add the free VesperTV VPN helper: it asks for the scores on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "L’adresse de votre VPN est bloquée par le service des scores. Ajoutez l’assistant VPN VesperTV gratuit : il demande les scores sur votre propre connexion, pendant que VesperTV et vos chaînes restent dans le VPN. Laissez-le ensuite hors du VPN dans votre app VPN.",
+  "Your VPN's address is blocked by the music service. Add the free VesperTV VPN helper: it looks songs up on your own connection, while VesperTV and your music stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "L’adresse de votre VPN est bloquée par le service de musique. Ajoutez l’assistant VPN VesperTV gratuit : il cherche les chansons sur votre propre connexion, pendant que VesperTV et votre musique restent dans le VPN. Laissez-le ensuite hors du VPN dans votre app VPN.",
+  "Your VPN helper only does scores. Update it so V-Musik can look songs up through it too.":
+      "Votre assistant VPN ne fait que les scores. Mettez-le à jour pour que V-Musik cherche aussi les chansons par lui.",
+  "The VPN helper is installed but still inside the VPN. In your VPN app, leave VesperTV VPN helper out of the VPN: look for split tunneling, apps to bypass or exclude apps.":
+      "L’assistant VPN est installé mais encore dans le VPN. Dans votre app VPN, laissez VesperTV VPN helper hors du VPN : cherchez tunnel fractionné, apps à contourner ou exclure des apps.",
+  "Add the VPN helper":
+      "Ajouter l’assistant VPN",
+  "Update the VPN helper":
+      "Mettre à jour l’assistant VPN",
+  "Open VPN settings":
+      "Ouvrir les paramètres VPN",
+  "Open your VPN app and look for split tunneling (apps to bypass).":
+      "Ouvrez votre app VPN et cherchez le tunnel fractionné (apps à contourner).",
+  "Music refused on this VPN":
+      "Musique refusée sur ce VPN",
+  "VPN helper installed":
+      "Assistant VPN installé",
+  "ESPN, where Sports Trak gets its scores, and V-Musik's song lookups refuse most VPN servers. The free VesperTV VPN helper is a small separate app: leave it out of your VPN (split tunneling) and those requests skip the VPN, while VesperTV, your channels and your music stay in it. It only does that, only for VesperTV.":
+      "ESPN, d’où Sports Trak tire ses scores, et les recherches de chansons de V-Musik refusent la plupart des serveurs VPN. L’assistant VPN VesperTV gratuit est une petite app à part : laissez-le hors de votre VPN (tunnel fractionné) et ces requêtes contournent le VPN, pendant que VesperTV, vos chaînes et votre musique y restent. Il ne fait que ça, seulement pour VesperTV.",
+  "The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "L’assistant VPN est installé. Dans votre app VPN, laissez VesperTV VPN helper hors du VPN (tunnel fractionné).",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

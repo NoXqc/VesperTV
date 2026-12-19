@@ -79,17 +79,18 @@ class SportsService {
               'The scores provider asked us to slow down. Scores will be back in a few minutes.'))
       : tr('Some scores could not be loaded. Check the connection.');
 
-  /// ESPN refused the connection: through the Sports helper = the helper is
-  /// still in the VPN; on Android without it = offer it; else try another
-  /// server or no VPN.
+  /// ESPN refused the connection: through the helper = the helper is still
+  /// in the VPN; on Android without it = offer it; else try another server
+  /// or no VPN. (Sports Trak's empty page shows [VpnHelperPrompt] instead
+  /// when a VPN is on.)
   static String _refusedText() {
     if (SportsHelper.lastViaHelper) {
       return tr(
-          'ESPN refused the Sports helper too: in your VPN app, leave VesperTV Sports helper out of the VPN (split tunneling).');
+          'ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).');
     }
     if (SportsHelper.supported && !SportsHelper.installed) {
       return tr(
-          'ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the Sports helper (Settings > Sports Trak) and leave it out of the VPN.');
+          'ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.');
     }
     return tr(
         'ESPN refused this connection. VPNs are often blocked: try another VPN server or turn the VPN off.');
@@ -279,6 +280,11 @@ class SportsService {
 
   /// Set when the most recent load had at least one failed request.
   String? lastError;
+
+  /// Whether [lastError] is ESPN / TheSportsDB refusing this connection
+  /// (a 403: a VPN most of the time). Sports Trak then offers the VPN helper
+  /// ([VpnHelperNeed]).
+  bool lastRefused = false;
 
   static const _standingsBase = 'https://site.api.espn.com/apis/v2/sports';
 
@@ -998,11 +1004,13 @@ class SportsService {
           _CacheEntry(games, DateTime.now(), sportsDb: db, reliable: parsed.$2);
       _failedScheduleKeys.remove(key);
       lastError = null;
+      lastRefused = false;
       return games;
     } catch (e) {
       debugPrint('SportsService: ${league.id} ${_espnDate(date)} failed: $e');
       _failedScheduleKeys.add(key);
       lastError = _failureText(e);
+      lastRefused = e is EspnBackoffException && e.refused;
       _fallbacks[league.id] = fallbackCount(league.id) + 1;
       return _cache[key]?.games ?? const [];
     }

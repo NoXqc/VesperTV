@@ -51,6 +51,7 @@ import '../services/sports_channel_library.dart';
 import '../services/sports_follows.dart';
 import '../services/sports_ranks.dart';
 import '../services/sports_service.dart';
+import '../widgets/vpn_helper_prompt.dart';
 import '../services/storage_service.dart';
 import '../services/apple_tv_render_size.dart';
 import '../services/external_player.dart';
@@ -469,6 +470,23 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   bool _loading = true;
   bool _matching = false;
   String? _error;
+
+  /// ESPN refused this connection behind a VPN: what the empty page offers
+  /// (add the VPN helper / leave it out of the VPN). Checked again when the
+  /// app comes back (Android's installer, the VPN app).
+  VpnHelperNeed _vpnNeed = VpnHelperNeed.none;
+  AppLifecycleListener? _vpnLife;
+
+  Future<void> _checkVpnHelper() async {
+    if (!_service.lastRefused) {
+      if (_vpnNeed != VpnHelperNeed.none && mounted) {
+        setState(() => _vpnNeed = VpnHelperNeed.none);
+      }
+      return;
+    }
+    final need = await VpnHelper.check(VpnHelperFor.scores);
+    if (mounted && need != _vpnNeed) setState(() => _vpnNeed = need);
+  }
   int _loadToken = 0;
 
   SportsGame? _heroGame;
@@ -580,6 +598,12 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     // After ESPN refused this connection (a VPN), opening Sports Trak tries
     // once more: the viewer may have turned the VPN off since.
     _service.retryIfRefused();
+    _vpnLife = AppLifecycleListener(onResume: () {
+      if (!_service.lastRefused) return;
+      _service.retryIfRefused();
+      unawaited(_checkVpnHelper());
+      unawaited(_load(silent: true));
+    });
     _storage = context.read<StorageService>();
     _matcher = SportsChannelMatcher.shared(context.read<EpgService>());
     _picks = SportsChannelPicks.load(_storage);
@@ -660,6 +684,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
 
   @override
   void dispose() {
+    _vpnLife?.dispose();
     GuideKey.unregisterOpener(this);
     _previewSeq++;
     appRouteObserver.unsubscribe(this);
@@ -766,12 +791,14 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         }
         _loading = false;
         _error = error;
+        if (error == null) _vpnNeed = VpnHelperNeed.none;
         final heroKey = _heroGame == null ? null : _gameKey(_heroGame!);
         _heroGame =
             _allGames.where((g) => _gameKey(g) == heroKey).firstOrNull ??
                 _defaultHero(games);
       });
     }
+    if (error != null) unawaited(_checkVpnHelper());
     _ensureInitialFocus();
     if (!_notificationFocused && widget.initialGameKey != null) {
       final game = games
@@ -4444,8 +4471,27 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
             Icon(_error != null ? Icons.cloud_off : Icons.event_busy,
                 size: 44, color: Colors.white38),
             const SizedBox(height: 10),
-            Text(_error ?? tr('No games on this day for your leagues'),
-                style: const TextStyle(color: Colors.white70, fontSize: 16)),
+            if (_error != null && _vpnNeed != VpnHelperNeed.none) ...[
+              // A VPN blocked: say so and offer the fix, not just a line.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: Text(VpnHelper.message(VpnHelperFor.scores, _vpnNeed),
+                    textAlign: TextAlign.center,
+                    style:
+                        const TextStyle(color: Colors.white70, fontSize: 16)),
+              ),
+              const SizedBox(height: 14),
+              SportsChip(
+                focusNode: _chipNode('nextgame'),
+                label: VpnHelper.action(_vpnNeed),
+                icon: Icons.vpn_lock_outlined,
+                selected: false,
+                onFocus: () => _zone = _firstRowZone,
+                onTap: () => unawaited(VpnHelper.run(_vpnNeed)),
+              ),
+            ] else
+              Text(_error ?? tr('No games on this day for your leagues'),
+                  style: const TextStyle(color: Colors.white70, fontSize: 16)),
             if (_error == null && _nextGame != null) ...[
               const SizedBox(height: 14),
               SportsChip(

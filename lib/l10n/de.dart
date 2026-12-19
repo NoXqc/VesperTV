@@ -7013,6 +7013,34 @@ const Map<String, String> kDe = {
       "Tiefblau",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "Das ursprüngliche Aussehen auf tiefem Nachthimmelblau mit goldenen Sternen und ab und zu einer Sternschnuppe. Schaltet Frost-Design und OLED-Schwarz aus. Nur für dieses Profil.",
+  "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "ESPN hat auch den VPN-Helfer abgelehnt: Nimm VesperTV VPN helper in deiner VPN-App vom VPN aus (Split Tunneling).",
+  "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
+      "ESPN hat diese Verbindung abgelehnt. VPNs werden oft blockiert: Versuche einen anderen VPN-Server, schalte das VPN aus oder füge den VPN-Helfer hinzu (Einstellungen > Sports Trak) und nimm ihn vom VPN aus.",
+  "Your VPN's address is blocked by the scores service. Add the free VesperTV VPN helper: it asks for the scores on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "Der Ergebnisdienst blockiert die Adresse deines VPN. Füge den kostenlosen VesperTV VPN-Helfer hinzu: Er fragt die Ergebnisse über deine eigene Verbindung ab, während VesperTV und deine Sender im VPN bleiben. Nimm ihn dann in deiner VPN-App vom VPN aus.",
+  "Your VPN's address is blocked by the music service. Add the free VesperTV VPN helper: it looks songs up on your own connection, while VesperTV and your music stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "Der Musikdienst blockiert die Adresse deines VPN. Füge den kostenlosen VesperTV VPN-Helfer hinzu: Er sucht Songs über deine eigene Verbindung, während VesperTV und deine Musik im VPN bleiben. Nimm ihn dann in deiner VPN-App vom VPN aus.",
+  "Your VPN helper only does scores. Update it so V-Musik can look songs up through it too.":
+      "Dein VPN-Helfer kann nur Ergebnisse. Aktualisiere ihn, damit V-Musik auch Songs über ihn sucht.",
+  "The VPN helper is installed but still inside the VPN. In your VPN app, leave VesperTV VPN helper out of the VPN: look for split tunneling, apps to bypass or exclude apps.":
+      "Der VPN-Helfer ist installiert, aber noch im VPN. Nimm VesperTV VPN helper in deiner VPN-App vom VPN aus: Suche nach Split Tunneling, Apps umgehen oder Apps ausschließen.",
+  "Add the VPN helper":
+      "VPN-Helfer hinzufügen",
+  "Update the VPN helper":
+      "VPN-Helfer aktualisieren",
+  "Open VPN settings":
+      "VPN-Einstellungen öffnen",
+  "Open your VPN app and look for split tunneling (apps to bypass).":
+      "Öffne deine VPN-App und suche nach Split Tunneling (Apps umgehen).",
+  "Music refused on this VPN":
+      "Musik in diesem VPN abgelehnt",
+  "VPN helper installed":
+      "VPN-Helfer installiert",
+  "ESPN, where Sports Trak gets its scores, and V-Musik's song lookups refuse most VPN servers. The free VesperTV VPN helper is a small separate app: leave it out of your VPN (split tunneling) and those requests skip the VPN, while VesperTV, your channels and your music stay in it. It only does that, only for VesperTV.":
+      "ESPN, woher Sports Trak die Ergebnisse holt, und die Songsuche von V-Musik lehnen die meisten VPN-Server ab. Der kostenlose VesperTV VPN-Helfer ist eine kleine eigene App: Nimm ihn vom VPN aus (Split Tunneling), dann umgehen diese Anfragen das VPN, während VesperTV, deine Sender und deine Musik darin bleiben. Er macht nur das, nur für VesperTV.",
+  "The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "Der VPN-Helfer ist installiert. Nimm VesperTV VPN helper in deiner VPN-App vom VPN aus (Split Tunneling).",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
