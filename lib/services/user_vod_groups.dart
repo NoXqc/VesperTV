@@ -25,6 +25,7 @@ import '../utils/title_search.dart';
 /// JSON: `{"v": 1, "vod": {"g": [group, ...], "h": true | ["<playlist id>
 /// NUL <category>", ...]}, "series": {...}}`; a group is `{"n": title,
 /// "m": {playlist id: gaps}, "x": [ids], "o": [ids], "a": "s"|"o"|"l",
+/// "k": true (made by hand, the sort only adds),
 /// "s": brand}`. `h` = Hide the provider's categories ([VodGroupList
 /// .hidden]); `a` / `s` = made by the streaming-service sort
 /// (`StreamingSortJob`).
@@ -204,7 +205,8 @@ class VodGroupList {
       if (g is! Map || g['n'] is! String) continue;
       final group = VodGroup(g['n'] as String)
         ..auto = g['a'] as String?
-        ..service = g['s'] as String?;
+        ..service = g['s'] as String?
+        ..handMade = g['k'] == true;
       final m = g['m'];
       if (m is Map) {
         for (final e in m.entries) {
@@ -250,6 +252,7 @@ class VodGroupList {
               if (g.order.isNotEmpty) 'o': g.order,
               if (g.auto != null) 'a': g.auto,
               if (g.service != null) 's': g.service,
+              if (g.handMade) 'k': true,
             }
         ],
         if (hidden == true) 'h': true,
@@ -278,6 +281,12 @@ class VodGroup {
   /// hand or by an AI's create / add.
   String? auto;
   String? service;
+
+  /// Made by hand (or an AI's create / add) and then filled by the sort too
+  /// because it had the service's name: the sort only ever adds to it, never
+  /// takes a title out or deletes it (owner, 2026-12-19: a sort emptied and
+  /// removed the Netflix / Disney+... groups an AI had filled by hand).
+  bool handMade = false;
 
   /// The AI's [order] is kept for this many titles at most.
   static const maxOrder = 2000;

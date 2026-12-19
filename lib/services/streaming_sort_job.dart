@@ -580,6 +580,8 @@ class StreamingSortJob {
               if (st['leftovers'] == true) _groupFor(list, 'l', services),
             }.toList();
       for (final g in managed) {
+        // A group made by hand keeps every title it had or got.
+        if (g.handMade) continue;
         final keep = adds[g]?.toSet() ?? const <String>{};
         final drop = [
           for (final id in done.keys)
@@ -616,7 +618,8 @@ class StreamingSortJob {
     if (taken != null && taken.auto == null) {
       return taken
         ..auto = role
-        ..service = brand;
+        ..service = brand
+        ..handMade = true;
     }
     return list.create(name, auto: role, service: brand);
   }
@@ -634,7 +637,7 @@ class StreamingSortJob {
       if (services == null && min > 1) {
         final small = [
           for (final g in list.groups)
-            if (g.auto == 's' && g.count < min) g
+            if (g.auto == 's' && !g.handMade && g.count < min) g
         ];
         if (small.isNotEmpty) {
           final other = _groupFor(list, 'o', services);
@@ -649,15 +652,15 @@ class StreamingSortJob {
       }
       list.groups = [
         for (final g in list.groups)
-          if (!(g.auto != null && g.count == 0)) g
+          if (!(g.auto != null && !g.handMade && g.count == 0)) g
       ];
       final manual = [
         for (final g in list.groups)
-          if (g.auto == null) g
+          if (g.auto == null || g.handMade) g
       ];
       final sorted = [
         for (final g in list.groups)
-          if (g.auto == 's') g
+          if (g.auto == 's' && !g.handMade) g
       ]..sort((a, b) {
           final bySize = b.count.compareTo(a.count);
           return bySize != 0
@@ -667,8 +670,8 @@ class StreamingSortJob {
       list.groups = [
         ...manual,
         ...sorted,
-        ...list.groups.where((g) => g.auto == 'o'),
-        ...list.groups.where((g) => g.auto == 'l'),
+        ...list.groups.where((g) => g.auto == 'o' && !g.handMade),
+        ...list.groups.where((g) => g.auto == 'l' && !g.handMade),
       ];
       if (st['hide'] == true) {
         if (st['whole'] == true) {

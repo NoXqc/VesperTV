@@ -146,6 +146,27 @@ void main() {
     expect(f.storage.getSortJob(), contains('"state":"done"'));
   });
 
+  // Owner, 2026-12-19: an AI filled Netflix / Disney+... by hand, then ran
+  // the sort; it took the groups over, dropped every title TMDB didn't
+  // confirm and deleted the groups left small. A group made by hand only
+  // ever gains titles.
+  test('groups made by hand keep their titles and stay, the sort only adds',
+      () async {
+    await f.manager
+        .addToVodGroup('vod', 'Netflix', ['p::xt_vod_5', 'p::xt_vod_6']);
+    await f.manager.addToVodGroup('vod', 'Hulu', ['p::xt_vod_9']);
+    await run(movies(min: 10));
+    final g = groups();
+    expect(g['Netflix'], [1, 2, 5, 6],
+        reason: "the sort's finds added, the hand ones kept");
+    expect(g['Hulu'], [9], reason: 'a hand group the sort never named');
+    expect(f.manager.vodGroupTitles('vod').take(2), ['Netflix', 'Hulu'],
+        reason: 'hand groups first, never merged into Other services');
+    // Sorted again: still there, still whole.
+    await run(movies(min: 10));
+    expect(groups()['Netflix'], [1, 2, 5, 6]);
+  });
+
   test('a list of services: only those, under the names asked', () async {
     await run(movies(services: {'Netflix': 'Netflix', 'Disney Plus': 'D+'}));
     expect(groups(), {
