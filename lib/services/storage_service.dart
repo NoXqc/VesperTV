@@ -3075,6 +3075,21 @@ class StorageService {
   }
 
   /// What the last scheduled update of an M3U link got wrong (device-only).
+  /// When the panel last said [playlistId]'s account isn't active.
+  DateTime? getXtreamInactiveAt(String playlistId) {
+    final ms = _prefs.getInt('${AppConstants.keyXtreamInactive}_$playlistId');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> setXtreamInactiveAt(String playlistId, DateTime? at) async {
+    final key = '${AppConstants.keyXtreamInactive}_$playlistId';
+    if (at == null) {
+      if (_prefs.containsKey(key)) await _prefs.remove(key);
+    } else {
+      await _prefs.setInt(key, at.millisecondsSinceEpoch);
+    }
+  }
+
   M3uRefusal? getM3uRefusal(String playlistId) => M3uRefusal.fromJsonString(
       _prefs.getString('${AppConstants.keyM3uRefusal}_$playlistId'));
 
@@ -3528,6 +3543,7 @@ class StorageService {
     AppConstants.keyTraktPausedHidden,
     AppConstants.keyLastFullSyncAt,
     AppConstants.keyM3uRefusal,
+    AppConstants.keyXtreamInactive,
     AppConstants.keyM3uEntries,
     // TMDB programme pictures found on this device: a cache.
     AppConstants.keyProgrammeArtCache,

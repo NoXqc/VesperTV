@@ -447,6 +447,10 @@ class AppConstants {
   /// (`M3uRefusal`), device-only; and the entries of its saved list (the
   /// closed-app update leaves big lists to the launch).
   static const String keyM3uRefusal = 'nox_m3u_refusal';
+
+  /// When an Xtream panel last said the account isn't active (expired,
+  /// disabled), per playlist; this device only.
+  static const String keyXtreamInactive = 'vesper_xtream_inactive';
   static const String keyM3uEntries = 'nox_m3u_entries';
 
   /// `_<playlistId>`: when Update Content's one-request list last failed on

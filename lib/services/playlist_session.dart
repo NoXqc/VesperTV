@@ -2372,6 +2372,7 @@ class PlaylistSession {
         'series': seriesCategories.length,
       };
       lastLoaded = DateTime.now();
+      await storage.setXtreamInactiveAt(profile.id, null);
 
       loadingPhase = tr('Playlist added');
       onNotify();
@@ -2379,6 +2380,11 @@ class PlaylistSession {
     } catch (e) {
       error = e.toString();
       debugPrint('PlaylistSession[${profile.id}] error: $e');
+      if (e is XtreamAccountInactive) {
+        await storage.setXtreamInactiveAt(profile.id, DateTime.now());
+        debugPrint('PlaylistSession[${profile.id}]: account not active '
+            '(${e.status}): not asked to update for ${inactiveWait.inHours} h');
+      }
     } finally {
       _listLoading = false;
       loadingPhase = null;
@@ -2798,6 +2804,9 @@ class PlaylistSession {
   /// category's items, not just category names/live channels) recently
   /// enough. [early]: due that much sooner (the closed-app job,
   /// `ContentDue.earlyFor`).
+  /// How long an account the panel called not active isn't due.
+  static const inactiveWait = Duration(hours: 24);
+
   bool needsFullSync({Duration? early}) {
     if (!isXtream && !updatesOnSchedule) return false;
     // An M3U link's interval starts the first time it is looked at; an
@@ -2805,8 +2814,16 @@ class PlaylistSession {
     final last = isXtream
         ? storage.getLastFullSyncAt(profile.id)
         : storage.m3uScheduleStart(profile.id);
-    if (last == null) return true;
     final now = DateTime.now();
+    // An account the panel said isn't active: Update Content can't help
+    // until the provider renews it, so not due for [inactiveWait].
+    if (isXtream) {
+      final inactive = storage.getXtreamInactiveAt(profile.id);
+      if (inactive != null && now.difference(inactive) < inactiveWait) {
+        return false;
+      }
+    }
+    if (last == null) return true;
     if (now.add(early ?? Duration.zero).difference(last) <
         profile.syncInterval) {
       return false;

@@ -16,6 +16,7 @@ import 'epg_service.dart';
 import 'guide_runs_out.dart';
 import 'playlist_manager.dart';
 import 'storage_service.dart';
+import 'playlist_session.dart' show PlaylistSession;
 import 'playlist_dns.dart';
 import 'playlist_wireguard.dart';
 
@@ -467,15 +468,24 @@ class ContentDue {
   static Map<String, DateTime> playlists(StorageService storage) => {
         for (final p in storage.getPlaylists())
           if (p.enabled && p.isXtream)
-            p.id: storage
-                    .getLastFullSyncAt(p.id)
-                    ?.add(p.syncInterval - earlyFor(p.syncInterval)) ??
-                _overdue
+            p.id: _xtreamDue(storage, p)
           else if (p.enabled &&
               updatesOnSchedule(p) &&
               closedAppM3u(storage, p))
             p.id: _m3uDue(storage, p),
       };
+
+  /// An Xtream login's next update; an account the panel called not active
+  /// waits `PlaylistSession.inactiveWait` from then.
+  static DateTime _xtreamDue(StorageService storage, PlaylistProfile p) {
+    final due = storage
+            .getLastFullSyncAt(p.id)
+            ?.add(p.syncInterval - earlyFor(p.syncInterval)) ??
+        _overdue;
+    final inactive = storage.getXtreamInactiveAt(p.id);
+    final retry = inactive?.add(PlaylistSession.inactiveWait);
+    return retry != null && retry.isAfter(due) ? retry : due;
+  }
 
   /// An M3U link's next update: its interval from the last update (the
   /// first time it is looked at, for a link from before it had a schedule),
