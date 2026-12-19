@@ -38,23 +38,22 @@ class SlowCalls {
   static StackTrace? _origin;
   static bool _timer = false;
 
+  // The timing, without a closure per callback (they run thousands of
+  // times a second): [_begin] before, [_end] after.
+
   @pragma('vm:prefer-inline')
-  static R time<R>(Object fn, R Function() body) {
+  static int _begin() {
     _inner.add(0);
-    final start = _clock.elapsedMicroseconds;
-    var done = false;
-    try {
-      final r = body();
-      done = true;
-      return r;
-    } finally {
-      final ms = (_clock.elapsedMicroseconds - start) ~/ 1000;
-      final inner = _inner.removeLast();
-      final own = ms - inner;
-      final slow = own >= slowMs;
-      if (slow) _note(fn, own, done);
-      if (_inner.isNotEmpty) _inner.last += slow ? ms : inner;
-    }
+    return _clock.elapsedMicroseconds;
+  }
+
+  static void _end(Object fn, int start, bool returned) {
+    final ms = (_clock.elapsedMicroseconds - start) ~/ 1000;
+    final inner = _inner.removeLast();
+    final own = ms - inner;
+    final slow = own >= slowMs;
+    if (slow) _note(fn, own, returned);
+    if (_inner.isNotEmpty) _inner.last += slow ? ms : inner;
   }
 
   static void _note(Object fn, int ms, bool returned) {
@@ -121,22 +120,67 @@ class SlowCalls {
   }
 
   /// The zone hooks [AppLog.capture] adds.
-  static R run<R>(Zone self, ZoneDelegate parent, Zone zone, R Function() f) =>
-      time(f, () => parent.run(zone, f));
+  static R run<R>(Zone self, ZoneDelegate parent, Zone zone, R Function() f) {
+    final start = _begin();
+    var ok = false;
+    try {
+      final r = parent.run(zone, f);
+      ok = true;
+      return r;
+    } finally {
+      _end(f, start, ok);
+    }
+  }
 
   static R runUnary<R, T>(
-          Zone self, ZoneDelegate parent, Zone zone, R Function(T) f, T arg) =>
-      time(f, () => parent.runUnary(zone, f, arg));
+      Zone self, ZoneDelegate parent, Zone zone, R Function(T) f, T arg) {
+    final start = _begin();
+    var ok = false;
+    try {
+      final r = parent.runUnary(zone, f, arg);
+      ok = true;
+      return r;
+    } finally {
+      _end(f, start, ok);
+    }
+  }
 
   static R runBinary<R, T1, T2>(Zone self, ZoneDelegate parent, Zone zone,
-          R Function(T1, T2) f, T1 a, T2 b) =>
-      time(f, () => parent.runBinary(zone, f, a, b));
+      R Function(T1, T2) f, T1 a, T2 b) {
+    final start = _begin();
+    var ok = false;
+    try {
+      final r = parent.runBinary(zone, f, a, b);
+      ok = true;
+      return r;
+    } finally {
+      _end(f, start, ok);
+    }
+  }
 
-  // Registration: where a callback comes from (capturing a stack is a walk
-  // of return addresses; it is only turned into text for a slow one).
+  // Registration: where a callback comes from. A stack per registration
+  // costs (AOT on the PC: 1.7 us per async function call against 0.05 us
+  // plain; futures register thousands a second during a catalog load or a
+  // scroll), so registrations are only followed for [armTime] after a stall
+  // was seen ([arm]): the next one is named. Timers always (rare).
+
+  /// How long registrations are followed after a stall. The owner's box
+  /// stalled about once a minute: 2 minutes reach the next one.
+  static const armTime = Duration(minutes: 2);
+  static int _armedUntilUs = -1;
+
+  /// A stall was seen: follow registrations for [armTime].
+  static void arm() =>
+      _armedUntilUs = _clock.elapsedMicroseconds + armTime.inMicroseconds;
+
+  static bool get armed => _clock.elapsedMicroseconds < _armedUntilUs;
+
+  /// Tests.
+  static void debugDisarm() => _armedUntilUs = -1;
 
   static ZoneCallback<R> registerCallback<R>(
       Zone self, ZoneDelegate parent, Zone zone, R Function() f) {
+    if (!armed) return parent.registerCallback(zone, f);
     final origin = StackTrace.current;
     return parent.registerCallback(zone, () {
       final outer = _origin;
@@ -151,6 +195,7 @@ class SlowCalls {
 
   static ZoneUnaryCallback<R, T> registerUnaryCallback<R, T>(
       Zone self, ZoneDelegate parent, Zone zone, R Function(T) f) {
+    if (!armed) return parent.registerUnaryCallback(zone, f);
     final origin = StackTrace.current;
     return parent.registerUnaryCallback(zone, (T a) {
       final outer = _origin;
@@ -165,6 +210,7 @@ class SlowCalls {
 
   static ZoneBinaryCallback<R, T1, T2> registerBinaryCallback<R, T1, T2>(
       Zone self, ZoneDelegate parent, Zone zone, R Function(T1, T2) f) {
+    if (!armed) return parent.registerBinaryCallback(zone, f);
     final origin = StackTrace.current;
     return parent.registerBinaryCallback(zone, (T1 a, T2 b) {
       final outer = _origin;

@@ -39,7 +39,10 @@ Future<T> _inZone<T>(Future<T> Function() body) {
 void _slowTick() => _busy(320);
 
 void main() {
-  setUp(SlowCalls.take);
+  setUp(() {
+    SlowCalls.take();
+    SlowCalls.debugDisarm();
+  });
 
   test('a slow timer is named by where it was made', () async {
     await _inZone(() async {
@@ -59,8 +62,18 @@ void main() {
     expect(SlowCalls.take(), isEmpty, reason: 'a new window');
   });
 
+  test('async work is named only after a stall armed it', () async {
+    await _inZone(() async {
+      await Future<void>.value();
+      _busy(300);
+    });
+    expect(SlowCalls.take().single, startsWith('call '),
+        reason: 'not armed: no registration stacks (their cost)');
+  });
+
   test('a slow callback, quick ones left out, inner slow work is its own',
       () async {
+    SlowCalls.arm();
     await _inZone(() async {
       // A future callback doing 300 ms of work.
       await Future<void>.value();

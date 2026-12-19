@@ -124,6 +124,8 @@ class PerfDiagnostics {
           (state != null && state != AppLifecycleState.resumed);
       _lifecycleChanged = false;
       if (late >= _stallMs && !away) {
+        // The next stall's async work gets named ([SlowCalls.arm]).
+        SlowCalls.arm();
         _stalls++;
         _stallTotalMs += late;
         if (late > _maxStallMs) _maxStallMs = late;

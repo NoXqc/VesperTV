@@ -184,8 +184,11 @@ The owner's Homatics (LOG-FZA7RM, 1362): idle `MainStall:` of 0.7-0.8 s about on
   registered; `call X` = a callback the zone never saw registered (the engine's frame callback: `_handleBeginFrame`).
   `slow=[none in Dart callbacks]` = the stall was outside Dart callbacks: a GC (`rss` beside it) or the engine.
   `lib/services/slow_calls.dart` = the app zone's run / runUnary / runBinary / register* / createTimer hooks
-  (`AppLog.capture`): one Stopwatch read per callback, one stack capture (return addresses only, turned into text only for
-  a slow one) per registration and timer.
+  (`AppLog.capture`): one Stopwatch read per callback, one stack capture per timer, and per registration only for 2 min
+  after a stall was seen (`SlowCalls.arm`, from the stall tick): the next stall is named. Measured (AOT on the PC,
+  3 async calls + 3 awaits per iteration): plain zone 0.14 us, hooks not armed 0.57 us, armed 5.1 us (a stack per async
+  call ~1.7 us). Not armed = ~0.07 us per callback here, maybe ~0.3 us on the Homatics (~0.3 % of the UI thread at
+  10,000 callbacks a second). A stall before the arming names timers and frame callbacks only.
 - `catalog busy[...]` on `MainStall:` when the catalog ping was slow: the catalog's calls still out, oldest first (sqflite
   runs one database's calls one at a time: the first is running, the rest wait behind it), at most 3 + `+N more`, each
   `operation table in method<-caller N.Ns`, e.g. `catalog busy[query vod_channels in vodTmdbIds<-TrackerSync.syncCatalog
