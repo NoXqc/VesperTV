@@ -7081,6 +7081,22 @@ const Map<String, String> kEl = {
       "Βαθύ μπλε",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "Η αρχική εμφάνιση σε βαθύ μπλε νυχτερινού ουρανού με χρυσά αστέρια και, πού και πού, ένα πεφταστέρι. Απενεργοποιεί το Θέμα παγωμένου γυαλιού και το Μαύρο OLED. Μόνο για αυτό το προφίλ.",
+  "These channels can't be moved here.":
+      "Αυτά τα κανάλια δεν μετακινούνται εδώ.",
+  "Favourites are sorted A–Z: pick Revert to original order to move.":
+      "Τα αγαπημένα είναι ταξινομημένα Α–Ω: επιλέξτε Επαναφορά αρχικής σειράς για μετακίνηση.",
+  "The ticked channels aren't in this group.":
+      "Τα επιλεγμένα κανάλια δεν είναι σε αυτή την ομάδα.",
+  "Move {count} channels to":
+      "Μετακίνηση {count} καναλιών σε",
+  "{count} moved to {group}":
+      "{count} μετακινήθηκαν στο {group}",
+  "Hide these groups":
+      "Απόκρυψη αυτών των ομάδων",
+  "{count} groups hidden":
+      "{count} ομάδες κρυμμένες",
+  "Groups are sorted A–Z: switch to Provider order to move.":
+      "Οι ομάδες είναι ταξινομημένες Α–Ω: αλλάξτε σε Σειρά παρόχου για μετακίνηση.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

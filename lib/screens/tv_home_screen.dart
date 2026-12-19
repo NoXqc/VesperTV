@@ -97,6 +97,7 @@ import '../services/live_group_styles.dart';
 import '../widgets/live_style_picker.dart';
 import '../widgets/live_style_view.dart';
 import '../utils/time_format.dart';
+import '../utils/bulk_move.dart';
 import '../utils/constants.dart';
 import '../utils/display_title.dart';
 import '../utils/route_observer.dart';
@@ -934,6 +935,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             onPressed: () => Navigator.of(context).pop('move_top'),
             child: Text(tr('Move to Top')),
           ),
+          // Live groups: tick several, then move or hide them together.
+          if (category == null)
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('select'),
+              child: Text(tr('Select…')),
+            ),
           // Not on a kid profile: a rename is the playlist's, for every
           // viewer. Movies / TV Shows categories too (di5cord20, Discord,
           // 2026-12-10): renamed on their own tab only.
@@ -1058,6 +1065,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         await _renameLiveGroup(playlistId, title, '');
       case 'new_group':
         await _createMyGroup();
+      case 'select':
+        final g = playlist.tvGroups
+            .where((g) => g.playlistId == playlistId && g.title == title)
+            .firstOrNull;
+        if (g != null) _groupSelection.value = {_groupKey(playlistId, title): g};
       case 'settings':
         await _openSettings();
       case 'lock':
@@ -2652,6 +2664,24 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onPressed: () => Navigator.of(context).pop('group'),
               child: Text(tr('Add to group…')),
             ),
+            // Bulk moves (owner, 2026-12-19): inside the group shown, the
+            // ticked ones keeping their order among themselves.
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('up'),
+              child: Text(tr('Move up')),
+            ),
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('down'),
+              child: Text(tr('Move down')),
+            ),
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('top'),
+              child: Text(tr('Move to Top')),
+            ),
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('move_group'),
+              child: Text(tr('Move to group…')),
+            ),
             TvDialogOption(
               onPressed: () => Navigator.of(context).pop('hide'),
               child: Text(tr('Hide these channels')),
@@ -2680,6 +2710,20 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     if (choice == 'hide') {
       await _hideSelection(ticked.values.toList());
+      return;
+    }
+    if (choice == 'move_group') {
+      await _moveSelectionToGroup(ticked.values.toList());
+      return;
+    }
+    if (choice == 'up' || choice == 'down' || choice == 'top') {
+      await _moveSelection(
+          ticked.keys.toSet(),
+          switch (choice) {
+            'up' => BulkMove.up,
+            'down' => BulkMove.down,
+            _ => BulkMove.top,
+          });
       return;
     }
     final add = choice == 'add';
@@ -2712,6 +2756,207 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     ));
   }
 
+  void _say(String text) {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+          SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+  }
+
+  /// Selection > Move up / Move down / Move to top: the ticked channels of
+  /// the group shown move together, keeping their order among themselves,
+  /// saved where a single Move Up / Down saves (Favourites' own order, an
+  /// own group's, the playlist's per group). The selection stays: press
+  /// again to go on.
+  Future<void> _moveSelection(Set<String> ids, BulkMove how) async {
+    final playlist = context.read<PlaylistManager>();
+    final group = _effectiveLiveGroup(playlist);
+    if (group == null ||
+        group == _historyColorKey ||
+        group == _catchupGroupSentinel ||
+        group == _recentGroupSentinel) {
+      _say(tr("These channels can't be moved here."));
+      return;
+    }
+    final favourites = group == _favoritesGroupSentinel;
+    if (favourites &&
+        _mixFavorites &&
+        playlist.favoriteLiveSort != FavoriteLiveSort.original) {
+      _say(tr('Favourites are sorted A–Z: pick Revert to original order to move.'));
+      return;
+    }
+    final shown = _currentLiveChannels(playlist);
+    final order = [for (final c in shown) c.id];
+    final picked = ids.where(order.contains).toSet();
+    if (picked.isEmpty) {
+      _say(tr("The ticked channels aren't in this group."));
+      return;
+    }
+    final now = bulkMove(order, picked, how);
+    if (favourites) {
+      await playlist.orderFavoriteLiveChannels(now,
+          mixPlaylists: _mixFavorites);
+    } else if (playlist.userGroups.contains(group)) {
+      await playlist.setChannelOrder(shown.first.playlistId, group, now);
+    } else {
+      // A group of several playlists (Mix playlists in groups): each
+      // playlist keeps its own order of it.
+      final byPlaylist = <String, List<String>>{};
+      for (final id in now) {
+        final c = shown.firstWhere((c) => c.id == id);
+        (byPlaylist[c.playlistId] ??= []).add(id);
+      }
+      for (final e in byPlaylist.entries) {
+        await playlist.setChannelOrder(e.key, group, e.value);
+      }
+    }
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  /// Selection > Move to group…: the ticked channels leave their groups for
+  /// one of the viewer's own groups (or a new one). A move, not a copy.
+  Future<void> _moveSelectionToGroup(List<Channel> channels) async {
+    final playlist = context.read<PlaylistManager>();
+    final picked = await showMoveToGroupDialog(
+      context,
+      channelName: '',
+      userGroups: playlist.userGroups,
+      currentGroup: '',
+      providerGroup: '',
+      title: tr('Move {count} channels to', {'count': channels.length}),
+    );
+    final name = picked?.title;
+    if (name == null || !mounted) return;
+    final title = playlist.userGroups.contains(name)
+        ? name
+        : await playlist.createUserGroup(name);
+    final r = await playlist.placeChannels(channels, GroupRef.own(title),
+        copy: false);
+    if (!mounted) return;
+    _endSelection();
+    _say(tr('{count} moved to {group}', {'count': r.changed, 'group': title}));
+  }
+
+  // --- Select… on the groups column -------------------------------------------
+
+  /// Hold OK on a live group > Select… (owner, 2026-12-19): ticked groups by
+  /// [_groupKey], null = not selecting. OK ticks, hold OK = Move up / down /
+  /// to top or Hide, Back ends it. A notifier: a tick never rebuilds the TV
+  /// screen.
+  final _groupSelection = ValueNotifier<Map<String, M3uGroup>?>(null);
+
+  void _toggleGroupSelected(M3uGroup g) {
+    final ticked = Map.of(_groupSelection.value ?? const <String, M3uGroup>{});
+    final key = _groupKey(g.playlistId, g.title);
+    if (ticked.remove(key) == null) ticked[key] = g;
+    _groupSelection.value = ticked;
+  }
+
+  void _endGroupSelection() => _groupSelection.value = null;
+
+  Future<void> _showGroupSelectionOptions() async {
+    final ticked = _groupSelection.value;
+    if (ticked == null) return;
+    final n = ticked.length;
+    final choice = await showGlassMenu<String>(
+      context: context,
+      builder: (context) => GlassMenuDialog(
+        maxWidth: 360,
+        title: Text(tr('{count} selected', {'count': n})),
+        children: [
+          if (n > 0) ...[
+            TvDialogOption(
+              autofocus: true,
+              onPressed: () => Navigator.of(context).pop('up'),
+              child: Text(tr('Move up')),
+            ),
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('down'),
+              child: Text(tr('Move down')),
+            ),
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('top'),
+              child: Text(tr('Move to Top')),
+            ),
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('hide'),
+              child: Text(tr('Hide these groups')),
+            ),
+          ],
+          TvDialogOption(
+            autofocus: n == 0,
+            onPressed: () => Navigator.of(context).pop('done'),
+            child: Text(tr('Stop selecting')),
+          ),
+          TvDialogOption(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Cancel')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'done':
+        _endGroupSelection();
+      case 'hide':
+        for (final g in ticked.values) {
+          _startPendingHide(g.playlistId, g.title);
+        }
+        _endGroupSelection();
+        _say(tr('{count} groups hidden', {'count': n}));
+      case 'up' || 'down' || 'top':
+        await _moveGroupSelection(
+            ticked.keys.toSet(),
+            switch (choice) {
+              'up' => BulkMove.up,
+              'down' => BulkMove.down,
+              _ => BulkMove.top,
+            });
+    }
+  }
+
+  /// The ticked groups move together among the groups the column lists
+  /// (hidden ones keep their slots). A playlist's groups move among its own,
+  /// as Move Up / Down does; with Mix playlists in groups, in the one list.
+  Future<void> _moveGroupSelection(Set<String> keys, BulkMove how) async {
+    final playlist = context.read<PlaylistManager>();
+    if (context.read<AppPreferences>().liveGroupSort != LiveGroupSort.provider) {
+      _say(tr('Groups are sorted A–Z: switch to Provider order to move.'));
+      return;
+    }
+    final shown = _liveColumnGroups(playlist);
+    if (playlist.mixGroupPlaylists) {
+      final order = [
+        for (final g in shown) PlaylistManager.mixedGroupKey(g.playlistId, g.title)
+      ];
+      final picked = {
+        for (final g in shown)
+          if (keys.contains(_groupKey(g.playlistId, g.title)))
+            PlaylistManager.mixedGroupKey(g.playlistId, g.title)
+      };
+      await playlist.setMixedGroupOrder(bulkMove(order, picked, how));
+    } else {
+      final byPlaylist = <String, List<M3uGroup>>{};
+      for (final g in shown) {
+        (byPlaylist[g.playlistId] ??= []).add(g);
+      }
+      for (final e in byPlaylist.entries) {
+        final titles = [for (final g in e.value) g.title];
+        final picked = {
+          for (final g in e.value)
+            if (keys.contains(_groupKey(g.playlistId, g.title))) g.title
+        };
+        if (picked.isEmpty) continue;
+        await playlist.reorderShownGroups(
+            e.key, 'tv', bulkMove(titles, picked, how));
+      }
+    }
+    if (!mounted) return;
+    setState(() {});
+  }
+
   /// Selection > Add to group… (owner, 2026-11-18: custom groups too, not
   /// only Favourites): one of the viewer's own groups or a new one. A copy:
   /// the channels stay in their own groups as well (playlist editor's Copy
@@ -2741,6 +2986,39 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       duration: const Duration(seconds: 3),
     ));
   }
+
+  /// While selecting groups: the same bar.
+  Widget _buildGroupSelectionBar() =>
+      ValueListenableBuilder<Map<String, M3uGroup>?>(
+        valueListenable: _groupSelection,
+        builder: (context, ticked, _) => ticked == null
+            ? const SizedBox.shrink()
+            : Positioned(
+                top: 8,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                            color: Theme.of(context).colorScheme.primary),
+                      ),
+                      child: Text(
+                          tr('{count} selected · OK: tick · Hold OK: see options · Back: done',
+                              {'count': ticked.length}),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ),
+              ),
+      );
 
   /// While selecting: how many are ticked and the keys, over the guide.
   Widget _buildSelectionBar() => ValueListenableBuilder<Map<String, Channel>?>(
@@ -4455,6 +4733,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _endSelection();
       return;
     }
+    if (_groupSelection.value != null) {
+      _endGroupSelection();
+      return;
+    }
     // The magnifier: Back = the first group, beside it (phones keep theirs).
     if (!_compact && _tabSearchFocusNode.hasFocus) {
       _focusFirstGroupRow();
@@ -4858,6 +5140,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _currentChannelFocusNode.dispose();
     _movingChannelFocusNode.dispose();
     _selection.dispose();
+    _groupSelection.dispose();
     _firstLiveChannelFocusNode.dispose();
     _col0Scope.dispose();
     _col1Scope.dispose();
@@ -8972,6 +9255,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   (_movingChannel != null || _movingGroupKey != null))
                 _buildTouchMoveBar(),
               _buildSelectionBar(),
+              _buildGroupSelectionBar(),
             ],
           ),
         ),
@@ -10588,14 +10872,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             group.playlistId, group.title)),
                         liveStyleId: _liveStyleIdOf(playlist.groupColorOf(
                             group.playlistId, group.title)),
-                        onTap: () => _ifGroupOpen(
-                            playlist,
-                            group,
-                            () => _onGroupSelected(group.title,
-                                playlistId: group.playlistId)),
+                        onTap: () => _groupSelection.value != null
+                            ? _toggleGroupSelected(group)
+                            : _ifGroupOpen(
+                                playlist,
+                                group,
+                                () => _onGroupSelected(group.title,
+                                    playlistId: group.playlistId)),
                         onHighlight: () => _onGroupHighlighted(group.title),
-                        onLongPress: () =>
-                            _showGroupOptions(group.playlistId, group.title),
+                        onLongPress: () => _groupSelection.value != null
+                            ? _showGroupSelectionOptions()
+                            : _showGroupOptions(group.playlistId, group.title),
+                        iconWrap: (icon) => _GroupSelectionIcon(
+                            _groupSelection,
+                            _groupKey(group.playlistId, group.title),
+                            icon),
                         moving: _movingGroupKey ==
                             _groupKey(group.playlistId, group.title),
                         onMove: (delta) => _moveGroupStep(
@@ -13828,10 +14119,15 @@ class _GroupRow extends StatefulWidget {
     this.tint,
     this.liveStyleId,
     this.detail,
+    this.iconWrap,
   });
 
   final IconData icon;
   final String label;
+
+  /// Select… on the groups column: the row's icon, or its tick while
+  /// selecting ([_GroupSelectionIcon]).
+  final Widget Function(Widget icon)? iconWrap;
 
   /// A small line under [label] (Mix playlists in groups: its playlist).
   final String? detail;
@@ -14037,7 +14333,7 @@ class _GroupRowState extends State<_GroupRow> {
 
     // Compact UI: one size smaller (see _SelectableRow).
     final fontSize = _compactUi ? (widget.fontSize ?? 14) - 1 : widget.fontSize;
-    final iconWidget = Stack(
+    final plainIcon = Stack(
       clipBehavior: Clip.none,
       children: [
         Icon(widget.moving ? Icons.swap_vert : widget.icon,
@@ -14051,6 +14347,7 @@ class _GroupRowState extends State<_GroupRow> {
           ),
       ],
     );
+    final iconWidget = widget.iconWrap?.call(plainIcon) ?? plainIcon;
 
     return Opacity(
       opacity: widget.isPendingHide ? 0.4 : 1.0,
@@ -18226,6 +18523,30 @@ class _TimelineKeyboardKeyState extends State<_TimelineKeyboardKey> {
 /// row's logo.
 /// The gold check on a ticked row while selecting (hold OK > Select);
 /// nothing otherwise. Listens itself: a tick repaints only this.
+/// A live group's icon, or its tick while Select… on the groups column runs.
+class _GroupSelectionIcon extends StatelessWidget {
+  const _GroupSelectionIcon(this.selection, this.id, this.icon);
+  final ValueListenable<Map<String, M3uGroup>?> selection;
+  final String id;
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<Map<String, M3uGroup>?>(
+        valueListenable: selection,
+        builder: (context, ticked, _) => ticked == null
+            ? icon
+            : Icon(
+                ticked.containsKey(id)
+                    ? Icons.check_circle
+                    : Icons.radio_button_unchecked,
+                size: 20,
+                color: ticked.containsKey(id)
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.white38),
+      );
+}
+
 class _SelectionCheck extends StatelessWidget {
   const _SelectionCheck(this.selection, this.id);
   final ValueListenable<Map<String, Channel>?> selection;

@@ -112,6 +112,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "bf37fb34beef4ad6",
+    "category": "Live TV",
+    "title": "Move or hide several channels or groups at once",
+    "answer": "Select… ticks the row you held; OK ticks or unticks others, Back stops. Then hold OK for the options. Channels: Add to / Remove from Favourites, Add to group… (a copy), Move up, Move down, Move to Top (inside the group shown, the ticked ones keep their order among themselves; press again to go on), Move to group… (they leave their groups for one of your own groups) and Hide these channels. Groups (hold OK on a live group → Select…): Move up, Move down, Move to Top and Hide these groups. Hidden groups keep their place. When the groups (or a mixed Favourites list) are sorted A–Z nothing moves: switch back to Provider order (or Revert to original order) first.",
+    "controls": "Hold OK on a channel or a live group → Select…",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "22f8552701e03c5f",
     "category": "Live TV",
     "title": "A link that plays one channel (deep link)",

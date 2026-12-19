@@ -6951,6 +6951,22 @@ const Map<String, String> kPl = {
       "Głęboki błękit",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
       "Oryginalny wygląd na głębokim błękicie nocnego nieba ze złotymi gwiazdami i od czasu do czasu spadającą gwiazdą. Wyłącza Motyw szronu i Czerń OLED. Tylko dla tego profilu.",
+  "These channels can't be moved here.":
+      "Tych kanałów nie można tu przenieść.",
+  "Favourites are sorted A–Z: pick Revert to original order to move.":
+      "Ulubione są posortowane od A do Z: wybierz Przywróć oryginalną kolejność, aby je przenosić.",
+  "The ticked channels aren't in this group.":
+      "Zaznaczonych kanałów nie ma w tej grupie.",
+  "Move {count} channels to":
+      "Przenieś {count} kanałów do",
+  "{count} moved to {group}":
+      "Przeniesiono {count} do {group}",
+  "Hide these groups":
+      "Ukryj te grupy",
+  "{count} groups hidden":
+      "Ukryto {count} grup",
+  "Groups are sorted A–Z: switch to Provider order to move.":
+      "Grupy są posortowane od A do Z: przełącz na Kolejność dostawcy, aby je przenosić.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -2574,3 +2574,26 @@ Owner's box (1352): the AI sort by streaming service placed almost nothing; his 
   `skipped_no_tmdb` kept with the same number), `unknown`. The `streaming` action for refs uses the same fallback
   (`matched_by_name`, `not_found_on_tmdb`). vesper_help topic vod_groups says so.
 - Tests: test/streaming_by_name_test.dart (10); streaming_sort_job / vod_groups_tool counts updated for the search.
+
+## Select…: bulk moves for channels and groups (2026-12-19, Claude, `claude/select-bulk-moves`)
+Owner (via El Capitain): Select… (hold OK on a channel) had Favourites / Add to group… / Hide; now bulk moves too, and
+Select… on the live groups column.
+- `utils/bulk_move.dart`: `bulkMove(items, picked, up|down|top)` (each ticked run one place, keeping their order; top =
+  ticked first in their order) and `withShownOrder` (the shown entries reordered, the rest (hidden) in their slots).
+- Channels (`_moveSelection`): on the list as the TV shows it (`_currentLiveChannels`); Favourites ->
+  `orderFavoriteLiveChannels` (refused with a message when a mixed Favourites list is sorted A–Z: "pick Revert to original
+  order"), an own group -> `setChannelOrder` once, a provider group -> `setChannelOrder` per playlist (Mix playlists in
+  groups: each playlist keeps its own order). History / Catch-up / Recent: "can't be moved here". The selection stays
+  (press again). Move to group… = `placeChannels(copy: false)` into an own group (new one possible). "Move to
+  Favourites" is the existing Add to Favourites (not added twice).
+- Groups (`_groupSelection`, `_GroupRow.iconWrap` = `_GroupSelectionIcon`): hold OK on a live group > Select…; OK ticks,
+  hold OK = Move up / Move down / Move to Top / Hide these groups (`_startPendingHide` each), Back ends; the same top bar.
+  Order on the column's list (`_liveColumnGroups`): mixed -> `setMixedGroupOrder`, else
+  `PlaylistManager.reorderShownGroups` per playlist (hidden groups keep their slots). Refused while the groups are
+  sorted A–Z ("switch to Provider order"). Live TV only (Movies / TV Shows categories: not done).
+- `liveViewSignature` covers all of it already (group order, channelOrderVersion, favourites order): tested.
+- 8 strings x 8; remote.html row + guide.json.
+- Tests: select_bulk_moves_test (6: bulkMove / withShownOrder; real M3U playlist groups with a hidden one, channels,
+  favourites, each read back by a new PlaylistManager on the same storage = after a restart, signature changes),
+  select_hide_history_test (+3 on the TV: channel Move to Top / Move down, groups Select… + Move to Top + Back, sorted
+  A–Z refused).
