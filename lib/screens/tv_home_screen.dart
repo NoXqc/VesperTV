@@ -1596,8 +1596,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   /// The own groups in the Movies / TV Shows groups column, after All.
   List<Widget> _myVodGroupRailRows(PlaylistManager playlist,
-          {required bool collapsed, required bool showCounts}) =>
-      [
+      {required bool collapsed, required bool showCounts}) {
+    // The saved groups are read on first use (off the UI isolate when big):
+    // the column asks too, or after a restart it listed none until something
+    // else read them (owner, 2026-12-19: "this morning they were wiped", back
+    // after an AI listed them).
+    unawaited(playlist.ensureVodGroupsRead());
+    return [
         for (final g in playlist.vodGroupsOf(_vodKind))
           _GroupRow(
             key: ValueKey(_groupKey(_myVodGroupsId, g.title)),
@@ -1614,6 +1619,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
           ),
       ];
+  }
 
   /// The own groups' rows after Favourites, posters like a category's
   /// (each group's first titles, `PlaylistManager.vodGroupItems`). Hold OK

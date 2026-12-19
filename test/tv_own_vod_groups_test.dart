@@ -52,7 +52,7 @@ void main() {
   });
 
   Future<_OwnGroupsPlaylist> pumpMovies(WidgetTester tester,
-      {bool hideCategories = false}) async {
+      {bool hideCategories = false, bool fromStorage = false}) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -68,6 +68,16 @@ void main() {
     await playlist
         .addToVodGroup('vod', 'Netflix', ['p::xt_vod_0', 'p::xt_vod_3']);
     if (hideCategories) await playlist.setVodCategoriesHidden('vod', true);
+    if (fromStorage) {
+      // A restart: the groups are only in storage, read again on first use
+      // (owner, 2026-12-19: gone after a restart, back after an AI listed
+      // them). This fake never loads rows, so only the column can ask.
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(storage.getMyVodGroups(), contains('Netflix'),
+          reason: 'saved before the restart');
+      playlist.applyActiveViewer();
+      expect(playlist.vodGroupsOf('vod'), isEmpty, reason: 'not read yet');
+    }
     final playback = PlaybackService(storage, playlist);
     final epg = GuideEpg(storage);
     final viewers = ViewerProfileService(storage, playlist, playback);
@@ -117,6 +127,13 @@ void main() {
     }
     return playlist;
   }
+
+  testWidgets('after a restart the groups column reads the saved groups',
+      (tester) async {
+    final playlist = await pumpMovies(tester, fromStorage: true);
+    expect(playlist.vodGroupsOf('vod').map((g) => g.title), ['Netflix']);
+    expect(groupRow('Netflix'), findsOneWidget);
+  });
 
   testWidgets('a row of its titles near Favourites, an entry in the groups',
       (tester) async {

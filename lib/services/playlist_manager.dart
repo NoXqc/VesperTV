@@ -5162,6 +5162,9 @@ class PlaylistManager extends ChangeNotifier {
   final Map<String, String> _vodRowsKey = {};
   final Map<String, Future<void>> _vodRowsLoading = {};
 
+  /// When a load that found no title may be tried again, by kind.
+  final Map<String, DateTime> _vodRowsRetryAt = {};
+
   /// Titles a group's row shows.
   static const vodGroupRowItems = 60;
 
@@ -5196,6 +5199,8 @@ class PlaylistManager extends ChangeNotifier {
     final key = '${_storage.getActiveViewerId()}|$_vodGroupsGen|'
         '${_enabledSessionsSorted.map((s) => s.profile.id).join(',')}';
     if (_vodRowsKey[kind] == key) return;
+    final retryAt = _vodRowsRetryAt[kind];
+    if (retryAt != null && DateTime.now().isBefore(retryAt)) return;
     final running = _vodRowsLoading[kind];
     if (running != null) return running;
     final groups = List.of(_myVodGroups.of(kind).groups);
@@ -5219,7 +5224,19 @@ class PlaylistManager extends ChangeNotifier {
       }
       _vodRows.removeWhere((k, _) => k.startsWith('$kind\u0000'));
       _vodRows.addAll(rows);
-      _vodRowsKey[kind] = key;
+      // Every group with titles came back empty (its playlists' catalogs
+      // not there yet, a read refused): not kept, so the next look tries
+      // again (at most every 30 s) instead of showing no groups until the
+      // groups change.
+      final allEmpty = groups.any((g) => g.count > 0) &&
+          rows.values.every((r) => r.isEmpty);
+      if (allEmpty) {
+        _vodRowsRetryAt[kind] = DateTime.now().add(const Duration(seconds: 30));
+        debugPrint('Own groups: ${groups.length} $kind group(s), no title '
+            'found in the catalog yet');
+      } else {
+        _vodRowsKey[kind] = key;
+      }
       notifyListeners();
     }();
     _vodRowsLoading[kind] = load;
