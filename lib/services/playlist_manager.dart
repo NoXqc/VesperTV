@@ -5451,11 +5451,19 @@ class PlaylistManager extends ChangeNotifier {
   /// True if *any* enabled Xtream playlist, or M3U link, is due for a full
   /// sync — see `PlaylistSession.needsFullSync`. main.dart checks this once at
   /// startup to decide whether to block behind [runFullCatalogSync].
-  bool needsFullSync() => _loadedSessionsSorted.any((s) => s.needsFullSync());
+  ///
+  /// Only the playlists the viewer in use sees ([_enabledSessionsSorted]):
+  /// one turned off in this profile but on in another stays loaded for the
+  /// household, and asked "Update content now?" at every launch of the
+  /// profile that doesn't use it (owner, 2026-12-19: "the playlist has
+  /// always been off"). Update Content itself, the closed-app job and the
+  /// other profile's own launches still update it.
+  bool needsFullSync() =>
+      _enabledSessionsSorted.any((s) => s.needsFullSync());
 
   /// Every playlist that needs a full sync has "Update automatically" on
   /// ([PlaylistProfile.autoSync]): launch runs it without asking.
-  bool dueSyncIsAutomatic() => _loadedSessionsSorted
+  bool dueSyncIsAutomatic() => _enabledSessionsSorted
       .where((s) => s.needsFullSync())
       .every((s) => s.profile.autoSync);
 

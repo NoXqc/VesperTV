@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/playlist_profile.dart';
+import 'package:nox_iptv/models/viewer_profile.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/content_updates.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
@@ -109,6 +110,36 @@ void main() {
     expect(s.needsFullSync(), isTrue, reason: 'tried again after a day');
     await storage.setXtreamInactiveAt('gone', null);
     expect(s.needsFullSync(), isTrue);
+  });
+
+  // Owner, 2026-12-19: a playlist turned off in his profile, on in another
+  // (so still loaded for the household), kept the launch question coming.
+  test('a playlist off in this profile is not asked about at launch',
+      () async {
+    await storage.setViewerProfiles([
+      ViewerProfile.main(),
+      ViewerProfile(
+          id: 'wife',
+          name: 'Wife',
+          colorIndex: 1,
+          isRestricted: false,
+          createdAt: DateTime(2026))
+    ]);
+    final manager = PlaylistManager(storage, CatalogDatabase());
+    addTearDown(manager.dispose);
+    await manager.addPlaylist(profile(id: 'mine', days: 1));
+    await manager.addPlaylist(profile(id: 'theirs', hours: 1));
+    await storage.setLastFullSyncAt('mine', DateTime.now());
+    await storage.setLastFullSyncAt(
+        'theirs', DateTime.now().subtract(const Duration(hours: 2)));
+    expect(manager.needsFullSync(), isTrue);
+    await manager.setPlaylistShown('theirs', false);
+    expect(manager.profiles.firstWhere((p) => p.id == 'theirs').enabled,
+        isTrue,
+        reason: 'still on for the household (another profile may use it)');
+    expect(manager.needsFullSync(), isFalse);
+    await manager.setPlaylistShown('theirs', true);
+    expect(manager.needsFullSync(), isTrue);
   });
 
   test('the expired error still reads as before', () {
