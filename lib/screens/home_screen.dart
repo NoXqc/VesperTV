@@ -3020,6 +3020,10 @@ class _Backdrop extends StatelessWidget {
     } else {
       child = const SizedBox.expand(key: ValueKey('none'));
     }
+    // Nothing to darken (a phone, a card without art): no scrim. Over black
+    // it never showed; over Deep blue it drew a black box on Home (owner's
+    // iPhone-sized photo, 2026-12-19).
+    final darken = teamGame || art || wall != null || glow;
     // The darkening over the art, baked into one small image per look
     // (BakedBackdrop, CLAUDE.md §10 rule 19): two full-screen gradients
     // drawn live cost most of Home's ~50 ms frames on the Homatics
@@ -3035,7 +3039,7 @@ class _Backdrop extends StatelessWidget {
         switchInCurve: Curves.easeOut,
         child: child,
       ),
-      BakedBackdrop(layers: scrim),
+      if (darken) BakedBackdrop(layers: scrim),
     ]);
   }
 
