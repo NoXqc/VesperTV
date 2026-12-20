@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 
@@ -90,6 +92,7 @@ class ViewerProfileService extends ChangeNotifier {
     if (setEquals(next, _hiddenHere)) return;
     _hiddenHere = next;
     notifyListeners();
+    unawaited(_playlistManager.profilesHereChanged());
   }
 
   /// The profiles a viewer can pick on this device (Who is watching?, Home's
@@ -131,6 +134,7 @@ class ViewerProfileService extends ChangeNotifier {
     }
     await _storage.setProfilesHiddenHere(_hiddenHere);
     notifyListeners();
+    unawaited(_playlistManager.profilesHereChanged());
     return true;
   }
 

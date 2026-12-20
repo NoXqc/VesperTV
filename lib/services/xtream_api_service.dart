@@ -167,8 +167,7 @@ class XtreamApiService {
     }
     final status = userInfo['status'] as String?;
     if (status != 'Active') {
-      throw Exception(tr('Xtream account is not active (status: {status})',
-          {'status': status}));
+      throw XtreamAccountInactive(status);
     }
     final rawMaxConnections =
         int.tryParse(userInfo['max_connections']?.toString() ?? '');
@@ -893,4 +892,19 @@ class XtreamHttpError implements Exception {
   final String message;
   @override
   String toString() => 'Exception: $message';
+}
+
+/// The panel answered, the login is right, but the account isn't active
+/// (Expired, Disabled, Banned...). Update Content can't do anything until the
+/// provider renews it: the launch question waits a day for such a playlist
+/// (`PlaylistSession.inactiveWait`; owner, 2026-12-19: asked at every launch,
+/// five Update Contents in a row, an expired playlist was the cause).
+class XtreamAccountInactive implements Exception {
+  const XtreamAccountInactive(this.status);
+
+  final String? status;
+
+  @override
+  String toString() => 'Exception: ${tr(
+      'Xtream account is not active (status: {status})', {'status': status})}';
 }

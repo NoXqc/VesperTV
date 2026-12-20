@@ -116,6 +116,7 @@ import 'widgets/sleep_timer_picker.dart';
 import 'widgets/tv_canvas.dart';
 import 'services/ci_tour.dart';
 import 'services/playlist_manager.dart';
+import 'services/playlists_here.dart';
 import 'services/playlist_session.dart';
 import 'services/storage_service.dart';
 import 'services/game_reminders.dart';
@@ -2535,7 +2536,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     // playlist); the splash pre-load runs them all together.
     final loads = <Future<void> Function()>[];
     for (final profile in _playlistManager.profiles
-        .where((p) => p.enabled && _playlistManager.catalogInDbFor(p.id))) {
+        .where((p) =>
+            PlaylistsHere.used(_storage, p) &&
+            _playlistManager.catalogInDbFor(p.id))) {
       final vodNames = _playlistManager.vodGroups
           .where((g) => g.playlistId == profile.id && !g.isHidden)
           .map((g) => g.title)
@@ -2919,7 +2922,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   DateTime? _oldestLastFullSyncAt() {
     DateTime? oldest;
     for (final profile
-        in _playlistManager.profiles.where((p) => p.enabled && p.isXtream)) {
+        in _playlistManager.shownProfiles.where((p) => p.isXtream)) {
       final at = _storage.getLastFullSyncAt(profile.id);
       if (at == null) return null;
       if (oldest == null || at.isBefore(oldest)) oldest = at;
