@@ -191,9 +191,20 @@ class AppLog {
   /// by the app's sync service; null = none (no sync service yet).
   static Future<String> Function()? syncSection;
 
+  /// Longest Send log waits for the Storage section.
+  static const storageWait = Duration(seconds: 4);
+
+  /// How long the last [collect] took, by part (for its own log line).
+  static String lastCollectTimings = '';
+
+  /// Tests: stands in for the Storage section.
+  @visibleForTesting
+  static Future<String> Function()? debugStorageSection;
+
   /// Everything a send would contain, before redaction: device lines,
   /// this session, the previous session's tail, and (Android) logcat.
   static Future<String> collect() async {
+    final watch = Stopwatch()..start();
     final out = StringBuffer();
     out.writeln('== Device');
     for (final line in await _deviceLines()) {
@@ -225,7 +236,19 @@ class AppLog {
       } catch (_) {}
     }
     out.writeln();
-    out.write(await AppStorage.diagnostics());
+    // The Storage section walks every folder and counts the catalog's and
+    // guide's rows: on a box with a big catalog that held Send log for a
+    // long time (owner, 2026-12-19: "takes long to send", since the Storage
+    // section came on 12-18). At most [storageWait]; the rest says so.
+    final storageWatch = Stopwatch()..start();
+    try {
+      out.write(await (debugStorageSection ?? AppStorage.diagnostics)()
+          .timeout(storageWait));
+    } on TimeoutException {
+      out.writeln('== Storage\n(not measured in ${storageWait.inSeconds} s: '
+          'Settings > Backup & devices > Storage shows it)');
+    }
+    lastCollectTimings = 'storage ${storageWatch.elapsedMilliseconds} ms';
     if (Platform.isAndroid) {
       out.writeln();
       out.writeln(await EpisodeAlertsBackground.diagnostics());
@@ -242,6 +265,9 @@ class AppLog {
       out.writeln('== Android logcat (this process, without the app\'s own lines)');
       out.writeln(await _logcat());
     }
+    lastCollectTimings =
+        'built in ${watch.elapsedMilliseconds} ms ($lastCollectTimings)';
+    debugPrint('SendLog: $lastCollectTimings, ${(out.length / 1024).round()} KB');
     return out.toString();
   }
 
@@ -369,6 +395,7 @@ class AppLog {
     final trimmed = body.length > 900 * 1024
         ? body.sublist(body.length - 900 * 1024)
         : body;
+    final watch = Stopwatch()..start();
     final res = await http
         .post(Uri.parse('$kPairRelayBase/api/log'),
             headers: {
@@ -378,6 +405,10 @@ class AppLog {
             },
             body: trimmed)
         .timeout(const Duration(seconds: 30));
+    // In the next log: how long the upload took (the relay answers once the
+    // log is saved and forwarded).
+    debugPrint('SendLog: $code sent, ${(trimmed.length / 1024).round()} KB '
+        'in ${watch.elapsedMilliseconds} ms (HTTP ${res.statusCode})');
     if (res.statusCode == 429) throw const TooManyLogsException();
     if (res.statusCode != 204 && res.statusCode != 200) {
       throw HttpException('HTTP ${res.statusCode}');
