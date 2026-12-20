@@ -131,12 +131,13 @@ class SourceSummary {
   int _bppCount = 0;
   double? get bitsPerPixel => _bppCount == 0 ? null : _bppSum / _bppCount;
 
-  double _deliverySum = 0;
-  int _deliveryCount = 0;
+  double _deliveredBits = 0;
+  double _neededBits = 0;
 
-  /// Download / bitrate, averaged over the seconds both were known.
+  /// All it downloaded / all its bitrate asked for, over the seconds both
+  /// were known (not an average of bursty seconds).
   double? get delivery =>
-      _deliveryCount == 0 ? null : _deliverySum / _deliveryCount;
+      _neededBits <= 0 ? null : _deliveredBits / _neededBits;
 
   Map<String, Object?>? picture;
   String? audio;
@@ -172,8 +173,8 @@ class SourceSummary {
       bitrateMin = bitrateMin == null ? bitrate : min(bitrateMin!, bitrate);
       bitrateMax = bitrateMax == null ? bitrate : max(bitrateMax!, bitrate);
       if (download != null) {
-        _deliverySum += download / bitrate;
-        _deliveryCount++;
+        _deliveredBits += download;
+        _neededBits += bitrate;
       }
     }
     if (bitsPerPixel != null && bitsPerPixel > 0) {

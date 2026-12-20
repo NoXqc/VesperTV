@@ -183,6 +183,23 @@ function take(s) {
   draw();
 }
 
+function window30() { const t = samples.length ? samples[samples.length - 1].t - 30000 : 0; return samples.filter((x) => x.t >= t); }
+function delivery30() {
+  const win = window30();
+  const av = last('av');
+  const nds = win.map((x) => x.nd).filter((v) => v != null && v > 0);
+  if (av == null || !nds.length) return null;
+  return av / (nds.reduce((a, b) => a + b, 0) / nds.length);
+}
+// Falling = more than 1 s less buffered than 30 s ago.
+function bufferFalling() {
+  const bfs = window30().map((x) => x.bf).filter((v) => v != null);
+  return bfs.length >= 2 && bfs[bfs.length - 1] < bfs[0] - 1000;
+}
+function waitClass(wait, bf) {
+  if (wait >= 10000 || (wait >= 1000 && bf != null && wait >= bf - 2000)) return 'bad';
+  return wait >= 5000 ? 'warn' : '';
+}
 function last(k) { for (let i = samples.length - 1; i >= 0; i--) if (samples[i][k] != null) return samples[i][k]; return null; }
 
 function draw() {
@@ -193,14 +210,18 @@ function draw() {
   $('sub').textContent = info.channel + (info.playlist ? ' · ' + info.playlist : '');
   const dl = last('dl'), nd = last('nd');
   $('vDl').textContent = mbps(dl); $('vNd').textContent = mbps(nd);
-  const ratio = dl != null && nd ? dl / nd : null;
+  // Delivery: the last 30 s downloaded over the bitrate of the same 30 s
+  // (live TS comes in bursts). Red only while the buffer also falls.
+  const ratio = delivery30();
   const rv = $('vRatio');
   rv.textContent = ratio == null ? '–' : (ratio * 100).toFixed(0) + ' %';
-  rv.className = 'v ' + (ratio == null ? '' : ratio >= 1 ? 'good' : ratio >= 0.9 ? 'warn' : 'bad');
-  $('vBf').textContent = secs(last('bf'));
+  rv.className = 'v ' + (ratio == null ? '' : ratio >= 1 ? 'good' : ratio < 0.9 && bufferFalling() ? 'bad' : '');
+  const bf = last('bf');
+  $('vBf').textContent = secs(bf);
+  // The longest wait matters next to what was buffered.
   const wait = info.waitMs || 0;
   $('vWait').textContent = secs(wait);
-  $('vWait').className = 'v ' + (wait >= 3000 ? 'bad' : wait >= 1000 ? 'warn' : '');
+  $('vWait').className = 'v ' + waitClass(wait, bf);
   const rb = last('rb'), rbm = last('rbm');
   $('vRb').textContent = rb == null ? '–' : rb + (rbm ? ' · ' + secs(rbm) : '');
   $('vRc').textContent = last('rc') ?? '–';

@@ -9,6 +9,7 @@ class StreamSample {
   const StreamSample({
     required this.atMs,
     this.downloadBps,
+    this.averageBps,
     this.needBps,
     this.needSource,
     this.declaredBps,
@@ -27,6 +28,10 @@ class StreamSample {
 
   /// Downloaded over the last 5 s, and what the stream plays at.
   final double? downloadBps;
+
+  /// Downloaded over the last 30 s (the delivery figure: live TS comes in
+  /// bursts, a few seconds say little).
+  final double? averageBps;
   final double? needBps;
 
   /// Where [needBps] (the stream's bitrate) comes from: 'm' measured from
@@ -55,6 +60,7 @@ class StreamSample {
   Map<String, Object?> toJson() => {
         't': atMs,
         if (downloadBps != null) 'dl': downloadBps!.round(),
+        if (averageBps != null) 'av': averageBps!.round(),
         if (needBps != null) 'nd': needBps!.round(),
         if (needSource != null) 'ns': needSource,
         if (declaredBps != null) 'dc': declaredBps!.round(),

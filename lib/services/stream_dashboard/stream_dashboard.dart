@@ -406,6 +406,37 @@ class _Followed {
   String? _sourceSig;
   int? _lastAt;
   int? _prevDropped;
+  int? _prevRendered, _prevRenderedAt;
+  double? _fpsEma;
+
+  /// Frames per second from the player's rendered-frames counter, for a
+  /// stream that says nothing (no declared rate, no timestamps read: owner's
+  /// TVA Sports on box 1366): frames shown per second while it plays,
+  /// smoothed over ~5 s, snapped to a usual rate when close (25 / 29.97 /
+  /// 30 / 50 / 59.94 / 60...).
+  double? _countFps(int at, int? rendered, bool playing) {
+    final was = _prevRendered, wasAt = _prevRenderedAt;
+    _prevRendered = rendered;
+    _prevRenderedAt = at;
+    if (rendered == null || was == null || wasAt == null) return _shownFps;
+    final dt = at - wasAt, frames = rendered - was;
+    if (!playing || dt <= 0 || dt > 5000 || frames <= 0) return _shownFps;
+    final rate = frames * 1000 / dt;
+    if (rate > 240) return _shownFps;
+    final a = 1 - exp(-dt / 5000);
+    _fpsEma = _fpsEma == null ? rate : _fpsEma! + a * (rate - _fpsEma!);
+    return _shownFps;
+  }
+
+  double? get _shownFps {
+    final f = _fpsEma;
+    if (f == null) return null;
+    for (final usual in const [23.976, 24, 25, 29.97, 30, 50, 59.94, 60]) {
+      if ((f - usual).abs() <= usual * 0.03) return usual.toDouble();
+    }
+    return double.parse(f.toStringAsFixed(1));
+  }
+
   int? _playerId;
   String? _channelId;
   int? _bytes;
@@ -435,6 +466,9 @@ class _Followed {
       _counters = {};
       _pictureSig = null;
       _prevDropped = null;
+      _prevRendered = null;
+      _prevRenderedAt = null;
+      _fpsEma = null;
     }
     final m = await d.readStats(id);
     if (m == null) return;
@@ -477,8 +511,14 @@ class _Followed {
     rose('tsJumps', StreamEventKind.jump, (by) => '$by');
     // The picture: a mark when it changes (after the first reading).
     final w = n('width'), h = n('height');
-    final fps = (m['frameRate'] as num?)?.toDouble() ??
-        (m['ptsFps'] as num?)?.toDouble();
+    double? known(String k) => switch ((m[k] as num?)?.toDouble()) {
+          final v? when v > 0 => v,
+          _ => null,
+        };
+    final value = p.controller.value;
+    final counted =
+        _countFps(at, n('rendered'), value.isPlaying && !value.isBuffering);
+    final fps = known('frameRate') ?? known('ptsFps') ?? counted;
     final codec = DataPoolOverlay.videoCodec(
         m['codecs'] as String?, m['mime'] as String?);
     final hdr = (m['streamHdr'] as String?) ?? (m['decoderHdr'] as String?);
@@ -519,6 +559,7 @@ class _Followed {
     history.add(StreamSample(
       atMs: at,
       downloadBps: reading.downloadBps,
+      averageBps: reading.averageBps,
       needBps: need,
       needSource: switch (reading.needSource) {
         StreamNeedSource.measured => 'm',

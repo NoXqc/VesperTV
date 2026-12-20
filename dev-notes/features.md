@@ -2620,3 +2620,8 @@ playing", like Dispatcharr's / Tuliprox's Grafana panels but from the player's s
   longest run without bytes, last picture / audio. 10 sources per channel, 3 channels, cleared on `stop()`. Sorted by
   average bitrate, a bar against the top one, the playing one tagged. Not split: a Dispatcharr switch that keeps the
   same URL (its reconnect) stays one source.
+- Box 1366 round (owner, TVA Sports: no fps, so no bits per pixel; 68 % red with 11-14 s buffered; a 3 s wait red):
+  fps falls back to the `rendered` counter (frames / s while playing and not buffering, EMA ~5 s, snapped to a usual
+  rate within 3 %); Delivery = the 30 s download average (`av`) over the mean bitrate of the same 30 s, red only under
+  90 % while the buffer fell more than 1 s in those 30 s, green from 100 %, else plain; Longest wait red at >= 10 s
+  or within 2 s of what was buffered, amber >= 5 s. Compare's delivery = total downloaded / total bitrate.

@@ -76,6 +76,16 @@ void main() {
       expect(c.channels.map((c) => c.name), ['TSN 2', 'TSN 3', 'TSN 4']);
     });
 
+    test('delivery = all downloaded / all needed, not a mean of bursts', () {
+      final s = StreamCompare().sourceFor(
+          channelName: 'TVA Sports', sourceKey: 'a', label: 'a', atMs: 0);
+      // A bursty live stream: 0, 0, then 3x the bitrate.
+      for (final dl in [0.0, 0.0, 15e6]) {
+        s.add(atMs: 0, sinceMs: 1000, bitrate: 5e6, download: dl, bytes: 1);
+      }
+      expect(s.delivery, closeTo(1.0, 0.001));
+    });
+
     test('a source sums only its own seconds; waits and counters', () {
       final c = StreamCompare();
       final s = c.sourceFor(
@@ -210,6 +220,36 @@ void main() {
       expect(words['bitrate'], 'Bitrate');
       expect(words['needs'], 'Bitrate', reason: 'the download chart too');
       expect(words['bpp'], contains('{n}'));
+    });
+
+    test('no declared fps: counted from the rendered frames, then bpp',
+        () async {
+      dash.overlayOn = () => true;
+      stats.remove('frameRate');
+      stats['bitrate'] = 6000000;
+      stats['rendered'] = 0;
+      controller.value = controller.value.copyWith(isPlaying: true);
+      for (var i = 0; i < 8; i++) {
+        stats['rendered'] = (stats['rendered'] as int) + (i.isEven ? 49 : 51);
+        await second();
+      }
+      final json = jsonEncode(dash.state('main', 0));
+      expect(json, contains('"fps":"50"'));
+      final last = dash.historyOf('main')!.samplesSince(0).last.toJson();
+      expect(last['bp'], closeTo(6000000 / (1920 * 1080 * 50), 0.0001));
+    });
+
+    test('paused: the frame counter standing still says nothing', () async {
+      dash.overlayOn = () => true;
+      stats.remove('frameRate');
+      stats['rendered'] = 100;
+      for (var i = 0; i < 4; i++) {
+        await second();
+      }
+      final json = jsonEncode(dash.state('main', 0));
+      expect(json, isNot(contains('"fps"')));
+      final last = dash.historyOf('main')!.samplesSince(0).last.toJson();
+      expect(last.containsKey('bp'), isFalse);
     });
 
     test('Compare: each source of the channel keeps its own numbers', () async {
