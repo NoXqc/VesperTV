@@ -5,6 +5,7 @@ import 'package:nox_iptv/screens/settings/settings_menu_screen.dart';
 import 'package:nox_iptv/services/guide_games.dart';
 import 'package:nox_iptv/services/music/ytm_client.dart';
 import 'package:nox_iptv/services/recording_service.dart';
+import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/wide_card_art.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -21,6 +22,10 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // host would show Download buttons the screens' tests never had; the
   // downloader has its own tests.
   RecordingService.debugDownloadsSupported = false;
+  // Empty settings = a new install's look (Dark / Gold, OLED black, no
+  // column lines); the old tests expect the old defaults
+  // (new_install_look_test has the new ones).
+  StorageService.debugDecideNewLook = false;
   // Settings rows show without opening their section (the folds have their
   // own test: settings_folds_test.dart).
   debugFoldSettingsSections = false;
