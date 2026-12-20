@@ -7049,6 +7049,22 @@ const Map<String, String> kUk = {
       "Ваші групи заповнені: спершу приберіть кілька назв.",
   "{group} created. Hold OK on a movie or show > Add to group… to add titles.":
       "{group} створено. Утримуйте OK на фільмі чи серіалі > Додати до групи…, щоб додати назви.",
+  "These channels can't be moved here.":
+      "Ці канали не можна перемістити сюди.",
+  "Favourites are sorted A–Z: pick Revert to original order to move.":
+      "Обране відсортовано від А до Я: виберіть Повернути початковий порядок, щоб переміщувати.",
+  "The ticked channels aren't in this group.":
+      "Позначених каналів немає в цій групі.",
+  "Move {count} channels to":
+      "Перемістити {count} каналів до",
+  "{count} moved to {group}":
+      "{count} переміщено до {group}",
+  "Hide these groups":
+      "Приховати ці групи",
+  "{count} groups hidden":
+      "Приховано груп: {count}",
+  "Groups are sorted A–Z: switch to Provider order to move.":
+      "Групи відсортовано від А до Я: перемкніть на Порядок провайдера, щоб переміщувати.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -7193,6 +7193,22 @@ const Map<String, String> kEl = {
       "Οι δικές σας ομάδες είναι γεμάτες: αφαιρέστε πρώτα μερικούς τίτλους.",
   "{group} created. Hold OK on a movie or show > Add to group… to add titles.":
       "Το {group} δημιουργήθηκε. Κρατήστε OK σε μια ταινία ή σειρά > Προσθήκη σε ομάδα… για να προσθέσετε τίτλους.",
+  "These channels can't be moved here.":
+      "Αυτά τα κανάλια δεν μετακινούνται εδώ.",
+  "Favourites are sorted A–Z: pick Revert to original order to move.":
+      "Τα αγαπημένα είναι ταξινομημένα Α–Ω: επιλέξτε Επαναφορά αρχικής σειράς για μετακίνηση.",
+  "The ticked channels aren't in this group.":
+      "Τα επιλεγμένα κανάλια δεν είναι σε αυτή την ομάδα.",
+  "Move {count} channels to":
+      "Μετακίνηση {count} καναλιών σε",
+  "{count} moved to {group}":
+      "{count} μετακινήθηκαν στο {group}",
+  "Hide these groups":
+      "Απόκρυψη αυτών των ομάδων",
+  "{count} groups hidden":
+      "{count} ομάδες κρυμμένες",
+  "Groups are sorted A–Z: switch to Provider order to move.":
+      "Οι ομάδες είναι ταξινομημένες Α–Ω: αλλάξτε σε Σειρά παρόχου για μετακίνηση.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

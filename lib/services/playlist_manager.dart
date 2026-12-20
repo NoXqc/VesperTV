@@ -16,6 +16,7 @@ import '../utils/name_order.dart';
 import '../utils/adult_groups.dart';
 import '../utils/channel_name_matching.dart';
 import '../utils/catalog_sort.dart';
+import '../utils/bulk_move.dart';
 import '../utils/constants.dart';
 import '../utils/favorite_live_sort.dart';
 import '../utils/group_colors.dart';
@@ -3852,6 +3853,27 @@ class PlaylistManager extends ChangeNotifier {
       moved[s.profile.id] = picked;
     }
     return moved;
+  }
+
+  /// Select… on the groups column > Move up / down / to top: [shownNow] =
+  /// [playlistId]'s [type] groups as the column lists them, in their new
+  /// order. Its groups the column doesn't list (hidden ones) keep their
+  /// slots.
+  Future<void> reorderShownGroups(
+      String playlistId, String type, List<String> shownNow) async {
+    final s = _sessionFor(playlistId);
+    if (s == null) return;
+    final full = s.groupTitlesInOrder(type);
+    final known = full.toSet();
+    final shown = [
+      for (final t in shownNow)
+        if (known.contains(t)) t
+    ];
+    final before = [
+      for (final t in full)
+        if (shown.contains(t)) t
+    ];
+    await s.setGroupLayout(type, order: withShownOrder(full, before, shown));
   }
 
   // --- Mix playlists in groups ---------------------------------------------

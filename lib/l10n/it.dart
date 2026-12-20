@@ -7229,6 +7229,22 @@ const Map<String, String> kIt = {
       "I tuoi gruppi sono pieni: togli prima qualche titolo.",
   "{group} created. Hold OK on a movie or show > Add to group… to add titles.":
       "{group} creato. Tieni premuto OK su un film o una serie > Aggiungi a un gruppo… per aggiungere titoli.",
+  "These channels can't be moved here.":
+      "Questi canali non si possono spostare qui.",
+  "Favourites are sorted A–Z: pick Revert to original order to move.":
+      "I preferiti sono in ordine dalla A alla Z: scegli Ripristina l’ordine originale per spostarli.",
+  "The ticked channels aren't in this group.":
+      "I canali selezionati non sono in questo gruppo.",
+  "Move {count} channels to":
+      "Sposta {count} canali in",
+  "{count} moved to {group}":
+      "{count} spostati in {group}",
+  "Hide these groups":
+      "Nascondi questi gruppi",
+  "{count} groups hidden":
+      "{count} gruppi nascosti",
+  "Groups are sorted A–Z: switch to Provider order to move.":
+      "I gruppi sono in ordine dalla A alla Z: passa a Ordine del fornitore per spostarli.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
