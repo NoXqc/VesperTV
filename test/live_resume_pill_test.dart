@@ -37,6 +37,7 @@ void main() {
     LiveResumeHint.pillPlace.value = 'middle';
   });
   tearDown(() {
+    LiveResumeHint.holdRight.value = true;
     LiveResumeHint.pillEnabled.value = true;
     LiveResumeHint.pillPlace.value = 'middle';
     playback.dispose();
@@ -203,6 +204,41 @@ void main() {
     expect(find.text('Hold '), findsOneWidget);
     expect(find.text(' to resume'), findsOneWidget);
     expect(find.byIcon(Icons.keyboard_arrow_right), findsOneWidget);
+  });
+
+  // Owner, 2026-12-20: users find holding Right not intuitive; a remote
+  // button can resume instead, and the hold can be turned off.
+  test('Hold Right to resume: on by default, stored', () async {
+    expect(storage.getHoldRightResume(), isTrue);
+    await storage.setHoldRightResume(false);
+    expect(storage.getHoldRightResume(), isFalse);
+  });
+
+  testWidgets('hold off: the pill names the channel without the hold hint',
+      (tester) async {
+    LiveResumeHint.holdRight.value = false;
+    await pump(tester);
+    expect(find.text('Test channel'), findsOneWidget);
+    expect(find.text('Hold '), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_right), findsNothing);
+  });
+
+  testWidgets('hold off: holding Right opens nothing', (tester) async {
+    LiveResumeHint.holdRight.value = false;
+    await pump(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    // A pushed player would be a second page (and fail without providers).
+    expect(find.byType(Scaffold), findsOneWidget);
+  });
+
+  test('a remote button with nothing on screen to resume does nothing', () {
+    expect(LiveResumeHint.resumeNow(), isFalse);
   });
 
   test('the place is stored; anything unknown reads as the middle', () async {

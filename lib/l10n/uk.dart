@@ -2154,6 +2154,11 @@ const Map<String, String> kUk = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Додайте M3U-плейлисти та джерела Media Hub з USB чи зовнішнього сховища",
   "Choose a folder": "Вибрати папку",
+  "Resume the last channel": "Продовжити останній канал",
+  "Full screen on the channel playing in the background": "Повний екран для каналу, що грає у фоні",
+  "Nothing to resume.": "Немає чого продовжувати.",
+  "Hold Right to resume": "Утримуйте Праворуч, щоб продовжити",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Утримання Праворуч відкриває на весь екран канал, що грає у фоні. Вимкнено: Праворуч лише переміщує; призначте кнопці пульта «Продовжити останній канал» у Налаштування > Резервні копії та пристрої > Пульт.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Цей файл порожній.",
   "This file is too big (over {mb} MB).": "Цей файл завеликий (понад {mb} МБ).",

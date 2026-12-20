@@ -2172,6 +2172,11 @@ const Map<String, String> kDe = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "M3U-Playlists und Media-Hub-Quellen von USB oder externem Speicher hinzufügen",
   "Choose a folder": "Ordner wählen",
+  "Resume the last channel": "Letzten Sender fortsetzen",
+  "Full screen on the channel playing in the background": "Vollbild für den Sender, der im Hintergrund läuft",
+  "Nothing to resume.": "Nichts fortzusetzen.",
+  "Hold Right to resume": "Rechts halten zum Fortsetzen",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Rechts halten öffnet den im Hintergrund laufenden Sender im Vollbild. Aus: Rechts bewegt nur; gib einer Fernbedienungstaste „Letzten Sender fortsetzen“ unter Einstellungen > Sicherung & Geräte > Fernbedienung.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Diese Datei ist leer.",
   "This file is too big (over {mb} MB).":

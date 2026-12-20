@@ -2273,6 +2273,11 @@ const Map<String, String> kFr = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Ajouter des listes M3U et sources Media Hub depuis USB ou un stockage externe",
   "Choose a folder": "Choisir un dossier",
+  "Resume the last channel": "Reprendre la dernière chaîne",
+  "Full screen on the channel playing in the background": "Plein écran sur la chaîne qui joue en arrière-plan",
+  "Nothing to resume.": "Rien à reprendre.",
+  "Hold Right to resume": "Maintenir Droite pour reprendre",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Maintenir Droite ouvre en plein écran la chaîne qui joue en arrière-plan. Désactivé : Droite ne fait que se déplacer ; donnez « Reprendre la dernière chaîne » à un bouton de la télécommande dans Paramètres > Sauvegarde et appareils > Télécommande.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Ce fichier est vide.",
   "This file is too big (over {mb} MB).":

@@ -1642,6 +1642,13 @@ class StorageService {
   Future<void> setShowResumePill(bool value) =>
       _prefs.setBool(AppConstants.keyShowResumePill, value);
 
+  /// Holding Right resumes the background channel ([LiveResumeHint.holdRight]).
+  /// On by default; off = a remote button set to Resume the last channel.
+  bool getHoldRightResume() =>
+      _prefs.getBool(AppConstants.keyHoldRightResume) ?? true;
+  Future<void> setHoldRightResume(bool value) =>
+      _prefs.setBool(AppConstants.keyHoldRightResume, value);
+
   /// Where the resume reminder sits ([LiveResumeHint.pillPlace]): 'middle'
   /// (bottom middle, the default), 'right' or 'left'.
   String getResumePillPlace() {

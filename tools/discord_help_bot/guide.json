@@ -264,6 +264,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "55e8fd76f153fc57",
+    "category": "Live TV",
+    "title": "Resume with a button instead of holding Right",
+    "answer": "Teach a spare remote button Resume the last channel : one press opens the channel playing in the background in full screen, as holding Right does. Turn off Hold Right to resume and Right only moves (the reminder pill then shows just the channel's name).",
+    "controls": "Settings → Backup & devices → Remote → a learned button → Resume the last channel · Settings → Advanced → Info and tips → Hold Right to resume ANDROID",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "51cf9906f6abedb4",
     "category": "Live TV",
     "title": "Colour the lines between the columns",

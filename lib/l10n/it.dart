@@ -2269,6 +2269,11 @@ const Map<String, String> kIt = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Aggiungi playlist M3U e fonti Media Hub da USB o memoria esterna",
   "Choose a folder": "Scegli una cartella",
+  "Resume the last channel": "Riprendi l'ultimo canale",
+  "Full screen on the channel playing in the background": "Schermo intero sul canale in riproduzione in sottofondo",
+  "Nothing to resume.": "Niente da riprendere.",
+  "Hold Right to resume": "Tieni premuto Destra per riprendere",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Tenere premuto Destra apre a schermo intero il canale in sottofondo. Disattivato: Destra sposta soltanto; assegna «Riprendi l'ultimo canale» a un tasto del telecomando in Impostazioni > Backup e dispositivi > Telecomando.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Questo file è vuoto.",
   "This file is too big (over {mb} MB).":
