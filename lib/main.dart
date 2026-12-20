@@ -145,7 +145,7 @@ import 'utils/splash_greeting.dart';
 import 'utils/tv_theme.dart';
 import 'widgets/desktop_live_resume_hint.dart';
 import 'widgets/live_resume_hint.dart';
-import 'widgets/splash_stars.dart';
+import 'widgets/splash_scene.dart';
 import 'l10n/l10n.dart';
 import 'services/archive_service.dart';
 import 'services/hub_iptv_sources.dart';
@@ -365,7 +365,7 @@ class NoxIptvApp extends StatefulWidget {
 }
 
 class _NoxIptvAppState extends State<NoxIptvApp>
-    with SingleTickerProviderStateMixin, WindowListener {
+    with WindowListener {
   late final StorageService _storage;
   late final CatalogDatabase _catalogDb;
   late final AppPreferences _preferences;
@@ -948,15 +948,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   final String _splashStatus = tr('Starting...');
   String? _bootstrapError;
 
-  /// Drives the cold-start splash's "firing up" pulse (logo breathing
-  /// scale + glow) — purely cosmetic, tied to however long [_bootstrap]
-  /// actually takes rather than padding out a fixed extra delay. Most
-  /// launches only see this for a moment; it just looks intentional
-  /// instead of a bare spinner for however long that moment is.
-  late final AnimationController _splashController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  )..repeat(reverse: true);
 
   @override
   void initState() {
@@ -1033,7 +1024,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   @override
   void dispose() {
-    _splashController.dispose();
     _startupRoutes.dispose();
     final selection = _profileSelection;
     if (selection != null && !selection.isCompleted) selection.complete();
@@ -2944,30 +2934,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     );
   }
 
-  /// The splash pulse runs only while the splash shows. Left repeating, its
-  /// ticker asked for a frame at every vsync for as long as the app ran, so
-  /// every screen was redrawn ~60 times a second with nothing changing: the
-  /// Homatics' GPU stayed busy and the guide scrolled choppily (2026-11-12).
-  void _syncSplashPulse(bool splash) {
-    if (splash == _splashController.isAnimating) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (splash && !_splashController.isAnimating) {
-        _splashController.repeat(reverse: true);
-      } else if (!splash && _splashController.isAnimating) {
-        _splashController.stop();
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    _syncSplashPulse(_bootstrapError == null &&
-        !_ready &&
-        !_remoteOnly &&
-        !_newUserPromptPending &&
-        !_syncPromptPending &&
-        !_syncing);
     if (_bootstrapError != null) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -3035,77 +3003,41 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           body: Stack(
             fit: StackFit.expand,
             children: [
-              const SplashStars(),
-              Center(
-                child: AnimatedBuilder(
-                  animation: _splashController,
-                  builder: (context, child) {
-                    // 0..1..0 over the controller's duration — eased so the
-                    // pulse breathes rather than bouncing linearly.
-                    final t =
-                        Curves.easeInOut.transform(_splashController.value);
-                    final scale = 0.94 + (t * 0.12); // 0.94 .. 1.06
-                    final glow = 0.25 + (t * 0.45); // 0.25 .. 0.70
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: GlassBlur.shadows([
-                              BoxShadow(
-                                color: const Color(0xFFF0C75E)
-                                    .withValues(alpha: glow),
-                                blurRadius: 40,
-                                spreadRadius: 6,
-                              ),
-                            ]),
-                          ),
-                          child: Transform.scale(
-                            scale: scale,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(28),
-                              child: Image.asset(
-                                'assets/icon/icon_flat.png',
-                                width: 120,
-                                height: 120,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        ShaderMask(
-                          blendMode: BlendMode.srcIn,
-                          shaderCallback: (bounds) => const LinearGradient(
-                            colors: [Color(0xFFF0C75E), Color(0xFFC9781A)],
-                          ).createShader(bounds),
-                          child: const Text(
-                            kAppDisplayName,
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        // A small kind word on every cold start (owner's
-                        // wish), a different one each launch.
-                        Text(SplashGreeting.text,
-                            style: const TextStyle(
-                                color: Color(0xFFF0C75E),
-                                fontSize: 16,
-                                fontStyle: FontStyle.italic)),
-                        const SizedBox(height: 20),
-                        ValueListenableBuilder<String?>(
-                          valueListenable: PlaylistSession.startupNote,
-                          builder: (context, note, _) => Text(
-                              note ?? _splashStatus,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white70)),
-                        ),
-                      ],
-                    );
-                  },
+              SplashScene(
+                below: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ShaderMask(
+                      blendMode: BlendMode.srcIn,
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [Color(0xFFF6E2A8), Color(0xFFF0C75E), Color(0xFFC9781A)],
+                      ).createShader(bounds),
+                      child: const Text(
+                        kAppDisplayName,
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            letterSpacing: 1.2,
+                            fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    // A small kind word on every cold start (owner's
+                    // wish), a different one each launch.
+                    Text(SplashGreeting.text,
+                        style: const TextStyle(
+                            color: Color(0xFFF0C75E),
+                            fontSize: 16,
+                            fontStyle: FontStyle.italic)),
+                    const SizedBox(height: 20),
+                    ValueListenableBuilder<String?>(
+                      valueListenable: PlaylistSession.startupNote,
+                      builder: (context, note, _) => Text(
+                          note ?? _splashStatus,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70)),
+                    ),
+                  ],
                 ),
               ),
             ],
