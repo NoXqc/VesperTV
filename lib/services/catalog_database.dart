@@ -12,6 +12,7 @@ import '../models/xtream_series.dart';
 import '../utils/adult_groups.dart';
 import '../utils/title_search.dart';
 import 'app_database_open.dart';
+import 'db_busy.dart';
 import 'db_maintenance.dart';
 import 'perf_diagnostics.dart';
 
@@ -96,9 +97,25 @@ class CatalogDatabase {
   Future<Database>? _opening;
 
   Future<Database> get _database {
-    final existing = _db;
-    if (existing != null) return Future.value(existing);
-    return _opening ??= _openOnce().whenComplete(() => _opening = null);
+    final existing = _tracked;
+    if (existing != null && identical(_trackedOf, _db)) {
+      return Future.value(existing);
+    }
+    final db = _db;
+    if (db != null) return Future.value(_track(db));
+    return _opening ??=
+        _openOnce().then(_track).whenComplete(() => _opening = null);
+  }
+
+  /// [_db] with its calls recorded for `MainStall:`'s `catalog busy[...]`
+  /// ([DbBusy]); every call goes to [_db] unchanged.
+  Database? _tracked;
+  Database? _trackedOf;
+
+  Database _track(Database db) {
+    if (identical(_trackedOf, db)) return _tracked!;
+    _trackedOf = db;
+    return _tracked = DbBusy.track('catalog', db);
   }
 
   Future<Database> _openOnce() async {
