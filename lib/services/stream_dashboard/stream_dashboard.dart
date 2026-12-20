@@ -17,6 +17,7 @@ import '../connection_check.dart';
 import '../phone_pairing_service.dart' show privateLanIpv4;
 import '../stream_meter.dart';
 import '../subtitle_tracks.dart';
+import 'stream_compare.dart';
 import 'stream_history.dart';
 
 /// One player the dashboard follows: the main one or a Multiview screen.
@@ -86,11 +87,20 @@ class StreamDashboard extends ChangeNotifier {
   @visibleForTesting
   StreamHistory? historyOf(String key) => _followed[key]?.history;
 
+  @visibleForTesting
+  StreamCompare? compareOf(String key) => _followed[key]?.compare;
+
   /// Something worth a mark on the main player's timeline (LiveFreezeGuard,
   /// a restart loop, a source switch). Kept only while collecting.
   void note(StreamEventKind kind, String text, {String key = 'main'}) {
     if (!collecting) return;
-    _followed[key]?.history.note(StreamEvent(_now(), kind, text));
+    final f = _followed[key];
+    f?.history.note(StreamEvent(_now(), kind, text));
+    // A server source switch (Tuliprox): a new source of the same channel
+    // on the Compare tab from here on.
+    if (kind == StreamEventKind.source && text.isNotEmpty) {
+      f?.serverSource = text;
+    }
   }
 
   // ---------------------------------------------------------------- collect
@@ -207,6 +217,12 @@ class StreamDashboard extends ChangeNotifier {
     _idleStop?.cancel();
     _lastAskMs = -1;
     await s?.close(force: true);
+    // Compare lives as long as the dashboard (the overlay keeps only the
+    // charts' hour).
+    for (final f in _followed.values) {
+      f.compare.clear();
+      f.current = null;
+    }
     if (!overlayOn()) _followed.clear();
     notifyListeners();
   }
@@ -235,7 +251,24 @@ class StreamDashboard extends ChangeNotifier {
   static Map<String, String> words() => {
         'title': tr('Stream dashboard'),
         'download': tr('Download speed'),
-        'needs': tr('Stream needs'),
+        'needs': tr('Bitrate'),
+        'bitrate': tr('Bitrate'),
+        'now': tr('Now'),
+        'average': tr('Average'),
+        'lowest': tr('Lowest'),
+        'highest': tr('Highest'),
+        'declared': tr('Declared bitrate'),
+        'src.m': tr('(measured)'),
+        'src.f': tr('(file average)'),
+        'src.d': tr('(declared)'),
+        'bpp': tr('{n} bits/pixel'),
+        'tab.live': tr('Live charts'),
+        'tab.compare': tr('Compare'),
+        'compareEmpty': tr(
+            'Switch to another source of this channel to compare them here.'),
+        'playing': tr('Playing'),
+        'playedFor': tr('Played for {time}'),
+        'waitAny': tr('Longest wait for data'),
         'buffer': tr('Buffered'),
         'delivery': tr('Delivery vs real time'),
         'wait': tr('Longest wait for data (60 s)'),
@@ -335,6 +368,9 @@ class StreamDashboard extends ChangeNotifier {
       'events': [
         for (final e in f?.history.eventsSince(sinceMs) ?? const []) e.toJson()
       ],
+      'compare': f == null || p == null
+          ? const []
+          : f.compare.toJson(playing: f.current),
     };
   }
 
@@ -361,6 +397,15 @@ class StreamDashboard extends ChangeNotifier {
 class _Followed {
   final history = StreamHistory();
   final meter = StreamMeter();
+  final compare = StreamCompare();
+
+  /// The source playing now on the Compare tab, and the server's own
+  /// source name after a switch inside the stream ([StreamDashboard.note]).
+  SourceSummary? current;
+  String? serverSource;
+  String? _sourceSig;
+  int? _lastAt;
+  int? _prevDropped;
   int? _playerId;
   String? _channelId;
   int? _bytes;
@@ -376,12 +421,20 @@ class _Followed {
       _channelId = p.channel.id;
       history.note(StreamEvent(at, StreamEventKind.channel, p.channel.name));
     }
+    // Another copy / another address of it (a Sources pick, a Dispatcharr
+    // or Tuliprox split): the server's name from before is gone.
+    final srcSig = '${p.channel.id}|${p.channel.url.hashCode}';
+    if (srcSig != _sourceSig) {
+      _sourceSig = srcSig;
+      serverSource = null;
+    }
     if (id != _playerId) {
       _playerId = id;
       meter.reset();
       _bytes = null;
       _counters = {};
       _pictureSig = null;
+      _prevDropped = null;
     }
     final m = await d.readStats(id);
     if (m == null) return;
@@ -401,6 +454,13 @@ class _Followed {
       if (was != null && v > was) {
         history.note(StreamEvent(at, kind, text(v - was)));
       }
+    }
+
+    final before = Map.of(_counters);
+    int by(String k) {
+      final v = n(k), was = before[k];
+      if (v == null || was == null) return 0;
+      return v >= was ? v - was : v;
     }
 
     final rbmWas = _counters['rebufferMs'];
@@ -445,10 +505,30 @@ class _Followed {
     }
     if (w != null && w > 0) _pictureSig = sig;
     audio = reading.audio == null ? null : {'text': reading.audio};
+    final need = reading.needBps;
+    final declared = n('bitrate');
+    final bpp = need != null &&
+            w != null &&
+            h != null &&
+            fps != null &&
+            w > 0 &&
+            h > 0 &&
+            fps > 0
+        ? need / (w * h * fps)
+        : null;
     history.add(StreamSample(
       atMs: at,
       downloadBps: reading.downloadBps,
-      needBps: reading.needBps,
+      needBps: need,
+      needSource: switch (reading.needSource) {
+        StreamNeedSource.measured => 'm',
+        StreamNeedSource.file => 'f',
+        StreamNeedSource.declared => 'd',
+        null => null,
+      },
+      declaredBps:
+          declared != null && declared > 0 ? declared.toDouble() : null,
+      bitsPerPixel: bpp,
       bufferedMs: reading.bufferedMs,
       bytes: delta,
       dropped: reading.dropped,
@@ -457,5 +537,39 @@ class _Followed {
       reconnects: reading.reconnects,
       connections: reading.connections,
     ));
+    // Compare: this second goes to the source playing.
+    final droppedNow = n('dropped');
+    final droppedBy = droppedNow == null || _prevDropped == null
+        ? 0
+        : (droppedNow >= _prevDropped!
+            ? droppedNow - _prevDropped!
+            : droppedNow);
+    _prevDropped = droppedNow ?? _prevDropped;
+    final server = serverSource;
+    final src = compare.sourceFor(
+      channelName: p.channel.name,
+      sourceKey: '$srcSig|${server ?? ''}',
+      label: server == null ? p.channel.name : '${p.channel.name} · $server',
+      playlist: p.playlistName,
+      atMs: at,
+    );
+    final since =
+        _lastAt == null || !identical(src, current) ? 0 : at - _lastAt!;
+    current = src;
+    _lastAt = at;
+    src.add(
+      atMs: at,
+      sinceMs: since,
+      bitrate: need,
+      download: reading.downloadBps,
+      bitsPerPixel: bpp,
+      bytes: delta,
+      rebuffersBy: by('rebuffers'),
+      rebufferMsBy: by('rebufferMs'),
+      reconnectsBy: by('reconnects') + by('loadErrors'),
+      droppedBy: droppedBy,
+      picture: picture,
+      audio: reading.audio,
+    );
   }
 }

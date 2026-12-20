@@ -4437,8 +4437,8 @@ const Map<String, String> kFr = {
       "Vitesse de téléchargement",
   "How fast the provider sends it (last 5 s)":
       "La vitesse à laquelle le fournisseur l'envoie (5 dernières s)",
-  "Stream needs":
-      "Besoin du flux",
+  "Bitrate":
+      "Débit",
   "The bitrate the stream plays at":
       "Le débit auquel le flux joue",
   "Data used":
@@ -7207,6 +7207,24 @@ const Map<String, String> kFr = {
       "En attente de la TV…",
   "What happened":
       "Ce qui s’est passé",
+  "Average":
+      "Moyenne",
+  "Highest":
+      "Maximum",
+  "Lowest":
+      "Minimum",
+  "{n} bits/pixel":
+      "{n} bits/pixel",
+  "Compare":
+      "Comparer",
+  "Live charts":
+      "Graphiques en direct",
+  "Longest wait for data":
+      "Plus longue attente de données",
+  "Played for {time}":
+      "Lu pendant {time}",
+  "Switch to another source of this channel to compare them here.":
+      "Passez à une autre source de cette chaîne pour les comparer ici.",
   "{n} min":
       "{n} min",
 };

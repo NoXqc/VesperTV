@@ -4259,8 +4259,8 @@ const Map<String, String> kPl = {
       "Prędkość pobierania",
   "How fast the provider sends it (last 5 s)":
       "Jak szybko wysyła go dostawca (ostatnie 5 s)",
-  "Stream needs":
-      "Strumień potrzebuje",
+  "Bitrate":
+      "Przepływność",
   "The bitrate the stream plays at":
       "Bitrate, z jakim gra strumień",
   "Data used":
@@ -7029,6 +7029,24 @@ const Map<String, String> kPl = {
       "Czekam na telewizor…",
   "What happened":
       "Co się stało",
+  "Average":
+      "Średnio",
+  "Highest":
+      "Maksimum",
+  "Lowest":
+      "Minimum",
+  "{n} bits/pixel":
+      "{n} bitu/piksel",
+  "Compare":
+      "Porównaj",
+  "Live charts":
+      "Wykresy na żywo",
+  "Longest wait for data":
+      "Najdłuższe oczekiwanie na dane",
+  "Played for {time}":
+      "Odtwarzano przez {time}",
+  "Switch to another source of this channel to compare them here.":
+      "Przełącz na inne źródło tego kanału, aby je tu porównać.",
   "{n} min":
       "{n} min",
 };

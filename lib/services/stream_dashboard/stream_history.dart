@@ -10,6 +10,9 @@ class StreamSample {
     required this.atMs,
     this.downloadBps,
     this.needBps,
+    this.needSource,
+    this.declaredBps,
+    this.bitsPerPixel,
     this.bufferedMs,
     this.bytes = 0,
     this.dropped,
@@ -25,6 +28,16 @@ class StreamSample {
   /// Downloaded over the last 5 s, and what the stream plays at.
   final double? downloadBps;
   final double? needBps;
+
+  /// Where [needBps] (the stream's bitrate) comes from: 'm' measured from
+  /// media time, 'f' the file's size / length, 'd' the provider's declared.
+  final String? needSource;
+
+  /// The bitrate the provider declares (an HLS variant), when known.
+  final double? declaredBps;
+
+  /// [needBps] / (width x height x fps): how hard the picture is packed.
+  final double? bitsPerPixel;
   final int? bufferedMs;
 
   /// Bytes that arrived since the sample before (0 = nothing came).
@@ -43,6 +56,10 @@ class StreamSample {
         't': atMs,
         if (downloadBps != null) 'dl': downloadBps!.round(),
         if (needBps != null) 'nd': needBps!.round(),
+        if (needSource != null) 'ns': needSource,
+        if (declaredBps != null) 'dc': declaredBps!.round(),
+        if (bitsPerPixel != null)
+          'bp': double.parse(bitsPerPixel!.toStringAsFixed(4)),
         if (bufferedMs != null) 'bf': bufferedMs,
         'b': bytes,
         if (dropped != null) 'dr': dropped,

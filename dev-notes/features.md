@@ -2605,3 +2605,18 @@ playing", like Dispatcharr's / Tuliprox's Grafana panels but from the player's s
 - Tests: stream_dashboard_test (8: ring, waits, counters to marks, nothing read when nobody looks, no address shown, the
   token, routes, page escaping). The page script was also run in node against a fake DOM and TV answer. Not run on a box or
   with a real phone.
+- **Bitrate panel** (owner on box 1365: "people want to see bitrate, that's how they compare quality"): right after the
+  download chart. Each second carries `nd` (= `StreamReading.needBps`, the media bitrate), `ns` (m measured / f file /
+  d declared), `dc` (StatsBridge `bitrate`, HLS variant) and `bp` (bits per pixel = nd / (w x h x fps), no verdict).
+  Now / average / lowest / highest over the range picked, counted from the last channel mark only (a channel change
+  starts them again); a light line where the channel changed; declared drawn dashed. "Stream needs" is called
+  **Bitrate** everywhere now (dashboard, Data pool overlay line, its Settings tick).
+- **Compare tab** (owner: "when switching sources ... keeping some data from the previous one on a separate tab"):
+  `stream_compare.dart` (`StreamCompare`, per player). A source = channel id + its URL's hash + the server's source
+  name after a Tuliprox switch (`StreamDashboard.note(source)` sets `serverSource`). One channel = `channelCopyKey`
+  words equal and region tags equal or one empty ("UK: BBC News FHD" = "BBC News HD"; "US: ESPN" != "CA: ESPN").
+  Each second goes to the source playing: played time (gaps count 5 s at most), bitrate avg / min / max, bits per
+  pixel, delivery (download / bitrate), counter deltas (rebuffers, reconnects + load errors, dropped), its own
+  longest run without bytes, last picture / audio. 10 sources per channel, 3 channels, cleared on `stop()`. Sorted by
+  average bitrate, a bar against the top one, the playing one tagged. Not split: a Dispatcharr switch that keeps the
+  same URL (its reconnect) stays one source.

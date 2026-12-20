@@ -3589,7 +3589,7 @@ class SettingsCatalog {
                 (
                   DataOverlayOptions.need,
                   Icons.ssid_chart,
-                  tr('Stream needs'),
+                  tr('Bitrate'),
                   tr('The bitrate the stream plays at'),
                 ),
                 (

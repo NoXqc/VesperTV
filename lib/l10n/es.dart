@@ -4413,8 +4413,8 @@ const Map<String, String> kEs = {
       "Velocidad de descarga",
   "How fast the provider sends it (last 5 s)":
       "A qué velocidad lo envía el proveedor (últimos 5 s)",
-  "Stream needs":
-      "El stream necesita",
+  "Bitrate":
+      "Tasa de bits",
   "The bitrate the stream plays at":
       "La tasa de bits a la que se reproduce el stream",
   "Data used":
@@ -7184,6 +7184,24 @@ const Map<String, String> kEs = {
       "Esperando a la TV…",
   "What happened":
       "Lo que pasó",
+  "Average":
+      "Media",
+  "Highest":
+      "Máximo",
+  "Lowest":
+      "Mínimo",
+  "{n} bits/pixel":
+      "{n} bits/píxel",
+  "Compare":
+      "Comparar",
+  "Live charts":
+      "Gráficos en directo",
+  "Longest wait for data":
+      "Espera más larga de datos",
+  "Played for {time}":
+      "Reproducido durante {time}",
+  "Switch to another source of this channel to compare them here.":
+      "Cambia a otra fuente de este canal para compararlas aquí.",
   "{n} min":
       "{n} min",
 };

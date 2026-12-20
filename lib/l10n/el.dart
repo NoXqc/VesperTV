@@ -4387,8 +4387,8 @@ const Map<String, String> kEl = {
       "Ταχύτητα λήψης",
   "How fast the provider sends it (last 5 s)":
       "Πόσο γρήγορα το στέλνει ο πάροχος (τελευταία 5 δευτ.)",
-  "Stream needs":
-      "Απαιτεί η ροή",
+  "Bitrate":
+      "Ρυθμός bit",
   "The bitrate the stream plays at":
       "Ο ρυθμός bit με τον οποίο παίζει η ροή",
   "Data used":
@@ -7159,6 +7159,24 @@ const Map<String, String> kEl = {
       "Αναμονή για την τηλεόραση…",
   "What happened":
       "Τι έγινε",
+  "Average":
+      "Μέσος όρος",
+  "Highest":
+      "Μέγιστο",
+  "Lowest":
+      "Ελάχιστο",
+  "{n} bits/pixel":
+      "{n} bit/pixel",
+  "Compare":
+      "Σύγκριση",
+  "Live charts":
+      "Ζωντανά διαγράμματα",
+  "Longest wait for data":
+      "Μεγαλύτερη αναμονή για δεδομένα",
+  "Played for {time}":
+      "Παιζόταν για {time}",
+  "Switch to another source of this channel to compare them here.":
+      "Αλλάξτε σε άλλη πηγή αυτού του καναλιού για να τις συγκρίνετε εδώ.",
   "{n} min":
       "{n} λεπ.",
 };

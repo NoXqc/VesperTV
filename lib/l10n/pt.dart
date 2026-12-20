@@ -4426,8 +4426,8 @@ const Map<String, String> kPt = {
       "Velocidade de transferência",
   "How fast the provider sends it (last 5 s)":
       "A que velocidade o fornecedor o envia (últimos 5 s)",
-  "Stream needs":
-      "O stream precisa",
+  "Bitrate":
+      "Taxa de bits",
   "The bitrate the stream plays at":
       "A taxa de bits a que o stream é reproduzido",
   "Data used":
@@ -7197,6 +7197,24 @@ const Map<String, String> kPt = {
       "À espera da TV…",
   "What happened":
       "O que aconteceu",
+  "Average":
+      "Média",
+  "Highest":
+      "Máximo",
+  "Lowest":
+      "Mínimo",
+  "{n} bits/pixel":
+      "{n} bits/píxel",
+  "Compare":
+      "Comparar",
+  "Live charts":
+      "Gráficos em direto",
+  "Longest wait for data":
+      "Maior espera por dados",
+  "Played for {time}":
+      "Reproduzido durante {time}",
+  "Switch to another source of this channel to compare them here.":
+      "Mude para outra fonte deste canal para as comparar aqui.",
   "{n} min":
       "{n} min",
 };

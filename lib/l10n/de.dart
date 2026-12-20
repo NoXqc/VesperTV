@@ -4319,8 +4319,8 @@ const Map<String, String> kDe = {
       "Download-Geschwindigkeit",
   "How fast the provider sends it (last 5 s)":
       "Wie schnell der Anbieter ihn sendet (letzte 5 s)",
-  "Stream needs":
-      "Stream braucht",
+  "Bitrate":
+      "Bitrate",
   "The bitrate the stream plays at":
       "Die Bitrate, mit der der Stream läuft",
   "Data used":
@@ -7091,6 +7091,24 @@ const Map<String, String> kDe = {
       "Warte auf den Fernseher…",
   "What happened":
       "Was passiert ist",
+  "Average":
+      "Durchschnitt",
+  "Highest":
+      "Maximum",
+  "Lowest":
+      "Minimum",
+  "{n} bits/pixel":
+      "{n} Bit/Pixel",
+  "Compare":
+      "Vergleichen",
+  "Live charts":
+      "Live-Diagramme",
+  "Longest wait for data":
+      "Längste Wartezeit auf Daten",
+  "Played for {time}":
+      "{time} lang gespielt",
+  "Switch to another source of this channel to compare them here.":
+      "Wechsle zu einer anderen Quelle dieses Senders, um sie hier zu vergleichen.",
   "{n} min":
       "{n} Min.",
 };

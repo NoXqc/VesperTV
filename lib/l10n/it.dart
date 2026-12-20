@@ -4425,8 +4425,8 @@ const Map<String, String> kIt = {
       "Velocità di download",
   "How fast the provider sends it (last 5 s)":
       "Quanto velocemente lo invia il provider (ultimi 5 s)",
-  "Stream needs":
-      "Lo stream richiede",
+  "Bitrate":
+      "Bitrate",
   "The bitrate the stream plays at":
       "Il bitrate a cui viene riprodotto lo stream",
   "Data used":
@@ -7195,6 +7195,24 @@ const Map<String, String> kIt = {
       "In attesa della TV…",
   "What happened":
       "Cosa è successo",
+  "Average":
+      "Media",
+  "Highest":
+      "Massimo",
+  "Lowest":
+      "Minimo",
+  "{n} bits/pixel":
+      "{n} bit/pixel",
+  "Compare":
+      "Confronta",
+  "Live charts":
+      "Grafici in diretta",
+  "Longest wait for data":
+      "Attesa più lunga dei dati",
+  "Played for {time}":
+      "Riprodotto per {time}",
+  "Switch to another source of this channel to compare them here.":
+      "Passa a un’altra fonte di questo canale per confrontarle qui.",
   "{n} min":
       "{n} min",
 };

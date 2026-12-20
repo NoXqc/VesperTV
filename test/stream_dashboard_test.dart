@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
+import 'package:nox_iptv/services/stream_dashboard/stream_compare.dart';
 import 'package:nox_iptv/services/stream_dashboard/stream_dashboard.dart';
 import 'package:nox_iptv/services/stream_dashboard/stream_history.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
@@ -44,6 +45,59 @@ void main() {
       expect(h.longestWaitMs(), 3000);
       // Older than the window: not counted.
       expect(h.longestWaitMs(window: const Duration(seconds: 2)), 1000);
+    });
+  });
+
+  group('StreamCompare', () {
+    test('same channel across region tags on one side only, not two', () {
+      final c = StreamCompare();
+      c.sourceFor(
+          channelName: 'UK: BBC News FHD', sourceKey: 'a', label: 'a', atMs: 1);
+      c.sourceFor(
+          channelName: 'BBC News HD', sourceKey: 'b', label: 'b', atMs: 2);
+      expect(c.channels, hasLength(1));
+      c.sourceFor(channelName: 'US: ESPN', sourceKey: 'c', label: 'c', atMs: 3);
+      c.sourceFor(channelName: 'CA: ESPN', sourceKey: 'd', label: 'd', atMs: 4);
+      expect(c.channels, hasLength(3));
+    });
+
+    test('at most 3 channels and 10 sources each, oldest go', () {
+      final c = StreamCompare();
+      for (var i = 0; i < 12; i++) {
+        c.sourceFor(
+            channelName: 'TSN 1', sourceKey: 's$i', label: 's$i', atMs: i);
+      }
+      expect(c.channels.single.sources, hasLength(10));
+      expect(
+          c.channels.single.sources.map((s) => s.label), isNot(contains('s0')));
+      for (final n in ['TSN 2', 'TSN 3', 'TSN 4']) {
+        c.sourceFor(channelName: n, sourceKey: n, label: n, atMs: 99);
+      }
+      expect(c.channels.map((c) => c.name), ['TSN 2', 'TSN 3', 'TSN 4']);
+    });
+
+    test('a source sums only its own seconds; waits and counters', () {
+      final c = StreamCompare();
+      final s = c.sourceFor(
+          channelName: 'TSN 1', sourceKey: 'a', label: 'a', atMs: 0);
+      for (final (b, br) in [(5, 4e6), (0, 6e6), (0, 5e6), (5, 5e6)]) {
+        s.add(
+            atMs: 0,
+            sinceMs: 1000,
+            bitrate: br,
+            download: 5e6,
+            bytes: b,
+            rebuffersBy: b == 0 ? 1 : 0);
+      }
+      expect(s.bitrateAvg, 5e6);
+      expect(s.bitrateMin, 4e6);
+      expect(s.bitrateMax, 6e6);
+      expect(s.longestWaitMs, 2000);
+      expect(s.rebuffers, 2);
+      expect(s.playedMs, 4000);
+      // A gap (dashboard closed) counts 5 s at most.
+      s.add(atMs: 0, sinceMs: 600000, bytes: 1);
+      expect(s.playedMs, 9000);
     });
   });
 
@@ -136,6 +190,81 @@ void main() {
       expect(state, contains('3840×2160'));
       expect(state, isNot(contains('provider.example')));
       expect(state, isNot(contains('secret')));
+    });
+
+    test('each second carries the bitrate, its source and bits per pixel',
+        () async {
+      dash.overlayOn = () => true;
+      stats['bitrate'] = 8000000; // an HLS variant's declared bitrate
+      for (var i = 0; i < 4; i++) {
+        await second();
+      }
+      final json = dash.historyOf('main')!.samplesSince(0).last.toJson();
+      expect(json['dc'], 8000000);
+      // No media-time measure here: the declared bitrate is the one shown.
+      expect(json['nd'], 8000000);
+      expect(json['ns'], 'd');
+      // 8 Mbit/s over 1920 x 1080 x 50 fps.
+      expect(json['bp'], closeTo(8000000 / (1920 * 1080 * 50), 0.0001));
+      final words = StreamDashboard.words();
+      expect(words['bitrate'], 'Bitrate');
+      expect(words['needs'], 'Bitrate', reason: 'the download chart too');
+      expect(words['bpp'], contains('{n}'));
+    });
+
+    test('Compare: each source of the channel keeps its own numbers', () async {
+      dash.overlayOn = () => true;
+      stats['bitrate'] = 8000000;
+      for (var i = 0; i < 3; i++) {
+        await second();
+      }
+      // A Sources pick: another copy, another playlist.
+      final copy = Channel(
+          id: 'q::9',
+          rawId: '9',
+          playlistId: 'q',
+          name: 'CA: Sportsnet FHD',
+          group: 'Sports',
+          url: 'http://other.example/live/u/p/9.ts');
+      dash.mainPlayer = () => DashboardPlayer(
+          key: 'main',
+          channel: copy,
+          controller: controller,
+          playlistName: 'Work');
+      stats['bitrate'] = 4000000;
+      stats['rebuffers'] = 2;
+      stats['rebufferMs'] = 900;
+      for (var i = 0; i < 2; i++) {
+        await second();
+      }
+      // A Tuliprox switch inside the stream: a third source.
+      dash.note(StreamEventKind.source, 'Provider B');
+      stats['bitrate'] = 6000000;
+      await second();
+      final c = dash.compareOf('main')!;
+      expect(c.channels, hasLength(1),
+          reason: '"Sportsnet 4K" and "CA: Sportsnet FHD" are one channel');
+      final json = dash.state('main', 0)['compare'] as List;
+      final sources = (json.single as Map)['sources'] as List;
+      expect([
+        for (final s in sources) (s as Map)['label']
+      ], [
+        'Sportsnet 4K',
+        'CA: Sportsnet FHD · Provider B',
+        'CA: Sportsnet FHD',
+      ], reason: 'highest average bitrate first');
+      final playing = [for (final s in sources) (s as Map)['playing']];
+      expect(playing, [false, true, false]);
+      expect((sources[0] as Map)['brAvg'], 8000000);
+      expect((sources[0] as Map)['playlist'], 'Home');
+      expect((sources[0] as Map)['playedMs'], 3000);
+      expect((sources[2] as Map)['playlist'], 'Work');
+      final text = jsonEncode(json);
+      expect(text, isNot(contains('example')));
+      expect(text, isNot(contains('/live/')));
+      await dash.stop();
+      expect(dash.compareOf('main')?.channels ?? const [], isEmpty,
+          reason: 'cleared with the dashboard');
     });
 
     test('note() adds a mark only while collecting', () async {

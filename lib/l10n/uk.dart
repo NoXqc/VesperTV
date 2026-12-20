@@ -4245,8 +4245,8 @@ const Map<String, String> kUk = {
       "Швидкість завантаження",
   "How fast the provider sends it (last 5 s)":
       "Як швидко його надсилає постачальник (останні 5 с)",
-  "Stream needs":
-      "Потоку потрібно",
+  "Bitrate":
+      "Бітрейт",
   "The bitrate the stream plays at":
       "Бітрейт, з яким відтворюється потік",
   "Data used":
@@ -7015,6 +7015,24 @@ const Map<String, String> kUk = {
       "Чекаю на телевізор…",
   "What happened":
       "Що сталося",
+  "Average":
+      "Середнє",
+  "Highest":
+      "Максимум",
+  "Lowest":
+      "Мінімум",
+  "{n} bits/pixel":
+      "{n} біт/піксель",
+  "Compare":
+      "Порівняти",
+  "Live charts":
+      "Графіки наживо",
+  "Longest wait for data":
+      "Найдовше очікування даних",
+  "Played for {time}":
+      "Відтворювалось {time}",
+  "Switch to another source of this channel to compare them here.":
+      "Перемкніться на інше джерело цього каналу, щоб порівняти їх тут.",
   "{n} min":
       "{n} хв",
 };
