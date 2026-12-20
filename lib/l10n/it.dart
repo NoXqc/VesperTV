@@ -2269,6 +2269,7 @@ const Map<String, String> kIt = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Aggiungi playlist M3U e fonti Media Hub da USB o memoria esterna",
   "Choose a folder": "Scegli una cartella",
+  "Choose a folder…": "Scegli una cartella…",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Questo file è vuoto.",
   "This file is too big (over {mb} MB).":
