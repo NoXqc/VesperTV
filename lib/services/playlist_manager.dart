@@ -156,6 +156,9 @@ class PlaylistManager extends ChangeNotifier {
   /// A live list with event channels older than this is fetched again
   /// ([PlaylistSession.refreshLiveList]): their names carry the day's games.
   static const eventListMaxAge = Duration(hours: 1);
+
+  /// While something plays the refresh waits, at most this old.
+  static const eventListMaxAgePlaying = Duration(hours: 4);
   Timer? _eventRefreshTimer;
   Future<void>? _eventRefreshRun;
 
@@ -173,14 +176,46 @@ class PlaylistManager extends ChangeNotifier {
   Future<void> refreshEventChannelsIfStale() => _eventRefreshRun ??=
       _refreshEventChannels().whenComplete(() => _eventRefreshRun = null);
 
+  /// A live list older than an hour: null = skip it (not seen by the
+  /// profile in use, or no event channels), false = wait (something plays;
+  /// [veryOld] = older than [eventListMaxAgePlaying], refreshed anyway so a
+  /// box that plays all day still gets today's games), true = refresh.
+  @visibleForTesting
+  static bool? eventRefreshWanted(
+      {required bool shown,
+      required bool hasEvents,
+      required bool playing,
+      required bool veryOld}) {
+    if (!shown || !hasEvents) return null;
+    return !playing || veryOld;
+  }
+
+  /// Whether a channel or title plays now (main.dart: PlaybackService):
+  /// the refresh waits for the next check then.
+  bool Function()? playbackBusy;
+
+  /// Only the playlists the viewer in use sees ([_shown]), and never while
+  /// something plays: each swap holds the UI thread 4 s or so on a big list,
+  /// and three of them in a row starved a 4K stream (owner's Homatics,
+  /// LOG-FZA7RM: buffer 10.8 s -> 0, 25 freezes in that minute; two of the
+  /// three playlists were off for his profile, on for the kids' ones). The
+  /// others refresh when a profile that sees them is in use
+  /// ([applyActiveViewer]).
   Future<void> _refreshEventChannels() async {
     for (final s in _loadedSessionsSorted) {
       final state = SchedulerBinding.instance.lifecycleState;
       if (state != null && state != AppLifecycleState.resumed) return;
-      if (!s.isXtream ||
-          !s.liveListOlderThan(eventListMaxAge) ||
-          !s.hasEventChannels) {
-        continue;
+      if (!s.isXtream || !s.liveListOlderThan(eventListMaxAge)) continue;
+      final wanted = eventRefreshWanted(
+          shown: _shown(s),
+          hasEvents: s.hasEventChannels,
+          playing: playbackBusy?.call() ?? false,
+          veryOld: s.liveListOlderThan(eventListMaxAgePlaying));
+      if (wanted == null) continue;
+      if (!wanted) {
+        debugPrint('LiveRefresh: held while something plays '
+            '(playlist=${s.profile.id})');
+        return;
       }
       await s.refreshLiveList();
     }
@@ -669,6 +704,11 @@ class PlaylistManager extends ChangeNotifier {
   /// opposed to which parts of it are hidden/favorited) is shared across
   /// every viewer regardless.
   void applyActiveViewer() {
+    // Another profile's playlists may have event channels this one skipped.
+    if (_eventRefreshTimer != null) {
+      unawaited(Future<void>.delayed(const Duration(seconds: 20),
+          refreshEventChannelsIfStale));
+    }
     _invalidateFavoriteCatalog(clear: true);
     _activeViewerRestricted = _activeViewerIsRestricted();
     _viewerOff = _storage.getPlaylistsOff();

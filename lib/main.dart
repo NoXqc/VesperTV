@@ -1563,6 +1563,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }).catchError((Object _) {}));
       _playbackService = PlaybackService(_storage, _playlistManager)
         ..catchupGuide = ((live) => _epgService.getPrograms(live.epgId));
+      _playlistManager.playbackBusy =
+          () => _playbackService.isPlayingSomething;
       // Settings > Playback > external player (Android).
       ExternalPlayer.instance.attach(_storage, _playbackService);
       if (RecordingService.supported) {
