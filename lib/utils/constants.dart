@@ -743,7 +743,8 @@ class AppConstants {
   /// window) instead of its own SurfaceView layer. Read by MainActivity as
   /// `flutter.vesper_ui_texture`: keep the two in step. On by default since
   /// +789 (every box ran it until +745; the SurfaceView layer tore on the
-  /// Homatics at 4K HDR).
+  /// Homatics at 4K HDR), except the Google TV Streamer
+  /// (DeviceDefaults.uiTextureByDefault, GitHub #59).
   static const String keyUiTexture = 'vesper_ui_texture';
 
   /// Settings > Playback > Frame rate & resolution (device-only; DisplayMatch).

@@ -120,6 +120,15 @@ class DeviceDefaults {
           if (r.set.isNotEmpty && r.matches(device)) r
       ];
 
+  /// Advanced > Device fixes > Draw the menus inside the app window when the
+  /// switch was never touched: on, except on the Google TV Streamer, whose
+  /// PowerVR driver crashed in glDrawArrays while Flutter drew into the
+  /// TextureView (GitHub #59, LOG-T7WKPG; #23 was the same crash with the
+  /// native surface off). MainActivity.uiTextureByDefault decides the real
+  /// render mode at launch with the same rule: keep the two in step.
+  static bool uiTextureByDefault(DeviceFingerprint device) =>
+      device.model.trim().toLowerCase() != 'google tv streamer';
+
   /// One line for Send log.
   static String describe() {
     final applied = matched.isEmpty

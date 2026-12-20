@@ -24,6 +24,7 @@ import '../utils/app_store.dart';
 import '../utils/constants.dart';
 import '../utils/group_hides.dart';
 import 'auto_start.dart';
+import 'device_defaults.dart';
 
 /// Wraps [SharedPreferences] for small settings values, and the OS temp
 /// directory for larger cached payloads (parsed playlist/catalog JSON) —
@@ -1338,7 +1339,11 @@ class StorageService {
   Future<void> setNativeVideoSurface(bool value) =>
       _prefs.setBool(AppConstants.keyNativeVideoSurface, value);
 
-  bool getUiTexture() => _prefs.getBool(AppConstants.keyUiTexture) ?? true;
+  /// The switch, or the device's default when it was never touched
+  /// (DeviceDefaults.uiTextureByDefault = MainActivity's rule).
+  bool getUiTexture() =>
+      _prefs.getBool(AppConstants.keyUiTexture) ??
+      DeviceDefaults.uiTextureByDefault(DeviceDefaults.fingerprint);
   Future<void> setUiTexture(bool value) =>
       _prefs.setBool(AppConstants.keyUiTexture, value);
 
