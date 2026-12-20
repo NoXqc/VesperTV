@@ -29,6 +29,7 @@ import '../widgets/glass_filter_chip.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/title_hold_menu.dart';
+import '../widgets/vod_group_pick.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/tv_dialog_option.dart';
@@ -985,8 +986,14 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
         isFavorite: playlist.isChannelFavorited(movie.id),
         watched: storage.isFullyWatched(movie.id),
         external: ExternalPlayer.instance.canOpen(movie),
+        addToGroup: widget.category == 'vod',
         playOnTv: PlayOnTvItems.channel(playlist, movie));
     if (!context.mounted || action == null) return;
+    if (action == TitleHoldAction.addToGroup) {
+      await addTitleToVodGroup(context,
+          kind: 'vod', id: movie.id, name: movie.name);
+      return;
+    }
     if (action == TitleHoldAction.external) {
       await openInExternalPlayer(context, movie);
       if (mounted) setState(() {});
@@ -1006,8 +1013,14 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     final action = await showTitleHoldMenu(context,
         title: series.name,
         isFavorite: playlist.isSeriesFavorited(series.id),
+        addToGroup: true,
         playOnTv: PlayOnTvItems.show(playlist, series));
     if (!context.mounted || action == null) return;
+    if (action == TitleHoldAction.addToGroup) {
+      await addTitleToVodGroup(context,
+          kind: 'series', id: series.id, name: series.name);
+      return;
+    }
     if (action == TitleHoldAction.favorite) {
       _toggleSeriesFavoriteWithFeedback(playlist, series);
       return;

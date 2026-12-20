@@ -40,6 +40,7 @@ import '../utils/tv_theme.dart';
 import '../utils/title_search.dart';
 import '../utils/typing_pause.dart';
 import '../widgets/title_hold_menu.dart';
+import '../widgets/vod_group_pick.dart';
 import '../utils/poster_look.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/search_list_tiles.dart';
@@ -1146,9 +1147,15 @@ class _SearchScreenState extends State<SearchScreen> {
       isFavorite: playlist.isChannelFavorited(movie.id),
       watched: context.read<StorageService>().isFullyWatched(movie.id),
       external: ExternalPlayer.instance.canOpen(movie),
+      addToGroup: true,
       playOnTv: PlayOnTvItems.channel(playlist, movie),
     );
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.addToGroup) {
+      await addTitleToVodGroup(context,
+          kind: 'vod', id: movie.id, name: movie.name);
+      return;
+    }
     if (action == TitleHoldAction.external) {
       await openInExternalPlayer(context, movie);
       if (mounted) setState(() {});
@@ -1172,9 +1179,15 @@ class _SearchScreenState extends State<SearchScreen> {
       context,
       title: series.name,
       isFavorite: playlist.isSeriesFavorited(series.id),
+      addToGroup: true,
       playOnTv: PlayOnTvItems.show(playlist, series),
     );
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.addToGroup) {
+      await addTitleToVodGroup(context,
+          kind: 'series', id: series.id, name: series.name);
+      return;
+    }
     if (action == TitleHoldAction.favorite) {
       _toggleSeriesFavorite(series);
       return;

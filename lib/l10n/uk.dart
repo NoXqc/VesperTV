@@ -7039,6 +7039,16 @@ const Map<String, String> kUk = {
       "Дані на піксель на кадр: більше = менше стиснення. Порівнюйте між копіями з однаковою частотою кадрів або читайте разом із fps.",
   "{n} min":
       "{n} хв",
+  "Add {name} to":
+      "Додати {name} до",
+  "Added to {group}":
+      "Додано до {group}",
+  "Already in {group}":
+      "Уже в {group}",
+  "Your own groups are full: remove some titles first.":
+      "Ваші групи заповнені: спершу приберіть кілька назв.",
+  "{group} created. Hold OK on a movie or show > Add to group… to add titles.":
+      "{group} створено. Утримуйте OK на фільмі чи серіалі > Додати до групи…, щоб додати назви.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

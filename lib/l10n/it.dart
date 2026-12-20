@@ -7219,6 +7219,16 @@ const Map<String, String> kIt = {
       "Dati per pixel per fotogramma: più alto = meno compresso. Confrontalo tra copie con la stessa frequenza dei fotogrammi, o leggilo insieme agli fps.",
   "{n} min":
       "{n} min",
+  "Add {name} to":
+      "Aggiungi {name} a",
+  "Added to {group}":
+      "Aggiunto a {group}",
+  "Already in {group}":
+      "Già in {group}",
+  "Your own groups are full: remove some titles first.":
+      "I tuoi gruppi sono pieni: togli prima qualche titolo.",
+  "{group} created. Hold OK on a movie or show > Add to group… to add titles.":
+      "{group} creato. Tieni premuto OK su un film o una serie > Aggiungi a un gruppo… per aggiungere titoli.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

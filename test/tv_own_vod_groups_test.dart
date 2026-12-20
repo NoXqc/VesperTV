@@ -9,6 +9,7 @@ import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/user_vod_groups.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
@@ -59,6 +60,7 @@ void main() {
     SharedPreferences.setMockInitialValues({AppConstants.keyShowClock: false});
     final storage = ZapStorage();
     await storage.init();
+    lastStorage = storage;
     final prefs = AppPreferences(storage);
     await prefs.init();
     prefs.isTelevision = true;
@@ -169,6 +171,107 @@ void main() {
     expect(poster('Film 0'), findsOneWidget, reason: 'still in its category');
   });
 
+  // Own groups by hand (owner, 2026-12-19), not only by an AI.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+  }
+
+  /// The groups as they are saved (what the next start reads).
+  UserVodGroups saved(PlaylistManager playlist) =>
+      UserVodGroups.decode(lastStorage.getMyVodGroups());
+
+  Future<void> typeGroupName(WidgetTester tester, String name) async {
+    // The TV's gated field: OK opens typing.
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText(name);
+    await tester.pump();
+    await tester.tap(find.text('Create'));
+    await settle(tester);
+  }
+
+  testWidgets('hold OK on a title > Add to group… > a group: copied in, saved',
+      (tester) async {
+    final playlist = await pumpMovies(tester);
+    await playlist.createVodGroup('vod', 'Kids');
+    await settle(tester);
+    await tester.longPress(poster('Film 0').first);
+    await settle(tester);
+    await tester.tap(find.text('Add to group…'));
+    await settle(tester);
+    expect(find.text('Add Film 0 to'), findsOneWidget);
+    // In Netflix already: a check there.
+    expect(
+        find.descendant(
+            of: find.widgetWithText(Row, 'Netflix'),
+            matching: find.byIcon(Icons.check)),
+        findsOneWidget);
+    await tester.tap(find.text('Kids').last);
+    await settle(tester);
+    expect(
+        playlist.vodGroupNamed('vod', 'Kids')!.contains('vod', 'p::xt_vod_0'),
+        isTrue);
+    expect(find.text('Added to Kids'), findsOneWidget);
+    final stored = saved(playlist).of('vod');
+    expect(stored.named('Kids')!.contains('vod', 'p::xt_vod_0'), isTrue,
+        reason: 'saved: there after a restart');
+    expect(stored.named('Netflix')!.contains('vod', 'p::xt_vod_0'), isTrue,
+        reason: 'in several groups');
+
+    // Again into Netflix: it is in already, nothing doubles.
+    await tester.longPress(poster('Film 0').first);
+    await settle(tester);
+    await tester.tap(find.text('Add to group…'));
+    await settle(tester);
+    await tester.tap(find.text('Netflix').last);
+    await settle(tester);
+    expect(find.text('Already in Netflix'), findsOneWidget);
+    expect(playlist.vodGroupNamed('vod', 'Netflix')!.count, 2);
+  });
+
+  testWidgets('Add to group… > New group…: made by hand (no auto), saved',
+      (tester) async {
+    final playlist = await pumpMovies(tester);
+    await tester.longPress(poster('Film 0').first);
+    await settle(tester);
+    await tester.tap(find.text('Add to group…'));
+    await settle(tester);
+    await tester.tap(find.text('New group…'));
+    await settle(tester);
+    await typeGroupName(tester, 'Weekend');
+    final g = playlist.vodGroupNamed('vod', 'Weekend')!;
+    expect(g.contains('vod', 'p::xt_vod_0'), isTrue);
+    expect(g.auto, isNull, reason: 'the streaming sort keeps hand-made groups');
+    final stored = saved(playlist).of('vod').named('Weekend')!;
+    expect((stored.auto, stored.contains('vod', 'p::xt_vod_0')), (null, true));
+  });
+
+  testWidgets('hold OK on All > New group…: an empty own group',
+      (tester) async {
+    final playlist = await pumpMovies(tester);
+    await tester.longPress(railRow('All'));
+    await settle(tester);
+    await tester.tap(find.text('New group…'));
+    await settle(tester);
+    await typeGroupName(tester, 'Date night');
+    final g = playlist.vodGroupNamed('vod', 'Date night')!;
+    expect((g.count, g.auto), (0, null));
+    expect(saved(playlist).of('vod').named('Date night'), isNotNull);
+    expect(groupRow('Date night'), findsOneWidget);
+  });
+
+  testWidgets('hold OK on a category > New group…', (tester) async {
+    final playlist = await pumpMovies(tester);
+    await tester.longPress(groupRow('Movie group 0'));
+    await settle(tester);
+    await tester.tap(find.text('New group…'));
+    await settle(tester);
+    await typeGroupName(tester, 'Classics');
+    expect(playlist.vodGroupNamed('vod', 'Classics'), isNotNull);
+  });
+
   testWidgets('hold OK on the group: Rename… and Delete', (tester) async {
     final playlist = await pumpMovies(tester, hideCategories: true);
     // Hide the provider's categories: only the own group's row.
@@ -202,6 +305,8 @@ void main() {
     expect(groupRow('Netflix'), findsNothing);
   });
 }
+
+late StorageService lastStorage;
 
 /// The groups rail's entry [label] (not the tabs column's row).
 Finder railRow(String label) => find.byWidgetPredicate((w) =>

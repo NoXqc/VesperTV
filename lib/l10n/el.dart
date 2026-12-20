@@ -7183,6 +7183,16 @@ const Map<String, String> kEl = {
       "Δεδομένα ανά pixel ανά καρέ: υψηλότερο = λιγότερη συμπίεση. Συγκρίνετέ το μεταξύ αντιγράφων με τον ίδιο ρυθμό καρέ ή διαβάστε το μαζί με τα fps.",
   "{n} min":
       "{n} λεπ.",
+  "Add {name} to":
+      "Προσθήκη του {name} σε",
+  "Added to {group}":
+      "Προστέθηκε στο {group}",
+  "Already in {group}":
+      "Ήδη στο {group}",
+  "Your own groups are full: remove some titles first.":
+      "Οι δικές σας ομάδες είναι γεμάτες: αφαιρέστε πρώτα μερικούς τίτλους.",
+  "{group} created. Hold OK on a movie or show > Add to group… to add titles.":
+      "Το {group} δημιουργήθηκε. Κρατήστε OK σε μια ταινία ή σειρά > Προσθήκη σε ομάδα… για να προσθέσετε τίτλους.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
