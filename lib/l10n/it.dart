@@ -7245,6 +7245,12 @@ const Map<String, String> kIt = {
       "{count} gruppi nascosti",
   "Groups are sorted A–Z: switch to Provider order to move.":
       "I gruppi sono in ordine dalla A alla Z: passa a Ordine del fornitore per spostarli.",
+  "Switch {tv} to your profile first, then try again.":
+      "Passa prima {tv} al tuo profilo, poi riprova.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "{phone} vuole riprodurre qualcosa per {profile}. Passa prima a {profile}.",
+  "another profile":
+      "un altro profilo",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

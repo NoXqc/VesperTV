@@ -7065,6 +7065,12 @@ const Map<String, String> kUk = {
       "Приховано груп: {count}",
   "Groups are sorted A–Z: switch to Provider order to move.":
       "Групи відсортовано від А до Я: перемкніть на Порядок провайдера, щоб переміщувати.",
+  "Switch {tv} to your profile first, then try again.":
+      "Спершу перемкніть {tv} на свій профіль, а потім спробуйте ще раз.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "{phone} хоче відтворити щось для профілю {profile}. Спершу перемкніть на {profile}.",
+  "another profile":
+      "інший профіль",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

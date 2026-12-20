@@ -2668,3 +2668,30 @@ Select… on the live groups column.
   favourites, each read back by a new PlaylistManager on the same storage = after a restart, signature changes),
   select_hide_history_test (+3 on the TV: channel Move to Top / Move down, groups Select… + Move to Top + Back, sorted
   A–Z refused).
+## Play on TV through a profile's own sync (2026-12-19, Claude, `claude/playontv-profile-sync`)
+cillfog (Discord, via El Capitain): phone on profile A's sync only, Fire Stick with its own household + A shared to it
+"from another household"; Play on TV and Vesper Remote worked on the same Wi-Fi, failed outside ("fails to find device").
+The relay path only ever used the household sync (`CloudSyncService.playOnTvAccess`).
+- `CloudSyncService.playOnTvAccesses()`: the household's + each joined profile sync (own profiles', guests'), each a
+  `PlayOnTvSyncAccess` with `viewer` = that profile here (keys cached per secret); `playOnTvDevicesOn(access)` = that
+  sync's Devices list. `refreshPlayOnTvLabel` also covers profile engines (and runs with the household sync off), so a
+  TV's Play on TV label (id, Wi-Fi address) is on every sync it is on.
+- Phone (`PlayOnTvSender`): TVs from the household's list, then each profile sync's (`profileAccesses`,
+  `syncedDevicesOn`), merged by Play on TV id; `PlayOnTvTv.via` = the sync its relay `slot` is on (the household's when
+  the TV is on both, a profile sync's when only it says the TV is open); `send` goes through `tv.via`.
+- TV (`PlayOnTvReceiver`): one relay long-poll per sync (`_poll`, `polling`): the household's + the profile ON SCREEN
+  only (`PlayOnTv` filters `profileAccesses` by `getActiveViewerId`): each poll is ~72 requests an hour against the
+  relay's per-address budget (SYNC_PER_HOUR 1200) and a home has several TVs behind one address. Each poll round runs
+  `_relayLoop` again: a profile switch starts / ends the profile poll within one round (<= 50 s); before that a message
+  from the old profile's sync is still checked below.
+- Through a profile's sync, a message plays only while that profile is on screen (`viewerOnScreen`); else
+  `PlayOnTvResult.otherprofile` (older phones read `failed`), the phone says "Switch {tv} to your profile first, then
+  try again.", the TV a notice "{phone} wants to play for {profile}. Switch to {profile} first." (10 s apart). The TV's
+  profile is never switched from a phone (it could leave a Kids profile or skip a locked profile's PIN).
+- Not changed: the Wi-Fi path (its `st` tag is the household's: a phone on a profile sync alone pairs once there, as
+  before) and Vesper Remote, which connects to the TV's Wi-Fi address only (no relay path for anyone: away from home it
+  can't reach the TV, whatever the sync). No relay change.
+- Tests: play_on_tv_profile_sync_test (7: both polls, A on screen plays, another profile refused + told, a sync gone /
+  a profile switched to ends / starts its poll, phone with only a profile sync finds + reaches the TV, a TV on both
+  syncs once via the household, the profile sync used when the household says closed), profile_share_test "Play on TV
+  through Anna's sync" (2, on the local relay: accesses, the TV's label on her sync, her devices from the TV).

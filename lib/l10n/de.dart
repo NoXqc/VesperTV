@@ -7141,6 +7141,12 @@ const Map<String, String> kDe = {
       "{count} Gruppen ausgeblendet",
   "Groups are sorted A–Z: switch to Provider order to move.":
       "Gruppen sind von A bis Z sortiert: wechsle zu Reihenfolge des Anbieters, um sie zu verschieben.",
+  "Switch {tv} to your profile first, then try again.":
+      "Wechsle {tv} zuerst zu deinem Profil und versuch es dann noch einmal.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "{phone} möchte etwas für {profile} abspielen. Wechsle zuerst zu {profile}.",
+  "another profile":
+      "ein anderes Profil",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

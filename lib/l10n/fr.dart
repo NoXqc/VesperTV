@@ -7257,6 +7257,12 @@ const Map<String, String> kFr = {
       "{count} groupes masqués",
   "Groups are sorted A–Z: switch to Provider order to move.":
       "Les groupes sont triés de A à Z : passez à Ordre du fournisseur pour déplacer.",
+  "Switch {tv} to your profile first, then try again.":
+      "Mettez d'abord {tv} sur votre profil, puis réessayez.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "{phone} veut lire quelque chose pour {profile}. Passez d'abord sur {profile}.",
+  "another profile":
+      "un autre profil",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

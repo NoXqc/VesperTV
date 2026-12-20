@@ -7247,6 +7247,12 @@ const Map<String, String> kPt = {
       "{count} grupos ocultos",
   "Groups are sorted A–Z: switch to Provider order to move.":
       "Os grupos estão ordenados de A a Z: mude para Ordem do fornecedor para mover.",
+  "Switch {tv} to your profile first, then try again.":
+      "Mude primeiro {tv} para o seu perfil e tente novamente.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "{phone} quer reproduzir algo para {profile}. Mude primeiro para {profile}.",
+  "another profile":
+      "outro perfil",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

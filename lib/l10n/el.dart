@@ -7209,6 +7209,12 @@ const Map<String, String> kEl = {
       "{count} ομάδες κρυμμένες",
   "Groups are sorted A–Z: switch to Provider order to move.":
       "Οι ομάδες είναι ταξινομημένες Α–Ω: αλλάξτε σε Σειρά παρόχου για μετακίνηση.",
+  "Switch {tv} to your profile first, then try again.":
+      "Αλλάξτε πρώτα το {tv} στο προφίλ σας και δοκιμάστε ξανά.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "Το {phone} θέλει να παίξει κάτι για το {profile}. Αλλάξτε πρώτα στο {profile}.",
+  "another profile":
+      "άλλο προφίλ",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
