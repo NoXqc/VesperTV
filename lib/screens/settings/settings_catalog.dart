@@ -1,4 +1,5 @@
 import 'poster_look_screen.dart';
+import '../../utils/phone_layout.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -824,6 +825,8 @@ class SettingsCatalog {
               options: [
                 SettingsOption('auto', tr('Auto')),
                 SettingsOption('tv', tr('TV')),
+                SettingsOption(PhoneLayout.mode, tr('Phone'),
+                    subtitle: tr('On a tall screen, like a car\'s')),
               ],
               selected: prefs.layoutMode,
               onPick: prefs.setLayoutMode),

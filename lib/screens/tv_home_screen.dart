@@ -1,4 +1,5 @@
 import '../utils/poster_look.dart';
+import '../utils/phone_layout.dart';
 import '../utils/title_search.dart';
 import '../utils/typing_pause.dart';
 import '../widgets/tv_text_field_gate.dart';
@@ -8754,7 +8755,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final epg = context.watch<EpgService>();
     final prefs = context.watch<AppPreferences>();
     final screen = MediaQuery.sizeOf(context);
-    _compact = screen.width < 600 && screen.height > screen.width;
+    _compact = PhoneLayout.portrait(screen);
     _frostedPill = _compact && FrostedTabBar.on(prefs);
     _shortScreen = _isShortPhoneScreen(context);
     // Read by the browse size getters (top-level, like their Windows

@@ -1,4 +1,5 @@
 import 'music/music_screen.dart' show openMusic;
+import '../utils/phone_layout.dart';
 import '../widgets/frost_glass.dart';
 import '../widgets/baked_backdrop.dart';
 import '../widgets/native_video_hole.dart';
@@ -2507,7 +2508,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // A portrait phone has no hero (owner, 2026-11-13): it took half the
     // screen, a tap opens a card at once anyway and there's no mini player.
     // Only the wallpaper stays behind the rows.
-    final portraitPhone = size.width < 600 && size.height > size.width;
+    final portraitPhone = PhoneLayout.portrait(size);
     // A phone either way up. On its side too: no hero, everything tucked to
     // the top like portrait; the mini player moves into the profiles row with
     // a button to turn it off / on (owner, 2026-11-13: the hero took half the

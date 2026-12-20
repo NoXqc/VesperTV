@@ -1,4 +1,5 @@
 import 'utils/refined_finish.dart';
+import 'utils/phone_layout.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -3290,7 +3291,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// Same rule as TvHomeScreen's one-column phone layout (`_compact`).
   static bool _isPortraitPhone(BuildContext context) {
     final size = MediaQueryData.fromView(View.of(context)).size;
-    return size.width < 600 && size.height > size.width;
+    return PhoneLayout.portrait(size);
   }
 
   Widget _buildTvRoot(BuildContext context) {

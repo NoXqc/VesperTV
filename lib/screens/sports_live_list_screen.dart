@@ -1,4 +1,5 @@
 import '../utils/refined_finish.dart';
+import '../utils/phone_layout.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -296,7 +297,7 @@ class _SportsLiveListScreenState extends State<SportsLiveListScreen>
     if (channel != null && mounted) await _watch(channel, g);
   }
 
-  bool get _narrow => MediaQuery.sizeOf(context).width < 600;
+  bool get _narrow => PhoneLayout.narrow(MediaQuery.sizeOf(context));
 
   @override
   Widget build(BuildContext context) {
@@ -941,7 +942,7 @@ class _SportsGameDetailsDialogState extends State<SportsGameDetailsDialog> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final narrow = size.width < 600;
+    final narrow = PhoneLayout.narrow(size);
     final g = _game;
     final channels = widget.matches.take(3).toList();
     final over = widget.overStream && !narrow;

@@ -2084,7 +2084,7 @@ class StorageService {
   Future<void> setPaletteId(String id) =>
       _prefs.setString(_vk(AppConstants.keyPaletteId), id);
 
-  /// 'auto' or 'tv'. A saved 'phone' (the old phone-only home screen,
+  /// 'auto', 'tv' or 'phone_tall' (PhoneLayout). A saved 'phone' (the old phone-only home screen,
   /// removed) reads as 'auto'.
   String getLayoutMode() {
     final mode = _prefs.getString(AppConstants.keyLayoutMode) ??

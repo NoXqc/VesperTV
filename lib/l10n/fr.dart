@@ -2273,6 +2273,7 @@ const Map<String, String> kFr = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Ajouter des listes M3U et sources Media Hub depuis USB ou un stockage externe",
   "Choose a folder": "Choisir un dossier",
+  "On a tall screen, like a car's": "Sur un écran en hauteur, comme celui d'une voiture",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Ce fichier est vide.",
   "This file is too big (over {mb} MB).":

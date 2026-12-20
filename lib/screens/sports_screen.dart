@@ -1,4 +1,5 @@
 import '../widgets/glass_menu.dart';
+import '../utils/phone_layout.dart';
 import '../widgets/baked_backdrop.dart';
 import '../widgets/gold_tag.dart';
 import '../widgets/hidden_channel_tag.dart';
@@ -487,6 +488,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     final need = await VpnHelper.check(VpnHelperFor.scores);
     if (mounted && need != _vpnNeed) setState(() => _vpnNeed = need);
   }
+
   int _loadToken = 0;
 
   SportsGame? _heroGame;
@@ -1272,8 +1274,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       // Today: the next days right under Later today (owner, 2026-11-13).
       if (_showsUpcoming)
         for (final (offset, all) in _upcoming)
-          if (all.where(shown).toList() case final games
-              when games.isNotEmpty)
+          if (all.where(shown).toList() case final games when games.isNotEmpty)
             _Section('day$offset', _dayLabel(offset),
                 followedFirst(games, soonestFirst: true)),
       if (post.isNotEmpty) _Section('post', tr('Final'), post),
@@ -1609,7 +1610,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       !context.read<AppPreferences>().isTelevision;
 
   /// Portrait phone: the hero stacks and the side padding shrinks.
-  bool get _narrow => MediaQuery.sizeOf(context).width < 600;
+  bool get _narrow => PhoneLayout.narrow(MediaQuery.sizeOf(context));
 
   void _ensureRowVisible(String sectionId) {
     // A tap focuses the card; scrolling the page then would yank it away.
