@@ -59,7 +59,11 @@ void main() {
 
   const both = {'idx_vod_tmdb', 'idx_series_tmdb'};
 
-  test('not made at open; the idle build makes it and the lookup uses it',
+  // Wait for the build a link started (it runs after the link's answer).
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 300));
+
+  test('never at open, never from the idle search build: after a first link',
       () async {
     await catalog.upsertVodCategory('p', 'Movies', [
       movie('1', 'The Matrix', tmdb: '603'),
@@ -67,12 +71,14 @@ void main() {
       movie('3', 'No id'),
     ]);
     expect(await tmdbIndexes(), isEmpty, reason: 'never at open');
-    expect(await catalog.idsWithTmdb('603'), ['p::1']);
     await catalog.buildSearchIndexes();
+    expect(await tmdbIndexes(), isEmpty,
+        reason: 'a device that never opens a title link never pays for it');
+    expect(await catalog.idsWithTmdb('603'), ['p::1'], reason: 'a scan');
+    await settle();
     expect(await tmdbIndexes(), both);
     expect(await plan('vod_channels'), contains('idx_vod_tmdb'));
     expect(await plan('series_items'), contains('idx_series_tmdb'));
-    expect(await catalog.idsWithTmdb('603'), ['p::1']);
     expect(await catalog.idsWithTmdb('949'), ['p::2']);
     expect(await catalog.idsWithTmdb('1'), isEmpty);
   });
@@ -86,25 +92,30 @@ void main() {
           categoryId: 'Shows',
           tmdbId: '1399'),
     ]);
-    await catalog.buildSearchIndexes();
     expect(await catalog.idsWithTmdb('1399', series: true), ['p::series_1']);
   });
 
-  test('a big write drops it with the search indexes; the pass end makes it',
+  test('an update drops it and never builds it back; the next link does',
       () async {
     catalog.bulkWriteRows = 2;
     await catalog.upsertVodCategory(
         'p', 'Movies', [movie('1', 'The Matrix', tmdb: '603')]);
-    await catalog.buildSearchIndexes();
+    await catalog.idsWithTmdb('603');
+    await settle();
     expect(await tmdbIndexes(), both);
     await catalog.beginBulkWrite();
     await catalog.upsertVodCategory('p', 'B',
         [movie('2', 'Alien', tmdb: '348'), movie('3', 'Aliens', tmdb: '679')]);
     expect(await tmdbIndexes(), isEmpty, reason: 'writes go without it');
     expect(await catalog.idsWithTmdb('348'), ['p::2'],
-        reason: 'the lookup still works, by a scan');
+        reason: 'a link during the write: a scan, no build');
+    await settle();
+    expect(await tmdbIndexes(), isEmpty, reason: 'not during a write pass');
     await catalog.endBulkWrite();
-    expect(await tmdbIndexes(), both);
+    expect(await tmdbIndexes(), isEmpty,
+        reason: 'the update ending rebuilds the search indexes only');
     expect(await catalog.idsWithTmdb('679'), ['p::3']);
+    await settle();
+    expect(await tmdbIndexes(), both);
   });
 }
