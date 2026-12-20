@@ -1127,6 +1127,10 @@ class _PlayerScreenState extends State<PlayerScreen>
           return;
         }
         if (picked != liveSourceAdd) {
+          StreamDashboard.instance.notePicked(sources[picked],
+              index: picked,
+              quality: entries[picked].quality ??
+                  liveSourceQuality(entries[picked].channel));
           final note = await playPickedLiveSource(
               playing, sources[picked], _playback.playLiveSource,
               playChannel: (c) => _playback.play(c),
@@ -2847,10 +2851,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                       controller: controller,
                                                       since:
                                                           playback.playingSince,
-                                                      showFileSize:
-                                                          !channel.isLive &&
-                                                              !channel
-                                                                  .transientPlayback,
+                                                      showFileSize: !channel
+                                                              .isLive &&
+                                                          !channel
+                                                              .transientPlayback,
                                                       fileSizeBytes: channel
                                                           .mediaFileInfo
                                                           ?.sizeBytes,
@@ -2860,8 +2864,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                 // The phone's stream
                                                 // dashboard (TV boxes; a
                                                 // phone is the phone).
-                                                if (StreamDashboard
-                                                        .supported &&
+                                                if (StreamDashboard.supported &&
                                                     !_touch &&
                                                     MediaQuery.sizeOf(context)
                                                             .width >=

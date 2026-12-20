@@ -7021,8 +7021,6 @@ const Map<String, String> kUk = {
       "Максимум",
   "Lowest":
       "Мінімум",
-  "{n} bits/pixel":
-      "{n} біт/піксель",
   "Compare":
       "Порівняти",
   "Live charts":
@@ -7033,6 +7031,12 @@ const Map<String, String> kUk = {
       "Відтворювалось {time}",
   "Switch to another source of this channel to compare them here.":
       "Перемкніться на інше джерело цього каналу, щоб порівняти їх тут.",
+  "Bits per pixel":
+      "Біт на піксель",
+  "Copy {n}":
+      "Копія {n}",
+  "Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.":
+      "Дані на піксель на кадр: більше = менше стиснення. Порівнюйте між копіями з однаковою частотою кадрів або читайте разом із fps.",
   "{n} min":
       "{n} хв",
 };

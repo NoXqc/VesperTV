@@ -219,7 +219,7 @@ void main() {
       final words = StreamDashboard.words();
       expect(words['bitrate'], 'Bitrate');
       expect(words['needs'], 'Bitrate', reason: 'the download chart too');
-      expect(words['bpp'], contains('{n}'));
+      expect(words['bpp'], 'Bits per pixel');
     });
 
     test('no declared fps: counted from the rendered frames, then bpp',
@@ -271,6 +271,7 @@ void main() {
           channel: copy,
           controller: controller,
           playlistName: 'Work');
+      dash.notePicked(copy, index: 1, quality: 'FHD');
       stats['bitrate'] = 4000000;
       stats['rebuffers'] = 2;
       stats['rebufferMs'] = 900;
@@ -299,6 +300,12 @@ void main() {
       expect((sources[0] as Map)['playlist'], 'Home');
       expect((sources[0] as Map)['playedMs'], 3000);
       expect((sources[2] as Map)['playlist'], 'Work');
+      // What tells the copies apart: group, else the order played.
+      expect((sources[0] as Map)['group'], 'Sports');
+      expect([for (final s in sources) (s as Map)['copy']], [1, 3, 2]);
+      expect((sources[2] as Map)['picked'], 'Source 2 · FHD',
+          reason: 'its row in Stream sources');
+      expect((sources[0] as Map).containsKey('picked'), isFalse);
       final text = jsonEncode(json);
       expect(text, isNot(contains('example')));
       expect(text, isNot(contains('/live/')));

@@ -7190,8 +7190,6 @@ const Map<String, String> kEs = {
       "Máximo",
   "Lowest":
       "Mínimo",
-  "{n} bits/pixel":
-      "{n} bits/píxel",
   "Compare":
       "Comparar",
   "Live charts":
@@ -7202,6 +7200,12 @@ const Map<String, String> kEs = {
       "Reproducido durante {time}",
   "Switch to another source of this channel to compare them here.":
       "Cambia a otra fuente de este canal para compararlas aquí.",
+  "Bits per pixel":
+      "Bits por píxel",
+  "Copy {n}":
+      "Copia {n}",
+  "Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.":
+      "Datos por píxel y fotograma: más alto = menos comprimido. Compáralo entre copias con la misma frecuencia de fotogramas, o léelo junto a los fps.",
   "{n} min":
       "{n} min",
 };

@@ -87,6 +87,21 @@ class StreamDashboard extends ChangeNotifier {
   @visibleForTesting
   StreamHistory? historyOf(String key) => _followed[key]?.history;
 
+  /// Sources picked in Stream sources, by their address's hash (never the
+  /// address): the row's words for the Compare tab ("Source 2 · FHD").
+  final Map<int, String> _picked = {};
+
+  /// A pick in the Stream sources drawer ([index] = its row, [quality] = what
+  /// the row showed). Kept only while the dashboard collects.
+  void notePicked(Channel source, {required int index, String? quality}) {
+    if (!collecting) return;
+    if (_picked.length > 50) _picked.clear();
+    _picked[source.url.hashCode] = [
+      tr('Source {n}', {'n': '${index + 1}'}),
+      if (quality != null && quality.isNotEmpty) quality,
+    ].join(' · ');
+  }
+
   @visibleForTesting
   StreamCompare? compareOf(String key) => _followed[key]?.compare;
 
@@ -219,6 +234,7 @@ class StreamDashboard extends ChangeNotifier {
     await s?.close(force: true);
     // Compare lives as long as the dashboard (the overlay keeps only the
     // charts' hour).
+    _picked.clear();
     for (final f in _followed.values) {
       f.compare.clear();
       f.current = null;
@@ -261,7 +277,10 @@ class StreamDashboard extends ChangeNotifier {
         'src.m': tr('(measured)'),
         'src.f': tr('(file average)'),
         'src.d': tr('(declared)'),
-        'bpp': tr('{n} bits/pixel'),
+        'bpp': tr('Bits per pixel'),
+        'bppHint': tr(
+            'Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.'),
+        'copy': tr('Copy {n}'),
         'tab.live': tr('Live charts'),
         'tab.compare': tr('Compare'),
         'compareEmpty': tr(
@@ -592,6 +611,8 @@ class _Followed {
       sourceKey: '$srcSig|${server ?? ''}',
       label: server == null ? p.channel.name : '${p.channel.name} · $server',
       playlist: p.playlistName,
+      group: p.channel.group,
+      picked: d._picked[p.channel.url.hashCode],
       atMs: at,
     );
     final since =

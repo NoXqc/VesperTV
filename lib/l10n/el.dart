@@ -7165,8 +7165,6 @@ const Map<String, String> kEl = {
       "Μέγιστο",
   "Lowest":
       "Ελάχιστο",
-  "{n} bits/pixel":
-      "{n} bit/pixel",
   "Compare":
       "Σύγκριση",
   "Live charts":
@@ -7177,6 +7175,12 @@ const Map<String, String> kEl = {
       "Παιζόταν για {time}",
   "Switch to another source of this channel to compare them here.":
       "Αλλάξτε σε άλλη πηγή αυτού του καναλιού για να τις συγκρίνετε εδώ.",
+  "Bits per pixel":
+      "Bit ανά pixel",
+  "Copy {n}":
+      "Αντίγραφο {n}",
+  "Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.":
+      "Δεδομένα ανά pixel ανά καρέ: υψηλότερο = λιγότερη συμπίεση. Συγκρίνετέ το μεταξύ αντιγράφων με τον ίδιο ρυθμό καρέ ή διαβάστε το μαζί με τα fps.",
   "{n} min":
       "{n} λεπ.",
 };

@@ -2625,3 +2625,8 @@ playing", like Dispatcharr's / Tuliprox's Grafana panels but from the player's s
   rate within 3 %); Delivery = the 30 s download average (`av`) over the mean bitrate of the same 30 s, red only under
   90 % while the buffer fell more than 1 s in those 30 s, green from 100 %, else plain; Longest wait red at >= 10 s
   or within 2 s of what was buffered, amber >= 5 s. Compare's delivery = total downloaded / total bitrate.
+- Box 1367 round (two "QC: TVA Sports · BlckDom" rows): each Compare row has a second line = the copy's group +
+  its Stream sources row ("Source 2 · FHD", `StreamDashboard.notePicked` from the Android player and Multiview,
+  keyed by the address's hash, cleared on stop), else "Copy n" in the order played. Bits per pixel is its own
+  labelled row under Bitrate (Compare and the Bitrate panel), with one hint line: compare it between copies with the
+  same frame rate.

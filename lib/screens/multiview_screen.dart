@@ -2474,6 +2474,9 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       }
       final source = rows[picked].$1;
       if (source.url == playing.url) return;
+      StreamDashboard.instance.notePicked(source,
+          index: picked,
+          quality: rows[picked].$2.quality ?? liveSourceQuality(source));
       _lighterTried.add(playing.id);
       debugPrint('Multiview: screen ${index + 1} source -> ${source.name}');
       final note = await playPickedLiveSource(

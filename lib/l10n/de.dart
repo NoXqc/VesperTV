@@ -7097,8 +7097,6 @@ const Map<String, String> kDe = {
       "Maximum",
   "Lowest":
       "Minimum",
-  "{n} bits/pixel":
-      "{n} Bit/Pixel",
   "Compare":
       "Vergleichen",
   "Live charts":
@@ -7109,6 +7107,12 @@ const Map<String, String> kDe = {
       "{time} lang gespielt",
   "Switch to another source of this channel to compare them here.":
       "Wechsle zu einer anderen Quelle dieses Senders, um sie hier zu vergleichen.",
+  "Bits per pixel":
+      "Bits pro Pixel",
+  "Copy {n}":
+      "Kopie {n}",
+  "Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.":
+      "Daten pro Pixel und Bild: höher = weniger komprimiert. Vergleiche es zwischen Kopien mit derselben Bildrate oder lies es zusammen mit fps.",
   "{n} min":
       "{n} Min.",
 };

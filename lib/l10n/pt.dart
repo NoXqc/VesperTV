@@ -7203,8 +7203,6 @@ const Map<String, String> kPt = {
       "Máximo",
   "Lowest":
       "Mínimo",
-  "{n} bits/pixel":
-      "{n} bits/píxel",
   "Compare":
       "Comparar",
   "Live charts":
@@ -7215,6 +7213,12 @@ const Map<String, String> kPt = {
       "Reproduzido durante {time}",
   "Switch to another source of this channel to compare them here.":
       "Mude para outra fonte deste canal para as comparar aqui.",
+  "Bits per pixel":
+      "Bits por píxel",
+  "Copy {n}":
+      "Cópia {n}",
+  "Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.":
+      "Dados por píxel por imagem: mais alto = menos comprimido. Compare entre cópias com a mesma taxa de imagens, ou leia-o com os fps.",
   "{n} min":
       "{n} min",
 };

@@ -33,6 +33,8 @@ class StreamCompare {
     required String sourceKey,
     required String label,
     String? playlist,
+    String? group,
+    String? picked,
     required int atMs,
   }) {
     final key = CopyKey.of(channelName);
@@ -51,7 +53,7 @@ class StreamCompare {
     ch.name = channelName;
     var s = ch._sources[sourceKey];
     if (s == null) {
-      s = SourceSummary._(label, playlist, atMs);
+      s = SourceSummary._(label, playlist, atMs, ++ch._played);
       ch._sources[sourceKey] = s;
       if (ch._sources.length > maxSources) {
         // The one heard from longest ago goes (never the new one).
@@ -62,6 +64,8 @@ class StreamCompare {
       }
     }
     s.label = label;
+    if (group != null && group.trim().isNotEmpty) s.group = group.trim();
+    if (picked != null) s.picked = picked;
     return s;
   }
 
@@ -85,6 +89,9 @@ class CompareChannel {
   final CopyKey key;
   String name;
   final Map<String, SourceSummary> _sources = {};
+
+  /// Sources added so far (each one's "copy n", in the order played).
+  int _played = 0;
 
   List<SourceSummary> get sources => _sources.values.toList();
 
@@ -113,7 +120,15 @@ class CopyKey {
 
 /// One source's numbers while it played (only the seconds it played).
 class SourceSummary {
-  SourceSummary._(this.label, this.playlist, this.firstMs) : lastMs = firstMs;
+  SourceSummary._(this.label, this.playlist, this.firstMs, this.copy)
+      : lastMs = firstMs;
+
+  /// What tells two copies of one name apart: the copy's group, its row in
+  /// Stream sources when it was picked there ("Source 2 · FHD"), else its
+  /// place in the order played ([copy]).
+  String? group;
+  String? picked;
+  final int copy;
 
   /// The copy's name (+ the server's source name): never an address.
   String label;
@@ -197,6 +212,9 @@ class SourceSummary {
 
   Map<String, Object?> toJson(bool playing) => {
         'label': label,
+        if (group != null) 'group': group,
+        if (picked != null) 'picked': picked,
+        'copy': copy,
         if (playlist != null) 'playlist': playlist,
         'playing': playing,
         'first': firstMs,

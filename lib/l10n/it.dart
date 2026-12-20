@@ -7201,8 +7201,6 @@ const Map<String, String> kIt = {
       "Massimo",
   "Lowest":
       "Minimo",
-  "{n} bits/pixel":
-      "{n} bit/pixel",
   "Compare":
       "Confronta",
   "Live charts":
@@ -7213,6 +7211,12 @@ const Map<String, String> kIt = {
       "Riprodotto per {time}",
   "Switch to another source of this channel to compare them here.":
       "Passa a un’altra fonte di questo canale per confrontarle qui.",
+  "Bits per pixel":
+      "Bit per pixel",
+  "Copy {n}":
+      "Copia {n}",
+  "Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.":
+      "Dati per pixel per fotogramma: più alto = meno compresso. Confrontalo tra copie con la stessa frequenza dei fotogrammi, o leggilo insieme agli fps.",
   "{n} min":
       "{n} min",
 };

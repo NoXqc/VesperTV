@@ -7213,8 +7213,6 @@ const Map<String, String> kFr = {
       "Maximum",
   "Lowest":
       "Minimum",
-  "{n} bits/pixel":
-      "{n} bits/pixel",
   "Compare":
       "Comparer",
   "Live charts":
@@ -7225,6 +7223,12 @@ const Map<String, String> kFr = {
       "Lu pendant {time}",
   "Switch to another source of this channel to compare them here.":
       "Passez à une autre source de cette chaîne pour les comparer ici.",
+  "Bits per pixel":
+      "Bits par pixel",
+  "Copy {n}":
+      "Copie {n}",
+  "Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.":
+      "Données par pixel et par image : plus haut = moins compressé. Comparez-le entre copies à la même fréquence d’images, ou lisez-le avec les fps.",
   "{n} min":
       "{n} min",
 };

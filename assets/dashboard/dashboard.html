@@ -84,6 +84,8 @@
       <div><div class="k" id="kBrMax"></div><div class="v" id="vBrMax">–</div></div>
     </div>
     <div class="small" id="brSrc"></div>
+    <dl id="brBpp" hidden><dt id="kBpp"></dt><dd id="vBpp"></dd></dl>
+    <div class="small" id="bppHint"></div>
     <canvas id="cBr"></canvas>
     <div class="legend"><span><i class="dot" style="background:var(--gold)"></i><span id="lBr"></span></span>
       <span id="lDcWrap" hidden><i class="dot" style="background:var(--dim)"></i><span id="lDc"></span></span></div></div>
@@ -106,7 +108,7 @@ for (const [id, k] of [['kDl','download'],['kNd','needs'],['kRatio','delivery'],
     ['kRb','rebuffers'],['kRc','reconnects'],['kDr','dropped'],['kCn','connections'],['hSpeed','download'],
     ['hBuf','buffer'],['hPic','picture'],['hEv','events'],['lDl','download'],['lNd','needs'],
     ['hBr','bitrate'],['kBrNow','now'],['kBrAvg','average'],['kBrMin','lowest'],['kBrMax','highest'],['lBr','bitrate'],
-    ['lDc','declared']]) $(id).textContent = w(k);
+    ['lDc','declared'],['kBpp','bpp'],['bppHint','bppHint']]) $(id).textContent = w(k);
 $('msg').textContent = w('waiting');
 for (const m of [5, 15, 60]) {
   const b = document.createElement('button');
@@ -258,6 +260,7 @@ function draw() {
   }
 }
 
+const bpText = (bp) => bp.toFixed(bp >= 0.1 ? 2 : 3);
 const dur = (ms) => { const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60; return m ? m + ' min ' + s + ' s' : s + ' s'; };
 
 // Compare: each source played on a channel, highest average bitrate first,
@@ -266,6 +269,7 @@ function drawCompare() {
   const box = $('cmp'); box.innerHTML = '';
   const any = compare.some((c) => c.sources.length > 1);
   if (!any) { const d = document.createElement('div'); d.className = 'msg'; d.textContent = w('compareEmpty'); box.appendChild(d); }
+  else { const d = document.createElement('div'); d.className = 'small'; d.style.padding = '0 16px'; d.textContent = w('bppHint'); box.appendChild(d); }
   for (const c of compare) {
     const card = document.createElement('div'); card.className = 'card';
     const h = document.createElement('h2'); h.textContent = c.channel; card.appendChild(h);
@@ -276,6 +280,10 @@ function drawCompare() {
       name.textContent = x.label + (x.playlist ? ' · ' + x.playlist : '');
       if (x.playing) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = w('playing'); name.appendChild(t); }
       row.appendChild(name);
+      // What tells copies of one name apart: group, the Stream sources row, else its place.
+      const apart = document.createElement('div'); apart.className = 'small';
+      apart.textContent = [x.group, x.picked || w('copy').replace('{n}', x.copy)].filter(Boolean).join(' · ');
+      row.appendChild(apart);
       const sm = document.createElement('div'); sm.className = 'small';
       sm.textContent = clock(x.first).slice(0, 5) + '–' + clock(x.last).slice(0, 5) + ' · ' + w('playedFor').replace('{time}', dur(x.playedMs));
       row.appendChild(sm);
@@ -286,9 +294,9 @@ function drawCompare() {
       const dl = document.createElement('dl');
       const rows = [
         [w('bitrate'), x.brAvg == null ? null : w('average') + ' ' + mbps(x.brAvg) + ' · ' + w('lowest') + ' ' + mbps(x.brMin) + ' · ' + w('highest') + ' ' + mbps(x.brMax)],
+        [w('bpp'), x.bp == null ? null : bpText(x.bp)],
         [w('picture'), [p.size, p.fps && p.fps + ' fps', p.codec, p.hdr].filter(Boolean).join(' · ')],
         [w('audio'), x.audio],
-        ['', x.bp == null ? null : w('bpp').replace('{n}', x.bp.toFixed(x.bp >= 0.1 ? 2 : 3))],
         [w('delivery'), x.delivery == null ? null : (x.delivery * 100).toFixed(0) + ' %'],
         [w('rebuffers'), x.rebuffers + (x.rebufferMs ? ' · ' + secs(x.rebufferMs) : '')],
         [w('reconnects'), String(x.reconnects)],
@@ -324,9 +332,10 @@ function drawBitrate(shown, marks, from) {
   if (nowRow && nowRow.ns) parts.push(w('src.' + nowRow.ns).replace(/^\(|\)$/g, ''));
   const dc = last('dc');
   if (dc != null && !(nowRow && nowRow.ns === 'd')) parts.push(w('declared') + ': ' + mbps(dc));
-  const bp = nowRow && nowRow.bp;
-  if (bp != null) parts.push(w('bpp').replace('{n}', bp.toFixed(bp >= 0.1 ? 2 : 3)));
   $('brSrc').textContent = parts.join(' · ');
+  const bp = nowRow && nowRow.bp;
+  $('brBpp').hidden = bp == null;
+  if (bp != null) $('vBpp').textContent = bpText(bp);
   $('lDcWrap').hidden = !shown.some((x) => x.dc != null);
   chart($('cBr'), shown, marks.filter((m) => m.k === 'channel'),
     [['nd', '#d8b25a'], ['dc', '#9a978f', true]], (v) => (v / 1e6).toFixed(0), from, true);
