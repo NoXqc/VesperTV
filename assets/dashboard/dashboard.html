@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>VesperTV</title>
+<style>
+  :root { --bg:#08080a; --card:#141418; --line:#2a2a31; --text:#f1efe9; --dim:#9a978f;
+          --gold:#d8b25a; --blue:#5aa9e6; --red:#e0605a; --green:#5fc48a; --amber:#e8a33d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:14px 16px 6px; }
+  h1 { margin:0; font-size:18px; color:var(--gold); }
+  .sub { color:var(--dim); font-size:13px; margin-top:2px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; padding:6px 16px; align-items:center; }
+  button, select { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:16px;
+           padding:6px 12px; font-size:14px; }
+  button.on { border-color:var(--gold); color:var(--gold); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; padding:6px 16px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .tile .k { color:var(--dim); font-size:12px; }
+  .tile .v { font-size:20px; font-weight:600; margin-top:2px; }
+  .warn { color:var(--amber); } .bad { color:var(--red); } .good { color:var(--green); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; margin:8px 16px; padding:10px 12px; }
+  .card h2 { margin:0 0 6px; font-size:14px; color:var(--dim); font-weight:600; }
+  canvas { width:100%; height:160px; display:block; }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--dim); margin-top:4px; flex-wrap:wrap; }
+  .dot { display:inline-block; width:10px; height:3px; vertical-align:middle; margin-right:4px; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { padding:6px 0; border-top:1px solid var(--line); font-size:14px; }
+  li:first-child { border-top:0; }
+  li .t { color:var(--dim); font-variant-numeric:tabular-nums; margin-right:8px; }
+  .msg { padding:24px 16px; color:var(--dim); }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:0; font-size:14px; }
+  dt { color:var(--dim); }
+  dd { margin:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="sub" id="sub"></div>
+</header>
+<div class="bar">
+  <select id="player" hidden></select>
+  <span id="ranges"></span>
+</div>
+<div id="msg" class="msg"></div>
+<div id="main" hidden>
+  <div class="grid">
+    <div class="tile"><div class="k" id="kDl"></div><div class="v" id="vDl">–</div></div>
+    <div class="tile"><div class="k" id="kNd"></div><div class="v" id="vNd">–</div></div>
+    <div class="tile"><div class="k" id="kRatio"></div><div class="v" id="vRatio">–</div></div>
+    <div class="tile"><div class="k" id="kBf"></div><div class="v" id="vBf">–</div></div>
+    <div class="tile"><div class="k" id="kWait"></div><div class="v" id="vWait">–</div></div>
+    <div class="tile"><div class="k" id="kRb"></div><div class="v" id="vRb">–</div></div>
+    <div class="tile"><div class="k" id="kRc"></div><div class="v" id="vRc">–</div></div>
+    <div class="tile"><div class="k" id="kDr"></div><div class="v" id="vDr">–</div></div>
+    <div class="tile" id="connTile" hidden><div class="k" id="kCn"></div><div class="v" id="vCn">–</div></div>
+  </div>
+  <div class="card"><h2 id="hSpeed"></h2><canvas id="cSpeed"></canvas>
+    <div class="legend"><span><i class="dot" style="background:var(--blue)"></i><span id="lDl"></span></span>
+      <span><i class="dot" style="background:var(--gold)"></i><span id="lNd"></span></span></div></div>
+  <div class="card"><h2 id="hBuf"></h2><canvas id="cBuf"></canvas></div>
+  <div class="card"><h2 id="hPic"></h2><dl id="pic"></dl></div>
+  <div class="card"><h2 id="hEv"></h2><ul id="ev"></ul></div>
+</div>
+<script>
+'use strict';
+const W = /*DASH_WORDS*/{};
+const LANG = /*DASH_LANG*/'en';
+const token = decodeURIComponent(location.hash.slice(1));
+const $ = (id) => document.getElementById(id);
+const w = (k) => W[k] || k;
+let player = 'main', range = 15, samples = [], events = [], since = 0, info = null, failures = 0, stopped = false;
+
+$('title').textContent = w('title');
+for (const [id, k] of [['kDl','download'],['kNd','needs'],['kRatio','delivery'],['kBf','buffer'],['kWait','wait'],
+    ['kRb','rebuffers'],['kRc','reconnects'],['kDr','dropped'],['kCn','connections'],['hSpeed','download'],
+    ['hBuf','buffer'],['hPic','picture'],['hEv','events'],['lDl','download'],['lNd','needs']]) $(id).textContent = w(k);
+$('msg').textContent = w('waiting');
+for (const m of [5, 15, 60]) {
+  const b = document.createElement('button');
+  b.textContent = w('minutes').replace('{n}', m);
+  b.onclick = () => { range = m; draw(); paintRanges(); };
+  b.dataset.m = m;
+  $('ranges').appendChild(b);
+}
+function paintRanges() { for (const b of $('ranges').children) b.classList.toggle('on', +b.dataset.m === range); }
+paintRanges();
+$('player').onchange = (e) => { player = e.target.value; samples = []; events = []; since = 0; poll(); };
+
+const mbps = (bps) => bps == null ? '–' : (bps / 1e6).toFixed(bps >= 1e8 ? 0 : 1) + ' Mbps';
+const secs = (ms) => ms == null ? '–' : (ms / 1000).toFixed(1) + ' s';
+const clock = (t) => new Date(t).toLocaleTimeString(LANG, {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+const markColor = {rebuffer:'#e0605a', reconnect:'#e8a33d', freeze:'#e0605a', restart:'#e0605a',
+  splice:'#b48be0', jump:'#b48be0', source:'#5fc48a', channel:'#d8b25a', picture:'#5aa9e6'};
+
+async function poll() {
+  if (stopped) return;
+  try {
+    const r = await fetch('/api/state?player=' + encodeURIComponent(player) + '&since=' + since,
+      {headers: {'x-dash-token': token}, cache: 'no-store'});
+    if (r.status === 401 || r.status === 404) { stop(w('gone')); return; }
+    if (!r.ok) throw new Error(r.status);
+    failures = 0;
+    const s = await r.json();
+    take(s);
+  } catch (e) {
+    if (++failures >= 10) { stop(w('gone')); return; }
+  }
+  setTimeout(poll, 1000);
+}
+function stop(text) { stopped = true; $('main').hidden = true; $('msg').hidden = false; $('msg').textContent = text; }
+
+function take(s) {
+  const sel = $('player');
+  const keys = s.players.map((p) => p.key).join('|');
+  if (sel.dataset.keys !== keys) {
+    sel.dataset.keys = keys;
+    sel.innerHTML = '';
+    for (const p of s.players) {
+      const o = document.createElement('option');
+      o.value = p.key; o.textContent = (p.key === 'main' ? w('main') : w('player')) + ': ' + p.label;
+      sel.appendChild(o);
+    }
+    sel.hidden = s.players.length < 2;
+    if (!s.players.some((p) => p.key === player) && s.players.length) {
+      player = s.players[0].key; samples = []; events = []; since = 0;
+    }
+    sel.value = player;
+  }
+  if (!s.player) { $('main').hidden = true; $('msg').hidden = false; $('msg').textContent = w('nothing'); return; }
+  info = s.player;
+  for (const x of s.samples) samples.push(x);
+  for (const x of s.events) events.push(x);
+  if (s.samples.length) since = s.samples[s.samples.length - 1].t;
+  const keepFrom = s.now - 3600 * 1000;
+  samples = samples.filter((x) => x.t >= keepFrom);
+  events = events.filter((x) => x.t >= keepFrom);
+  $('msg').hidden = true; $('main').hidden = false;
+  draw();
+}
+
+function last(k) { for (let i = samples.length - 1; i >= 0; i--) if (samples[i][k] != null) return samples[i][k]; return null; }
+
+function draw() {
+  if (!info) return;
+  $('sub').textContent = info.channel + (info.playlist ? ' · ' + info.playlist : '');
+  const dl = last('dl'), nd = last('nd');
+  $('vDl').textContent = mbps(dl); $('vNd').textContent = mbps(nd);
+  const ratio = dl != null && nd ? dl / nd : null;
+  const rv = $('vRatio');
+  rv.textContent = ratio == null ? '–' : (ratio * 100).toFixed(0) + ' %';
+  rv.className = 'v ' + (ratio == null ? '' : ratio >= 1 ? 'good' : ratio >= 0.9 ? 'warn' : 'bad');
+  $('vBf').textContent = secs(last('bf'));
+  const wait = info.waitMs || 0;
+  $('vWait').textContent = secs(wait);
+  $('vWait').className = 'v ' + (wait >= 3000 ? 'bad' : wait >= 1000 ? 'warn' : '');
+  const rb = last('rb'), rbm = last('rbm');
+  $('vRb').textContent = rb == null ? '–' : rb + (rbm ? ' · ' + secs(rbm) : '');
+  $('vRc').textContent = last('rc') ?? '–';
+  $('vDr').textContent = last('dr') ?? '–';
+  const cn = info.connections;
+  $('connTile').hidden = !cn;
+  if (cn) $('vCn').textContent = cn.active + (cn.max ? ' / ' + cn.max : '');
+  const from = Date.now() - range * 60000;
+  const shown = samples.filter((x) => x.t >= from);
+  const marks = events.filter((x) => x.t >= from);
+  chart($('cSpeed'), shown, marks, [['dl', '#5aa9e6'], ['nd', '#d8b25a']], (v) => (v / 1e6).toFixed(0), from);
+  chart($('cBuf'), shown, marks, [['bf', '#5fc48a']], (v) => (v / 1000).toFixed(0) + 's', from);
+  const pic = $('pic'); pic.innerHTML = '';
+  const p = info.picture || {};
+  const rows = [[w('picture'), [p.size, p.fps && p.fps + ' fps', p.codec].filter(Boolean).join(' · ')],
+    ['HDR', p.hdr], [w('dropped'), p.dropped != null ? p.dropped + (p.rendered ? ' / ' + p.rendered : '') : null],
+    [w('audio'), info.audio && info.audio.text]];
+  for (const [k, v] of rows) {
+    if (!v) continue;
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v;
+    pic.append(dt, dd);
+  }
+  const ul = $('ev'); ul.innerHTML = '';
+  const list = events.slice(-60).reverse();
+  if (!list.length) { const li = document.createElement('li'); li.textContent = w('none'); ul.appendChild(li); }
+  for (const e of list) {
+    const li = document.createElement('li');
+    const t = document.createElement('span'); t.className = 't'; t.textContent = clock(e.t);
+    const k = document.createElement('b'); k.style.color = markColor[e.k] || '#ccc'; k.textContent = w('k.' + e.k);
+    li.append(t, k, document.createTextNode(e.x ? ' · ' + e.x : ''));
+    ul.appendChild(li);
+  }
+}
+
+function chart(c, rows, marks, series, label, from) {
+  const dpr = window.devicePixelRatio || 1;
+  const cw = c.clientWidth, ch = c.clientHeight;
+  c.width = cw * dpr; c.height = ch * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  g.clearRect(0, 0, cw, ch);
+  const left = 34, right = cw - 6, top = 6, bottom = ch - 18;
+  const to = Date.now();
+  const x = (t) => left + (right - left) * (t - from) / Math.max(1, to - from);
+  let maxV = 0;
+  for (const r of rows) for (const [k] of series) if (r[k] != null && r[k] > maxV) maxV = r[k];
+  maxV = maxV > 0 ? maxV * 1.1 : 1;
+  const y = (v) => bottom - (bottom - top) * v / maxV;
+  g.strokeStyle = '#2a2a31'; g.fillStyle = '#9a978f'; g.font = '11px system-ui'; g.lineWidth = 1;
+  for (let i = 0; i <= 3; i++) {
+    const v = maxV * i / 3, yy = y(v);
+    g.beginPath(); g.moveTo(left, yy); g.lineTo(right, yy); g.stroke();
+    g.fillText(label(v), 2, yy + 4);
+  }
+  g.fillText(clock(from).slice(0, 5), left, ch - 4);
+  const tx = clock(to).slice(0, 5); g.fillText(tx, right - g.measureText(tx).width, ch - 4);
+  for (const m of marks) {
+    g.strokeStyle = markColor[m.k] || '#888'; g.globalAlpha = 0.7;
+    g.beginPath(); g.moveTo(x(m.t), top); g.lineTo(x(m.t), bottom); g.stroke();
+  }
+  g.globalAlpha = 1;
+  for (const [k, color] of series) {
+    g.strokeStyle = color; g.lineWidth = 2; g.beginPath();
+    let pen = false, prevT = 0;
+    for (const r of rows) {
+      const v = r[k];
+      if (v == null || r.t - prevT > 5000) pen = false;
+      prevT = r.t;
+      if (v == null) continue;
+      if (!pen) { g.moveTo(x(r.t), y(v)); pen = true; } else g.lineTo(x(r.t), y(v));
+    }
+    g.stroke();
+  }
+}
+
+window.addEventListener('resize', draw);
+if (!token) stop(w('gone')); else poll();
+</script>
+</body>
+</html>

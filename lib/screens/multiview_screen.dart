@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../utils/focus_look.dart';
 import '../models/channel.dart';
+import '../services/stream_dashboard/stream_dashboard.dart';
 import '../services/box_in_use.dart';
 import '../services/app_preferences.dart';
 import '../services/channel_copy_fallback.dart';
@@ -637,6 +638,25 @@ class MultiviewTileError extends StatelessWidget {
 }
 
 class _MultiviewScreenState extends State<MultiviewScreen> {
+  /// The playing screens for the phone's stream dashboard (`tile1`...).
+  List<DashboardPlayer> _dashboardTiles() {
+    if (!mounted) return const [];
+    final profiles = context.read<PlaylistManager>().profiles;
+    return [
+      for (final (i, c) in _cells.indexed)
+        if (c.channel case final ch?)
+          if (c.controller case final ctl?)
+            DashboardPlayer(
+                key: 'tile${i + 1}',
+                channel: ch,
+                controller: ctl,
+                playlistName: profiles
+                    .where((p) => p.id == ch.playlistId)
+                    .firstOrNull
+                    ?.name),
+    ];
+  }
+
   /// The layout's places: 9 in the 9 screens layout, else 4. All 9 cells
   /// stay allocated; cells 4-8 are empty outside 9 screens.
   int get _cellCount => _nine ? multiviewMaxScreens : multiviewLayoutScreens;
@@ -2671,6 +2691,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   @override
   void initState() {
     super.initState();
+    // The phone's stream dashboard follows every screen.
+    StreamDashboard.instance.tiles = _dashboardTiles;
     // Keep the screen awake for the whole Multiview session. PlaybackService
     // only does this for the main player, and "Open in Multiview" stops that
     // player first (which releases its wakelock) — a Fire Stick fell into
@@ -2806,6 +2828,9 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
 
   @override
   void dispose() {
+    if (identical(StreamDashboard.instance.tiles, _dashboardTiles)) {
+      StreamDashboard.instance.tiles = () => const [];
+    }
     _active.dispose();
     _barTimer?.cancel();
     _shiftTimer?.cancel();

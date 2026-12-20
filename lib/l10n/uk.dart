@@ -6965,6 +6965,58 @@ const Map<String, String> kUk = {
       "ESPN, звідки Sports Trak бере результати, і пошук пісень V-Musik відхиляють більшість серверів VPN. Безкоштовний помічник VPN VesperTV — це маленький окремий застосунок: виключіть його з VPN (розділене тунелювання), і ці запити обходитимуть VPN, а VesperTV, канали й музика лишаться в ньому. Він робить лише це, лише для VesperTV.",
   "The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "Помічника VPN встановлено. У застосунку VPN виключіть VesperTV VPN helper з VPN (розділене тунелювання).",
+  "A QR code for a phone on the same Wi-Fi: live charts of the stream playing on this TV (download speed against what it needs, buffer, freezes, reconnects, source switches), the last 5, 15 or 60 minutes. The player's Stream info shows the same code.":
+      "QR-код для телефона в тій самій мережі Wi-Fi: графіки наживо потоку, що грає на цьому телевізорі (швидкість завантаження порівняно з тим, що йому потрібно, буфер, зависання, повторні підключення, зміни джерела), за останні 5, 15 або 60 хвилин. Інформація про потік у програвачі показує той самий код.",
+  "Channel":
+      "Канал",
+  "Connections in use":
+      "Підключення в користуванні",
+  "Delivery vs real time":
+      "Доставка порівняно з реальним часом",
+  "Frozen picture":
+      "Застигле зображення",
+  "Live charts of the stream playing here":
+      "Графіки наживо потоку, що грає тут",
+  "Live charts on your phone (same Wi-Fi)":
+      "Графіки наживо на телефоні (та сама Wi-Fi)",
+  "Longest wait for data (60 s)":
+      "Найдовше очікування даних (60 с)",
+  "Nothing is playing on the TV.":
+      "На телевізорі нічого не грає.",
+  "Nothing yet.":
+      "Поки нічого.",
+  "Picture changed":
+      "Зображення змінилося",
+  "Rebuffer":
+      "Буферизація",
+  "Reconnect":
+      "Повторне підключення",
+  "Restart loop":
+      "Цикл перезапусків",
+  "Scan the code with a phone on the same Wi-Fi: it shows the stream playing on this TV, live: download speed against what the stream needs, the buffer, waits, freezes, reconnects and source switches, over the last 5, 15 or 60 minutes. Nothing leaves your home network, and it stops by itself 15 minutes after the phone closes it.":
+      "Відскануйте код телефоном у тій самій мережі Wi-Fi: він показує наживо потік, що грає на цьому телевізорі: швидкість завантаження порівняно з тим, що потрібно потоку, буфер, очікування, зависання, повторні підключення та зміни джерела, за останні 5, 15 або 60 хвилин. Ніщо не залишає вашу домашню мережу, і панель зупиняється сама через 15 хвилин після того, як телефон її закриє.",
+  "Screen":
+      "Екран",
+  "Source switch":
+      "Зміна джерела",
+  "Source switch in the stream":
+      "Зміна джерела в потоці",
+  "Stop the dashboard":
+      "Зупинити панель",
+  "Stream dashboard":
+      "Панель потоку",
+  "Stream dashboard on your phone":
+      "Панель потоку на телефоні",
+  "The TV stopped the dashboard. Open it again on the TV.":
+      "Телевізор зупинив панель. Відкрийте її знову на телевізорі.",
+  "Time jump":
+      "Стрибок часу",
+  "Waiting for the TV…":
+      "Чекаю на телевізор…",
+  "What happened":
+      "Що сталося",
+  "{n} min":
+      "{n} хв",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

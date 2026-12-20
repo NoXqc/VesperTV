@@ -7109,6 +7109,58 @@ const Map<String, String> kEl = {
       "Το ESPN, από όπου το Sports Trak παίρνει τα αποτελέσματα, και οι αναζητήσεις τραγουδιών του V-Musik απορρίπτουν τους περισσότερους διακομιστές VPN. Ο δωρεάν βοηθός VPN του VesperTV είναι μια μικρή ξεχωριστή εφαρμογή: αφήστε τον εκτός VPN (split tunneling) και αυτά τα αιτήματα παρακάμπτουν το VPN, ενώ το VesperTV, τα κανάλια και η μουσική σας μένουν σε αυτό. Κάνει μόνο αυτό, μόνο για το VesperTV.",
   "The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "Ο βοηθός VPN είναι εγκατεστημένος. Στην εφαρμογή VPN, αφήστε το VesperTV VPN helper εκτός VPN (split tunneling).",
+  "A QR code for a phone on the same Wi-Fi: live charts of the stream playing on this TV (download speed against what it needs, buffer, freezes, reconnects, source switches), the last 5, 15 or 60 minutes. The player's Stream info shows the same code.":
+      "Ένας κωδικός QR για ένα τηλέφωνο στο ίδιο Wi-Fi: ζωντανά γραφήματα της ροής που παίζει σε αυτή την τηλεόραση (ταχύτητα λήψης σε σχέση με όσα χρειάζεται, buffer, παγώματα, επανασυνδέσεις, αλλαγές πηγής), για τα τελευταία 5, 15 ή 60 λεπτά. Οι πληροφορίες ροής του player δείχνουν τον ίδιο κωδικό.",
+  "Channel":
+      "Κανάλι",
+  "Connections in use":
+      "Συνδέσεις σε χρήση",
+  "Delivery vs real time":
+      "Παράδοση σε σχέση με πραγματικό χρόνο",
+  "Frozen picture":
+      "Παγωμένη εικόνα",
+  "Live charts of the stream playing here":
+      "Ζωντανά γραφήματα της ροής που παίζει εδώ",
+  "Live charts on your phone (same Wi-Fi)":
+      "Ζωντανά γραφήματα στο τηλέφωνό σας (ίδιο Wi-Fi)",
+  "Longest wait for data (60 s)":
+      "Μεγαλύτερη αναμονή δεδομένων (60 s)",
+  "Nothing is playing on the TV.":
+      "Δεν παίζει τίποτα στην τηλεόραση.",
+  "Nothing yet.":
+      "Τίποτα ακόμα.",
+  "Picture changed":
+      "Η εικόνα άλλαξε",
+  "Rebuffer":
+      "Αναμονή buffer",
+  "Reconnect":
+      "Επανασύνδεση",
+  "Restart loop":
+      "Βρόχος επανεκκίνησης",
+  "Scan the code with a phone on the same Wi-Fi: it shows the stream playing on this TV, live: download speed against what the stream needs, the buffer, waits, freezes, reconnects and source switches, over the last 5, 15 or 60 minutes. Nothing leaves your home network, and it stops by itself 15 minutes after the phone closes it.":
+      "Σαρώστε τον κωδικό με ένα τηλέφωνο στο ίδιο Wi-Fi: δείχνει τη ροή που παίζει σε αυτή την τηλεόραση, ζωντανά: την ταχύτητα λήψης σε σχέση με όσα χρειάζεται η ροή, το buffer, τις αναμονές, τα παγώματα, τις επανασυνδέσεις και τις αλλαγές πηγής, για τα τελευταία 5, 15 ή 60 λεπτά. Τίποτα δεν φεύγει από το δίκτυο του σπιτιού σας, και σταματά μόνο του 15 λεπτά αφού το κλείσει το τηλέφωνο.",
+  "Screen":
+      "Οθόνη",
+  "Source switch":
+      "Αλλαγή πηγής",
+  "Source switch in the stream":
+      "Αλλαγή πηγής μέσα στη ροή",
+  "Stop the dashboard":
+      "Διακοπή του πίνακα",
+  "Stream dashboard":
+      "Πίνακας ροής",
+  "Stream dashboard on your phone":
+      "Πίνακας ροής στο τηλέφωνό σας",
+  "The TV stopped the dashboard. Open it again on the TV.":
+      "Η τηλεόραση σταμάτησε τον πίνακα. Ανοίξτε τον ξανά στην τηλεόραση.",
+  "Time jump":
+      "Άλμα χρόνου",
+  "Waiting for the TV…":
+      "Αναμονή για την τηλεόραση…",
+  "What happened":
+      "Τι έγινε",
+  "{n} min":
+      "{n} λεπ.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

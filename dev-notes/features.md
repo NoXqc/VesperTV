@@ -2574,3 +2574,34 @@ Owner's box (1352): the AI sort by streaming service placed almost nothing; his 
   `skipped_no_tmdb` kept with the same number), `unknown`. The `streaming` action for refs uses the same fallback
   (`matched_by_name`, `not_found_on_tmdb`). vesper_help topic vod_groups says so.
 - Tests: test/streaming_by_name_test.dart (10); streaming_sort_job / vod_groups_tool counts updated for the search.
+
+## Stream dashboard on the phone (2026-12-19, Claude, `claude/stream-dashboard`)
+Owner (via El Capitain): "scan the code on our phone and access a data dashboard ... only see the current stream that is
+playing", like Dispatcharr's / Tuliprox's Grafana panels but from the player's side. Android only so far.
+- Entry: Settings > Advanced > Data pool overlay > **Stream dashboard on your phone** (dialog: QR, address, Stop the
+  dashboard) and the player's Stream info card (QR beside the Data pool card, TV / wide screens only: not on a phone).
+  Showing the QR starts the server; nothing on the card takes focus.
+- Server (`lib/services/stream_dashboard/stream_dashboard.dart`, `StreamDashboard.instance`): HttpServer on the LAN, port
+  8800-8809 (else any), the editor's pattern (`privateLanIpv4`, no-store / no-referrer / nosniff / DENY headers), never the
+  relay. Token = 16 random bytes in the QR's URL fragment (never sent as a URL), header `x-dash-token` on `/api/state`;
+  anything else 401 / 404. Stops 15 min after the last phone request, or Stop. Page = `assets/dashboard/dashboard.html`
+  (self-contained, canvas charts, no CDN), words + language put in at serve time (`StreamDashboard.page`, `</` escaped).
+- Collecting (`tick`, 1 s): only while a phone asked in the last 30 s (`watching`) or the Data pool overlay is on
+  (`overlayOn`, so a phone opened later has the last hour); otherwise no timer. Per player key (`main` = the app root's
+  `mainPlayer`, `tile1..9` = Multiview's `_dashboardTiles`): StatsBridge `getStats` through `AndroidDataPoolOverlay.read`
+  (the overlay's own maths: StreamMeter download / measured need), into `StreamHistory` (60 min of 1 s samples + 500
+  events, memory only). Marks: counter rises (rebuffers + seconds, reconnects / loadErrors with the native reason,
+  tsSplices, tsJumps), picture changes (size / fps / codec / HDR), channel changes, and `note()` from LiveFreezeGuard
+  (nudge / reload), the restart loop (`[RESTART_LOOP ...]`) and the player's "Source changed" (Tuliprox / Dispatcharr).
+  Connections in use: `ConnectionCheck.inUse` for the main player's playlist, once a minute while watching.
+- Never shown: addresses, logins, the stream URL (channel and playlist names only; tested).
+- Not in it: the decoder's name (StatsBridge has none; NativeSurface knows it), VodStallLog's own lines (their stalls come
+  in as rebuffers), a hand-picked Sources pick without a server switch.
+- Apple TV / computers (mpv): a reader like `DesktopDataPoolOverlay._poll` per player (`cache-speed` -> `StreamMeter.addSpeed`,
+  `demuxer-cache-duration`, `video-params`, `RebufferCount.of`, `DesktopLiveRecovery` reconnect lines as events) feeding the
+  same `StreamHistory`; `DesktopPlayerScreen` / `DesktopMultiviewScreen` set `mainPlayer` / `tiles` with a player-agnostic
+  type (today `DashboardPlayer` holds a `VideoPlayerHdrController`). tvOS needs the Local Network text (already there for
+  Play on TV).
+- Tests: stream_dashboard_test (8: ring, waits, counters to marks, nothing read when nobody looks, no address shown, the
+  token, routes, page escaping). The page script was also run in node against a fake DOM and TV answer. Not run on a box or
+  with a real phone.

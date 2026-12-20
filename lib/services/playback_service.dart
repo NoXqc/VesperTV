@@ -67,6 +67,8 @@ import 'music/music_player.dart';
 import 'playback_speed.dart';
 import 'playlist_dns.dart';
 import 'playlist_user_agent.dart';
+import 'stream_dashboard/stream_dashboard.dart';
+import 'stream_dashboard/stream_history.dart';
 
 /// Keeps [channel] open on its server while the player reconnects
 /// (`Dispatcharr.holdChannel`); returns the release, or null when it
@@ -2469,6 +2471,8 @@ class PlaybackService extends ChangeNotifier {
       if (controller != c || currentChannel?.id != channel.id) return;
       final live = channel.isLive;
       debugPrint('PlaybackService: ${live ? 'live' : 'vod'} $raw');
+      StreamDashboard.instance.note(StreamEventKind.restart,
+          RegExp(r'\[RESTART_LOOP[^\]]*\]').firstMatch(raw)?.group(0) ?? '');
       final now = DateTime.now();
       final last = _restartLoopReloads[channel.id];
       if (!live ||

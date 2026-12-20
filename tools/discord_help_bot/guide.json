@@ -632,6 +632,14 @@
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
+    "id": "819b608793dc1594",
+    "category": "Full screen",
+    "title": "Live charts of the stream on your phone",
+    "answer": "Scan the QR code with a phone on the same Wi-Fi (the player's Stream info card shows it too). The phone shows the stream playing on the TV, live, every second: download speed against what the stream needs (and the percentage: under 100 % the provider sends slower than it plays), the buffer, the longest wait for data in the last minute, rebuffers, reconnects, dropped frames, the connections your account is using, the picture and the sound, and a list of what happened (freezes, reconnects, source switches, picture changes) with marks on the charts. Pick the last 5, 15 or 60 minutes; in Multiview, pick the screen. Nothing leaves your home network; it stops by itself 15 minutes after the phone closes it, or with Stop the dashboard.",
+    "controls": "Settings › Advanced › Data pool overlay › Stream dashboard on your phone · Options row: Stream info ANDROID",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
     "id": "5f71da8ddda39a6a",
     "category": "Full screen",
     "title": "More options",

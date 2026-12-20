@@ -7147,6 +7147,58 @@ const Map<String, String> kPt = {
       "A ESPN, de onde o Sports Trak tira os resultados, e as pesquisas de músicas do V-Musik recusam a maioria dos servidores VPN. O assistente VPN gratuito do VesperTV é uma pequena app à parte: deixe-o fora da VPN (túnel dividido) e esses pedidos contornam a VPN, enquanto o VesperTV, os seus canais e a sua música ficam nela. Só faz isso, só para o VesperTV.",
   "The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "O assistente VPN está instalado. Na sua app de VPN, deixe o VesperTV VPN helper fora da VPN (túnel dividido).",
+  "A QR code for a phone on the same Wi-Fi: live charts of the stream playing on this TV (download speed against what it needs, buffer, freezes, reconnects, source switches), the last 5, 15 or 60 minutes. The player's Stream info shows the same code.":
+      "Um código QR para um telemóvel na mesma rede Wi-Fi: gráficos em direto da emissão que está a dar nesta TV (velocidade de download face ao que precisa, buffer, congelamentos, religações, mudanças de fonte), nos últimos 5, 15 ou 60 minutos. A informação da emissão do leitor mostra o mesmo código.",
+  "Channel":
+      "Canal",
+  "Connections in use":
+      "Ligações em uso",
+  "Delivery vs real time":
+      "Entrega face ao tempo real",
+  "Frozen picture":
+      "Imagem congelada",
+  "Live charts of the stream playing here":
+      "Gráficos em direto da emissão que está a dar aqui",
+  "Live charts on your phone (same Wi-Fi)":
+      "Gráficos em direto no seu telemóvel (mesma Wi-Fi)",
+  "Longest wait for data (60 s)":
+      "Espera de dados mais longa (60 s)",
+  "Nothing is playing on the TV.":
+      "Nada está a dar na TV.",
+  "Nothing yet.":
+      "Ainda nada.",
+  "Picture changed":
+      "Imagem alterada",
+  "Rebuffer":
+      "Buffering",
+  "Reconnect":
+      "Religação",
+  "Restart loop":
+      "Ciclo de reinícios",
+  "Scan the code with a phone on the same Wi-Fi: it shows the stream playing on this TV, live: download speed against what the stream needs, the buffer, waits, freezes, reconnects and source switches, over the last 5, 15 or 60 minutes. Nothing leaves your home network, and it stops by itself 15 minutes after the phone closes it.":
+      "Leia o código com um telemóvel na mesma rede Wi-Fi: mostra a emissão que está a dar nesta TV, em direto: a velocidade de download face ao que a emissão precisa, o buffer, as esperas, os congelamentos, as religações e as mudanças de fonte, nos últimos 5, 15 ou 60 minutos. Nada sai da sua rede de casa, e para sozinho 15 minutos depois de o telemóvel o fechar.",
+  "Screen":
+      "Ecrã",
+  "Source switch":
+      "Mudança de fonte",
+  "Source switch in the stream":
+      "Mudança de fonte na emissão",
+  "Stop the dashboard":
+      "Parar o painel",
+  "Stream dashboard":
+      "Painel da emissão",
+  "Stream dashboard on your phone":
+      "Painel da emissão no seu telemóvel",
+  "The TV stopped the dashboard. Open it again on the TV.":
+      "A TV parou o painel. Abra-o novamente na TV.",
+  "Time jump":
+      "Salto no tempo",
+  "Waiting for the TV…":
+      "À espera da TV…",
+  "What happened":
+      "O que aconteceu",
+  "{n} min":
+      "{n} min",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

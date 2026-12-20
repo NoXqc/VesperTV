@@ -109,6 +109,8 @@ import '../../services/news/news_service.dart';
 import '../news/news_settings_category.dart';
 import '../../services/app_purchase.dart';
 import '../purchase/paywall_screen.dart';
+import '../../services/stream_dashboard/stream_dashboard.dart';
+import '../../widgets/stream_dashboard_qr.dart';
 
 /// One row of a Settings category. [title] stays short, [subtitle] is one
 /// line at most, and [help] (the full explanation) shows under the list
@@ -3515,6 +3517,16 @@ class SettingsCatalog {
                     "Every Multiview screen shows the lines ticked below for its own stream. Multiview's top bar and each screen's OK menu have a Stream info button that turns it on and off."),
                 value: prefs.dataOverlayMultiview,
                 onChanged: prefs.setDataOverlayMultiview),
+            // The stream dashboard on a phone (owner, 2026-12-19): Android.
+            if (StreamDashboard.supported)
+              SettingsAction(
+                  id: 'stream_dashboard',
+                  icon: Icons.query_stats,
+                  title: tr('Stream dashboard on your phone'),
+                  subtitle: tr('Live charts of the stream playing here'),
+                  help: tr(
+                      'A QR code for a phone on the same Wi-Fi: live charts of the stream playing on this TV (download speed against what it needs, buffer, freezes, reconnects, source switches), the last 5, 15 or 60 minutes. The player\'s Stream info shows the same code.'),
+                  run: showStreamDashboardDialog),
             if (prefs.dataOverlay || prefs.dataOverlayMultiview) ...[
               SettingsChoice(
                   id: 'data_overlay_corner',
