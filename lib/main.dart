@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'services/stream_dashboard/stream_dashboard.dart';
 import 'services/music/music_car.dart';
 import 'services/music/music_library.dart';
 import 'services/music/music_now_playing_apple.dart';
@@ -1774,6 +1775,23 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           }
         };
         MusicPlayer.notice = (message) => TopNotice.show(message);
+        // The stream dashboard on a phone (Settings > Advanced > Data pool
+        // overlay, the player's Stream info): what it follows.
+        final dash = StreamDashboard.instance;
+        dash.mainPlayer = () {
+          final c = _playbackService.controller;
+          final ch = _playbackService.currentChannel;
+          if (c == null || ch == null) return null;
+          final name = _playlistManager.profiles
+              .where((p) => p.id == ch.playlistId)
+              .firstOrNull
+              ?.name;
+          return DashboardPlayer(
+              key: 'main', channel: ch, controller: c, playlistName: name);
+        };
+        dash.overlayOn = () => _preferences.dataOverlay;
+        _preferences.addListener(dash.ensureCollecting);
+        dash.ensureCollecting();
         // A VPN blocked: offer the VPN helper (Android, never App Store).
         MusicPlayer.vpnHelperPrompt = () async {
           final ctx = _navigatorKey.currentContext;

@@ -4425,8 +4425,8 @@ const Map<String, String> kIt = {
       "Velocità di download",
   "How fast the provider sends it (last 5 s)":
       "Quanto velocemente lo invia il provider (ultimi 5 s)",
-  "Stream needs":
-      "Lo stream richiede",
+  "Bitrate":
+      "Bitrate",
   "The bitrate the stream plays at":
       "Il bitrate a cui viene riprodotto lo stream",
   "Data used":
@@ -7145,6 +7145,80 @@ const Map<String, String> kIt = {
       "ESPN, da cui Sports Trak prende i risultati, e le ricerche di canzoni di V-Musik rifiutano la maggior parte dei server VPN. L’assistente VPN gratuito di VesperTV è una piccola app a parte: lascialo fuori dalla VPN (split tunneling) e quelle richieste evitano la VPN, mentre VesperTV, i tuoi canali e la tua musica ci restano. Fa solo questo, solo per VesperTV.",
   "The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "L’assistente VPN è installato. Nella tua app VPN, lascia VesperTV VPN helper fuori dalla VPN (split tunneling).",
+  "A QR code for a phone on the same Wi-Fi: live charts of the stream playing on this TV (download speed against what it needs, buffer, freezes, reconnects, source switches), the last 5, 15 or 60 minutes. The player's Stream info shows the same code.":
+      "Un codice QR per un telefono sulla stessa Wi-Fi: grafici in diretta dello stream in riproduzione su questa TV (velocità di download rispetto a quanto richiede, buffer, blocchi, riconnessioni, cambi di sorgente), degli ultimi 5, 15 o 60 minuti. Le informazioni sullo stream del lettore mostrano lo stesso codice.",
+  "Channel":
+      "Canale",
+  "Connections in use":
+      "Connessioni in uso",
+  "Delivery vs real time":
+      "Consegna rispetto al tempo reale",
+  "Frozen picture":
+      "Immagine bloccata",
+  "Live charts of the stream playing here":
+      "Grafici in diretta dello stream in riproduzione qui",
+  "Live charts on your phone (same Wi-Fi)":
+      "Grafici in diretta sul telefono (stessa Wi-Fi)",
+  "Longest wait for data (60 s)":
+      "Attesa dati più lunga (60 s)",
+  "Nothing is playing on the TV.":
+      "Niente in riproduzione sulla TV.",
+  "Nothing yet.":
+      "Ancora niente.",
+  "Picture changed":
+      "Immagine cambiata",
+  "Rebuffer":
+      "Buffering",
+  "Reconnect":
+      "Riconnessione",
+  "Restart loop":
+      "Ciclo di riavvio",
+  "Scan the code with a phone on the same Wi-Fi: it shows the stream playing on this TV, live: download speed against what the stream needs, the buffer, waits, freezes, reconnects and source switches, over the last 5, 15 or 60 minutes. Nothing leaves your home network, and it stops by itself 15 minutes after the phone closes it.":
+      "Scansiona il codice con un telefono sulla stessa Wi-Fi: mostra lo stream in riproduzione su questa TV, in diretta: la velocità di download rispetto a quanto richiede lo stream, il buffer, le attese, i blocchi, le riconnessioni e i cambi di sorgente, degli ultimi 5, 15 o 60 minuti. Niente esce dalla tua rete di casa, e si ferma da solo 15 minuti dopo che il telefono lo chiude.",
+  "Screen":
+      "Schermo",
+  "Source switch":
+      "Cambio di sorgente",
+  "Source switch in the stream":
+      "Cambio di sorgente nello stream",
+  "Stop the dashboard":
+      "Ferma il pannello",
+  "Stream dashboard":
+      "Pannello dello stream",
+  "Stream dashboard on your phone":
+      "Pannello dello stream sul telefono",
+  "The TV stopped the dashboard. Open it again on the TV.":
+      "La TV ha fermato il pannello. Riaprilo sulla TV.",
+  "Time jump":
+      "Salto temporale",
+  "Waiting for the TV…":
+      "In attesa della TV…",
+  "What happened":
+      "Cosa è successo",
+  "Average":
+      "Media",
+  "Highest":
+      "Massimo",
+  "Lowest":
+      "Minimo",
+  "Compare":
+      "Confronta",
+  "Live charts":
+      "Grafici in diretta",
+  "Longest wait for data":
+      "Attesa più lunga dei dati",
+  "Played for {time}":
+      "Riprodotto per {time}",
+  "Switch to another source of this channel to compare them here.":
+      "Passa a un’altra fonte di questo canale per confrontarle qui.",
+  "Bits per pixel":
+      "Bit per pixel",
+  "Copy {n}":
+      "Copia {n}",
+  "Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.":
+      "Dati per pixel per fotogramma: più alto = meno compresso. Confrontalo tra copie con la stessa frequenza dei fotogrammi, o leggilo insieme agli fps.",
+  "{n} min":
+      "{n} min",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

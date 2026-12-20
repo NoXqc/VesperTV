@@ -70,6 +70,9 @@ import '../widgets/player_clock_pill.dart';
 import '../widgets/phone_picture_in_picture.dart';
 import '../widgets/player_touch_lock.dart';
 import '../utils/refined_finish.dart';
+import '../services/stream_dashboard/stream_dashboard.dart';
+import '../services/stream_dashboard/stream_history.dart';
+import '../widgets/stream_dashboard_qr.dart';
 
 /// The route every full-screen player opens with, except from the guide's
 /// preview with the native surface on ([PlayerGlideRoute]).
@@ -1078,6 +1081,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         return;
       }
       TopNotice.show(tr('Source changed to {stream}.', {'stream': name}));
+      StreamDashboard.instance.note(StreamEventKind.source, name);
     }));
   }
 
@@ -1123,6 +1127,10 @@ class _PlayerScreenState extends State<PlayerScreen>
           return;
         }
         if (picked != liveSourceAdd) {
+          StreamDashboard.instance.notePicked(sources[picked],
+              index: picked,
+              quality: entries[picked].quality ??
+                  liveSourceQuality(entries[picked].channel));
           final note = await playPickedLiveSource(
               playing, sources[picked], _playback.playLiveSource,
               playChannel: (c) => _playback.play(c),
@@ -2832,15 +2840,39 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                           .height *
                                                       0.45,
                                             ),
-                                            child: SingleChildScrollView(
-                                              child: DataPoolCard(
-                                                controller: controller,
-                                                since: playback.playingSince,
-                                                showFileSize: !channel.isLive &&
-                                                    !channel.transientPlayback,
-                                                fileSizeBytes: channel
-                                                    .mediaFileInfo?.sizeBytes,
-                                              ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Flexible(
+                                                  child: SingleChildScrollView(
+                                                    child: DataPoolCard(
+                                                      controller: controller,
+                                                      since:
+                                                          playback.playingSince,
+                                                      showFileSize: !channel
+                                                              .isLive &&
+                                                          !channel
+                                                              .transientPlayback,
+                                                      fileSizeBytes: channel
+                                                          .mediaFileInfo
+                                                          ?.sizeBytes,
+                                                    ),
+                                                  ),
+                                                ),
+                                                // The phone's stream
+                                                // dashboard (TV boxes; a
+                                                // phone is the phone).
+                                                if (StreamDashboard.supported &&
+                                                    !_touch &&
+                                                    MediaQuery.sizeOf(context)
+                                                            .width >=
+                                                        700) ...[
+                                                  const SizedBox(width: 12),
+                                                  const StreamDashboardQr(),
+                                                ],
+                                              ],
                                             ),
                                           ),
                                         ),

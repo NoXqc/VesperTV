@@ -2574,3 +2574,59 @@ Owner's box (1352): the AI sort by streaming service placed almost nothing; his 
   `skipped_no_tmdb` kept with the same number), `unknown`. The `streaming` action for refs uses the same fallback
   (`matched_by_name`, `not_found_on_tmdb`). vesper_help topic vod_groups says so.
 - Tests: test/streaming_by_name_test.dart (10); streaming_sort_job / vod_groups_tool counts updated for the search.
+
+## Stream dashboard on the phone (2026-12-19, Claude, `claude/stream-dashboard`)
+Owner (via El Capitain): "scan the code on our phone and access a data dashboard ... only see the current stream that is
+playing", like Dispatcharr's / Tuliprox's Grafana panels but from the player's side. Android only so far.
+- Entry: Settings > Advanced > Data pool overlay > **Stream dashboard on your phone** (dialog: QR, address, Stop the
+  dashboard) and the player's Stream info card (QR beside the Data pool card, TV / wide screens only: not on a phone).
+  Showing the QR starts the server; nothing on the card takes focus.
+- Server (`lib/services/stream_dashboard/stream_dashboard.dart`, `StreamDashboard.instance`): HttpServer on the LAN, port
+  8800-8809 (else any), the editor's pattern (`privateLanIpv4`, no-store / no-referrer / nosniff / DENY headers), never the
+  relay. Token = 16 random bytes in the QR's URL fragment (never sent as a URL), header `x-dash-token` on `/api/state`;
+  anything else 401 / 404. Stops 15 min after the last phone request, or Stop. Page = `assets/dashboard/dashboard.html`
+  (self-contained, canvas charts, no CDN), words + language put in at serve time (`StreamDashboard.page`, `</` escaped).
+- Collecting (`tick`, 1 s): only while a phone asked in the last 30 s (`watching`) or the Data pool overlay is on
+  (`overlayOn`, so a phone opened later has the last hour); otherwise no timer. Per player key (`main` = the app root's
+  `mainPlayer`, `tile1..9` = Multiview's `_dashboardTiles`): StatsBridge `getStats` through `AndroidDataPoolOverlay.read`
+  (the overlay's own maths: StreamMeter download / measured need), into `StreamHistory` (60 min of 1 s samples + 500
+  events, memory only). Marks: counter rises (rebuffers + seconds, reconnects / loadErrors with the native reason,
+  tsSplices, tsJumps), picture changes (size / fps / codec / HDR), channel changes, and `note()` from LiveFreezeGuard
+  (nudge / reload), the restart loop (`[RESTART_LOOP ...]`) and the player's "Source changed" (Tuliprox / Dispatcharr).
+  Connections in use: `ConnectionCheck.inUse` for the main player's playlist, once a minute while watching.
+- Never shown: addresses, logins, the stream URL (channel and playlist names only; tested).
+- Not in it: the decoder's name (StatsBridge has none; NativeSurface knows it), VodStallLog's own lines (their stalls come
+  in as rebuffers), a hand-picked Sources pick without a server switch.
+- Apple TV / computers (mpv): a reader like `DesktopDataPoolOverlay._poll` per player (`cache-speed` -> `StreamMeter.addSpeed`,
+  `demuxer-cache-duration`, `video-params`, `RebufferCount.of`, `DesktopLiveRecovery` reconnect lines as events) feeding the
+  same `StreamHistory`; `DesktopPlayerScreen` / `DesktopMultiviewScreen` set `mainPlayer` / `tiles` with a player-agnostic
+  type (today `DashboardPlayer` holds a `VideoPlayerHdrController`). tvOS needs the Local Network text (already there for
+  Play on TV).
+- Tests: stream_dashboard_test (8: ring, waits, counters to marks, nothing read when nobody looks, no address shown, the
+  token, routes, page escaping). The page script was also run in node against a fake DOM and TV answer. Not run on a box or
+  with a real phone.
+- **Bitrate panel** (owner on box 1365: "people want to see bitrate, that's how they compare quality"): right after the
+  download chart. Each second carries `nd` (= `StreamReading.needBps`, the media bitrate), `ns` (m measured / f file /
+  d declared), `dc` (StatsBridge `bitrate`, HLS variant) and `bp` (bits per pixel = nd / (w x h x fps), no verdict).
+  Now / average / lowest / highest over the range picked, counted from the last channel mark only (a channel change
+  starts them again); a light line where the channel changed; declared drawn dashed. "Stream needs" is called
+  **Bitrate** everywhere now (dashboard, Data pool overlay line, its Settings tick).
+- **Compare tab** (owner: "when switching sources ... keeping some data from the previous one on a separate tab"):
+  `stream_compare.dart` (`StreamCompare`, per player). A source = channel id + its URL's hash + the server's source
+  name after a Tuliprox switch (`StreamDashboard.note(source)` sets `serverSource`). One channel = `channelCopyKey`
+  words equal and region tags equal or one empty ("UK: BBC News FHD" = "BBC News HD"; "US: ESPN" != "CA: ESPN").
+  Each second goes to the source playing: played time (gaps count 5 s at most), bitrate avg / min / max, bits per
+  pixel, delivery (download / bitrate), counter deltas (rebuffers, reconnects + load errors, dropped), its own
+  longest run without bytes, last picture / audio. 10 sources per channel, 3 channels, cleared on `stop()`. Sorted by
+  average bitrate, a bar against the top one, the playing one tagged. Not split: a Dispatcharr switch that keeps the
+  same URL (its reconnect) stays one source.
+- Box 1366 round (owner, TVA Sports: no fps, so no bits per pixel; 68 % red with 11-14 s buffered; a 3 s wait red):
+  fps falls back to the `rendered` counter (frames / s while playing and not buffering, EMA ~5 s, snapped to a usual
+  rate within 3 %); Delivery = the 30 s download average (`av`) over the mean bitrate of the same 30 s, red only under
+  90 % while the buffer fell more than 1 s in those 30 s, green from 100 %, else plain; Longest wait red at >= 10 s
+  or within 2 s of what was buffered, amber >= 5 s. Compare's delivery = total downloaded / total bitrate.
+- Box 1367 round (two "QC: TVA Sports · BlckDom" rows): each Compare row has a second line = the copy's group +
+  its Stream sources row ("Source 2 · FHD", `StreamDashboard.notePicked` from the Android player and Multiview,
+  keyed by the address's hash, cleared on stop), else "Copy n" in the order played. Bits per pixel is its own
+  labelled row under Bitrate (Compare and the Bitrate panel), with one hint line: compare it between copies with the
+  same frame rate.
