@@ -154,7 +154,14 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator)).push(
         MaterialPageRoute<void>(
             builder: (_) => PlayerScreen(channel: _ch('c1'), vPulse: vPulse)));
-    await tester.pumpAndSettle();
+    if (vPulse) {
+      // Not until all is still: the cards hide themselves after 5 s.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    } else {
+      await tester.pumpAndSettle();
+    }
     playback.plays.clear();
     playback.history.clear();
     if (!vPulse) PlayerOptionsOrder.activate('v_pulse');

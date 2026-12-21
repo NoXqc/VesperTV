@@ -2766,3 +2766,76 @@ at 120 ... add an offset and limit ... return the full list for your own groups"
   (`next_offset`); `order` answers the same way; `groups` channels: `offset`, `limit` (120, at most 500). The toolbox
   keeps 20,000 refs (was 2000: a group read in pages lost its first refs before order could use them).
 - Shared Dart, every platform. Tests: title_versions_test (9), vesper_my_groups_tool_test (+1). Not run on a device.
+
+## V-Pulse (2026-12-21, `claude/v-pulse`)
+Idea: sean_cap (Discord, 2026-12-21); shape: owner. RedZone-style live-game flipping in the full-screen player over a
+floating bottom strip of game cards (scores, clocks, team logos/colours, per-sport urgency badges). **Android TV with a
+remote only for now** (`PlayerScreen` with `!_touch` and Sports Trak on; `DesktopPlayerScreen` / media_kit for Apple TV,
+iPhone and computers is next). **One provider connection is enough** (one stream at a time, no pre-loading); **only games
+with a matched channel show**.
+- **Entry & settings:**
+  - Player options row tile `v_pulse` (`OK` then `▼`, live channels only, never catch-up / movies / recordings / touch /
+    Sports Trak off).
+  - Sports Trak **V-Pulse** chip beside RedZone (`_showVPulse`: TV layout only, appears once at least one live game has
+    a matched channel and stays visible once seen so remote focus doesn't jump; opens the top live game from
+    `MultiviewSports.sortTodaysGames` with `PlayerScreen(vPulse: true)`).
+  - Assignable to a **player arrow only** (`opt:v_pulse` in `PlayerArrow.actions`, `Settings > Backup & devices > Remote`;
+    not in `RemoteAction.all` spare remote buttons).
+  - `Settings > Sports Trak > Channels > V-Pulse: always show the games` (`vesper_v_pulse_always_show`, off by default,
+    per profile, synced via `profile_keys.dart`).
+- **Remote keys (`VPulseKeys` in `lib/services/v_pulse_session.dart`, `VPulsePlayer.pulseBack` in `lib/screens/v_pulse_player.dart`):**
+  - `Left` / `Right`: `session.step(-1 / 1)`; held arrows throttle at `_stepGap = 160 ms`.
+  - `OK` (`select`, `enter`, `numpadEnter`, `gameButtonA`): tap = `goNow()` (switches immediately when targeting another
+    card; on the playing game toggles `showStrip` / `hideStrip`); hold (`holdTime = 600 ms`, survives Fire TV
+    key-repeat remotes via `HeldKeySwallow.repeatGap` / `restOfPress`) = `goHome()` (returns to main / pinned game).
+  - `Up` / `Down`: tap = `showStrip()` only (never zaps out by accident); hold `Up` (600 ms) = `leave()` (stays on the
+    current game); hold `Down` (600 ms) = `PulseMenu` (`Add to Multiview` up to 4 games, `Game stats` with Watch on
+    channel pick, `Highlights` on `ended` games when `!kAppStoreBinary`, `Pin as main game`, `Which games` = `All my
+    leagues` + live leagues, `Hide this game`).
+  - `Back`: `pulseBack()` hides the strip first when `stripVisible && !alwaysShow`, else leaves V-Pulse staying on the
+    game. Opening another channel outside V-Pulse (`CH+` / `CH-`, number keys, AI: `!session.owns(channelId)`) ends it.
+- **Session rules & timings (`VPulseSession`):**
+  - **One stream, 0.7 s rest:** `restTime = 700 ms` (`_restTick = 70 ms`, wall-clock `Stopwatch` guard so busy boxes
+    still switch on time). Skipped cards never open a stream.
+  - **Dead channel:** `channelFailed` retries the game's next matched channel once (`_tries == 0`), then adds the game
+    to `noSignalIds` ("No signal" on the card) and returns to the last working game/channel (`_goodId` / `_goodChannel`).
+  - **Recent after 30 s:** `pulsePlay` calls `PlaybackService.play(..., recordHistory: false)`; `watchedAfter = 30 s`
+    then calls `recordWatched`.
+  - **Feed poll, auto-hide & strip wake (`_isNews`):** polls `MultiviewSports.todaysGames` every `pollEvery = 30 s`.
+    Strip auto-hides after `hideAfter = 5 s` unless `alwaysShow` is on or a target is in flight. When hidden and
+    `!hideScores`, brings the strip back briefly for another game's new badge: always for `scored`, `penalties`,
+    `overtime`; once per `(game, badge)` (`_told`) for `finalMinutes` and `redCard`; never for `redZone`, `close`,
+    `halftime` or `ended`.
+  - **Goal pop-ups & Hide scores:** `GoalsAlertOverlay` suppresses pop-ups while `VPulseSession.shows(game)` is true
+    (the card flashes instead). With `Hide scores` on, cards hide scores, clocks and all badges except `FINAL`
+    (`PulseBadge.ended`), and `_isNews` never wakes the strip.
+  - **Upcoming beside a single live game (`_upcoming`):** when exactly 1 live matched game is shown in the active
+    filter, adds up to `maxUpcoming = 3` soonest matched `GameState.pre` games (`"Starts HH:MM"` cards), which then
+    keep their place as games start. With 0 live games, `PulseStrip` shows `"Next game starts at {time}"` (or
+    `"No live games on your channels right now"`).
+- **Card order & badges (`VPulseGames` in `lib/services/v_pulse_games.dart`, pure Dart, `now` passed in):**
+  - Sorted once on entry (`homeId`, My Teams, live before pre, closest score, latest progress, start time, id); new
+    games append at the end.
+  - Ended games (`GameState.post`) show `FINAL` for `retentionDuration = 3 min` (never removed while `holdEnded` /
+    `_target != null`). Missing games (absent from `liveGames`, e.g. channel match dropped) are NOT marked `FINAL`:
+    they keep their card and last score with no badge for 3 min and keep their slot if they return.
+  - Badge priority (`PulseBadge`): `ended` (always wins on `GameState.post`, including games finished on penalties) ->
+    `penalties` (soccer/hockey explicit shootout or whole-word `SO`, never inferred from period alone) -> `scored`
+    (`3 min` after score increases from a prior seen score; first sight is not a goal; score drop / disallowed goal
+    clears at once; never basketball) -> `overtime` -> `halftime` (checked before late-game badges so 0:00 breaks
+    never trigger them) -> `finalMinutes` (soccer `80'+` <= 1 goal; football Q4 <= `5:00` <= 8 pts; hockey P3 <= `5:00`
+    <= 1 goal; basketball Q4 — men's college 2nd half, women's college Q4 — <= `3:00` <= 6 pts) -> `redZone` (football
+    `situation.redZone`) -> `redCard` (soccer, `5` match minutes including stoppage time e.g. `45'+4'` into 2nd half)
+    -> `close` (soccer `60'+` <= 1; football Q4 <= 8; hockey P3 <= 1; basketball Q4 / men's 2nd half <= 8). Other
+    sports: only `scored`, `halftime` if the feed says so, `ended`.
+  - **Frame budget:** `PulseScreenLight` pre-renders the entrance light once into a `ui.Image` (1 lap around the screen
+    edge, `maxStep = 34 ms`, `lead = 950 ms` before cards rise); `PulseStrip` shows up to 5 cards in view, each in its
+    own `RepaintBoundary` with no live blur or repeating animations.
+- **Files:** `lib/models/v_pulse.dart`, `lib/models/sports.dart` (`SportsRedCard`, `SportsGame.period/clock/redCards/shootout`),
+  `lib/services/sports_service.dart`, `lib/services/v_pulse_games.dart`, `lib/services/v_pulse_session.dart`,
+  `lib/screens/v_pulse_player.dart`, `lib/widgets/v_pulse/{pulse_strip,pulse_card,pulse_menu,pulse_screen_light}.dart`;
+  wired in `player_screen.dart`, `sports_screen.dart`, `multiview_screen.dart`, `goals_alert_overlay.dart`,
+  `remote_buttons.dart`, `settings_catalog.dart`, `storage_service.dart`, `profile_keys.dart`, `lib/l10n/*`.
+- **Tests:** `test/v_pulse_games_test.dart` (+ `test/fixtures/v_pulse/*`), `test/v_pulse_session_test.dart`,
+  `test/v_pulse_strip_test.dart`, `test/v_pulse_player_test.dart`.
+- **Docs:** `dev-notes/v-pulse-plan.md`, `docs/remote.html` (`guide.json` built by `tools/discord_help_bot/build_guide.py`).

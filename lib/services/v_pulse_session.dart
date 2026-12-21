@@ -65,6 +65,12 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   static const pollEvery = Duration(seconds: 30);
   static const watchedAfter = Duration(seconds: 30);
 
+  /// Games that haven't started, shown beside a single live one.
+  static const maxUpcoming = 3;
+
+  /// Close finishes and red cards the cards already came back for.
+  final Set<String> _told = {};
+
   /// The session on screen.
   static VPulseSession? _current;
 
@@ -170,13 +176,31 @@ class VPulseSession extends ChangeNotifier implements PulseController {
     }
   }
 
+  /// The next games, soonest first, while only one is live: something to move
+  /// to, and when it starts.
+  List<LiveGameChannel> get _upcoming {
+    bool shown(LiveGameChannel l, GameState state) =>
+        l.game.state == state &&
+        l.matches.isNotEmpty &&
+        (_leagueId == null || l.game.league.id == _leagueId) &&
+        !_hidden.contains(_idOf(l));
+    if (_latest.where((l) => shown(l, GameState.live)).length != 1) return [];
+    return (_latest.where((l) => shown(l, GameState.pre)).toList()
+          ..sort((a, b) => a.game.start.compareTo(b.game.start)))
+        .take(maxUpcoming)
+        .toList();
+  }
+
   void _rebuild() {
     final before = {for (final g in _games) g.id: g.badge};
+    final upcoming = {for (final l in _upcoming) _idOf(l)};
     final live = [
       for (final l in _latest)
         if (l.game.state == GameState.live ||
-            // Finished: only a game that was on the strip says FINAL.
-            (l.game.state == GameState.post && before.containsKey(_idOf(l))))
+            upcoming.contains(_idOf(l)) ||
+            // Finished: only a game that was on the strip says FINAL. One
+            // waiting to start keeps its place.
+            before.containsKey(_idOf(l)))
           l,
     ];
     if (_playing == null && _channel != null) {
@@ -208,13 +232,27 @@ class VPulseSession extends ChangeNotifier implements PulseController {
             g.id != _playing &&
             before.containsKey(g.id) &&
             before[g.id] != g.badge &&
-            const {PulseBadge.scored, PulseBadge.penalties, PulseBadge.overtime}
-                .contains(g.badge))) {
+            _isNews(g))) {
       showStrip();
       return;
     }
     notifyListeners();
   }
+
+  /// Whether [g]'s new badge is worth bringing the cards back for. A close
+  /// finish and a red card are said once per game: the score of a basketball
+  /// game goes in and out of "close" all the time. Red zone, close and
+  /// half-time never: with ten games on, the cards would never leave.
+  bool _isNews(PulseGame g) => switch (g.badge) {
+        PulseBadge.scored ||
+        PulseBadge.penalties ||
+        PulseBadge.overtime =>
+          true,
+        PulseBadge.finalMinutes ||
+        PulseBadge.redCard =>
+          _told.add('${g.id} ${g.badge!.name}'),
+        _ => false,
+      };
 
   static String _idOf(LiveGameChannel l) => PulseGame(live: l).id;
 

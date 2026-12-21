@@ -25,16 +25,19 @@ LiveGameChannel _g(String id,
         {String home = '0',
         String league = 'eng.1',
         GameState state = GameState.live,
+        int hour = 15,
+        int period = 1,
+        String clock = "20'",
         List<String>? channels}) =>
     (
       game: SportsGame(
           id: id,
           league: kSportsLeagues.firstWhere((l) => l.id == league),
-          start: DateTime(2026, 12, 21, 15),
+          start: DateTime(2026, 12, 21, hour),
           state: state,
-          statusText: "20'",
-          clock: "20'",
-          period: 1,
+          statusText: clock,
+          clock: clock,
+          period: period,
           home: SportsTeam(
               id: 'h$id',
               name: 'H$id',
@@ -255,6 +258,66 @@ void main() {
       t.flushMicrotasks();
       expect(s.games.map((g) => g.game.id), ['1', '2', '3', '4']);
       expect(s.games[1].badge, PulseBadge.ended);
+    });
+  });
+
+  test('one live game: the next three that start, then they keep their place',
+      () {
+    run((t, s, k) {
+      LiveGameChannel pre(String id, int hour) =>
+          _g(id, state: GameState.pre, hour: hour);
+      List<String> ids() => [for (final g in s.games) g.game.id];
+      s.showLeague(null);
+      feed = [
+        _g('1'),
+        pre('8', 22),
+        pre('5', 19),
+        pre('7', 21),
+        pre('6', 20),
+        _g('0', state: GameState.pre, hour: 18, channels: []),
+      ];
+      t.elapse(const Duration(minutes: 4));
+      expect(ids(), ['1', '5', '6', '7']);
+      expect(s.playingId, 'eng.1:1');
+      expect(played, isEmpty);
+
+      // 5 starts, 9 appears live: nothing moves, 8 stays out.
+      feed = [_g('1'), pre('8', 22), _g('5'), pre('7', 21), pre('6', 20)];
+      feed.add(_g('9'));
+      t.elapse(const Duration(seconds: 31));
+      expect(ids(), ['1', '5', '6', '7', '9']);
+    });
+    // Two live games: nothing that hasn't started.
+    run((t, s, k) {
+      feed = [_g('1'), _g('2'), _g('5', state: GameState.pre, hour: 19)];
+      t.elapse(const Duration(minutes: 4));
+      expect([for (final g in s.games) g.game.id], ['1', '2']);
+    });
+  });
+
+  test('a close finish elsewhere brings the cards back, once per game', () {
+    run((t, s, k) {
+      List<LiveGameChannel> with2(String clock, String home) => [
+            _g('1'),
+            _g('20', league: 'nba', period: 4, clock: clock, home: home),
+          ];
+      feed = with2('5:00', '4');
+      t.elapse(const Duration(seconds: 40));
+      expect(s.stripVisible, isFalse);
+      feed = with2('2:50', '4');
+      // The feed is read every 30 s: just after the next time.
+      t.elapse(const Duration(seconds: 21));
+      expect(s.games.firstWhere((g) => g.game.id == '20').badge,
+          PulseBadge.finalMinutes);
+      expect(s.stripVisible, isTrue);
+      t.elapse(const Duration(seconds: 6));
+      expect(s.stripVisible, isFalse);
+      // Out of reach and close again: not news twice.
+      feed = with2('2:00', '9');
+      t.elapse(const Duration(seconds: 24));
+      feed = with2('1:30', '4');
+      t.elapse(const Duration(seconds: 30));
+      expect(s.stripVisible, isFalse);
     });
   });
 
