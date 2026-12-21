@@ -2,6 +2,7 @@ import 'poster_look_screen.dart';
 import 'dart:async';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -2683,11 +2684,13 @@ class SettingsCatalog {
                         v.path,
                         v.network
                             ? tr('Network folder')
-                            : v.removable
-                                ? tr('USB drive / SD card')
-                                : recording
-                                    ? tr('This device')
-                                    : tr('This computer'),
+                            : v.chosen
+                                ? _folderName(v.path)
+                                : v.removable
+                                    ? tr('USB drive / SD card')
+                                    : recording
+                                        ? tr('This device')
+                                        : tr('This computer'),
                         subtitle: v.network
                             ? s.network?.display
                             : v.free < 0
@@ -2696,13 +2699,25 @@ class SettingsCatalog {
                                     'free': _gb(v.free),
                                     'total': _gb(v.total)
                                   })),
+                  // Windows: any folder, another drive too (only the
+                  // Videos folder was offered).
+                  if (!recording && Platform.isWindows)
+                    SettingsOption(_chooseFolder, tr('Choose a folder…')),
                 ],
                 selected:
                     (volumes.where((v) => v.path == s.folder).firstOrNull ??
                             volumes.where((v) => !v.network).firstOrNull ??
                             volumes.first)
                         .path,
-                onPick: (v) => _saveRecording(s.copyWith(folder: v))),
+                onPick: (v) async {
+                  if (v != _chooseFolder) {
+                    return _saveRecording(s.copyWith(folder: v));
+                  }
+                  final path = await getDirectoryPath(
+                      confirmButtonText: tr('Choose a folder'));
+                  if (path == null || path.isEmpty) return;
+                  await _saveRecording(s.copyWith(folder: path));
+                }),
           SettingsLink(
               id: 'network_folder',
               floating: true,
@@ -2737,6 +2752,17 @@ class SettingsCatalog {
           ],
           selected: '$current',
           onPick: (v) => _saveRecording(apply(int.parse(v))));
+
+  /// The Save downloads to choice that opens Windows' folder picker.
+  static const _chooseFolder = '\u0000choose';
+
+  /// A chosen folder's label: its last two parts (`D:\Movies`, `…\Films\VesperTV`).
+  static String _folderName(String path) {
+    final parts =
+        path.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty).toList();
+    if (parts.length <= 2) return parts.join('\\');
+    return '…\\${parts.sublist(parts.length - 2).join('\\')}';
+  }
 
   Future<void> _saveRecording(RecordingSettings s) =>
       _save(() => RecordingService.instance.updateSettings(s));
@@ -2962,7 +2988,8 @@ class SettingsCatalog {
                 id: 'storage',
                 icon: Icons.sd_storage_outlined,
                 title: tr('Storage'),
-                subtitle: tr('What VesperTV keeps on this device, and room to free'),
+                subtitle:
+                    tr('What VesperTV keeps on this device, and room to free'),
                 page: (_) => const StorageScreen()),
             // App Store rules: Apple installs the updates.
             if (!appStoreBuild)

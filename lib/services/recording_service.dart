@@ -451,6 +451,24 @@ class RecordingService extends ChangeNotifier {
       debugPrint('RecordingService: storage failed: $e');
     }
     if (vols.isNotEmpty) _devicePath = vols.first.path;
+    // Windows: a folder the viewer picked (Choose a folder…) is a place of
+    // its own, as long as it's still there (an unplugged drive = the
+    // default folder, as a USB drive does on Android).
+    final chosen = settings.folder;
+    if (_desktop &&
+        chosen != null &&
+        chosen.isNotEmpty &&
+        !isNetworkPath(chosen) &&
+        !vols.any((v) => samePlace(v.path, chosen)) &&
+        Directory(chosen).existsSync()) {
+      final (free, total) = DesktopRecorder.diskSpace(chosen);
+      vols.add(RecordingVolume(
+          path: chosen,
+          free: free,
+          total: total,
+          removable: false,
+          chosen: true));
+    }
     if (network != null) {
       vols.add(RecordingVolume(
           path: network.base,
@@ -460,6 +478,18 @@ class RecordingService extends ChangeNotifier {
           network: true));
     }
     return vols;
+  }
+
+  /// A network folder's address (`smb://…`, `\\host\share`), not a folder
+  /// on this device.
+  static bool isNetworkPath(String path) =>
+      path.startsWith('smb://') || path.startsWith(r'\\');
+
+  /// Two spellings of one folder on Windows (case, a trailing slash, / or \).
+  static bool samePlace(String a, String b) {
+    String norm(String p) =>
+        p.replaceAll('/', r'\').replaceAll(RegExp(r'\\+$'), '').toLowerCase();
+    return norm(a) == norm(b);
   }
 
   /// App storage's Recordings folder: where a network recording goes when
@@ -2600,8 +2630,12 @@ class RecordingVolume {
       required this.free,
       required this.total,
       required this.removable,
-      this.network = false});
+      this.network = false,
+      this.chosen = false});
   final String path;
+
+  /// A folder picked on the computer (Choose a folder…), not the default.
+  final bool chosen;
 
   /// Bytes; -1 when not known (the network folder isn't asked every time).
   final int free;
