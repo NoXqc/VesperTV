@@ -2014,6 +2014,13 @@ class StorageService {
   Future<void> setSportsRailExpanded(bool value) =>
       _prefs.setBool('vesper_sports_rail_expanded', value);
 
+  /// V-Pulse: the games stay on screen instead of hiding after 5 s (owner,
+  /// 2026-12-21: off, "a always show option"). Per viewer.
+  bool getVPulseAlwaysShow() =>
+      _prefs.getBool(_vk('vesper_v_pulse_always_show')) ?? false;
+  Future<void> setVPulseAlwaysShow(bool value) =>
+      _prefs.setBool(_vk('vesper_v_pulse_always_show'), value);
+
   bool getSportsHideScores() =>
       _prefs.getBool(_vk(AppConstants.keySportsHideScores)) ?? false;
   bool getSportsMode() =>

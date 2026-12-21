@@ -2146,6 +2146,15 @@ class SettingsCatalog {
                 value: !_storage.getSportsHideRedZone(),
                 onChanged: (v) =>
                     _saveViewer(() => _storage.setSportsHideRedZone(!v))),
+            SettingsToggle(
+                id: 'v_pulse_always_show',
+                icon: Icons.bolt,
+                title: tr('V-Pulse: always show the games'),
+                help: tr(
+                    'V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.'),
+                value: _storage.getVPulseAlwaysShow(),
+                onChanged: (v) =>
+                    _saveViewer(() => _storage.setVPulseAlwaysShow(v))),
           ]),
           // ESPN refuses most VPN servers (Reddit vpnify, Discord NordVPN,
           // 2026-12-03): the Sports helper add-on fetches the scores outside
