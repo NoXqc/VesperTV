@@ -20,6 +20,7 @@ import '../utils/bulk_move.dart';
 import '../utils/constants.dart';
 import '../utils/favorite_live_sort.dart';
 import '../utils/group_colors.dart';
+import '../utils/group_icon.dart';
 import 'catalog_database.dart';
 import 'gone_series.dart';
 import 'home_categories.dart';
@@ -5200,6 +5201,16 @@ class PlaylistManager extends ChangeNotifier {
   /// Null when [to] is another group's name.
   Future<String?> renameVodGroup(String kind, String from, String to) =>
       _editVodGroups((g) => g.of(kind).rename(from, to));
+
+  /// Hold OK > Icon… ([GroupIcon]); null = automatic. False when the group
+  /// is gone.
+  Future<bool> setVodGroupIcon(String kind, String title, String? icon) =>
+      _editVodGroups((g) {
+        final group = g.of(kind).named(title);
+        if (group == null) return false;
+        group.icon = GroupIcon.clean(icon);
+        return true;
+      });
 
   Future<bool> deleteVodGroup(String kind, String title) =>
       _editVodGroups((g) => g.of(kind).delete(title));

@@ -98,6 +98,8 @@ import '../../widgets/phone_pill_bar.dart';
 import '../../widgets/data_pool_card.dart';
 import '../../widgets/desktop_data_pool_card.dart';
 import '../../widgets/desktop_subtitles.dart';
+import '../streaming_logos.dart';
+import '../../utils/group_icon.dart';
 
 part 'add_source_tool.dart';
 part 'desktop_player_tools.dart';

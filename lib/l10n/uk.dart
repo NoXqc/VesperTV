@@ -6861,6 +6861,23 @@ const Map<String, String> kUk = {
       "Немає в жодному стримінговому сервісі",
   "Show the provider's categories again":
       "Знову показати категорії провайдера",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Значок…",
+  "Group icon":
+      "Значок групи",
+  "Picture link…":
+      "Посилання на зображення…",
+  "Picture link (https://…)":
+      "Посилання на зображення (https://…)",
+  "That isn't a picture link (https://…).":
+      "Це не посилання на зображення (https://…).",
+  "Streaming services":
+      "Стримінгові сервіси",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Додайте свій ключ TMDB у Налаштуваннях, щоб бачити логотипи стримінгових сервісів.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "Не вдалося завантажити логотипи стримінгових сервісів. Спробуйте пізніше.",
   "Stop sorting titles":
       "Зупинити сортування назв",
   "{group} deleted. Its titles stay in their categories.":

@@ -567,6 +567,11 @@ Doing it yourself (small catalogs, or titles without a TMDB id):
   remote apps), remove, rename, delete, order (refs first), move (a group
   up / down / top / bottom), list (groups with counts; with group: its
   titles page by page).
+Icons: a group that is a streaming service (sorted, or named "Netflix")
+shows that service's logo in the groups column by itself, with the viewer's
+TMDB key. Action icon with group and icon changes it: a service's name (its
+logo), a picture link (https://...), a symbol (movie, star, kids, sports,
+grid...) or automatic. On the TV: hold OK on the group > Icon….
 Limits: a tab's own groups hold 400,000 titles together; refs from titles
 stay valid while the app runs (60,000 at most: list again after a
 restart).''',

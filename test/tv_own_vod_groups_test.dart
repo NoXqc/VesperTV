@@ -272,6 +272,50 @@ void main() {
     expect(playlist.vodGroupNamed('vod', 'Classics'), isNotNull);
   });
 
+  testWidgets('hold OK on the group > Icon…: a symbol, saved, Automatic back',
+      (tester) async {
+    final playlist = await pumpMovies(tester);
+    Future<void> openPicker() async {
+      await tester.longPress(groupRow('Netflix'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      await tester.tap(find.text('Icon…'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(find.text('Group icon'), findsOneWidget);
+    }
+
+    Finder inRow(IconData icon) => find.descendant(
+        of: groupRow('Netflix'), matching: find.byIcon(icon));
+    expect(inRow(Icons.bookmarks_rounded), findsOneWidget);
+    await openPicker();
+    // The remote reaches the symbols from Automatic, and OK picks.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(playlist.vodGroupNamed('vod', 'Netflix')!.icon, startsWith('sym:'));
+    await openPicker();
+    await tester.tap(find.byIcon(Icons.rocket_launch));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(playlist.vodGroupNamed('vod', 'Netflix')!.icon, 'sym:scifi');
+    expect(inRow(Icons.rocket_launch), findsOneWidget);
+    expect(lastStorage.getMyVodGroups(), contains('sym:scifi'));
+    await openPicker();
+    await tester.tap(find.text('Automatic'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(playlist.vodGroupNamed('vod', 'Netflix')!.icon, isNull);
+    expect(inRow(Icons.bookmarks_rounded), findsOneWidget);
+  });
+
   testWidgets('hold OK on the group: Rename… and Delete', (tester) async {
     final playlist = await pumpMovies(tester, hideCategories: true);
     // Hide the provider's categories: only the own group's row.

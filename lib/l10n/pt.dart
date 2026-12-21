@@ -7043,6 +7043,23 @@ const Map<String, String> kPt = {
       "Em nenhum serviço de streaming",
   "Show the provider's categories again":
       "Mostrar de novo as categorias do fornecedor",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Ícone…",
+  "Group icon":
+      "Ícone do grupo",
+  "Picture link…":
+      "Ligação para uma imagem…",
+  "Picture link (https://…)":
+      "Ligação para uma imagem (https://…)",
+  "That isn't a picture link (https://…).":
+      "Isso não é uma ligação para uma imagem (https://…).",
+  "Streaming services":
+      "Serviços de streaming",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Adicione a sua chave TMDB nas Definições para ver os logótipos dos serviços de streaming.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "Não foi possível carregar os logótipos dos serviços de streaming. Tente novamente mais tarde.",
   "Stop sorting titles":
       "Parar de organizar títulos",
   "{group} deleted. Its titles stay in their categories.":

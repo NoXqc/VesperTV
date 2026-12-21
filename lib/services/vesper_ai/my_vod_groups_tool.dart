@@ -150,6 +150,7 @@ Future<Map<String, Object?>> _runVodGroups(VesperToolbox box,
     'add',
     'remove',
     'rename',
+    'icon',
     'delete',
     'order',
     'move',
@@ -201,6 +202,7 @@ Future<Map<String, Object?>> _runVodGroups(VesperToolbox box,
             {
               'name': g.title,
               'titles': g.count,
+              if (g.icon != null) 'icon': g.icon,
               if (g.auto == 's') 'sorted_service': g.service,
               if (g.auto == 'o') 'sorted': 'other services',
               if (g.auto == 'l') 'sorted': 'not on a streaming service',
@@ -353,6 +355,9 @@ Future<Map<String, Object?>> _runVodGroups(VesperToolbox box,
         throw VesperToolError('"$to" is already the name of a group.');
       }
       return {'renamed': from, 'to': done};
+    case 'icon':
+      final g = ownGroup();
+      return _setGroupIcon(box, kind, g, _str(args, 'icon'));
     case 'delete':
       final g = ownGroup();
       await _confirmRemote(box, caller,
@@ -428,6 +433,48 @@ Future<Map<String, Object?>> _runVodGroups(VesperToolbox box,
       return {'shown': true};
   }
   throw VesperToolError('Unknown my_groups action $action for tab $tab.');
+}
+
+/// `icon`: [wanted] = automatic, a symbol's id, a streaming service's name or
+/// a picture link ([GroupIcon]).
+Future<Map<String, Object?>> _setGroupIcon(
+    VesperToolbox box, String kind, VodGroup g, String wanted) async {
+  if (wanted.isEmpty) {
+    throw VesperToolError('Give icon: automatic, a symbol '
+        '(${GroupIcon.symbols.keys.join(', ')}), a streaming service\'s name '
+        '(its logo) or a picture link (https://...).');
+  }
+  final word = wanted.toLowerCase();
+  String? icon;
+  if (word != 'automatic' && word != 'auto') {
+    if (GroupIcon.symbols.containsKey(word)) {
+      icon = GroupIcon.ofSymbol(word);
+    } else if (word.startsWith('http://') || word.startsWith('https://')) {
+      icon = GroupIcon.clean(wanted);
+      if (icon == null) throw VesperToolError('That is not a picture link.');
+    } else {
+      final logos = StreamingLogos.instance;
+      await logos?.ensure();
+      final path = logos?.pathOf(wanted);
+      if (path == null) {
+        throw VesperToolError(logos == null || !logos.hasKey
+            ? 'Service logos come from TMDB with the viewer\'s own TMDB key '
+                'and none is set (Settings > TMDB key). A symbol or a picture '
+                'link works without one.'
+            : 'No logo for "$wanted" in the viewer\'s country. Known: '
+                '${logos.all.take(40).map((l) => l.name).join(', ')}.');
+      }
+      icon = GroupIcon.ofLogo(path);
+    }
+  }
+  await box.playlist.setVodGroupIcon(kind, g.title, icon);
+  return {
+    'group': g.title,
+    'icon': icon ?? 'automatic',
+    if (icon == null)
+      'note': 'Automatic: the logo of the streaming service the group is '
+          '(needs the viewer\'s TMDB key), else a bookmark.',
+  };
 }
 
 /// `streaming`: where up to 100 titles stream in the viewer's country.

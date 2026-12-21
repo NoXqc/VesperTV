@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../utils/group_icon.dart';
 import '../utils/title_search.dart';
 
 /// The viewer's own Movies and TV Shows groups (owner, 2026-12-18: an AI
@@ -26,7 +27,7 @@ import '../utils/title_search.dart';
 /// NUL <category>", ...]}, "series": {...}}`; a group is `{"n": title,
 /// "m": {playlist id: gaps}, "x": [ids], "o": [ids], "a": "s"|"o"|"l",
 /// "k": true (made by hand, the sort only adds),
-/// "s": brand}`. `h` = Hide the provider's categories ([VodGroupList
+/// "s": brand, "i": icon (`GroupIcon`)}`. `h` = Hide the provider's categories ([VodGroupList
 /// .hidden]); `a` / `s` = made by the streaming-service sort
 /// (`StreamingSortJob`).
 class UserVodGroups {
@@ -206,6 +207,7 @@ class VodGroupList {
       final group = VodGroup(g['n'] as String)
         ..auto = g['a'] as String?
         ..service = g['s'] as String?
+        ..icon = GroupIcon.clean(g['i'])
         ..handMade = g['k'] == true;
       final m = g['m'];
       if (m is Map) {
@@ -252,6 +254,7 @@ class VodGroupList {
               if (g.order.isNotEmpty) 'o': g.order,
               if (g.auto != null) 'a': g.auto,
               if (g.service != null) 's': g.service,
+              if (g.icon != null) 'i': g.icon,
               if (g.handMade) 'k': true,
             }
         ],
@@ -281,6 +284,15 @@ class VodGroup {
   /// hand or by an AI's create / add.
   String? auto;
   String? service;
+
+  /// The icon the viewer chose ([GroupIcon]); null = automatic.
+  String? icon;
+
+  /// The streaming service whose logo an automatic icon shows: the sort's,
+  /// else the group's own name (made by hand "Netflix"); null = none (Other
+  /// services, titles on no service).
+  String? get logoService =>
+      auto == 'o' || auto == 'l' ? null : service ?? title;
 
   /// Made by hand (or an AI's create / add) and then filled by the sort too
   /// because it had the service's name: the sort only ever adds to it, never

@@ -7030,6 +7030,23 @@ const Map<String, String> kEs = {
       "En ningún servicio de streaming",
   "Show the provider's categories again":
       "Mostrar de nuevo las categorías del proveedor",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Icono…",
+  "Group icon":
+      "Icono del grupo",
+  "Picture link…":
+      "Enlace a una imagen…",
+  "Picture link (https://…)":
+      "Enlace a una imagen (https://…)",
+  "That isn't a picture link (https://…).":
+      "Eso no es un enlace a una imagen (https://…).",
+  "Streaming services":
+      "Servicios de streaming",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Añade tu clave de TMDB en Ajustes para ver los logotipos de los servicios de streaming.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "No se pudieron cargar los logotipos de los servicios de streaming. Inténtalo más tarde.",
   "Stop sorting titles":
       "Detener la ordenación de títulos",
   "{group} deleted. Its titles stay in their categories.":

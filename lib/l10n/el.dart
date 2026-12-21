@@ -7005,6 +7005,23 @@ const Map<String, String> kEl = {
       "Σε καμία υπηρεσία streaming",
   "Show the provider's categories again":
       "Εμφάνιση ξανά των κατηγοριών του παρόχου",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Εικονίδιο…",
+  "Group icon":
+      "Εικονίδιο ομάδας",
+  "Picture link…":
+      "Σύνδεσμος εικόνας…",
+  "Picture link (https://…)":
+      "Σύνδεσμος εικόνας (https://…)",
+  "That isn't a picture link (https://…).":
+      "Αυτός δεν είναι σύνδεσμος εικόνας (https://…).",
+  "Streaming services":
+      "Υπηρεσίες streaming",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Πρόσθεσε το κλειδί TMDB στις Ρυθμίσεις για να δεις τα λογότυπα των υπηρεσιών streaming.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "Δεν ήταν δυνατή η φόρτωση των λογότυπων. Δοκίμασε ξανά αργότερα.",
   "Stop sorting titles":
       "Διακοπή ταξινόμησης τίτλων",
   "{group} deleted. Its titles stay in their categories.":

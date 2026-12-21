@@ -6937,6 +6937,23 @@ const Map<String, String> kDe = {
       "Bei keinem Streamingdienst",
   "Show the provider's categories again":
       "Kategorien des Anbieters wieder anzeigen",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Symbol…",
+  "Group icon":
+      "Gruppensymbol",
+  "Picture link…":
+      "Bildlink…",
+  "Picture link (https://…)":
+      "Bildlink (https://…)",
+  "That isn't a picture link (https://…).":
+      "Das ist kein Bildlink (https://…).",
+  "Streaming services":
+      "Streamingdienste",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Füge in den Einstellungen deinen TMDB-Schlüssel hinzu, um die Logos der Streamingdienste zu sehen.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "Die Logos der Streamingdienste konnten nicht geladen werden. Versuche es später erneut.",
   "Stop sorting titles":
       "Sortieren der Titel beenden",
   "{group} deleted. Its titles stay in their categories.":

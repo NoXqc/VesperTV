@@ -7053,6 +7053,23 @@ const Map<String, String> kFr = {
       "Sur aucun service de streaming",
   "Show the provider's categories again":
       "Afficher à nouveau les catégories du fournisseur",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Icône…",
+  "Group icon":
+      "Icône du groupe",
+  "Picture link…":
+      "Lien vers une image…",
+  "Picture link (https://…)":
+      "Lien vers une image (https://…)",
+  "That isn't a picture link (https://…).":
+      "Ce n'est pas un lien vers une image (https://…).",
+  "Streaming services":
+      "Services de streaming",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Ajoutez votre clé TMDB dans les Paramètres pour voir les logos des services de streaming.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "Impossible de charger les logos des services de streaming. Réessayez plus tard.",
   "Stop sorting titles":
       "Arrêter le tri des titres",
   "{group} deleted. Its titles stay in their categories.":

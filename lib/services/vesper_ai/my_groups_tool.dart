@@ -73,7 +73,8 @@ final _myGroupsTool = VesperTool(
       'categories: the tab\'s categories with counts. titles: a page (up to '
       '500) of a category\'s titles, or the whole section\'s: ref, title, '
       'year, TMDB id. list / create / add (refs, up to 500 a call) / remove '
-      '/ rename / delete / order / move as above. streaming: where up to 100 '
+      '/ rename / delete / order / move as above. icon: a group\'s small icon '
+      '(icon). streaming: where up to 100 '
       'titles stream in the viewer\'s country (TMDB watch providers, data by '
       'JustWatch; needs the viewer\'s TMDB key). sort_by_service: the app '
       'sorts a category, several or the whole section into one group per '
@@ -97,6 +98,7 @@ final _myGroupsTool = VesperTool(
           'order',
           'move',
           'rename',
+          'icon',
           'categories',
           'titles',
           'streaming',
@@ -114,6 +116,13 @@ final _myGroupsTool = VesperTool(
             'Movies / TV Shows groups and the actions categories, titles, '
             'streaming, sort_by_service, job_status, job_stop, '
             'hide_categories, show_categories.',
+      },
+      'icon': {
+        'type': 'string',
+        'description': 'tab movies / series, icon: automatic (the service\'s '
+            'logo when the group is one), a streaming service\'s name (its '
+            'logo), a picture link (https://...) or a symbol: '
+            '${GroupIcon.symbols.keys.join(', ')}.',
       },
       'category': {
         'type': 'string',
