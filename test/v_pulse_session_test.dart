@@ -254,9 +254,20 @@ void main() {
       expect(s.channelOf('eng.1:2')!.id, 'a');
       s.chooseChannel('eng.1:2', _ch('b'));
       expect(opened, ['b']);
+      expect(kept, isEmpty, reason: 'not before it plays');
+      s.channelPlays('b');
+      t.elapse(const Duration(seconds: 4));
       expect(kept, ['2=b']);
       expect(s.channelOf('eng.1:2')!.id, 'b');
       expect(s.playingId, 'eng.1:2');
+      // One that doesn't open is not remembered; the game's best one plays.
+      s.chooseChannel('eng.1:2', _ch('dead'));
+      s.channelFailed('dead');
+      expect(opened, ['b', 'dead', 'a']);
+      s.channelPlays('a');
+      t.elapse(const Duration(seconds: 4));
+      expect(kept, ['2=b']);
+      expect(s.channelOf('eng.1:2')!.id, 'a');
       s.dispose();
       t.elapse(const Duration(seconds: 1));
     });
