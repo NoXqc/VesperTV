@@ -124,7 +124,7 @@ PulseGame _gameWithChannels(String id, List<Channel> channels) {
     start: DateTime.utc(2026, 12, 21, 20, 0),
     state: GameState.live,
     statusText: "73'",
-    home: const SportsTeam(
+    home: SportsTeam(
       id: 'h_$id',
       name: 'Arsenal',
       shortName: 'Arsenal',
@@ -132,7 +132,7 @@ PulseGame _gameWithChannels(String id, List<Channel> channels) {
       score: '2',
       color: 'ef0107',
     ),
-    away: const SportsTeam(
+    away: SportsTeam(
       id: 'a_$id',
       name: 'Chelsea',
       shortName: 'Chelsea',
@@ -239,9 +239,12 @@ void main() {
 
     // Deduplicated, best-first order: c1, c2, c3.
     expect(find.text(c1.name), findsOneWidget);
-    final r1 = tester.getRect(find.byKey(ValueKey('pulse-menu-channel-${c1.id}')));
-    final r2 = tester.getRect(find.byKey(ValueKey('pulse-menu-channel-${c2.id}')));
-    final r3 = tester.getRect(find.byKey(ValueKey('pulse-menu-channel-${c3.id}')));
+    final r1 =
+        tester.getRect(find.byKey(ValueKey('pulse-menu-channel-${c1.id}')));
+    final r2 =
+        tester.getRect(find.byKey(ValueKey('pulse-menu-channel-${c2.id}')));
+    final r3 =
+        tester.getRect(find.byKey(ValueKey('pulse-menu-channel-${c3.id}')));
     expect(r1.left, lessThan(r2.left));
     expect(r2.left, lessThan(r3.left));
 
@@ -449,7 +452,9 @@ void main() {
     expect(c2Ink.focusNode?.hasFocus, isTrue);
 
     // Feed drops c2 while focused.
-    controller.games = [_gameWithChannels('1', [c1, c3])];
+    controller.games = [
+      _gameWithChannels('1', [c1, c3])
+    ];
     await tester.pump();
     await tester.pump();
 
@@ -465,7 +470,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     await tester.pump();
-    controller.games = [_gameWithChannels('1', [c1])];
+    controller.games = [
+      _gameWithChannels('1', [c1])
+    ];
     await tester.pump();
     await tester.pump();
 
@@ -475,6 +482,37 @@ void main() {
       matching: find.byType(InkWell),
     ));
     expect(statsInk.focusNode?.hasFocus, isTrue);
+  });
+
+  testWidgets('the picked channel is dropped: the remote is not left nowhere',
+      (tester) async {
+    final c1 = _ch('c1', 'TSN 1');
+    final game = _gameWithChannels('1', [c1]);
+    final controller = _FakePulseController(
+        games: [game],
+        playingId: game.id,
+        initialChannels: {game.id: _ch('ext', 'Manual Pick HD')});
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(_app(Center(
+        child: PulseMenu(controller: controller, game: game, onClose: () {}))));
+    await tester.pump();
+    bool on(String key) => tester
+        .widget<InkWell>(find.descendant(
+            of: find.byKey(ValueKey(key)), matching: find.byType(InkWell)))
+        .focusNode!
+        .hasFocus;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(on('pulse-menu-channel'), isTrue);
+
+    // It failed: the session forgets it, one channel is left.
+    controller.chosen.clear();
+    controller.games = [game];
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('pulse-menu-channel')), findsNothing);
+    expect(on('pulse-menu-stats'), isTrue);
   });
 
   testWidgets('channel page uses idlePicking (15 s) instead of main idle (6 s)',

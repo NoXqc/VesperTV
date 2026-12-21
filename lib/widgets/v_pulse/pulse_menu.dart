@@ -227,14 +227,12 @@ class _PulseMenuState extends State<PulseMenu> {
     final fresh =
         widget.controller.games.where((g) => g.id == _game.id).firstOrNull;
     final wasHighlightsVisible = _showHighlights;
-    final wasChannelVisible = _showChannel;
     if (fresh != null) {
       _game = fresh;
     }
     // If the game disappeared from controller.games, keep _game on its last
     // data so the menu stays open and focus remains untouched.
     final nowHighlightsVisible = _showHighlights;
-    final nowChannelVisible = _showChannel;
 
     // Keep Multiview focus anchored if a secondary candidate disappeared while
     // focused.
@@ -271,8 +269,7 @@ class _PulseMenuState extends State<PulseMenu> {
         _page == _MenuPage.main &&
         _highlightsRowNode.hasFocus) {
       _focusSoon(_statsRowNode);
-    } else if (wasChannelVisible &&
-        !nowChannelVisible &&
+    } else if (!_showChannel &&
         _page == _MenuPage.main &&
         _channelRowNode.hasFocus) {
       _focusSoon(_statsRowNode);
