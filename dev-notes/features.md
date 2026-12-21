@@ -2789,9 +2789,12 @@ with a matched channel show**.
     card; on the playing game toggles `showStrip` / `hideStrip`); hold (`holdTime = 600 ms`, survives Fire TV
     key-repeat remotes via `HeldKeySwallow.repeatGap` / `restOfPress`) = `goHome()` (returns to main / pinned game).
   - `Up` / `Down`: tap = `showStrip()` only (never zaps out by accident); hold `Up` (600 ms) = `leave()` (stays on the
-    current game); hold `Down` (600 ms) = `PulseMenu` (`Add to Multiview` up to 4 games, `Game stats` with Watch on
-    channel pick, `Highlights` on `ended` games when `!kAppStoreBinary`, `Pin as main game`, `Which games` = `All my
-    leagues` + live leagues, `Hide this game`).
+    current game); hold `Down` (600 ms) = `PulseMenu` (floating pill above the cards that closes by itself after
+    `idle = 6 s`, or `idlePicking = 15 s` on sub-pages: `Add to Multiview` up to 4 games, `Game stats` with Watch on
+    channel pick, `Change channel` when the game has 2+ channels — lists deduplicated matches best-first with
+    `controller.channelOf` marked and calls `chooseChannel` to switch and remember it for that game, `Highlights` on
+    `ended` games when `!kAppStoreBinary`, `Pin as main game`, `Which games` = `All my leagues` + live leagues,
+    `Hide this game`).
   - `Back`: `pulseBack()` hides the strip first when `stripVisible && !alwaysShow`, else leaves V-Pulse staying on the
     game. Opening another channel outside V-Pulse (`CH+` / `CH-`, number keys, AI: `!session.owns(channelId)`) ends it.
 - **Session rules & timings (`VPulseSession`):**
@@ -2838,5 +2841,5 @@ with a matched channel show**.
   wired in `player_screen.dart`, `sports_screen.dart`, `multiview_screen.dart`, `goals_alert_overlay.dart`,
   `remote_buttons.dart`, `settings_catalog.dart`, `storage_service.dart`, `profile_keys.dart`, `lib/l10n/*`.
 - **Tests:** `test/v_pulse_games_test.dart` (+ `test/fixtures/v_pulse/*`), `test/v_pulse_session_test.dart`,
-  `test/v_pulse_strip_test.dart`, `test/v_pulse_player_test.dart`.
+  `test/v_pulse_strip_test.dart`, `test/v_pulse_menu_channel_test.dart`, `test/v_pulse_player_test.dart`.
 - **Docs:** `dev-notes/v-pulse-plan.md`, `docs/remote.html` (`guide.json` built by `tools/discord_help_bot/build_guide.py`).
