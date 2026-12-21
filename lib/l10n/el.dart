@@ -2219,6 +2219,7 @@ const Map<String, String> kEl = {
       "Προσθήκη λιστών M3U και πηγών Media Hub από USB ή εξωτερικό μέσο",
   "Choose a folder": "Επιλογή φακέλου",
   "Choose a folder…": "Επιλογή φακέλου…",
+  "On a tall screen, like a car's": "Σε κάθετη οθόνη, όπως ενός αυτοκινήτου",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Αυτό το αρχείο είναι κενό.",
   "This file is too big (over {mb} MB).":

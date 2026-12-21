@@ -2173,6 +2173,7 @@ const Map<String, String> kDe = {
       "M3U-Playlists und Media-Hub-Quellen von USB oder externem Speicher hinzufügen",
   "Choose a folder": "Ordner wählen",
   "Choose a folder…": "Ordner wählen…",
+  "On a tall screen, like a car's": "Auf einem hohen Bildschirm, etwa im Auto",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Diese Datei ist leer.",
   "This file is too big (over {mb} MB).":

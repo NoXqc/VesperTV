@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../utils/phone_layout.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -3923,7 +3924,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
     // pane was one letter wide) — groups first, then that group's channels
     // full width; Back returns to the groups.
     final size = MediaQuery.sizeOf(context);
-    final narrow = size.width < 600 && size.height > size.width;
+    final narrow = PhoneLayout.portrait(size);
     final showChannels = narrow && _narrowShowChannels;
     final entry = _groupEntries[_selectedGroupIndex];
     return PopScope(

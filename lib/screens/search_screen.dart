@@ -1,5 +1,6 @@
 import '../models/archive_library.dart';
 
+import '../utils/phone_layout.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -629,8 +630,7 @@ class _SearchScreenState extends State<SearchScreen> {
   /// visible list keeps the same channels. The name is kept beside it (an
   /// editor rename shows a new one). Gone with the page: 350k channels'
   /// names would be ~35 MB kept for nothing.
-  final _foldedNames =
-      Expando<(String, FoldedTitle, bool)>('search names');
+  final _foldedNames = Expando<(String, FoldedTitle, bool)>('search names');
 
   (String, FoldedTitle, bool) _named(Channel c) {
     final name = c.name;
@@ -1444,7 +1444,7 @@ class _SearchScreenState extends State<SearchScreen> {
     // Poster look (size, corners, spacing, titles): PosterCard's sizes.
     context.select<AppPreferences, PosterLook>((p) => p.posterLook);
     _wideGrid = context.select<AppPreferences, bool>((p) => p.wideCards);
-    final portraitPhone = size.width < 600 && size.height > size.width;
+    final portraitPhone = PhoneLayout.portrait(size);
     _gridMinColumns = _wideGrid && portraitPhone ? 2 : 1;
     _gridFit = _gridMinColumns < 2
         ? 1

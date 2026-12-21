@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../utils/phone_layout.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -2396,7 +2397,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     final touchLocked = phoneTouch && _touchLocked && !inPip;
     if (_touch && !inPip) _syncSystemBars(MediaQuery.orientationOf(context));
     _isTvLayout = prefs.layoutMode == 'tv' ||
-        (prefs.layoutMode == 'auto' &&
+        (prefs.layoutMode != 'tv' &&
+            !(PhoneLayout.forced &&
+                PhoneLayout.portrait(MediaQuery.sizeOf(context))) &&
             (prefs.isTelevision ||
                 MediaQuery.of(context).size.width >=
                     AppConstants.tvLayoutWidthThreshold));

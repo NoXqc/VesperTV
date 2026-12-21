@@ -2261,6 +2261,7 @@ const Map<String, String> kEs = {
       "Añadir listas M3U y fuentes de Media Hub desde USB o almacenamiento externo",
   "Choose a folder": "Elegir una carpeta",
   "Choose a folder…": "Elegir una carpeta…",
+  "On a tall screen, like a car's": "En una pantalla vertical, como la de un coche",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Este archivo está vacío.",
   "This file is too big (over {mb} MB).":

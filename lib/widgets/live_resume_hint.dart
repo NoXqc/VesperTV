@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../utils/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -398,8 +399,7 @@ class ResumePill extends StatelessWidget {
 Widget resumePillPositioned(BuildContext context, Widget pill,
     {bool clearTabBar = true}) {
   final size = MediaQuery.sizeOf(context);
-  final phonePortrait =
-      clearTabBar && size.width < 600 && size.height > size.width;
+  final phonePortrait = clearTabBar && PhoneLayout.portrait(size);
   final bottom = phonePortrait ? 104.0 : 24.0;
   // A sibling of the Navigator has no Material ancestor, so plain Text here
   // fell back to Flutter's debug style (yellow double underline, monospace).
@@ -411,7 +411,7 @@ Widget resumePillPositioned(BuildContext context, Widget pill,
   return switch (LiveResumeHint.pillPlace.value) {
     'right' => Positioned(bottom: bottom, right: 24, child: body),
     'left' => Positioned(bottom: bottom, left: 24, child: body),
-    _ => Positioned(
-        bottom: bottom, left: 0, right: 0, child: Center(child: body)),
+    _ =>
+      Positioned(bottom: bottom, left: 0, right: 0, child: Center(child: body)),
   };
 }

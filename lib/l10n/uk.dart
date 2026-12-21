@@ -2155,6 +2155,7 @@ const Map<String, String> kUk = {
       "Додайте M3U-плейлисти та джерела Media Hub з USB чи зовнішнього сховища",
   "Choose a folder": "Вибрати папку",
   "Choose a folder…": "Вибрати папку…",
+  "On a tall screen, like a car's": "На вертикальному екрані, як в авто",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Цей файл порожній.",
   "This file is too big (over {mb} MB).": "Цей файл завеликий (понад {mb} МБ).",

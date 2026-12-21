@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../utils/phone_layout.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -905,6 +906,7 @@ class AppPreferences extends ChangeNotifier {
     playerClock = _storage.getPlayerClock();
     palette = _paletteById(_storage.getPaletteId());
     layoutMode = _storage.getLayoutMode();
+    PhoneLayout.forced = layoutMode == PhoneLayout.mode;
     guideViewMode = _storage.getGuideViewMode();
     guideFullVideo = _storage.getGuideFullVideo();
     guideExpanded = _storage.getGuideExpanded();
@@ -1060,6 +1062,7 @@ class AppPreferences extends ChangeNotifier {
 
   void setLayoutMode(String mode) {
     layoutMode = mode;
+    PhoneLayout.forced = mode == PhoneLayout.mode;
     _storage.setLayoutMode(mode);
     notifyListeners();
   }

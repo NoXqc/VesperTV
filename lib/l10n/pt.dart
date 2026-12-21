@@ -2266,6 +2266,7 @@ const Map<String, String> kPt = {
       "Adicionar listas M3U e fontes do Media Hub a partir de USB ou armazenamento externo",
   "Choose a folder": "Escolher uma pasta",
   "Choose a folder…": "Escolher uma pasta…",
+  "On a tall screen, like a car's": "Num ecrã vertical, como o de um carro",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Este ficheiro está vazio.",
   "This file is too big (over {mb} MB).":
