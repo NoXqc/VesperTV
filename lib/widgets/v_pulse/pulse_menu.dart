@@ -627,14 +627,14 @@ class _PulseMenuState extends State<PulseMenu> {
   }
 
   static const _radius = 24.0;
-  static const _titleStyle = TextStyle(
+  static TextStyle get _titleStyle => TextStyle(
       fontSize: 12.5,
       fontWeight: FontWeight.w700,
       color: Colors.white,
-      shadows: [
+      shadows: GlassBlur.shadows(const [
         Shadow(color: Color(0xE6000000), blurRadius: 5),
         Shadow(color: Color(0xCC000000), blurRadius: 2),
-      ]);
+      ]));
 }
 
 /// One button of the pill: gold with the remote on it, a gold icon when it
