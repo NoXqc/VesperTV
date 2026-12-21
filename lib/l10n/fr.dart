@@ -71,8 +71,8 @@ const Map<String, String> kFr = {
   "Save EPG URL": "Enregistrer l'URL du guide",
   "Custom EPG URL saved.": "URL du guide perso enregistrée.",
   "Custom EPG URL cleared.": "URL du guide perso supprimée.",
-  "Pick a playlist, then paste a third-party XMLTV link. Leave it blank to use the guide of that playlist. A channel is only filled in when the ids in the feed match the playlist.":
-      "Choisissez une playlist, puis collez un lien XMLTV tiers. Laissez vide pour utiliser le guide de la playlist. Une chaîne n'est remplie que si les identifiants de la source correspondent à ceux de la playlist.",
+  "A link here replaces the playlist's own guide (leave blank to use it). To add a guide without replacing it, use \"More guides for this playlist\" below.":
+      "Un lien ici remplace le guide de la playlist (laissez vide pour l'utiliser). Pour ajouter un guide tout en gardant celui de la playlist, utilisez « Autres guides pour cette liste » ci-dessous.",
   // Sports Trak quality preference (moved from the league bar).
   "Prefer higher-quality channels among game matches":
       "Privilégier les chaînes de meilleure qualité parmi les correspondances du match",
