@@ -23,6 +23,10 @@ class PlaylistProfile {
     this.syncFrequencyDays = AppConstants.defaultSyncFrequencyDays,
     this.syncFrequencyHours,
     this.autoSync = false,
+    this.updateLive = true,
+    this.updateVod = true,
+    this.updateSeries = true,
+    this.liveSyncHours,
     this.liveHls = false,
     required this.createdAt,
     this.expiresAt,
@@ -110,6 +114,26 @@ class PlaylistProfile {
   /// question (user request: "option to auto-update content"). Off keeps
   /// asking, as before.
   bool autoSync;
+
+  /// Playlist Manager > Updates > What an update reads (an Xtream login):
+  /// which parts of the catalog an update downloads. All on = as it always
+  /// was. A part switched off is never read by a scheduled update, the
+  /// launch update, the closed-app job or Update Content, and its saved
+  /// copy stays as it is (Neon, GitHub: "VOD and Series are fairly stable,
+  /// Live TV needs several updates a day").
+  bool updateLive;
+  bool updateVod;
+  bool updateSeries;
+
+  /// Live TV's own "update every" in hours; null = the same as
+  /// [syncIntervalHours]. Movies and TV Shows always follow
+  /// [syncIntervalHours].
+  int? liveSyncHours;
+
+  /// Some part is off or Live TV has its own interval: an update then reads
+  /// only what is due, not the whole playlist whenever anything is.
+  bool get customUpdateParts =>
+      !updateLive || !updateVod || !updateSeries || liveSyncHours != null;
 
   /// Playlist Manager > Stream format: Xtream live channels open as HLS
   /// (`…/live/user/pass/id.m3u8`) instead of the default MPEG-TS `.ts`.
@@ -281,6 +305,12 @@ class PlaylistProfile {
     int? syncFrequencyDays,
     int? syncFrequencyHours,
     bool? autoSync,
+    bool? updateLive,
+    bool? updateVod,
+    bool? updateSeries,
+    int? liveSyncHours,
+    // Live TV follows "Update content every" again.
+    bool clearLiveSyncHours = false,
     bool? liveHls,
     DateTime? expiresAt,
     int? maxConnections,
@@ -320,6 +350,11 @@ class PlaylistProfile {
         syncFrequencyHours: syncFrequencyHours ??
             (syncFrequencyDays != null ? null : this.syncFrequencyHours),
         autoSync: autoSync ?? this.autoSync,
+        updateLive: updateLive ?? this.updateLive,
+        updateVod: updateVod ?? this.updateVod,
+        updateSeries: updateSeries ?? this.updateSeries,
+        liveSyncHours:
+            clearLiveSyncHours ? null : (liveSyncHours ?? this.liveSyncHours),
         liveHls: liveHls ?? this.liveHls,
         createdAt: createdAt,
         expiresAt: expiresAt ?? this.expiresAt,
@@ -399,6 +434,15 @@ class PlaylistProfile {
         if (syncFrequencyHours != null)
           'syncFrequencyHours': syncFrequencyHours,
         'autoSync': autoSync,
+        // Only when something differs: every other playlist's JSON stays as
+        // it was, and an older build reads such a playlist as "all parts".
+        if (!updateLive || !updateVod || !updateSeries)
+          'updateOff': [
+            if (!updateLive) 'live',
+            if (!updateVod) 'vod',
+            if (!updateSeries) 'series',
+          ],
+        if (liveSyncHours != null) 'liveSyncHours': liveSyncHours,
         if (liveHls) 'liveHls': true,
         'createdAt': createdAt.toIso8601String(),
         'expiresAt': expiresAt?.toIso8601String(),
@@ -436,6 +480,10 @@ class PlaylistProfile {
             AppConstants.defaultSyncFrequencyDays,
         syncFrequencyHours: json['syncFrequencyHours'] as int?,
         autoSync: json['autoSync'] as bool? ?? false,
+        updateLive: !_listHas(json['updateOff'], 'live'),
+        updateVod: !_listHas(json['updateOff'], 'vod'),
+        updateSeries: !_listHas(json['updateOff'], 'series'),
+        liveSyncHours: _hours(json['liveSyncHours']),
         liveHls: json['liveHls'] as bool? ?? false,
         createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
             DateTime.now(),
@@ -465,6 +513,12 @@ class PlaylistProfile {
         userAgentCustom: _text(json['userAgentCustom']),
         owner: _text(json['owner']),
       );
+
+  static bool _listHas(Object? list, String name) =>
+      list is List && list.any((e) => e.toString() == name);
+
+  /// A positive whole number of hours, else null.
+  static int? _hours(Object? value) => value is int && value > 0 ? value : null;
 
   /// A non-empty string, else null (anything else in the JSON is ignored).
   static String? _text(Object? value) =>

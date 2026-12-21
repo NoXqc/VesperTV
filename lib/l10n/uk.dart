@@ -1195,6 +1195,16 @@ const Map<String, String> kUk = {
       "Група, прихована тут, виключається й з фонового завантаження, а не лише з вкладок огляду.",
   "Full Catalog Sync": "Повна синхронізація каталогу",
   "Update content every": "Оновлювати вміст кожні",
+  "What an update reads": "Що оновлює оновлення",
+  "Channels and their groups.": "Канали та їхні групи.",
+  "Movie groups and their titles.": "Групи фільмів та їхні назви.",
+  "Show groups and their titles.": "Групи серіалів та їхні назви.",
+  "Update Live TV every": "Оновлювати ефір кожні",
+  "Same as above": "Як вище",
+  "A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.":
+      "Вимкнена частина залишається як є: за розкладом, під час запуску та через «Оновити вміст». Фільми та Серіали йдуть за «Оновлювати вміст кожні».",
+  "Everything is off: this playlist is never updated, not even with Update Content.":
+      "Усе вимкнено: цей плейлист ніколи не оновлюється, навіть через «Оновити вміст».",
   "1 day": "1 день",
   "{d} days": "Днів: {d}",
   "A stale sync prompts \"Update content now?\" on launch instead of running automatically.":

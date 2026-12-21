@@ -1208,6 +1208,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "1f36d14ddd5f7c9c",
+    "category": "Media Hub",
+    "title": "Update only Live TV, only Movies or only TV Shows",
+    "answer": "An Xtream login's update reads Live TV, Movies and TV Shows. Under What an update reads you can switch each of the three off, and give Live TV its own interval (Update Live TV every, same as Update content every by default). Handy when your Movies and TV Shows hardly change but Live TV (sports channels, say) needs refreshing several times a day: leave Update content every on 1 day and set Update Live TV every to 1 or 3 hours. A part that is off is never read, by a schedule, at launch, with the app closed or with Update Content, and what was saved stays as it is. A playlist you do not change reads all three together, as before. Movies and TV Shows follow Update content every together. If every part is off, that playlist is never updated, not even with Update Content.",
+    "controls": "Settings › Playlists & sources › Playlist Manager › an Xtream playlist › Updates › What an update reads",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "95fc32fc57eca816",
     "category": "Media Hub",
     "title": "Update every morning at the same time",

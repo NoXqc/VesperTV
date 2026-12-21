@@ -1363,6 +1363,14 @@ List<Map<String, Object?>> _playlistUpdates(VesperToolbox box) => [
                     'never',
             'updates_on_schedule':
                 p.isXtream || ContentDue.updatesOnSchedule(p),
+            // What an Xtream update reads, and when Live TV was last read
+            // (it can have its own interval).
+            if (p.isXtream) ...{
+              'updates': UpdateSchedule.enabled(p).describe(),
+              'live_last_updated': UpdateSchedule.lastLive(box.storage, p)
+                      ?.toIso8601String() ??
+                  'never',
+            },
           }
     ];
 

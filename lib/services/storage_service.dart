@@ -3097,6 +3097,21 @@ class StorageService {
         time.toIso8601String(),
       );
 
+  /// When an update last read this Xtream playlist's Live TV (Live TV's own
+  /// interval, `UpdateSchedule`); null = never, the whole update's time
+  /// then stands in for it.
+  DateTime? getLastLiveSyncAt(String playlistId) {
+    final raw =
+        _prefs.getString('${AppConstants.keyLastLiveSyncAt}_$playlistId');
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> setLastLiveSyncAt(String playlistId, DateTime time) =>
+      _prefs.setString(
+        '${AppConstants.keyLastLiveSyncAt}_$playlistId',
+        time.toIso8601String(),
+      );
+
   /// An M3U link's schedule starts the first time it is looked at: a link
   /// with no saved update time (every one made before links had a schedule)
   /// is not due at the launch after the update, its interval starts now.
@@ -3577,6 +3592,7 @@ class StorageService {
     AppConstants.keyPlayedAt,
     AppConstants.keyTraktPausedHidden,
     AppConstants.keyLastFullSyncAt,
+    AppConstants.keyLastLiveSyncAt,
     AppConstants.keyM3uRefusal,
     AppConstants.keyXtreamInactive,
     AppConstants.keyNewLookDefaults,
@@ -4437,7 +4453,8 @@ class StorageService {
           (k) =>
               k.startsWith(AppConstants.keyLastPositionPrefix) ||
               k.startsWith(AppConstants.keyLastDurationPrefix) ||
-              k.startsWith('${AppConstants.keyLastFullSyncAt}_'),
+              k.startsWith('${AppConstants.keyLastFullSyncAt}_') ||
+              k.startsWith('${AppConstants.keyLastLiveSyncAt}_'),
         )
         .toList();
     for (final key in positionKeys) {

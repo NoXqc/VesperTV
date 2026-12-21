@@ -1249,6 +1249,17 @@ const Map<String, String> kEs = {
       "Un grupo oculto aquí también se excluye de la descarga en segundo plano, no solo de las pestañas.",
   'Full Catalog Sync': "Sincronización completa del catálogo",
   'Update content every': "Actualizar contenido cada",
+  'What an update reads': "Lo que lee una actualización",
+  'Channels and their groups.': "Canales y sus grupos.",
+  'Movie groups and their titles.':
+      "Grupos de películas y sus títulos.",
+  'Show groups and their titles.': "Grupos de series y sus títulos.",
+  'Update Live TV every': "Actualizar TV en vivo cada",
+  'Same as above': "Igual que arriba",
+  'A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.':
+      "Una parte desactivada se queda como está: con un horario, al iniciar y con Act. contenido. Películas y Series siguen «Actualizar contenido cada».",
+  'Everything is off: this playlist is never updated, not even with Update Content.':
+      "Todo está desactivado: esta lista nunca se actualiza, ni siquiera con Act. contenido.",
   '1 day': "1 día",
   '{d} days': "{d} días",
   'A stale sync prompts "Update content now?" on launch instead of running automatically.':

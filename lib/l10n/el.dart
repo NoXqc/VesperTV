@@ -1224,6 +1224,18 @@ const Map<String, String> kEl = {
       "Μια ομάδα που κρύβετε εδώ εξαιρείται και από τη λήψη στο παρασκήνιο, όχι μόνο από τις καρτέλες περιήγησης.",
   "Full Catalog Sync": "Πλήρης συγχρονισμός καταλόγου",
   "Update content every": "Ενημέρωση περιεχομένου κάθε",
+  "What an update reads": "Τι διαβάζει μια ενημέρωση",
+  "Channels and their groups.": "Κανάλια και οι ομάδες τους.",
+  "Movie groups and their titles.":
+      "Ομάδες ταινιών και οι τίτλοι τους.",
+  "Show groups and their titles.":
+      "Ομάδες σειρών και οι τίτλοι τους.",
+  "Update Live TV every": "Ενημέρωση Ζωντανής TV κάθε",
+  "Same as above": "Όπως παραπάνω",
+  "A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.":
+      "Ένα μέρος που είναι απενεργοποιημένο μένει όπως είναι: με πρόγραμμα, κατά την εκκίνηση και με «Ενημέρωση περιεχομένου». Οι ταινίες και οι σειρές ακολουθούν το «Ενημέρωση περιεχομένου κάθε».",
+  "Everything is off: this playlist is never updated, not even with Update Content.":
+      "Όλα είναι απενεργοποιημένα: αυτή η λίστα δεν ενημερώνεται ποτέ, ούτε με «Ενημέρωση περιεχομένου».",
   "1 day": "1 ημέρα",
   "{d} days": "{d} ημέρες",
   "A stale sync prompts \"Update content now?\" on launch instead of running automatically.":

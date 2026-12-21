@@ -30,6 +30,7 @@ import 'channel_name_events.dart';
 import 'epg_service.dart';
 import 'live_stream_format.dart';
 import 'playlist_session.dart';
+import 'update_parts.dart';
 import 'playlists_here.dart';
 import 'saved_live_channels.dart';
 import 'storage_service.dart';
@@ -5583,9 +5584,17 @@ class PlaylistManager extends ChangeNotifier {
     _fullSyncStarted();
     try {
       for (final session in _loadedSessionsSorted.where((s) => s.isXtream)) {
+        // Update Content reads every part the playlist's switches allow; the
+        // launch update, a playlist with its own parts / Live TV interval,
+        // only what is due (a playlist with the usual settings is read whole
+        // whenever any playlist is due, as always).
+        final parts = dueM3u && session.profile.customUpdateParts
+            ? session.dueParts()
+            : session.enabledParts;
+        if (!parts.any) continue;
         _foregroundSession = session;
         notifyListeners();
-        await session.runFullCatalogSync();
+        await session.runFullCatalogSync(parts: parts);
       }
       if (dueM3u) {
         for (final session
@@ -5667,10 +5676,10 @@ class PlaylistManager extends ChangeNotifier {
       bool early = false,
       bool closedApp = false,
       bool all = false}) async {
+    final earlyBy = early ? ContentDue.earlyFor : null;
     bool wanted(PlaylistSession s) => all
-        ? s.isXtream || s.updatesOnSchedule
-        : s.needsFullSync(
-            early: early ? ContentDue.earlyFor(s.profile.syncInterval) : null);
+        ? (s.isXtream ? s.enabledParts.any : s.updatesOnSchedule)
+        : s.needsFullSync(earlyBy: earlyBy);
     bool due(PlaylistSession s) {
       if (!wanted(s)) return false;
       if (!closedApp || s.isXtream) return true;
@@ -5691,21 +5700,35 @@ class PlaylistManager extends ChangeNotifier {
     }
     final todo = _loadedSessionsSorted.where(due).toList();
     var synced = 0;
+    // Only Live TV read (a playlist whose Movies and TV Shows are left out
+    // or not due): the favourite catalog is as it was.
+    var catalogRan = false;
     _fullSyncStarted();
     try {
       for (final session in todo) {
         if (stop?.call() ?? false) break;
         _foregroundSession = session;
         notifyListeners();
+        final UpdateParts? parts;
+        if (!session.isXtream) {
+          parts = null;
+        } else {
+          parts =
+              all ? session.enabledParts : session.dueParts(earlyBy: earlyBy);
+          if (!parts.any) continue;
+        }
         final done = session.isXtream
-            ? await session.runFullCatalogSync(stop: stop)
+            ? await session.runFullCatalogSync(stop: stop, parts: parts)
             : await _updateM3u(session, closedApp: closedApp);
-        if (done) synced++;
+        if (done) {
+          synced++;
+          if (parts == null || parts.catalog) catalogRan = true;
+        }
       }
     } finally {
       _fullSyncEnded();
     }
-    if (synced > 0) {
+    if (catalogRan) {
       _invalidateFavoriteCatalog(clear: true);
       await ensureFavoriteCatalogLoaded();
     }

@@ -30,6 +30,15 @@ class _Playlists extends PlaylistManager {
           createdAt: DateTime(2026)),
   ];
   final changes = <String>[];
+  final saved = <PlaylistProfile>[];
+  @override
+  Future<void> updatePlaylist(PlaylistProfile profile) async {
+    saved.add(profile);
+    final i = entries.indexWhere((p) => p.id == profile.id);
+    if (i >= 0) entries[i] = profile;
+    notifyListeners();
+  }
+
   @override
   List<PlaylistProfile> get profiles => entries;
   Map<String, int>? summary;
@@ -263,6 +272,55 @@ void main() {
       await _showTab(tester, 'overview');
       expect(find.text('Playlist enabled'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an Xtream login picks what an update reads', (tester) async {
+      final playlists =
+          await _open(tester, const Size(1280, 720), xtream: true);
+      await _showTab(tester, 'updates');
+      expect(find.text('What an update reads'), findsOneWidget);
+      expect(find.text('Update Live TV every'), findsOneWidget);
+      Finder row(String title) => find.widgetWithText(SwitchListTile, title);
+      // Movies off: only that part is left out.
+      await tester.ensureVisible(row('Movies'));
+      await tester.tap(row('Movies'));
+      await tester.pumpAndSettle();
+      expect(playlists.saved.last.updateVod, isFalse);
+      expect(playlists.saved.last.updateLive, isTrue);
+      expect(playlists.saved.last.updateSeries, isTrue);
+      expect(playlists.entries.first.customUpdateParts, isTrue);
+      // Live TV on its own interval, then the same as above again.
+      final liveEvery = find.ancestor(
+          of: find.text('Update Live TV every'),
+          matching: find.byType(DropdownButtonFormField<int>));
+      await tester.ensureVisible(liveEvery);
+      await tester.tap(liveEvery);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('3 hours').last);
+      await tester.pumpAndSettle();
+      expect(playlists.saved.last.liveSyncHours, 3);
+      await tester.ensureVisible(liveEvery);
+      await tester.tap(liveEvery);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Same as above').last);
+      await tester.pumpAndSettle();
+      expect(playlists.saved.last.liveSyncHours, isNull);
+      // Live TV off hides its interval; everything off says so.
+      await tester.ensureVisible(row('Live TV'));
+      await tester.tap(row('Live TV'));
+      await tester.pumpAndSettle();
+      expect(find.text('Update Live TV every'), findsNothing);
+      await tester.ensureVisible(row('TV Shows'));
+      await tester.tap(row('TV Shows'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Everything is off'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an M3U link has no parts to pick', (tester) async {
+      await _open(tester, const Size(1280, 720));
+      await _showTab(tester, 'updates');
+      expect(find.text('What an update reads'), findsNothing);
     });
 
     testWidgets('an M3U link updates on a schedule too; a file does not',

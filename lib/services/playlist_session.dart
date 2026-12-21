@@ -36,6 +36,7 @@ import 'playlist_edits.dart';
 import 'playlist_user_agent.dart';
 import 'saved_live_channels.dart';
 import 'tuliprox.dart';
+import 'update_parts.dart';
 
 /// One playlist's own load/cache state — extracted from what used to be
 /// `PlaylistManager`'s entire body, back when only one playlist could
@@ -2235,7 +2236,10 @@ class PlaylistSession {
     }
   }
 
-  Future<void> loadFromXtream() async {
+  /// [parts]: which of Live TV, Movies and TV Shows to read (an update with
+  /// some part switched off, `UpdateParts`); a part left out keeps what is
+  /// loaded and saved. The account's own details are always read.
+  Future<void> loadFromXtream({UpdateParts parts = UpdateParts.all}) async {
     _listLoading = true;
     error = null;
     lastLoadSummary = null;
@@ -2291,83 +2295,95 @@ class PlaylistSession {
         await storage.setPlaylists(updated);
       }
 
-      liveCategories = await api.getLiveCategories();
-      final liveCategoryNames = {for (final c in liveCategories) c.id: c.name};
-      await storage.writeCacheFile(
-        _cacheName(AppConstants.cacheFileLiveCategories),
-        await compute(
-            _encodeJsonList, liveCategories.map((c) => c.toJson()).toList()),
-      );
+      var liveCount = liveChannels.length;
+      if (parts.live) {
+        liveCategories = await api.getLiveCategories();
+        final liveCategoryNames = {
+          for (final c in liveCategories) c.id: c.name
+        };
+        await storage.writeCacheFile(
+          _cacheName(AppConstants.cacheFileLiveCategories),
+          await compute(
+              _encodeJsonList, liveCategories.map((c) => c.toJson()).toList()),
+        );
 
-      loadingPhase = tr('Finding live channels...');
-      onNotify();
-      final loadedLive = Channel.withUniqueIds(
-          await api.getLiveStreams(categoryNames: liveCategoryNames));
-      for (final channel in loadedLive) {
-        channel.isFavorite = favoriteIds().contains(channel.id);
-        channel.epgIdOverride = epgIdOverrides[channel.rawId];
+        loadingPhase = tr('Finding live channels...');
+        onNotify();
+        final loadedLive = Channel.withUniqueIds(
+            await api.getLiveStreams(categoryNames: liveCategoryNames));
+        for (final channel in loadedLive) {
+          channel.isFavorite = favoriteIds().contains(channel.id);
+          channel.epgIdOverride = epgIdOverrides[channel.rawId];
+        }
+        liveChannels = loadedLive;
+        liveListFetchedAt = DateTime.now();
+        unawaited(storage.bumpLiveListGen(profile.id));
+        applyEdits();
+        await storage.writeCacheFile(
+          _cacheName(AppConstants.cacheFileLiveChannels),
+          await compute(
+              _encodeJsonList, loadedLive.map((c) => c.toJson()).toList()),
+        );
+        liveCount = loadedLive.length;
+        loadingPhase = tr('Finding live channels... ({loadedLive} found)',
+            {'loadedLive': loadedLive.length});
+        onNotify();
+        await Future.delayed(const Duration(milliseconds: 400));
       }
-      liveChannels = loadedLive;
-      liveListFetchedAt = DateTime.now();
-      unawaited(storage.bumpLiveListGen(profile.id));
-      applyEdits();
-      await storage.writeCacheFile(
-        _cacheName(AppConstants.cacheFileLiveChannels),
-        await compute(
-            _encodeJsonList, loadedLive.map((c) => c.toJson()).toList()),
-      );
-      loadingPhase = tr('Finding live channels... ({loadedLive} found)',
-          {'loadedLive': loadedLive.length});
-      onNotify();
-      await Future.delayed(const Duration(milliseconds: 400));
 
-      loadingPhase = tr('Finding movie categories...');
-      onNotify();
-      vodCategories = await api.getVodCategories();
-      vodCategoryIdByName
-        ..clear()
-        ..addEntries(vodCategories.map((c) => MapEntry(c.name, c.id)));
-      final prunedVod = await _pruneUnlisted('vod_channels', vodCategories);
-      vodByCategoryName
-          .removeWhere((name, _) => !vodCategoryIdByName.containsKey(name));
-      await storage.writeCacheFile(
-        _cacheName(AppConstants.cacheFileVodCategories),
-        await compute(
-            _encodeJsonList, vodCategories.map((c) => c.toJson()).toList()),
-      );
-      loadingPhase = tr('Finding movies... ({vodCategories} categories found)',
-          {'vodCategories': vodCategories.length});
-      onNotify();
-      await Future.delayed(const Duration(milliseconds: 400));
+      var prunedVod = (0, 0);
+      if (parts.vod) {
+        loadingPhase = tr('Finding movie categories...');
+        onNotify();
+        vodCategories = await api.getVodCategories();
+        vodCategoryIdByName
+          ..clear()
+          ..addEntries(vodCategories.map((c) => MapEntry(c.name, c.id)));
+        prunedVod = await _pruneUnlisted('vod_channels', vodCategories);
+        vodByCategoryName
+            .removeWhere((name, _) => !vodCategoryIdByName.containsKey(name));
+        await storage.writeCacheFile(
+          _cacheName(AppConstants.cacheFileVodCategories),
+          await compute(
+              _encodeJsonList, vodCategories.map((c) => c.toJson()).toList()),
+        );
+        loadingPhase = tr(
+            'Finding movies... ({vodCategories} categories found)',
+            {'vodCategories': vodCategories.length});
+        onNotify();
+        await Future.delayed(const Duration(milliseconds: 400));
+      }
 
-      loadingPhase = tr('Finding TV show categories...');
-      onNotify();
-      seriesCategories = await api.getSeriesCategories();
-      seriesCategoryIdByName
-        ..clear()
-        ..addEntries(seriesCategories.map((c) => MapEntry(c.name, c.id)));
-      final prunedSeries =
-          await _pruneUnlisted('series_items', seriesCategories);
+      var prunedSeries = (0, 0);
+      if (parts.series) {
+        loadingPhase = tr('Finding TV show categories...');
+        onNotify();
+        seriesCategories = await api.getSeriesCategories();
+        seriesCategoryIdByName
+          ..clear()
+          ..addEntries(seriesCategories.map((c) => MapEntry(c.name, c.id)));
+        prunedSeries = await _pruneUnlisted('series_items', seriesCategories);
+        seriesByCategoryName.removeWhere(
+            (name, _) => !seriesCategoryIdByName.containsKey(name));
+        await storage.writeCacheFile(
+          _cacheName(AppConstants.cacheFileSeriesCategories),
+          await compute(_encodeJsonList,
+              seriesCategories.map((c) => c.toJson()).toList()),
+        );
+        loadingPhase = tr(
+            'Finding TV shows... ({seriesCategories} categories found)',
+            {'seriesCategories': seriesCategories.length});
+        onNotify();
+        await Future.delayed(const Duration(milliseconds: 400));
+      }
       if (prunedVod.$2 + prunedSeries.$2 > 0) {
         debugPrint('CatalogPrune: playlist ${profile.id}: removed '
             '${prunedVod.$1} movies / ${prunedSeries.$1} shows in '
             '${prunedVod.$2 + prunedSeries.$2} unlisted categories');
       }
-      seriesByCategoryName
-          .removeWhere((name, _) => !seriesCategoryIdByName.containsKey(name));
-      await storage.writeCacheFile(
-        _cacheName(AppConstants.cacheFileSeriesCategories),
-        await compute(
-            _encodeJsonList, seriesCategories.map((c) => c.toJson()).toList()),
-      );
-      loadingPhase = tr(
-          'Finding TV shows... ({seriesCategories} categories found)',
-          {'seriesCategories': seriesCategories.length});
-      onNotify();
-      await Future.delayed(const Duration(milliseconds: 400));
 
       lastLoadSummary = {
-        'tv': loadedLive.length,
+        'tv': liveCount,
         'vod': vodCategories.length,
         'series': seriesCategories.length,
       };
@@ -2797,8 +2813,9 @@ class PlaylistSession {
   /// ones already cached — the "Update content" action. [stop] ends it
   /// between categories (content updates with the app closed); a stopped
   /// pass isn't a full sync. True when every category was fetched.
-  Future<bool> refreshAllCategories({bool Function()? stop}) =>
-      _warmCategories(force: true, stop: stop);
+  Future<bool> refreshAllCategories(
+          {bool Function()? stop, bool vod = true, bool series = true}) =>
+      _warmCategories(force: true, stop: stop, vod: vod, series: series);
 
   /// True when this playlist hasn't had a *full* sync (every non-hidden
   /// category's items, not just category names/live channels) recently
@@ -2807,13 +2824,12 @@ class PlaylistSession {
   /// How long an account the panel called not active isn't due.
   static const inactiveWait = Duration(hours: 24);
 
-  bool needsFullSync({Duration? early}) {
+  ///
+  /// [early]: the same window for every part. [earlyBy]: a window from each
+  /// part's own interval (the closed-app job: `ContentDue.earlyFor`).
+  bool needsFullSync(
+      {Duration? early, Duration Function(Duration interval)? earlyBy}) {
     if (!isXtream && !updatesOnSchedule) return false;
-    // An M3U link's interval starts the first time it is looked at; an
-    // Xtream login with no time yet is due.
-    final last = isXtream
-        ? storage.getLastFullSyncAt(profile.id)
-        : storage.m3uScheduleStart(profile.id);
     final now = DateTime.now();
     // An account the panel said isn't active: Update Content can't help
     // until the provider renews it, so not due for [inactiveWait].
@@ -2822,26 +2838,60 @@ class PlaylistSession {
       if (inactive != null && now.difference(inactive) < inactiveWait) {
         return false;
       }
+      return dueParts(early: early, earlyBy: earlyBy).any;
     }
-    if (last == null) return true;
+    // An M3U link's interval starts the first time it is looked at.
+    final last = storage.m3uScheduleStart(profile.id);
     if (now.add(early ?? Duration.zero).difference(last) <
         profile.syncInterval) {
       return false;
     }
     // A refused update is tried again after a while, not at every check.
-    final refusal = isXtream ? null : storage.getM3uRefusal(profile.id);
-    return refusal == null || !now.isBefore(refusal.nextTry(profile.syncInterval));
+    final refusal = storage.getM3uRefusal(profile.id);
+    return refusal == null ||
+        !now.isBefore(refusal.nextTry(profile.syncInterval));
+  }
+
+  /// What the playlist's switches allow an update to read (Xtream).
+  UpdateParts get enabledParts =>
+      isXtream ? UpdateSchedule.enabled(profile) : UpdateParts.none;
+
+  /// The parts due now (Xtream; the inactive-account wait is
+  /// [needsFullSync]'s): all three while the playlist's settings are the
+  /// usual ones, as before, otherwise only what is due
+  /// ([UpdateSchedule.due]). Switched-off parts are never due.
+  UpdateParts dueParts(
+      {Duration? early, Duration Function(Duration interval)? earlyBy}) {
+    if (!isXtream) return UpdateParts.none;
+    return UpdateSchedule.due(storage, profile,
+        early: earlyBy ?? (early == null ? null : (_) => early));
   }
 
   /// The blocking "Updating..." pass established players like TiviMate and
   /// MyTVOnline3 do a few times a week rather than on every launch. True
   /// when it ran to the end ([stop]: see [refreshAllCategories]).
-  Future<bool> runFullCatalogSync({bool Function()? stop}) async {
+  ///
+  /// [parts]: what to read; null = every part the playlist's switches allow
+  /// (Update Content by hand). A part left out keeps what is saved and its
+  /// own update time. True when everything asked for ran to the end.
+  Future<bool> runFullCatalogSync(
+      {bool Function()? stop, UpdateParts? parts}) async {
     if (!isXtream) return false;
-    GoneSeries.forget(profile.id);
-    await loadFromXtream();
+    final run = parts ?? enabledParts;
+    if (!run.any) return false;
+    if (!run.isAll) {
+      debugPrint('UpdateParts: "${profile.name}" reads ${run.describe()}');
+    }
+    if (run.series) GoneSeries.forget(profile.id);
+    await loadFromXtream(parts: run);
+    // Live TV is done once its list is read; Movies and TV Shows have their
+    // own time ([_warmCategories]).
+    if (run.live && error == null) {
+      await storage.setLastLiveSyncAt(profile.id, DateTime.now());
+    }
     if (stop?.call() ?? false) return false;
-    return refreshAllCategories(stop: stop);
+    if (!run.catalog) return error == null;
+    return refreshAllCategories(stop: stop, vod: run.vod, series: run.series);
   }
 
   /// Update Content / Add Playlist's movie + show pass, for Send log
@@ -2915,7 +2965,10 @@ class PlaylistSession {
   }
 
   Future<bool> _warmCategories(
-      {required bool force, bool Function()? stop}) async {
+      {required bool force,
+      bool Function()? stop,
+      bool vod = true,
+      bool series = true}) async {
     bool stopped() => stop?.call() ?? false;
     if (isWarmingCatalog) {
       if (!force) return false;
@@ -2937,16 +2990,21 @@ class PlaylistSession {
     }
 
     try {
-      final vodTodo = vodCategories
-          .where((c) =>
-              (force || !vodByCategoryName.containsKey(c.name)) &&
-              !isHiddenIn('vod', c.name))
-          .toList();
-      final seriesTodo = seriesCategories
-          .where((c) =>
-              (force || !seriesByCategoryName.containsKey(c.name)) &&
-              !isHiddenIn('series', c.name))
-          .toList();
+      // A part an update leaves out is not fetched (nor counted).
+      final vodTodo = !vod
+          ? <XtreamCategory>[]
+          : vodCategories
+              .where((c) =>
+                  (force || !vodByCategoryName.containsKey(c.name)) &&
+                  !isHiddenIn('vod', c.name))
+              .toList();
+      final seriesTodo = !series
+          ? <XtreamCategory>[]
+          : seriesCategories
+              .where((c) =>
+                  (force || !seriesByCategoryName.containsKey(c.name)) &&
+                  !isHiddenIn('series', c.name))
+              .toList();
       final total = vodTodo.length + seriesTodo.length;
       final pass = Stopwatch()..start();
       _syncFetchMs = 0;

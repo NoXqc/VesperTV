@@ -1200,6 +1200,16 @@ const Map<String, String> kDe = {
       "Blende hier eine Gruppe aus, und sie wird auch vom Hintergrund-Download ausgenommen, nicht nur von den Durchsuchen-Tabs.",
   "Full Catalog Sync": "Vollständige Katalogsynchronisierung",
   "Update content every": "Inhalte aktualisieren alle",
+  "What an update reads": "Was ein Update lädt",
+  "Channels and their groups.": "Kanäle und ihre Gruppen.",
+  "Movie groups and their titles.": "Filmgruppen und ihre Titel.",
+  "Show groups and their titles.": "Seriengruppen und ihre Titel.",
+  "Update Live TV every": "Live-TV aktualisieren alle",
+  "Same as above": "Wie oben",
+  "A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.":
+      "Ein deaktivierter Teil bleibt, wie er ist: bei einem Zeitplan, beim Start und mit „Inhalte aktualisieren“. Filme und Serien folgen „Inhalte aktualisieren alle“.",
+  "Everything is off: this playlist is never updated, not even with Update Content.":
+      "Alles ist deaktiviert: Diese Playlist wird nie aktualisiert, auch nicht mit „Inhalte aktualisieren“.",
   "1 day": "1 Tag",
   "{d} days": "{d} Tage",
   "A stale sync prompts \"Update content now?\" on launch instead of running automatically.":

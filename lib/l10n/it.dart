@@ -1250,6 +1250,18 @@ const Map<String, String> kIt = {
       "Un gruppo nascosto qui viene escluso anche dal download in background, non solo dalle schede.",
   'Full Catalog Sync': "Sincronizzazione completa del catalogo",
   'Update content every': "Aggiorna i contenuti ogni",
+  'What an update reads': "Cosa legge un aggiornamento",
+  'Channels and their groups.': "Canali e relativi gruppi.",
+  'Movie groups and their titles.':
+      "Gruppi di film e relativi titoli.",
+  'Show groups and their titles.':
+      "Gruppi di serie e relativi titoli.",
+  'Update Live TV every': "Aggiorna la TV in diretta ogni",
+  'Same as above': "Come sopra",
+  'A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.':
+      "Una parte disattivata resta com'è: con una pianificazione, all'avvio e con Agg. contenuti. Film e Serie TV seguono «Aggiorna i contenuti ogni».",
+  'Everything is off: this playlist is never updated, not even with Update Content.':
+      "Tutto è disattivato: questa playlist non viene mai aggiornata, nemmeno con Agg. contenuti.",
   '1 day': "1 giorno",
   '{d} days': "{d} giorni",
   'A stale sync prompts "Update content now?" on launch instead of running automatically.':

@@ -594,6 +594,11 @@ never updates by itself.
 - The usual schedule (each playlist's Update content every, the guide's
   interval) keeps running beside it; a set-time run counts as the last
   update, so it is not done again right after.
+- An Xtream playlist can leave parts out (Playlist Manager > Updates > What
+  an update reads: Live TV, Movies, TV Shows on or off) and give Live TV its
+  own interval (Update Live TV every, e.g. 1-3 h while Movies and TV Shows
+  stay on 1 day). A part that is off is never read by any update, a set-time
+  one included; get shows `updates` and `live_last_updated` per playlist.
 
 Example "update my content at 04:30 every morning, my server refreshes at
 04:00": settings set key content_update_time value "04:30".''',

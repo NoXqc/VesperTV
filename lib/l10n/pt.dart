@@ -1250,6 +1250,18 @@ const Map<String, String> kPt = {
       "Oculta um grupo aqui e ele também fica excluído da transferência em segundo plano, não só dos separadores de navegação.",
   'Full Catalog Sync': "Sincronização Completa do Catálogo",
   'Update content every': "Atualizar o conteúdo a cada",
+  'What an update reads': "O que uma atualização lê",
+  'Channels and their groups.': "Canais e os seus grupos.",
+  'Movie groups and their titles.':
+      "Grupos de filmes e os seus títulos.",
+  'Show groups and their titles.':
+      "Grupos de séries e os seus títulos.",
+  'Update Live TV every': "Atualizar a TV em Direto a cada",
+  'Same as above': "Igual ao acima",
+  'A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.':
+      "Uma parte desativada fica como está: numa programação, ao iniciar e com Atualizar Conteúdo. Filmes e Séries seguem «Atualizar o conteúdo a cada».",
+  'Everything is off: this playlist is never updated, not even with Update Content.':
+      "Tudo está desativado: esta lista nunca é atualizada, nem com Atualizar Conteúdo.",
   '1 day': "1 dia",
   '{d} days': "{d} dias",
   'A stale sync prompts "Update content now?" on launch instead of running automatically.':

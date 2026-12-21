@@ -443,6 +443,10 @@ class AppConstants {
   /// migration. See PlaylistManager.needsFullSync/runFullCatalogSync.
   static const String keyLastFullSyncAt = 'nox_last_full_sync_at';
 
+  /// `_<playlistId>`: when an Xtream playlist's Live TV was last read by an
+  /// update (device-only). Movies and TV Shows keep [keyLastFullSyncAt].
+  static const String keyLastLiveSyncAt = 'vesper_last_live_sync_at';
+
   /// `_<playlistId>`: what a scheduled update of an M3U link last got wrong
   /// (`M3uRefusal`), device-only; and the entries of its saved list (the
   /// closed-app update leaves big lists to the launch).

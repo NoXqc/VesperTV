@@ -855,6 +855,87 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
         ],
       );
 
+  /// "1 hour" / "6 hours" / "3 days" like Update content every.
+  static String _hoursLabel(int h) => h < 24
+      ? h == 1
+          ? tr('1 hour')
+          : tr('{h} hours', {'h': h})
+      : h % 24 != 0
+          ? tr('{h} hours', {'h': h})
+          : h == 24
+              ? tr('1 day')
+              : tr('{d} days', {'d': h ~/ 24});
+
+  /// What an update reads (an Xtream login): Live TV, Movies and TV Shows
+  /// each on or off, and Live TV on its own schedule. Nothing changed = the
+  /// whole playlist every time, as it always was.
+  Widget _partsPanel(PlaylistManager playlist, PlaylistProfile profile) {
+    const sameAsAbove = 0;
+    return _PlaylistPanel(
+      children: [
+        TvSwitchListTile(
+          title: Text(tr('Live TV')),
+          subtitle: Text(tr('Channels and their groups.')),
+          value: profile.updateLive,
+          onChanged: (v) =>
+              playlist.updatePlaylist(profile.copyWith(updateLive: v)),
+        ),
+        TvSwitchListTile(
+          title: Text(tr('Movies')),
+          subtitle: Text(tr('Movie groups and their titles.')),
+          value: profile.updateVod,
+          onChanged: (v) =>
+              playlist.updatePlaylist(profile.copyWith(updateVod: v)),
+        ),
+        TvSwitchListTile(
+          title: Text(tr('TV Shows')),
+          subtitle: Text(tr('Show groups and their titles.')),
+          value: profile.updateSeries,
+          onChanged: (v) =>
+              playlist.updatePlaylist(profile.copyWith(updateSeries: v)),
+        ),
+        if (profile.updateLive) ...[
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            key: ValueKey('${profile.id}:live:${profile.liveSyncHours}'),
+            initialValue: profile.liveSyncHours ?? sameAsAbove,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: tr('Update Live TV every'),
+              border: const OutlineInputBorder(),
+            ),
+            items: [
+              DropdownMenuItem(
+                  value: sameAsAbove, child: Text(tr('Same as above'))),
+              for (final h in {
+                ...AppConstants.syncFrequencyHoursOptions,
+                if (profile.liveSyncHours != null) profile.liveSyncHours!,
+              })
+                DropdownMenuItem(value: h, child: Text(_hoursLabel(h))),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              playlist.updatePlaylist(value == sameAsAbove
+                  ? profile.copyWith(clearLiveSyncHours: true)
+                  : profile.copyWith(liveSyncHours: value));
+            },
+          ),
+        ],
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            profile.updateLive || profile.updateVod || profile.updateSeries
+                ? tr(
+                    'A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.')
+                : tr(
+                    'Everything is off: this playlist is never updated, not even with Update Content.'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Update content at a set time (Android): one household time for every
   /// playlist and every device of the sync ([ContentUpdateTime]).
   Widget _contentTimeField() {
@@ -897,6 +978,10 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
         SectionLabel(tr('Full Catalog Sync')),
         const SizedBox(height: 8),
         _schedulePanel(playlist, profile),
+        const SizedBox(height: 16),
+        SectionLabel(tr('What an update reads')),
+        const SizedBox(height: 8),
+        _partsPanel(playlist, profile),
       ], [
         SectionLabel(tr('Live TV')),
         const SizedBox(height: 8),

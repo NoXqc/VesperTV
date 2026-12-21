@@ -1200,6 +1200,16 @@ const Map<String, String> kPl = {
       "Ukryta tutaj grupa jest też wyłączona z pobierania w tle, nie tylko z kart przeglądania.",
   "Full Catalog Sync": "Pełna synchronizacja katalogu",
   "Update content every": "Aktualizuj zawartość co",
+  "What an update reads": "Co pobiera aktualizacja",
+  "Channels and their groups.": "Kanały i ich grupy.",
+  "Movie groups and their titles.": "Grupy filmów i ich tytuły.",
+  "Show groups and their titles.": "Grupy seriali i ich tytuły.",
+  "Update Live TV every": "Aktualizuj Live TV co",
+  "Same as above": "Jak wyżej",
+  "A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.":
+      "Wyłączona część zostaje bez zmian: przy harmonogramie, przy uruchomieniu i w „Aktualizuj zawartość”. Filmy i Seriale podążają za „Aktualizuj zawartość co”.",
+  "Everything is off: this playlist is never updated, not even with Update Content.":
+      "Wszystko jest wyłączone: ta playlista nigdy się nie aktualizuje, nawet przez „Aktualizuj zawartość”.",
   "1 day": "1 dzień",
   "{d} days": "{d} dni",
   "A stale sync prompts \"Update content now?\" on launch instead of running automatically.":

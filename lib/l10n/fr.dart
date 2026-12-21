@@ -1256,6 +1256,18 @@ const Map<String, String> kFr = {
       "Un groupe masqué ici est aussi exclu du téléchargement en arrière-plan, pas seulement des onglets.",
   'Full Catalog Sync': "Synchro complète du catalogue",
   'Update content every': "Intervalle de MAJ du contenu",
+  'What an update reads': "Ce que lit une mise à jour",
+  'Channels and their groups.': "Les chaînes et leurs groupes.",
+  'Movie groups and their titles.':
+      "Les groupes de films et leurs titres.",
+  'Show groups and their titles.':
+      "Les groupes de séries et leurs titres.",
+  'Update Live TV every': "Intervalle de MAJ de la télé en direct",
+  'Same as above': "Comme ci-dessus",
+  'A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.':
+      "Une partie désactivée reste telle quelle : par une planification, au lancement et avec MAJ du contenu. Les films et les séries suivent l'intervalle de MAJ du contenu.",
+  'Everything is off: this playlist is never updated, not even with Update Content.':
+      "Tout est désactivé : cette playlist n'est jamais mise à jour, même avec MAJ du contenu.",
   '1 day': "1 jour",
   '{d} days': "{d} jours",
   'A stale sync prompts "Update content now?" on launch instead of running automatically.':

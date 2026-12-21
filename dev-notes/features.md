@@ -2695,3 +2695,35 @@ The relay path only ever used the household sync (`CloudSyncService.playOnTvAcce
   a profile switched to ends / starts its poll, phone with only a profile sync finds + reaches the TV, a TV on both
   syncs once via the household, the profile sync used when the household says closed), profile_share_test "Play on TV
   through Anna's sync" (2, on the local relay: accesses, the TV's label on her sync, her devices from the TV).
+## Update content by part (2026-12-20, Claude, `claude/update-content-parts`)
+Neon (GitHub, while working on a Windows fix): "Currently update content updates Live TV, VOD, and Series. For larger
+libraries that can take some time (like 1 minute) ... what if the user can select which of the 3 to include in the update.
+VOD and Series are fairly stable ... Live TV requires multiple updates through the day due to Sports channels."
+- Settings > Playlist Manager > an Xtream playlist > Updates > **What an update reads**: Live TV / Movies / TV Shows
+  switches + **Update Live TV every** (Same as above, or 1 h .. 14 days). `PlaylistProfile.updateLive` / `updateVod` /
+  `updateSeries` (JSON `updateOff: [live|vod|series]` only when one is off) and `liveSyncHours` (only when set): a playlist
+  nobody touched saves the same JSON as before, an older build reads these as "all parts" (and drops the choice when it
+  saves the list).
+- `lib/services/update_parts.dart`: `UpdateParts` (live / vod / series) and `UpdateSchedule` (due times from the saved times).
+  Movies + TV Shows are one pass with `getLastFullSyncAt`; Live TV has `getLastLiveSyncAt` (device-only, key
+  `vesper_last_live_sync_at_<id>`), falling back to the whole update's time until it has its own. Live due = its interval
+  (own or the playlist's); catalog due = `syncInterval`. `UpdateSchedule.due`: while the settings are the usual ones
+  (`PlaylistProfile.customUpdateParts` false) any due part reads **all three**, exactly as before; otherwise only what is
+  due. A part that is off is never due, never read.
+- `PlaylistSession.loadFromXtream({parts})` reads only the asked parts (the login / account details always);
+  `runFullCatalogSync({parts})` (null = what the switches allow = Update Content by hand), `_warmCategories(vod:, series:)`
+  skip a left-out pass; a Live-only pass saves only the Live time (after a login that worked), a catalog pass only the
+  whole update's. `needsFullSync` = any part due (`dueParts`); `earlyBy` gives the closed-app job's window per part's own
+  interval (`ContentDue.earlyFor`).
+- `PlaylistManager`: the launch update (`runFullCatalogSync(dueM3u: true)`) reads a custom playlist's due parts only, a
+  usual-settings playlist whole as before; Update Content by hand = every part switched on; `runDueCatalogSync` (hourly /
+  closed-app job / on-screen check) = due parts, `all` (Update content at a set time) = every part switched on; a login
+  with every part off is skipped everywhere (`ContentDue.playlists` / `next`, Update Content) and the Updates tab says so.
+  The favourite catalog is rebuilt only when a Movies / TV Shows pass (or an M3U) ran.
+- Launch question: a playlist with Live TV every 1-3 h is due at nearly every launch, so "Update content now?" asks often
+  unless **Update automatically** is on.
+- Same Dart on every platform (Apple's hourly idle check and Android's closed-app job use `runDueCatalogSync`); no native
+  code. 8 strings x 8 languages; docs/remote.html row + help-bot guide.json; AI `settings` get: `updates` and
+  `live_last_updated` per Xtream playlist, vesper_help "content_update_time".
+- Tests: test/update_parts_test.dart (26: the profile JSON, due times, real session runs against a fake provider counting
+  `player_api.php` actions, the manager's launch / closed-app / set-time / Update Content paths).
