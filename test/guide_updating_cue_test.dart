@@ -85,8 +85,10 @@ class _Epg extends EpgService {
             EpgProgram(
                 channelId: channelId,
                 title: 'The big game',
-                start: hour.add(const Duration(hours: 3)),
-                stop: hour.add(const Duration(hours: 4))),
+                // Near enough that what follows it is on the screen at any
+                // minute of the hour (programmes off it aren't drawn).
+                start: hour.add(const Duration(minutes: 90)),
+                stop: hour.add(const Duration(minutes: 150))),
           ];
         }
         final base = hour.subtract(const Duration(hours: 6));
