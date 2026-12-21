@@ -56,6 +56,7 @@ import '../services/viewer_profile_service.dart';
 import '../utils/image_urls.dart';
 import '../utils/time_format.dart';
 import '../widgets/download_sheet.dart' show playDownloadChannel;
+import '../widgets/fanned_poster_cover.dart';
 import '../widgets/hd_network_image.dart';
 import '../widgets/trimmed_logo.dart';
 import '../widgets/hold_to_activate.dart';
@@ -169,7 +170,12 @@ class _HomeItem {
     this.done = false,
     this.toggleDone,
     this.recording,
+    this.previewPosters = const [],
   });
+
+  /// Top poster URLs for a coverless collection tile (rendered as a
+  /// [FannedPosterCover] on Home).
+  final List<String> previewPosters;
 
   /// A Recent recordings card: its face (both teams, never the score; or
   /// the channel's logo and programme), OK plays it, hold OK > Play.
@@ -585,22 +591,31 @@ class _HomeScreenState extends State<HomeScreen> {
               : _CardShape.poster,
           [
             for (final f in folders)
-              _HomeItem(
-                key: 'col:${c.id}:${f.id}',
-                title: f.title,
-                subtitle: c.label,
-                description: tr('{n} catalogs', {'n': f.sources.length}),
-                imageUrl: f.coverUrl,
-                backdropUrl: f.backdropUrl,
-                focusImageUrl: f.focusUrl,
-                titleLogoUrl: f.logoUrl,
-                open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
-                    builder: (_) =>
-                        HubFolderScreen(folder: f, collection: c.label))),
-                expand: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
-                    builder: (_) => ArchiveCatalogScreen.folder(
-                        folder: f, collection: c.label))),
-              ),
+              () {
+                final previews = f.coverUrl == null
+                    ? hub.folderPreviewPosters(f)
+                    : const <String>[];
+                if (f.coverUrl == null && previews.isEmpty) {
+                  hub.warmFolderPreview(f);
+                }
+                return _HomeItem(
+                  key: 'col:${c.id}:${f.id}',
+                  title: f.title,
+                  subtitle: c.label,
+                  description: tr('{n} catalogs', {'n': f.sources.length}),
+                  imageUrl: f.coverUrl,
+                  backdropUrl: f.backdropUrl,
+                  focusImageUrl: f.focusUrl,
+                  titleLogoUrl: f.logoUrl,
+                  previewPosters: previews,
+                  open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
+                      builder: (_) =>
+                          HubFolderScreen(folder: f, collection: c.label))),
+                  expand: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
+                      builder: (_) => ArchiveCatalogScreen.folder(
+                          folder: f, collection: c.label))),
+                );
+              }(),
           ],
           id: 'collection|${c.id}',
           title: c.label,
@@ -615,7 +630,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (hub == null) return '';
     return [
       for (final (c, folders) in hub.homeCollections())
-        '${c.id}:${folders.map((f) => f.id).join(',')}',
+        '${c.id}:${folders.map((f) => '${f.id}${f.coverUrl == null ? '(${hub.folderPreviewPosters(f).length})' : ''}').join(',')}',
       // Media Hub rows on Home: chosen, or their titles arrived / changed.
       for (final row in hub.homeRows())
         'h:${row.key}:${row.items.length}:${row.items.first.id}:'
@@ -3841,13 +3856,21 @@ class _HomeCardState extends State<_HomeCard> {
     final art = teams != null
         ? _teamArt(game!, teams)
         : url == null || url.isEmpty
-        ? Center(
-            child: item.recording != null
-                ? _RecordingCardFace(entry: item.recording!)
-                : item.game != null
-                    ? _GameCardFace(game: item.game!)
-                    : Icon(widget.poster ? Icons.movie_outlined : Icons.live_tv,
-                        color: Colors.white38, size: 36))
+        ? item.previewPosters.isNotEmpty
+            ? FannedPosterCover(
+                title: item.title,
+                posters: item.previewPosters,
+                showTitleOverlay: false,
+              )
+            : Center(
+                child: item.recording != null
+                    ? _RecordingCardFace(entry: item.recording!)
+                    : item.game != null
+                        ? _GameCardFace(game: item.game!)
+                        : Icon(
+                            widget.poster ? Icons.movie_outlined : Icons.live_tv,
+                            color: Colors.white38,
+                            size: 36))
         : Padding(
             padding: logo ? const EdgeInsets.all(22) : EdgeInsets.zero,
             child: HdNetworkImage(

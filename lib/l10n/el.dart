@@ -7296,6 +7296,10 @@ const Map<String, String> kEl = {
   "Pinned as main game": "Καρφιτσωμένο ως βασικός αγώνας",
   "Which games": "Ποιοι αγώνες",
   "Hide this game": "Απόκρυψη αυτού του αγώνα",
+  "A Nuvio or Strand collections file (.json)": "Ένα αρχείο συλλογών Nuvio ή Strand (.json)",
+  "{found} of {n} tiles ready": "{found} από {n} πλακίδια έτοιμα",
+  "Add your TMDB API key in Settings > Media Hub > TMDB to load these tiles.":
+      "Πρόσθεσε το κλειδί TMDB API στις Ρυθμίσεις > Media Hub > TMDB για να φορτώσουν αυτά τα πλακίδια.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

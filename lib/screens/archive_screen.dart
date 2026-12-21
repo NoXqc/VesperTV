@@ -2784,39 +2784,49 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   scrollCacheExtent:
                       ScrollCacheExtent.pixels(_cardExtent * 5),
                   itemCount: row.folders.length,
-                  itemBuilder: (_, i) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: CollectionTile(
-                      key: ValueKey('collection-tile-${row.key}-$i'),
-                      folder: row.folders[i],
-                      focusNode: _node(row.key, i),
-                      // A phone has no focus: every tile on screen plays.
-                      animate:
-                          !(context.read<AppPreferences?>()?.isTelevision ??
-                                  false) &&
-                              _narrow,
-                      onTap: () => _openFolder(row, i),
-                      onHold: () => _tileMenu(row, i),
-                      onFocusGained: () {
-                        _hoverTimer?.cancel();
-                        _focusedRowKey = row.key;
-                        _lastIndex[row.key] = i;
-                        _focusedRow = r;
-                        _focused = row.items[i];
-                        _focusedFolder = row.folders[i];
-                        _focusedLabel = row.collection!.label;
-                        _focusedFromServer = false;
-                        _selectedHero = (
-                          meta: row.items[i],
-                          folder: row.folders[i],
-                          label: row.collection!.label,
-                          fromServer: false,
-                        );
-                        _focusChanged();
-                        _revealFocusedAfterLayout(row, i);
-                      },
-                    ),
-                  ),
+                  itemBuilder: (_, i) {
+                    final folder = row.folders[i];
+                    final previews = folder.coverUrl == null
+                        ? service.folderPreviewPosters(folder)
+                        : const <String>[];
+                    if (folder.coverUrl == null && previews.isEmpty) {
+                      service.warmFolderPreview(folder);
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: CollectionTile(
+                        key: ValueKey('collection-tile-${row.key}-$i'),
+                        folder: folder,
+                        previewPosters: previews,
+                        focusNode: _node(row.key, i),
+                        // A phone has no focus: every tile on screen plays.
+                        animate:
+                            !(context.read<AppPreferences?>()?.isTelevision ??
+                                    false) &&
+                                _narrow,
+                        onTap: () => _openFolder(row, i),
+                        onHold: () => _tileMenu(row, i),
+                        onFocusGained: () {
+                          _hoverTimer?.cancel();
+                          _focusedRowKey = row.key;
+                          _lastIndex[row.key] = i;
+                          _focusedRow = r;
+                          _focused = row.items[i];
+                          _focusedFolder = row.folders[i];
+                          _focusedLabel = row.collection!.label;
+                          _focusedFromServer = false;
+                          _selectedHero = (
+                            meta: row.items[i],
+                            folder: row.folders[i],
+                            label: row.collection!.label,
+                            fromServer: false,
+                          );
+                          _focusChanged();
+                          _revealFocusedAfterLayout(row, i);
+                        },
+                      ),
+                    );
+                  },
                 ))),
           )
         else if (!_rowHidden(row))

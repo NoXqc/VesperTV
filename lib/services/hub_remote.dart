@@ -231,7 +231,21 @@ class HubRemote {
         final links =
             kAppStoreBinary ? const <String>[] : AddonImporter.linksIn(text);
         if (links.isEmpty) {
-          // A Nuvio collections file: its tiles go to the Media Hub tab.
+          final trimmed = text.trim();
+          if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+            try {
+              final n = await archive.importCollectionsJson(trimmed);
+              return {
+                'result': {
+                  ..._list(archive, addons),
+                  'summary': 'Added $n collections to the Media Hub tab.',
+                }
+              };
+            } on ArchiveApiException {
+              return _error('No collections in that file.');
+            }
+          }
+          // A Nuvio or Strand collections file: its tiles go to the Media Hub tab.
           final file =
               RegExp(r'https?://\S+\.json(\?\S*)?').firstMatch(text)?[0];
           if (file != null && HubCollection.isFileLink(file)) {

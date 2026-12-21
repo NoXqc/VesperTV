@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/hub_collection.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/image_urls.dart';
+import 'fanned_poster_cover.dart';
 import 'hd_network_image.dart';
 import 'hold_to_activate.dart';
 import '../utils/poster_look.dart';
@@ -23,6 +24,8 @@ class CollectionTile extends StatefulWidget {
     this.onHold,
     this.onFocusGained,
     this.animate = false,
+    this.previewPosters = const [],
+    this.previewImageBuilder,
   });
 
   final HubFolder folder;
@@ -36,6 +39,13 @@ class CollectionTile extends StatefulWidget {
   /// Play the animated picture without focus: a phone has no focus, and
   /// Nuvio's phone app plays every tile on screen.
   final bool animate;
+
+  /// Top poster URLs from the folder's catalogs, rendered as a native
+  /// fanned-poster cover when [HubFolder.coverUrl] is null or fails to load.
+  final List<String> previewPosters;
+
+  /// Optional override for rendering fanned preview posters (tests/previews).
+  final Widget Function(String url, int decodeWidth)? previewImageBuilder;
 
   static double widthOf(HubTileShape shape) => switch (shape) {
         HubTileShape.landscape => PosterCard.wideCardWidth,
@@ -66,7 +76,13 @@ class _CollectionTileState extends State<CollectionTile> {
     final radius = BorderRadius.circular(look.radius);
     final decode = HdNetworkImage.cardDecodeWidth(context, width);
     final moving = folder.focusUrl != null && (_focused || widget.animate);
-    final fallback = _TileFallback(folder: folder);
+    final fallback = FannedPosterCover(
+      title: folder.title,
+      emoji: folder.emoji,
+      posters: widget.previewPosters,
+      showTitleOverlay: folder.hideTitle || !look.showTitles,
+      imageBuilder: widget.previewImageBuilder,
+    );
     // OK / Enter opens on every platform (a computer's click only focuses,
     // see onTap below); PosterCard does the same.
     return HoldToActivate(
@@ -164,39 +180,6 @@ class _CollectionTileState extends State<CollectionTile> {
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// No picture (or it failed): the folder's emoji and name.
-class _TileFallback extends StatelessWidget {
-  const _TileFallback({required this.folder});
-
-  final HubFolder folder;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF2A2A2A), Color(0xFF111111)],
-        ),
-      ),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Text(
-            [if (folder.emoji != null) folder.emoji!, folder.title].join('\n'),
-            textAlign: TextAlign.center,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
           ),
         ),
       ),

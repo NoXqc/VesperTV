@@ -15,6 +15,7 @@ import 'archive_api_service.dart';
 import 'archive_cache.dart';
 import 'archive_stream_session.dart';
 import 'hub_digital_releases.dart';
+import 'hub_direct_catalogs.dart';
 import 'media_server_api.dart';
 import 'plex_api.dart';
 import 'silo_api.dart';
@@ -122,9 +123,11 @@ class ArchiveService extends ChangeNotifier {
       ArchiveCache? cache,
       MediaServerApi? servers,
       TrackerApi? trackers,
-      HubDigitalReleases? digital})
+      HubDigitalReleases? digital,
+      HubDirectCatalogs? directCatalogs})
       : _api = api ?? ArchiveApiService(diagnostics: debugPrint),
         _digital = digital ?? HubDigitalReleases(),
+        _directCatalogs = directCatalogs ?? HubDirectCatalogs(),
         _cache = cache ?? ArchiveCache(),
         _servers = servers ?? MediaServerApi(),
         _trackers = trackers ?? TrackerApi() {
@@ -216,6 +219,28 @@ class ArchiveService extends ChangeNotifier {
   /// Movies > What's New: films just out on digital ([HubDigitalReleases]).
   final HubDigitalReleases _digital;
 
+  /// Direct TMDB / Trakt catalog sources for Strand / Shipflix collections.
+  final HubDirectCatalogs _directCatalogs;
+
+  /// Direct [HubCollectionSource] definitions indexed by their [directKey].
+  final Map<String, HubCollectionSource> _directSources = {};
+
+  HubCollectionSource? _findDirectSource(String catalogId) {
+    final cached = _directSources[catalogId];
+    if (cached != null) return cached;
+    for (final c in collections) {
+      for (final f in c.folders) {
+        for (final src in f.sources) {
+          if (src.isDirect && src.directKey == catalogId) {
+            _directSources[catalogId] = src;
+            return src;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   Future<List<ArchiveMeta>> _page(ArchiveSource s, ArchiveCatalog c,
       {int skip = 0, String? search}) async {
     final watch = Stopwatch()..start();
@@ -225,13 +250,22 @@ class ArchiveService extends ChangeNotifier {
             ? 'server'
             : HubDigitalReleases.isSource(s)
                 ? 'digital'
-                : 'addon';
+                : HubDirectCatalogs.isSource(s)
+                    ? 'direct'
+                    : 'addon';
     try {
       final List<ArchiveMeta> items;
       if (HubDigitalReleases.isSource(s)) {
         // One list, no search, no next page.
         if (search != null || skip > 0) return const [];
         items = await _digital.fetch(c.type, tmdbKey: _storage.getTmdbApiKey());
+      } else if (HubDirectCatalogs.isSource(s)) {
+        if (search != null) return const [];
+        final src = _findDirectSource(c.id);
+        items = src == null
+            ? const []
+            : await _directCatalogs.fetch(src,
+                tmdbKey: _storage.getTmdbApiKey(), skip: skip);
       } else if (s.tracker != null) {
         if (search != null) return const [];
         final login = await _freshTracker(s);
@@ -2208,9 +2242,10 @@ class ArchiveService extends ChangeNotifier {
     _notify();
   }
 
-  /// Reads the collections file at [link] (Nuvio's export, a GitHub page
-  /// link works too) and adds its collections; one already imported (same
-  /// id) is updated in place and keeps its switch. Returns how many.
+  /// Reads the collections file at [link] (Nuvio or Strand/Shipflix export;
+  /// a GitHub page link works too) and adds its collections; one already
+  /// imported (same id) is updated in place and keeps its switch. Returns
+  /// how many.
   Future<int> importCollections(String link) async {
     final url = HubCollection.rawLink(link);
     final uri = Uri.tryParse(url);
@@ -2222,6 +2257,26 @@ class ArchiveService extends ChangeNotifier {
     if (found.isEmpty) {
       throw ArchiveApiException('No collections in this file');
     }
+    return _mergeImportedCollections(found);
+  }
+
+  /// Imports collections from pasted JSON text (Nuvio or Strand/Shipflix
+  /// export). Returns how many collections were added/updated.
+  Future<int> importCollectionsJson(String rawJson, {String? link}) async {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(rawJson);
+    } catch (_) {
+      throw ArchiveApiException('No collections in this file');
+    }
+    final found = HubCollection.parseExport(decoded, link: link);
+    if (found.isEmpty) {
+      throw ArchiveApiException('No collections in this file');
+    }
+    return _mergeImportedCollections(found);
+  }
+
+  Future<int> _mergeImportedCollections(List<HubCollection> found) async {
     final list = [...collections];
     final removed = _removedCollections;
     for (final c in found) {
@@ -2338,11 +2393,20 @@ class ArchiveService extends ChangeNotifier {
       s.addonId?.startsWith('com.aiostreams.') ?? false;
   static final _aioInstance = RegExp(r'^[0-9a-z]{4,16}\.(.+)$');
 
-  /// The installed catalog [src] names: from the enabled add-on whose
-  /// manifest id is [HubCollectionSource.addonId], else from any add-on
-  /// with that catalog (sources saved before their manifest id was read),
-  /// narrowed to its genre. Null = not installed.
+  /// The installed catalog [src] names: either a direct TMDB / Trakt source
+  /// (Strand / Shipflix), or an enabled add-on's catalog whose manifest id
+  /// is [HubCollectionSource.addonId] (else any add-on with that catalog),
+  /// narrowed to its genre. Null = not available / not installed.
   (ArchiveSource, ArchiveCatalog)? collectionCatalog(HubCollectionSource src) {
+    if (src.isDirect) {
+      if (!HubDirectCatalogs.canResolve(src,
+          tmdbKey: _storage.getTmdbApiKey())) {
+        return null;
+      }
+      final cat = HubDirectCatalogs.catalogFor(src);
+      _directSources[cat.id] = src;
+      return (HubDirectCatalogs.source, cat);
+    }
     final found = _catalogsById['${src.type}|${src.catalogId}'];
     if (found == null || found.isEmpty) return null;
     final (s, c) = found.firstWhere((sc) => sc.$1.addonId == src.addonId,
@@ -2382,6 +2446,78 @@ class ArchiveService extends ChangeNotifier {
         for (final src in folder.sources)
           if (collectionCatalog(src) case final sc?) sc,
       ];
+
+  /// Up to [max] distinct poster URLs already in memory for [folder]'s
+  /// catalogs: used to render native fanned-poster covers on tiles that have
+  /// no custom [HubFolder.coverUrl].
+  List<String> folderPreviewPosters(HubFolder folder, {int max = 4}) {
+    if (max <= 0) return const [];
+    final out = <String>[];
+    final seen = <String>{};
+    for (final (s, c) in folderCatalogs(folder)) {
+      final items = _items[_rowKey(s, c)];
+      if (items == null || items.isEmpty) continue;
+      for (final m in items) {
+        final url = m.posterUrl?.trim() ?? '';
+        if (url.isNotEmpty && seen.add(url)) {
+          out.add(url);
+          if (out.length >= max) return out;
+        }
+      }
+    }
+    return out;
+  }
+
+  int _warmedViewer = -1;
+  final Set<String> _warmedFolders = {};
+  int _warmingPreviewCount = 0;
+
+  /// Lazily populates preview posters for a coverless [folder] (disk cache
+  /// first, else a single lightweight page-1 fetch of its first catalog).
+  /// Bounded and deduplicated so scrolling a row never floods the network.
+  void warmFolderPreview(HubFolder folder) {
+    if (_disposed || folder.coverUrl != null) return;
+    if (_warmedViewer != _storage.viewerGeneration) {
+      _warmedViewer = _storage.viewerGeneration;
+      _warmedFolders.clear();
+    }
+    if (folderPreviewPosters(folder).isNotEmpty) return;
+    if (_warmingPreviewCount >= 2 || !_warmedFolders.add(folder.id)) return;
+    final catalogs = folderCatalogs(folder);
+    if (catalogs.isEmpty) return;
+    final viewer = _storage.viewerGeneration;
+    final (s, c) = catalogs.first;
+    final key = _rowKey(s, c);
+    _warmingPreviewCount++;
+    unawaited(() async {
+      try {
+        if (!_items.containsKey(key)) {
+          try {
+            final cached = await _cache.read(s.key, c);
+            if (_disposed || viewer != _storage.viewerGeneration) return;
+            if (cached.isNotEmpty) {
+              _items[key] = cached;
+              _notify();
+              return;
+            }
+          } catch (_) {/* Fall through to a single page fetch. */}
+        }
+        if ((_items[key]?.isNotEmpty ?? false)) return;
+        final batch = await _page(s, c, skip: 0);
+        if (_disposed || viewer != _storage.viewerGeneration) return;
+        if (batch.isNotEmpty) {
+          _items[key] = batch;
+          await _cache.write(s.key, c, batch);
+          _notify();
+        }
+      } catch (e) {
+        debugPrint(
+            'ArchiveCollection: preview warm folder=${folder.id} failed=${e.runtimeType}');
+      } finally {
+        _warmingPreviewCount--;
+      }
+    }());
+  }
 
   /// A name to compare: lowercase words, "+" read as "plus" (Disney+ =
   /// Disney Plus), no emoji or punctuation.
@@ -2453,7 +2589,7 @@ class ArchiveService extends ChangeNotifier {
     return HubFolder(id: id, title: catalog.name, sources: const []);
   }
 
-  (Object?, Object?, int, ArchiveType)? _tileRowsFor;
+  (Object?, Object?, int, ArchiveType, String?)? _tileRowsFor;
   List<ArchiveRow> _tileRows = const [];
 
   /// The Media Hub tab's tile rows: each enabled collection with the
@@ -2465,7 +2601,9 @@ class ArchiveService extends ChangeNotifier {
     }
     final list = collections;
     final index = _catalogsById;
-    final state = (_collectionsRaw, index, _storage.viewerGeneration, type);
+    final tmdbKey = _storage.getTmdbApiKey();
+    final state =
+        (_collectionsRaw, index, _storage.viewerGeneration, type, tmdbKey);
     if (_tileRowsFor == state) return _tileRows;
     _tileRowsFor = state;
     return _tileRows = [
@@ -2500,10 +2638,13 @@ class ArchiveService extends ChangeNotifier {
   /// Row keys of the catalogs the enabled collections show (plain and
   /// genre-narrowed): the tab leaves them out with [collectionsHideRows].
   Set<String> collectionRowKeys() {
-    final state = (_collectionsRaw, _catalogsById, _storage.viewerGeneration);
+    final tmdbKey = _storage.getTmdbApiKey();
+    final state =
+        (_collectionsRaw, _catalogsById, _storage.viewerGeneration, tmdbKey);
     if (_rowKeysFor == state) return _rowKeysCache;
     final list = collections;
-    _rowKeysFor = (_collectionsRaw, _catalogsById, _storage.viewerGeneration);
+    _rowKeysFor =
+        (_collectionsRaw, _catalogsById, _storage.viewerGeneration, tmdbKey);
     return _rowKeysCache = {
       for (final c in list)
         if (c.enabled)
@@ -2511,17 +2652,18 @@ class ArchiveService extends ChangeNotifier {
             for (final src in f.sources)
               if (collectionCatalog(src) case (final s, final cat)?) ...[
                 _rowKey(s, cat),
-                for (final (s2, base)
-                    in _catalogsById['${src.type}|${src.catalogId}'] ??
-                        const <(ArchiveSource, ArchiveCatalog)>[])
-                  if (s2.key == s.key) _rowKey(s2, base),
+                if (!src.isDirect)
+                  for (final (s2, base)
+                      in _catalogsById['${src.type}|${src.catalogId}'] ??
+                          const <(ArchiveSource, ArchiveCatalog)>[])
+                    if (s2.key == s.key) _rowKey(s2, base),
               ],
             for (final (s, cat) in folderExtras(f)) _rowKey(s, cat),
           },
     };
   }
 
-  (Object?, Object?, int)? _rowKeysFor;
+  (Object?, Object?, int, String?)? _rowKeysFor;
   Set<String> _rowKeysCache = const {};
 
   /// The folder page's rows: its installed catalogs that have titles.
@@ -2662,6 +2804,7 @@ class ArchiveService extends ChangeNotifier {
   bool hasAny(ArchiveType type) =>
       enabledSources.any(
           (s) => _showCatalogs(s) && s.catalogs.any((c) => c.type == type)) ||
+      collectionRows(type).isNotEmpty ||
       _favoritesRow(type) != null ||
       _historyRow(type) != null;
 
@@ -2821,19 +2964,28 @@ class ArchiveService extends ChangeNotifier {
     final viewer = _storage.viewerGeneration;
     ArchiveMeta? full;
     try {
-      // A metadata add-on (AIOMetadata…) answers in the language it is set
-      // to; Cinemeta only in English (user report, 2026-11-09).
-      if (source.listOnly && source.supportsImdb('meta', preview.type.wire)) {
-        full = await _listedMeta(source, preview);
+      if (HubDirectCatalogs.isSource(source)) {
+        full = await _directCatalogs.resolveMeta(
+          preview,
+          tmdbKey: _storage.getTmdbApiKey(),
+          fetchCinemeta: (type, id) =>
+              _api.fetchMeta(ArchiveCatalogProvider.baseUrl, type, id),
+        );
+      } else {
+        // A metadata add-on (AIOMetadata…) answers in the language it is set
+        // to; Cinemeta only in English (user report, 2026-11-09).
+        if (source.listOnly && source.supportsImdb('meta', preview.type.wire)) {
+          full = await _listedMeta(source, preview);
+        }
+        full ??= source.tracker != null || source.listOnly
+            ? await _api.fetchMeta(
+                ArchiveCatalogProvider.baseUrl, preview.type, preview.id)
+            : source.server != null
+                ? await _servers.fetchMeta(source, preview)
+                : await _api.fetchMeta(
+                    source.catalogBaseUrl, preview.type, preview.id,
+                    wire: preview.wire);
       }
-      full ??= source.tracker != null || source.listOnly
-          ? await _api.fetchMeta(
-              ArchiveCatalogProvider.baseUrl, preview.type, preview.id)
-          : source.server != null
-              ? await _servers.fetchMeta(source, preview)
-              : await _api.fetchMeta(
-                  source.catalogBaseUrl, preview.type, preview.id,
-                  wire: preview.wire);
     } catch (_) {
       if (source.server != null ||
           preview.wireType != null ||

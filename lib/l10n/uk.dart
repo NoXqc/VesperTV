@@ -7150,6 +7150,10 @@ const Map<String, String> kUk = {
   "Pinned as main game": "Закріплено як основну гру",
   "Which games": "Які ігри",
   "Hide this game": "Приховати цю гру",
+  "A Nuvio or Strand collections file (.json)": "Файл колекцій Nuvio або Strand (.json)",
+  "{found} of {n} tiles ready": "{found} із {n} плиток готові",
+  "Add your TMDB API key in Settings > Media Hub > TMDB to load these tiles.":
+      "Додайте свій ключ TMDB API у Налаштування > Media Hub > TMDB, щоб завантажити ці плитки.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
