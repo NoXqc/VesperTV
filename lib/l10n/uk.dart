@@ -72,8 +72,8 @@ const Map<String, String> kUk = {
   "Save EPG URL": "Зберегти URL EPG",
   "Custom EPG URL saved.": "Власний URL EPG збережено.",
   "Custom EPG URL cleared.": "Власний URL EPG очищено.",
-  "Pick a playlist, then paste a third-party XMLTV link. Leave it blank to use the guide of that playlist. A channel is only filled in when the ids in the feed match the playlist.":
-      "Виберіть плейлист, а потім вставте посилання XMLTV від стороннього джерела. Залиште порожнім, щоб використовувати телегід цього плейлиста. Канал заповнюється лише тоді, коли ідентифікатори у джерелі збігаються з плейлистом.",
+  "A link here replaces the playlist's own guide (leave blank to use it). To add a guide without replacing it, use \"More guides for this playlist\" below.":
+      "Посилання тут замінює власний телегід плейлиста (залиште порожнім, щоб використовувати його). Щоб додати телегід і зберегти телегід плейлиста, скористайтеся розділом «Більше телегідів для цього плейлиста» нижче.",
   "Prefer higher-quality channels among game matches":
       "Віддавати перевагу якіснішим каналам серед збігів гри",
   "On by default. Your saved channel choices still come first. Turn this off to keep the usual match order. Saved for this viewer.":

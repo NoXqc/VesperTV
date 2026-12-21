@@ -72,8 +72,8 @@ const Map<String, String> kEl = {
   "Save EPG URL": "Αποθήκευση URL οδηγού",
   "Custom EPG URL saved.": "Το προσαρμοσμένο URL οδηγού αποθηκεύτηκε.",
   "Custom EPG URL cleared.": "Το προσαρμοσμένο URL οδηγού αφαιρέθηκε.",
-  "Pick a playlist, then paste a third-party XMLTV link. Leave it blank to use the guide of that playlist. A channel is only filled in when the ids in the feed match the playlist.":
-      "Διάλεξε μια λίστα και επικόλλησε έναν σύνδεσμο XMLTV τρίτου. Άφησέ το κενό για τον οδηγό της λίστας. Ένα κανάλι συμπληρώνεται μόνο αν τα ids της πηγής ταιριάζουν με της λίστας.",
+  "A link here replaces the playlist's own guide (leave blank to use it). To add a guide without replacing it, use \"More guides for this playlist\" below.":
+      "Ένας σύνδεσμος εδώ αντικαθιστά τον οδηγό της λίστας (αφήστε το κενό για να τον χρησιμοποιήσετε). Για να προσθέσετε έναν οδηγό κρατώντας τον δικό της, χρησιμοποιήστε το «Περισσότεροι οδηγοί για αυτή τη λίστα» παρακάτω.",
   // Sports Trak quality preference (moved from the league bar).
   "Prefer higher-quality channels among game matches":
       "Προτίμηση καναλιών υψηλότερης ποιότητας που αντιστοιχούν στον αγώνα",

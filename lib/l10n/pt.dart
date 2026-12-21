@@ -72,8 +72,8 @@ const Map<String, String> kPt = {
   "Save EPG URL": "Guardar URL do guia",
   "Custom EPG URL saved.": "URL de guia personalizado guardado.",
   "Custom EPG URL cleared.": "URL de guia personalizado limpo.",
-  "Pick a playlist, then paste a third-party XMLTV link. Leave it blank to use the guide of that playlist. A channel is only filled in when the ids in the feed match the playlist.":
-      "Escolhe uma lista e cola uma ligação XMLTV de terceiros. Deixa em branco para usar o guia dessa lista. Um canal só é preenchido quando os IDs da fonte coincidem com os da lista.",
+  "A link here replaces the playlist's own guide (leave blank to use it). To add a guide without replacing it, use \"More guides for this playlist\" below.":
+      "Uma ligação aqui substitui o guia da lista (deixa em branco para o usar). Para adicionar um guia mantendo o da lista, usa «Mais guias para esta lista» abaixo.",
   // Sports Trak quality preference (moved from the league bar).
   "Prefer higher-quality channels among game matches":
       "Preferir canais de maior qualidade nas correspondências de jogos",

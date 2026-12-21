@@ -69,8 +69,8 @@ const Map<String, String> kDe = {
   "Save EPG URL": "EPG-URL speichern",
   "Custom EPG URL saved.": "Eigene EPG-URL gespeichert.",
   "Custom EPG URL cleared.": "Eigene EPG-URL entfernt.",
-  "Pick a playlist, then paste a third-party XMLTV link. Leave it blank to use the guide of that playlist. A channel is only filled in when the ids in the feed match the playlist.":
-      "Wähle eine Playlist und füge dann einen XMLTV-Link eines Drittanbieters ein. Leer lassen, um den Guide der Playlist zu verwenden. Ein Sender wird nur befüllt, wenn die IDs im Feed zur Playlist passen.",
+  "A link here replaces the playlist's own guide (leave blank to use it). To add a guide without replacing it, use \"More guides for this playlist\" below.":
+      "Ein Link hier ersetzt den eigenen Guide der Playlist (leer lassen, um ihn zu verwenden). Um einen Guide hinzuzufügen und den der Playlist zu behalten, nutze unten „Weitere Guides für diese Playlist“.",
   "Prefer higher-quality channels among game matches":
       "Bei Spielzuordnungen Sender mit höherer Qualität bevorzugen",
   "On by default. Your saved channel choices still come first. Turn this off to keep the usual match order. Saved for this viewer.":
