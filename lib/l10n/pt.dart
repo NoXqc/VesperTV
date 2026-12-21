@@ -7253,6 +7253,25 @@ const Map<String, String> kPt = {
       "{phone} quer reproduzir algo para {profile}. Mude primeiro para {profile}.",
   "another profile":
       "outro perfil",
+  // V-Pulse
+  "PENALTIES": "PENÁLTIS",
+  "SHOOTOUT": "DESEMPATE",
+  "GOAL": "GOLO",
+  "SCORE": "PONTOS",
+  "EXTRA TIME": "PROLONGAMENTO",
+  "FINAL MIN": "MINUTOS FINAIS",
+  "RED CARD": "VERMELHO",
+  "CLOSE": "EQUILIBRADO",
+  "HALF-TIME": "INTERVALO",
+  "No signal": "Sem sinal",
+  "Starts {time}": "Começa às {time}",
+  "Next game starts at {time}": "Próximo jogo às {time}",
+  "Add to Multiview": "Adicionar ao Multiview",
+  "Pick up to {max} games": "Escolha até {max} jogos",
+  "Pin as home game": "Fixar como jogo principal",
+  "Pinned as home game": "Fixado como jogo principal",
+  "Which games": "Quais jogos",
+  "Hide this game": "Ocultar este jogo",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
