@@ -7071,6 +7071,25 @@ const Map<String, String> kUk = {
       "{phone} хоче відтворити щось для профілю {profile}. Спершу перемкніть на {profile}.",
   "another profile":
       "інший профіль",
+  // V-Pulse
+  "PENALTIES": "ПЕНАЛЬТІ",
+  "SHOOTOUT": "БУЛІТИ",
+  "GOAL": "ГОЛ",
+  "SCORE": "ОЧКИ",
+  "EXTRA TIME": "ДОДАТКОВИЙ ЧАС",
+  "FINAL MIN": "ОСТАННІ ХВ",
+  "RED CARD": "ЧЕРВОНА",
+  "CLOSE": "РІВНА ГРА",
+  "HALF-TIME": "ПЕРЕРВА",
+  "No signal": "Немає сигналу",
+  "Starts {time}": "Початок о {time}",
+  "Next game starts at {time}": "Наступна гра о {time}",
+  "Add to Multiview": "Додати до Multiview",
+  "Pick up to {max} games": "Оберіть до {max} ігор",
+  "Pin as home game": "Закріпити як основну гру",
+  "Pinned as home game": "Закріплено як основну гру",
+  "Which games": "Які ігри",
+  "Hide this game": "Приховати цю гру",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

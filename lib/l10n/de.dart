@@ -7147,6 +7147,25 @@ const Map<String, String> kDe = {
       "{phone} möchte etwas für {profile} abspielen. Wechsle zuerst zu {profile}.",
   "another profile":
       "ein anderes Profil",
+  // V-Pulse
+  "PENALTIES": "ELFMETERSCHIESSEN",
+  "SHOOTOUT": "PENALTYSCHIESSEN",
+  "GOAL": "TOR",
+  "SCORE": "PUNKTE",
+  "EXTRA TIME": "VERLÄNGERUNG",
+  "FINAL MIN": "SCHLUSSPHASE",
+  "RED CARD": "ROTE KARTE",
+  "CLOSE": "KNAPP",
+  "HALF-TIME": "HALBZEIT",
+  "No signal": "Kein Signal",
+  "Starts {time}": "Beginnt {time}",
+  "Next game starts at {time}": "Nächstes Spiel beginnt um {time}",
+  "Add to Multiview": "Zu Multiview hinzufügen",
+  "Pick up to {max} games": "Bis zu {max} Spiele wählen",
+  "Pin as home game": "Als Heimspiel anheften",
+  "Pinned as home game": "Als Heimspiel angeheftet",
+  "Which games": "Welche Spiele",
+  "Hide this game": "Dieses Spiel ausblenden",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

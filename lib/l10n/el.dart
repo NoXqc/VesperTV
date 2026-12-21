@@ -7215,6 +7215,25 @@ const Map<String, String> kEl = {
       "Το {phone} θέλει να παίξει κάτι για το {profile}. Αλλάξτε πρώτα στο {profile}.",
   "another profile":
       "άλλο προφίλ",
+  // V-Pulse
+  "PENALTIES": "ΠΕΝΑΛΤΙ",
+  "SHOOTOUT": "ΠΕΝΑΛΤΙ",
+  "GOAL": "ΓΚΟΛ",
+  "SCORE": "ΣΚΟΡ",
+  "EXTRA TIME": "ΠΑΡΑΤΑΣΗ",
+  "FINAL MIN": "ΤΕΛΕΥΤΑΙΑ ΛΕΠΤΑ",
+  "RED CARD": "ΚΟΚΚΙΝΗ ΚΑΡΤΑ",
+  "CLOSE": "ΚΛΕΙΣΤΟ",
+  "HALF-TIME": "ΗΜΙΧΡΟΝΟ",
+  "No signal": "Χωρίς σήμα",
+  "Starts {time}": "Αρχίζει {time}",
+  "Next game starts at {time}": "Ο επόμενος αγώνας αρχίζει στις {time}",
+  "Add to Multiview": "Προσθήκη στο Multiview",
+  "Pick up to {max} games": "Επιλέξτε έως {max} αγώνες",
+  "Pin as home game": "Καρφίτσωμα ως βασικός αγώνας",
+  "Pinned as home game": "Καρφιτσωμένο ως βασικός αγώνας",
+  "Which games": "Ποιοι αγώνες",
+  "Hide this game": "Απόκρυψη αυτού του αγώνα",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
