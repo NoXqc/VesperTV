@@ -190,6 +190,13 @@ PulseGame _pulseGame({
   return PulseGame(live: live, badge: badge, pinned: pinned);
 }
 
+/// The menu is one row that scrolls sideways.
+Future<void> _tapMenu(WidgetTester tester, Finder button) async {
+  await tester.ensureVisible(button);
+  await tester.pump();
+  await tester.tap(button);
+}
+
 Widget _app(Widget child, {Size size = const Size(960, 540)}) {
   return MaterialApp(
     theme: ThemeData.dark(useMaterial3: true),
@@ -720,7 +727,7 @@ void main() {
         expect(find.textContaining('Auto Pulse'), findsNothing);
 
         // Press Game stats -> calls openStats and closes.
-        await tester.tap(find.byKey(const ValueKey('pulse-menu-stats')));
+        await _tapMenu(tester, find.byKey(const ValueKey('pulse-menu-stats')));
         await tester.pump();
         expect(controller.statsIds, [g1.id]);
         expect(closed, 1);
@@ -748,17 +755,18 @@ void main() {
         )));
         await tester.pump();
         expect(find.text('Highlights'), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('pulse-menu-highlights')));
+        await _tapMenu(
+            tester, find.byKey(const ValueKey('pulse-menu-highlights')));
         await tester.pump();
         expect(highlightIds, [g2.id]);
         expect(closed, 2);
 
         // Pin and Hide actions.
-        await tester.tap(find.byKey(const ValueKey('pulse-menu-pin')));
+        await _tapMenu(tester, find.byKey(const ValueKey('pulse-menu-pin')));
         await tester.pump();
         expect(controller.pinnedIds, [g2.id]);
 
-        await tester.tap(find.byKey(const ValueKey('pulse-menu-hide')));
+        await _tapMenu(tester, find.byKey(const ValueKey('pulse-menu-hide')));
         await tester.pump();
         expect(controller.hiddenIds, [g2.id]);
       },
@@ -787,7 +795,8 @@ void main() {
         await tester.pump();
 
         // Enter Add to Multiview sub-view.
-        await tester.tap(find.byKey(const ValueKey('pulse-menu-multiview')));
+        await _tapMenu(
+            tester, find.byKey(const ValueKey('pulse-menu-multiview')));
         await tester.pump();
         expect(find.byKey(const ValueKey('pulse-menu-mv-confirm')),
             findsOneWidget);
@@ -799,13 +808,15 @@ void main() {
         expect(find.byKey(const ValueKey('pulse-menu-stats')), findsOneWidget);
 
         // Re-enter Multiview, tick g2 and g3, confirm.
-        await tester.tap(find.byKey(const ValueKey('pulse-menu-multiview')));
+        await _tapMenu(
+            tester, find.byKey(const ValueKey('pulse-menu-multiview')));
         await tester.pump();
-        await tester.tap(find.byKey(ValueKey('pulse-menu-mv-${g2.id}')));
+        await _tapMenu(tester, find.byKey(ValueKey('pulse-menu-mv-${g2.id}')));
         await tester.pump();
-        await tester.tap(find.byKey(ValueKey('pulse-menu-mv-${g3.id}')));
+        await _tapMenu(tester, find.byKey(ValueKey('pulse-menu-mv-${g3.id}')));
         await tester.pump();
-        await tester.tap(find.byKey(const ValueKey('pulse-menu-mv-confirm')));
+        await _tapMenu(
+            tester, find.byKey(const ValueKey('pulse-menu-mv-confirm')));
         await tester.pump();
 
         expect(controller.multiviewCalls, [
@@ -849,7 +860,7 @@ void main() {
         expect(find.text('Which games'), findsOneWidget);
         expect(find.text('Premier League'), findsOneWidget);
 
-        await tester.tap(find.byKey(const ValueKey('pulse-menu-filter')));
+        await _tapMenu(tester, find.byKey(const ValueKey('pulse-menu-filter')));
         await tester.pump();
 
         // NHL and All leagues appear even though controller.games only has eng.1.
@@ -857,7 +868,8 @@ void main() {
         expect(find.text('NHL'), findsOneWidget);
         expect(find.text('My Teams'), findsOneWidget);
 
-        await tester.tap(find.byKey(const ValueKey('pulse-menu-filter-nhl')));
+        await _tapMenu(
+            tester, find.byKey(const ValueKey('pulse-menu-filter-nhl')));
         await tester.pump();
         expect(picked, ['nhl']);
         expect(closed, 1);
@@ -885,8 +897,8 @@ void main() {
         )));
         await tester.pump();
 
-        // Move focus down from Add to Multiview to Game stats.
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        // From Add to Multiview to Game stats.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pump();
         final focusedBefore = FocusManager.instance.primaryFocus;
         expect(focusedBefore, isNotNull);
@@ -908,6 +920,78 @@ void main() {
     );
   });
 
+  testWidgets('the menu is a pill over the cards, the match stays clear',
+      (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final games = [
+      for (var i = 1; i <= 9; i++)
+        _pulseGame(
+            id: '$i',
+            home: _team('h$i', 'Home $i', 'HOM', score: '0'),
+            away: _team('a$i', 'Away $i', 'AWA', score: '0'))
+    ];
+    final c = _StatsOpens(games: games, playingId: games.first.id);
+    addTearDown(c.dispose);
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+      c.ctx = context;
+      return PulseStrip(controller: c);
+    })));
+    await tester.pumpAndSettle();
+    showPulseMenu(c.ctx, controller: c, game: games.first);
+    await tester.pumpAndSettle();
+    Finder button(String key) => find.byKey(ValueKey('pulse-menu-$key'));
+    bool on(String key) => tester
+        .widget<InkWell>(
+            find.descendant(of: button(key), matching: find.byType(InkWell)))
+        .focusNode!
+        .hasFocus;
+    Future<void> press(LogicalKeyboardKey k) async {
+      await tester.sendKeyEvent(k);
+      await tester.pumpAndSettle();
+    }
+
+    final menu = tester.getRect(find.byType(PulseMenu));
+    expect(menu.top, greaterThan(540 * .6));
+    expect(menu.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(PulseCard).first).top));
+    expect(
+        tester
+                .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+                .last
+                .color
+                ?.a ??
+            0,
+        0);
+
+    // Left / Right along the row and round its end; Up / Down do nothing.
+    expect(on('multiview'), isTrue);
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(on('multiview'), isTrue);
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(on('hide'), isTrue);
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(on('multiview'), isTrue);
+
+    // Nine games: the confirm button is one Left from the first, in view.
+    await press(LogicalKeyboardKey.select);
+    expect(on('mv-${games[1].id}'), isTrue);
+    await press(LogicalKeyboardKey.select);
+    for (var i = 0; i < 7; i++) {
+      await press(LogicalKeyboardKey.arrowRight);
+    }
+    final last = tester.getRect(button('mv-${games[8].id}'));
+    expect(last.right, lessThanOrEqualTo(960));
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(on('mv-confirm'), isTrue);
+    expect(tester.getRect(button('mv-confirm')).right, lessThanOrEqualTo(960));
+    await press(LogicalKeyboardKey.select);
+    expect(c.multiviewCalls.single, [games[0].id, games[1].id]);
+    expect(find.byType(PulseMenu), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Game stats: the menu closes, the stats window stays open',
       (tester) async {
     final g = _pulseGame(
@@ -922,7 +1006,7 @@ void main() {
     })));
     showPulseMenu(c.ctx, controller: c, game: g);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('pulse-menu-stats')));
+    await _tapMenu(tester, find.byKey(const ValueKey('pulse-menu-stats')));
     await tester.pumpAndSettle();
     expect(find.text('STATS WINDOW'), findsOneWidget);
     expect(find.byType(PulseMenu), findsNothing);
