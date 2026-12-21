@@ -272,6 +272,10 @@ SportsGame sportsGameWithLooks(SportsGame g, Map<String, SportsTeam> looks) {
     situation: g.situation,
     odds: g.odds,
     lastDay: g.lastDay,
+    period: g.period,
+    clock: g.clock,
+    redCards: g.redCards,
+    shootout: g.shootout,
   );
 }
 

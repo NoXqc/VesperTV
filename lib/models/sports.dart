@@ -2044,6 +2044,25 @@ class SportsTeam {
   final String? score;
 }
 
+/// A red card from the scoreboard (`competitions[0].details[]`), soccer only.
+class SportsRedCard {
+  const SportsRedCard({required this.teamId, required this.minute});
+
+  final String teamId;
+
+  /// Match clock as sent (`"31'"`, `"45'+4'"`).
+  final String minute;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SportsRedCard &&
+      other.teamId == teamId &&
+      other.minute == minute;
+
+  @override
+  int get hashCode => Object.hash(teamId, minute);
+}
+
 class SportsGame {
   const SportsGame({
     required this.id,
@@ -2060,7 +2079,26 @@ class SportsGame {
     this.situation,
     this.odds,
     this.lastDay,
+    this.period,
+    this.clock,
+    this.redCards = const [],
+    this.shootout = false,
   });
+
+  /// Current (or final) period number from the feed (`status.period`); null
+  /// when absent or non-positive.
+  final int? period;
+
+  /// Raw game clock as sent by the feed (`status.displayClock`, e.g. `"73'"`,
+  /// `"90'+4'"`, `"4:12"`); null when absent or empty.
+  final String? clock;
+
+  /// Red cards listed on the scoreboard (`competitions[0].details[]`), soccer.
+  final List<SportsRedCard> redCards;
+
+  /// True when the feed explicitly reports a shootout / penalty shootout.
+  /// Never inferred from [period] alone.
+  final bool shootout;
 
   /// Multi-day cricket (Tests) still being played: the last scheduled day.
   /// The match shows on every local day from [start] to here (a five-day
