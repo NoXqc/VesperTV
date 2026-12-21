@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../team_match_card.dart' show TeamCardSweep;
 import 'pulse_card.dart';
@@ -17,8 +18,12 @@ import 'pulse_card.dart';
 ///
 /// It fits any screen: the light moves by distance along the edge (a sweep by
 /// angle, as on the small cards, races along a wide screen's top), and its
-/// width follows the screen's height. No blur: soft wide lines under a thin
-/// bright one, only where the light is (weak boxes, CLAUDE.md section 10).
+/// width follows the screen's height.
+///
+/// Frame cost (CLAUDE.md section 10): the light is drawn ONCE into a small
+/// picture; a frame only puts that picture on the edge (at most three plain
+/// pieces). Box build 1375 drew blurred-looking lines anew each frame: "very
+/// laggy" on the owner's Homatics. Send log `VPulse: light` says how it ran.
 class PulseScreenLight extends StatefulWidget {
   const PulseScreenLight({super.key});
 
@@ -28,110 +33,173 @@ class PulseScreenLight extends StatefulWidget {
   /// The cards start to rise as the light comes down the last side.
   static const lead = Duration(milliseconds: 950);
 
+  /// One slow frame moves the light no further than this: on a busy box the
+  /// lap takes longer, but it always goes all the way round (on 1375 the time
+  /// was up before the light was).
+  static const maxStep = Duration(milliseconds: 34);
+
   @override
   State<PulseScreenLight> createState() => _PulseScreenLightState();
 }
 
 class _PulseScreenLightState extends State<PulseScreenLight>
     with SingleTickerProviderStateMixin {
-  late final _run =
-      AnimationController(vsync: this, duration: PulseScreenLight.duration)
-        ..addStatusListener((s) {
-          if (s == AnimationStatus.completed && mounted) setState(() {});
-        });
-  late final _eased = CurvedAnimation(parent: _run, curve: Curves.easeInOut);
+  late final Ticker _ticker = createTicker(_tick);
+  final _progress = ValueNotifier<double>(0);
+  Duration _last = Duration.zero;
+  double _time = 0;
+  ui.Image? _light;
+  bool _done = false;
+  int _frames = 0, _slowest = 0;
+
+  void _tick(Duration elapsed) {
+    final step = elapsed - _last;
+    _last = elapsed;
+    if (_frames++ > 0) _slowest = math.max(_slowest, step.inMilliseconds);
+    _time +=
+        math.min(step.inMicroseconds, PulseScreenLight.maxStep.inMicroseconds) /
+            PulseScreenLight.duration.inMicroseconds;
+    if (_time >= 1) {
+      _ticker.stop();
+      debugPrint('VPulse: light $_frames frames in '
+          '${elapsed.inMilliseconds} ms, slowest $_slowest ms');
+      setState(() => _done = true);
+      return;
+    }
+    _progress.value = Curves.easeInOut.transform(_time);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Quiet focus style, reduced motion: no light.
-    if (_run.isDismissed && TeamCardSweep.enabled(context)) _run.forward();
+    if (_done || _ticker.isActive || !TeamCardSweep.enabled(context)) return;
+    _light = PulseScreenLightPainter.drawLight();
+    _ticker.start();
   }
 
   @override
   void dispose() {
-    _eased.dispose();
-    _run.dispose();
+    _ticker.dispose();
+    _progress.dispose();
+    _light?.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => _run.isAnimating
-      ? IgnorePointer(
-          child: RepaintBoundary(
-            child: CustomPaint(
-                size: Size.infinite,
-                painter: PulseScreenLightPainter(progress: _eased)),
-          ),
-        )
-      : const SizedBox.shrink();
+  Widget build(BuildContext context) {
+    final light = _light;
+    if (_done || light == null) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: CustomPaint(
+            size: Size.infinite,
+            painter:
+                PulseScreenLightPainter(progress: _progress, light: light)),
+      ),
+    );
+  }
 }
+
+/// A straight side of the lap: where it starts, which way it goes.
+typedef PulseEdge = ({Offset start, double angle, double length});
 
 @visibleForTesting
 class PulseScreenLightPainter extends CustomPainter {
-  PulseScreenLightPainter({required this.progress}) : super(repaint: progress);
+  PulseScreenLightPainter({required this.progress, required this.light})
+      : super(repaint: progress);
 
-  final Animation<double> progress;
+  final ValueNotifier<double> progress;
+
+  /// The light with its tail, lying flat: tail left, head right.
+  final ui.Image light;
+
+  static const _w = 512.0, _h = 64.0;
 
   /// The light's length, as a part of the lap.
-  static const _length = 0.22;
-  static const _layers = 14;
+  static const _length = 0.24;
+
+  static ui.Image drawLight() {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    const y = _h / 2;
+    void line(double width, double blur, Color color, double strength) {
+      canvas.drawLine(
+          const Offset(-20, y),
+          const Offset(_w - 22, y),
+          Paint()
+            ..strokeWidth = width
+            ..strokeCap = StrokeCap.round
+            ..maskFilter =
+                blur > 0 ? MaskFilter.blur(BlurStyle.normal, blur) : null
+            ..shader = ui.Gradient.linear(Offset.zero, const Offset(_w, 0), [
+              color.withValues(alpha: 0),
+              color.withValues(alpha: strength * 0.35),
+              color.withValues(alpha: strength),
+            ], const [
+              0,
+              0.6,
+              1
+            ]));
+    }
+
+    line(26, 9, PulseCard.goldEdge, 0.55);
+    line(12, 4, Color.lerp(PulseCard.goldEdge, Colors.white, 0.35)!, 0.8);
+    line(5, 0.6, Colors.white, 1);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(_w.toInt(), _h.toInt());
+    picture.dispose();
+    return image;
+  }
 
   /// The lap: from the bottom centre, clockwise, back to it.
-  static Path wayOf(Size size) {
+  static List<PulseEdge> edgesOf(Size size) {
     // A little in from the edge: many TVs cut a few pixels off.
     final inset = size.shortestSide * 0.008;
-    final r = size.shortestSide * 0.03;
-    final right = size.width - inset, bottom = size.height - inset;
-    return Path()
-      ..moveTo(size.width / 2, bottom)
-      ..lineTo(inset + r, bottom)
-      ..arcToPoint(Offset(inset, bottom - r), radius: Radius.circular(r))
-      ..lineTo(inset, inset + r)
-      ..arcToPoint(Offset(inset + r, inset), radius: Radius.circular(r))
-      ..lineTo(right - r, inset)
-      ..arcToPoint(Offset(right, inset + r), radius: Radius.circular(r))
-      ..lineTo(right, bottom - r)
-      ..arcToPoint(Offset(right - r, bottom), radius: Radius.circular(r))
-      ..lineTo(size.width / 2, bottom);
+    final w = size.width - 2 * inset, h = size.height - 2 * inset;
+    final bottom = size.height - inset, right = size.width - inset;
+    return [
+      (start: Offset(size.width / 2, bottom), angle: math.pi, length: w / 2),
+      (start: Offset(inset, bottom), angle: -math.pi / 2, length: h),
+      (start: Offset(inset, inset), angle: 0, length: w),
+      (start: Offset(right, inset), angle: math.pi / 2, length: h),
+      (start: Offset(right, bottom), angle: math.pi, length: w / 2),
+    ];
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     final v = progress.value;
     if (v <= 0 || v >= 1 || size.isEmpty) return;
-    final ui.PathMetric way = wayOf(size).computeMetrics().first;
+    final edges = edgesOf(size);
+    final lap = edges.fold(0.0, (sum, e) => sum + e.length);
+    final long = lap * _length;
     // The head reaches the end before the tail: the light runs out there.
-    final head = v * (1 + _length);
-    final fade = v < 0.1 ? v / 0.1 : 1.0;
-    final unit = size.shortestSide / 540;
-    final glow = Color.lerp(PulseCard.goldEdge, Colors.white, 0.25)!;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    // Layers that all end at the head, each starting a little later: they add
-    // up to a light that grows towards the head. (Short pieces end to end
-    // showed their seams as dashes.)
-    for (var i = 0; i < _layers; i++) {
-      final from = head - _length * math.pow(1 - i / _layers, 1.5);
-      if (from >= 1 || head <= 0) continue;
-      final layer = way.extractPath(
-          math.max(0, from) * way.length, math.min(1, head) * way.length);
-      for (final (width, color, alpha) in [
-        (32.0, glow, 0.010),
-        (22.0, glow, 0.016),
-        (14.0, glow, 0.028),
-        (7.0, glow, 0.07),
-        (3.0, Colors.white, 0.20),
-      ]) {
-        paint
-          ..strokeWidth = width * unit
-          ..color = color.withValues(alpha: alpha * fade);
-        canvas.drawPath(layer, paint);
+    final tail = v * (lap + long) - long;
+    final high = size.shortestSide / 540 * 26;
+    final paint = Paint()..filterQuality = FilterQuality.low;
+    var from = 0.0;
+    for (final e in edges) {
+      final a = math.max(tail, from),
+          b = math.min(tail + long, from + e.length);
+      if (b > a) {
+        canvas
+          ..save()
+          ..translate(e.start.dx, e.start.dy)
+          ..rotate(e.angle)
+          ..drawImageRect(
+              light,
+              Rect.fromLTRB(
+                  (a - tail) / long * _w, 0, (b - tail) / long * _w, _h),
+              Rect.fromLTRB(a - from, -high / 2, b - from, high / 2),
+              paint)
+          ..restore();
       }
+      from += e.length;
     }
   }
 
   @override
-  bool shouldRepaint(PulseScreenLightPainter old) => old.progress != progress;
+  bool shouldRepaint(PulseScreenLightPainter old) =>
+      old.progress != progress || old.light != light;
 }

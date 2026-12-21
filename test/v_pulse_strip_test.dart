@@ -1049,24 +1049,19 @@ void main() {
         Size(412, 915),
         Size(1024, 768)
       ]) {
-        final m = PulseScreenLightPainter.wayOf(size).computeMetrics().toList();
-        expect(m, hasLength(1));
-        final from = m.first.getTangentForOffset(0)!.position;
-        final to = m.first.getTangentForOffset(m.first.length)!.position;
-        expect(from.dx, closeTo(size.width / 2, .1));
-        expect(to.dx, closeTo(size.width / 2, .1));
-        expect(from.dy, greaterThan(size.height * .98));
-        expect(to.dy, from.dy);
-        final b = PulseScreenLightPainter.wayOf(size).getBounds();
-        final edge = size.shortestSide * .008;
-        for (final gap in [
-          b.left,
-          b.top,
-          size.width - b.right,
-          size.height - b.bottom
-        ]) {
-          expect(gap, closeTo(edge, .1));
+        final edges = PulseScreenLightPainter.edgesOf(size);
+        final gap = size.shortestSide * .008;
+        var at = Offset(size.width / 2, size.height - gap);
+        var lap = 0.0;
+        for (final e in edges) {
+          expect((e.start - at).distance, lessThan(.01),
+              reason: 'each side starts where the last one ended');
+          at = e.start + Offset.fromDirection(e.angle, e.length);
+          lap += e.length;
+          expect((Offset.zero & size).contains(at), isTrue);
         }
+        expect((at - edges.first.start).distance, lessThan(.01));
+        expect(lap, closeTo(2 * (size.width + size.height - 4 * gap), .01));
       }
       final light = find.byWidgetPredicate(
           (w) => w is CustomPaint && w.painter is PulseScreenLightPainter);
@@ -1075,6 +1070,22 @@ void main() {
       expect(light, findsOneWidget);
       await tester.pumpAndSettle();
       expect(light, findsNothing);
+
+      // A slow box (200 ms a frame, 1375 on the Homatics): still a whole lap,
+      // no jumps.
+      await tester.pumpWidget(_app(const PulseScreenLight(key: Key('slow'))));
+      var last = 0.0, frames = 0;
+      while (frames++ < 200) {
+        await tester.pump(const Duration(milliseconds: 200));
+        if (light.evaluate().isEmpty) break;
+        final v = (tester.widget<CustomPaint>(light).painter!
+                as PulseScreenLightPainter)
+            .progress
+            .value;
+        expect(v - last, lessThan(.06));
+        last = v;
+      }
+      expect(last, greaterThan(.97), reason: 'all the way round');
     });
   });
 }

@@ -139,6 +139,29 @@ Recent after 30 s), Android player, media_kit player, Multiview with several gam
 ### Task 4: the box (Antigravity builds, the owner tests)
 Section 9, and one evening of live soccer to check half-time, extra time and shootouts against 3b.
 
+### Task 5: see-through cards in team colours (Antigravity)
+Owner on box build 1375 (photo): "The card is blend and not a transparent pill style with teams colors as I was hoping."
+Folder `C:\Users\aarse\VesperTV-vpulse`: `git switch -c gemini/v-pulse-card claude/v-pulse`, then `flutter pub get`.
+Files: `lib/widgets/v_pulse/pulse_card.dart` and `test/v_pulse_card_look_test.dart` (new). Nothing else.
+1. Why it looks plain: the fill is almost solid black (`0xE3` / `0xD6` / `0xBD`) and the team colours are an 18-26 % wash that is gone by the middle.
+2. Wanted: a see-through pill. The match shows through; each team's own colour is clearly there (`TeamCardColors`, `tone`), rounder corners. Text stays
+   readable over bright grass, snow, ice and a dark picture: darken softly behind the text only, not the whole card.
+3. Keep: size, texts, badges, the pin, the "No signal" state, gold edge = playing, pale edge = target, the flash on a goal, the rest line.
+4. No `BackdropFilter`, no `ImageFiltered`, no repeating animation; soft parts are drawn once into a small picture and reused
+   (`TeamMatchBackground` in `team_match_card.dart` shows how; use it for ideas, don't change it).
+5. Show the owner pictures of 2-3 versions over a real bright and a real dark game picture (playing, target, plain; App State - MTSU, two teams with
+   the same colour, a missing logo) and **wait for the owner's choice** before you finish. Flutter can't blur the video behind the card: don't promise frosted glass.
+6. Don't touch `pulse_strip.dart`, `pulse_screen_light.dart`, the session or the player: Claude is in them.
+
+### Task 6: the help texts (GemBridge)
+Folder `C:\Users\aarse\VesperTV-gemini`: `git switch -c gemini/desktop-vpulse-help claude/v-pulse`.
+Files: `docs/remote.html`, `dev-notes/features.md`. Nothing else (`guide.json` is made by a script: Antigravity or Claude runs it).
+1. `remote.html`: rows for V-Pulse in the same form as the rows around them: what it is, the two ways in (player options, Sports Trak's V-Pulse button),
+   every button, and Settings > Always show. Take each key from the code (`VPulseKeys` in `lib/services/v_pulse_session.dart`), not from this plan.
+2. `features.md`: one section "V-Pulse": what the viewer gets, the rules (one stream, 0.7 s rest, a dead channel, Recent after 30 s, when a badge shows), the files.
+3. Say plainly: Android TV with a remote only for now; one provider connection is enough; only games with a matched channel show.
+4. Something in the code that looks wrong or differs from this plan: tell the owner, don't fix it.
+
 ## 9. Box test before anyone else gets it
 An evening with 5+ live games: skip 3 cards = exactly one channel opens; 20 flips in a row; a dead channel; a game ending while its
 card is focused; 1-connection account; holds on the Homatics and on a Fire TV remote; Hide scores on; frames while a 4K60 game plays.
