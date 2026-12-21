@@ -181,6 +181,9 @@ Nothing else: the engine is ready, no change in the session, the player, the str
 6. `remote.html` + `features.md`: one sentence each where the Hold Down menu is described. `features.md` also: the menu goes by itself after 6 s.
 7. Not in this task: a list of all channels, and changing a team's channel for good.
 
+### Task 8: Apple TV (Claude, 2026-12-21, done)
+`DesktopPlayerScreen` with the same mixin + `PulsePictureWatch`; see dev-notes/features.md "V-Pulse". Left: iPhone (touch), computers (mouse).
+
 ## 9. Box test before anyone else gets it
 An evening with 5+ live games: skip 3 cards = exactly one channel opens; 20 flips in a row; a dead channel; a game ending while its
 card is focused; 1-connection account; holds on the Homatics and on a Fire TV remote; Hide scores on; frames while a 4K60 game plays.

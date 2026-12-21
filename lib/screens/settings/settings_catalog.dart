@@ -2146,8 +2146,7 @@ class SettingsCatalog {
                 value: !_storage.getSportsHideRedZone(),
                 onChanged: (v) =>
                     _saveViewer(() => _storage.setSportsHideRedZone(!v))),
-            // V-Pulse is in Android's player only, so far.
-            if (!usesMediaKitTarget)
+            if (vPulseSupported)
               SettingsToggle(
                   id: 'v_pulse_always_show',
                   icon: Icons.bolt,

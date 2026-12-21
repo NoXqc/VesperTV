@@ -92,6 +92,7 @@ import '../services/catchup_session.dart';
 import '../services/catchup_resume.dart';
 import '../services/subtitle_tracks.dart' show languageName;
 import 'search_screen.dart';
+import 'v_pulse_player.dart';
 import 'sports_live_list_screen.dart' show showFullScreenGameStats;
 import '../widgets/gold_tag.dart';
 import '../services/desktop_stream_setup.dart';
@@ -102,6 +103,8 @@ import '../widgets/skip_segment_button.dart';
 import '../widgets/watch_game_button.dart';
 import '../services/watch_game_offer.dart';
 import '../services/desktop_player_control.dart';
+import '../services/pulse_picture_watch.dart';
+import '../services/stream_open_check.dart';
 import '../services/skip_segments.dart';
 import '../widgets/glass_menu.dart';
 import '../services/ios_pip.dart';
@@ -154,6 +157,7 @@ class DesktopPlayerScreen extends StatefulWidget {
     this.existingController,
     this.catchupAt,
     this.turnSideways = true,
+    this.vPulse = false,
   });
 
   final Channel channel;
@@ -190,6 +194,9 @@ class DesktopPlayerScreen extends StatefulWidget {
   /// False for the launch's resume, which nobody tapped (owner, 2026-11-19:
   /// the app went landscape by itself); Rotate still turns it.
   final bool turnSideways;
+
+  /// Apple TV, Sports Trak > V-Pulse: it starts with the player.
+  final bool vPulse;
 
   @override
   State<DesktopPlayerScreen> createState() => _DesktopPlayerScreenState();
@@ -240,6 +247,7 @@ class _DesktopLiveHistory {
 }
 
 class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
+    with VPulsePlayer<DesktopPlayerScreen>
     implements ChannelNumberTarget, RemotePlayerTarget, RemoteMpvScreen {
   // Not final: a stream AetherEngine can't open goes to a new mpv player
   // ([_useMpv]).
@@ -764,6 +772,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   void _onPlayingGameChanged() {
     if (mounted) setState(() {});
   }
+
+  bool get _sportsOff => context.read<StorageService>().getSportsOff();
 
   void _checkGame() {
     if (!mounted || !_isLive || _inCatchup) return;
@@ -1358,6 +1368,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       _controlsVisible = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _flashControls();
+      });
+    }
+    if (widget.vPulse && vPulseSupported) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) startPulse(on: widget.channel);
       });
     }
     DesktopPlayerControl.register(_control);
@@ -2466,6 +2481,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     if (_handedOffToMiniPlayer) stopFollowingPlaybackSpeed(_player);
     PlaybackSpeed.instance.closed();
     _segments.dispose();
+    _pulseWatch.stop();
+    disposePulse();
     DesktopPlayerControl.unregister(_control);
     WatchGameOffer.current.removeListener(_onWatchOfferChanged);
     PlayingGame.changes.removeListener(_onPlayingGameChanged);
@@ -2556,8 +2573,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     Navigator.of(context).pop();
   }
 
+  /// [record] false (V-Pulse): Recent and the history wait until the channel
+  /// was really watched ([pulseWatched]).
   Future<void> _switchTo(Channel channel,
-      {Duration? start, bool play = true}) async {
+      {Duration? start, bool play = true, bool record = true}) async {
     if (channel.url.isEmpty) {
       final resolve = widget.resolveQueued;
       Channel? resolved;
@@ -2582,20 +2601,72 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _catchupPlayer?.dispose();
     _livePausedAt = null;
     setState(() => _currentChannel = channel);
+    pulseChannelChanged(channel);
     _onGameChannel();
     await _openMedia(channel, start: start, play: play);
     if (!mounted) return;
     unawaited(WatchTracker.instance.startedChannel(channel));
     _siloPlaying();
     _applySeriesSubtitles();
-    if (_isLive && !_inCatchup) _recordLive(channel);
+    if (record && _isLive && !_inCatchup) _recordLive(channel);
     // See initState's identical call for why — keeps it current across a
     // channel switch too, not just the one this screen opened with.
     if (_isLive) {
       context.read<StorageService>().setLastChannelId(channel.id);
-      context.read<PlaybackService>().recordWatched(channel);
+      if (record) context.read<PlaybackService>().recordWatched(channel);
     }
   }
+
+  // --------------------------------------------------- V-Pulse (Apple TV)
+
+  @override
+  Channel? get pulseChannel => _currentChannel;
+
+  @override
+  FocusNode get pulseFocus => _rootFocus;
+
+  late final _pulseWatch = PulsePictureWatch(
+    look: () {
+      final state = _player.state;
+      return (
+        player: _player,
+        playing: state.playing,
+        buffering: state.buffering,
+        width: state.width,
+        position: state.position,
+        refused: (StreamOpenCheck.statusFor(_player) ?? 0) >= 400,
+      );
+    },
+    onPicture: () => pulseSaw(_currentChannel, failed: false, picture: true),
+    onFailed: () => pulseSaw(_currentChannel, failed: true, picture: false),
+  );
+
+  @override
+  void pulsePlay(Channel channel) {
+    unawaited(_switchTo(channel, record: false));
+    _pulseWatch.asked();
+  }
+
+  @override
+  void pulseWatched(Channel channel) {
+    if (_currentChannel.id != channel.id || !_isLive || _inCatchup) return;
+    _recordLive(channel);
+    context.read<PlaybackService>().recordWatched(channel);
+  }
+
+  @override
+  void pulseHideBars() {
+    _stopZapHud();
+    setState(() {
+      _controlsVisible = false;
+      _tvOptions = false;
+      _dataPoolOpen = false;
+    });
+  }
+
+  @override
+  Future<void> pulseMultiview(List<Channel> channels) =>
+      _openMultiview(channels: channels);
 
   /// An episode gets the subtitles chosen earlier in its series (same
   /// memory as Android's, see DesktopSubtitles.applyForSeries), and a
@@ -2801,6 +2872,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       case 'game_stats' when _statsGame != null:
         unawaited(_openGameStats());
         return;
+      case 'v_pulse' when live && vPulseSupported && !_sportsOff:
+        startPulse();
+        return;
       case 'episodes' when _hasEpisodeList:
         unawaited(_openEpisodes());
         return;
@@ -2933,7 +3007,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     if (_player.state.playing) await _player.pause();
   }
 
-  Future<void> _openMultiview() async {
+  /// [channels] (V-Pulse): one screen each, the first with the sound.
+  Future<void> _openMultiview({List<Channel> channels = const []}) async {
     if (!_isLive || _inCatchup) return;
     final channel = _currentChannel;
     _stopZapHud();
@@ -2959,7 +3034,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     }
     if (!mounted) return;
     final back = await Navigator.of(context).push<Channel>(MaterialPageRoute(
-        builder: (_) => DesktopMultiviewScreen(initialChannel: channel)));
+        builder: (_) => channels.isEmpty
+            ? DesktopMultiviewScreen(initialChannel: channel)
+            : DesktopMultiviewScreen(initialChannels: channels)));
     if (!mounted) return;
     _rootFocus.requestFocus();
     await _switchTo(back ?? channel);
@@ -4208,6 +4285,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 tile(Icons.scoreboard_outlined, tr('Game stats'),
                     () => unawaited(_openGameStats()))
               ),
+            if (live && vPulseSupported && !_sportsOff)
+              ('v_pulse', tile(Icons.bolt, tr('V-Pulse'), startPulse)),
             if (prefs.dataPool)
               (
                 'stream_info',
@@ -4812,6 +4891,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           _stopZapHud();
           setState(() => _controlsVisible = false);
           _rootFocus.requestFocus();
+        } else if (pulsing) {
+          pulseBack();
         } else {
           _handleBack();
         }
@@ -4822,6 +4903,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           focusNode: _rootFocus,
           autofocus: true,
           onKeyEvent: (_, event) {
+            if (pulseKey(event)) return KeyEventResult.handled;
             // Remote / computer: any key while the bar has focus keeps it up.
             if (event is KeyDownEvent && !_rootFocus.hasPrimaryFocus) {
               if (_tv) _armTvBarIdle();
@@ -5170,6 +5252,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 // Settings > Advanced > Data pool overlay: under the bars and
                 // menus, lifted over them.
                 if (!_inPip && !_pipStarting) _dataOverlay(playerClock),
+                if (pulsing)
+                  Positioned.fill(
+                      key: const ValueKey('pulse-layer'), child: pulseLayer()),
                 DesktopReconnectingBadge(
                     recovery: DesktopLiveRecovery.of(_player)),
                 if (_inPip || _pipStarting) _pipNotice(),

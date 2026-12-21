@@ -59,6 +59,10 @@ bool get isIosTarget =>
 /// App Store rules ([appStoreBuild]) and uses the TV layout.
 bool get isAppleTv => Platform.operatingSystem == 'tvos';
 
+/// Where the full-screen player has V-Pulse: Android's, and media_kit's on
+/// Apple TV. It needs a remote: not on iPhone or computers yet.
+bool get vPulseSupported => !usesMediaKitTarget || isAppleTv;
+
 /// media_kit's `Video` widget pauses its player when the app goes to the
 /// background and never resumes it. On an iPhone, Home or the lock screen
 /// then stopped every movie (owner, 2026-11-09): the app plays on in the

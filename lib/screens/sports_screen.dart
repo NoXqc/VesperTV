@@ -1226,7 +1226,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   /// once a live game has a channel. It stays then: the remote may be on it.
   bool _vPulseSeen = false;
   bool get _showVPulse {
-    if (_desktopSports || !context.read<AppPreferences>().isTelevision) {
+    if (!vPulseSupported || !context.read<AppPreferences>().isTelevision) {
       return false;
     }
     return _vPulseSeen = _vPulseSeen || _vPulseGames.isNotEmpty;
@@ -2673,6 +2673,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                   channel: channel,
                   existingPlayer: session?.$1,
                   existingController: session?.$2,
+                  vPulse: vPulse,
                 )));
         _refocusAfterFeed();
         return;
@@ -2721,9 +2722,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       if ((game != null || keepPreview) && _previewChannel?.id != channel.id) {
         return;
       }
-      await Navigator.of(origin).push(
-          PlayerPageRoute(
-              builder: (_) => PlayerScreen(channel: channel, vPulse: vPulse)));
+      await Navigator.of(origin).push(PlayerPageRoute(
+          builder: (_) => PlayerScreen(channel: channel, vPulse: vPulse)));
       _refocusAfterFeed();
     } finally {
       _fullScreenPending = false;

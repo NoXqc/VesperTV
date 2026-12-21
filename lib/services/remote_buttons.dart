@@ -219,8 +219,7 @@ enum PlayerArrow {
   /// tile is Android's only.
   static bool offered(String id) => switch (id) {
         'opt:external_player' => ExternalPlayer.onAndroid(),
-        // In Android's player only, so far.
-        'opt:v_pulse' => !usesMediaKitTarget,
+        'opt:v_pulse' => vPulseSupported,
         _ => true,
       };
 

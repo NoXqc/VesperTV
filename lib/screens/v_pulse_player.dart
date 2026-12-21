@@ -19,6 +19,7 @@ import '../services/sports_follows.dart';
 import '../services/storage_service.dart';
 import '../services/v_pulse_session.dart';
 import '../utils/app_store.dart';
+import '../utils/desktop_platform.dart';
 import '../utils/playback_modal_back_guard.dart';
 import '../widgets/game_highlights_sheet.dart';
 import '../widgets/v_pulse/pulse_menu.dart';
@@ -190,16 +191,27 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
     return asked == null || (since != null && !since.isBefore(asked));
   }
 
+  /// The player goes to [channel] now, whoever asked: one V-Pulse didn't
+  /// ask for ends it.
+  void pulseChannelChanged(Channel channel) {
+    final session = _session;
+    if (session == null || _covered || session.owns(channel.id)) return;
+    AppLog.add('VPulse: another channel was opened');
+    endPulse();
+  }
+
   /// What the player shows now. A channel V-Pulse didn't ask for (CH+, the
   /// number keys, an AI app) ends it: the viewer went somewhere else.
   void pulseSaw(Channel? channel,
       {required bool failed, required bool picture}) {
     final session = _session;
-    if (session == null || channel == null || _covered) return;
+    if (session == null || channel == null) return;
     if (failed) {
       session.channelFailed(channel.id);
     } else if (picture) {
       if (!session.owns(channel.id)) {
+        // Highlights over the player are no channel change.
+        if (_covered) return;
         AppLog.add('VPulse: another channel was opened');
         endPulse();
         return;
@@ -265,6 +277,10 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// Never in an App Store build. Android's player only: media_kit's opens a
+  /// second player over this one, with the game still playing under it.
+  static bool get _highlights => !kAppStoreBinary && !usesMediaKitTarget;
+
   Future<void> _menu() async {
     final session = _session;
     if (session == null || _covered) return;
@@ -279,7 +295,9 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
     PulseGame? highlights;
     // Clips of a game on now: only when there are some, never with Hide
     // scores (their titles give the game away).
-    final clips = !session.hideScores && GameHighlights.offeredLive(game.game)
+    final clips = _highlights &&
+            !session.hideScores &&
+            GameHighlights.offeredLive(game.game)
         ? GameHighlights.instance
             .forGame(game.game)
             .then((list) => list.isNotEmpty, onError: (Object _) => false)
@@ -289,7 +307,7 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
           controller: session,
           game: game,
           liveHighlights: clips,
-          onHighlights: kAppStoreBinary
+          onHighlights: !_highlights
               ? null
               : (id) => highlights =
                   session.games.where((g) => g.id == id).firstOrNull,
