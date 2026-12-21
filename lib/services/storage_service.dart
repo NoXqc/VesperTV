@@ -2132,9 +2132,7 @@ class StorageService {
 
   String getPaletteId() =>
       _prefs.getString(_vk(AppConstants.keyPaletteId)) ??
-      (newLookDefaults
-          ? 'dark_gold'
-          : AppConstants.cyberpunkPalettes.first.id);
+      (newLookDefaults ? 'dark_gold' : AppConstants.cyberpunkPalettes.first.id);
   Future<void> setPaletteId(String id) =>
       _prefs.setString(_vk(AppConstants.keyPaletteId), id);
 
@@ -2942,11 +2940,10 @@ class StorageService {
   /// [AppConstants.keyMyVodGroups]'s raw JSON (parsed by `UserVodGroups`);
   /// [viewerId]: another profile's (the streaming-service sort fills the
   /// groups of the profile that started it).
-  String? getMyVodGroups({String? viewerId}) => _prefs
-      .getString(_vk(AppConstants.keyMyVodGroups, viewerId: viewerId));
-  Future<void> setMyVodGroups(String json, {String? viewerId}) =>
-      _prefs.setString(
-          _vk(AppConstants.keyMyVodGroups, viewerId: viewerId), json);
+  String? getMyVodGroups({String? viewerId}) =>
+      _prefs.getString(_vk(AppConstants.keyMyVodGroups, viewerId: viewerId));
+  Future<void> setMyVodGroups(String json, {String? viewerId}) => _prefs
+      .setString(_vk(AppConstants.keyMyVodGroups, viewerId: viewerId), json);
 
   /// [AppConstants.keySortJob] (device-only).
   String? getSortJob() => _prefs.getString(AppConstants.keySortJob);

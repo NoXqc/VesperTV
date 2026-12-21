@@ -186,7 +186,8 @@ void main() {
 
     test('changing speed mid-story carries on from the part being read',
         () async {
-      final p0 = 'Headline about the new bridge. ${'First part sentence. ' * 12}';
+      final p0 =
+          'Headline about the new bridge. ${'First part sentence. ' * 12}';
       final p1 = 'Second section starts here. ${'Middle sentence. ' * 14}';
       final p2 = 'Third section continues. ${'Later sentence. ' * 14}';
       final p3 = 'Final section wraps up. ${'Closing sentence. ' * 14}';
@@ -205,8 +206,7 @@ void main() {
 
       // Change speed to 3x -> resumes from part 2, not part 0 (title).
       await NewsSpeech.instance.setRate(3.0, storage: storage);
-      final speakCalls =
-          calls.where((c) => c.method == 'speakNews').toList();
+      final speakCalls = calls.where((c) => c.method == 'speakNews').toList();
       expect(speakCalls, hasLength(2));
       final secondArgs = speakCalls[1].arguments as Map;
       final secondId = secondArgs['id'] as int;
@@ -271,6 +271,65 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('news-read-aloud')));
       await tester.pump();
       expect(find.byKey(const ValueKey('news-read-speed')), findsNothing);
+    });
+
+    testWidgets('the story ends under the open picker: Read it has the remote',
+        (tester) async {
+      await tester.pumpWidget(Provider<StorageService>.value(
+          value: storage,
+          child: MaterialApp(
+              navigatorObservers: [appRouteObserver],
+              home: Scaffold(
+                  body: NewsReadButton(
+                      storyKey: 's1',
+                      text: () => 'Hello there.',
+                      lang: 'en')))));
+      InkWell ink(String key) => tester.widget<InkWell>(find.descendant(
+          of: find.byKey(ValueKey(key)), matching: find.byType(InkWell)));
+      ink('news-read-aloud').focusNode!.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      ink('news-read-speed').focusNode!.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('news-speed-3.0')), findsOneWidget);
+
+      final speech = NewsSpeech.instance;
+      speech.debugSpeech('finished news ${speech.debugId}');
+      await tester.pumpAndSettle();
+      final spoken = calls.where((c) => c.method == 'speakNews').length;
+      await tester.tap(find.byKey(const ValueKey('news-speed-3.0')));
+      await tester.pumpAndSettle();
+      expect(storage.getNewsReadSpeed(), 3.0);
+      expect(calls.where((c) => c.method == 'speakNews').length, spoken,
+          reason: 'the story is over: nothing is read again');
+      expect(find.byKey(const ValueKey('news-read-speed')), findsNothing);
+      expect(ink('news-read-aloud').focusNode!.hasFocus, isTrue);
+    });
+
+    testWidgets('fits a narrow phone with a large font', (tester) async {
+      await storage.setNewsReadSpeed(0.75);
+      await tester.pumpWidget(Provider<StorageService>.value(
+          value: storage,
+          child: MaterialApp(
+              navigatorObservers: [appRouteObserver],
+              home: MediaQuery(
+                  data: const MediaQueryData(
+                      size: Size(320, 640), textScaler: TextScaler.linear(1.3)),
+                  child: Scaffold(
+                      body: Center(
+                          child: SizedBox(
+                              width: 288,
+                              child: NewsReadButton(
+                                  storyKey: 's1',
+                                  text: () => 'Hello there.',
+                                  lang: 'en'))))))));
+      await tester.tap(find.byKey(const ValueKey('news-read-aloud')));
+      await tester.pump();
+      expect(find.text('0.75x'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(

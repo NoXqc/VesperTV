@@ -196,9 +196,8 @@ class _NewsReaderScreenState extends State<NewsReaderScreen> {
                                                       '${story.key}#reader',
                                                   focusNode: _readFocus,
                                                   speedFocusNode: _speedFocus,
-                                                  text: () =>
-                                                      readerSpeechText(
-                                                          story, article),
+                                                  text: () => readerSpeechText(
+                                                      story, article),
                                                   lang: NewsSpeech.languageFor(
                                                       widget.service
                                                           .outletById(
