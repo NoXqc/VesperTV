@@ -7,11 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
+import 'package:nox_iptv/models/game_highlight.dart';
 import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/screens/multiview_screen.dart';
 import 'package:nox_iptv/screens/player_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/epg_service.dart';
+import 'package:nox_iptv/services/game_highlights.dart';
 import 'package:nox_iptv/services/multiview_sports.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playing_game.dart';
@@ -294,6 +296,111 @@ void main() {
       expect(find.byType(PulseCard), findsNWidgets(3), reason: 'still on');
       await tester.pump(const Duration(seconds: 31));
       expect(playback.watched, ['c3']);
+    });
+  });
+
+  GameHighlight clip(String id, int minute) => GameHighlight(
+      id: 'espn:$id',
+      title: id,
+      kind: HighlightKind.play,
+      source: 'ESPN',
+      url: 'http://x/$id.m3u8',
+      at: DateTime(2026, 12, 21, 15, minute));
+
+  testWidgets('clips of the live game: newest first, then back to the game',
+      (tester) async {
+    GameHighlights.instance.debugReset();
+    addTearDown(GameHighlights.instance.debugReset);
+    GameHighlights.instance.summaryOf = (_) async => SportsGameSummary(
+        videos: [clip('first', 10), clip('second', 20), clip('third', 30)]);
+    await run(tester, (playback) async {
+      final button = find.byKey(const ValueKey('pulse-menu-highlights'));
+      // The Up Next card's shared clock never stops: a pending timer here.
+      await tester
+          .element(find.byType(PlayerScreen))
+          .read<StorageService>()
+          .setUpNextMode('off');
+      await hold(tester, down);
+      expect(button, findsOneWidget);
+
+      // Back out of the list: the game plays on, not opened again.
+      await tester.tap(button);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      expect(tester.getTopLeft(find.text('third')).dy,
+          lessThan(tester.getTopLeft(find.text('first')).dy));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      expect(playback.plays, isEmpty);
+
+      // The second: the third follows, then the live game by itself.
+      await tester.pump(const Duration(seconds: 1));
+      await hold(tester, down);
+      await tester.tap(button);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      await tester.tap(find.text('second'));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(playback.currentChannel?.name, 'second');
+      expect(playback.nextUpChannel?.name, 'third');
+      final c = playback.controller!;
+      c.value = c.value.copyWith(isCompleted: true);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(playback.currentChannel?.name, 'second', reason: 'not the last');
+      c.value = c.value.copyWith(isCompleted: false);
+      await playback.play(playback.nextUpChannel!, recordHistory: false);
+      await tester.pump(const Duration(milliseconds: 100));
+      c.value = c.value.copyWith(isCompleted: true);
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(playback.plays.last, 'c1');
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(find.byType(PulseStrip), findsOneWidget, reason: 'V-Pulse is on');
+    });
+  });
+
+  testWidgets('Hide scores: no Highlights button on a live game',
+      (tester) async {
+    GameHighlights.instance.debugReset();
+    addTearDown(GameHighlights.instance.debugReset);
+    var asked = 0;
+    GameHighlights.instance.summaryOf = (_) async {
+      asked++;
+      return SportsGameSummary(videos: [clip('first', 10)]);
+    };
+    await run(tester, (playback) async {
+      final page = tester.element(find.byType(PlayerScreen));
+      await page.read<StorageService>().setSportsHideScores(true);
+      asked = 0;
+      await hold(tester, down);
+      expect(find.byType(PulseMenu), findsOneWidget);
+      expect(find.byKey(const ValueKey('pulse-menu-highlights')), findsNothing);
+      expect(asked, 0);
+    });
+  });
+
+  testWidgets('Hold Down opens the menu every time', (tester) async {
+    await run(tester, (playback) async {
+      for (var i = 0; i < 3; i++) {
+        await hold(tester, down);
+        expect(find.byType(PulseMenu), findsOneWidget, reason: 'time ${i + 1}');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle(const Duration(milliseconds: 50));
+        expect(find.byType(PulseMenu), findsNothing);
+        await tester.pump(const Duration(seconds: 1));
+      }
+    });
+  });
+
+  testWidgets('no clips yet: no Highlights button', (tester) async {
+    GameHighlights.instance.debugReset();
+    addTearDown(GameHighlights.instance.debugReset);
+    GameHighlights.instance.summaryOf = (_) async => const SportsGameSummary();
+    await run(tester, (playback) async {
+      await hold(tester, down);
+      expect(find.byType(PulseMenu), findsOneWidget);
+      expect(find.byKey(const ValueKey('pulse-menu-highlights')), findsNothing);
     });
   });
 

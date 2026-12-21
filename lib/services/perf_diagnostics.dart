@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show ProcessInfo;
 
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'db_busy.dart';
@@ -168,8 +169,8 @@ class PerfDiagnostics {
       final waits = await dbPings.round();
       final dbSlow = waits.any(DbPings.slow);
       if (stalls == 0 && !dbSlow) return;
-      final catalogSlow = waits.any((w) =>
-          w.startsWith('catalog=') && DbPings.slow(w));
+      final catalogSlow =
+          waits.any((w) => w.startsWith('catalog=') && DbPings.slow(w));
       // maxBuild: a stall that is one frame's build vs work between frames;
       // jobs: [task]s running in the window; rss: memory (a big GC on a
       // full heap also freezes the remote, LOG-3B5RGF had 0.8-1.8 s stalls
@@ -315,4 +316,30 @@ class _TimedElement extends StatelessElement {
     PerfDiagnostics.part(
         (widget as TimedSubtree).label, sw.elapsedMicroseconds);
   }
+}
+
+/// Times the layout and the painting of [child] (`<label>.layout`,
+/// `<label>.paint`): with [TimedSubtree] around it, what is left of a
+/// SlowFrame is neither (V-Pulse, 2026-12-21: ~1 s in one frame on some
+/// channel changes on the Homatics, the part unknown).
+class TimedRender extends SingleChildRenderObjectWidget {
+  const TimedRender(this.label, {super.key, super.child});
+  final String label;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _TimedBox(label);
+}
+
+class _TimedBox extends RenderProxyBox {
+  _TimedBox(this.label);
+  final String label;
+
+  @override
+  void performLayout() =>
+      PerfDiagnostics.timedPart('$label.layout', super.performLayout);
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      PerfDiagnostics.timedPart(
+          '$label.paint', () => super.paint(context, offset));
 }

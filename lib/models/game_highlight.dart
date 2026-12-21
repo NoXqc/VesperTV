@@ -17,6 +17,7 @@ class GameHighlight {
     this.brightcoveId,
     this.duration,
     this.thumbnail,
+    this.at,
   });
 
   /// Unique within its game: `<source>:<the source's id>`.
@@ -34,6 +35,9 @@ class GameHighlight {
   final Duration? duration;
   final String? thumbnail;
 
+  /// When it was put online, when the source says so (ESPN).
+  final DateTime? at;
+
   GameHighlight withUrl(String url) => GameHighlight(
       id: id,
       title: title,
@@ -42,7 +46,8 @@ class GameHighlight {
       url: url,
       brightcoveId: brightcoveId,
       duration: duration,
-      thumbnail: thumbnail);
+      thumbnail: thumbnail,
+      at: at);
 
   @override
   String toString() => 'GameHighlight($id, $kind, $title)';
@@ -79,5 +84,6 @@ GameHighlight? espnHighlight(Map v) {
         ? Duration(seconds: seconds.round())
         : null,
     thumbnail: v['thumbnail']?.toString(),
+    at: DateTime.tryParse(v['originalPublishDate']?.toString() ?? ''),
   );
 }

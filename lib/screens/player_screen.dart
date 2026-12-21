@@ -18,6 +18,7 @@ import '../services/app_preferences.dart';
 import '../services/epg_service.dart';
 import '../services/external_player.dart';
 import '../services/media_volume.dart';
+import '../services/perf_diagnostics.dart';
 import '../services/playback_service.dart';
 import '../services/playing_game.dart';
 import '../services/sports_channel_matcher.dart' show SportsChannelPicks;
@@ -723,9 +724,8 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   @override
-  Future<void> pulseMultiview(List<Channel> channels) => _openMultiview(
-      channels.first,
-      others: channels.skip(1).toList());
+  Future<void> pulseMultiview(List<Channel> channels) =>
+      _openMultiview(channels.first, others: channels.skip(1).toList());
 
   void _onPulsePlayback() {
     if (!pulsing) return;
@@ -2393,7 +2393,11 @@ class _PlayerScreenState extends State<PlayerScreen>
         builder: (context, inPip) => ValueListenableBuilder<bool>(
           valueListenable: TvSystemPip.instance.active,
           builder: (context, systemPip, _) =>
-              _buildPlayer(context, inPip || systemPip),
+              // The Send log's `Frames: ... parts(...)`: what a slow channel
+              // change spends its time on.
+              TimedSubtree('player',
+                  child: TimedRender('player',
+                      child: _buildPlayer(context, inPip || systemPip))),
         ),
       );
 
@@ -2601,13 +2605,17 @@ class _PlayerScreenState extends State<PlayerScreen>
                             Positioned.fill(
                               // See HomeScreen's identical fix for why this is
                               // keyed to the channel rather than const.
-                              child: VideoPlayerPane(
+                              child: TimedSubtree(
+                                'pane',
                                 key: ValueKey(channel.id),
-                                showControls: false,
-                                showEpgBar: false,
-                                fit: prefs.videoFit,
-                                fullScreen: !inPip,
-                                switchButtonFocusNode: _switchButtonFocus,
+                                child: VideoPlayerPane(
+                                  key: ValueKey(channel.id),
+                                  showControls: false,
+                                  showEpgBar: false,
+                                  fit: prefs.videoFit,
+                                  fullScreen: !inPip,
+                                  switchButtonFocusNode: _switchButtonFocus,
+                                ),
                               ),
                             ),
                             if (!inPip)
@@ -2645,7 +2653,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                                 ),
                               ),
                             if (pulsing && !inPip)
-                              Positioned.fill(child: pulseLayer()),
+                              Positioned.fill(
+                                  child: TimedSubtree('pulse',
+                                      child: pulseLayer())),
                             if (!inPip) ...[
                               // Top bar: back, current/next EPG line (live only), search,
                               // fullscreen toggle. Positioned has to be the outermost
