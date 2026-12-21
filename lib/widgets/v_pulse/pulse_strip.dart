@@ -498,7 +498,7 @@ class _PulseEntranceState extends State<PulseEntrance>
     final rise = _rise;
     final card = TeamCardSweep(
       focused: widget.lit && _up,
-      radius: 11,
+      radius: PulseCard.cornerRadius,
       child: widget.child,
     );
     // The same widgets above the card for its whole life: taking them away
