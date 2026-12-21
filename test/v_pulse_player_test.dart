@@ -1,6 +1,8 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +22,8 @@ import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:nox_iptv/widgets/player_options_order.dart';
 import 'package:nox_iptv/widgets/v_pulse/pulse_card.dart';
 import 'package:nox_iptv/widgets/v_pulse/pulse_menu.dart';
+import 'package:nox_iptv/widgets/v_pulse/pulse_strip.dart';
+import 'package:nox_iptv/widgets/v_pulse/pulse_screen_light.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
@@ -118,7 +122,7 @@ void main() {
 
   Future<void> run(
       WidgetTester tester, Future<void> Function(_Playback playback) check,
-      {bool vPulse = false}) async {
+      {bool vPulse = false, bool early = false}) async {
     final platform = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = _Platform();
     addTearDown(() => VideoPlayerPlatform.instance = platform);
@@ -167,6 +171,14 @@ void main() {
     if (!vPulse) PlayerOptionsOrder.activate('v_pulse');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
+    if (!early) {
+      // The light goes round first, then the cards rise.
+      for (var i = 0;
+          i < 40 && find.byType(PulseCard).evaluate().isEmpty;
+          i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
     await check(playback);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -197,6 +209,73 @@ void main() {
     await t.sendKeyUpEvent(key);
     await t.pump(const Duration(milliseconds: 300));
   }
+
+  testWidgets('the games are found, the light goes round, the cards rise',
+      (tester) async {
+    final found = Completer<List<LiveGameChannel>>();
+    MultiviewSports.debugGames = (_) => found.future;
+    await run(tester, early: true, (playback) async {
+      final light = find.byType(PulseScreenLight);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Looking for live games…'), findsOneWidget);
+      expect(light, findsNothing);
+
+      found.complete([_g('1'), _g('2'), _g('3')]);
+      await tester.pump();
+      await tester.pump();
+      expect(light, findsOneWidget);
+      expect(find.text('Looking for live games…'), findsNothing);
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 34));
+      }
+      expect(find.byType(PulseCard), findsNothing, reason: 'still going round');
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 34));
+      }
+      expect(find.byType(PulseCard), findsNWidgets(3));
+    });
+  });
+
+  testWidgets('one press of Back closes the menu only', (tester) async {
+    await run(tester, (playback) async {
+      await hold(tester, down);
+      expect(find.byType(PulseMenu), findsOneWidget);
+      // The cards hid themselves meanwhile.
+      await tester.pump(const Duration(milliseconds: 5100));
+      // The key, then Android's own Back for the same press.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.goBack,
+          physicalKey: PhysicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.goBack,
+          physicalKey: PhysicalKeyboardKey.escape);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(PulseMenu), findsNothing);
+      expect(find.byType(PulseStrip), findsOneWidget, reason: 'V-Pulse is on');
+      // A new press leaves V-Pulse.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(PulseStrip), findsNothing);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+    });
+  });
+
+  testWidgets('the menu goes by itself 6 s after the last key', (tester) async {
+    await run(tester, (playback) async {
+      await hold(tester, down);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.sendKeyEvent(right);
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.byType(PulseMenu), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(PulseMenu), findsNothing);
+      expect(find.byType(PulseStrip), findsOneWidget);
+    });
+  });
 
   testWidgets('Right twice skips a game: one channel, nothing in Recent yet',
       (tester) async {

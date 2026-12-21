@@ -27,7 +27,6 @@ class PulseStrip extends StatefulWidget {
     required this.controller,
     this.noSignalIds = const {},
     this.nextGameStart,
-    this.entranceDelay = Duration.zero,
     this.padding = const EdgeInsets.fromLTRB(24, 0, 24, 18),
   });
 
@@ -39,10 +38,6 @@ class PulseStrip extends StatefulWidget {
   /// Optional start time of the next upcoming game when [controller.games] is
   /// empty, shown as a compact pill at the bottom.
   final DateTime? nextGameStart;
-
-  /// The cards wait this long before they rise: the screen's light
-  /// (PulseScreenLight) is still on its way down to them.
-  final Duration entranceDelay;
 
   final EdgeInsetsGeometry padding;
 
@@ -69,7 +64,6 @@ class _PulseStripState extends State<PulseStrip> {
   /// comes back later is simply there.
   bool _entered = false;
   Timer? _entrance;
-  Duration _wait = Duration.zero;
 
   @override
   void initState() {
@@ -163,8 +157,7 @@ class _PulseStripState extends State<PulseStrip> {
     final c = widget.controller;
     final games = c.games;
     if (games.isNotEmpty && !_entered && _entrance == null) {
-      _wait = widget.entranceDelay;
-      _entrance = Timer(_wait + PulseEntrance.total, () {
+      _entrance = Timer(PulseEntrance.total, () {
         if (mounted) setState(() => _entered = true);
       });
     }
@@ -285,9 +278,8 @@ class _PulseStripState extends State<PulseStrip> {
                         key: ValueKey('pulse-card-${item.id}'),
                         turn: _entered
                             ? null
-                            : _wait +
-                                PulseEntrance.stagger *
-                                    math.min(index, maxInView),
+                            : PulseEntrance.stagger *
+                                math.min(index, maxInView),
                         child: _IsolatedPulseCard(spec: spec),
                       );
                     },
@@ -296,8 +288,7 @@ class _PulseStripState extends State<PulseStrip> {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (!_entered)
-                      _PulseTitle(time: _wait + PulseEntrance.total),
+                    if (!_entered) _PulseTitle(time: PulseEntrance.total),
                     cards,
                   ],
                 );

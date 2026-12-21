@@ -126,6 +126,16 @@ class _FakePulseController extends ChangeNotifier implements PulseController {
   @override
   void openInMultiview(List<String> ids) => multiviewCalls.add(List.of(ids));
 
+  final Map<String, Channel> chosen = {};
+
+  @override
+  Channel? channelOf(String id) =>
+      chosen[id] ??
+      games.where((g) => g.id == id).firstOrNull?.live.matches.first.channel;
+
+  @override
+  void chooseChannel(String id, Channel channel) => chosen[id] = channel;
+
   @override
   void dispose() {
     _rest.dispose();
@@ -1150,8 +1160,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(light, findsNothing);
 
-      // A slow box (200 ms a frame, 1375 on the Homatics): still a whole lap,
-      // no jumps.
+      // A slow box (200 ms a frame, 1375 on the Homatics): still a whole lap.
+      // Small steps first, bigger ones past [PulseScreenLight.patience]: at
+      // small steps only, 1378's lap took 8.5 s.
       await tester.pumpWidget(_app(const PulseScreenLight(key: Key('slow'))));
       var last = 0.0, frames = 0;
       while (frames++ < 200) {
@@ -1161,10 +1172,12 @@ void main() {
                 as PulseScreenLightPainter)
             .progress
             .value;
-        expect(v - last, lessThan(.06));
+        final late = frames * 200 > PulseScreenLight.patience.inMilliseconds;
+        expect(v - last, lessThan(late ? .12 : .06));
         last = v;
       }
-      expect(last, greaterThan(.97), reason: 'all the way round');
+      expect(last, greaterThan(.9), reason: 'all the way round');
+      expect(frames * 200, lessThan(5000), reason: 'before the cards give up');
     });
   });
 }

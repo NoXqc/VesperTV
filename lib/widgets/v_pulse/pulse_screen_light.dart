@@ -25,18 +25,23 @@ import 'pulse_card.dart';
 /// pieces). Box build 1375 drew blurred-looking lines anew each frame: "very
 /// laggy" on the owner's Homatics. Send log `VPulse: light` says how it ran.
 class PulseScreenLight extends StatefulWidget {
-  const PulseScreenLight({super.key});
+  const PulseScreenLight({super.key, this.onDone});
+
+  /// The lap is over (at once without a light): the cards come up.
+  final VoidCallback? onDone;
 
   /// As long as the card's own lap.
   static const duration = TeamCardSweep.duration;
-
-  /// The cards start to rise as the light comes down the last side.
-  static const lead = Duration(milliseconds: 950);
 
   /// One slow frame moves the light no further than this: on a busy box the
   /// lap takes longer, but it always goes all the way round (on 1375 the time
   /// was up before the light was).
   static const maxStep = Duration(milliseconds: 34);
+
+  /// Past [patience] it takes bigger steps: just after a start it crawled
+  /// for 8.5 s (1378).
+  static const patience = Duration(milliseconds: 2200);
+  static const hurriedStep = Duration(milliseconds: 110);
 
   @override
   State<PulseScreenLight> createState() => _PulseScreenLightState();
@@ -56,14 +61,17 @@ class _PulseScreenLightState extends State<PulseScreenLight>
     final step = elapsed - _last;
     _last = elapsed;
     if (_frames++ > 0) _slowest = math.max(_slowest, step.inMilliseconds);
-    _time +=
-        math.min(step.inMicroseconds, PulseScreenLight.maxStep.inMicroseconds) /
-            PulseScreenLight.duration.inMicroseconds;
+    final most = elapsed > PulseScreenLight.patience
+        ? PulseScreenLight.hurriedStep
+        : PulseScreenLight.maxStep;
+    _time += math.min(step.inMicroseconds, most.inMicroseconds) /
+        PulseScreenLight.duration.inMicroseconds;
     if (_time >= 1) {
       _ticker.stop();
       debugPrint('VPulse: light $_frames frames in '
           '${elapsed.inMilliseconds} ms, slowest $_slowest ms');
       setState(() => _done = true);
+      widget.onDone?.call();
       return;
     }
     _progress.value = Curves.easeInOut.transform(_time);
@@ -73,7 +81,14 @@ class _PulseScreenLightState extends State<PulseScreenLight>
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Quiet focus style, reduced motion: no light.
-    if (_done || _ticker.isActive || !TeamCardSweep.enabled(context)) return;
+    if (_done || _ticker.isActive) return;
+    if (!TeamCardSweep.enabled(context)) {
+      _done = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onDone?.call();
+      });
+      return;
+    }
     _light = PulseScreenLightPainter.drawLight();
     _ticker.start();
   }

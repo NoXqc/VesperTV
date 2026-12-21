@@ -216,6 +216,52 @@ void main() {
     });
   });
 
+  test('a dead channel reported as playing is never the one to go back to', () {
+    run((t, s, k) {
+      // While it opens, the player still says "playing" of the one before.
+      s.step(1);
+      s.goNow();
+      s.channelPlays('c2');
+      t.elapse(const Duration(seconds: 1));
+      s.channelFailed('c2');
+      expect(played, ['c2', 'c1']);
+      expect(s.playingId, 'eng.1:1');
+      // One that really played is.
+      s.step(2);
+      s.goNow();
+      s.channelPlays('c3');
+      t.elapse(const Duration(seconds: 4));
+      s.step(1);
+      s.goNow();
+      s.channelFailed('c4');
+      expect(played.last, 'c3');
+      expect(s.playingId, 'eng.1:3');
+    });
+  });
+
+  test('a chosen channel plays and is told to be remembered', () {
+    fakeAsync((t) {
+      final kept = <String>[], opened = <String>[];
+      final s = VPulseSession(
+          feed: () async => [
+                _g('1'),
+                _g('2', channels: ['a', 'b'])
+              ],
+          play: (c) => opened.add(c.id),
+          onChannelChosen: (g, c) => kept.add('${g.game.id}=${c.id}'));
+      s.start(_ch('c1'));
+      t.flushMicrotasks();
+      expect(s.channelOf('eng.1:2')!.id, 'a');
+      s.chooseChannel('eng.1:2', _ch('b'));
+      expect(opened, ['b']);
+      expect(kept, ['2=b']);
+      expect(s.channelOf('eng.1:2')!.id, 'b');
+      expect(s.playingId, 'eng.1:2');
+      s.dispose();
+      t.elapse(const Duration(seconds: 1));
+    });
+  });
+
   test('the channel before is still its own while the next one opens', () {
     run((t, s, k) {
       s.step(1);
