@@ -7111,7 +7111,6 @@ const Map<String, String> kPl = {
   "Type at least 3 letters to search programmes.":
       "Wpisz co najmniej 3 litery, aby wyszukać programy.",
   "Resume preview channel to full screen": "Wznów kanał podglądu na pełnym ekranie",
-  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Naciśnięcie lub przytrzymanie strzałki przywracające kanał podglądu lub w tle na pełny ekran (domyślnie Przytrzymaj W prawo).",
   "Hold Right": "Przytrzymaj W prawo",
   "Hold Left": "Przytrzymaj W lewo",
   "Hold Up": "Przytrzymaj W górę",
@@ -7120,6 +7119,8 @@ const Map<String, String> kPl = {
   "Navigation button": "Przycisk nawigacji",
   "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} zwykle szybko przewija listy. Gdy aktywny jest kanał podglądu lub w tle, przytrzymanie przywróci pełny ekran. Czy mimo to użyć {button}?",
   "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} służy zwykle do nawigacji po menu i przewodniku. Gdy aktywny jest kanał podglądu lub w tle, naciśnięcie przywróci pełny ekran. Czy mimo to użyć {button}?",
+  "Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).": "Naciśnięcie lub przytrzymanie przycisku przywracające kanał podglądu lub w tle na pełny ekran (domyślnie Przytrzymaj W prawo; Wstecz działa tylko w przewodniku).",
+  "In the live guide only": "Tylko w przewodniku na żywo",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -1651,6 +1651,7 @@ class StorageService {
     'left',
     'up',
     'down',
+    'back',
     'off',
   };
 

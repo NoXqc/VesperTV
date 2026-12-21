@@ -7281,7 +7281,6 @@ const Map<String, String> kPt = {
   "Type at least 3 letters to search programmes.":
       "Escreva pelo menos 3 letras para pesquisar programas.",
   "Resume preview channel to full screen": "Retomar canal em pré-visualização em ecrã inteiro",
-  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Toque ou pressão longa numa seta para voltar ao ecrã inteiro no canal em pré-visualização ou em segundo plano (Manter Direita por predefinição).",
   "Hold Right": "Manter Direita",
   "Hold Left": "Manter Esquerda",
   "Hold Up": "Manter Cima",
@@ -7290,6 +7289,8 @@ const Map<String, String> kPt = {
   "Navigation button": "Botão de navegação",
   "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} normalmente percorre listas rapidamente. Enquanto um canal em pré-visualização ou em segundo plano estiver ativo, mantê-lo premido voltará ao ecrã inteiro. Usar {button} mesmo assim?",
   "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} é normalmente usado para navegar nos menus e no guia. Enquanto um canal em pré-visualização ou em segundo plano estiver ativo, premi-lo voltará ao ecrã inteiro. Usar {button} mesmo assim?",
+  "Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).": "Toque ou pressão longa num botão para voltar ao ecrã inteiro no canal em pré-visualização ou em segundo plano (Manter Direita por predefinição; Voltar funciona apenas no guia).",
+  "In the live guide only": "Apenas no guia em direto",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

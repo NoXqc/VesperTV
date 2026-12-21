@@ -81,6 +81,10 @@ class LiveResumeHint extends StatefulWidget {
   static ResumeArrow get effectiveResumeArrow =>
       !holdRight.value ? ResumeArrow.off : resumeArrow.value;
 
+  /// True while the user is inside the Live TV guide (used so [ResumeArrow.back]
+  /// only advertises "Press Back to resume" where Back actually resumes).
+  static final ValueNotifier<bool> inLiveGuide = ValueNotifier(false);
+
   /// Ref-counted suppression for single-click arrow resume while Settings is
   /// open so binding a plain click arrow can never trap the user out of
   /// Settings navigation.
@@ -181,6 +185,7 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
     FocusManager.instance.addEarlyKeyEventHandler(_handleGlobalKey);
     LiveResumeHint.holdRight.addListener(_onHiddenChanged);
     LiveResumeHint.resumeArrow.addListener(_onHiddenChanged);
+    LiveResumeHint.inLiveGuide.addListener(_onHiddenChanged);
     LiveResumeHint._active = this;
   }
 
@@ -208,6 +213,7 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
     FocusManager.instance.removeEarlyKeyEventHandler(_handleGlobalKey);
     LiveResumeHint.holdRight.removeListener(_onHiddenChanged);
     LiveResumeHint.resumeArrow.removeListener(_onHiddenChanged);
+    LiveResumeHint.inLiveGuide.removeListener(_onHiddenChanged);
     if (LiveResumeHint._active == this) LiveResumeHint._active = null;
     _holdTimer?.cancel();
     super.dispose();
@@ -382,7 +388,8 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
           onTap: _resume,
           child: ResumePill(
               name: channel.name,
-              hint: ResumePill.forArrow(LiveResumeHint.effectiveResumeArrow)),
+              hint: ResumePill.forArrow(LiveResumeHint.effectiveResumeArrow,
+                  inGuide: LiveResumeHint.inLiveGuide.value)),
         ));
   }
 }
@@ -409,8 +416,20 @@ class ResumePill extends StatelessWidget {
   /// "Hold > to resume": the D-pad's Right.
   static Widget holdRight() => forArrow(ResumeArrow.holdRight);
 
-  /// Hint line matching the configured [ResumeArrow] (or empty when [ResumeArrow.off]).
-  static Widget forArrow(ResumeArrow arrow) {
+  /// Hint line matching the configured [ResumeArrow] (or empty when
+  /// [ResumeArrow.off], or [ResumeArrow.back] outside the live guide).
+  static Widget forArrow(ResumeArrow arrow, {bool inGuide = false}) {
+    if (arrow == ResumeArrow.back) {
+      if (!inGuide) return const SizedBox.shrink();
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(tr('Press '), style: _hintStyle),
+          Text(tr('Back'), style: _hintStyle),
+          Text(tr(' to resume'), style: _hintStyle),
+        ],
+      );
+    }
     final icon = arrow.arrowIcon;
     if (icon == null) return const SizedBox.shrink();
     return Row(

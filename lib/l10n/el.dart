@@ -7243,7 +7243,6 @@ const Map<String, String> kEl = {
   "Type at least 3 letters to search programmes.":
       "Πληκτρολογήστε τουλάχιστον 3 γράμματα για αναζήτηση προγραμμάτων.",
   "Resume preview channel to full screen": "Συνέχιση καναλιού προεπισκόπησης σε πλήρη οθόνη",
-  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Πάτημα ή κράτημα βέλους που επαναφέρει το ζωντανό κανάλι προεπισκόπησης ή παρασκηνίου σε πλήρη οθόνη (προεπιλογή: Κράτημα Δεξιά).",
   "Hold Right": "Κράτημα Δεξιά",
   "Hold Left": "Κράτημα Αριστερά",
   "Hold Up": "Κράτημα Πάνω",
@@ -7252,6 +7251,8 @@ const Map<String, String> kEl = {
   "Navigation button": "Κουμπί πλοήγησης",
   "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "Το {button} συνήθως κάνει γρήγορη κύλιση σε λίστες. Όσο είναι ενεργό ένα κανάλι προεπισκόπησης ή παρασκηνίου, κρατώντας το θα επιστρέφει σε πλήρη οθόνη. Να χρησιμοποιηθεί το {button} έτσι κι αλλιώς;",
   "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "Το {button} χρησιμοποιείται συνήθως για πλοήγηση στα μενού και στον οδηγό. Όσο είναι ενεργό ένα κανάλι προεπισκόπησης ή παρασκηνίου, πατώντας το θα επιστρέφει σε πλήρη οθόνη. Να χρησιμοποιηθεί το {button} έτσι κι αλλιώς;",
+  "Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).": "Πάτημα ή κράτημα κουμπιού που επαναφέρει το ζωντανό κανάλι προεπισκόπησης ή παρασκηνίου σε πλήρη οθόνη (προεπιλογή: Κράτημα Δεξιά· το Πίσω λειτουργεί μόνο από τον οδηγό).",
+  "In the live guide only": "Μόνο στον οδηγό ζωντανής TV",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

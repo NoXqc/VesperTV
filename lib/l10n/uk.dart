@@ -7097,7 +7097,6 @@ const Map<String, String> kUk = {
   "Type at least 3 letters to search programmes.":
       "Введіть щонайменше 3 літери для пошуку програм.",
   "Resume preview channel to full screen": "Розгорнути канал попереднього перегляду на весь екран",
-  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Натискання або утримання стрілки, яке повертає канал попереднього перегляду чи фоновий канал на весь екран (типово: Утримувати Вправо).",
   "Hold Right": "Утримувати Вправо",
   "Hold Left": "Утримувати Вліво",
   "Hold Up": "Утримувати Вгору",
@@ -7106,6 +7105,8 @@ const Map<String, String> kUk = {
   "Navigation button": "Кнопка навігації",
   "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} зазвичай швидко прокручує списки. Поки активний канал попереднього перегляду або фоновий канал, утримання повертатиме його на весь екран. Усе одно використовувати {button}?",
   "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} зазвичай використовується для навігації в меню та телегіді. Поки активний канал попереднього перегляду або фоновий канал, натискання повертатиме його на весь екран. Усе одно використовувати {button}?",
+  "Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).": "Натискання або утримання кнопки, яке повертає канал попереднього перегляду чи фоновий канал на весь екран (типово: Утримувати Вправо; Назад працює лише в телегіді).",
+  "In the live guide only": "Лише в телегіді",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

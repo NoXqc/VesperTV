@@ -7291,7 +7291,6 @@ const Map<String, String> kFr = {
   "Type at least 3 letters to search programmes.":
       "Tapez au moins 3 lettres pour rechercher des émissions.",
   "Resume preview channel to full screen": "Reprendre la chaîne en aperçu en plein écran",
-  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Pression ou appui long sur une flèche pour remettre en plein écran la chaîne en aperçu ou en arrière-plan (Maintenir Droite par défaut).",
   "Hold Right": "Maintenir Droite",
   "Hold Left": "Maintenir Gauche",
   "Hold Up": "Maintenir Haut",
@@ -7300,6 +7299,8 @@ const Map<String, String> kFr = {
   "Navigation button": "Bouton de navigation",
   "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} fait normalement défiler rapidement les listes. Tant qu’une chaîne en aperçu ou en arrière-plan est active, le maintenir reviendra en plein écran à la place. Utiliser {button} quand même ?",
   "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} sert normalement à naviguer dans les menus et le guide. Tant qu’une chaîne en aperçu ou en arrière-plan est active, appuyer dessus reviendra en plein écran à la place. Utiliser {button} quand même ?",
+  "Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).": "Pression ou appui long sur un bouton pour remettre en plein écran la chaîne en aperçu ou en arrière-plan (Maintenir Droite par défaut ; Retour fonctionne uniquement dans le guide).",
+  "In the live guide only": "Uniquement dans le guide TV",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

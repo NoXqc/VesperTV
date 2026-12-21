@@ -39,10 +39,12 @@ void main() {
     LiveResumeHint.pillPlace.value = 'middle';
     LiveResumeHint.holdRight.value = true;
     LiveResumeHint.resumeArrow.value = ResumeArrow.holdRight;
+    LiveResumeHint.inLiveGuide.value = false;
   });
   tearDown(() {
     LiveResumeHint.holdRight.value = true;
     LiveResumeHint.resumeArrow.value = ResumeArrow.holdRight;
+    LiveResumeHint.inLiveGuide.value = false;
     LiveResumeHint.pillEnabled.value = true;
     LiveResumeHint.pillPlace.value = 'middle';
     playback.dispose();
@@ -322,9 +324,14 @@ void main() {
       await storage.setResumeArrow('right');
       expect(storage.getResumeArrow(), 'right');
       expect(storage.getHoldRightResume(), isTrue);
+
+      await storage.setResumeArrow('back');
+      expect(storage.getResumeArrow(), 'back');
+      expect(storage.getHoldRightResume(), isTrue);
     });
 
-    testWidgets('pill hint follows holdLeft and click right', (tester) async {
+    testWidgets('pill hint follows holdLeft, click right, and guide-only Back',
+        (tester) async {
       LiveResumeHint.resumeArrow.value = ResumeArrow.holdLeft;
       await pump(tester);
       expect(find.text('Hold '), findsOneWidget);
@@ -335,6 +342,19 @@ void main() {
       await tester.pump();
       expect(find.text('Press '), findsOneWidget);
       expect(find.byIcon(Icons.keyboard_arrow_right), findsOneWidget);
+      expect(find.text(' to resume'), findsOneWidget);
+
+      // Back only advertises "Press Back to resume" while inside the live guide.
+      LiveResumeHint.resumeArrow.value = ResumeArrow.back;
+      LiveResumeHint.inLiveGuide.value = false;
+      await tester.pump();
+      expect(find.text('Back'), findsNothing);
+      expect(find.text(' to resume'), findsNothing);
+
+      LiveResumeHint.inLiveGuide.value = true;
+      await tester.pump();
+      expect(find.text('Press '), findsOneWidget);
+      expect(find.text('Back'), findsOneWidget);
       expect(find.text(' to resume'), findsOneWidget);
     });
 
@@ -351,7 +371,7 @@ void main() {
     });
 
     testWidgets(
-        'Remote setting warns only for navigation/fast-scroll arrows, never for full-screen player arrows',
+        'Remote setting warns only for navigation/fast-scroll arrows, never for full-screen player arrows or Back',
         variant: TargetPlatformVariant.only(TargetPlatform.android),
         (tester) async {
       final prefs = AppPreferences(storage);
@@ -395,14 +415,23 @@ void main() {
             'left',
             'up',
             'down',
+            'back',
             'off',
           ]);
-      // Only Hold Right carries the Default subtitle (no player-arrow conflict subtitles).
+      // Hold Right carries 'Default'; Back carries 'In the live guide only'; others have no subtitle.
       expect(resumeChoice.options.first.subtitle, 'Default');
-      expect(resumeChoice.options.skip(1).every((o) => o.subtitle == null),
+      expect(
+          resumeChoice.options
+              .firstWhere((o) => o.value == 'back')
+              .subtitle,
+          'In the live guide only');
+      expect(
+          resumeChoice.options
+              .where((o) => o.value != 'hold_right' && o.value != 'back')
+              .every((o) => o.subtitle == null),
           isTrue);
 
-      // Hold Left, Hold Right (even though Hold Right in player = Sources), and Off save with no warning.
+      // Hold Left, Hold Right (even though Hold Right in player = Sources), Back, and Off save with no warning.
       resumeChoice.onPick('hold_left');
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
@@ -413,6 +442,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(storage.getResumeArrow(), 'hold_right');
+
+      resumeChoice.onPick('back');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(storage.getResumeArrow(), 'back');
+      expect(LiveResumeHint.resumeArrow.value, ResumeArrow.back);
 
       resumeChoice.onPick('off');
       await tester.pumpAndSettle();

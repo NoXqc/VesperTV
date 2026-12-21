@@ -7173,7 +7173,6 @@ const Map<String, String> kDe = {
   "Type at least 3 letters to search programmes.":
       "Gib mindestens 3 Buchstaben ein, um Sendungen zu suchen.",
   "Resume preview channel to full screen": "Vorschaukanal im Vollbild fortsetzen",
-  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Pfeiltaste (kurz drücken oder halten), die den Vorschau- oder Hintergrund-Live-Kanal wieder im Vollbild öffnet (standardmäßig Rechts halten).",
   "Hold Right": "Rechts halten",
   "Hold Left": "Links halten",
   "Hold Up": "Oben halten",
@@ -7182,6 +7181,8 @@ const Map<String, String> kDe = {
   "Navigation button": "Navigationstaste",
   "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} scrollt normalerweise schnell durch Listen. Solange ein Vorschau- oder Hintergrundkanal aktiv ist, kehrt das Halten stattdessen zum Vollbild zurück. {button} trotzdem verwenden?",
   "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} wird normalerweise zum Navigieren in Menüs und im TV-Guide verwendet. Solange ein Vorschau- oder Hintergrundkanal aktiv ist, kehrt ein Druck stattdessen zum Vollbild zurück. {button} trotzdem verwenden?",
+  "Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).": "Taste (kurz drücken oder halten), die den Vorschau- oder Hintergrund-Live-Kanal wieder im Vollbild öffnet (standardmäßig Rechts halten; Zurück funktioniert nur im TV-Guide).",
+  "In the live guide only": "Nur im Live-TV-Guide",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

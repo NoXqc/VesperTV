@@ -234,6 +234,7 @@ enum ResumeArrow {
   left('left', 'Left', PlayerArrow.left, false),
   up('up', 'Up', PlayerArrow.up, false),
   down('down', 'Down', PlayerArrow.down, false),
+  back('back', 'Back', null, false),
   off('off', 'Off', null, false);
 
   const ResumeArrow(this.id, this.label, this.arrow, this.hold);

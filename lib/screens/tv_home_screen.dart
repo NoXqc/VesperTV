@@ -82,6 +82,7 @@ import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../widgets/play_on_tv_sheet.dart';
 import '../services/user_groups.dart';
+import '../services/remote_buttons.dart';
 import '../services/storage_service.dart';
 import '../services/tracker_sync.dart';
 import '../services/tuliprox.dart';
@@ -5335,8 +5336,29 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
   }
 
+  /// When Settings > Backup & devices > Remote > "Resume preview channel to
+  /// full screen" is set to Back, pressing Back inside the Live TV guide
+  /// jumps straight back to full screen (other screens keep normal Back; Left
+  /// arrow still navigates from the guide to the groups column).
+  bool _tryBackResumeFromGuide() {
+    if (_tab != 'TV' ||
+        LiveResumeHint.effectiveResumeArrow != ResumeArrow.back) {
+      return false;
+    }
+    final playback = context.read<PlaybackService>();
+    final current = playback.currentChannel;
+    if (current != null &&
+        (current.isLive || playback.catchup != null) &&
+        playback.controller != null &&
+        !playback.isFullscreenActive) {
+      unawaited(_openPreviewFullScreen(current));
+      return true;
+    }
+    return LiveResumeHint.resumeNow();
+  }
+
   /// Shared by system Back and the wide-layout touch arrow.
-  void _handleBack() {
+  void _handleBack({bool fromTouchBar = false}) {
     if (ModalRoute.of(context)?.isCurrent != true) return;
     ++_browseFocusRequest;
     // Back mid "Move Up / Down" just finishes the move.
@@ -5384,6 +5406,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           _exitLiveSearch();
           return;
         }
+        if (!fromTouchBar && _tryBackResumeFromGuide()) return;
         setState(() => _phonePage = 1);
       } else if (_phonePage == 0) {
         setState(() => _phonePage = 1);
@@ -5416,6 +5439,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // "quit filtering," not "keep it applied but hide the keyboard."
     if (_timelineKeyboardScope.hasFocus) {
       _closeTimelineFilter(toGuide: true);
+      return;
+    }
+    if (!fromTouchBar && _focusDepth == 2 && _tryBackResumeFromGuide()) {
       return;
     }
     // Back in the Timeline guide while it looks at another time (the past
@@ -5840,6 +5866,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     for (final timer in _pendingHideTimers.values) {
       timer.cancel();
     }
+    LiveResumeHint.inLiveGuide.value = false;
     super.dispose();
   }
 
@@ -9500,6 +9527,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             : null;
     // Only the phone layout has that preview (it sets its own state).
     if (!_compact) _syncPreviewHint(false);
+    _syncLiveGuideResumeHint(playlist);
     _fullVideo = _tab == 'TV' &&
         showTimelineGuide &&
         prefs.guideFullVideo &&
@@ -9631,7 +9659,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                   onBack: !_compact &&
                                           !prefs.isTelevision &&
                                           _focusDepth > 0
-                                      ? _handleBack
+                                      ? () => _handleBack(fromTouchBar: true)
                                       : null,
                                   showClock: prefs.showClock),
                             ),
@@ -10254,6 +10282,24 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   bool _previewHintWanted = false;
   VoidCallback? _releasePreviewHint;
 
+  bool _liveGuideResumeWanted = false;
+
+  void _syncLiveGuideResumeHint(PlaylistManager playlist) {
+    final want = !_previewCovered &&
+        _tab == 'TV' &&
+        (_compact ? _phonePage == 2 : _focusDepth == 2) &&
+        !_timelineFilterActive &&
+        !_inLiveSearch(playlist);
+    _liveGuideResumeWanted = want;
+    if (want != LiveResumeHint.inLiveGuide.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        LiveResumeHint.inLiveGuide.value =
+            _liveGuideResumeWanted && !_previewCovered;
+      });
+    }
+  }
+
   /// A screen is pushed over this one: the preview isn't visible there, so
   /// the pill comes back (Sports etc. hide it themselves).
   bool _previewCovered = false;
@@ -10265,6 +10311,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     AppleTvMenu.setAtRoot(false);
     ++_browseFocusRequest;
     _previewCovered = true;
+    LiveResumeHint.inLiveGuide.value = false;
     _releasePreviewHint?.call();
     _releasePreviewHint = null;
   }

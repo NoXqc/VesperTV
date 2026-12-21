@@ -7279,7 +7279,6 @@ const Map<String, String> kIt = {
   "Type at least 3 letters to search programmes.":
       "Digita almeno 3 lettere per cercare programmi.",
   "Resume preview channel to full screen": "Riprendi canale in anteprima a schermo intero",
-  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Pressione breve o prolungata di una freccia per riportare a schermo intero il canale in anteprima o in background (Tieni premuto Destra per impostazione predefinita).",
   "Hold Right": "Tieni premuto Destra",
   "Hold Left": "Tieni premuto Sinistra",
   "Hold Up": "Tieni premuto Su",
@@ -7288,6 +7287,8 @@ const Map<String, String> kIt = {
   "Navigation button": "Tasto di navigazione",
   "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} normalmente scorre rapidamente gli elenchi. Finché è attivo un canale in anteprima o in background, tenerlo premuto tornerà invece a schermo intero. Usare {button} comunque?",
   "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} è normalmente usato per navigare nei menu e nella guida. Finché è attivo un canale in anteprima o in background, premerlo tornerà invece a schermo intero. Usare {button} comunque?",
+  "Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).": "Pressione breve o prolungata di un tasto per riportare a schermo intero il canale in anteprima o in background (Tieni premuto Destra per impostazione predefinita; Indietro funziona solo dalla guida).",
+  "In the live guide only": "Solo nella guida live",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -3122,7 +3122,7 @@ class SettingsCatalog {
             icon: Icons.fullscreen,
             title: tr('Resume preview channel to full screen'),
             help: tr(
-                'Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).'),
+                'Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).'),
             options: [
               for (final choice in ResumeArrow.values)
                 SettingsOption(
@@ -3130,7 +3130,9 @@ class SettingsCatalog {
                   tr(choice.label),
                   subtitle: choice == ResumeArrow.holdRight
                       ? tr('Default')
-                      : null,
+                      : (choice == ResumeArrow.back
+                          ? tr('In the live guide only')
+                          : null),
                 ),
             ],
             selected: _storage.getResumeArrow(),
@@ -3234,6 +3236,7 @@ class SettingsCatalog {
   String? _resumeArrowWarning(ResumeArrow choice) => switch (choice) {
         ResumeArrow.holdRight ||
         ResumeArrow.holdLeft ||
+        ResumeArrow.back ||
         ResumeArrow.off =>
           null,
         ResumeArrow.holdUp || ResumeArrow.holdDown => tr(

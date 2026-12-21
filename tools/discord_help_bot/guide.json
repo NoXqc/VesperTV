@@ -272,10 +272,10 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
-    "id": "fd1a493adab1df1b",
+    "id": "bbaaf6507c4840cf",
     "category": "Live TV",
-    "title": "Choose which arrow (press or hold) resumes full screen, or use a spare button",
-    "answer": "Pick any arrow click or hold (Hold Right by default, or Off) for Resume preview channel to full screen in Settings → Backup & devices → Remote; picking an arrow normally used for menu navigation or fast list scrolling warns you and asks to confirm (player-only arrow assignments are unaffected). You can also teach a spare remote button Resume the last channel , or turn off Hold Right to resume in Settings → Advanced → Info and tips (the reminder pill then shows just the channel's name).",
+    "title": "Choose which button (press or hold) resumes full screen, or use a spare button",
+    "answer": "Pick any arrow click or hold (Hold Right by default), Back (works from the live guide only — Left arrow still moves from the guide to the groups), or Off for Resume preview channel to full screen in Settings → Backup & devices → Remote; picking an arrow normally used for menu navigation or fast list scrolling warns you and asks to confirm (player-only arrow assignments are unaffected). You can also teach a spare remote button Resume the last channel , or turn off Hold Right to resume in Settings → Advanced → Info and tips (the reminder pill then shows just the channel's name).",
     "controls": "Settings → Backup & devices → Remote → Resume preview channel to full screen · Remote buttons → Resume the last channel ANDROID",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },

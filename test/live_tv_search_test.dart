@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/epg_program.dart';
 import 'package:nox_iptv/models/m3u_group.dart';
+import 'package:nox_iptv/screens/player_screen.dart';
 import 'package:nox_iptv/screens/tv_home_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
@@ -12,11 +13,13 @@ import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/programme_reminders.dart';
+import 'package:nox_iptv/services/remote_buttons.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/live_search.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/live_resume_hint.dart';
 import 'package:nox_iptv/widgets/vesper_keyboard.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -529,6 +532,67 @@ void main() {
       expect(find.byKey(const ValueKey('live-search-group')), findsOneWidget);
       expect(FocusManager.instance.primaryFocus?.debugLabel,
           'live-search-group-row');
+
+      await finishPlayback(tester);
+    });
+
+    testWidgets(
+        'ResumeArrow.back: Back resumes full screen from the Guide only; Left arrow still goes from Guide to Groups',
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+        (tester) async {
+      LiveResumeHint.holdRight.value = true;
+      LiveResumeHint.resumeArrow.value = ResumeArrow.back;
+      addTearDown(() {
+        LiveResumeHint.resumeArrow.value = ResumeArrow.holdRight;
+        LiveResumeHint.inLiveGuide.value = false;
+      });
+
+      await pumpHome(tester, isTv: true, viewMode: 'timeline');
+
+      // Tap Sports group, then use D-pad Right -> Right to enter the Timeline guide (depth 2).
+      await tester.tap(find.text('Sports'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(LiveResumeHint.inLiveGuide.value, isTrue);
+
+      // Select TSN 1 to start preview playback while staying in the Guide.
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(playback.currentChannel?.id, _sports1.id);
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(LiveResumeHint.inLiveGuide.value, isTrue);
+
+      // Left arrow on the current programme still goes from Guide -> Groups (does NOT resume).
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(LiveResumeHint.inLiveGuide.value, isFalse);
+
+      // Back from Groups does NOT resume full screen (Back resume is Guide-only).
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerScreen), findsNothing);
+
+      // Re-enter Groups -> Guide (Right -> Right), then Back from the Guide resumes full screen!
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(LiveResumeHint.inLiveGuide.value, isTrue);
+      expect(playback.currentChannel?.id, _sports1.id);
+      expect(playback.controller, isNotNull);
+      expect(playback.isFullscreenActive, isFalse);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(LiveResumeHint.inLiveGuide.value, isFalse);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'player-root');
+      expect(playback.isFullscreenActive, isTrue);
+      expect(find.byType(PlayerScreen, skipOffstage: false), findsOneWidget);
 
       await finishPlayback(tester);
     });
