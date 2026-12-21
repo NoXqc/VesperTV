@@ -252,4 +252,95 @@ void main() {
       expect(tmdb.requests, hasLength(2));
     });
   });
+
+  group('unified VOD tab reordering (own groups + provider categories)', () {
+    test('my_groups reorder puts provider categories above custom folders and own_position bottom works',
+        () async {
+      await call({'action': 'create', 'group': 'Netflix'});
+      await call({'action': 'create', 'group': 'Disney+'});
+
+      // list shows tab_order with own groups first by default.
+      final initial = await call({'action': 'list'});
+      expect(
+          [for (final e in initial['tab_order'] as List) (e as Map)['name']],
+          ['Netflix', 'Disney+', 'Action', 'Kids', 'XXX Night']);
+
+      // reorder with explicit mixed order: provider categories first, then custom folders.
+      final reordered = await call({
+        'action': 'reorder',
+        'order': ['Kids', 'Action', 'Disney+', 'Netflix'],
+      });
+      expect(reordered['error'], isNull, reason: '$reordered');
+      expect(
+          [for (final e in reordered['order'] as List) (e as Map)['name']],
+          ['Kids', 'Action', 'Disney+', 'Netflix', 'XXX Night']);
+
+      // own_position: bottom puts ALL provider categories above custom folders.
+      final ownBottom =
+          await call({'action': 'reorder', 'own_position': 'bottom'});
+      expect(ownBottom['error'], isNull, reason: '$ownBottom');
+      expect(
+          [for (final e in ownBottom['order'] as List) (e as Map)['name']],
+          ['Kids', 'Action', 'XXX Night', 'Disney+', 'Netflix']);
+
+      // reset restores default (own groups above provider categories).
+      final reset = await call({'action': 'reorder', 'reset': true});
+      expect(reset['reset'], isTrue);
+      expect(
+          [for (final e in reset['order'] as List) (e as Map)['name']],
+          ['Disney+', 'Netflix', 'Action', 'Kids', 'XXX Night']);
+    });
+
+    test('my_groups move and groups tool move both move provider categories above custom folders',
+        () async {
+      await call({'action': 'create', 'group': 'Netflix'});
+      await call({'action': 'create', 'group': 'Disney+'});
+
+      // my_groups move: move multiple provider categories to top above Netflix & Disney+.
+      final batch = await call({
+        'action': 'move',
+        'groups': ['Kids', 'Action'],
+        'to': 'top',
+      });
+      expect(batch['error'], isNull, reason: '$batch');
+      expect(
+          [for (final e in batch['order'] as List) (e as Map)['name']],
+          ['Kids', 'Action', 'Netflix', 'Disney+', 'XXX Night']);
+
+      // my_groups move: move custom folder Disney+ before Action.
+      final cross = await call({
+        'action': 'move',
+        'group': 'Disney+',
+        'to': 'before',
+        'target': 'Action',
+      });
+      expect(cross['error'], isNull, reason: '$cross');
+      expect(
+          [for (final e in cross['order'] as List) (e as Map)['name']],
+          ['Kids', 'Disney+', 'Action', 'Netflix', 'XXX Night']);
+
+      // groups tool (what ChatGPT often calls): move 'XXX Night' before 'Kids' (top),
+      // and list shows unified order with own: true markers.
+      final viaGroups = await box.call('groups', {
+        'tab': 'movies',
+        'action': 'move',
+        'group': 'XXX Night',
+        'to': 'before',
+        'target': 'Disney+',
+      });
+      expect(viaGroups['error'], isNull, reason: '$viaGroups');
+
+      final listed =
+          await box.call('groups', {'tab': 'movies', 'action': 'list'});
+      expect(
+          [for (final g in listed['groups'] as List) (g as Map)['name']],
+          ['Kids', 'XXX Night', 'Disney+', 'Action', 'Netflix']);
+      expect(
+          (listed['groups'] as List)
+              .where((g) => (g as Map)['own'] == true)
+              .map((g) => (g as Map)['name'])
+              .toList(),
+          ['Disney+', 'Netflix']);
+    });
+  });
 }

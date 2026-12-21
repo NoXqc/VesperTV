@@ -73,7 +73,13 @@ final _myGroupsTool = VesperTool(
       'categories: the tab\'s categories with counts. titles: a page (up to '
       '500) of a category\'s titles, or the whole section\'s: ref, title, '
       'year, TMDB id. list / create / add (refs, up to 500 a call) / remove '
-      '/ rename / delete / order / move as above. streaming: where up to 100 '
+      '/ rename / delete / order / move / reorder. Own VOD groups and '
+      'provider categories share one unified tab order: move accepts any own '
+      'group or provider category (group or groups, to top / bottom / up / '
+      'down / before / after target / position), and reorder places a list '
+      'of own groups and/or provider categories first (order), moves all own '
+      'groups above or below provider categories (own_position: top / '
+      'bottom), or resets (reset: true). streaming: where up to 100 '
       'titles stream in the viewer\'s country (TMDB watch providers, data by '
       'JustWatch; needs the viewer\'s TMDB key). sort_by_service: the app '
       'sorts a category, several or the whole section into one group per '
@@ -96,6 +102,7 @@ final _myGroupsTool = VesperTool(
           'delete',
           'order',
           'move',
+          'reorder',
           'rename',
           'categories',
           'titles',
@@ -112,8 +119,37 @@ final _myGroupsTool = VesperTool(
         'enum': ['tv', 'movies', 'series'],
         'description': 'tv (default): live groups. movies / series: the own '
             'Movies / TV Shows groups and the actions categories, titles, '
-            'streaming, sort_by_service, job_status, job_stop, '
+            'reorder, streaming, sort_by_service, job_status, job_stop, '
             'hide_categories, show_categories.',
+      },
+      'groups': {
+        'type': 'array',
+        'items': {'type': 'string'},
+        'description': 'tab movies / series, move: several own groups and/or '
+            'provider categories to move together in order.',
+      },
+      'target': {
+        'type': 'string',
+        'description': 'tab movies / series, move before / after: the own '
+            'group or provider category to put them before or after.',
+      },
+      'order': {
+        'type': 'array',
+        'items': {'type': 'string'},
+        'description': 'tab movies / series, reorder: own groups and/or '
+            'provider categories to place first, in that exact order (the rest '
+            'follow in their current order).',
+      },
+      'own_position': {
+        'type': 'string',
+        'enum': ['top', 'bottom'],
+        'description': 'tab movies / series, reorder: put all own groups '
+            'above (top) or below (bottom) the provider categories.',
+      },
+      'reset': {
+        'type': 'boolean',
+        'description': 'tab movies / series, reorder: true resets to the '
+            'default order (own groups first, then provider categories).',
       },
       'category': {
         'type': 'string',

@@ -304,6 +304,72 @@ void main() {
     expect(playlist.vodGroupTitles('vod'), isEmpty);
     expect(groupRow('Netflix'), findsNothing);
   });
+
+  testWidgets(
+      'reorganize own VOD groups and provider categories together via Move to Top and Move Up / Down',
+      (tester) async {
+    final playlist = await pumpMovies(tester);
+    // Initially custom folder Netflix is above provider category Movie group 0
+    // in both the groups column and the poster rows.
+    expect(
+        tester.getTopLeft(groupRow('Netflix')).dy,
+        lessThan(tester.getTopLeft(groupRow('Movie group 0')).dy));
+    expect(
+        tester.getTopLeft(find.widgetWithText(SectionLabel, 'Netflix (2)')).dy,
+        lessThan(tester
+            .getTopLeft(find.widgetWithText(SectionLabel, 'Movie group 0 (1)'))
+            .dy));
+
+    // Hold OK on provider category Movie group 0 > Move to Top:
+    // jumps ABOVE custom folder Netflix in both rail and poster rows!
+    await tester.longPress(groupRow('Movie group 0'));
+    await settle(tester);
+    await tester.tap(find.text('Move to Top'));
+    await settle(tester);
+    expect(
+        tester.getTopLeft(groupRow('Movie group 0')).dy,
+        lessThan(tester.getTopLeft(groupRow('Netflix')).dy));
+    expect(
+        tester
+            .getTopLeft(find.widgetWithText(SectionLabel, 'Movie group 0 (1)'))
+            .dy,
+        lessThan(tester
+            .getTopLeft(find.widgetWithText(SectionLabel, 'Netflix (2)'))
+            .dy));
+    expect(saved(playlist).of('vod').displayOrder.first,
+        VodGroupList.categoryOrderRef('p', 'Movie group 0'));
+
+    // Hold OK on custom folder Netflix > Move to Top:
+    // returns Netflix above Movie group 0 in both rail and poster rows.
+    await tester.longPress(groupRow('Netflix'));
+    await settle(tester);
+    expect(find.text('Move Up / Down'), findsOneWidget);
+    expect(find.text('Move to Top'), findsOneWidget);
+    await tester.tap(find.text('Move to Top'));
+    await settle(tester);
+    expect(
+        tester.getTopLeft(groupRow('Netflix')).dy,
+        lessThan(tester.getTopLeft(groupRow('Movie group 0')).dy));
+    expect(
+        tester.getTopLeft(find.widgetWithText(SectionLabel, 'Netflix (2)')).dy,
+        lessThan(tester
+            .getTopLeft(find.widgetWithText(SectionLabel, 'Movie group 0 (1)'))
+            .dy));
+
+    // Hold OK on custom folder Netflix > Move Up / Down, press Down, then Enter:
+    // slides Netflix below Movie group 0!
+    await tester.longPress(groupRow('Netflix'));
+    await settle(tester);
+    await tester.tap(find.text('Move Up / Down'));
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester);
+    expect(
+        tester.getTopLeft(groupRow('Movie group 0')).dy,
+        lessThan(tester.getTopLeft(groupRow('Netflix')).dy));
+  });
 }
 
 late StorageService lastStorage;

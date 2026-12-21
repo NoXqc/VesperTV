@@ -82,6 +82,7 @@ import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../widgets/play_on_tv_sheet.dart';
 import '../services/user_groups.dart';
+import '../services/user_vod_groups.dart';
 import '../services/remote_buttons.dart';
 import '../services/storage_service.dart';
 import '../services/tracker_sync.dart';
@@ -1568,6 +1569,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               child: Text(tr('Expand catalog')),
             ),
             TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('move'),
+              child: Text(tr('Move Up / Down')),
+            ),
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('move_top'),
+              child: Text(tr('Move to Top')),
+            ),
+            TvDialogOption(
               onPressed: () => Navigator.of(context).pop('rename'),
               child: Text(tr('Rename…')),
             ),
@@ -1597,6 +1606,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     switch (choice) {
       case 'expand':
         _expandMyVodGroup(title);
+      case 'move':
+        setState(() {
+          _movingGroupKey = _groupKey(_myVodGroupsId, title);
+          _movingGroupType = kind;
+        });
+      case 'move_top':
+        await _moveGroupToTop(_myVodGroupsId, title, kind);
       case 'rename':
         final name = await askGroupRename(context, title);
         if (name == null || name.trim().isEmpty || !mounted) return;
@@ -1624,6 +1640,27 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
   }
 
+  Widget _myVodGroupRailRow(VodGroup g,
+      {required bool collapsed, required bool showCounts}) {
+    final rowKey = _groupKey(_myVodGroupsId, g.title);
+    return _GroupRow(
+      key: ValueKey(rowKey),
+      icon: Icons.bookmarks_rounded,
+      label: g.title,
+      count: showCounts ? g.count : null,
+      selected: false,
+      collapsed: collapsed,
+      fontSize: _groupFontSize,
+      onTap: () => _openMyVodGroup(g.title),
+      onLongPress: () => _showMyVodGroupOptions(g.title),
+      moving: _movingGroupKey == rowKey,
+      onMove: (delta) => _moveGroupStep(_myVodGroupsId, g.title, delta),
+      onMoveDone: _endGroupMove,
+      focusOnBuild: _focusGroupKeyOnBuild == rowKey,
+      onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
+    );
+  }
+
   /// The own groups in the Movies / TV Shows groups column, after All.
   List<Widget> _myVodGroupRailRows(PlaylistManager playlist,
       {required bool collapsed, required bool showCounts}) {
@@ -1633,125 +1670,103 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // after an AI listed them).
     unawaited(playlist.ensureVodGroupsRead());
     return [
-        for (final g in playlist.vodGroupsOf(_vodKind))
-          _GroupRow(
-            key: ValueKey(_groupKey(_myVodGroupsId, g.title)),
-            icon: Icons.bookmarks_rounded,
-            label: g.title,
-            count: showCounts ? g.count : null,
-            selected: false,
-            collapsed: collapsed,
-            fontSize: _groupFontSize,
-            onTap: () => _openMyVodGroup(g.title),
-            onLongPress: () => _showMyVodGroupOptions(g.title),
-            focusOnBuild:
-                _focusGroupKeyOnBuild == _groupKey(_myVodGroupsId, g.title),
-            onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
-          ),
-      ];
+      for (final g in playlist.vodGroupsOf(_vodKind))
+        _myVodGroupRailRow(g, collapsed: collapsed, showCounts: showCounts),
+    ];
   }
 
-  /// The own groups' rows after Favourites, posters like a category's
-  /// (each group's first titles, `PlaylistManager.vodGroupItems`). Hold OK
-  /// on a title: its menu with Remove from {group} first.
-  ({List<Widget> rows, List<({String playlistId, String title})> keys})
-      _buildMyVodGroupRows(PlaylistManager playlist,
-          {required int firstRowIndex}) {
+  /// Builds a single own Movies / TV Shows group's poster row (or null when
+  /// empty), so Movies and TV Shows can interleave own groups and provider
+  /// categories in unified display order.
+  Widget? _buildMyVodGroupRow(PlaylistManager playlist, VodGroup g,
+      {required int rowIndex}) {
     final kind = _vodKind;
-    unawaited(playlist.ensureVodGroupRows(kind));
+    final items = playlist.vodGroupItems(kind, g.title);
+    if (items.isEmpty) return null;
     final storage = context.read<StorageService>();
-    final rows = <Widget>[];
-    final keys = <({String playlistId, String title})>[];
-    for (final g in playlist.vodGroupsOf(kind)) {
-      final items = playlist.vodGroupItems(kind, g.title);
-      if (items.isEmpty) continue;
-      final title = g.title;
-      final rowKey = _keyForGroup(_myVodGroupsId, title);
-      final rowIndex = firstRowIndex + rows.length;
-      keys.add((playlistId: _myVodGroupsId, title: title));
-      void focused() {
-        _ensureRowVisible(rowKey);
-        _setFocusedBrowseRow(rowIndex);
-      }
+    final title = g.title;
+    final rowKey = _keyForGroup(_myVodGroupsId, title);
+    void focused() {
+      _ensureRowVisible(rowKey);
+      _setFocusedBrowseRow(rowIndex);
+    }
 
-      rows.add(KeyedSubtree(
-        key: rowKey,
-        child: _CategoryRow<Object>(
-          title: '$title (${g.count})',
-          items: items,
-          itemBuilder: (o, index) {
-            final focusNode = index == 0
-                ? _firstPosterFocusNodeForGroup(_myVodGroupsId, title)
-                : null;
-            if (o is XtreamSeries) {
-              return PosterCard(
-                title: o.name,
-                imageUrl: o.coverUrl,
-                rating: o.rating,
-                cardWidth: _browsePosterWidth,
-                cardPosterHeight: _browsePosterHeight,
-                wideStyle: _wideBrowseCards,
-                backdropUrl: o.anyBackdropUrl,
-                artKey: o.id,
-                loadBackdrop: _seriesBackdropLoader(o),
-                tapToPreview: _touchPreview,
-                focusNode: focusNode,
-                isFavorite: o.isFavorite,
-                onToggleFavorite: () => _holdSeries(o, ownGroup: title),
-                onTap: () => _openSeries(o,
-                    groupPlaylistId: _myVodGroupsId, groupTitle: title),
-                onFocusGained: () {
-                  _updateBrowseFocus(
-                    playlist: playlist,
-                    id: o.id,
-                    title: o.name,
-                    imageUrl: o.coverUrl,
-                    backdropUrl: o.anyBackdropUrl,
-                    backdropOf: () => o.anyBackdropUrl,
-                    fetchDescription: () =>
-                        playlist.getHeroSeriesDescription(o),
-                  );
-                  focused();
-                },
-              );
-            }
-            final c = o as Channel;
+    return KeyedSubtree(
+      key: rowKey,
+      child: _CategoryRow<Object>(
+        title: '$title (${g.count})',
+        items: items,
+        itemBuilder: (o, index) {
+          final focusNode = index == 0
+              ? _firstPosterFocusNodeForGroup(_myVodGroupsId, title)
+              : null;
+          if (o is XtreamSeries) {
             return PosterCard(
-              title: c.name,
-              imageUrl: c.logoUrl,
-              rating: c.rating,
-              watched: storage.isFullyWatched(c.id),
-              progressFraction: storage.getWatchedFraction(c.id),
+              title: o.name,
+              imageUrl: o.coverUrl,
+              rating: o.rating,
               cardWidth: _browsePosterWidth,
               cardPosterHeight: _browsePosterHeight,
               wideStyle: _wideBrowseCards,
-              backdropUrl: c.anyBackdropUrl,
-              artKey: c.id,
-              loadBackdrop: _movieBackdropLoader(c),
+              backdropUrl: o.anyBackdropUrl,
+              artKey: o.id,
+              loadBackdrop: _seriesBackdropLoader(o),
               tapToPreview: _touchPreview,
               focusNode: focusNode,
-              isFavorite: c.isFavorite,
-              onToggleFavorite: () => _holdMovie(c, ownGroup: title),
-              onTap: () => _openMovie(c,
+              isFavorite: o.isFavorite,
+              onToggleFavorite: () => _holdSeries(o, ownGroup: title),
+              onTap: () => _openSeries(o,
                   groupPlaylistId: _myVodGroupsId, groupTitle: title),
               onFocusGained: () {
                 _updateBrowseFocus(
                   playlist: playlist,
-                  id: c.id,
-                  title: c.name,
-                  imageUrl: c.logoUrl,
-                  backdropUrl: c.anyBackdropUrl,
-                  backdropOf: () => c.anyBackdropUrl,
-                  fetchDescription: () => playlist.getHeroVodDescription(c),
+                  id: o.id,
+                  title: o.name,
+                  imageUrl: o.coverUrl,
+                  backdropUrl: o.anyBackdropUrl,
+                  backdropOf: () => o.anyBackdropUrl,
+                  fetchDescription: () =>
+                      playlist.getHeroSeriesDescription(o),
                 );
                 focused();
               },
             );
-          },
-        ),
-      ));
-    }
-    return (rows: rows, keys: keys);
+          }
+          final c = o as Channel;
+          return PosterCard(
+            title: c.name,
+            imageUrl: c.logoUrl,
+            rating: c.rating,
+            watched: storage.isFullyWatched(c.id),
+            progressFraction: storage.getWatchedFraction(c.id),
+            cardWidth: _browsePosterWidth,
+            cardPosterHeight: _browsePosterHeight,
+            wideStyle: _wideBrowseCards,
+            backdropUrl: c.anyBackdropUrl,
+            artKey: c.id,
+            loadBackdrop: _movieBackdropLoader(c),
+            tapToPreview: _touchPreview,
+            focusNode: focusNode,
+            isFavorite: c.isFavorite,
+            onToggleFavorite: () => _holdMovie(c, ownGroup: title),
+            onTap: () => _openMovie(c,
+                groupPlaylistId: _myVodGroupsId, groupTitle: title),
+            onFocusGained: () {
+              _updateBrowseFocus(
+                playlist: playlist,
+                id: c.id,
+                title: c.name,
+                imageUrl: c.logoUrl,
+                backdropUrl: c.anyBackdropUrl,
+                backdropOf: () => c.anyBackdropUrl,
+                fetchDescription: () => playlist.getHeroVodDescription(c),
+              );
+              focused();
+            },
+          );
+        },
+      ),
+    );
   }
 
   /// Playlist editor quick edit: '' (or the provider's own name) removes
@@ -1901,10 +1916,31 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   String? _movingGroupKey;
   String _movingGroupType = 'tv';
 
+  bool _useUnifiedVodMove(PlaylistManager playlist, String type) =>
+      (type == 'vod' || type == 'series') &&
+      (playlist.vodGroupsOf(type).isNotEmpty ||
+          playlist.hasVodDisplayOrder(type));
+
+  List<String> _shownVodOrderRefs(PlaylistManager playlist, String type) {
+    final entries =
+        playlist.orderedVodEntries(type, _browseRailGroups(playlist));
+    return [for (final e in entries) e.orderRef];
+  }
+
   Future<void> _moveGroupStep(
       String playlistId, String title, int delta) async {
     final playlist = context.read<PlaylistManager>();
-    if (playlistId == _myGroupsId) {
+    if (_useUnifiedVodMove(playlist, _movingGroupType)) {
+      final ref = playlistId == _myVodGroupsId
+          ? VodGroupList.ownOrderRef(title)
+          : VodGroupList.categoryOrderRef(playlistId, title);
+      await playlist.moveVodSectionEntry(
+        _movingGroupType,
+        ref,
+        delta,
+        shown: _shownVodOrderRefs(playlist, _movingGroupType),
+      );
+    } else if (playlistId == _myGroupsId) {
       await playlist.moveUserGroup(title, delta);
     } else if (_movingGroupType == 'tv' && playlist.mixGroupPlaylists) {
       await playlist.moveMixedGroup(playlistId, title, delta,
@@ -2012,7 +2048,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Future<void> _moveGroupToTop(
       String playlistId, String title, String type) async {
     final playlist = context.read<PlaylistManager>();
-    if (type == 'tv' && playlist.mixGroupPlaylists) {
+    if (_useUnifiedVodMove(playlist, type)) {
+      final shown = _shownVodOrderRefs(playlist, type);
+      final ref = playlistId == _myVodGroupsId
+          ? VodGroupList.ownOrderRef(title)
+          : VodGroupList.categoryOrderRef(playlistId, title);
+      await playlist.moveVodSectionEntry(type, ref, -shown.length,
+          shown: shown);
+    } else if (type == 'tv' && playlist.mixGroupPlaylists) {
       final column = _liveColumnGroups(playlist);
       await playlist.moveMixedGroup(playlistId, title, -column.length,
           shown: column);
@@ -11841,8 +11884,51 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
 
     final history = !context.watch<AppPreferences>().hideBrowseHistory;
-    final myGroups = _myVodGroupRailRows(playlist,
-        collapsed: collapsed, showCounts: showCounts);
+    final kind = _vodKind;
+    unawaited(playlist.ensureVodGroupsRead());
+    final hasUnifiedOrder = playlist.hasVodDisplayOrder(kind);
+    final myGroups = hasUnifiedOrder
+        ? const <Widget>[]
+        : _myVodGroupRailRows(playlist,
+            collapsed: collapsed, showCounts: showCounts);
+    final multiPlaylist = {for (final g in groups) g.playlistId}.length > 1;
+    Widget categoryRailRow(M3uGroup group, {bool showPlaylistDetail = false}) =>
+        _GroupRow(
+          key: ValueKey(_groupKey(group.playlistId, group.title)),
+          icon: _groupLockIcon(playlist, group) ?? Icons.grid_view_rounded,
+          label: group.shownTitle,
+          detail: showPlaylistDetail
+              ? playlist.playlistNameFor(group.playlistId)
+              : null,
+          count: showCounts &&
+                  !playlist.isGroupLockedNow(group.playlistId, group.title) &&
+                  !group.isHidden
+              ? playlist.browseGroupCount(kind, group.playlistId, group.title)
+              : null,
+          selected: false,
+          collapsed: collapsed,
+          fontSize: _groupFontSize,
+          isFavorited: playlist.isGroupFavorited(group.playlistId, group.title),
+          isPendingHide: _isPendingHide(
+              playlist, group.playlistId, group.title, group.type),
+          onTap: () => _ifGroupOpen(playlist, group, () {
+            if (context.read<AppPreferences>().expandedBrowse) {
+              _openExpandedCatalog(kind, group.playlistId, group.title);
+            } else {
+              _leaveWhatsNewThen(
+                  () => _scrollToBrowseGroup(group.playlistId, group.title));
+            }
+          }, category: kind),
+          onLongPress: () => _showGroupOptions(group.playlistId, group.title,
+              category: kind),
+          moving: _movingGroupKey == _groupKey(group.playlistId, group.title),
+          onMove: (delta) =>
+              _moveGroupStep(group.playlistId, group.title, delta),
+          onMoveDone: _endGroupMove,
+          focusOnBuild: _focusGroupKeyOnBuild ==
+              _groupKey(group.playlistId, group.title),
+          onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
+        );
     final playlistsRow = _playlistsRow(allGroups, groups, playlist,
         collapsed: collapsed,
         rowsAbove: (whatsNew ? 4 : 3) +
@@ -11940,51 +12026,25 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             onLongPress: _allMenu,
           ),
         ),
-        // The viewer's own Movies / TV Shows groups (an AI made them).
-        ...myGroups,
-        if (playlistsRow != null) playlistsRow,
-        ..._groupRowsWithPlaylistDividers(
-          groups,
-          playlist,
-          collapsed: collapsed,
-          rowBuilder: (group) => _GroupRow(
-            key: ValueKey(_groupKey(group.playlistId, group.title)),
-            icon: _groupLockIcon(playlist, group) ?? Icons.grid_view_rounded,
-            label: group.shownTitle,
-            count: showCounts &&
-                    !playlist.isGroupLockedNow(
-                        group.playlistId, group.title) &&
-                    !group.isHidden
-                ? playlist.browseGroupCount(_tab == 'Movies' ? 'vod' : 'series',
-                    group.playlistId, group.title)
-                : null,
-            selected: false,
+        if (hasUnifiedOrder) ...[
+          if (playlistsRow != null) playlistsRow,
+          for (final entry in playlist.orderedVodEntries(kind, groups))
+            if (entry.own case final own?)
+              _myVodGroupRailRow(own,
+                  collapsed: collapsed, showCounts: showCounts)
+            else if (entry.category case final cat?)
+              categoryRailRow(cat, showPlaylistDetail: multiPlaylist),
+        ] else ...[
+          // The viewer's own Movies / TV Shows groups (an AI made them).
+          ...myGroups,
+          if (playlistsRow != null) playlistsRow,
+          ..._groupRowsWithPlaylistDividers(
+            groups,
+            playlist,
             collapsed: collapsed,
-            fontSize: _groupFontSize,
-            isFavorited:
-                playlist.isGroupFavorited(group.playlistId, group.title),
-            isPendingHide: _isPendingHide(
-                playlist, group.playlistId, group.title, group.type),
-            onTap: () => _ifGroupOpen(playlist, group, () {
-              if (context.read<AppPreferences>().expandedBrowse) {
-                _openExpandedCatalog(_tab == 'Movies' ? 'vod' : 'series',
-                    group.playlistId, group.title);
-              } else {
-                _leaveWhatsNewThen(
-                    () => _scrollToBrowseGroup(group.playlistId, group.title));
-              }
-            }, category: _tab == 'Movies' ? 'vod' : 'series'),
-            onLongPress: () => _showGroupOptions(group.playlistId, group.title,
-                category: _tab == 'Movies' ? 'vod' : 'series'),
-            moving: _movingGroupKey == _groupKey(group.playlistId, group.title),
-            onMove: (delta) =>
-                _moveGroupStep(group.playlistId, group.title, delta),
-            onMoveDone: _endGroupMove,
-            focusOnBuild: _focusGroupKeyOnBuild ==
-                _groupKey(group.playlistId, group.title),
-            onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
+            rowBuilder: (group) => categoryRailRow(group),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -14639,89 +14699,97 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         },
       ),
     );
-    // The viewer's own groups, after Favourites (not in the Favourites
-    // view).
-    final mine = _showFavorites
-        ? (
-            rows: const <Widget>[],
-            keys: const <({String playlistId, String title})>[]
-          )
-        : _buildMyVodGroupRows(playlist,
-            firstRowIndex: aboveFavorites + favorites.rows.length);
-    final topRows = aboveFavorites + favorites.rows.length + mine.rows.length;
+    // Own groups and provider categories in unified display order (Favourites
+    // view shows only starred items and favourited provider categories).
+    if (!_showFavorites) unawaited(playlist.ensureVodGroupRows('vod'));
+    final sectionRows = <Widget>[];
+    final sectionKeys = <({String playlistId, String title})>[];
+    final baseIndex = aboveFavorites + favorites.rows.length;
+    final entries = _showFavorites
+        ? [for (final g in groupsWithItems) VodSectionEntry.category(g)]
+        : playlist.orderedVodEntries('vod', groupsWithItems);
+    for (final entry in entries) {
+      if (entry.own case final own?) {
+        final row = _buildMyVodGroupRow(playlist, own,
+            rowIndex: baseIndex + sectionRows.length);
+        if (row != null) {
+          sectionKeys.add((playlistId: _myVodGroupsId, title: own.title));
+          sectionRows.add(row);
+        }
+        continue;
+      }
+      final group = entry.category!;
+      final rowIndex = baseIndex + sectionRows.length;
+      sectionKeys.add((playlistId: group.playlistId, title: group.title));
+      sectionRows.add(KeyedSubtree(
+        key: _keyForGroup(group.playlistId, group.title),
+        child: _CategoryRow<Channel>(
+          // The real category size (which can be well past the
+          // _maxItemsPerCategory render cap that group.channels.length
+          // is limited to) when known — see
+          // PlaylistManager.vodCategoryTotalCount's doc comment.
+          title:
+              '${group.shownTitle} (${playlist.vodCategoryTotalCount(group.playlistId, group.title) ?? group.channels.length})${groupSuffix(group)}',
+          items: group.channels,
+          itemBuilder: (c, index) => PosterCard(
+            title: c.name,
+            imageUrl: c.logoUrl,
+            rating: c.rating,
+            watched: storage.isFullyWatched(c.id),
+            progressFraction: storage.getWatchedFraction(c.id),
+            cardWidth: _browsePosterWidth,
+            cardPosterHeight: _browsePosterHeight,
+            wideStyle: _wideBrowseCards,
+            backdropUrl: c.anyBackdropUrl,
+            artKey: c.id,
+            loadBackdrop: _movieBackdropLoader(c),
+            tapToPreview: _touchPreview,
+            focusNode: index == 0
+                ? _firstPosterFocusNodeForGroup(group.playlistId, group.title)
+                : null,
+            isFavorite: c.isFavorite,
+            onToggleFavorite: () => _holdMovie(c),
+            onTap: () => _openMovie(c,
+                groupPlaylistId: group.playlistId, groupTitle: group.title),
+            onFocusGained: () {
+              _updateBrowseFocus(
+                playlist: playlist,
+                id: c.id,
+                title: c.name,
+                imageUrl: c.logoUrl,
+                backdropUrl: c.anyBackdropUrl,
+                backdropOf: () => c.anyBackdropUrl,
+                fetchDescription: () => playlist.getHeroVodDescription(c),
+              );
+              _ensureRowVisible(_keyForGroup(group.playlistId, group.title));
+              _setFocusedBrowseRow(rowIndex);
+            },
+          ),
+        ),
+      ));
+    }
     // See _browseRowKeys' doc comment — parallel to `rows` below, same
     // order (Continue Watching first when present, then Favourites, then
-    // one entry per category), rebuilt fresh on every call.
+    // own groups + categories in unified display order), rebuilt fresh.
     _browseRowKeys = [
       if (continueRow != null) null,
       if (watchRow != null) (playlistId: '', title: _watchListRowTitle),
       ...favorites.keys,
-      ...mine.keys,
-      for (final group in groupsWithItems)
-        (playlistId: group.playlistId, title: group.title),
+      ...sectionKeys,
     ];
     return _buildBrowseScaffold(
       rows: [
         if (continueRow != null) continueRow,
         if (watchRow != null) watchRow,
         ...favorites.rows,
-        ...mine.rows,
-        for (final (groupIndex, group) in groupsWithItems.indexed)
-          KeyedSubtree(
-            key: _keyForGroup(group.playlistId, group.title),
-            child: _CategoryRow<Channel>(
-              // The real category size (which can be well past the
-              // _maxItemsPerCategory render cap that group.channels.length
-              // is limited to) when known — see
-              // PlaylistManager.vodCategoryTotalCount's doc comment.
-              title:
-                  '${group.shownTitle} (${playlist.vodCategoryTotalCount(group.playlistId, group.title) ?? group.channels.length})${groupSuffix(group)}',
-              items: group.channels,
-              itemBuilder: (c, index) => PosterCard(
-                title: c.name,
-                imageUrl: c.logoUrl,
-                rating: c.rating,
-                watched: storage.isFullyWatched(c.id),
-                progressFraction: storage.getWatchedFraction(c.id),
-                cardWidth: _browsePosterWidth,
-                cardPosterHeight: _browsePosterHeight,
-                wideStyle: _wideBrowseCards,
-                backdropUrl: c.anyBackdropUrl,
-                artKey: c.id,
-                loadBackdrop: _movieBackdropLoader(c),
-                tapToPreview: _touchPreview,
-                focusNode: index == 0
-                    ? _firstPosterFocusNodeForGroup(
-                        group.playlistId, group.title)
-                    : null,
-                isFavorite: c.isFavorite,
-                onToggleFavorite: () => _holdMovie(c),
-                onTap: () => _openMovie(c,
-                    groupPlaylistId: group.playlistId, groupTitle: group.title),
-                onFocusGained: () {
-                  _updateBrowseFocus(
-                    playlist: playlist,
-                    id: c.id,
-                    title: c.name,
-                    imageUrl: c.logoUrl,
-                    backdropUrl: c.anyBackdropUrl,
-                    backdropOf: () => c.anyBackdropUrl,
-                    fetchDescription: () => playlist.getHeroVodDescription(c),
-                  );
-                  _ensureRowVisible(
-                      _keyForGroup(group.playlistId, group.title));
-                  _setFocusedBrowseRow(topRows + groupIndex);
-                },
-              ),
-            ),
-          ),
+        ...sectionRows,
       ],
       emptyText: _showFavorites
-          ? (groupsWithItems.isEmpty && favorites.rows.isEmpty
+          ? (sectionRows.isEmpty && favorites.rows.isEmpty
               ? tr(
                   'No favourites yet. Hold Select on a poster or a group to add one.')
               : null)
-          : groupsWithItems.isEmpty && mine.rows.isEmpty
+          : sectionRows.isEmpty
               ? (playlist.vodCategoriesHidden('vod')
                   ? null
                   : tr('Loading movie categories...'))
@@ -14890,13 +14958,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           );
     rows.addAll(favorites.rows);
     rowKeys.addAll(favorites.keys);
-    // The viewer's own groups, after Favourites (not in the Favourites
-    // view).
-    if (!_showFavorites) {
-      final mine = _buildMyVodGroupRows(playlist, firstRowIndex: rows.length);
-      rows.addAll(mine.rows);
-      rowKeys.addAll(mine.keys);
-    }
     // See the identical kick-off in _buildMoviesBrowse (concurrency-capped
     // via ensureCategoriesLoaded — a plain per-category loop here fired
     // every category's network fetch at once on a brand-new provider,
@@ -14932,7 +14993,20 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             .toList()
         : groups;
     final groupSuffix = _favoriteGroupSuffix(shownGroups);
-    for (final group in shownGroups) {
+    if (!_showFavorites) unawaited(playlist.ensureVodGroupRows('series'));
+    final entries = _showFavorites
+        ? [for (final g in shownGroups) VodSectionEntry.category(g)]
+        : playlist.orderedVodEntries('series', shownGroups);
+    for (final entry in entries) {
+      if (entry.own case final own?) {
+        final row = _buildMyVodGroupRow(playlist, own, rowIndex: rowKeys.length);
+        if (row != null) {
+          rowKeys.add((playlistId: _myVodGroupsId, title: own.title));
+          rows.add(row);
+        }
+        continue;
+      }
+      final group = entry.category!;
       final items = playlist.visibleSeries(
           playlistId: group.playlistId, categoryName: group.title);
       if (items.isEmpty) continue;

@@ -564,9 +564,22 @@ Doing it yourself (small catalogs, or titles without a TMDB id):
   judge from your own knowledge; no TMDB key: judge on your own or ask the
   viewer to add one (Settings > TMDB key).
 - create a group, add refs (up to 500 a call; one OK on the TV per call for
-  remote apps), remove, rename, delete, order (refs first), move (a group
-  up / down / top / bottom), list (groups with counts; with group: its
-  titles page by page).
+  remote apps), remove, rename, delete, order (refs first inside a group),
+  list (groups with counts plus tab_order showing the combined tab order; with
+  group: its titles page by page).
+- Reorganizing own groups AND provider categories together (they share one
+  unified order on the Movies / TV Shows tab — provider categories CAN be
+  placed above or mixed with own groups):
+  * reorder with order ["2026", "2025", "4K Movies", "4K Dolby Vision"]: puts
+    those provider categories (and/or own groups) first in that exact order,
+    above custom folders like Netflix / Disney+.
+  * reorder with own_position "bottom" (or "top"): puts all provider
+    categories above all own groups (or back). reset: true restores default.
+  * move with group (or groups) + to (top / bottom / up / down / before /
+    after target / position): moves any own group or provider category across
+    both. groups tool move on tab movies / series also moves across both.
+  * On the TV: hold OK on any own group or provider category > Move Up / Down
+    or Move to Top slides it freely across both.
 Limits: a tab's own groups hold 400,000 titles together; refs from titles
 stay valid while the app runs (60,000 at most: list again after a
 restart).''',

@@ -153,6 +153,7 @@ Future<Map<String, Object?>> _runVodGroups(VesperToolbox box,
     'delete',
     'order',
     'move',
+    'reorder',
     'sort_by_service',
     'job_stop',
     'hide_categories',
@@ -160,6 +161,60 @@ Future<Map<String, Object?>> _runVodGroups(VesperToolbox box,
   };
   if (writes.contains(action) && box.restrictedViewer) {
     throw VesperToolError('This profile cannot change groups.');
+  }
+
+  List<M3uGroup> tabCategories() =>
+      (kind == 'series' ? playlist.seriesGroups : playlist.vodGroups)
+          .where((g) =>
+              !g.isHidden &&
+              !playlist.vodCategoryHiddenByGroups(kind, g.playlistId, g.title))
+          .toList();
+
+  List<Map<String, Object?>> formatTabOrder(List<VodSectionEntry> entries,
+      {int limit = 60}) {
+    final many = {
+          for (final e in entries)
+            if (e.category != null) e.category!.playlistId
+        }.length >
+        1;
+    return [
+      for (final e in entries.take(limit))
+        {
+          'name': e.shownTitle,
+          'kind': e.isOwn ? 'own' : 'category',
+          if (!e.isOwn && many)
+            'playlist': box._playlistName(e.category!.playlistId),
+        }
+    ];
+  }
+
+  List<VodSectionEntry> matchEntries(
+      List<VodSectionEntry> entries, String query,
+      {String playlistName = ''}) {
+    String? filterPid;
+    if (playlistName.isNotEmpty) {
+      filterPid =
+          _editorSessions(box, playlistName, allowAll: false).single.profile.id;
+    }
+    final pool = filterPid == null
+        ? entries
+        : [
+            for (final e in entries)
+              if (e.category?.playlistId == filterPid) e
+          ];
+    final exact = [
+      for (final e in pool)
+        if (e.title == query || e.shownTitle == query) e
+    ];
+    if (exact.isNotEmpty) return exact;
+    final folded = TitleSearch.fold(query);
+    if (folded.isEmpty) return const [];
+    return [
+      for (final e in pool)
+        if (TitleSearch.fold(e.title) == folded ||
+            TitleSearch.fold(e.shownTitle) == folded)
+          e
+    ];
   }
 
   switch (action) {
@@ -194,6 +249,9 @@ Future<Map<String, Object?>> _runVodGroups(VesperToolbox box,
       }
       final groups = playlist.vodGroupsOf(kind);
       final job = box.sortJob;
+      final unified = (groups.isNotEmpty || playlist.hasVodDisplayOrder(kind))
+          ? playlist.orderedVodEntries(kind, tabCategories())
+          : const <VodSectionEntry>[];
       return {
         'tab': tab,
         'groups': [
@@ -206,6 +264,8 @@ Future<Map<String, Object?>> _runVodGroups(VesperToolbox box,
               if (g.auto == 'l') 'sorted': 'not on a streaming service',
             }
         ],
+        if (unified.isNotEmpty) 'tab_order': formatTabOrder(unified, limit: 80),
+        if (playlist.hasVodDisplayOrder(kind)) 'has_custom_order': true,
         if (playlist.vodCategoriesHidden(kind))
           'provider_categories_hidden': true,
         if (job != null && job.running) 'sort_running': true,
@@ -377,18 +437,191 @@ Future<Map<String, Object?>> _runVodGroups(VesperToolbox box,
         if (unknown.isNotEmpty) 'unknown_refs': unknown,
       };
     case 'move':
-      final g = ownGroup();
       final to = _str(args, 'to');
       if (to.isEmpty) throw VesperToolError('Give to.');
-      final groups = playlist.vodGroupsOf(kind);
-      final from = groups.indexOf(g);
-      final index = _moveTarget(
-          to, from, groups.length, _int(args, 'steps', 1, min: 1, max: 10000));
-      final placed = await playlist.moveVodGroup(kind, g.title, index - from);
+      final names = _strList(args, 'groups');
+      final wantedNames =
+          names.isNotEmpty ? names : (name.isEmpty ? const <String>[] : [name]);
+      if (wantedNames.isEmpty) {
+        throw VesperToolError(
+            'Which group or category? Give group or groups.');
+      }
+      final cats = tabCategories();
+      final entries = playlist.orderedVodEntries(kind, cats);
+      final playlistName = _str(args, 'playlist');
+      final moving = <VodSectionEntry>[];
+      final missing = <String>[];
+      for (final q in wantedNames) {
+        final found = matchEntries(entries, q, playlistName: playlistName);
+        if (found.isEmpty) {
+          missing.add(q);
+        } else {
+          for (final e in found) {
+            if (!moving.any((m) => m.orderRef == e.orderRef)) moving.add(e);
+          }
+        }
+      }
+      if (missing.isNotEmpty) {
+        throw VesperToolError('No $tab group or category named '
+            '${missing.map((m) => '"$m"').join(', ')} (list shows them).');
+      }
+      final movingRefs = {for (final e in moving) e.orderRef};
+      final lowerTo = to.toLowerCase();
+      if (lowerTo == 'before' || lowerTo == 'after') {
+        final target = _str(args, 'target');
+        if (target.isEmpty) {
+          throw VesperToolError(
+              'Give target (the group or category to put them $lowerTo).');
+        }
+        final anchors = matchEntries(entries, target);
+        final anchor =
+            anchors.where((e) => !movingRefs.contains(e.orderRef)).firstOrNull;
+        if (anchor == null) {
+          throw VesperToolError('No $tab group or category named "$target".');
+        }
+        final rest = [
+          for (final e in entries)
+            if (!movingRefs.contains(e.orderRef)) e
+        ];
+        final at = rest.indexWhere((e) => e.orderRef == anchor.orderRef);
+        final insertAt = lowerTo == 'before' ? at : at + 1;
+        final next = [...rest]..insertAll(insertAt, moving);
+        final nextRefs = [for (final e in next) e.orderRef];
+        final nextSet = nextRefs.toSet();
+        await playlist.setVodDisplayOrder(kind, [
+          ...nextRefs,
+          for (final r in playlist.vodDisplayOrder(kind))
+            if (!nextSet.contains(r)) r,
+        ]);
+      } else if (moving.length == 1) {
+        final single = moving.single;
+        final shown = [for (final e in entries) e.orderRef];
+        final from = shown.indexOf(single.orderRef);
+        final index = _moveTarget(
+            to, from, shown.length, _int(args, 'steps', 1, min: 1, max: 10000));
+        final placed = await playlist.moveVodSectionEntry(
+            kind, single.orderRef, index - from,
+            shown: shown);
+        final updated = playlist.orderedVodEntries(kind, cats);
+        return {
+          'group': single.shownTitle,
+          'kind': single.isOwn ? 'own' : 'category',
+          'position': (placed ?? from) + 1,
+          'of': shown.length,
+          'order': formatTabOrder(updated, limit: 30),
+        };
+      } else {
+        final rest = [
+          for (final e in entries)
+            if (!movingRefs.contains(e.orderRef)) e
+        ];
+        final insertAt = switch (lowerTo) {
+          'bottom' || 'last' => rest.length,
+          'top' || 'first' => 0,
+          final n =>
+            ((int.tryParse(n) ??
+                        (throw VesperToolError(
+                            'to: top, bottom, before, after or a position number.'))) -
+                    1)
+                .clamp(0, rest.length),
+        };
+        final next = [...rest]..insertAll(insertAt, moving);
+        final nextRefs = [for (final e in next) e.orderRef];
+        final nextSet = nextRefs.toSet();
+        await playlist.setVodDisplayOrder(kind, [
+          ...nextRefs,
+          for (final r in playlist.vodDisplayOrder(kind))
+            if (!nextSet.contains(r)) r,
+        ]);
+      }
+      final updated = playlist.orderedVodEntries(kind, cats);
       return {
-        'group': g.title,
-        'position': (placed ?? from) + 1,
-        'of': groups.length,
+        'moved': [for (final e in moving) e.shownTitle],
+        'count': moving.length,
+        'to': lowerTo,
+        'order': formatTabOrder(updated, limit: 40),
+      };
+    case 'reorder':
+      final cats = tabCategories();
+      if (_bool(args, 'reset') == true) {
+        await playlist.setVodDisplayOrder(kind, const []);
+        final updated = playlist.orderedVodEntries(kind, cats);
+        return {
+          'tab': tab,
+          'reset': true,
+          'order': formatTabOrder(updated, limit: 40),
+        };
+      }
+      final ownPos = _str(args, 'own_position').toLowerCase();
+      if (ownPos.isNotEmpty) {
+        if (ownPos != 'top' && ownPos != 'bottom') {
+          throw VesperToolError('own_position: top or bottom.');
+        }
+        final current = playlist.orderedVodEntries(kind, cats);
+        final ownRefs = [
+          for (final e in current)
+            if (e.isOwn) e.orderRef
+        ];
+        final catRefs = [
+          for (final e in current)
+            if (!e.isOwn) e.orderRef
+        ];
+        final nextRefs =
+            ownPos == 'bottom' ? [...catRefs, ...ownRefs] : [...ownRefs, ...catRefs];
+        final nextSet = nextRefs.toSet();
+        await playlist.setVodDisplayOrder(kind, [
+          ...nextRefs,
+          for (final r in playlist.vodDisplayOrder(kind))
+            if (!nextSet.contains(r)) r,
+        ]);
+        final updated = playlist.orderedVodEntries(kind, cats);
+        return {
+          'tab': tab,
+          'own_position': ownPos,
+          'order': formatTabOrder(updated, limit: 40),
+        };
+      }
+      final orderNames = _strList(args, 'order');
+      if (orderNames.isEmpty) {
+        throw VesperToolError(
+            'Give order (list of own groups and/or provider categories), '
+            'own_position ("top" or "bottom"), or reset: true.');
+      }
+      final entries = playlist.orderedVodEntries(kind, cats);
+      final playlistName = _str(args, 'playlist');
+      final placed = <VodSectionEntry>[];
+      final missing = <String>[];
+      for (final q in orderNames) {
+        final found = matchEntries(entries, q, playlistName: playlistName);
+        if (found.isEmpty) {
+          missing.add(q);
+        } else {
+          for (final e in found) {
+            if (!placed.any((p) => p.orderRef == e.orderRef)) placed.add(e);
+          }
+        }
+      }
+      if (missing.isNotEmpty) {
+        throw VesperToolError('No $tab group or category named '
+            '${missing.map((m) => '"$m"').join(', ')} (list shows them).');
+      }
+      final placedRefs = {for (final e in placed) e.orderRef};
+      final nextRefs = [
+        for (final e in placed) e.orderRef,
+        for (final e in entries)
+          if (!placedRefs.contains(e.orderRef)) e.orderRef,
+      ];
+      final nextSet = nextRefs.toSet();
+      await playlist.setVodDisplayOrder(kind, [
+        ...nextRefs,
+        for (final r in playlist.vodDisplayOrder(kind))
+          if (!nextSet.contains(r)) r,
+      ]);
+      final updated = playlist.orderedVodEntries(kind, cats);
+      return {
+        'tab': tab,
+        'placed': [for (final e in placed) e.shownTitle],
+        'order': formatTabOrder(updated, limit: 60),
       };
     case 'streaming':
       return _streamingFacts(box, args, kind);

@@ -5208,6 +5208,73 @@ class PlaylistManager extends ChangeNotifier {
   Future<int?> moveVodGroup(String kind, String title, int delta) =>
       _editVodGroups((g) => g.of(kind).move(title, delta));
 
+  bool hasVodDisplayOrder(String kind) =>
+      _myVodGroups.of(kind).displayOrder.isNotEmpty;
+
+  List<String> vodDisplayOrder(String kind) =>
+      List.unmodifiable(_myVodGroups.of(kind).displayOrder);
+
+  /// Own custom groups and [providerCategories] in unified tab display order.
+  List<VodSectionEntry> orderedVodEntries(
+          String kind, List<M3uGroup> providerCategories) =>
+      _myVodGroups.of(kind).orderedEntries(providerCategories);
+
+  /// Saves a unified order of own groups ([VodGroupList.ownOrderRef]) and
+  /// provider categories ([VodGroupList.categoryOrderRef]). Empty clears it.
+  Future<void> setVodDisplayOrder(String kind, List<String> refs) =>
+      _editVodGroups((g) => g.of(kind).setDisplayOrder(refs));
+
+  /// Moves one entry ([ref]) by [delta] places within the currently visible
+  /// unified list [shown]. Returns its new index in [shown], or null.
+  Future<int?> moveVodSectionEntry(String kind, String ref, int delta,
+          {required List<String> shown}) =>
+      _editVodGroups((g) => g.of(kind).moveDisplayRef(ref, delta, shown));
+
+  /// Moves every entry matching [matches] (keeping their relative order) to
+  /// [to] (`top`, `bottom`, `before`, `after` [anchorRef]) within the unified
+  /// list of own groups + [providerCategories]. Returns the titles moved.
+  Future<List<String>> moveVodSectionEntriesWhere(
+    String kind,
+    bool Function(VodSectionEntry entry) matches, {
+    required List<M3uGroup> providerCategories,
+    String to = 'top',
+    String? anchorRef,
+  }) =>
+      _editVodGroups((g) {
+        final list = g.of(kind);
+        final current = list.orderedEntries(providerCategories);
+        final moving = <VodSectionEntry>[];
+        final rest = <VodSectionEntry>[];
+        for (final entry in current) {
+          if (matches(entry)) {
+            moving.add(entry);
+          } else {
+            rest.add(entry);
+          }
+        }
+        if (moving.isEmpty) return const <String>[];
+        final int insertAt;
+        if (to == 'bottom') {
+          insertAt = rest.length;
+        } else if (to == 'before' || to == 'after') {
+          if (anchorRef == null) return const <String>[];
+          final idx = rest.indexWhere((e) => e.orderRef == anchorRef);
+          if (idx < 0) return const <String>[];
+          insertAt = to == 'before' ? idx : idx + 1;
+        } else {
+          insertAt = 0;
+        }
+        final next = [...rest]..insertAll(insertAt, moving);
+        final nextRefs = [for (final e in next) e.orderRef];
+        final nextSet = nextRefs.toSet();
+        list.setDisplayOrder([
+          ...nextRefs,
+          for (final r in list.displayOrder)
+            if (!nextSet.contains(r)) r,
+        ]);
+        return [for (final e in moving) e.title];
+      });
+
   Future<void> orderVodGroup(String kind, String title, List<String> ids) =>
       _editVodGroups((g) => g.of(kind).named(title)?.setOrder(kind, ids));
 
