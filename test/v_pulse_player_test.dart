@@ -21,6 +21,7 @@ import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/sports_channel_matcher.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/data_pool_overlay.dart';
 import 'package:nox_iptv/widgets/player_options_order.dart';
 import 'package:nox_iptv/widgets/v_pulse/pulse_card.dart';
 import 'package:nox_iptv/widgets/v_pulse/pulse_menu.dart';
@@ -75,6 +76,7 @@ class _Playback extends PlaybackService {
     notifyListeners();
     await Future<void>.value();
     currentChannel = channel;
+    playingSince = DateTime.now();
     error = dead.contains(channel.rawId) ? 'HTTP 404' : null;
     notifyListeners();
   }
@@ -377,6 +379,31 @@ void main() {
       expect(find.byType(PulseMenu), findsOneWidget);
       expect(find.byKey(const ValueKey('pulse-menu-highlights')), findsNothing);
       expect(asked, 0);
+    });
+  });
+
+  testWidgets('the light goes round once, not after every new player',
+      (tester) async {
+    await run(tester, (playback) async {
+      tester.element(find.byType(PlayerScreen)).read<AppPreferences>()
+        ..dataOverlay = true
+        ..dataOverlayShown = true
+        ..dataOverlayItems = {'resolution'};
+      playback.notifyListeners();
+      await tester.pump();
+      expect(find.byType(AndroidDataPoolOverlay), findsOneWidget);
+      final strip = tester.state(find.byType(PulseStrip));
+      // A channel that didn't open: the player goes, a new one comes.
+      final c = playback.controller;
+      playback.controller = null;
+      playback.notifyListeners();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(PulseScreenLight), findsNothing);
+      playback.controller = c;
+      playback.notifyListeners();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(PulseScreenLight), findsNothing);
+      expect(tester.state(find.byType(PulseStrip)), same(strip));
     });
   });
 

@@ -732,7 +732,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     final value = _playback.controller?.value;
     pulseSaw(_playback.currentChannel,
         failed: _playback.error != null,
-        picture: value != null && value.isInitialized && value.isPlaying);
+        // A zap keeps the player: until the new channel is in, its value is
+        // still the old one's.
+        picture: value != null &&
+            value.isInitialized &&
+            value.isPlaying &&
+            pulsePictureIsNew(_playback.playingSince));
   }
 
   void _onPlayingGameChanged() {
@@ -2653,7 +2658,11 @@ class _PlayerScreenState extends State<PlayerScreen>
                                 ),
                               ),
                             if (pulsing && !inPip)
+                              // Keyed: the Data pool overlay above comes and
+                              // goes with the player, and the light ran again
+                              // after every channel that didn't open (1382).
                               Positioned.fill(
+                                  key: const ValueKey('pulse-layer'),
                                   child: TimedSubtree('pulse',
                                       child: pulseLayer())),
                             if (!inPip) ...[

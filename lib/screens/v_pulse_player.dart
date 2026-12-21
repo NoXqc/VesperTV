@@ -58,6 +58,7 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
   /// "took over the wrap around light"): the games are found, then the light
   /// goes round the screen, then the cards rise.
   bool _lit = false;
+  bool _lightOver = false;
   bool _cardsUp = false;
 
   /// The cards come anyway, whatever happens to the light.
@@ -104,7 +105,7 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
       _keys = VPulseKeys(session: session, onMenu: () => unawaited(_menu()));
     });
     _light?.cancel();
-    _lit = _cardsUp = false;
+    _lit = _lightOver = _cardsUp = false;
     session.addListener(_onPulse);
     pulseFocus.requestFocus();
     unawaited(session.start(on ?? pulseChannel));
@@ -120,6 +121,11 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
       setState(() => _lit = true);
       _light = Timer(const Duration(seconds: 5), _raiseCards);
     }
+  }
+
+  void _endLight() {
+    if (mounted) setState(() => _lightOver = true);
+    _raiseCards();
   }
 
   void _raiseCards() {
@@ -177,6 +183,13 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// Whether a picture on since [since] is the asked channel's, not the one
+  /// before it.
+  bool pulsePictureIsNew(DateTime? since) {
+    final asked = _session?.askedAt;
+    return asked == null || (since != null && !since.isBefore(asked));
+  }
+
   /// What the player shows now. A channel V-Pulse didn't ask for (CH+, the
   /// number keys, an AI app) ends it: the viewer went somewhere else.
   void pulseSaw(Channel? channel,
@@ -200,10 +213,10 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
     final session = _session;
     if (session == null) return const SizedBox.shrink();
     return Stack(children: [
-      if (_lit)
+      if (_lit && !_lightOver)
         Positioned.fill(
             child:
-                PulseScreenLight(key: ObjectKey(session), onDone: _raiseCards)),
+                PulseScreenLight(key: ObjectKey(session), onDone: _endLight)),
       Positioned.fill(child: _pulseCards(session)),
     ]);
   }

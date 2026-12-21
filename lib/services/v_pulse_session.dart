@@ -59,7 +59,9 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   final void Function(PulseGame game)? onStats;
   final void Function(List<Channel> channels)? onMultiview;
 
-  /// The viewer chose a channel for a game: remembered for next time.
+  /// The viewer's choice for a game played ([settledAfter]): remembered for
+  /// next time. Never one that doesn't open (the owner's NHL Game Pass 01 and
+  /// DAZN UK 10, 2026-12-21).
   final void Function(PulseGame game, Channel channel)? onChannelChosen;
 
   final bool Function() _hideScores;
@@ -399,11 +401,29 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   bool _settled = false;
   Timer? _settle;
 
+  /// When [_channel] was asked for: a picture from before is the one of the
+  /// channel before. Null for the channel V-Pulse started on.
+  DateTime? get askedAt => _askedAt;
+  DateTime? _askedAt;
+  Stopwatch? _swap;
+
+  /// Chosen by the viewer, not seen playing yet.
+  (PulseGame, Channel)? _chosen;
+
+  void _remember() {
+    final chosen = _chosen;
+    if (chosen == null || chosen.$2.id != _channel?.id) return;
+    _chosen = null;
+    onChannelChosen?.call(chosen.$1, chosen.$2);
+  }
+
   void _open(Channel channel) {
     _channel = channel;
     _settled = false;
     _settle?.cancel();
     _settle = null;
+    _askedAt = DateTime.now();
+    _swap = Stopwatch()..start();
     _asked.add(channel.id);
     _watched?.cancel();
     _watched = Timer(watchedAfter, () => onWatched?.call(channel));
@@ -413,9 +433,14 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   /// The player: [channelId] shows a picture.
   void channelPlays(String channelId) {
     if (_channel?.id != channelId || _closed) return;
+    if (_swap case final swap?) {
+      _swap = null;
+      debugPrint('VPulse: picture after ${swap.elapsedMilliseconds} ms');
+    }
     if (_settled) return;
     _settle ??= Timer(settledAfter, () {
       _settled = true;
+      _remember();
       if (_playing case final id?) _channelFor[id] = _channel!;
     });
   }
@@ -427,6 +452,11 @@ class VPulseSession extends ChangeNotifier implements PulseController {
     if (_channel?.id != channelId || id == null || _closed) return;
     _settle?.cancel();
     _settled = false;
+    if (_swap case final swap?) {
+      debugPrint('VPulse: no picture, given up after '
+          '${swap.elapsedMilliseconds} ms');
+    }
+    if (_chosen?.$2.id == channelId) _chosen = null;
     final others = [
       for (final m in _game(id)?.live.matches ?? const [])
         if (m.channel.id != channelId) m.channel as Channel,
@@ -476,8 +506,9 @@ class VPulseSession extends ChangeNotifier implements PulseController {
 
   @override
   void chooseChannel(String id, Channel channel) {
-    if (_game(id) case final game?) onChannelChosen?.call(game, channel);
+    if (_game(id) case final game?) _chosen = (game, channel);
     pickChannel(id, channel);
+    if (_settled) _remember();
   }
 
   @override
