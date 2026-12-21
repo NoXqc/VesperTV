@@ -72,8 +72,8 @@ const Map<String, String> kEl = {
   "Save EPG URL": "Αποθήκευση URL οδηγού",
   "Custom EPG URL saved.": "Το προσαρμοσμένο URL οδηγού αποθηκεύτηκε.",
   "Custom EPG URL cleared.": "Το προσαρμοσμένο URL οδηγού αφαιρέθηκε.",
-  "Pick a playlist, then paste a third-party XMLTV link. Leave it blank to use the guide of that playlist. A channel is only filled in when the ids in the feed match the playlist.":
-      "Διάλεξε μια λίστα και επικόλλησε έναν σύνδεσμο XMLTV τρίτου. Άφησέ το κενό για τον οδηγό της λίστας. Ένα κανάλι συμπληρώνεται μόνο αν τα ids της πηγής ταιριάζουν με της λίστας.",
+  "A link here replaces the playlist's own guide (leave blank to use it). To add a guide without replacing it, use \"More guides for this playlist\" below.":
+      "Ένας σύνδεσμος εδώ αντικαθιστά τον οδηγό της λίστας (αφήστε το κενό για να τον χρησιμοποιήσετε). Για να προσθέσετε έναν οδηγό κρατώντας τον δικό της, χρησιμοποιήστε το «Περισσότεροι οδηγοί για αυτή τη λίστα» παρακάτω.",
   // Sports Trak quality preference (moved from the league bar).
   "Prefer higher-quality channels among game matches":
       "Προτίμηση καναλιών υψηλότερης ποιότητας που αντιστοιχούν στον αγώνα",
@@ -1224,6 +1224,18 @@ const Map<String, String> kEl = {
       "Μια ομάδα που κρύβετε εδώ εξαιρείται και από τη λήψη στο παρασκήνιο, όχι μόνο από τις καρτέλες περιήγησης.",
   "Full Catalog Sync": "Πλήρης συγχρονισμός καταλόγου",
   "Update content every": "Ενημέρωση περιεχομένου κάθε",
+  "What an update reads": "Τι διαβάζει μια ενημέρωση",
+  "Channels and their groups.": "Κανάλια και οι ομάδες τους.",
+  "Movie groups and their titles.":
+      "Ομάδες ταινιών και οι τίτλοι τους.",
+  "Show groups and their titles.":
+      "Ομάδες σειρών και οι τίτλοι τους.",
+  "Update Live TV every": "Ενημέρωση Ζωντανής TV κάθε",
+  "Same as above": "Όπως παραπάνω",
+  "A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.":
+      "Ένα μέρος που είναι απενεργοποιημένο μένει όπως είναι: με πρόγραμμα, κατά την εκκίνηση και με «Ενημέρωση περιεχομένου». Οι ταινίες και οι σειρές ακολουθούν το «Ενημέρωση περιεχομένου κάθε».",
+  "Everything is off: this playlist is never updated, not even with Update Content.":
+      "Όλα είναι απενεργοποιημένα: αυτή η λίστα δεν ενημερώνεται ποτέ, ούτε με «Ενημέρωση περιεχομένου».",
   "1 day": "1 ημέρα",
   "{d} days": "{d} ημέρες",
   "A stale sync prompts \"Update content now?\" on launch instead of running automatically.":
@@ -2218,6 +2230,13 @@ const Map<String, String> kEl = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Προσθήκη λιστών M3U και πηγών Media Hub από USB ή εξωτερικό μέσο",
   "Choose a folder": "Επιλογή φακέλου",
+  "Choose a folder…": "Επιλογή φακέλου…",
+  "On a tall screen, like a car's": "Σε κάθετη οθόνη, όπως ενός αυτοκινήτου",
+  "Resume the last channel": "Συνέχεια του τελευταίου καναλιού",
+  "Full screen on the channel playing in the background": "Πλήρης οθόνη στο κανάλι που παίζει στο παρασκήνιο",
+  "Nothing to resume.": "Δεν υπάρχει κάτι για συνέχεια.",
+  "Hold Right to resume": "Κρατήστε Δεξιά για συνέχεια",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Κρατώντας Δεξιά ανοίγει σε πλήρη οθόνη το κανάλι που παίζει στο παρασκήνιο. Ανενεργό: το Δεξιά μόνο μετακινεί· δώστε «Συνέχεια του τελευταίου καναλιού» σε ένα κουμπί στις Ρυθμίσεις > Αντίγραφα & συσκευές > Τηλεχειριστήριο.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Αυτό το αρχείο είναι κενό.",
   "This file is too big (over {mb} MB).":
@@ -3767,6 +3786,8 @@ const Map<String, String> kEl = {
   "{count} added to {group}": "{count} προστέθηκαν στο {group}",
   "{count} selected · OK: tick · Hold OK: see options · Back: done":
       "{count} επιλεγμένα · OK: σημείωση · Κράτα OK: επιλογές · Πίσω: τέλος",
+  "Moving {count} · Up / Down: move · OK / Back: done":
+      "Μετακίνηση {count} · Πάνω / Κάτω: μετακίνηση · OK / Πίσω: τέλος",
   "Subscription ended": "Η συνδρομή έληξε",
   "Subscription ends today": "Η συνδρομή λήγει σήμερα",
   "Subscription ends tomorrow": "Η συνδρομή λήγει αύριο",
@@ -7005,6 +7026,25 @@ const Map<String, String> kEl = {
       "Σε καμία υπηρεσία streaming",
   "Show the provider's categories again":
       "Εμφάνιση ξανά των κατηγοριών του παρόχου",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Εικονίδιο…",
+  "Group icon":
+      "Εικονίδιο ομάδας",
+  "Picture link…":
+      "Σύνδεσμος εικόνας…",
+  "Picture link (https://…)":
+      "Σύνδεσμος εικόνας (https://…)",
+  "That isn't a picture link (https://…).":
+      "Αυτός δεν είναι σύνδεσμος εικόνας (https://…).",
+  "Streaming services":
+      "Υπηρεσίες streaming",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Πρόσθεσε το κλειδί TMDB στις Ρυθμίσεις για να δεις τα λογότυπα των υπηρεσιών streaming.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "Δεν ήταν δυνατή η φόρτωση των λογότυπων. Δοκίμασε ξανά αργότερα.",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Άλλες εκδόσεις",
   "Stop sorting titles":
       "Διακοπή ταξινόμησης τίτλων",
   "{group} deleted. Its titles stay in their categories.":
@@ -7215,6 +7255,47 @@ const Map<String, String> kEl = {
       "Το {phone} θέλει να παίξει κάτι για το {profile}. Αλλάξτε πρώτα στο {profile}.",
   "another profile":
       "άλλο προφίλ",
+  "Search channels and programmes…": "Αναζήτηση καναλιών και προγραμμάτων…",
+  "Type to search channels and programmes.":
+      "Πληκτρολογήστε για αναζήτηση καναλιών και προγραμμάτων.",
+  "No programmes found.": "Δεν βρέθηκαν προγράμματα.",
+  "Type at least 3 letters to search programmes.":
+      "Πληκτρολογήστε τουλάχιστον 3 γράμματα για αναζήτηση προγραμμάτων.",
+  "Resume preview channel to full screen": "Συνέχιση καναλιού προεπισκόπησης σε πλήρη οθόνη",
+  "Hold Right": "Κράτημα Δεξιά",
+  "Hold Left": "Κράτημα Αριστερά",
+  "Hold Up": "Κράτημα Πάνω",
+  "Hold Down": "Κράτημα Κάτω",
+  "Press ": "Πάτησε ",
+  "Navigation button": "Κουμπί πλοήγησης",
+  "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "Το {button} συνήθως κάνει γρήγορη κύλιση σε λίστες. Όσο είναι ενεργό ένα κανάλι προεπισκόπησης ή παρασκηνίου, κρατώντας το θα επιστρέφει σε πλήρη οθόνη. Να χρησιμοποιηθεί το {button} έτσι κι αλλιώς;",
+  "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "Το {button} χρησιμοποιείται συνήθως για πλοήγηση στα μενού και στον οδηγό. Όσο είναι ενεργό ένα κανάλι προεπισκόπησης ή παρασκηνίου, πατώντας το θα επιστρέφει σε πλήρη οθόνη. Να χρησιμοποιηθεί το {button} έτσι κι αλλιώς;",
+  "Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).": "Πάτημα ή κράτημα κουμπιού που επαναφέρει το ζωντανό κανάλι προεπισκόπησης ή παρασκηνίου σε πλήρη οθόνη (προεπιλογή: Κράτημα Δεξιά· το Πίσω λειτουργεί μόνο από τον οδηγό).",
+  "In the live guide only": "Μόνο στον οδηγό ζωντανής TV",
+  // V-Pulse
+  "V-Pulse": "V-Pulse",
+  "Looking for live games…": "Αναζήτηση ζωντανών αγώνων…",
+  "All my leagues": "Όλα τα πρωταθλήματά μου",
+  "V-Pulse: always show the games": "V-Pulse: να εμφανίζονται πάντα οι αγώνες",
+  "V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.": "Το V-Pulse αλλάζει ανάμεσα στους ζωντανούς αγώνες σε πλήρη οθόνη. Οι κάρτες κρύβονται μετά από 5 δευτερόλεπτα, γιατί τα κανάλια δείχνουν εκεί το δικό τους σκορ. Ενεργό = παραμένουν. Αποθηκεύεται για αυτό το προφίλ.",
+  "PENALTIES": "ΠΕΝΑΛΤΙ",
+  "SHOOTOUT": "ΠΕΝΑΛΤΙ",
+  "GOAL": "ΓΚΟΛ",
+  "SCORE": "ΣΚΟΡ",
+  "EXTRA TIME": "ΠΑΡΑΤΑΣΗ",
+  "FINAL MIN": "ΤΕΛΕΥΤΑΙΑ ΛΕΠΤΑ",
+  "RED CARD": "ΚΟΚΚΙΝΗ ΚΑΡΤΑ",
+  "CLOSE": "ΚΛΕΙΣΤΟ",
+  "HALF-TIME": "ΗΜΙΧΡΟΝΟ",
+  "No signal": "Χωρίς σήμα",
+  "Starts {time}": "Αρχίζει {time}",
+  "Next game starts at {time}": "Ο επόμενος αγώνας αρχίζει στις {time}",
+  "Add to Multiview": "Προσθήκη στο Multiview",
+  "Pick up to {max} games": "Επιλέξτε έως {max} αγώνες",
+  "Pin as main game": "Καρφίτσωμα ως βασικός αγώνας",
+  "Pinned as main game": "Καρφιτσωμένο ως βασικός αγώνας",
+  "Which games": "Ποιοι αγώνες",
+  "Hide this game": "Απόκρυψη αυτού του αγώνα",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

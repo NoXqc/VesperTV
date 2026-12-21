@@ -72,8 +72,8 @@ const Map<String, String> kPt = {
   "Save EPG URL": "Guardar URL do guia",
   "Custom EPG URL saved.": "URL de guia personalizado guardado.",
   "Custom EPG URL cleared.": "URL de guia personalizado limpo.",
-  "Pick a playlist, then paste a third-party XMLTV link. Leave it blank to use the guide of that playlist. A channel is only filled in when the ids in the feed match the playlist.":
-      "Escolhe uma lista e cola uma ligação XMLTV de terceiros. Deixa em branco para usar o guia dessa lista. Um canal só é preenchido quando os IDs da fonte coincidem com os da lista.",
+  "A link here replaces the playlist's own guide (leave blank to use it). To add a guide without replacing it, use \"More guides for this playlist\" below.":
+      "Uma ligação aqui substitui o guia da lista (deixa em branco para o usar). Para adicionar um guia mantendo o da lista, usa «Mais guias para esta lista» abaixo.",
   // Sports Trak quality preference (moved from the league bar).
   "Prefer higher-quality channels among game matches":
       "Preferir canais de maior qualidade nas correspondências de jogos",
@@ -1250,6 +1250,18 @@ const Map<String, String> kPt = {
       "Oculta um grupo aqui e ele também fica excluído da transferência em segundo plano, não só dos separadores de navegação.",
   'Full Catalog Sync': "Sincronização Completa do Catálogo",
   'Update content every': "Atualizar o conteúdo a cada",
+  'What an update reads': "O que uma atualização lê",
+  'Channels and their groups.': "Canais e os seus grupos.",
+  'Movie groups and their titles.':
+      "Grupos de filmes e os seus títulos.",
+  'Show groups and their titles.':
+      "Grupos de séries e os seus títulos.",
+  'Update Live TV every': "Atualizar a TV em Direto a cada",
+  'Same as above': "Igual ao acima",
+  'A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.':
+      "Uma parte desativada fica como está: numa programação, ao iniciar e com Atualizar Conteúdo. Filmes e Séries seguem «Atualizar o conteúdo a cada».",
+  'Everything is off: this playlist is never updated, not even with Update Content.':
+      "Tudo está desativado: esta lista nunca é atualizada, nem com Atualizar Conteúdo.",
   '1 day': "1 dia",
   '{d} days': "{d} dias",
   'A stale sync prompts "Update content now?" on launch instead of running automatically.':
@@ -2265,6 +2277,13 @@ const Map<String, String> kPt = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Adicionar listas M3U e fontes do Media Hub a partir de USB ou armazenamento externo",
   "Choose a folder": "Escolher uma pasta",
+  "Choose a folder…": "Escolher uma pasta…",
+  "On a tall screen, like a car's": "Num ecrã vertical, como o de um carro",
+  "Resume the last channel": "Retomar o último canal",
+  "Full screen on the channel playing in the background": "Ecrã inteiro no canal a reproduzir em segundo plano",
+  "Nothing to resume.": "Nada para retomar.",
+  "Hold Right to resume": "Manter Direita para retomar",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Manter Direita abre em ecrã inteiro o canal a reproduzir em segundo plano. Desligado: Direita só move; dê «Retomar o último canal» a um botão do comando em Definições > Cópias e dispositivos > Comando.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Este ficheiro está vazio.",
   "This file is too big (over {mb} MB).":
@@ -3808,6 +3827,8 @@ const Map<String, String> kPt = {
   "{count} added to {group}": "{count} adicionados a {group}",
   "{count} selected · OK: tick · Hold OK: see options · Back: done":
       "{count} selecionados · OK: marcar · Manter OK: ver opções · Voltar: concluído",
+  "Moving {count} · Up / Down: move · OK / Back: done":
+      "A mover {count} · Cima / Baixo: mover · OK / Voltar: concluído",
   "Subscription ended": "Subscrição terminada",
   "Subscription ends today": "A subscrição termina hoje",
   "Subscription ends tomorrow": "A subscrição termina amanhã",
@@ -7043,6 +7064,25 @@ const Map<String, String> kPt = {
       "Em nenhum serviço de streaming",
   "Show the provider's categories again":
       "Mostrar de novo as categorias do fornecedor",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Ícone…",
+  "Group icon":
+      "Ícone do grupo",
+  "Picture link…":
+      "Ligação para uma imagem…",
+  "Picture link (https://…)":
+      "Ligação para uma imagem (https://…)",
+  "That isn't a picture link (https://…).":
+      "Isso não é uma ligação para uma imagem (https://…).",
+  "Streaming services":
+      "Serviços de streaming",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Adicione a sua chave TMDB nas Definições para ver os logótipos dos serviços de streaming.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "Não foi possível carregar os logótipos dos serviços de streaming. Tente novamente mais tarde.",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Outras versões",
   "Stop sorting titles":
       "Parar de organizar títulos",
   "{group} deleted. Its titles stay in their categories.":
@@ -7253,6 +7293,47 @@ const Map<String, String> kPt = {
       "{phone} quer reproduzir algo para {profile}. Mude primeiro para {profile}.",
   "another profile":
       "outro perfil",
+  "Search channels and programmes…": "Pesquisar canais e programas…",
+  "Type to search channels and programmes.":
+      "Escreva para pesquisar canais e programas.",
+  "No programmes found.": "Nenhum programa encontrado.",
+  "Type at least 3 letters to search programmes.":
+      "Escreva pelo menos 3 letras para pesquisar programas.",
+  "Resume preview channel to full screen": "Retomar canal em pré-visualização em ecrã inteiro",
+  "Hold Right": "Manter Direita",
+  "Hold Left": "Manter Esquerda",
+  "Hold Up": "Manter Cima",
+  "Hold Down": "Manter Baixo",
+  "Press ": "Prima ",
+  "Navigation button": "Botão de navegação",
+  "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} normalmente percorre listas rapidamente. Enquanto um canal em pré-visualização ou em segundo plano estiver ativo, mantê-lo premido voltará ao ecrã inteiro. Usar {button} mesmo assim?",
+  "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} é normalmente usado para navegar nos menus e no guia. Enquanto um canal em pré-visualização ou em segundo plano estiver ativo, premi-lo voltará ao ecrã inteiro. Usar {button} mesmo assim?",
+  "Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).": "Toque ou pressão longa num botão para voltar ao ecrã inteiro no canal em pré-visualização ou em segundo plano (Manter Direita por predefinição; Voltar funciona apenas no guia).",
+  "In the live guide only": "Apenas no guia em direto",
+  // V-Pulse
+  "V-Pulse": "V-Pulse",
+  "Looking for live games…": "À procura de jogos em direto…",
+  "All my leagues": "Todas as minhas ligas",
+  "V-Pulse: always show the games": "V-Pulse: mostrar sempre os jogos",
+  "V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.": "O V-Pulse passa de um jogo em direto para outro em ecrã inteiro. Os cartões escondem-se ao fim de 5 segundos, porque os canais mostram ali o seu próprio resultado. Ligado = ficam visíveis. Guardado para este perfil.",
+  "PENALTIES": "PENÁLTIS",
+  "SHOOTOUT": "DESEMPATE",
+  "GOAL": "GOLO",
+  "SCORE": "PONTOS",
+  "EXTRA TIME": "PROLONGAMENTO",
+  "FINAL MIN": "MINUTOS FINAIS",
+  "RED CARD": "VERMELHO",
+  "CLOSE": "EQUILIBRADO",
+  "HALF-TIME": "INTERVALO",
+  "No signal": "Sem sinal",
+  "Starts {time}": "Começa às {time}",
+  "Next game starts at {time}": "Próximo jogo às {time}",
+  "Add to Multiview": "Adicionar ao Multiview",
+  "Pick up to {max} games": "Escolha até {max} jogos",
+  "Pin as main game": "Fixar como jogo principal",
+  "Pinned as main game": "Fixado como jogo principal",
+  "Which games": "Quais jogos",
+  "Hide this game": "Ocultar este jogo",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

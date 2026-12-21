@@ -5,7 +5,31 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/m3u_group.dart';
+import '../utils/group_icon.dart';
 import '../utils/title_search.dart';
+
+/// One entry in a Movies / TV Shows tab's unified order: either one of the
+/// viewer's own custom groups ([own]) or a provider category ([category]).
+class VodSectionEntry {
+  const VodSectionEntry.own(VodGroup group)
+      : own = group,
+        category = null;
+
+  const VodSectionEntry.category(M3uGroup group)
+      : own = null,
+        category = group;
+
+  final VodGroup? own;
+  final M3uGroup? category;
+
+  bool get isOwn => own != null;
+  String get title => own?.title ?? category!.title;
+  String get shownTitle => own?.title ?? category!.shownTitle;
+  String get orderRef => own != null
+      ? VodGroupList.ownOrderRef(own!.title)
+      : VodGroupList.categoryOrderRef(category!.playlistId, category!.title);
+}
 
 /// The viewer's own Movies and TV Shows groups (owner, 2026-12-18: an AI
 /// sorts the catalog into "Netflix", "Disney+"... groups). Like the own live
@@ -23,12 +47,14 @@ import '../utils/title_search.dart';
 /// ([VodGroup.extras]).
 ///
 /// JSON: `{"v": 1, "vod": {"g": [group, ...], "h": true | ["<playlist id>
-/// NUL <category>", ...]}, "series": {...}}`; a group is `{"n": title,
+/// NUL <category>", ...], "d": ["g\0<own>" | "c\0<pid>\0<cat>", ...]},
+/// "series": {...}}`; a group is `{"n": title,
 /// "m": {playlist id: gaps}, "x": [ids], "o": [ids], "a": "s"|"o"|"l",
 /// "k": true (made by hand, the sort only adds),
-/// "s": brand}`. `h` = Hide the provider's categories ([VodGroupList
-/// .hidden]); `a` / `s` = made by the streaming-service sort
-/// (`StreamingSortJob`).
+/// "s": brand, "i": icon (`GroupIcon`)}`. `h` = Hide the provider's categories ([VodGroupList
+/// .hidden]); `d` = unified tab display order mixing own groups and provider
+/// categories ([VodGroupList.displayOrder]); `a` / `s` = made by the
+/// streaming-service sort (`StreamingSortJob`).
 class UserVodGroups {
   final VodGroupList movies = VodGroupList();
   final VodGroupList shows = VodGroupList();
@@ -62,11 +88,7 @@ class UserVodGroups {
   static String idOf(String kind, String playlistId, int n) =>
       '$playlistId::${prefixOf(kind)}$n';
 
-  bool get isEmpty =>
-      movies.groups.isEmpty &&
-      shows.groups.isEmpty &&
-      movies.hidden == null &&
-      shows.hidden == null;
+  bool get isEmpty => movies.isEmpty && shows.isEmpty;
 
   // --- JSON -----------------------------------------------------------------
 
@@ -116,7 +138,33 @@ class VodGroupList {
   /// categories' own hidden state is never touched.
   Object? hidden;
 
-  bool get isEmpty => groups.isEmpty && hidden == null;
+  /// Optional unified tab order mixing own groups ([ownOrderRef]) and
+  /// provider categories ([categoryOrderRef]). Empty = default order (all
+  /// own groups first, then provider categories in their playlist order).
+  List<String> displayOrder = [];
+
+  static const _ownOrderPrefix = 'g\u0000';
+  static const _catOrderPrefix = 'c\u0000';
+
+  static String ownOrderRef(String title) => '$_ownOrderPrefix$title';
+
+  static String categoryOrderRef(String playlistId, String category) =>
+      '$_catOrderPrefix$playlistId\u0000$category';
+
+  static String? ownTitleOfOrderRef(String ref) => ref.startsWith(_ownOrderPrefix)
+      ? ref.substring(_ownOrderPrefix.length)
+      : null;
+
+  static (String playlistId, String category)? categoryOfOrderRef(String ref) {
+    if (!ref.startsWith(_catOrderPrefix)) return null;
+    final rest = ref.substring(_catOrderPrefix.length);
+    final sep = rest.indexOf('\u0000');
+    if (sep <= 0) return null;
+    return (rest.substring(0, sep), rest.substring(sep + 1));
+  }
+
+  bool get isEmpty =>
+      groups.isEmpty && hidden == null && displayOrder.isEmpty;
 
   int get total => groups.fold(0, (n, g) => n + g.count);
 
@@ -164,7 +212,14 @@ class VodGroupList {
   bool delete(String title) {
     final g = named(title);
     if (g == null) return false;
+    final removedRef = ownOrderRef(g.title);
     groups = [...groups]..remove(g);
+    if (displayOrder.isNotEmpty) {
+      displayOrder = [
+        for (final r in displayOrder)
+          if (r != removedRef) r
+      ];
+    }
     return true;
   }
 
@@ -175,7 +230,14 @@ class VodGroupList {
     if (g == null || name.isEmpty) return null;
     final other = named(name);
     if (other != null && other != g) return null;
+    final oldRef = ownOrderRef(g.title);
+    final newRef = ownOrderRef(name);
     g.title = name;
+    if (displayOrder.isNotEmpty) {
+      displayOrder = [
+        for (final r in displayOrder) r == oldRef ? newRef : r
+      ];
+    }
     return name;
   }
 
@@ -191,6 +253,83 @@ class VodGroupList {
     return to;
   }
 
+  /// Own groups and [providerCategories] in unified display order.
+  /// When [displayOrder] is empty, own groups come first, then provider
+  /// categories in their existing order.
+  List<VodSectionEntry> orderedEntries(List<M3uGroup> providerCategories) {
+    if (displayOrder.isEmpty) {
+      return [
+        for (final g in groups) VodSectionEntry.own(g),
+        for (final c in providerCategories) VodSectionEntry.category(c),
+      ];
+    }
+    final ownByRef = {for (final g in groups) ownOrderRef(g.title): g};
+    final catByRef = {
+      for (final c in providerCategories)
+        categoryOrderRef(c.playlistId, c.title): c,
+    };
+    final out = <VodSectionEntry>[];
+    for (final ref in displayOrder) {
+      if (ownByRef.remove(ref) case final g?) {
+        out.add(VodSectionEntry.own(g));
+      } else if (catByRef.remove(ref) case final c?) {
+        out.add(VodSectionEntry.category(c));
+      }
+    }
+    for (final g in groups) {
+      if (ownByRef.remove(ownOrderRef(g.title)) != null) {
+        out.add(VodSectionEntry.own(g));
+      }
+    }
+    for (final c in providerCategories) {
+      if (catByRef.remove(categoryOrderRef(c.playlistId, c.title)) != null) {
+        out.add(VodSectionEntry.category(c));
+      }
+    }
+    return out;
+  }
+
+  /// Saves a unified [refs] order (deduplicated) and keeps [groups]'s relative
+  /// order aligned with it. Empty [refs] resets to default order.
+  void setDisplayOrder(List<String> refs) {
+    final seen = <String>{};
+    displayOrder = [
+      for (final r in refs)
+        if (r.isNotEmpty && seen.add(r)) r
+    ];
+    if (displayOrder.isEmpty || groups.length < 2) return;
+    final byRef = {for (final g in groups) ownOrderRef(g.title): g};
+    final reordered = <VodGroup>[];
+    for (final r in displayOrder) {
+      if (byRef.remove(r) case final g?) reordered.add(g);
+    }
+    for (final g in groups) {
+      if (byRef.remove(ownOrderRef(g.title)) != null) reordered.add(g);
+    }
+    groups = reordered;
+  }
+
+  /// Moves [ref] by [delta] places within the currently visible [shown] refs
+  /// (preserving any other saved refs after them). Returns its new index in
+  /// [shown], or null if [ref] isn't in [shown].
+  int? moveDisplayRef(String ref, int delta, List<String> shown) {
+    final list = List<String>.of(shown);
+    final from = list.indexOf(ref);
+    if (from < 0) return null;
+    final to = (from + delta).clamp(0, list.length - 1);
+    list
+      ..removeAt(from)
+      ..insert(to, ref);
+    final shownSet = list.toSet();
+    final full = <String>[
+      ...list,
+      for (final r in displayOrder)
+        if (!shownSet.contains(r)) r,
+    ];
+    setDisplayOrder(full);
+    return to;
+  }
+
   /// Every group holding [id].
   List<VodGroup> holding(String kind, String id) => [
         for (final g in groups)
@@ -200,12 +339,14 @@ class VodGroupList {
   void _load(Object? raw, String kind) {
     groups = [];
     hidden = null;
+    displayOrder = [];
     if (raw is! Map) return;
     for (final g in raw['g'] as List? ?? const []) {
       if (g is! Map || g['n'] is! String) continue;
       final group = VodGroup(g['n'] as String)
         ..auto = g['a'] as String?
         ..service = g['s'] as String?
+        ..icon = GroupIcon.clean(g['i'])
         ..handMade = g['k'] == true;
       final m = g['m'];
       if (m is Map) {
@@ -236,6 +377,14 @@ class VodGroupList {
               }
             : null;
     if (hidden is Set && (hidden as Set).isEmpty) hidden = null;
+    final d = raw['d'];
+    if (d is List) {
+      final seen = <String>{};
+      displayOrder = [
+        for (final r in d)
+          if (r is String && r.isNotEmpty && seen.add(r)) r
+      ];
+    }
   }
 
   Map<String, Object?> _json() => {
@@ -252,11 +401,13 @@ class VodGroupList {
               if (g.order.isNotEmpty) 'o': g.order,
               if (g.auto != null) 'a': g.auto,
               if (g.service != null) 's': g.service,
+              if (g.icon != null) 'i': g.icon,
               if (g.handMade) 'k': true,
             }
         ],
         if (hidden == true) 'h': true,
         if (hidden is Set<String>) 'h': (hidden as Set<String>).toList(),
+        if (displayOrder.isNotEmpty) 'd': displayOrder,
       };
 }
 
@@ -281,6 +432,15 @@ class VodGroup {
   /// hand or by an AI's create / add.
   String? auto;
   String? service;
+
+  /// The icon the viewer chose ([GroupIcon]); null = automatic.
+  String? icon;
+
+  /// The streaming service whose logo an automatic icon shows: the sort's,
+  /// else the group's own name (made by hand "Netflix"); null = none (Other
+  /// services, titles on no service).
+  String? get logoService =>
+      auto == 'o' || auto == 'l' ? null : service ?? title;
 
   /// Made by hand (or an AI's create / add) and then filled by the sort too
   /// because it had the service's name: the sort only ever adds to it, never

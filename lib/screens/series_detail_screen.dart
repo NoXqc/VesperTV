@@ -26,7 +26,10 @@ import '../services/playback_service.dart';
 import '../services/play_on_tv/play_on_tv.dart';
 import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
+import '../services/search_title_groups.dart' show titleQualityOf;
+import '../services/title_versions.dart';
 import '../widgets/play_on_tv_sheet.dart';
+import '../widgets/title_versions_menu.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
 import '../services/tracker_api.dart';
@@ -146,9 +149,69 @@ class SeriesDetailScreen extends StatefulWidget {
   State<SeriesDetailScreen> createState() => _SeriesDetailScreenState();
 }
 
+/// The show on the page: Other versions swaps it in place, like the movie
+/// page's.
 class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
+  XtreamSeries? _picked;
+
+  @override
+  Widget build(BuildContext context) => _SeriesPage(
+      // The show it was opened with keeps its page through its opener's
+      // rebuilds, as before.
+      key: ValueKey(_picked?.id),
+      page: widget,
+      series: _picked ?? widget.series,
+      onVersion: (s) => setState(() => _picked = s));
+}
+
+class _SeriesPage extends StatefulWidget {
+  const _SeriesPage(
+      {super.key,
+      required this.page,
+      required this.series,
+      required this.onVersion});
+
+  final SeriesDetailScreen page;
+  final XtreamSeries series;
+  final ValueChanged<XtreamSeries> onVersion;
+
+  PlayOnTvItem? Function(Channel episode)? get playOnTvItem =>
+      page.playOnTvItem;
+  Future<List<DownloadItem>?> Function(
+      BuildContext context, List<Channel> episodes)? get downloadEpisodes =>
+      page.downloadEpisodes;
+  WatchListItem? get watchListItem =>
+      page.watchListItem;
+  FollowedShow Function()? get followTarget =>
+      page.followTarget;
+  String? get imdbId =>
+      page.imdbId;
+  String? get sourceLabel =>
+      page.sourceLabel;
+  Widget Function(FocusNode entryNode, VoidCallback returnToEpisodes)? get discoveryBuilder =>
+      page.discoveryBuilder;
+  ArchiveDiscoveryService? get castDiscovery =>
+      page.castDiscovery;
+  Future<SeriesEpisodesResult> Function()? get loadEpisodes =>
+      page.loadEpisodes;
+  Future<void> Function(Channel episode, List<Channel> allEpisodes)? get playEpisode =>
+      page.playEpisode;
+  Future<void> Function(Channel episode)? get playEpisodeExternally =>
+      page.playEpisodeExternally;
+  bool get showFavorite =>
+      page.showFavorite;
+
+  @override
+  State<_SeriesPage> createState() => _SeriesPageState();
+}
+
+class _SeriesPageState extends State<_SeriesPage> {
   SeriesEpisodesResult? _data;
   bool _failed = false;
+
+  /// This show and its other versions ([TitleVersions], IPTV shows only);
+  /// one = no button.
+  List<XtreamSeries> _versions = const [];
 
   /// The provider has no episodes for this show (get_series_info 404).
   bool _gone = false;
@@ -188,6 +251,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   final _playNode = FocusNode(debugLabel: 'series-play');
   final _plotNode = FocusNode(debugLabel: 'series-plot');
   final _restartNode = FocusNode(debugLabel: 'series-restart');
+  final _versionsNode = FocusNode(debugLabel: 'series-versions');
   final _favNode = FocusNode(debugLabel: 'series-fav');
   final _notifyNode = FocusNode(debugLabel: 'series-notify');
   final _watchListNode = FocusNode(debugLabel: 'series-watch-list');
@@ -234,11 +298,36 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_loaded) _backNode.requestFocus();
     });
-    _load();
+    // After the details: they often have the year the name lacks. A show
+    // that won't load looks too: another version may.
+    unawaited(_load().then((_) => _findVersions()));
     // Opening the show reads its "new episode" card.
     if (_followTarget()?.key case final key?) {
       unawaited(_alerts()?.dismiss(key));
     }
+  }
+
+  Future<void> _findVersions() async {
+    // Media Hub shows have their own Sources.
+    if (!mounted || widget.loadEpisodes != null) return;
+    try {
+      final found = await TitleVersions.ofShow(
+          context.read<PlaylistManager>(), widget.series,
+          year: _details?.year);
+      if (mounted && found.length > 1) setState(() => _versions = found);
+    } catch (e) {
+      debugPrint('SeriesDetailScreen: versions not found: $e');
+    }
+  }
+
+  Future<void> _pickVersion() async {
+    final picked = await pickTitleVersion(context,
+        versions: _versions,
+        current: widget.series,
+        nameOf: (s) => s.name,
+        playlistOf: (s) => s.playlistId,
+        categoryOf: (s) => s.categoryId);
+    if (picked != null && mounted) widget.onVersion(picked);
   }
 
   Future<void> _load() async {
@@ -371,6 +460,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       _playNode,
       _plotNode,
       _restartNode,
+      _versionsNode,
       _favNode,
       _notifyNode,
       _watchListNode,
@@ -1005,6 +1095,9 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     final chips = <String>[];
     final year = _year;
     if (year != null) chips.add('$year');
+    if (widget.loadEpisodes == null) {
+      if (titleQualityOf(widget.series.name).label case final q?) chips.add(q);
+    }
     if (_loaded) {
       if (_seasons.length > 1) {
         chips.add(tr('{n} seasons', {'n': _seasons.length}));
@@ -1402,6 +1495,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       if (next != null) _playNode,
       _trailerNode,
       if (next != null && next.resume) _restartNode,
+      if (_versions.length > 1) _versionsNode,
       if (widget.showFavorite) _favNode,
       if (follow != null) _notifyNode,
       if (watchItem != null) _watchListNode,
@@ -1454,6 +1548,15 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
           label: tr('Restart'),
           scale: s,
           onPressed: () => _play(next.episode, restart: true),
+          onFocused: _revealTop,
+        ),
+      if (_versions.length > 1)
+        DetailPillButton(
+          focusNode: _versionsNode,
+          icon: Icons.layers_outlined,
+          label: otherVersionsLabel(_versions.length),
+          scale: s,
+          onPressed: _pickVersion,
           onFocused: _revealTop,
         ),
       if (widget.showFavorite)

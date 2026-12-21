@@ -372,6 +372,21 @@ class _SyncPlaylistRemap {
                 else
                   r,
             ],
+          if (k['d'] is List)
+            'd': [
+              for (final r in k['d'] as List)
+                if (r is String && r.startsWith('c\u0000'))
+                  () {
+                    final rest = r.substring(2);
+                    final sep = rest.indexOf('\u0000');
+                    return sep > 0
+                        ? 'c\u0000${playlist(rest.substring(0, sep))}'
+                            '${rest.substring(sep)}'
+                        : r;
+                  }()
+                else
+                  r,
+            ],
         };
       }
 

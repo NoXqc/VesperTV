@@ -443,6 +443,10 @@ class AppConstants {
   /// migration. See PlaylistManager.needsFullSync/runFullCatalogSync.
   static const String keyLastFullSyncAt = 'nox_last_full_sync_at';
 
+  /// `_<playlistId>`: when an Xtream playlist's Live TV was last read by an
+  /// update (device-only). Movies and TV Shows keep [keyLastFullSyncAt].
+  static const String keyLastLiveSyncAt = 'vesper_last_live_sync_at';
+
   /// `_<playlistId>`: what a scheduled update of an M3U link last got wrong
   /// (`M3uRefusal`), device-only; and the entries of its saved list (the
   /// closed-app update leaves big lists to the launch).
@@ -513,6 +517,14 @@ class AppConstants {
   static const String keyResumeLastChannelInGuide =
       'vesper_resume_last_channel_in_guide';
   static const String keyShowResumePill = 'vesper_show_resume_pill';
+
+  /// Settings > Playback: holding Right resumes the background channel
+  /// (on by default; off = only a remote button with Resume does it).
+  static const String keyHoldRightResume = 'vesper_hold_right_resume';
+
+  /// Settings > Backup & devices > Remote: which arrow click or hold resumes
+  /// the background/preview live channel to full screen ('hold_right' default).
+  static const String keyResumeArrow = 'vesper_resume_arrow';
 
   /// Where the resume reminder sits: 'middle' (default), 'right', 'left'.
   static const String keyResumePillPlace = 'vesper_resume_pill_place';
@@ -1205,6 +1217,10 @@ class AppConstants {
 
   /// ProgrammeArt's saved matches (this device only, never transferred).
   static const String keyProgrammeArtCache = 'vesper_programme_art_cache';
+
+  /// The streaming services' logos (`StreamingLogos`): a cache of TMDB's
+  /// list (this device only, never transferred).
+  static const String keyStreamingLogos = 'vesper_streaming_logos';
 
   /// Settings > Appearance > Live TV > Channel name width (per viewer,
   /// 'normal' / 'wide' / 'wider'): the Timeline's channel column 1x / 1.3x /

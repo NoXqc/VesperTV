@@ -36,6 +36,11 @@ class RemoteAction {
         Icons.fullscreen, RemoteActionGroup.playback),
     RemoteAction('last_channel', 'Previous channel', Icons.history,
         RemoteActionGroup.playback),
+    // What holding Right does (owner, 2026-12-20: users found the hold not
+    // intuitive; Settings > Playback can turn the hold off).
+    RemoteAction('resume', 'Resume the last channel', Icons.replay,
+        RemoteActionGroup.playback,
+        help: 'Full screen on the channel playing in the background'),
     RemoteAction('channel_up', 'Channel up', Icons.keyboard_arrow_up,
         RemoteActionGroup.playback,
         help: 'In the full-screen player'),
@@ -183,6 +188,8 @@ enum PlayerArrow {
     // The game's stats full screen, while the channel shows a game Sports
     // Trak knows (Kal-el23, Discord, 2026-12-05).
     ('opt:game_stats', 'Game stats'),
+    // Flip through the live games (sean_cap, Discord, 2026-12-21).
+    ('opt:v_pulse', 'V-Pulse'),
     ('opt:episodes', 'Episodes'),
     ('opt:audio', 'Audio track'),
     ('opt:subtitles', 'Subtitles'),
@@ -215,6 +222,55 @@ enum PlayerArrow {
   /// The options-row tile [action] presses (`opt:<id>`), or null.
   static String? optionTileOf(String action) =>
       action.startsWith('opt:') ? action.substring(4) : null;
+}
+
+/// Which D-pad arrow (click or hold) resumes the preview / background live
+/// channel to full screen ([LiveResumeHint]). Stored in
+/// [AppConstants.keyResumeArrow]; [holdRight] is the default.
+enum ResumeArrow {
+  holdRight('hold_right', 'Hold Right', PlayerArrow.right, true),
+  holdLeft('hold_left', 'Hold Left', PlayerArrow.left, true),
+  holdUp('hold_up', 'Hold Up', PlayerArrow.up, true),
+  holdDown('hold_down', 'Hold Down', PlayerArrow.down, true),
+  right('right', 'Right', PlayerArrow.right, false),
+  left('left', 'Left', PlayerArrow.left, false),
+  up('up', 'Up', PlayerArrow.up, false),
+  down('down', 'Down', PlayerArrow.down, false),
+  back('back', 'Back', null, false),
+  off('off', 'Off', null, false);
+
+  const ResumeArrow(this.id, this.label, this.arrow, this.hold);
+
+  /// Stored preference value; never rename.
+  final String id;
+
+  /// English UI label (translate with `tr(label)`).
+  final String label;
+
+  /// Matching direction arrow, or null for [off].
+  final PlayerArrow? arrow;
+
+  /// True for a long hold, false for a single click/press.
+  final bool hold;
+
+  LogicalKeyboardKey? get logicalKey => switch (arrow) {
+        PlayerArrow.left => LogicalKeyboardKey.arrowLeft,
+        PlayerArrow.right => LogicalKeyboardKey.arrowRight,
+        PlayerArrow.up => LogicalKeyboardKey.arrowUp,
+        PlayerArrow.down => LogicalKeyboardKey.arrowDown,
+        null => null,
+      };
+
+  IconData? get arrowIcon => switch (arrow) {
+        PlayerArrow.left => Icons.keyboard_arrow_left,
+        PlayerArrow.right => Icons.keyboard_arrow_right,
+        PlayerArrow.up => Icons.keyboard_arrow_up,
+        PlayerArrow.down => Icons.keyboard_arrow_down,
+        null => null,
+      };
+
+  static ResumeArrow fromId(String? id) =>
+      values.firstWhere((v) => v.id == id, orElse: () => holdRight);
 }
 
 /// The full-screen player while it is open ([RemoteButtons.player]): the

@@ -1,4 +1,5 @@
 import 'focus_look.dart';
+import 'phone_layout.dart';
 import 'refined_finish.dart';
 
 import 'package:flutter/material.dart';
@@ -208,12 +209,12 @@ class MinimalGlassFocus extends StatelessWidget {
                     decoration: FocusLook.of(context)
                         ? FocusLook.row(BorderRadius.circular(borderRadius))
                         : BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.07),
-                      borderRadius: BorderRadius.circular(borderRadius),
-                      border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          width: 1.5),
-                    ),
+                            color: Colors.white.withValues(alpha: 0.07),
+                            borderRadius: BorderRadius.circular(borderRadius),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.8),
+                                width: 1.5),
+                          ),
                   )
                 : const SizedBox.shrink(),
           ),
@@ -237,7 +238,8 @@ class MinimalGlassFocus extends StatelessWidget {
 Widget withTvThemeIfNeeded(BuildContext context, WidgetBuilder builder) {
   final prefs = context.watch<AppPreferences>();
   final isTv = prefs.layoutMode == 'tv' ||
-      (prefs.layoutMode == 'auto' &&
+      (prefs.layoutMode != 'tv' &&
+          !PhoneLayout.portrait(MediaQuery.of(context).size) &&
           MediaQuery.of(context).size.width >=
               AppConstants.tvLayoutWidthThreshold);
   if (!isTv) return Builder(builder: builder);

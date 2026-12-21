@@ -96,6 +96,10 @@ void main() {
     g.movies.create('Netflix').addAll('vod', ['mine::xt_vod_5', 'mine::ch_2']);
     g.movies.groups.single.setOrder('vod', ['mine::ch_2']);
     g.movies.hidden = {VodGroupList.categoryRef('mine', 'Action')};
+    g.movies.setDisplayOrder([
+      VodGroupList.categoryOrderRef('mine', '4K Movies'),
+      VodGroupList.ownOrderRef('Netflix'),
+    ]);
     final local = <String, Object?>{
       AppConstants.keyPlaylists: {
         't': 's',
@@ -115,6 +119,10 @@ void main() {
     final netflix = back.movies.groups.single;
     expect(netflix.ids('vod').toList(), ['theirs::ch_2', 'theirs::xt_vod_5']);
     expect(back.movies.hidesCategory('theirs', 'Action'), isTrue);
+    expect(back.movies.displayOrder, [
+      VodGroupList.categoryOrderRef('theirs', '4K Movies'),
+      VodGroupList.ownOrderRef('Netflix'),
+    ]);
   });
 
   group('PlaylistManager', () {
@@ -208,6 +216,52 @@ void main() {
       await m.ensureVodGroupRows('series');
       expect(m.vodGroupItems('series', 'Max').map((s) => '$s'), hasLength(1));
       expect(m.vodGroupTitles('vod'), isEmpty);
+    });
+
+    test('unified displayOrder mixes own groups and provider categories and persists',
+        () async {
+      final m = f.manager;
+      await m.createVodGroup('vod', 'Netflix');
+      await m.createVodGroup('vod', 'Disney+');
+      final cats = m.vodGroups;
+      expect(
+          m.orderedVodEntries('vod', cats).map((e) => e.title).toList(),
+          ['Netflix', 'Disney+', 'Action', 'Kids', 'XXX Night']);
+
+      // Put provider categories Kids and Action above custom folders.
+      await m.setVodDisplayOrder('vod', [
+        VodGroupList.categoryOrderRef('p', 'Kids'),
+        VodGroupList.categoryOrderRef('p', 'Action'),
+        VodGroupList.ownOrderRef('Disney+'),
+        VodGroupList.ownOrderRef('Netflix'),
+      ]);
+      expect(
+          m.orderedVodEntries('vod', cats).map((e) => e.title).toList(),
+          ['Kids', 'Action', 'Disney+', 'Netflix', 'XXX Night']);
+      expect(m.vodGroupTitles('vod'), ['Disney+', 'Netflix'],
+          reason: 'own group relative order stays synced');
+
+      // Rename and delete keep displayOrder consistent.
+      await m.renameVodGroup('vod', 'Netflix', 'Netflix 4K');
+      expect(
+          m.orderedVodEntries('vod', cats).map((e) => e.title).toList(),
+          ['Kids', 'Action', 'Disney+', 'Netflix 4K', 'XXX Night']);
+      await m.deleteVodGroup('vod', 'Disney+');
+      expect(
+          m.orderedVodEntries('vod', cats).map((e) => e.title).toList(),
+          ['Kids', 'Action', 'Netflix 4K', 'XXX Night']);
+
+      // Survives JSON encode / decode round-trip.
+      final decoded = UserVodGroups.decode(f.storage.getMyVodGroups());
+      expect(
+          decoded.of('vod').orderedEntries(cats).map((e) => e.title).toList(),
+          ['Kids', 'Action', 'Netflix 4K', 'XXX Night']);
+
+      // Reset clears displayOrder back to default (own groups first).
+      await m.setVodDisplayOrder('vod', const []);
+      expect(
+          m.orderedVodEntries('vod', cats).map((e) => e.title).toList(),
+          ['Netflix 4K', 'Action', 'Kids', 'XXX Night']);
     });
   });
 }

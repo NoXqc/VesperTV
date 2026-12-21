@@ -1179,6 +1179,10 @@ SportsGame? _parseCricketMatch(Map<String, dynamic> e, SportsLeague league) {
     leaders: game.leaders,
     odds: game.odds,
     lastDay: lastDay,
+    period: game.period,
+    clock: game.clock,
+    redCards: game.redCards,
+    shootout: game.shootout,
   );
 }
 
@@ -1652,6 +1656,10 @@ SportsTeamSchedule? parseEspnTeamSchedule((List<String>, SportsLeague) args) {
         home: withColor(g.home),
         away: withColor(g.away),
         broadcasts: g.broadcasts,
+        period: g.period,
+        clock: g.clock,
+        redCards: g.redCards,
+        shootout: g.shootout,
       ),
   ]..sort((a, b) => a.start.compareTo(b.start));
   return SportsTeamSchedule(
@@ -1729,6 +1737,12 @@ SportsGame? _parseEvent(Map<String, dynamic> e, SportsLeague league) {
     if (name != null && name.isNotEmpty) broadcasts.add(name);
   }
 
+  final rawPeriod = (status?['period'] as num?)?.toInt();
+  final period = rawPeriod != null && rawPeriod > 0 ? rawPeriod : null;
+  final rawClock = status?['displayClock']?.toString().trim();
+  final clock = rawClock != null && rawClock.isNotEmpty ? rawClock : null;
+  final details = comp['details'] is List ? comp['details'] as List : null;
+
   return SportsGame(
     id: e['id'].toString(),
     league: league,
@@ -1743,7 +1757,59 @@ SportsGame? _parseEvent(Map<String, dynamic> e, SportsLeague league) {
         ? _situationOf(comp['situation'], league)
         : null,
     odds: state == GameState.post ? null : sportsOddsOf(comp['odds']),
+    period: period,
+    clock: clock,
+    redCards: _redCardsOf(details),
+    shootout: _isShootout(status, details, league),
   );
+}
+
+List<SportsRedCard> _redCardsOf(List? details) {
+  if (details == null || details.isEmpty) return const [];
+  final out = <SportsRedCard>[];
+  for (final raw in details) {
+    if (raw is! Map || raw['redCard'] != true) continue;
+    final teamId = ((raw['team'] as Map?)?['id'] ?? '').toString().trim();
+    final minute =
+        ((raw['clock'] as Map?)?['displayValue'] ?? '').toString().trim();
+    if (teamId.isEmpty && minute.isEmpty) continue;
+    out.add(SportsRedCard(teamId: teamId, minute: minute));
+  }
+  return out;
+}
+
+final _shootoutWordRe = RegExp(r'\bshootout\b', caseSensitive: false);
+final _shootoutSoRe = RegExp(r'\bSO\b');
+final _shootoutPenaltiesRe =
+    RegExp(r'\b(penalties|pens|pen)\b', caseSensitive: false);
+
+bool _isShootout(
+    Map<String, dynamic>? status, List? details, SportsLeague league) {
+  if (details != null) {
+    for (final raw in details) {
+      if (raw is Map && raw['shootout'] == true) return true;
+    }
+  }
+  final type = status?['type'] as Map?;
+  if (type == null) return false;
+  final name = (type['name'] ?? '').toString().toUpperCase();
+  if (name.contains('SHOOTOUT') ||
+      name.contains('PENALT') ||
+      name.endsWith('_SO') ||
+      (league.soccer && name.endsWith('_PEN'))) {
+    return true;
+  }
+  for (final key in const ['description', 'detail', 'shortDetail', 'altDetail']) {
+    final text = (type[key] ?? '').toString();
+    if (text.isEmpty) continue;
+    if (_shootoutWordRe.hasMatch(text) || _shootoutSoRe.hasMatch(text)) {
+      return true;
+    }
+    if (league.soccer && _shootoutPenaltiesRe.hasMatch(text)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// ESPN's scoreboard `competitions[0].odds` (the first, highest-priority

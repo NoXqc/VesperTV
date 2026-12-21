@@ -46,6 +46,13 @@ class GameHighlights {
   static bool offered(SportsGame game) =>
       game.state == GameState.post && leagueOffered(game.league);
 
+  /// Whether [game], on now, can have clips already: V-Pulse's Hold Down
+  /// menu (owner, 2026-12-21: "see a TD alert then swap and see the
+  /// replay"). ESPN had 9 of a college game in its 4th quarter, each 6-28
+  /// minutes after the play; none of an NFL game: ask before offering them.
+  static bool offeredLive(SportsGame game) =>
+      game.state == GameState.live && leagueOffered(game.league);
+
   /// Whether [league]'s finished games can have highlights (Sports Trak >
   /// Highlights lists these leagues). Never in an App Store build.
   static bool leagueOffered(SportsLeague league) =>
@@ -57,17 +64,20 @@ class GameHighlights {
 
   /// [game]'s videos in the order the list shows them: condensed game,
   /// recaps, then goals / plays. Kept 10 minutes (the leagues add theirs
-  /// over the hours after a game).
+  /// over the hours after a game). A game on now: [liveOrder], kept a minute.
   Future<List<GameHighlight>> forGame(SportsGame game) {
-    if (!offered(game)) return Future.value(const []);
-    final key = '${game.league.id}|${game.id}';
+    final live = offeredLive(game);
+    if (!live && !offered(game)) return Future.value(const []);
+    final key = '${game.league.id}|${game.id}${live ? '|live' : ''}';
     final cached = _cache[key];
     if (cached != null &&
-        DateTime.now().difference(cached.$2) < const Duration(minutes: 10)) {
+        DateTime.now().difference(cached.$2) <
+            (live ? const Duration(minutes: 1) : const Duration(minutes: 10))) {
       return Future.value(cached.$1);
     }
     return _inFlight[key] ??= _load(game).then((loaded) {
-      final (list, complete) = loaded;
+      final (found, complete) = loaded;
+      final list = live ? liveOrder(found, game.start) : found;
       // A source that failed (no network, a refused request) isn't kept:
       // the next open asks again instead of showing nothing for 10 minutes.
       if (complete) _cache[key] = (list, DateTime.now());
@@ -236,6 +246,27 @@ List<GameHighlight> mergeHighlights(
         if (h.kind == kind && fresh(h)) h,
     ],
   ];
+}
+
+/// The clips of a game on now: the newest first, the league's own before
+/// ESPN's; previews from before the game left out.
+@visibleForTesting
+List<GameHighlight> liveOrder(List<GameHighlight> list, DateTime start) {
+  final official = [
+    for (final h in list)
+      if (h.source != 'ESPN') h
+  ];
+  final espn = [
+    for (final h in list)
+      if (h.source == 'ESPN' && !(h.at?.isBefore(start) ?? false)) h
+  ];
+  // Sorted by hand: Dart's sort doesn't keep the order of equals.
+  final at = {
+    for (final (i, h) in espn.indexed)
+      h: h.at?.microsecondsSinceEpoch ?? start.microsecondsSinceEpoch + i
+  };
+  espn.sort((a, b) => at[b]!.compareTo(at[a]!));
+  return [...official.reversed, ...espn];
 }
 
 /// Lower case, accents and punctuation out: "Canadiens", "St. Louis Blues".

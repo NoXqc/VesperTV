@@ -72,8 +72,8 @@ const Map<String, String> kUk = {
   "Save EPG URL": "Зберегти URL EPG",
   "Custom EPG URL saved.": "Власний URL EPG збережено.",
   "Custom EPG URL cleared.": "Власний URL EPG очищено.",
-  "Pick a playlist, then paste a third-party XMLTV link. Leave it blank to use the guide of that playlist. A channel is only filled in when the ids in the feed match the playlist.":
-      "Виберіть плейлист, а потім вставте посилання XMLTV від стороннього джерела. Залиште порожнім, щоб використовувати телегід цього плейлиста. Канал заповнюється лише тоді, коли ідентифікатори у джерелі збігаються з плейлистом.",
+  "A link here replaces the playlist's own guide (leave blank to use it). To add a guide without replacing it, use \"More guides for this playlist\" below.":
+      "Посилання тут замінює власний телегід плейлиста (залиште порожнім, щоб використовувати його). Щоб додати телегід і зберегти телегід плейлиста, скористайтеся розділом «Більше телегідів для цього плейлиста» нижче.",
   "Prefer higher-quality channels among game matches":
       "Віддавати перевагу якіснішим каналам серед збігів гри",
   "On by default. Your saved channel choices still come first. Turn this off to keep the usual match order. Saved for this viewer.":
@@ -1195,6 +1195,16 @@ const Map<String, String> kUk = {
       "Група, прихована тут, виключається й з фонового завантаження, а не лише з вкладок огляду.",
   "Full Catalog Sync": "Повна синхронізація каталогу",
   "Update content every": "Оновлювати вміст кожні",
+  "What an update reads": "Що оновлює оновлення",
+  "Channels and their groups.": "Канали та їхні групи.",
+  "Movie groups and their titles.": "Групи фільмів та їхні назви.",
+  "Show groups and their titles.": "Групи серіалів та їхні назви.",
+  "Update Live TV every": "Оновлювати ефір кожні",
+  "Same as above": "Як вище",
+  "A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.":
+      "Вимкнена частина залишається як є: за розкладом, під час запуску та через «Оновити вміст». Фільми та Серіали йдуть за «Оновлювати вміст кожні».",
+  "Everything is off: this playlist is never updated, not even with Update Content.":
+      "Усе вимкнено: цей плейлист ніколи не оновлюється, навіть через «Оновити вміст».",
   "1 day": "1 день",
   "{d} days": "Днів: {d}",
   "A stale sync prompts \"Update content now?\" on launch instead of running automatically.":
@@ -2154,6 +2164,13 @@ const Map<String, String> kUk = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Додайте M3U-плейлисти та джерела Media Hub з USB чи зовнішнього сховища",
   "Choose a folder": "Вибрати папку",
+  "Choose a folder…": "Вибрати папку…",
+  "On a tall screen, like a car's": "На вертикальному екрані, як в авто",
+  "Resume the last channel": "Продовжити останній канал",
+  "Full screen on the channel playing in the background": "Повний екран для каналу, що грає у фоні",
+  "Nothing to resume.": "Немає чого продовжувати.",
+  "Hold Right to resume": "Утримуйте Праворуч, щоб продовжити",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Утримання Праворуч відкриває на весь екран канал, що грає у фоні. Вимкнено: Праворуч лише переміщує; призначте кнопці пульта «Продовжити останній канал» у Налаштування > Резервні копії та пристрої > Пульт.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Цей файл порожній.",
   "This file is too big (over {mb} MB).": "Цей файл завеликий (понад {mb} МБ).",
@@ -3627,6 +3644,8 @@ const Map<String, String> kUk = {
   "{count} added to {group}": "Додано до {group}: {count}",
   "{count} selected · OK: tick · Hold OK: see options · Back: done":
       "Вибрано: {count} · OK: позначити · Утримувати OK: параметри · «Назад»: готово",
+  "Moving {count} · Up / Down: move · OK / Back: done":
+      "Переміщення: {count} · Вгору / Вниз: перемістити · OK / «Назад»: готово",
   "Subscription ended": "Підписка закінчилася",
   "Subscription ends today": "Підписка закінчується сьогодні",
   "Subscription ends tomorrow": "Підписка закінчується завтра",
@@ -6861,6 +6880,25 @@ const Map<String, String> kUk = {
       "Немає в жодному стримінговому сервісі",
   "Show the provider's categories again":
       "Знову показати категорії провайдера",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Значок…",
+  "Group icon":
+      "Значок групи",
+  "Picture link…":
+      "Посилання на зображення…",
+  "Picture link (https://…)":
+      "Посилання на зображення (https://…)",
+  "That isn't a picture link (https://…).":
+      "Це не посилання на зображення (https://…).",
+  "Streaming services":
+      "Стримінгові сервіси",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Додайте свій ключ TMDB у Налаштуваннях, щоб бачити логотипи стримінгових сервісів.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "Не вдалося завантажити логотипи стримінгових сервісів. Спробуйте пізніше.",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Інші версії",
   "Stop sorting titles":
       "Зупинити сортування назв",
   "{group} deleted. Its titles stay in their categories.":
@@ -7071,6 +7109,47 @@ const Map<String, String> kUk = {
       "{phone} хоче відтворити щось для профілю {profile}. Спершу перемкніть на {profile}.",
   "another profile":
       "інший профіль",
+  "Search channels and programmes…": "Пошук каналів і програм…",
+  "Type to search channels and programmes.":
+      "Введіть текст для пошуку каналів і програм.",
+  "No programmes found.": "Програм не знайдено.",
+  "Type at least 3 letters to search programmes.":
+      "Введіть щонайменше 3 літери для пошуку програм.",
+  "Resume preview channel to full screen": "Розгорнути канал попереднього перегляду на весь екран",
+  "Hold Right": "Утримувати Вправо",
+  "Hold Left": "Утримувати Вліво",
+  "Hold Up": "Утримувати Вгору",
+  "Hold Down": "Утримувати Вниз",
+  "Press ": "Натисніть ",
+  "Navigation button": "Кнопка навігації",
+  "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} зазвичай швидко прокручує списки. Поки активний канал попереднього перегляду або фоновий канал, утримання повертатиме його на весь екран. Усе одно використовувати {button}?",
+  "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} зазвичай використовується для навігації в меню та телегіді. Поки активний канал попереднього перегляду або фоновий канал, натискання повертатиме його на весь екран. Усе одно використовувати {button}?",
+  "Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).": "Натискання або утримання кнопки, яке повертає канал попереднього перегляду чи фоновий канал на весь екран (типово: Утримувати Вправо; Назад працює лише в телегіді).",
+  "In the live guide only": "Лише в телегіді",
+  // V-Pulse
+  "V-Pulse": "V-Pulse",
+  "Looking for live games…": "Пошук матчів наживо…",
+  "All my leagues": "Усі мої ліги",
+  "V-Pulse: always show the games": "V-Pulse: завжди показувати матчі",
+  "V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.": "V-Pulse перемикає матчі наживо на весь екран. Картки ховаються через 5 секунд, бо канали показують там власний рахунок. Увімкнено = вони залишаються. Зберігається для цього профілю.",
+  "PENALTIES": "ПЕНАЛЬТІ",
+  "SHOOTOUT": "БУЛІТИ",
+  "GOAL": "ГОЛ",
+  "SCORE": "ОЧКИ",
+  "EXTRA TIME": "ДОДАТКОВИЙ ЧАС",
+  "FINAL MIN": "ОСТАННІ ХВ",
+  "RED CARD": "ЧЕРВОНА",
+  "CLOSE": "РІВНА ГРА",
+  "HALF-TIME": "ПЕРЕРВА",
+  "No signal": "Немає сигналу",
+  "Starts {time}": "Початок о {time}",
+  "Next game starts at {time}": "Наступна гра о {time}",
+  "Add to Multiview": "Додати до Multiview",
+  "Pick up to {max} games": "Оберіть до {max} ігор",
+  "Pin as main game": "Закріпити як основну гру",
+  "Pinned as main game": "Закріплено як основну гру",
+  "Which games": "Які ігри",
+  "Hide this game": "Приховати цю гру",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

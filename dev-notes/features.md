@@ -2695,3 +2695,152 @@ The relay path only ever used the household sync (`CloudSyncService.playOnTvAcce
   a profile switched to ends / starts its poll, phone with only a profile sync finds + reaches the TV, a TV on both
   syncs once via the household, the profile sync used when the household says closed), profile_share_test "Play on TV
   through Anna's sync" (2, on the local relay: accesses, the TV's label on her sync, her devices from the TV).
+## Update content by part (2026-12-20, Claude, `claude/update-content-parts`)
+Neon (GitHub, while working on a Windows fix): "Currently update content updates Live TV, VOD, and Series. For larger
+libraries that can take some time (like 1 minute) ... what if the user can select which of the 3 to include in the update.
+VOD and Series are fairly stable ... Live TV requires multiple updates through the day due to Sports channels."
+- Settings > Playlist Manager > an Xtream playlist > Updates > **What an update reads**: Live TV / Movies / TV Shows
+  switches + **Update Live TV every** (Same as above, or 1 h .. 14 days). `PlaylistProfile.updateLive` / `updateVod` /
+  `updateSeries` (JSON `updateOff: [live|vod|series]` only when one is off) and `liveSyncHours` (only when set): a playlist
+  nobody touched saves the same JSON as before, an older build reads these as "all parts" (and drops the choice when it
+  saves the list).
+- `lib/services/update_parts.dart`: `UpdateParts` (live / vod / series) and `UpdateSchedule` (due times from the saved times).
+  Movies + TV Shows are one pass with `getLastFullSyncAt`; Live TV has `getLastLiveSyncAt` (device-only, key
+  `vesper_last_live_sync_at_<id>`), falling back to the whole update's time until it has its own. Live due = its interval
+  (own or the playlist's); catalog due = `syncInterval`. `UpdateSchedule.due`: while the settings are the usual ones
+  (`PlaylistProfile.customUpdateParts` false) any due part reads **all three**, exactly as before; otherwise only what is
+  due. A part that is off is never due, never read.
+- `PlaylistSession.loadFromXtream({parts})` reads only the asked parts (the login / account details always);
+  `runFullCatalogSync({parts})` (null = what the switches allow = Update Content by hand), `_warmCategories(vod:, series:)`
+  skip a left-out pass; a Live-only pass saves only the Live time (after a login that worked), a catalog pass only the
+  whole update's. `needsFullSync` = any part due (`dueParts`); `earlyBy` gives the closed-app job's window per part's own
+  interval (`ContentDue.earlyFor`).
+- `PlaylistManager`: the launch update (`runFullCatalogSync(dueM3u: true)`) reads a custom playlist's due parts only, a
+  usual-settings playlist whole as before; Update Content by hand = every part switched on; `runDueCatalogSync` (hourly /
+  closed-app job / on-screen check) = due parts, `all` (Update content at a set time) = every part switched on; a login
+  with every part off is skipped everywhere (`ContentDue.playlists` / `next`, Update Content) and the Updates tab says so.
+  The favourite catalog is rebuilt only when a Movies / TV Shows pass (or an M3U) ran.
+- Launch question: a playlist with Live TV every 1-3 h is due at nearly every launch, so "Update content now?" asks often
+  unless **Update automatically** is on.
+- Same Dart on every platform (Apple's hourly idle check and Android's closed-app job use `runDueCatalogSync`); no native
+  code. 8 strings x 8 languages; docs/remote.html row + help-bot guide.json; AI `settings` get: `updates` and
+  `live_last_updated` per Xtream playlist, vesper_help "content_update_time".
+- Tests: test/update_parts_test.dart (26: the profile JSON, due times, real session runs against a fake provider counting
+  `player_api.php` actions, the manager's launch / closed-app / set-time / Update Content paths).
+## Icons / service logos of the own Movies / TV Shows groups (2026-12-20, Claude, `claude/group-logos`)
+Kal-el23 (Discord): "the group feature is dope! ... an option to use the streaming service logo or just the regular four
+squares?"; owner: "the small icon to the left of each groups. He'd like a way to modify them and add logos ... when you ask
+the AI to filter your movie groups into streaming groups".
+- `VodGroup.icon` (JSON `i`, only when chosen; `lib/utils/group_icon.dart`): null = automatic, `sym:<id>` (16 symbols),
+  `tmdb:/<file>` (a service logo), `http(s)://` (own picture). `GroupIcon.clean` drops anything else to automatic. Synced
+  with the groups; an older build ignores it and drops it when it saves the groups.
+- Automatic: the logo of `VodGroup.logoService` = the sort's service (a renamed group keeps it), else the group's name
+  ("Netflix" made by hand); never for Other services / Not on a streaming service; no logo = the bookmark as before.
+- `StreamingLogos` (lib/services/streaming_logos.dart): TMDB `/watch/providers/movie` + `/tv` for the viewer's country with
+  the viewer's own key (`WatchProviders.serviceLogos`: one per `StreamingBrands` brand, the service itself before its plans
+  with ads / resold channels), 30 days on the device (`vesper_streaming_logos`, never synced), a failure tried again after
+  10 min. The pictures (image.tmdb.org, w92) need no key, so a picked logo shows on a device without one.
+- `GroupIconView` (row: a symbol's place, drawn 6 px larger so names stay in line; the symbol while loading / on an error),
+  `pickGroupIcon` (hold OK > Icon...: Automatic, symbols, the 60 most used services with the focused one's name, Picture
+  link...). AI `my_groups` action `icon` (automatic / symbol / service name / link), `list` shows it; vesper_help vod_groups.
+- Not done: live groups, the provider's own categories (still the four squares), the group's poster-row title.
+- Shared Dart, every platform. Tests: group_icon_test, tv_own_vod_groups_test (+1), vod_groups_tool_test (+1). Not run on
+  a device or against the real TMDB list.
+## Other versions on a movie / show page + AI group lists page by page (2026-12-20, Claude, `claude/title-versions`)
+Owner: "Have the App to grab the same titles and regroup them/offer the other version when you find one and click on its
+poster ... do a quick search and match the same title ... an option that shows me the different quality for this movie (4k
+or 4kDV)". Jfrsn (Discord): "my_groups list and order actions cut off at 200 channels, and the groups channels action stops
+at 120 ... add an offset and limit ... return the full list for your own groups".
+- `TitleVersions` (lib/services/title_versions.dart): after the page's details (their year), one `searchVisibleVod` /
+  `searchVisibleSeries` (100 rows; hidden, locked, unlisted and kids rules are Search's). Same title = the same TMDB id (two
+  different ids = no), else the same cleaned title (`searchTitleParts`) and years at most one apart; a copy without a year
+  counts only while every dated copy of that name is one film ("War" 1983 / 2026). Best picture first
+  (`titleQualityOf`), 20 at most, the shown one always in.
+- Button **Other versions · N** after Restart (only with one or more others); OK = Search's Choose a source menu
+  (`pickTitleVersion`: quality tag, playlist when several, category, provider name, a check on the current one, the remote
+  on the first other). The page swaps in place (`_MoviePage` / `_SeriesPage` keyed by the id), never a route replacement: the
+  opener waits on its push to give the focus back. A show that won't load looks for versions too. Media Hub shows / movies:
+  not here (their Sources). Page chips use `titleQualityOf` (4K DV, FHD too; was 4K / HDR only and missed "4KDV:").
+- Not done: posters stay one per copy in the rows and catalogs (no regrouping there); the resume point is each copy's own.
+- AI: `my_groups` list = `total` per group, up to 1000 channels in one answer, `group` + `offset` / `limit` for the rest
+  (`next_offset`); `order` answers the same way; `groups` channels: `offset`, `limit` (120, at most 500). The toolbox
+  keeps 20,000 refs (was 2000: a group read in pages lost its first refs before order could use them).
+- Shared Dart, every platform. Tests: title_versions_test (9), vesper_my_groups_tool_test (+1). Not run on a device.
+
+## V-Pulse (2026-12-21, `claude/v-pulse`)
+Idea: sean_cap (Discord, 2026-12-21); shape: owner. RedZone-style live-game flipping in the full-screen player over a
+floating bottom strip of game cards (scores, clocks, team logos/colours, per-sport urgency badges). **Android TV with a
+remote only for now** (`PlayerScreen` with `!_touch` and Sports Trak on; `DesktopPlayerScreen` / media_kit for Apple TV,
+iPhone and computers is next). **One provider connection is enough** (one stream at a time, no pre-loading); **only games
+with a matched channel show**.
+- **Entry & settings:**
+  - Player options row tile `v_pulse` (`OK` then `▼`, live channels only, never catch-up / movies / recordings / touch /
+    Sports Trak off).
+  - Sports Trak **V-Pulse** chip beside RedZone (`_showVPulse`: TV layout only, appears once at least one live game has
+    a matched channel and stays visible once seen so remote focus doesn't jump; opens the top live game from
+    `MultiviewSports.sortTodaysGames` with `PlayerScreen(vPulse: true)`).
+  - Assignable to a **player arrow only** (`opt:v_pulse` in `PlayerArrow.actions`, `Settings > Backup & devices > Remote`;
+    not in `RemoteAction.all` spare remote buttons).
+  - `Settings > Sports Trak > Channels > V-Pulse: always show the games` (`vesper_v_pulse_always_show`, off by default,
+    per profile, synced via `profile_keys.dart`).
+- **Remote keys (`VPulseKeys` in `lib/services/v_pulse_session.dart`, `VPulsePlayer.pulseBack` in `lib/screens/v_pulse_player.dart`):**
+  - `Left` / `Right`: `session.step(-1 / 1)`; held arrows throttle at `_stepGap = 160 ms`.
+  - `OK` (`select`, `enter`, `numpadEnter`, `gameButtonA`): tap = `goNow()` (switches immediately when targeting another
+    card; on the playing game toggles `showStrip` / `hideStrip`); hold (`holdTime = 600 ms`, survives Fire TV
+    key-repeat remotes via `HeldKeySwallow.repeatGap` / `restOfPress`) = `goHome()` (returns to main / pinned game).
+  - `Up` / `Down`: tap = `showStrip()` only (never zaps out by accident); hold `Up` (600 ms) = `leave()` (stays on the
+    current game); hold `Down` (600 ms) = `PulseMenu` (floating pill above the cards that closes by itself after
+    `idle = 6 s`, or `idlePicking = 15 s` on sub-pages: `Add to Multiview` up to 4 games, `Game stats` with Watch on
+    channel pick, `Change channel` when the game has 2+ channels — lists deduplicated matches best-first with
+    `controller.channelOf` marked and calls `chooseChannel` to switch and remember it for that game, `Highlights` on
+    `ended` games when `!kAppStoreBinary`, `Pin as main game`, `Which games` = `All my leagues` + live leagues,
+    `Hide this game`).
+  - `Back`: `pulseBack()` hides the strip first when `stripVisible && !alwaysShow`, else leaves V-Pulse staying on the
+    game. Opening another channel outside V-Pulse (`CH+` / `CH-`, number keys, AI: `!session.owns(channelId)`) ends it.
+- **Session rules & timings (`VPulseSession`):**
+  - **One stream, 0.7 s rest:** `restTime = 700 ms` (`_restTick = 70 ms`, wall-clock `Stopwatch` guard so busy boxes
+    still switch on time). Skipped cards never open a stream.
+  - **Games at once (`quickFeed`):** the first answer needs no guide search (`matchDay(guide: false)`: picks, names, team channels, networks); the full one adds the rest and sorts once more unless the viewer already moved. On the Homatics just after a start the guide search took 53 s and V-Pulse looked empty (box 1376). "Looking for live games…" stays until there is an answer. No light round the cards (owner: slow on every swap), only the lap round the screen on entry.
+  - **Clips of a live game** (owner, 2026-12-21): `Highlights` also for a game still on once it has clips (`GameHighlights.offeredLive`, asked while the menu opens; never with Hide scores). `liveOrder`: newest first, kept 1 min; the picked clip, then the newer ones of its source, then the player closes itself (`playHighlightChannels(closeAtEnd:)`) and the live channel is opened again. Measured on ESPN: 9 clips in a college game's 4th quarter, 6-28 min after each play; a finished NFL game had none. No replay from the channel itself (owner: the broadcasts show their own).
+  - **Dead channel:** `channelFailed` retries the game's next matched channel once (`_tries == 0`), then adds the game
+    to `noSignalIds` ("No signal" on the card) and returns to the last working game/channel (`_goodId` / `_goodChannel`).
+  - **Recent after 30 s:** `pulsePlay` calls `PlaybackService.play(..., recordHistory: false)`; `watchedAfter = 30 s`
+    then calls `recordWatched`.
+  - **Feed poll, auto-hide & strip wake (`_isNews`):** polls `MultiviewSports.todaysGames` every `pollEvery = 30 s`.
+    Strip auto-hides after `hideAfter = 5 s` unless `alwaysShow` is on or a target is in flight. When hidden and
+    `!hideScores`, brings the strip back briefly for another game's new badge: always for `scored`, `penalties`,
+    `overtime`; once per `(game, badge)` (`_told`) for `finalMinutes` and `redCard`; never for `redZone`, `close`,
+    `halftime` or `ended`.
+  - **Goal pop-ups & Hide scores:** `GoalsAlertOverlay` suppresses pop-ups while `VPulseSession.shows(game)` is true
+    (the card flashes instead). With `Hide scores` on, cards hide scores, clocks and all badges except `FINAL`
+    (`PulseBadge.ended`), and `_isNews` never wakes the strip.
+  - **Upcoming beside a single live game (`_upcoming`):** when exactly 1 live matched game is shown in the active
+    filter, adds up to `maxUpcoming = 3` soonest matched `GameState.pre` games (`"Starts HH:MM"` cards), which then
+    keep their place as games start. With 0 live games, `PulseStrip` shows `"Next game starts at {time}"` (or
+    `"No live games on your channels right now"`).
+- **Card order & badges (`VPulseGames` in `lib/services/v_pulse_games.dart`, pure Dart, `now` passed in):**
+  - Sorted once on entry (`homeId`, My Teams, live before pre, closest score, latest progress, start time, id); new
+    games append at the end.
+  - Ended games (`GameState.post`) show `FINAL` for `retentionDuration = 3 min` (never removed while `holdEnded` /
+    `_target != null`). Missing games (absent from `liveGames`, e.g. channel match dropped) are NOT marked `FINAL`:
+    they keep their card and last score with no badge for 3 min and keep their slot if they return.
+  - Badge priority (`PulseBadge`): `ended` (always wins on `GameState.post`, including games finished on penalties) ->
+    `penalties` (soccer/hockey explicit shootout or whole-word `SO`, never inferred from period alone) -> `scored`
+    (`3 min` after score increases from a prior seen score; first sight is not a goal; score drop / disallowed goal
+    clears at once; never basketball) -> `overtime` -> `halftime` (checked before late-game badges so 0:00 breaks
+    never trigger them) -> `finalMinutes` (soccer `80'+` <= 1 goal; football Q4 <= `5:00` <= 8 pts; hockey P3 <= `5:00`
+    <= 1 goal; basketball Q4 — men's college 2nd half, women's college Q4 — <= `3:00` <= 6 pts) -> `redZone` (football
+    `situation.redZone`) -> `redCard` (soccer, `5` match minutes including stoppage time e.g. `45'+4'` into 2nd half)
+    -> `close` (soccer `60'+` <= 1; football Q4 <= 8; hockey P3 <= 1; basketball Q4 / men's 2nd half <= 8). Other
+    sports: only `scored`, `halftime` if the feed says so, `ended`.
+  - **Frame budget:** `PulseScreenLight` pre-renders the entrance light once into a `ui.Image` (1 lap around the screen
+    edge, `maxStep = 34 ms`, `lead = 950 ms` before cards rise); `PulseStrip` shows up to 5 cards in view, each in its
+    own `RepaintBoundary` with no live blur or repeating animations.
+- **Files:** `lib/models/v_pulse.dart`, `lib/models/sports.dart` (`SportsRedCard`, `SportsGame.period/clock/redCards/shootout`),
+  `lib/services/sports_service.dart`, `lib/services/v_pulse_games.dart`, `lib/services/v_pulse_session.dart`,
+  `lib/screens/v_pulse_player.dart`, `lib/widgets/v_pulse/{pulse_strip,pulse_card,pulse_menu,pulse_screen_light}.dart`;
+  wired in `player_screen.dart`, `sports_screen.dart`, `multiview_screen.dart`, `goals_alert_overlay.dart`,
+  `remote_buttons.dart`, `settings_catalog.dart`, `storage_service.dart`, `profile_keys.dart`, `lib/l10n/*`.
+- **Tests:** `test/v_pulse_games_test.dart` (+ `test/fixtures/v_pulse/*`), `test/v_pulse_session_test.dart`,
+  `test/v_pulse_strip_test.dart`, `test/v_pulse_menu_channel_test.dart`, `test/v_pulse_player_test.dart`.
+- **Docs:** `dev-notes/v-pulse-plan.md`, `docs/remote.html` (`guide.json` built by `tools/discord_help_bot/build_guide.py`).

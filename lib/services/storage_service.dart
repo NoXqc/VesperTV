@@ -1642,6 +1642,47 @@ class StorageService {
   Future<void> setShowResumePill(bool value) =>
       _prefs.setBool(AppConstants.keyShowResumePill, value);
 
+  static const _resumeArrowIds = {
+    'hold_right',
+    'hold_left',
+    'hold_up',
+    'hold_down',
+    'right',
+    'left',
+    'up',
+    'down',
+    'back',
+    'off',
+  };
+
+  /// Holding Right resumes the background channel ([LiveResumeHint.holdRight]).
+  /// On by default; off = a remote button set to Resume the last channel.
+  bool getHoldRightResume() =>
+      _prefs.getBool(AppConstants.keyHoldRightResume) ?? true;
+  Future<void> setHoldRightResume(bool value) async {
+    await _prefs.setBool(AppConstants.keyHoldRightResume, value);
+    if (!value) {
+      await _prefs.setString(AppConstants.keyResumeArrow, 'off');
+    } else if (_prefs.getString(AppConstants.keyResumeArrow) == 'off') {
+      await _prefs.setString(AppConstants.keyResumeArrow, 'hold_right');
+    }
+  }
+
+  /// Which arrow click or hold resumes the preview / background live channel
+  /// to full screen ('hold_right' default; migrates legacy holdRight=false to
+  /// 'off').
+  String getResumeArrow() {
+    final v = _prefs.getString(AppConstants.keyResumeArrow);
+    if (v != null && _resumeArrowIds.contains(v)) return v;
+    return getHoldRightResume() ? 'hold_right' : 'off';
+  }
+
+  Future<void> setResumeArrow(String value) async {
+    final valid = _resumeArrowIds.contains(value) ? value : 'hold_right';
+    await _prefs.setString(AppConstants.keyResumeArrow, valid);
+    await _prefs.setBool(AppConstants.keyHoldRightResume, valid != 'off');
+  }
+
   /// Where the resume reminder sits ([LiveResumeHint.pillPlace]): 'middle'
   /// (bottom middle, the default), 'right' or 'left'.
   String getResumePillPlace() {
@@ -1973,6 +2014,13 @@ class StorageService {
   Future<void> setSportsRailExpanded(bool value) =>
       _prefs.setBool('vesper_sports_rail_expanded', value);
 
+  /// V-Pulse: the games stay on screen instead of hiding after 5 s (owner,
+  /// 2026-12-21: off, "a always show option"). Per viewer.
+  bool getVPulseAlwaysShow() =>
+      _prefs.getBool(_vk('vesper_v_pulse_always_show')) ?? false;
+  Future<void> setVPulseAlwaysShow(bool value) =>
+      _prefs.setBool(_vk('vesper_v_pulse_always_show'), value);
+
   bool getSportsHideScores() =>
       _prefs.getBool(_vk(AppConstants.keySportsHideScores)) ?? false;
   bool getSportsMode() =>
@@ -2084,7 +2132,7 @@ class StorageService {
   Future<void> setPaletteId(String id) =>
       _prefs.setString(_vk(AppConstants.keyPaletteId), id);
 
-  /// 'auto' or 'tv'. A saved 'phone' (the old phone-only home screen,
+  /// 'auto', 'tv' or 'phone_tall' (PhoneLayout). A saved 'phone' (the old phone-only home screen,
   /// removed) reads as 'auto'.
   String getLayoutMode() {
     final mode = _prefs.getString(AppConstants.keyLayoutMode) ??
@@ -2177,6 +2225,12 @@ class StorageService {
       _prefs.getString(AppConstants.keyProgrammeArtCache);
   Future<void> setProgrammeArtCache(String value) =>
       _prefs.setString(AppConstants.keyProgrammeArtCache, value);
+
+  /// `StreamingLogos`' saved list (JSON).
+  String? getStreamingLogos() =>
+      _prefs.getString(AppConstants.keyStreamingLogos);
+  Future<void> setStreamingLogos(String value) =>
+      _prefs.setString(AppConstants.keyStreamingLogos, value);
 
   /// 'normal', 'wide' or 'wider'.
   String getGuideNameWidth() =>
@@ -3090,6 +3144,21 @@ class StorageService {
         time.toIso8601String(),
       );
 
+  /// When an update last read this Xtream playlist's Live TV (Live TV's own
+  /// interval, `UpdateSchedule`); null = never, the whole update's time
+  /// then stands in for it.
+  DateTime? getLastLiveSyncAt(String playlistId) {
+    final raw =
+        _prefs.getString('${AppConstants.keyLastLiveSyncAt}_$playlistId');
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> setLastLiveSyncAt(String playlistId, DateTime time) =>
+      _prefs.setString(
+        '${AppConstants.keyLastLiveSyncAt}_$playlistId',
+        time.toIso8601String(),
+      );
+
   /// An M3U link's schedule starts the first time it is looked at: a link
   /// with no saved update time (every one made before links had a schedule)
   /// is not due at the launch after the update, its interval starts now.
@@ -3570,12 +3639,14 @@ class StorageService {
     AppConstants.keyPlayedAt,
     AppConstants.keyTraktPausedHidden,
     AppConstants.keyLastFullSyncAt,
+    AppConstants.keyLastLiveSyncAt,
     AppConstants.keyM3uRefusal,
     AppConstants.keyXtreamInactive,
     AppConstants.keyNewLookDefaults,
     AppConstants.keyM3uEntries,
     // TMDB programme pictures found on this device: a cache.
     AppConstants.keyProgrammeArtCache,
+    AppConstants.keyStreamingLogos,
     AppConstants.keyXtreamListFailed,
     AppConstants.keyGameReminders,
     AppConstants.keyProgrammeReminders,
@@ -4430,7 +4501,8 @@ class StorageService {
           (k) =>
               k.startsWith(AppConstants.keyLastPositionPrefix) ||
               k.startsWith(AppConstants.keyLastDurationPrefix) ||
-              k.startsWith('${AppConstants.keyLastFullSyncAt}_'),
+              k.startsWith('${AppConstants.keyLastFullSyncAt}_') ||
+              k.startsWith('${AppConstants.keyLastLiveSyncAt}_'),
         )
         .toList();
     for (final key in positionKeys) {

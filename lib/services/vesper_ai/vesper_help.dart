@@ -24,7 +24,8 @@ VesperTV tools act on the viewer's TV right now.
   watchlist / sports_today / play_game / show_message: watching.
 - groups: list a tab's groups, list one live group's channels with their
   guide (action channels), or hide / show whole groups by words in their
-  names (simple, quick).
+  names (simple, quick). Big groups come page by page: total and
+  next_offset, then the same call with offset.
 - my_groups: the viewer's own live groups ("make a Sports group with my
   sports favourites"): create, add / remove channels, delete, order the
   channels in a group, move a group or a channel up / down. With tab
@@ -564,9 +565,27 @@ Doing it yourself (small catalogs, or titles without a TMDB id):
   judge from your own knowledge; no TMDB key: judge on your own or ask the
   viewer to add one (Settings > TMDB key).
 - create a group, add refs (up to 500 a call; one OK on the TV per call for
-  remote apps), remove, rename, delete, order (refs first), move (a group
-  up / down / top / bottom), list (groups with counts; with group: its
-  titles page by page).
+  remote apps), remove, rename, delete, order (refs first inside a group),
+  list (groups with counts plus tab_order showing the combined tab order; with
+  group: its titles page by page).
+- Reorganizing own groups AND provider categories together (they share one
+  unified order on the Movies / TV Shows tab — provider categories CAN be
+  placed above or mixed with own groups):
+  * reorder with order ["2026", "2025", "4K Movies", "4K Dolby Vision"]: puts
+    those provider categories (and/or own groups) first in that exact order,
+    above custom folders like Netflix / Disney+.
+  * reorder with own_position "bottom" (or "top"): puts all provider
+    categories above all own groups (or back). reset: true restores default.
+  * move with group (or groups) + to (top / bottom / up / down / before /
+    after target / position): moves any own group or provider category across
+    both. groups tool move on tab movies / series also moves across both.
+  * On the TV: hold OK on any own group or provider category > Move Up / Down
+    or Move to Top slides it freely across both.
+Icons: a group that is a streaming service (sorted, or named "Netflix")
+shows that service's logo in the groups column by itself, with the viewer's
+TMDB key. Action icon with group and icon changes it: a service's name (its
+logo), a picture link (https://...), a symbol (movie, star, kids, sports,
+grid...) or automatic. On the TV: hold OK on the group > Icon….
 Limits: a tab's own groups hold 400,000 titles together; refs from titles
 stay valid while the app runs (60,000 at most: list again after a
 restart).''',
@@ -594,6 +613,11 @@ never updates by itself.
 - The usual schedule (each playlist's Update content every, the guide's
   interval) keeps running beside it; a set-time run counts as the last
   update, so it is not done again right after.
+- An Xtream playlist can leave parts out (Playlist Manager > Updates > What
+  an update reads: Live TV, Movies, TV Shows on or off) and give Live TV its
+  own interval (Update Live TV every, e.g. 1-3 h while Movies and TV Shows
+  stay on 1 day). A part that is off is never read by any update, a set-time
+  one included; get shows `updates` and `live_last_updated` per playlist.
 
 Example "update my content at 04:30 every morning, my server refreshes at
 04:00": settings set key content_update_time value "04:30".''',

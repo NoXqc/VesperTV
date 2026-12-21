@@ -14,6 +14,7 @@ import '../../utils/title_search.dart';
 import '../../utils/typing_pause.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/glass_menu.dart';
+import '../../widgets/live_resume_hint.dart';
 import '../../widgets/native_video_hole.dart';
 import '../../widgets/roll_down_menu.dart';
 import '../../widgets/setting_row.dart';
@@ -343,7 +344,8 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
               Expanded(
                   child: KeyedSubtree(
                       key: ValueKey('settings-page-${c.id}'),
-                      child: page(context, entry: _firstEntryNode, help: _help))),
+                      child:
+                          page(context, entry: _firstEntryNode, help: _help))),
               SettingsHelpStrip(help: _help),
             ],
           ),
@@ -577,13 +579,24 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
   /// The network folder the list was loaded with (null = none).
   String? _volumesNetwork;
 
+  /// The chosen save folder the list was loaded with: a folder picked on a
+  /// computer is listed only once it's the chosen one.
+  String? _volumesFolder;
+
+  static String? get _folderNow => RecordingService.networkFolderSupported
+      ? RecordingService.instance.settings.folder
+      : null;
+
   static String? get _networkNow => RecordingService.networkFolderSupported
       ? RecordingService.instance.settings.network?.base
       : null;
 
+  VoidCallback? _releaseClickResume;
+
   @override
   void initState() {
     super.initState();
+    _releaseClickResume = LiveResumeHint.suppressClickWhileMounted();
     _loadVolumes();
     if (RecordingService.networkFolderSupported) {
       RecordingService.instance.addListener(_onRecordingSettings);
@@ -599,6 +612,7 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
 
   @override
   void dispose() {
+    _releaseClickResume?.call();
     if (RecordingService.networkFolderSupported) {
       RecordingService.instance.removeListener(_onRecordingSettings);
     }
@@ -611,6 +625,7 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
     loadRecordingVolumes().then((v) {
       _volumesLoading = false;
       _volumesNetwork = _networkNow;
+      _volumesFolder = _folderNow;
       if (mounted) setState(() => _volumes = v);
     });
   }
@@ -618,7 +633,9 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
   /// The service notifies on every change (downloads too): reload only when
   /// the network folder isn't the one the list has.
   void _onRecordingSettings() {
-    if (mounted && !_volumesLoading && _networkNow != _volumesNetwork) {
+    if (mounted &&
+        !_volumesLoading &&
+        (_networkNow != _volumesNetwork || _folderNow != _volumesFolder)) {
       _loadVolumes();
     }
   }
@@ -676,8 +693,7 @@ List<Widget> settingsSearchResults(
     rows.add(Padding(
       padding: const EdgeInsets.all(16),
       child: Text(
-          tr('{count} more settings match: keep typing.',
-              {'count': '$more'}),
+          tr('{count} more settings match: keep typing.', {'count': '$more'}),
           style: const TextStyle(color: Colors.white70)),
     ));
   }

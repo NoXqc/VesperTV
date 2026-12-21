@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../utils/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import '../models/channel.dart';
 import '../screens/player_screen.dart';
 import '../services/playback_service.dart';
 import '../services/external_player.dart';
+import '../services/remote_buttons.dart';
 import '../l10n/l10n.dart';
 
 /// Replaces the earlier "Live Island" floating pill (see git history on
@@ -62,6 +64,51 @@ class LiveResumeHint extends StatefulWidget {
   /// hold-Right gesture keeps working.
   static final ValueNotifier<bool> pillEnabled = ValueNotifier(true);
 
+  /// Settings > Playback > "Hold Right to resume" (on by default). Users
+  /// found a hold not intuitive (owner, 2026-12-20): off, Right is only
+  /// Right, and a learned remote button set to "Resume the last channel"
+  /// ([resumeNow]) does it instead.
+  static final ValueNotifier<bool> holdRight = ValueNotifier(true);
+
+  /// Settings > Backup & devices > Remote > "Resume preview channel to full
+  /// screen": any click or hold arrow (default [ResumeArrow.holdRight]), or
+  /// [ResumeArrow.off].
+  static final ValueNotifier<ResumeArrow> resumeArrow =
+      ValueNotifier(ResumeArrow.holdRight);
+
+  /// Effective shortcut honoring both [holdRight] (legacy toggle) and
+  /// [resumeArrow].
+  static ResumeArrow get effectiveResumeArrow =>
+      !holdRight.value ? ResumeArrow.off : resumeArrow.value;
+
+  /// True while the user is inside the Live TV guide (used so [ResumeArrow.back]
+  /// only advertises "Press Back to resume" where Back actually resumes).
+  static final ValueNotifier<bool> inLiveGuide = ValueNotifier(false);
+
+  /// Ref-counted suppression for single-click arrow resume while Settings is
+  /// open so binding a plain click arrow can never trap the user out of
+  /// Settings navigation.
+  static final ValueNotifier<int> clickSuppressedBy = ValueNotifier(0);
+
+  static bool get clickSuppressed => clickSuppressedBy.value > 0;
+
+  static VoidCallback suppressClickWhileMounted() {
+    clickSuppressedBy.value++;
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      clickSuppressedBy.value--;
+    };
+  }
+
+  static _LiveResumeHintState? _active;
+
+  /// A remote button's "Resume the last channel": what holding Right does.
+  /// False = nothing to resume (nothing in the background, or it's already
+  /// full screen).
+  static bool resumeNow() => _active?._resumeNow() ?? false;
+
   /// Settings > Playback > "Reminder position": 'middle' (bottom middle,
   /// the default), 'right' or 'left' (24 px from that edge). Device-only,
   /// like the switch; the pill moves at once.
@@ -86,14 +133,17 @@ class LiveResumeHint extends StatefulWidget {
   State<LiveResumeHint> createState() => _LiveResumeHintState();
 }
 
-/// Right let go, or another key pressed: the hold is over, wherever the
-/// focus is by then. Right on Add Playlist's File row goes into the Name
+/// Configured arrow let go, or another key pressed: the hold is over, wherever
+/// the focus is by then. Right on Add Playlist's File row goes into the Name
 /// field; its release was left alone there like every key while typing, the
 /// hold ran on, and Down to the button under it opened live TV over
 /// Settings (box 1293, 2026-12-13).
-bool endsResumeHold(KeyEvent event) => event is KeyUpEvent
-    ? event.logicalKey == LogicalKeyboardKey.arrowRight
-    : event is KeyDownEvent;
+bool endsResumeHold(KeyEvent event, {LogicalKeyboardKey? key}) {
+  final target = key ?? LogicalKeyboardKey.arrowRight;
+  return event is KeyUpEvent
+      ? event.logicalKey == target
+      : event is KeyDownEvent;
+}
 
 /// setState for a pill listening to [LiveResumeHint.hiddenBy]: screens bump
 /// it from initState/dispose, i.e. mid-frame, where a direct setState on
@@ -133,6 +183,18 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
     // nor a fully non-blocking observer actually work for Right
     // specifically, and what this does instead.
     FocusManager.instance.addEarlyKeyEventHandler(_handleGlobalKey);
+    LiveResumeHint.holdRight.addListener(_onHiddenChanged);
+    LiveResumeHint.resumeArrow.addListener(_onHiddenChanged);
+    LiveResumeHint.inLiveGuide.addListener(_onHiddenChanged);
+    LiveResumeHint._active = this;
+  }
+
+  bool _resumeNow() {
+    if (!mounted || !_canResume || _textFieldFocused) return false;
+    final channel = _resumableChannel;
+    if (channel == null) return false;
+    unawaited(_open(channel));
+    return true;
   }
 
   void _onPlaybackChanged() {
@@ -149,6 +211,10 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
     LiveResumeHint.pillEnabled.removeListener(_onHiddenChanged);
     LiveResumeHint.pillPlace.removeListener(_onHiddenChanged);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleGlobalKey);
+    LiveResumeHint.holdRight.removeListener(_onHiddenChanged);
+    LiveResumeHint.resumeArrow.removeListener(_onHiddenChanged);
+    LiveResumeHint.inLiveGuide.removeListener(_onHiddenChanged);
+    if (LiveResumeHint._active == this) LiveResumeHint._active = null;
     _holdTimer?.cancel();
     super.dispose();
   }
@@ -244,13 +310,26 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
   /// own use of Right is completely unaffected whenever there's nothing
   /// to resume.
   KeyEventResult _handleGlobalKey(KeyEvent event) {
-    if (_holdTimer != null && endsResumeHold(event)) {
+    final shortcut = LiveResumeHint.effectiveResumeArrow;
+    final targetKey = shortcut.logicalKey;
+    if (_holdTimer != null && endsResumeHold(event, key: targetKey)) {
       _holdTimer?.cancel();
       _holdTimer = null;
     }
+    if (targetKey == null) return KeyEventResult.ignored;
     if (!_canResume || _textFieldFocused) return KeyEventResult.ignored;
-    if (event.logicalKey != LogicalKeyboardKey.arrowRight)
+    if (event.logicalKey != targetKey) {
       return KeyEventResult.ignored;
+    }
+
+    if (!shortcut.hold) {
+      if (LiveResumeHint.clickSuppressed) return KeyEventResult.ignored;
+      if (event is KeyDownEvent) {
+        _resume();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
 
     if (event is KeyDownEvent) {
       _holdTimer?.cancel();
@@ -307,7 +386,10 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
         context,
         GestureDetector(
           onTap: _resume,
-          child: ResumePill(name: channel.name, hint: ResumePill.holdRight()),
+          child: ResumePill(
+              name: channel.name,
+              hint: ResumePill.forArrow(LiveResumeHint.effectiveResumeArrow,
+                  inGuide: LiveResumeHint.inLiveGuide.value)),
         ));
   }
 }
@@ -323,7 +405,7 @@ class ResumePill extends StatelessWidget {
 
   final String name;
 
-  /// The line under the name ([holdRight], [click]).
+  /// The line under the name ([holdRight], [forArrow], [click]).
   final Widget hint;
 
   /// After the text (a computer's full-screen icon).
@@ -332,15 +414,33 @@ class ResumePill extends StatelessWidget {
   static const _hintStyle = TextStyle(color: Colors.white70, fontSize: 9.5);
 
   /// "Hold > to resume": the D-pad's Right.
-  static Widget holdRight() => Row(
+  static Widget holdRight() => forArrow(ResumeArrow.holdRight);
+
+  /// Hint line matching the configured [ResumeArrow] (or empty when
+  /// [ResumeArrow.off], or [ResumeArrow.back] outside the live guide).
+  static Widget forArrow(ResumeArrow arrow, {bool inGuide = false}) {
+    if (arrow == ResumeArrow.back) {
+      if (!inGuide) return const SizedBox.shrink();
+      return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(tr('Hold '), style: _hintStyle),
-          const Icon(Icons.keyboard_arrow_right,
-              color: Colors.white70, size: 11),
+          Text(tr('Press '), style: _hintStyle),
+          Text(tr('Back'), style: _hintStyle),
           Text(tr(' to resume'), style: _hintStyle),
         ],
       );
+    }
+    final icon = arrow.arrowIcon;
+    if (icon == null) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(tr(arrow.hold ? 'Hold ' : 'Press '), style: _hintStyle),
+        Icon(icon, color: Colors.white70, size: 11),
+        Text(tr(' to resume'), style: _hintStyle),
+      ],
+    );
+  }
 
   /// A mouse's "Click to resume".
   static Widget click() => Text(tr('Click to resume'), style: _hintStyle);
@@ -398,8 +498,7 @@ class ResumePill extends StatelessWidget {
 Widget resumePillPositioned(BuildContext context, Widget pill,
     {bool clearTabBar = true}) {
   final size = MediaQuery.sizeOf(context);
-  final phonePortrait =
-      clearTabBar && size.width < 600 && size.height > size.width;
+  final phonePortrait = clearTabBar && PhoneLayout.portrait(size);
   final bottom = phonePortrait ? 104.0 : 24.0;
   // A sibling of the Navigator has no Material ancestor, so plain Text here
   // fell back to Flutter's debug style (yellow double underline, monospace).
@@ -411,7 +510,7 @@ Widget resumePillPositioned(BuildContext context, Widget pill,
   return switch (LiveResumeHint.pillPlace.value) {
     'right' => Positioned(bottom: bottom, right: 24, child: body),
     'left' => Positioned(bottom: bottom, left: 24, child: body),
-    _ => Positioned(
-        bottom: bottom, left: 0, right: 0, child: Center(child: body)),
+    _ =>
+      Positioned(bottom: bottom, left: 0, right: 0, child: Center(child: body)),
   };
 }

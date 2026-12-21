@@ -16,6 +16,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/tv_dialog_option.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
@@ -286,6 +287,37 @@ void main() {
     // view is the usual live one again, not that programme's start.
     expect(tester.getTopLeft(find.text('Half hour').first), live,
         reason: 'walking back ends at the live position');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('blocks off the screen are not drawn, the remote still gets there',
+      (tester) async {
+    await pumpHome(tester);
+    // 24/7 channels: 16-50 episodes a row, most of them out of view (owner,
+    // 2026-12-21). `Late show` starts five hours from now.
+    expect(find.text('On now'), findsWidgets);
+    expect(find.text('Late show', skipOffstage: false), findsNothing);
+    await intoGuide(tester);
+    await key(tester, LogicalKeyboardKey.arrowRight, times: 5);
+    expect(focusedTitle(), startsWith('Late show'));
+    // The block, and the details panel.
+    expect(find.text('Late show'), findsNWidgets(2));
+    expect(find.text('On now', skipOffstage: false), findsNothing,
+        reason: 'left behind on the other side');
+
+    // Hold OK works on it like on any other.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(find.byType(TvDialogOption), findsWidgets);
+    await key(tester, LogicalKeyboardKey.escape);
+
+    await key(tester, LogicalKeyboardKey.arrowLeft, times: 5);
+    expect(focusedTitle(), startsWith('On now'));
     expect(tester.takeException(), isNull);
   });
 

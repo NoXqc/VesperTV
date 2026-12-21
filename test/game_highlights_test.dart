@@ -172,6 +172,25 @@ void main() {
         ['condensed', 'recap', 'espn-recap', 'goal1', 'save']);
   });
 
+  test('a game on now: newest first, no previews, the league first', () {
+    GameHighlight h(String id, String source, [String? at]) => GameHighlight(
+        id: id,
+        title: id,
+        kind: HighlightKind.play,
+        source: source,
+        url: 'https://example.invalid/$id',
+        at: at == null ? null : DateTime.parse(at));
+    final list = liveOrder([
+      h('g1', 'NHL'),
+      h('g2', 'NHL'),
+      h('td1', 'ESPN', '2026-12-21T16:48:03Z'),
+      h('preview', 'ESPN', '2026-12-21T12:00:00Z'),
+      h('td3', 'ESPN', '2026-12-21T18:41:08Z'),
+      h('td2', 'ESPN', '2026-12-21T17:04:27Z'),
+    ], DateTime.utc(2026, 12, 21, 16));
+    expect(list.map((h) => h.id), ['g2', 'g1', 'td3', 'td2', 'td1']);
+  });
+
   test('offered: finished ESPN games only', () {
     expect(GameHighlights.offered(flaTor), isTrue);
     expect(

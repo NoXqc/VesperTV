@@ -64,8 +64,11 @@ void main() {
   late PlaylistManager manager;
   late VesperToolbox box;
   late _Host host;
+  // Extra channels "Big 1".. in a BIG group (more than one answer holds).
+  var big = 0;
+  tearDown(() => big = 0);
 
-  setUp(() async {
+  Future<void> make() async {
     SharedPreferences.setMockInitialValues({});
     final temp = await Directory.systemTemp.createTemp('vesper_groups_');
     addTearDown(() => temp.delete(recursive: true));
@@ -80,6 +83,10 @@ void main() {
       'http://x/3.ts',
       '#EXTINF:-1 tvg-id="cp24" group-title="NEWS",CP24',
       'http://x/4.ts',
+      for (var i = 1; i <= big; i++) ...[
+        '#EXTINF:-1 tvg-id="big$i" group-title="BIG",Big $i',
+        'http://x/big$i.ts',
+      ],
       '',
     ].join('\n'));
     final storage = _DirStorage(temp);
@@ -109,6 +116,69 @@ void main() {
       prefs: prefs,
       host: host,
     );
+  }
+
+  setUp(make);
+
+  /// Jfrsn (Discord, 2026-12-19): list and order stopped at 200 channels.
+  test('a big group: whole up to 1000, then page by page, ordered at once',
+      () async {
+    big = 1250;
+    await make();
+    await box.call('my_groups',
+        {'action': 'add', 'group': 'Mine', 'from_group': 'BIG', 'copy': true});
+    await box.call('my_groups', {'action': 'create', 'group': 'Empty'});
+    final list = await box.call('my_groups', {'action': 'list'});
+    final mine = (list['groups'] as List)
+        .cast<Map>()
+        .firstWhere((g) => g['name'] == 'Mine');
+    expect(mine['total'], 1250);
+    expect(mine['channels'], hasLength(1000));
+    expect(mine['next_offset'], 1000);
+    expect(list['note'], contains('next_offset'));
+
+    final refs = [for (final c in mine['channels'] as List) (c as Map)['ref']];
+    final rest = await box.call('my_groups',
+        {'action': 'list', 'group': 'mine', 'offset': 1000, 'limit': 500});
+    final more = (rest['groups'] as List).single as Map;
+    expect(more['channels'], hasLength(250));
+    expect(more.containsKey('next_offset'), isFalse);
+    refs.addAll([for (final c in more['channels'] as List) (c as Map)['ref']]);
+    expect(refs.toSet(), hasLength(1250));
+
+    final ordered = await box.call('my_groups', {
+      'action': 'order',
+      'group': 'Mine',
+      'refs': refs.reversed.toList(),
+      'offset': 1200,
+      'limit': 1000,
+    });
+    expect(ordered['error'], isNull, reason: '$ordered');
+    expect(ordered.containsKey('not_live_channels'), isFalse,
+        reason: 'every ref still known');
+    expect(ordered['total'], 1250);
+    expect(ordered['order'], hasLength(50));
+    expect((ordered['order'] as List).first, '1201. Big 50');
+    expect((ordered['order'] as List).last, '1250. Big 1');
+    final unknown =
+        await box.call('my_groups', {'action': 'list', 'group': 'Nope'});
+    expect(unknown['error'], contains('not one of'));
+
+    // The groups tool: 120 with their guide by default, the rest by offset.
+    final first = await box
+        .call('groups', {'action': 'channels', 'tab': 'tv', 'group': 'BIG'});
+    expect(first['total'], 1250);
+    expect(first['channels'], hasLength(120));
+    expect(first['next_offset'], 120);
+    final last = await box.call('groups', {
+      'action': 'channels',
+      'tab': 'tv',
+      'group': 'BIG',
+      'offset': 1000,
+      'limit': 500,
+    });
+    expect(last['channels'], hasLength(250));
+    expect(last.containsKey('next_offset'), isFalse);
   });
 
   Channel channel(String name) =>

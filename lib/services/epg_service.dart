@@ -346,6 +346,21 @@ class EpgService extends ChangeNotifier {
     }
   }
 
+  /// The channel names were read again ([nameEventsProvider] gave the old
+  /// ones meanwhile). Redraws only when a channel got an event it didn't
+  /// have: groups removed change nothing that still shows.
+  void nameEventsRead() {
+    final before = _nameEvents, idle = _idleEventIds;
+    _nameEventsReadAt = null;
+    _readNameEventsIfStale();
+    if (_nameEvents.entries.every((e) => before[e.key] == e.value) &&
+        idle.containsAll(_idleEventIds)) {
+      return;
+    }
+    guideRowsLoaded.value++;
+    notifyListeners();
+  }
+
   /// [programs] for [id] plus the event its channel name announces, or a
   /// "No game at this time" row for an idle event slot without a guide.
   List<EpgProgram> _withNameEvent(String id, List<EpgProgram> programs) {
@@ -355,16 +370,33 @@ class EpgService extends ChangeNotifier {
       return programs;
     }
     final memo = _merged[id];
-    if (memo != null && identical(memo.$1, programs)) return memo.$2;
+    if (memo != null && identical(memo.$1, programs)) {
+      _keep(_merged, id, memo);
+      return memo.$2;
+    }
     // Memoized until the name events are re-read: the filled window's
     // "now" moves on with them.
     final merged = event == null
         ? noGameRow(id, DateTime.now())
         : mergeChannelNameEvent(programs, event, id,
             fillAround: DateTime.now());
-    if (_merged.length >= _fullCacheLimit) _merged.clear();
-    _merged[id] = (programs, merged);
+    _keep(_merged, id, (programs, merged));
+    _dropOldest(_merged, _fullCacheLimit);
     return merged;
+  }
+
+  /// Puts [id] last in [map], so [_dropOldest] never takes a row on screen:
+  /// the whole map was emptied when full, and past 400 channels the rows on
+  /// screen were read and built again.
+  static void _keep<T>(Map<String, T> map, String id, T value) {
+    map
+      ..remove(id)
+      ..[id] = value;
+  }
+
+  static void _dropOldest(Map<String, Object?> map, int limit) {
+    if (map.length <= limit) return;
+    map.keys.take(map.length - limit).toList().forEach(map.remove);
   }
 
   /// Oldest programme end kept for [normalizedId] (ms since epoch).
@@ -1629,7 +1661,10 @@ class EpgService extends ChangeNotifier {
     }
     final id = normalizeEpgId(channelId);
     final full = _full[id];
-    if (full != null) return _withNameEvent(id, full);
+    if (full != null) {
+      _keep(_full, id, full);
+      return _withNameEvent(id, full);
+    }
     // Before the launch slice is in, [_withData] knows nothing: every row
     // asks (its own query is quick; the slice took 13+ s on the Homatics).
     if (_sliceReady &&
@@ -1665,7 +1700,6 @@ class EpgService extends ChangeNotifier {
       }
       final rows = await _db.programmesFor(ids, since.millisecondsSinceEpoch);
       if (epoch != _cacheEpoch) return;
-      if (_full.length + ids.length > _fullCacheLimit) _full.clear();
       for (final id in ids) {
         // One query for the batch reaches the oldest catch-up horizon;
         // channels without catch-up still only show their usual past.
@@ -1675,6 +1709,7 @@ class EpgService extends ChangeNotifier {
             if (r.stopMs > minStop) r
         ]);
       }
+      _dropOldest(_full, _fullCacheLimit);
       // Not notifyListeners(): TvHomeScreen watches this whole service, and
       // rebuilding all of it for every guide row scrolled into view would
       // jank a weak box. Only the Timeline listens to this.

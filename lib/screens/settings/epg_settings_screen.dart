@@ -414,6 +414,11 @@ class _CustomEpgSectionState extends State<_CustomEpgSection> {
       children: [
         Text(tr('Custom EPG (XMLTV) URL — optional'),
             style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(
+          tr('A link here replaces the playlist\'s own guide (leave blank to use it). To add a guide without replacing it, use "More guides for this playlist" below.'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           initialValue: selected?.id,
@@ -463,11 +468,6 @@ class _CustomEpgSectionState extends State<_CustomEpgSection> {
           const SizedBox(height: 20),
           _GuideTimes(profile: selected),
         ],
-        const SizedBox(height: 4),
-        Text(
-          tr('Pick a playlist, then paste a third-party XMLTV link. Leave it blank to use the guide of that playlist. A channel is only filled in when the ids in the feed match the playlist.'),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
       ],
     );
   }

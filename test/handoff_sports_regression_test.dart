@@ -63,6 +63,25 @@ void main() {
     storage = StorageService();
     await storage.init();
   });
+  test('without the guide: the channels a name gives, at once', () async {
+    final epg = _Guide(storage); // its search never answers
+    final matcher = SportsChannelMatcher(epg);
+    await matcher.prepare([
+      channel('1', 'NFL 04: Raiders at Bills'),
+      channel('2', 'US - HGTV'),
+    ]);
+    final g = game('one', DateTime.now().toUtc());
+    final found = await matcher.matchDay(
+        [g], SportsChannelPicks.load(storage),
+        guide: false);
+    expect([
+      for (final m in found[SportsChannelPicks.eventKey(g)]!) m.channel.rawId
+    ], [
+      '1'
+    ]);
+    expect(epg.calls, 0);
+  });
+
   test('matching survives index replacement while awaiting guide', () async {
     final epg = _Guide(storage);
     final matcher = SportsChannelMatcher(epg);

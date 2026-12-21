@@ -1,6 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'phone_layout.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -192,8 +193,7 @@ class PosterLook {
   /// (shortest side under 500). Never a TV box or a computer (pass
   /// handheld false there): their grids stay as they were.
   static bool phoneWideGridScreen(ui.Size size, {required bool handheld}) =>
-      (size.width < 600 && size.height > size.width) ||
-      (handheld && size.shortestSide < 500);
+      PhoneLayout.portrait(size) || (handheld && size.shortestSide < 500);
 
   /// A phone's grid of wide cards (Posters: Wide; Expand catalog, Media
   /// Hub's Expand catalog; [phoneWideGridScreen]). Elsewhere these grids

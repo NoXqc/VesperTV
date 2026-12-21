@@ -53,7 +53,10 @@ object SportsNotifications {
         val ids = (0 until items.length()).mapNotNull { items.optJSONObject(it)?.optString("id") }.toSet()
         val edit = prefs(c).edit().putString("plans", items.toString())
         for (key in prefs(c).all.keys) if (key.startsWith("stopped:") && key.removePrefix("stopped:") !in ids) edit.remove(key)
-        edit.commit()
+        // apply, not commit: this runs on the main thread, and a write there waits for the
+        // storage (4-8 s on a SHIELD during a guide update = "not responding", LOG-FYXL6N).
+        // [arm] reads the new plans from memory.
+        edit.apply()
         arm(c)
         if (active(c).isEmpty()) c.stopService(Intent(c, SportsGoalService::class.java))
     }

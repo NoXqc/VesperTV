@@ -10,6 +10,7 @@ import 'package:video_player_hdr/video_player_hdr.dart';
 
 import '../content_update_time.dart';
 import '../content_updates.dart';
+import '../update_parts.dart';
 import '../live_group_styles.dart';
 import '../live_style_scene.dart';
 import '../my_live_styles.dart';
@@ -98,6 +99,8 @@ import '../../widgets/phone_pill_bar.dart';
 import '../../widgets/data_pool_card.dart';
 import '../../widgets/desktop_data_pool_card.dart';
 import '../../widgets/desktop_subtitles.dart';
+import '../streaming_logos.dart';
+import '../../utils/group_icon.dart';
 
 part 'add_source_tool.dart';
 part 'desktop_player_tools.dart';
@@ -288,13 +291,19 @@ class VesperToolbox {
     final ref = '$prefix${_nextRef++}';
     _refs[ref] = item;
     _refOf[key] = ref;
-    if (_refs.length > 2000) {
+    _refKey[ref] = key;
+    if (_refs.length > _maxRefs) {
       final oldest = _refs.keys.first;
       _refs.remove(oldest);
-      _refOf.removeWhere((_, v) => v == oldest);
+      _refOf.remove(_refKey.remove(oldest));
     }
     return ref;
   }
+
+  /// Enough for every channel of a few big groups read page by page, then
+  /// ordered in one call (Jfrsn, Discord, 2026-12-19).
+  static const _maxRefs = 20000;
+  final Map<String, String> _refKey = {};
 
   Object? lookup(String ref) => _refs[ref.trim().toLowerCase()];
 
@@ -1801,16 +1810,29 @@ final List<VesperTool> vesperTools = [
         '"US| ESPN" and "|US| News" but not "USA", or whose name contains '
         'some words, or one group by name; to top, bottom, or before / '
         'after a target group; they keep their own order, and each '
-        "playlist's groups move among its own). "
+        "playlist's groups move among its own; on movies / series when own "
+        'custom VOD groups exist, move and list work across own groups and '
+        'provider categories together so provider categories can be placed '
+        'above or mixed with custom folders). '
         'Hidden groups come back in Settings > Playlists & sources > Playlist Manager. For single '
         'channels, rules or renames use playlist_editor; for the viewer\'s '
-        'own groups (new groups of picked channels) use my_groups.',
+        'own groups (new groups of picked channels, or full VOD tab reorder) '
+        'use my_groups.',
     schema: {
       'type': 'object',
       'properties': {
         'action': {
           'type': 'string',
           'enum': ['list', 'channels', 'hide', 'show', 'colour', 'move'],
+        },
+        'offset': {
+          'type': 'integer',
+          'description': 'For channels: how many to skip (next_offset of the '
+              'answer before).',
+        },
+        'limit': {
+          'type': 'integer',
+          'description': 'For channels: how many (default 120, at most 500).',
         },
         'keep_prefixes': {
           'type': 'array',
@@ -1878,7 +1900,7 @@ final List<VesperTool> vesperTools = [
         'group': {
           'type': 'string',
           'description':
-              'For channels / colour: the group\'s exact name (tab tv).',
+              'For channels / colour / move: the group\'s exact name.',
         },
       },
       'required': ['action', 'tab'],
@@ -1886,7 +1908,11 @@ final List<VesperTool> vesperTools = [
     run: (box, args, caller) async {
       final action = _str(args, 'action');
       final tab = _str(args, 'tab');
-      if (action == 'channels') return _groupChannels(box, _str(args, 'group'));
+      if (action == 'channels') {
+        return _groupChannels(box, _str(args, 'group'),
+            offset: _int(args, 'offset', 0, min: 0, max: 1000000),
+            limit: _int(args, 'limit', 120, min: 1, max: 500));
+      }
       if (action == 'colour' || action == 'color') {
         return _colourGroups(box, args);
       }
@@ -1896,6 +1922,33 @@ final List<VesperTool> vesperTools = [
         _ => box.playlist.tvGroups,
       };
       if (action == 'list') {
+        if (tab == 'movies' || tab == 'series') {
+          final kind = tab == 'series' ? 'series' : 'vod';
+          await box.playlist.ensureVodGroupsRead();
+          if (box.playlist.vodGroupsOf(kind).isNotEmpty ||
+              box.playlist.hasVodDisplayOrder(kind)) {
+            final cats = groups
+                .where((g) =>
+                    !g.isHidden &&
+                    !box.playlist
+                        .vodCategoryHiddenByGroups(kind, g.playlistId, g.title))
+                .toList();
+            final entries = box.playlist.orderedVodEntries(kind, cats);
+            return {
+              'groups': [
+                for (final e in entries.take(300))
+                  {
+                    'name': e.shownTitle,
+                    if (e.isOwn) 'own': true,
+                    if (!e.isOwn && box._manyPlaylists)
+                      'playlist': box._playlistName(e.category!.playlistId),
+                  }
+              ],
+              if (entries.length > 300)
+                'note': '${entries.length} groups in all.',
+            };
+          }
+        }
         return {
           'groups': [
             for (final g in groups.take(300))
@@ -2437,6 +2490,59 @@ Future<Map<String, Object?>> _moveGroups(
     said = words;
   } else {
     throw VesperToolError('Say which groups: prefix, contains or group.');
+  }
+  if (type != 'tv') {
+    await box.playlist.ensureVodGroupsRead();
+    if (box.playlist.vodGroupsOf(type).isNotEmpty ||
+        box.playlist.hasVodDisplayOrder(type)) {
+      final rawCats =
+          type == 'series' ? box.playlist.seriesGroups : box.playlist.vodGroups;
+      final cats = rawCats
+          .where((g) =>
+              !g.isHidden &&
+              !box.playlist
+                  .vodCategoryHiddenByGroups(type, g.playlistId, g.title))
+          .toList();
+      final entries = box.playlist.orderedVodEntries(type, cats);
+      String? anchorRef;
+      if (target.isNotEmpty) {
+        final foldedTarget = TitleSearch.fold(target);
+        final anchor = entries
+                .where((e) =>
+                    e.title.toLowerCase() == target.toLowerCase() ||
+                    e.shownTitle.toLowerCase() == target.toLowerCase())
+                .firstOrNull ??
+            entries
+                .where((e) =>
+                    TitleSearch.fold(e.title) == foldedTarget ||
+                    TitleSearch.fold(e.shownTitle) == foldedTarget)
+                .firstOrNull;
+        if (anchor == null) {
+          throw VesperToolError('No group matches target "$target".');
+        }
+        anchorRef = anchor.orderRef;
+      }
+      final moved = await box.playlist.moveVodSectionEntriesWhere(
+        type,
+        (e) => matches(e.title) || matches(e.shownTitle),
+        providerCategories: cats,
+        to: to,
+        anchorRef: anchorRef,
+      );
+      if (moved.isEmpty) {
+        throw VesperToolError(target.isNotEmpty
+            ? 'No group matches "$said" (with target "$target").'
+            : 'No group matches "$said".');
+      }
+      return {
+        'done': 'move',
+        'to': to,
+        if (target.isNotEmpty) 'target': target,
+        'count': moved.length,
+        'groups': moved.take(100).toList(),
+        if (moved.length > 100) 'note': '${moved.length} groups moved in all.',
+      };
+    }
   }
   final moved = await box.playlist.moveGroupsWhere(type, matches,
       to: to, anchor: target.isEmpty ? null : target);

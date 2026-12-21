@@ -64,6 +64,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "e74a5dd040a7967b",
+    "category": "Live TV",
+    "title": "Search inside Live TV with live preview",
+    "answer": "Pick Search in the Live TV groups column (right under Favourites) to search across all your visible live channels and TV guide programmes without leaving Live TV. Switch between Channels (shown right in the Timeline guide or Live list, best matches first) and Programmes (on now or in the next 7 days, starting at 3 letters). Press OK once to preview a matching channel — or an on-now programme's channel — in the Live TV player while staying in Search; press OK again to go full screen. Pressing OK on an upcoming programme opens its reminder and recording menu, and holding OK opens channel or programme options. Hidden channels, PIN-locked groups and Kids profile restrictions are respected.",
+    "controls": "Live TV → Search (under Favourites)",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "ba9cc8950d070a30",
     "category": "Live TV",
     "title": "Search channels",
@@ -115,7 +123,7 @@
     "id": "bf37fb34beef4ad6",
     "category": "Live TV",
     "title": "Move or hide several channels or groups at once",
-    "answer": "Select… ticks the row you held; OK ticks or unticks others, Back stops. Then hold OK for the options. Channels: Add to / Remove from Favourites, Add to group… (a copy), Move up, Move down, Move to Top (inside the group shown, the ticked ones keep their order among themselves; press again to go on), Move to group… (they leave their groups for one of your own groups) and Hide these channels. Groups (hold OK on a live group → Select…): Move up, Move down, Move to Top and Hide these groups. Hidden groups keep their place. When the groups (or a mixed Favourites list) are sorted A–Z nothing moves: switch back to Provider order (or Revert to original order) first.",
+    "answer": "Select… ticks the row you held; OK (or clicking / tapping a row or its checkbox) ticks or unticks others, Back stops. Then hold OK for the options. Channels: Add to / Remove from Favourites, Add to group… (a copy), Move Up / Down (use ↑ / ↓ to slide the ticked rows together inside the group shown, keeping their order among themselves, then OK or Back to finish), Move to Top, Move to group… (they leave their groups for one of your own groups) and Hide these channels. Groups (hold OK on a live group → Select…): Move Up / Down (use ↑ / ↓ together, then OK or Back to finish), Move to Top and Hide these groups. Hidden groups keep their place. When the groups (or a mixed Favourites list) are sorted A–Z nothing moves: switch back to Provider order (or Revert to original order) first.",
     "controls": "Hold OK on a channel or a live group → Select…",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
@@ -261,6 +269,14 @@
     "title": "Resume the last channel",
     "answer": "What the \"Hold > to resume\" pill means. Works even with the pill turned off in Settings.",
     "controls": "Hold →",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
+    "id": "bbaaf6507c4840cf",
+    "category": "Live TV",
+    "title": "Choose which button (press or hold) resumes full screen, or use a spare button",
+    "answer": "Pick any arrow click or hold (Hold Right by default), Back (works from the live guide only — Left arrow still moves from the guide to the groups), or Off for Resume preview channel to full screen in Settings → Backup & devices → Remote; picking an arrow normally used for menu navigation or fast list scrolling warns you and asks to confirm (player-only arrow assignments are unaffected). You can also teach a spare remote button Resume the last channel , or turn off Hold Right to resume in Settings → Advanced → Info and tips (the reminder pill then shows just the channel's name).",
+    "controls": "Settings → Backup & devices → Remote → Resume preview channel to full screen · Remote buttons → Resume the last channel ANDROID",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
@@ -576,6 +592,30 @@
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
+    "id": "fc70892ed74753f9",
+    "category": "Full screen",
+    "title": "V-Pulse: flip through live games",
+    "answer": "Puts a strip of floating game cards along the bottom of the full-screen player so you can flip between every live game in your Sports Trak leagues without opening a menu. Start it from the player's options row ( OK then ▼ → V-Pulse ), from the V-Pulse button in Sports Trak (after Networks), or by putting V-Pulse on a player arrow in Settings → Backup & devices → Remote (player arrows only, not spare remote buttons). Only games with a matched channel in your playlists show; when only one live game is on, up to three upcoming games show beside it as \"Starts HH:MM\" cards and keep their place. Only one stream plays at a time, so one provider connection is enough. If a game's channel fails, V-Pulse tries its next channel once, then marks the card No signal and goes back to the game that worked. A game joins Recent after you watch it for 30 seconds. Android TV with a remote only for now.",
+    "controls": "Options row → V-Pulse · Sports Trak → V-Pulse · player arrow → V-Pulse LIVE · ANDROID TV",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "2e827a465579d9f5",
+    "category": "Full screen",
+    "title": "V-Pulse remote controls",
+    "answer": "← and → move along the game cards (hold to keep moving); skipped cards never open a stream, and the channel switches after a moment once you stop. OK on a card you are moving to switches right away; OK on the game already on screen shows or hides the cards. Hold OK jumps back to your main game (the one you started on, or the one you pinned). A tap on ▲ or ▼ brings the cards up without changing channel. Hold ▲ leaves V-Pulse and stays on the game on screen. Hold ▼ opens the V-Pulse menu: Add to Multiview (tick up to 4 games), Game stats , Change channel (when a game has more than one matched channel — picks another feed and remembers it for that game), Highlights (finished games, and games still on as soon as clips are out: the newest first, often 10 minutes or more after the play, not for every league; after the clips you are back on the live game; not with Hide scores on a live game), Pin as main game , Which games (All my leagues or one live league) and Hide this game . Back hides the cards first (unless Always show is on), then leaves V-Pulse while staying on this game. Opening another channel ( CH+ / CH− or number keys) also leaves V-Pulse.",
+    "controls": "V-Pulse · ← → · OK / Hold OK · Hold ▲ / Hold ▼ · Back LIVE · ANDROID TV",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "810681f290687e8a",
+    "category": "Full screen",
+    "title": "Keep the V-Pulse cards on screen",
+    "answer": "Off by default. The game cards hide after 5 seconds so they don't cover a channel's own score bar, and come back briefly when another game has a goal or score, a shootout, overtime, a close finish or a red card (once per game for a close finish or a red card; never for red zone, close or half-time). Turn on V-Pulse: always show the games (saved for this profile) to keep the cards on screen until you hide them with OK or leave V-Pulse ( Back then leaves straight away). Goal alerts for games on the cards flash their card instead of opening a pop-up. Hide scores in Sports Trak hides scores, clocks and badges (except FINAL) and stops other games' events from bringing the cards back.",
+    "controls": "Settings → Sports Trak → V-Pulse: always show the games ANDROID TV",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
     "id": "085dd54ff0bc126e",
     "category": "Full screen",
     "title": "Player bar + info card",
@@ -595,7 +635,7 @@
     "id": "781cd08e30d0c973",
     "category": "Full screen",
     "title": "Choose what the arrows do in the player",
-    "answer": "Left, Right, Up and Down in the full-screen live player, with nothing on screen, can each do something else: side drawer, Favourites (the side drawer on your favourite channels), last channel, channel up / down, player bar, back to the guide, or one of the options row's buttons (Sources, Audio track, Subtitles, Audio sync, Subtitle sync, Recall, Watch from the start, Reload channel, Live buffer, Stream info, Picture, Multiview, Search). Each arrow can also get a second action when you hold it for half a second: out of the box, hold Right opens Sources (the drawer on the right) while a short Right is still the last channel. The Siri Remote on Apple TV does the same. A button the channel doesn't have (Watch from the start without catch-up) does nothing.",
+    "answer": "Left, Right, Up and Down in the full-screen live player, with nothing on screen, can each do something else: side drawer, Favourites (the side drawer on your favourite channels), last channel, channel up / down, player bar, back to the guide, or one of the options row's buttons (Sources, Game stats, V-Pulse, Audio track, Subtitles, Audio sync, Subtitle sync, Recall, Watch from the start, Reload channel, Live buffer, Stream info, Picture, Multiview, Search). Each arrow can also get a second action when you hold it for half a second: out of the box, hold Right opens Sources (the drawer on the right) while a short Right is still the last channel. The Siri Remote on Apple TV does the same. A button the channel doesn't have (Watch from the start without catch-up) does nothing.",
     "controls": "Settings › Backup & devices › Remote LIVE · TV",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
@@ -651,7 +691,7 @@
     "id": "5f71da8ddda39a6a",
     "category": "Full screen",
     "title": "More options",
-    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Speed (not on live TV), Sleep timer, Audio track, Subtitles, Audio sync, Subtitle sync (while subtitles are on), linked channel, Multiview, PiP (Android TV boxes), Sources, Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player's pill.",
+    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Speed (not on live TV), Sleep timer, Audio track, Subtitles, Audio sync, Subtitle sync (while subtitles are on), linked channel, Multiview, PiP (Android TV boxes), Sources, Game stats, V-Pulse (live TV on Android TV boxes), Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player's pill.",
     "controls": "OK then ▼ TV",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
@@ -1192,6 +1232,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "1f36d14ddd5f7c9c",
+    "category": "Media Hub",
+    "title": "Update only Live TV, only Movies or only TV Shows",
+    "answer": "An Xtream login's update reads Live TV, Movies and TV Shows. Under What an update reads you can switch each of the three off, and give Live TV its own interval (Update Live TV every, same as Update content every by default). Handy when your Movies and TV Shows hardly change but Live TV (sports channels, say) needs refreshing several times a day: leave Update content every on 1 day and set Update Live TV every to 1 or 3 hours. A part that is off is never read, by a schedule, at launch, with the app closed or with Update Content, and what was saved stays as it is. A playlist you do not change reads all three together, as before. Movies and TV Shows follow Update content every together. If every part is off, that playlist is never updated, not even with Update Content.",
+    "controls": "Settings › Playlists & sources › Playlist Manager › an Xtream playlist › Updates › What an update reads",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "95fc32fc57eca816",
     "category": "Media Hub",
     "title": "Update every morning at the same time",
@@ -1712,6 +1760,14 @@
     "url": "https://vespertv.app/remote.html#Sports%20Trak"
   },
   {
+    "id": "ab94211726becb25",
+    "category": "Sports Trak",
+    "title": "Start V-Pulse from Sports Trak",
+    "answer": "At the end of the row with My Teams and Networks (after RedZone on NFL Sundays), once a live game has a matched channel in your playlists. Press OK to open the first live game full screen with V-Pulse on, so you can flip between every live game with ← and → over one provider connection. Android TV with a remote only for now.",
+    "controls": "OK on the V-Pulse button ANDROID TV",
+    "url": "https://vespertv.app/remote.html#Sports%20Trak"
+  },
+  {
     "id": "9d2efc0cad7d4a29",
     "category": "Sports Trak",
     "title": "Live games list",
@@ -2171,7 +2227,7 @@
     "id": "da550d0ddb9aba99",
     "category": "Vesper AI",
     "title": "Make your own groups of movies and shows",
-    "answer": "Hold OK on a movie or a show (in the rows, Expand catalog or Search) and pick Add to group…: choose one of your own groups (a check marks the ones it is in) or New group… and give it a name. The title is copied in: it stays in its category too, and it can be in several groups. Hold OK on All or a category, then New group…, to make an empty group first. Your groups show after Favourites and in the groups column; hold OK on a title there for Remove from (group), on a group for Rename… or Delete. Each profile has its own groups. An AI sort by streaming service leaves groups you made by hand as you made them.",
+    "answer": "Hold OK on a movie or a show (in the rows, Expand catalog or Search) and pick Add to group…: choose one of your own groups (a check marks the ones it is in) or New group… and give it a name. The title is copied in: it stays in its category too, and it can be in several groups. Hold OK on All or a category, then New group…, to make an empty group first. Your groups show after Favourites and in the groups column; hold OK on a title there for Remove from (group), on a group for Move Up / Down, Move to Top, Rename… or Delete. Move Up / Down and Move to Top work across both your own groups and your provider's categories together, so you can put original categories above or between your custom folders. Each profile has its own groups and order (synced). An AI sort by streaming service leaves groups you made by hand as you made them.",
     "controls": "Movies / TV Shows → a movie or show → Hold OK → Add to group… · Hold OK on All or a category → New group…",
     "url": "https://vespertv.app/remote.html#Vesper%20AI"
   },
@@ -2179,8 +2235,16 @@
     "id": "def38b9200f483be",
     "category": "Vesper AI",
     "title": "Sort movies into your own groups with an AI",
-    "answer": "Linked AI apps and your own AI can make your own Movies and TV Shows groups and fill them, for example a Netflix group with the films that stream on Netflix. A title is copied in: it stays in its category and can be in several groups. Your groups show in the groups column near Favourites, each as a row of posters; OK opens a title, Hold OK on a title has Remove from the group first, Hold OK on a group has Expand catalog, Rename… and Delete this group. For a whole section, ask the AI to sort it by streaming service: it first tells you how many titles there are and about how long it takes (several minutes or hours for a big list), and starts only when you agree. VesperTV then does the work itself while it is open, with a small \"Sorting titles\" pill at the top, and carries on after a restart: one group per service (Netflix with ads counts as Netflix, Paramount+ through Amazon as Paramount+), services with few titles in Other services, the rest in Not on a streaming service, so nothing is lost. Ask it again later to refresh the groups. It can also hide the provider's categories so the tab shows only your groups; Hold OK on one of them > Show the provider's categories again brings them back. Where titles stream comes from TMDB (data by JustWatch) with your own TMDB key, for your country; titles without a TMDB id are skipped by the sort. Kids profiles see only what they are allowed. Reconnect the connector after updating VesperTV so the AI app sees the new actions.",
+    "answer": "Linked AI apps and your own AI can make your own Movies and TV Shows groups and fill them, for example a Netflix group with the films that stream on Netflix. A title is copied in: it stays in its category and can be in several groups. Your groups show in the groups column near Favourites, each as a row of posters; OK opens a title, Hold OK on a title has Remove from the group first, Hold OK on a group has Expand catalog, Move Up / Down, Move to Top, Rename…, Icon… and Delete this group. A group that is a streaming service (sorted by the AI, or named Netflix) shows its logo in the groups column by itself with your own TMDB key; Icon… picks another service's logo, a symbol or a link to your own picture, and Automatic goes back. Your own groups and provider categories share one unified order on the tab: both you (Hold OK → Move Up / Down or Move to Top) and your AI (my_groups reorder / move, or groups move) can put original IPTV categories above or mixed with custom folders. For a whole section, ask the AI to sort it by streaming service: it first tells you how many titles there are and about how long it takes (several minutes or hours for a big list), and starts only when you agree. VesperTV then does the work itself while it is open, with a small \"Sorting titles\" pill at the top, and carries on after a restart: one group per service (Netflix with ads counts as Netflix, Paramount+ through Amazon as Paramount+), services with few titles in Other services, the rest in Not on a streaming service, so nothing is lost. Ask it again later to refresh the groups. It can also hide the provider's categories so the tab shows only your groups; Hold OK on one of them > Show the provider's categories again brings them back. Where titles stream comes from TMDB (data by JustWatch) with your own TMDB key, for your country; titles without a TMDB id are skipped by the sort. Kids profiles see only what they are allowed. Reconnect the connector after updating VesperTV so the AI app sees the new actions.",
     "controls": "Ask your AI: sort my movies into Netflix, Disney+... groups · Movies / TV Shows → your group → Hold OK",
+    "url": "https://vespertv.app/remote.html#Vesper%20AI"
+  },
+  {
+    "id": "09ea1d74c0bd5609",
+    "category": "Vesper AI",
+    "title": "See a movie or show in another quality",
+    "answer": "When your playlists have the same movie or show more than once (4K, 4K Dolby Vision, FHD, another category or another playlist), its page gets an Other versions button a moment after it opens, with how many others there are. OK lists them, best picture first, each with its quality, category and your provider's own name; the one you are on has a check. Pick one and the page changes to it, and Back still goes to the list you came from. The quality comes from the provider's title, so a copy with no quality in its name has no tag. Two titles with different years are never mixed, and hidden or locked groups stay hidden. No button means no other version was found.",
+    "controls": "Movies / TV Shows → OK on a title → Other versions",
     "url": "https://vespertv.app/remote.html#Vesper%20AI"
   },
   {

@@ -1,4 +1,5 @@
 import '../widgets/glass_menu.dart';
+import '../utils/phone_layout.dart';
 import '../widgets/baked_backdrop.dart';
 import '../widgets/gold_tag.dart';
 import '../widgets/hidden_channel_tag.dart';
@@ -48,6 +49,7 @@ import '../services/playlist_manager.dart';
 import '../services/recording_service.dart';
 import '../services/sports_channel_matcher.dart';
 import '../services/sports_channel_library.dart';
+import '../services/multiview_sports.dart';
 import '../services/sports_follows.dart';
 import '../services/sports_ranks.dart';
 import '../services/sports_service.dart';
@@ -272,6 +274,10 @@ SportsGame sportsGameWithLooks(SportsGame g, Map<String, SportsTeam> looks) {
     situation: g.situation,
     odds: g.odds,
     lastDay: g.lastDay,
+    period: g.period,
+    clock: g.clock,
+    redCards: g.redCards,
+    shootout: g.shootout,
   );
 }
 
@@ -487,6 +493,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     final need = await VpnHelper.check(VpnHelperFor.scores);
     if (mounted && need != _vpnNeed) setState(() => _vpnNeed = need);
   }
+
   int _loadToken = 0;
 
   SportsGame? _heroGame;
@@ -1215,6 +1222,32 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   /// Only with all leagues or the NFL shown, and not hidden (Settings >
   /// Sports Trak > NFL RedZone button, or Hide this button in its hold
   /// menu: a viewer found it distracting, 2026-11-14).
+  /// V-Pulse beside RedZone: a TV with the remote (the cards take no taps),
+  /// once a live game has a channel. It stays then: the remote may be on it.
+  bool _vPulseSeen = false;
+  bool get _showVPulse {
+    if (_desktopSports || !context.read<AppPreferences>().isTelevision) {
+      return false;
+    }
+    return _vPulseSeen = _vPulseSeen || _vPulseGames.isNotEmpty;
+  }
+
+  /// Live games with a channel, in the order Home's Today's games has.
+  List<LiveGameChannel> get _vPulseGames => MultiviewSports.sortTodaysGames([
+        for (final g in _games)
+          if (g.state == GameState.live)
+            if (_matches[SportsChannelPicks.eventKey(g)] case final m?
+                when m.isNotEmpty)
+              (game: g, matches: m),
+      ],
+          follows: SportsFollows.load(_storage),
+          favoriteLeagueId: _storage.getSportsFavoriteLeague());
+
+  void _openVPulse() {
+    final first = _vPulseGames.firstOrNull;
+    if (first != null) unawaited(_play(first.channel, vPulse: true));
+  }
+
   bool get _showRedZone =>
       _redZone != null &&
       (_leagueFilter == null || _leagueFilter == 'nfl') &&
@@ -1272,8 +1305,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       // Today: the next days right under Later today (owner, 2026-11-13).
       if (_showsUpcoming)
         for (final (offset, all) in _upcoming)
-          if (all.where(shown).toList() case final games
-              when games.isNotEmpty)
+          if (all.where(shown).toList() case final games when games.isNotEmpty)
             _Section('day$offset', _dayLabel(offset),
                 followedFirst(games, soonestFirst: true)),
       if (post.isNotEmpty) _Section('post', tr('Final'), post),
@@ -1609,7 +1641,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       !context.read<AppPreferences>().isTelevision;
 
   /// Portrait phone: the hero stacks and the side padding shrinks.
-  bool get _narrow => MediaQuery.sizeOf(context).width < 600;
+  bool get _narrow => PhoneLayout.narrow(MediaQuery.sizeOf(context));
 
   void _ensureRowVisible(String sectionId) {
     // A tap focuses the card; scrolling the page then would yank it away.
@@ -2606,6 +2638,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   Future<void> _play(Channel channel,
       {SportsGame? game,
       bool keepPreview = false,
+      bool vPulse = false,
       BuildContext? source}) async {
     if (_fullScreenPending) return;
     _fullScreenPending = true;
@@ -2647,7 +2680,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       // Settings > Playback > external player: a preview start still
       // waiting in the chain is skipped and the hand-off stops the hero's
       // preview, so only the other app holds the provider's connection.
-      if (ExternalPlayer.instance.wants(channel)) {
+      if (!vPulse && ExternalPlayer.instance.wants(channel)) {
         _previewSeq++;
         await _previewChain;
         if (!mounted) return;
@@ -2689,7 +2722,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         return;
       }
       await Navigator.of(origin).push(
-          PlayerPageRoute(builder: (_) => PlayerScreen(channel: channel)));
+          PlayerPageRoute(
+              builder: (_) => PlayerScreen(channel: channel, vPulse: vPulse)));
       _refocusAfterFeed();
     } finally {
       _fullScreenPending = false;
@@ -3004,7 +3038,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
             if (_showStandingsChip) 'standings',
             'myteams',
             'networks',
-            if (_showRedZone) 'redzone'
+            if (_showRedZone) 'redzone',
+            if (_showVPulse) 'v_pulse'
           ],
         _ => [],
       };
@@ -4432,6 +4467,16 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           onFocus: () => _zone = 2,
           onTap: () => _play(_redZone!),
           onHold: _chooseRedZone,
+        ),
+      if (_showVPulse)
+        SportsChip(
+          focusNode: _chipNode('v_pulse'),
+          label: tr('V-Pulse'),
+          icon: Icons.bolt,
+          selected: false,
+          compact: true,
+          onFocus: () => _zone = 2,
+          onTap: _openVPulse,
         ),
     ];
   }

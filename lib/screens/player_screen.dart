@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../utils/phone_layout.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -17,6 +18,7 @@ import '../services/app_preferences.dart';
 import '../services/epg_service.dart';
 import '../services/external_player.dart';
 import '../services/media_volume.dart';
+import '../services/perf_diagnostics.dart';
 import '../services/playback_service.dart';
 import '../services/playing_game.dart';
 import '../services/sports_channel_matcher.dart' show SportsChannelPicks;
@@ -63,6 +65,7 @@ import '../widgets/player_side_panel.dart';
 import '../widgets/player_swipes.dart';
 import 'multiview_screen.dart';
 import 'search_screen.dart';
+import 'v_pulse_player.dart';
 import 'sports_live_list_screen.dart' show showFullScreenGameStats;
 import '../l10n/l10n.dart';
 import '../widgets/media_file_info_overlay.dart';
@@ -459,9 +462,13 @@ class _PlayerGlideState extends State<_PlayerGlide>
 /// C: the options row ([PlayerControls.optionsRow]) replaces the bar; Up or
 /// Back = B. Back in B = A; 6 s without a key = A. Touch keeps the old bars.
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key, required this.channel, this.sources});
+  const PlayerScreen(
+      {super.key, required this.channel, this.sources, this.vPulse = false});
 
   final Channel channel;
+
+  /// Opens with V-Pulse on (Sports Trak's V-Pulse button).
+  final bool vPulse;
   final ArchivePlaybackSources? sources;
 
   @override
@@ -469,6 +476,7 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen>
+    with VPulsePlayer<PlayerScreen>
     implements RemotePlayerTarget, ChannelNumberTarget {
   bool _immersive = false;
   bool _topVisible = false;
@@ -695,6 +703,36 @@ class _PlayerScreenState extends State<PlayerScreen>
     _gameChannelId = id;
     _gameLookup?.cancel();
     if (id != null) _gameLookup = Timer(const Duration(seconds: 3), _checkGame);
+  }
+
+  // VPulsePlayer (flipping through the live games).
+  @override
+  Channel? get pulseChannel => _playback.currentChannel;
+  @override
+  FocusNode get pulseFocus => _rootFocus;
+  @override
+  void pulsePlay(Channel channel) =>
+      unawaited(_playback.play(channel, recordHistory: false));
+  @override
+  void pulseWatched(Channel channel) =>
+      unawaited(_playback.recordWatched(channel));
+  @override
+  void pulseHideBars() {
+    _hideAll();
+    _zapInfoTimer?.cancel();
+    setState(() => _zapInfoVisible = false);
+  }
+
+  @override
+  Future<void> pulseMultiview(List<Channel> channels) =>
+      _openMultiview(channels.first, others: channels.skip(1).toList());
+
+  void _onPulsePlayback() {
+    if (!pulsing) return;
+    final value = _playback.controller?.value;
+    pulseSaw(_playback.currentChannel,
+        failed: _playback.error != null,
+        picture: value != null && value.isInitialized && value.isPlaying);
   }
 
   void _onPlayingGameChanged() {
@@ -1289,6 +1327,14 @@ class _PlayerScreenState extends State<PlayerScreen>
     Tuliprox.instance.eventNotice.addListener(_onTuliproxEvent);
     PlayingGame.changes.addListener(_onPlayingGameChanged);
     _playback.addListener(_onGameChannel);
+    _playback.addListener(_onPulsePlayback);
+    if (widget.vPulse) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final route = mounted ? ModalRoute.of(context) : null;
+        if (route is PlayerGlideRoute) await route.glided.future;
+        if (mounted) startPulse(on: widget.channel);
+      });
+    }
     _onGameChannel();
     _armWatchTimer();
     _switchButtonFocus.addListener(_onBarFocusChange);
@@ -1606,7 +1652,9 @@ class _PlayerScreenState extends State<PlayerScreen>
   static bool _multiviewable(Channel c) =>
       c.isLive || Channel.isRecordingId(c.rawId);
 
-  Future<void> _openMultiview(Channel channel) async {
+  /// [others]: the games V-Pulse's menu adds beside it.
+  Future<void> _openMultiview(Channel channel,
+      {List<Channel> others = const []}) async {
     final c = _playback.controller;
     final resumeAt = !channel.isLive && c != null && c.value.isInitialized
         ? c.value.position
@@ -1617,7 +1665,11 @@ class _PlayerScreenState extends State<PlayerScreen>
         _playback.usesNativeSurface || PlaybackService.textureVideo
             ? _playback.liveHandover
             : null;
+    // Handed over only when it is the one asked for (V-Pulse: the game on
+    // screen may be left out).
+    final stays = _playback.currentChannel?.id == channel.id;
     final movable = candidate != null &&
+        stays &&
         await PlaybackService.canHandOverToMultiview(candidate) &&
         (!PlaybackService.drawsNativeSurface(candidate) ||
             await NativeMultiviewTiles.adopt(
@@ -1635,6 +1687,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
     Widget page(BuildContext _) => MultiviewScreen(
         initialChannel: handover == null ? channel : null,
+        initialChannels: others,
         initialPosition: resumeAt,
         handover: handover);
     // On a tile, Multiview's own glide is the transition: it opens on the
@@ -2308,6 +2361,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     Tuliprox.instance.eventNotice.removeListener(_onTuliproxEvent);
     PlayingGame.changes.removeListener(_onPlayingGameChanged);
     _playback.removeListener(_onGameChannel);
+    _playback.removeListener(_onPulsePlayback);
+    disposePulse();
     _gameLookup?.cancel();
     _watchTimer?.cancel();
     _watchFocus.dispose();
@@ -2338,7 +2393,11 @@ class _PlayerScreenState extends State<PlayerScreen>
         builder: (context, inPip) => ValueListenableBuilder<bool>(
           valueListenable: TvSystemPip.instance.active,
           builder: (context, systemPip, _) =>
-              _buildPlayer(context, inPip || systemPip),
+              // The Send log's `Frames: ... parts(...)`: what a slow channel
+              // change spends its time on.
+              TimedSubtree('player',
+                  child: TimedRender('player',
+                      child: _buildPlayer(context, inPip || systemPip))),
         ),
       );
 
@@ -2396,7 +2455,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     final touchLocked = phoneTouch && _touchLocked && !inPip;
     if (_touch && !inPip) _syncSystemBars(MediaQuery.orientationOf(context));
     _isTvLayout = prefs.layoutMode == 'tv' ||
-        (prefs.layoutMode == 'auto' &&
+        (prefs.layoutMode != 'tv' &&
+            !(PhoneLayout.forced &&
+                PhoneLayout.portrait(MediaQuery.sizeOf(context))) &&
             (prefs.isTelevision ||
                 MediaQuery.of(context).size.width >=
                     AppConstants.tvLayoutWidthThreshold));
@@ -2406,7 +2467,8 @@ class _PlayerScreenState extends State<PlayerScreen>
         (context) => PopScope(
             // Back with the side panel / schedule open just closes it;
             // on the schedule chip, it returns to the video.
-            canPop: !_panelOpen &&
+            canPop: !pulsing &&
+                !_panelOpen &&
                 !_scheduleOpen &&
                 !_scheduleChipFocus.hasFocus &&
                 !_sourceBackGuard.blocksBack &&
@@ -2426,6 +2488,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                 _closeOptions();
               } else if (!_touch && _bottomVisible) {
                 _hideAll();
+              } else if (pulsing) {
+                pulseBack();
               }
             },
             child: Scaffold(
@@ -2509,6 +2573,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   // Moving inside the bar or the options row (Left/Right)
                   // keeps them up; only 6 s without a key hides them.
                   onKeyEvent: (_, event) {
+                    if (pulseKey(event)) return KeyEventResult.handled;
                     if (event is! KeyUpEvent &&
                         (_bottomVisible || _optionsVisible)) {
                       _resetHideTimer();
@@ -2540,13 +2605,17 @@ class _PlayerScreenState extends State<PlayerScreen>
                             Positioned.fill(
                               // See HomeScreen's identical fix for why this is
                               // keyed to the channel rather than const.
-                              child: VideoPlayerPane(
+                              child: TimedSubtree(
+                                'pane',
                                 key: ValueKey(channel.id),
-                                showControls: false,
-                                showEpgBar: false,
-                                fit: prefs.videoFit,
-                                fullScreen: !inPip,
-                                switchButtonFocusNode: _switchButtonFocus,
+                                child: VideoPlayerPane(
+                                  key: ValueKey(channel.id),
+                                  showControls: false,
+                                  showEpgBar: false,
+                                  fit: prefs.videoFit,
+                                  fullScreen: !inPip,
+                                  switchButtonFocusNode: _switchButtonFocus,
+                                ),
                               ),
                             ),
                             if (!inPip)
@@ -2583,6 +2652,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                                       channel.mediaFileInfo?.sizeBytes,
                                 ),
                               ),
+                            if (pulsing && !inPip)
+                              Positioned.fill(
+                                  child: TimedSubtree('pulse',
+                                      child: pulseLayer())),
                             if (!inPip) ...[
                               // Top bar: back, current/next EPG line (live only), search,
                               // fullscreen toggle. Positioned has to be the outermost
@@ -3087,6 +3160,22 @@ class _PlayerScreenState extends State<PlayerScreen>
                                                       onPressed: () =>
                                                           unawaited(
                                                               _openGameStats()),
+                                                    ),
+                                                  // Remote only for now: the
+                                                  // cards take no taps.
+                                                  if (!_touch &&
+                                                      channel.isLive &&
+                                                      playback.catchup ==
+                                                          null &&
+                                                      !context
+                                                          .read<
+                                                              StorageService>()
+                                                          .getSportsOff())
+                                                    PlayerOption(
+                                                      id: 'v_pulse',
+                                                      icon: Icons.bolt,
+                                                      label: tr('V-Pulse'),
+                                                      onPressed: startPulse,
                                                     ),
                                                 ],
                                                 if (prefs.dataPool)

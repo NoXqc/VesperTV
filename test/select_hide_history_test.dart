@@ -339,7 +339,7 @@ void main() {
     });
 
     testWidgets(
-        'Select…: Move to Top / Move down move the ticked channels together',
+        'Select…: Move to Top / Move Up / Down move the ticked channels together',
         (tester) async {
       final (playlist, _) = await pumpHome(tester);
       await focus(tester, 'Liga', group: true);
@@ -350,8 +350,7 @@ void main() {
       await focus(tester, 'Liga 5');
       await press(tester);
       await hold(tester);
-      expect(find.text('Move up'), findsOneWidget);
-      expect(find.text('Move down'), findsOneWidget);
+      expect(find.text('Move Up / Down'), findsOneWidget);
       expect(find.text('Move to group…'), findsOneWidget);
       await tapMenu(tester, 'Move to Top');
       expect(playlist.lastChannelOrder,
@@ -359,9 +358,21 @@ void main() {
       expect(find.textContaining('2 selected'), findsOneWidget,
           reason: 'still selecting: press again to go on');
       await hold(tester);
-      await tapMenu(tester, 'Move down');
+      await tapMenu(tester, 'Move Up / Down');
+      expect(
+          find.text('Moving 2 · Up / Down: move · OK / Back: done'),
+          findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
       expect(playlist.lastChannelOrder,
           ['p::a1', 'p::a3', 'p::a5', 'p::a2', 'p::a4']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      expect(playlist.lastChannelOrder,
+          ['p::a1', 'p::a2', 'p::a3', 'p::a5', 'p::a4']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(tester);
+      expect(find.textContaining('2 selected'), findsOneWidget);
     });
 
     testWidgets('Select… on the groups: tick two, Move to Top', (tester) async {
@@ -393,7 +404,7 @@ void main() {
       await hold(tester);
       await tapMenu(tester, 'Select…');
       await hold(tester);
-      await tapMenu(tester, 'Move up');
+      await tapMenu(tester, 'Move Up / Down');
       expect(playlist.lastGroupOrder, isNull);
       expect(find.text('Groups are sorted A–Z: switch to Provider order to move.'),
           findsOneWidget);

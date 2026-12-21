@@ -20,6 +20,7 @@ import '../utils/bulk_move.dart';
 import '../utils/constants.dart';
 import '../utils/favorite_live_sort.dart';
 import '../utils/group_colors.dart';
+import '../utils/group_icon.dart';
 import 'catalog_database.dart';
 import 'gone_series.dart';
 import 'home_categories.dart';
@@ -30,6 +31,7 @@ import 'channel_name_events.dart';
 import 'epg_service.dart';
 import 'live_stream_format.dart';
 import 'playlist_session.dart';
+import 'update_parts.dart';
 import 'playlists_here.dart';
 import 'saved_live_channels.dart';
 import 'storage_service.dart';
@@ -147,6 +149,7 @@ class PlaylistManager extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _favoriteCatalogGeneration++;
     _eventRefreshTimer?.cancel();
     _shownCountsTimer?.cancel();
@@ -3028,87 +3031,87 @@ class PlaylistManager extends ChangeNotifier {
   Map<String, ChannelNameEvent> _nameEvents = const {};
   Set<String> _idleEventIds = const {};
 
+  /// The names were read after a change ([channelNameEventsByEpgId] gave the
+  /// old ones meanwhile): the guide takes them now.
+  VoidCallback? onNameEventsRead;
+
+  /// Never reads the names here: the guide asks while it draws. 27,761
+  /// channels, 6,316 of them events, took 1.6-1.8 s on the Homatics: a frozen
+  /// screen at launch and after groups were removed (2026-12-21). The names
+  /// known come back at once and [_refreshNameEvents] reads the rest.
   Map<String, ChannelNameEvent> channelNameEventsByEpgId() {
-    final key = _liveListsKey();
     final at = _nameEventsAt;
-    if (key == _nameEventsKey && at != null) {
-      // Older than 5 minutes: keep answering with it while the names are
-      // read again in the background, a slice at a time. Read here, on the
-      // main thread, the pass took 339 ms and stalled a group change on the
-      // Homatics (2026-11-12).
-      if (DateTime.now().difference(at) >= const Duration(minutes: 5)) {
-        unawaited(_refreshNameEvents(key));
-      }
-      return _nameEvents;
+    if (at == null ||
+        DateTime.now().difference(at) >= const Duration(minutes: 5) ||
+        _liveListsKey() != _nameEventsKey) {
+      unawaited(_refreshNameEvents());
     }
-    final out = <String, ChannelNameEvent>{};
-    final idle = <String>{};
-    // SlowMain with what it read (counts only): the pass's cost follows the
-    // names it parses, not the list's size.
-    final watch = Stopwatch()..start();
-    var lists = 0, scanned = 0, parsed = 0;
-    final now = DateTime.now();
-    for (final session in _sessions) {
-      if (!_shown(session)) continue;
-      lists++;
-      final channels =
-          session.isXtream ? session.liveChannels : session.channels;
-      scanned += channels.length;
-      for (var i = 0; i < channels.length; i++) {
-        if (_readNameEvent(session, channels[i], now, out, idle)) parsed++;
-      }
-    }
-    final ms = watch.elapsedMilliseconds;
-    if (ms >= 200) {
-      debugPrint('SlowMain: nameEvents ${ms}ms ($lists lists, $scanned '
-          'channels, $parsed names read, ${out.length} events, '
-          '${idle.length} idle slots)');
-    }
-    _setNameEvents(key, out, idle);
     return _nameEvents;
   }
 
   bool _nameEventsRefreshing = false;
+  bool _disposed = false;
 
-  /// [channelNameEventsByEpgId]'s pass, yielding every 2000 channels so
-  /// frames keep coming. Dropped if a live list changes meanwhile (the next
-  /// read then does a fresh pass).
-  Future<void> _refreshNameEvents(String key) async {
+  /// How long one step of [_refreshNameEvents] holds the UI. Time, not a
+  /// number of channels: a name with an event in it takes ~0.25 ms on a weak
+  /// box, 2000 of them in a row half a second.
+  static const _nameEventsStepMs = 6;
+
+  /// [channelNameEventsByEpgId]'s pass, a few ms at a time so frames keep
+  /// coming; from the start again when a live list changes meanwhile.
+  Future<void> _refreshNameEvents() async {
     if (_nameEventsRefreshing) return;
     _nameEventsRefreshing = true;
     try {
-      final now = DateTime.now();
-      final out = <String, ChannelNameEvent>{};
-      final idle = <String>{};
-      var n = 0;
-      for (final session in List.of(_sessions)) {
-        if (!_shown(session)) continue;
-        final channels =
-            session.isXtream ? session.liveChannels : session.channels;
-        for (var i = 0; i < channels.length; i++) {
-          if (++n % 2000 == 0) {
-            await Future<void>.delayed(Duration.zero);
-            if (_liveListsKey() != key) return;
-          }
-          _readNameEvent(session, channels[i], now, out, idle);
-        }
+      while (true) {
+        // First of all the frame that asked.
+        await Future<void>.delayed(Duration.zero);
+        if (_disposed) return;
+        final key = _liveListsKey();
+        final changed = key != _nameEventsKey;
+        final read = await _readNameEvents(key);
+        if (read == null) continue;
+        _setNameEvents(key, read.$1, read.$2);
+        if (changed) onNameEventsRead?.call();
+        return;
       }
-      if (_liveListsKey() == key) _setNameEvents(key, out, idle);
     } finally {
       _nameEventsRefreshing = false;
     }
   }
 
-  /// True when it parsed [c]'s name for an event (`@` in it).
-  bool _readNameEvent(PlaylistSession session, Channel c, DateTime now,
+  /// Null: a live list changed on the way.
+  Future<(Map<String, ChannelNameEvent>, Set<String>)?> _readNameEvents(
+      String key) async {
+    final now = DateTime.now();
+    final out = <String, ChannelNameEvent>{};
+    final idle = <String>{};
+    final step = Stopwatch()..start();
+    for (final session in List.of(_sessions)) {
+      if (!_shown(session)) continue;
+      final channels =
+          session.isXtream ? session.liveChannels : session.channels;
+      for (var i = 0; i < channels.length; i++) {
+        if (i % 16 == 15 && step.elapsedMilliseconds >= _nameEventsStepMs) {
+          await Future<void>.delayed(Duration.zero);
+          if (_disposed || _liveListsKey() != key) return null;
+          step.reset();
+        }
+        _readNameEvent(session, channels[i], now, out, idle);
+      }
+    }
+    return (out, idle);
+  }
+
+  void _readNameEvent(PlaylistSession session, Channel c, DateTime now,
       Map<String, ChannelNameEvent> out, Set<String> idle) {
     final name = c.name;
     final hasAt = name.contains('@');
-    if (!hasAt && !mayBeIdleEventChannelName(name)) return false;
+    if (!hasAt && !mayBeIdleEventChannelName(name)) return;
     if (!c.isLive ||
         session.hiddenGroups.contains(session.liveGroupOf(c)) ||
         session.isLiveHidden(c.rawId)) {
-      return false;
+      return;
     }
     final event = hasAt ? parseChannelNameEvent(name, now: now) : null;
     if (event != null) {
@@ -3116,7 +3119,6 @@ class PlaylistManager extends ChangeNotifier {
     } else if (isIdleEventChannelName(name)) {
       idle.add(normalizeEpgId(c.epgId));
     }
-    return hasAt;
   }
 
   void _setNameEvents(
@@ -5201,11 +5203,88 @@ class PlaylistManager extends ChangeNotifier {
   Future<String?> renameVodGroup(String kind, String from, String to) =>
       _editVodGroups((g) => g.of(kind).rename(from, to));
 
+  /// Hold OK > Icon… ([GroupIcon]); null = automatic. False when the group
+  /// is gone.
+  Future<bool> setVodGroupIcon(String kind, String title, String? icon) =>
+      _editVodGroups((g) {
+        final group = g.of(kind).named(title);
+        if (group == null) return false;
+        group.icon = GroupIcon.clean(icon);
+        return true;
+      });
+
   Future<bool> deleteVodGroup(String kind, String title) =>
       _editVodGroups((g) => g.of(kind).delete(title));
 
   Future<int?> moveVodGroup(String kind, String title, int delta) =>
       _editVodGroups((g) => g.of(kind).move(title, delta));
+
+  bool hasVodDisplayOrder(String kind) =>
+      _myVodGroups.of(kind).displayOrder.isNotEmpty;
+
+  List<String> vodDisplayOrder(String kind) =>
+      List.unmodifiable(_myVodGroups.of(kind).displayOrder);
+
+  /// Own custom groups and [providerCategories] in unified tab display order.
+  List<VodSectionEntry> orderedVodEntries(
+          String kind, List<M3uGroup> providerCategories) =>
+      _myVodGroups.of(kind).orderedEntries(providerCategories);
+
+  /// Saves a unified order of own groups ([VodGroupList.ownOrderRef]) and
+  /// provider categories ([VodGroupList.categoryOrderRef]). Empty clears it.
+  Future<void> setVodDisplayOrder(String kind, List<String> refs) =>
+      _editVodGroups((g) => g.of(kind).setDisplayOrder(refs));
+
+  /// Moves one entry ([ref]) by [delta] places within the currently visible
+  /// unified list [shown]. Returns its new index in [shown], or null.
+  Future<int?> moveVodSectionEntry(String kind, String ref, int delta,
+          {required List<String> shown}) =>
+      _editVodGroups((g) => g.of(kind).moveDisplayRef(ref, delta, shown));
+
+  /// Moves every entry matching [matches] (keeping their relative order) to
+  /// [to] (`top`, `bottom`, `before`, `after` [anchorRef]) within the unified
+  /// list of own groups + [providerCategories]. Returns the titles moved.
+  Future<List<String>> moveVodSectionEntriesWhere(
+    String kind,
+    bool Function(VodSectionEntry entry) matches, {
+    required List<M3uGroup> providerCategories,
+    String to = 'top',
+    String? anchorRef,
+  }) =>
+      _editVodGroups((g) {
+        final list = g.of(kind);
+        final current = list.orderedEntries(providerCategories);
+        final moving = <VodSectionEntry>[];
+        final rest = <VodSectionEntry>[];
+        for (final entry in current) {
+          if (matches(entry)) {
+            moving.add(entry);
+          } else {
+            rest.add(entry);
+          }
+        }
+        if (moving.isEmpty) return const <String>[];
+        final int insertAt;
+        if (to == 'bottom') {
+          insertAt = rest.length;
+        } else if (to == 'before' || to == 'after') {
+          if (anchorRef == null) return const <String>[];
+          final idx = rest.indexWhere((e) => e.orderRef == anchorRef);
+          if (idx < 0) return const <String>[];
+          insertAt = to == 'before' ? idx : idx + 1;
+        } else {
+          insertAt = 0;
+        }
+        final next = [...rest]..insertAll(insertAt, moving);
+        final nextRefs = [for (final e in next) e.orderRef];
+        final nextSet = nextRefs.toSet();
+        list.setDisplayOrder([
+          ...nextRefs,
+          for (final r in list.displayOrder)
+            if (!nextSet.contains(r)) r,
+        ]);
+        return [for (final e in moving) e.title];
+      });
 
   Future<void> orderVodGroup(String kind, String title, List<String> ids) =>
       _editVodGroups((g) => g.of(kind).named(title)?.setOrder(kind, ids));
@@ -5583,9 +5662,17 @@ class PlaylistManager extends ChangeNotifier {
     _fullSyncStarted();
     try {
       for (final session in _loadedSessionsSorted.where((s) => s.isXtream)) {
+        // Update Content reads every part the playlist's switches allow; the
+        // launch update, a playlist with its own parts / Live TV interval,
+        // only what is due (a playlist with the usual settings is read whole
+        // whenever any playlist is due, as always).
+        final parts = dueM3u && session.profile.customUpdateParts
+            ? session.dueParts()
+            : session.enabledParts;
+        if (!parts.any) continue;
         _foregroundSession = session;
         notifyListeners();
-        await session.runFullCatalogSync();
+        await session.runFullCatalogSync(parts: parts);
       }
       if (dueM3u) {
         for (final session
@@ -5667,10 +5754,10 @@ class PlaylistManager extends ChangeNotifier {
       bool early = false,
       bool closedApp = false,
       bool all = false}) async {
+    final earlyBy = early ? ContentDue.earlyFor : null;
     bool wanted(PlaylistSession s) => all
-        ? s.isXtream || s.updatesOnSchedule
-        : s.needsFullSync(
-            early: early ? ContentDue.earlyFor(s.profile.syncInterval) : null);
+        ? (s.isXtream ? s.enabledParts.any : s.updatesOnSchedule)
+        : s.needsFullSync(earlyBy: earlyBy);
     bool due(PlaylistSession s) {
       if (!wanted(s)) return false;
       if (!closedApp || s.isXtream) return true;
@@ -5691,21 +5778,35 @@ class PlaylistManager extends ChangeNotifier {
     }
     final todo = _loadedSessionsSorted.where(due).toList();
     var synced = 0;
+    // Only Live TV read (a playlist whose Movies and TV Shows are left out
+    // or not due): the favourite catalog is as it was.
+    var catalogRan = false;
     _fullSyncStarted();
     try {
       for (final session in todo) {
         if (stop?.call() ?? false) break;
         _foregroundSession = session;
         notifyListeners();
+        final UpdateParts? parts;
+        if (!session.isXtream) {
+          parts = null;
+        } else {
+          parts =
+              all ? session.enabledParts : session.dueParts(earlyBy: earlyBy);
+          if (!parts.any) continue;
+        }
         final done = session.isXtream
-            ? await session.runFullCatalogSync(stop: stop)
+            ? await session.runFullCatalogSync(stop: stop, parts: parts)
             : await _updateM3u(session, closedApp: closedApp);
-        if (done) synced++;
+        if (done) {
+          synced++;
+          if (parts == null || parts.catalog) catalogRan = true;
+        }
       }
     } finally {
       _fullSyncEnded();
     }
-    if (synced > 0) {
+    if (catalogRan) {
       _invalidateFavoriteCatalog(clear: true);
       await ensureFavoriteCatalogLoaded();
     }

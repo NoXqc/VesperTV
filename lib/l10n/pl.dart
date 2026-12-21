@@ -72,8 +72,8 @@ const Map<String, String> kPl = {
   "Save EPG URL": "Zapisz adres EPG",
   "Custom EPG URL saved.": "Własny adres EPG zapisany.",
   "Custom EPG URL cleared.": "Własny adres EPG usunięty.",
-  "Pick a playlist, then paste a third-party XMLTV link. Leave it blank to use the guide of that playlist. A channel is only filled in when the ids in the feed match the playlist.":
-      "Wybierz playlistę, a następnie wklej link XMLTV innego dostawcy. Zostaw puste, aby użyć przewodnika tej playlisty. Kanał jest uzupełniany tylko wtedy, gdy identyfikatory w źródle zgadzają się z playlistą.",
+  "A link here replaces the playlist's own guide (leave blank to use it). To add a guide without replacing it, use \"More guides for this playlist\" below.":
+      "Link wpisany tutaj zastępuje własny przewodnik playlisty (zostaw puste, aby z niego korzystać). Aby dodać przewodnik i zachować przewodnik playlisty, użyj opcji „Więcej przewodników dla tej playlisty” poniżej.",
   "Prefer higher-quality channels among game matches":
       "Preferuj kanały wyższej jakości wśród dopasowań meczów",
   "On by default. Your saved channel choices still come first. Turn this off to keep the usual match order. Saved for this viewer.":
@@ -1200,6 +1200,16 @@ const Map<String, String> kPl = {
       "Ukryta tutaj grupa jest też wyłączona z pobierania w tle, nie tylko z kart przeglądania.",
   "Full Catalog Sync": "Pełna synchronizacja katalogu",
   "Update content every": "Aktualizuj zawartość co",
+  "What an update reads": "Co pobiera aktualizacja",
+  "Channels and their groups.": "Kanały i ich grupy.",
+  "Movie groups and their titles.": "Grupy filmów i ich tytuły.",
+  "Show groups and their titles.": "Grupy seriali i ich tytuły.",
+  "Update Live TV every": "Aktualizuj Live TV co",
+  "Same as above": "Jak wyżej",
+  "A part that is off is left as it is: by a schedule, at launch and with Update Content. Movies and TV Shows follow Update content every.":
+      "Wyłączona część zostaje bez zmian: przy harmonogramie, przy uruchomieniu i w „Aktualizuj zawartość”. Filmy i Seriale podążają za „Aktualizuj zawartość co”.",
+  "Everything is off: this playlist is never updated, not even with Update Content.":
+      "Wszystko jest wyłączone: ta playlista nigdy się nie aktualizuje, nawet przez „Aktualizuj zawartość”.",
   "1 day": "1 dzień",
   "{d} days": "{d} dni",
   "A stale sync prompts \"Update content now?\" on launch instead of running automatically.":
@@ -2156,6 +2166,13 @@ const Map<String, String> kPl = {
   "Add M3U playlists and Media Hub sources from USB or external storage":
       "Dodaj playlisty M3U i źródła Media Hub z USB lub pamięci zewnętrznej",
   "Choose a folder": "Wybierz folder",
+  "Choose a folder…": "Wybierz folder…",
+  "On a tall screen, like a car's": "Na pionowym ekranie, np. w samochodzie",
+  "Resume the last channel": "Wznów ostatni kanał",
+  "Full screen on the channel playing in the background": "Pełny ekran kanału odtwarzanego w tle",
+  "Nothing to resume.": "Nie ma czego wznowić.",
+  "Hold Right to resume": "Przytrzymaj Prawo, aby wznowić",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Przytrzymanie Prawo otwiera na pełnym ekranie kanał odtwarzany w tle. Wyłączone: Prawo tylko przesuwa; przypisz przyciskowi pilota „Wznów ostatni kanał” w Ustawienia > Kopia i urządzenia > Pilot.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Ten plik jest pusty.",
   "This file is too big (over {mb} MB).":
@@ -3648,6 +3665,8 @@ const Map<String, String> kPl = {
   "{count} added to {group}": "Dodano do {group}: {count}",
   "{count} selected · OK: tick · Hold OK: see options · Back: done":
       "Zaznaczono: {count} · OK: zaznacz · Przytrzymaj OK: opcje · Wstecz: gotowe",
+  "Moving {count} · Up / Down: move · OK / Back: done":
+      "Przenoszenie: {count} · Góra / Dół: przenieś · OK / Wstecz: gotowe",
   "Subscription ended": "Subskrypcja wygasła",
   "Subscription ends today": "Subskrypcja kończy się dziś",
   "Subscription ends tomorrow": "Subskrypcja kończy się jutro",
@@ -6875,6 +6894,25 @@ const Map<String, String> kPl = {
       "W żadnym serwisie streamingowym",
   "Show the provider's categories again":
       "Pokaż ponownie kategorie dostawcy",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Ikona…",
+  "Group icon":
+      "Ikona grupy",
+  "Picture link…":
+      "Link do obrazu…",
+  "Picture link (https://…)":
+      "Link do obrazu (https://…)",
+  "That isn't a picture link (https://…).":
+      "To nie jest link do obrazu (https://…).",
+  "Streaming services":
+      "Serwisy streamingowe",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Dodaj swój klucz TMDB w Ustawieniach, aby zobaczyć logo serwisów streamingowych.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "Nie udało się wczytać logo serwisów streamingowych. Spróbuj ponownie później.",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Inne wersje",
   "Stop sorting titles":
       "Zatrzymaj sortowanie tytułów",
   "{group} deleted. Its titles stay in their categories.":
@@ -7085,6 +7123,47 @@ const Map<String, String> kPl = {
       "{phone} chce odtworzyć coś dla profilu {profile}. Najpierw przełącz na {profile}.",
   "another profile":
       "inny profil",
+  "Search channels and programmes…": "Szukaj kanałów i programów…",
+  "Type to search channels and programmes.":
+      "Wpisz, aby wyszukać kanały i programy.",
+  "No programmes found.": "Nie znaleziono programów.",
+  "Type at least 3 letters to search programmes.":
+      "Wpisz co najmniej 3 litery, aby wyszukać programy.",
+  "Resume preview channel to full screen": "Wznów kanał podglądu na pełnym ekranie",
+  "Hold Right": "Przytrzymaj W prawo",
+  "Hold Left": "Przytrzymaj W lewo",
+  "Hold Up": "Przytrzymaj W górę",
+  "Hold Down": "Przytrzymaj W dół",
+  "Press ": "Naciśnij ",
+  "Navigation button": "Przycisk nawigacji",
+  "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} zwykle szybko przewija listy. Gdy aktywny jest kanał podglądu lub w tle, przytrzymanie przywróci pełny ekran. Czy mimo to użyć {button}?",
+  "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} służy zwykle do nawigacji po menu i przewodniku. Gdy aktywny jest kanał podglądu lub w tle, naciśnięcie przywróci pełny ekran. Czy mimo to użyć {button}?",
+  "Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).": "Naciśnięcie lub przytrzymanie przycisku przywracające kanał podglądu lub w tle na pełny ekran (domyślnie Przytrzymaj W prawo; Wstecz działa tylko w przewodniku).",
+  "In the live guide only": "Tylko w przewodniku na żywo",
+  // V-Pulse
+  "V-Pulse": "V-Pulse",
+  "Looking for live games…": "Szukanie meczów na żywo…",
+  "All my leagues": "Wszystkie moje ligi",
+  "V-Pulse: always show the games": "V-Pulse: zawsze pokazuj mecze",
+  "V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.": "V-Pulse przełącza między meczami na żywo na pełnym ekranie. Karty znikają po 5 sekundach, bo kanały pokazują tam własny wynik. Włączone = zostają. Zapisane dla tego profilu.",
+  "PENALTIES": "KARNE",
+  "SHOOTOUT": "KARNE",
+  "GOAL": "GOL",
+  "SCORE": "PUNKTY",
+  "EXTRA TIME": "DOGRYWKA",
+  "FINAL MIN": "KOŃCÓWKA",
+  "RED CARD": "CZERWONA",
+  "CLOSE": "WYRÓWNANY",
+  "HALF-TIME": "PRZERWA",
+  "No signal": "Brak sygnału",
+  "Starts {time}": "Początek {time}",
+  "Next game starts at {time}": "Następny mecz o {time}",
+  "Add to Multiview": "Dodaj do Multiview",
+  "Pick up to {max} games": "Wybierz do {max} meczów",
+  "Pin as main game": "Przypnij jako główny mecz",
+  "Pinned as main game": "Przypięto jako główny mecz",
+  "Which games": "Które mecze",
+  "Hide this game": "Ukryj ten mecz",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -1,7 +1,9 @@
 import 'poster_look_screen.dart';
+import '../../utils/phone_layout.dart';
 import 'dart:async';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -824,6 +826,8 @@ class SettingsCatalog {
               options: [
                 SettingsOption('auto', tr('Auto')),
                 SettingsOption('tv', tr('TV')),
+                SettingsOption(PhoneLayout.mode, tr('Phone'),
+                    subtitle: tr('On a tall screen, like a car\'s')),
               ],
               selected: prefs.layoutMode,
               onPick: prefs.setLayoutMode),
@@ -2142,6 +2146,15 @@ class SettingsCatalog {
                 value: !_storage.getSportsHideRedZone(),
                 onChanged: (v) =>
                     _saveViewer(() => _storage.setSportsHideRedZone(!v))),
+            SettingsToggle(
+                id: 'v_pulse_always_show',
+                icon: Icons.bolt,
+                title: tr('V-Pulse: always show the games'),
+                help: tr(
+                    'V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.'),
+                value: _storage.getVPulseAlwaysShow(),
+                onChanged: (v) =>
+                    _saveViewer(() => _storage.setVPulseAlwaysShow(v))),
           ]),
           // ESPN refuses most VPN servers (Reddit vpnify, Discord NordVPN,
           // 2026-12-03): the Sports helper add-on fetches the scores outside
@@ -2683,11 +2696,13 @@ class SettingsCatalog {
                         v.path,
                         v.network
                             ? tr('Network folder')
-                            : v.removable
-                                ? tr('USB drive / SD card')
-                                : recording
-                                    ? tr('This device')
-                                    : tr('This computer'),
+                            : v.chosen
+                                ? _folderName(v.path)
+                                : v.removable
+                                    ? tr('USB drive / SD card')
+                                    : recording
+                                        ? tr('This device')
+                                        : tr('This computer'),
                         subtitle: v.network
                             ? s.network?.display
                             : v.free < 0
@@ -2696,13 +2711,25 @@ class SettingsCatalog {
                                     'free': _gb(v.free),
                                     'total': _gb(v.total)
                                   })),
+                  // Windows: any folder, another drive too (only the
+                  // Videos folder was offered).
+                  if (!recording && Platform.isWindows)
+                    SettingsOption(_chooseFolder, tr('Choose a folder…')),
                 ],
                 selected:
                     (volumes.where((v) => v.path == s.folder).firstOrNull ??
                             volumes.where((v) => !v.network).firstOrNull ??
                             volumes.first)
                         .path,
-                onPick: (v) => _saveRecording(s.copyWith(folder: v))),
+                onPick: (v) async {
+                  if (v != _chooseFolder) {
+                    return _saveRecording(s.copyWith(folder: v));
+                  }
+                  final path = await getDirectoryPath(
+                      confirmButtonText: tr('Choose a folder'));
+                  if (path == null || path.isEmpty) return;
+                  await _saveRecording(s.copyWith(folder: path));
+                }),
           SettingsLink(
               id: 'network_folder',
               floating: true,
@@ -2737,6 +2764,17 @@ class SettingsCatalog {
           ],
           selected: '$current',
           onPick: (v) => _saveRecording(apply(int.parse(v))));
+
+  /// The Save downloads to choice that opens Windows' folder picker.
+  static const _chooseFolder = '\u0000choose';
+
+  /// A chosen folder's label: its last two parts (`D:\Movies`, `…\Films\VesperTV`).
+  static String _folderName(String path) {
+    final parts =
+        path.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty).toList();
+    if (parts.length <= 2) return parts.join('\\');
+    return '…\\${parts.sublist(parts.length - 2).join('\\')}';
+  }
 
   Future<void> _saveRecording(RecordingSettings s) =>
       _save(() => RecordingService.instance.updateSettings(s));
@@ -2962,7 +3000,8 @@ class SettingsCatalog {
                 id: 'storage',
                 icon: Icons.sd_storage_outlined,
                 title: tr('Storage'),
-                subtitle: tr('What VesperTV keeps on this device, and room to free'),
+                subtitle:
+                    tr('What VesperTV keeps on this device, and room to free'),
                 page: (_) => const StorageScreen()),
             // App Store rules: Apple installs the updates.
             if (!appStoreBuild)
@@ -3086,6 +3125,27 @@ class SettingsCatalog {
                 'Press a button on your remote, then choose what a short press and a hold do: open Favourites or the guide, change the audio track, record... For this profile on this device.'),
             value: count == 0 ? null : '$count',
             page: (_) => const RemoteButtonsScreen()),
+      if (!usesMediaKitTarget)
+        SettingsChoice(
+            id: 'resume_preview_arrow',
+            icon: Icons.fullscreen,
+            title: tr('Resume preview channel to full screen'),
+            help: tr(
+                'Button press or hold that returns the preview or background live channel to full screen (Hold Right by default; Back works from the guide only).'),
+            options: [
+              for (final choice in ResumeArrow.values)
+                SettingsOption(
+                  choice.id,
+                  tr(choice.label),
+                  subtitle: choice == ResumeArrow.holdRight
+                      ? tr('Default')
+                      : (choice == ResumeArrow.back
+                          ? tr('In the live guide only')
+                          : null),
+                ),
+            ],
+            selected: _storage.getResumeArrow(),
+            onPick: (v) => unawaited(_pickResumeArrow(v))),
       for (final arrow in PlayerArrow.values) ...[
         SettingsChoice(
             id: 'player_arrow_${arrow.name}',
@@ -3111,7 +3171,8 @@ class SettingsCatalog {
                           id == arrow.defaultAction ? tr('Default') : null),
             ],
             selected: buttons.arrowAction(arrow),
-            onPick: (v) => _saveViewer(() => buttons.setArrow(arrow, v))),
+            onPick: (v) =>
+                unawaited(_saveViewer(() => buttons.setArrow(arrow, v)))),
         // Owner, 2026-11-21: Left = guide, hold Left = side drawer.
         SettingsChoice(
             id: 'player_arrow_${arrow.holdKey}',
@@ -3133,9 +3194,12 @@ class SettingsCatalog {
                   SettingsOption(id, playerArrowLabel(id)),
             ],
             selected: buttons.arrowHold(arrow),
-            onPick: (v) => _saveViewer(() => buttons.setArrowHold(arrow, v))),
+            onPick: (v) =>
+                unawaited(_saveViewer(() => buttons.setArrowHold(arrow, v)))),
       ],
-      if (buttons.isCustomised)
+      if (buttons.isCustomised ||
+          (!usesMediaKitTarget &&
+              _storage.getResumeArrow() != ResumeArrow.holdRight.id))
         SettingsAction(
             id: 'remote_reset',
             icon: Icons.restart_alt,
@@ -3161,9 +3225,72 @@ class SettingsCatalog {
                   ],
                 ),
               );
-              if (ok == true) await _saveViewer(buttons.reset);
+              if (ok == true) {
+                await _saveViewer(() async {
+                  await buttons.reset();
+                  if (!usesMediaKitTarget) {
+                    LiveResumeHint.resumeArrow.value = ResumeArrow.holdRight;
+                    LiveResumeHint.holdRight.value = true;
+                    await _storage.setResumeArrow(ResumeArrow.holdRight.id);
+                  }
+                });
+              }
             }),
     ]);
+  }
+
+  /// Warns only when the chosen resume arrow conflicts with navigation or
+  /// fast-scrolling outside the full-screen player. Full-screen player arrow
+  /// assignments run inside playback and never conflict with resuming.
+  String? _resumeArrowWarning(ResumeArrow choice) => switch (choice) {
+        ResumeArrow.holdRight ||
+        ResumeArrow.holdLeft ||
+        ResumeArrow.back ||
+        ResumeArrow.off =>
+          null,
+        ResumeArrow.holdUp || ResumeArrow.holdDown => tr(
+            '{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?',
+            {'button': tr(choice.label)},
+          ),
+        ResumeArrow.right ||
+        ResumeArrow.left ||
+        ResumeArrow.up ||
+        ResumeArrow.down =>
+          tr(
+            '{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?',
+            {'button': tr(choice.label)},
+          ),
+      };
+
+  Future<void> _pickResumeArrow(String value) async {
+    final choice = ResumeArrow.fromId(value);
+    final warning = _resumeArrowWarning(choice);
+    if (warning != null) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Navigation button')),
+          content: Text(warning),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(tr('Cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(tr('Confirm')),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await _save(() async {
+      LiveResumeHint.resumeArrow.value = choice;
+      LiveResumeHint.holdRight.value = choice != ResumeArrow.off;
+      await _storage.setResumeArrow(choice.id);
+    });
   }
 
   // -------------------------------------------------------------------- help
@@ -3473,6 +3600,22 @@ class SettingsCatalog {
                       LiveResumeHint.pillEnabled.value = v;
                       await _storage.setShowResumePill(v);
                     })),
+            if (!usesMediaKit)
+              SettingsToggle(
+                  id: 'hold_right_resume',
+                  icon: Icons.keyboard_arrow_right,
+                  title: tr('Hold Right to resume'),
+                  help: tr(
+                      'Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button "Resume the last channel" in Settings > Backup & devices > Remote.'),
+                  value: ResumeArrow.fromId(_storage.getResumeArrow()) !=
+                      ResumeArrow.off,
+                  onChanged: (v) => _save(() async {
+                        final next =
+                            v ? ResumeArrow.holdRight : ResumeArrow.off;
+                        LiveResumeHint.resumeArrow.value = next;
+                        LiveResumeHint.holdRight.value = v;
+                        await _storage.setResumeArrow(next.id);
+                      })),
             // Only while the reminder is on (owner, 2026-12-11: "make it
             // smaller and add the option to move it. Middle bottom.
             // Bottom right").

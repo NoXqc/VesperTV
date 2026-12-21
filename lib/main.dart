@@ -1,4 +1,5 @@
 import 'utils/refined_finish.dart';
+import 'utils/phone_layout.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -67,6 +68,7 @@ import 'services/remote_assist/assist_host.dart';
 import 'services/remote_buttons.dart';
 import 'services/channel_numbers.dart';
 import 'services/startup_jobs.dart';
+import 'services/streaming_logos.dart';
 import 'services/streaming_sort_job.dart';
 import 'services/watch_providers.dart';
 import 'services/user_activity.dart';
@@ -1361,6 +1363,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           persistSamples: Platform.isAndroid,
           sampleFreshness: const Duration(minutes: 3));
       LiveResumeHint.pillEnabled.value = _storage.getShowResumePill();
+      final resumeArrow = ResumeArrow.fromId(_storage.getResumeArrow());
+      LiveResumeHint.resumeArrow.value = resumeArrow;
+      LiveResumeHint.holdRight.value = resumeArrow != ResumeArrow.off;
       LiveResumeHint.pillPlace.value = _storage.getResumePillPlace();
       ArchivePosters.pattern = _storage.getArchivePosterPattern();
       // Loads its pack the first time a source list needs it.
@@ -1473,6 +1478,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         ..beforeRefresh = _playlistManager.ensureLiveChannelsLoaded
         // Each guide's channel filter, read after the lists loaded.
         ..guideFilters = _playlistManager.guideFilters;
+      _playlistManager.onNameEventsRead = _epgService.nameEventsRead;
       // An M3U's own guides (`#EXTM3U url-tvg`), found at a download or the
       // first launch after an update: loaded at once.
       _playlistManager.onGuidesFound =
@@ -1847,6 +1853,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // launch settled.
       final watchProviders = WatchProviders.instance ??=
           WatchProviders(apiKey: _storage.getTmdbApiKey);
+      StreamingLogos.instance ??=
+          StreamingLogos(storage: _storage, providers: watchProviders);
       final sortJob = StreamingSortJob.instance ??= StreamingSortJob(
           playlist: _playlistManager,
           storage: _storage,
@@ -3290,7 +3298,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// Same rule as TvHomeScreen's one-column phone layout (`_compact`).
   static bool _isPortraitPhone(BuildContext context) {
     final size = MediaQueryData.fromView(View.of(context)).size;
-    return size.width < 600 && size.height > size.width;
+    return PhoneLayout.portrait(size);
   }
 
   Widget _buildTvRoot(BuildContext context) {

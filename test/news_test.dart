@@ -454,8 +454,8 @@ void main() {
   test(
       'the bundled feed bank and the site copy parse, every outlet has a top feed',
       () async {
-    final bundled =
-        NewsBank.parse(await rootBundle.loadString(NewsBank.assetPath))!;
+    final bundledRaw = await rootBundle.loadString(NewsBank.assetPath);
+    final bundled = NewsBank.parse(bundledRaw)!;
     for (final code in [
       'CA',
       'US',
@@ -467,12 +467,53 @@ void main() {
       'DE',
       'PL',
       'UA',
-      'PT'
+      'PT',
+      'BR',
+      'MX',
+      'GT',
+      'SV',
+      'HN',
+      'NI',
+      'CR',
+      'PA',
+      'DO',
+      'PR',
+      'CO',
+      'AR',
+      'CL',
+      'PE',
+      'EC',
+      'UY',
+      'PY',
+      'BO',
+      'VE',
     ]) {
       final c = bundled.countries[code];
       expect(c, isNotNull, reason: code);
       expect(c!.outlets, isNotEmpty, reason: code);
       expect(c.googleOutlet, isNotNull, reason: code);
+    }
+    for (final code in [
+      'MX',
+      'GT',
+      'SV',
+      'HN',
+      'NI',
+      'CR',
+      'PA',
+      'DO',
+      'PR',
+      'CO',
+      'AR',
+      'CL',
+      'PE',
+      'EC',
+      'UY',
+      'PY',
+      'BO',
+      'VE',
+    ]) {
+      expect(bundled.countries[code]!.regions, isNotEmpty, reason: code);
     }
     expect(bundled.countries['CA']!.regions, hasLength(13));
     expect(bundled.countries['US']!.regions, hasLength(51));

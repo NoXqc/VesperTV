@@ -1,4 +1,5 @@
 import '../utils/poster_look.dart';
+import '../utils/phone_layout.dart';
 import '../utils/title_search.dart';
 import '../utils/typing_pause.dart';
 import '../widgets/tv_text_field_gate.dart';
@@ -14,6 +15,8 @@ import '../widgets/channel_link_dialog.dart';
 import '../widgets/game_poster.dart';
 import '../widgets/programme_art_view.dart';
 import '../widgets/glass_menu.dart';
+import '../widgets/group_icon_picker.dart';
+import '../widgets/group_icon_view.dart';
 import '../widgets/group_multi_pick.dart';
 import '../utils/focus_look.dart';
 import '../utils/frost_look.dart';
@@ -81,6 +84,8 @@ import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../widgets/play_on_tv_sheet.dart';
 import '../services/user_groups.dart';
+import '../services/user_vod_groups.dart';
+import '../services/remote_buttons.dart';
 import '../services/storage_service.dart';
 import '../services/tracker_sync.dart';
 import '../services/tuliprox.dart';
@@ -93,9 +98,13 @@ import '../utils/scroll_safety.dart';
 import '../utils/live_group_sort.dart';
 import '../utils/favorite_live_sort.dart';
 import '../utils/group_colors.dart';
+import '../utils/group_icon.dart';
 import '../services/live_group_styles.dart';
+import '../services/programme_search.dart';
 import '../widgets/live_style_picker.dart';
 import '../widgets/live_style_view.dart';
+import '../widgets/search_list_tiles.dart';
+import '../utils/live_search.dart';
 import '../utils/time_format.dart';
 import '../utils/bulk_move.dart';
 import '../utils/constants.dart';
@@ -613,11 +622,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _resumeParkedLive();
     }
     _timelineFilterController.clear();
+    _liveSearchWait.cancel();
+    _liveSearchRun++;
+    _liveSearchController.clear();
     setState(() {
       _focusDepth = 0;
       _phonePage = 1;
       _timelineFilterActive = false;
       _timelineFilterQuery = '';
+      _liveSearchQuery = '';
+      _liveSearchAppliedQuery = '';
+      _liveSearchChannels = const [];
+      _liveSearchProgrammes = const [];
+      _liveSearchLoadingProgrammes = false;
       if (resetFavorites) {
         _selectedGroup = _favoritesGroupSentinel;
         _focusGroupKeyOnBuild = null;
@@ -1555,8 +1572,20 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               child: Text(tr('Expand catalog')),
             ),
             TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('move'),
+              child: Text(tr('Move Up / Down')),
+            ),
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('move_top'),
+              child: Text(tr('Move to Top')),
+            ),
+            TvDialogOption(
               onPressed: () => Navigator.of(context).pop('rename'),
               child: Text(tr('Rename…')),
+            ),
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('icon'),
+              child: Text(tr('Icon…')),
             ),
             TvDialogOption(
               onPressed: () => Navigator.of(context).pop('delete_group'),
@@ -1584,6 +1613,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     switch (choice) {
       case 'expand':
         _expandMyVodGroup(title);
+      case 'move':
+        setState(() {
+          _movingGroupKey = _groupKey(_myVodGroupsId, title);
+          _movingGroupType = kind;
+        });
+      case 'move_top':
+        await _moveGroupToTop(_myVodGroupsId, title, kind);
       case 'rename':
         final name = await askGroupRename(context, title);
         if (name == null || name.trim().isEmpty || !mounted) return;
@@ -1595,6 +1631,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           return;
         }
         setState(() => _focusGroupKeyOnBuild = _groupKey(_myVodGroupsId, to));
+      case 'icon':
+        final icon = await pickGroupIcon(context, title, group.icon);
+        if (icon == null || !mounted) return;
+        await playlist.setVodGroupIcon(kind, title, icon.icon);
       case 'delete_group':
         await playlist.deleteVodGroup(kind, title);
         if (!mounted) return;
@@ -1611,6 +1651,30 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
   }
 
+  Widget _myVodGroupRailRow(VodGroup g,
+      {required bool collapsed, required bool showCounts}) {
+    final rowKey = _groupKey(_myVodGroupsId, g.title);
+    return _GroupRow(
+      key: ValueKey(rowKey),
+      icon: GroupIcon.fallback,
+      // Its own logo / symbol (Icon…), else the service's logo.
+      iconBuilder: (size, color) => GroupIconView(
+          icon: g.icon, service: g.logoService, size: size, color: color),
+      label: g.title,
+      count: showCounts ? g.count : null,
+      selected: false,
+      collapsed: collapsed,
+      fontSize: _groupFontSize,
+      onTap: () => _openMyVodGroup(g.title),
+      onLongPress: () => _showMyVodGroupOptions(g.title),
+      moving: _movingGroupKey == rowKey,
+      onMove: (delta) => _moveGroupStep(_myVodGroupsId, g.title, delta),
+      onMoveDone: _endGroupMove,
+      focusOnBuild: _focusGroupKeyOnBuild == rowKey,
+      onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
+    );
+  }
+
   /// The own groups in the Movies / TV Shows groups column, after All.
   List<Widget> _myVodGroupRailRows(PlaylistManager playlist,
       {required bool collapsed, required bool showCounts}) {
@@ -1620,125 +1684,103 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // after an AI listed them).
     unawaited(playlist.ensureVodGroupsRead());
     return [
-        for (final g in playlist.vodGroupsOf(_vodKind))
-          _GroupRow(
-            key: ValueKey(_groupKey(_myVodGroupsId, g.title)),
-            icon: Icons.bookmarks_rounded,
-            label: g.title,
-            count: showCounts ? g.count : null,
-            selected: false,
-            collapsed: collapsed,
-            fontSize: _groupFontSize,
-            onTap: () => _openMyVodGroup(g.title),
-            onLongPress: () => _showMyVodGroupOptions(g.title),
-            focusOnBuild:
-                _focusGroupKeyOnBuild == _groupKey(_myVodGroupsId, g.title),
-            onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
-          ),
-      ];
+      for (final g in playlist.vodGroupsOf(_vodKind))
+        _myVodGroupRailRow(g, collapsed: collapsed, showCounts: showCounts),
+    ];
   }
 
-  /// The own groups' rows after Favourites, posters like a category's
-  /// (each group's first titles, `PlaylistManager.vodGroupItems`). Hold OK
-  /// on a title: its menu with Remove from {group} first.
-  ({List<Widget> rows, List<({String playlistId, String title})> keys})
-      _buildMyVodGroupRows(PlaylistManager playlist,
-          {required int firstRowIndex}) {
+  /// Builds a single own Movies / TV Shows group's poster row (or null when
+  /// empty), so Movies and TV Shows can interleave own groups and provider
+  /// categories in unified display order.
+  Widget? _buildMyVodGroupRow(PlaylistManager playlist, VodGroup g,
+      {required int rowIndex}) {
     final kind = _vodKind;
-    unawaited(playlist.ensureVodGroupRows(kind));
+    final items = playlist.vodGroupItems(kind, g.title);
+    if (items.isEmpty) return null;
     final storage = context.read<StorageService>();
-    final rows = <Widget>[];
-    final keys = <({String playlistId, String title})>[];
-    for (final g in playlist.vodGroupsOf(kind)) {
-      final items = playlist.vodGroupItems(kind, g.title);
-      if (items.isEmpty) continue;
-      final title = g.title;
-      final rowKey = _keyForGroup(_myVodGroupsId, title);
-      final rowIndex = firstRowIndex + rows.length;
-      keys.add((playlistId: _myVodGroupsId, title: title));
-      void focused() {
-        _ensureRowVisible(rowKey);
-        _setFocusedBrowseRow(rowIndex);
-      }
+    final title = g.title;
+    final rowKey = _keyForGroup(_myVodGroupsId, title);
+    void focused() {
+      _ensureRowVisible(rowKey);
+      _setFocusedBrowseRow(rowIndex);
+    }
 
-      rows.add(KeyedSubtree(
-        key: rowKey,
-        child: _CategoryRow<Object>(
-          title: '$title (${g.count})',
-          items: items,
-          itemBuilder: (o, index) {
-            final focusNode = index == 0
-                ? _firstPosterFocusNodeForGroup(_myVodGroupsId, title)
-                : null;
-            if (o is XtreamSeries) {
-              return PosterCard(
-                title: o.name,
-                imageUrl: o.coverUrl,
-                rating: o.rating,
-                cardWidth: _browsePosterWidth,
-                cardPosterHeight: _browsePosterHeight,
-                wideStyle: _wideBrowseCards,
-                backdropUrl: o.anyBackdropUrl,
-                artKey: o.id,
-                loadBackdrop: _seriesBackdropLoader(o),
-                tapToPreview: _touchPreview,
-                focusNode: focusNode,
-                isFavorite: o.isFavorite,
-                onToggleFavorite: () => _holdSeries(o, ownGroup: title),
-                onTap: () => _openSeries(o,
-                    groupPlaylistId: _myVodGroupsId, groupTitle: title),
-                onFocusGained: () {
-                  _updateBrowseFocus(
-                    playlist: playlist,
-                    id: o.id,
-                    title: o.name,
-                    imageUrl: o.coverUrl,
-                    backdropUrl: o.anyBackdropUrl,
-                    backdropOf: () => o.anyBackdropUrl,
-                    fetchDescription: () =>
-                        playlist.getHeroSeriesDescription(o),
-                  );
-                  focused();
-                },
-              );
-            }
-            final c = o as Channel;
+    return KeyedSubtree(
+      key: rowKey,
+      child: _CategoryRow<Object>(
+        title: '$title (${g.count})',
+        items: items,
+        itemBuilder: (o, index) {
+          final focusNode = index == 0
+              ? _firstPosterFocusNodeForGroup(_myVodGroupsId, title)
+              : null;
+          if (o is XtreamSeries) {
             return PosterCard(
-              title: c.name,
-              imageUrl: c.logoUrl,
-              rating: c.rating,
-              watched: storage.isFullyWatched(c.id),
-              progressFraction: storage.getWatchedFraction(c.id),
+              title: o.name,
+              imageUrl: o.coverUrl,
+              rating: o.rating,
               cardWidth: _browsePosterWidth,
               cardPosterHeight: _browsePosterHeight,
               wideStyle: _wideBrowseCards,
-              backdropUrl: c.anyBackdropUrl,
-              artKey: c.id,
-              loadBackdrop: _movieBackdropLoader(c),
+              backdropUrl: o.anyBackdropUrl,
+              artKey: o.id,
+              loadBackdrop: _seriesBackdropLoader(o),
               tapToPreview: _touchPreview,
               focusNode: focusNode,
-              isFavorite: c.isFavorite,
-              onToggleFavorite: () => _holdMovie(c, ownGroup: title),
-              onTap: () => _openMovie(c,
+              isFavorite: o.isFavorite,
+              onToggleFavorite: () => _holdSeries(o, ownGroup: title),
+              onTap: () => _openSeries(o,
                   groupPlaylistId: _myVodGroupsId, groupTitle: title),
               onFocusGained: () {
                 _updateBrowseFocus(
                   playlist: playlist,
-                  id: c.id,
-                  title: c.name,
-                  imageUrl: c.logoUrl,
-                  backdropUrl: c.anyBackdropUrl,
-                  backdropOf: () => c.anyBackdropUrl,
-                  fetchDescription: () => playlist.getHeroVodDescription(c),
+                  id: o.id,
+                  title: o.name,
+                  imageUrl: o.coverUrl,
+                  backdropUrl: o.anyBackdropUrl,
+                  backdropOf: () => o.anyBackdropUrl,
+                  fetchDescription: () =>
+                      playlist.getHeroSeriesDescription(o),
                 );
                 focused();
               },
             );
-          },
-        ),
-      ));
-    }
-    return (rows: rows, keys: keys);
+          }
+          final c = o as Channel;
+          return PosterCard(
+            title: c.name,
+            imageUrl: c.logoUrl,
+            rating: c.rating,
+            watched: storage.isFullyWatched(c.id),
+            progressFraction: storage.getWatchedFraction(c.id),
+            cardWidth: _browsePosterWidth,
+            cardPosterHeight: _browsePosterHeight,
+            wideStyle: _wideBrowseCards,
+            backdropUrl: c.anyBackdropUrl,
+            artKey: c.id,
+            loadBackdrop: _movieBackdropLoader(c),
+            tapToPreview: _touchPreview,
+            focusNode: focusNode,
+            isFavorite: c.isFavorite,
+            onToggleFavorite: () => _holdMovie(c, ownGroup: title),
+            onTap: () => _openMovie(c,
+                groupPlaylistId: _myVodGroupsId, groupTitle: title),
+            onFocusGained: () {
+              _updateBrowseFocus(
+                playlist: playlist,
+                id: c.id,
+                title: c.name,
+                imageUrl: c.logoUrl,
+                backdropUrl: c.anyBackdropUrl,
+                backdropOf: () => c.anyBackdropUrl,
+                fetchDescription: () => playlist.getHeroVodDescription(c),
+              );
+              focused();
+            },
+          );
+        },
+      ),
+    );
   }
 
   /// Playlist editor quick edit: '' (or the provider's own name) removes
@@ -1888,10 +1930,31 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   String? _movingGroupKey;
   String _movingGroupType = 'tv';
 
+  bool _useUnifiedVodMove(PlaylistManager playlist, String type) =>
+      (type == 'vod' || type == 'series') &&
+      (playlist.vodGroupsOf(type).isNotEmpty ||
+          playlist.hasVodDisplayOrder(type));
+
+  List<String> _shownVodOrderRefs(PlaylistManager playlist, String type) {
+    final entries =
+        playlist.orderedVodEntries(type, _browseRailGroups(playlist));
+    return [for (final e in entries) e.orderRef];
+  }
+
   Future<void> _moveGroupStep(
       String playlistId, String title, int delta) async {
     final playlist = context.read<PlaylistManager>();
-    if (playlistId == _myGroupsId) {
+    if (_useUnifiedVodMove(playlist, _movingGroupType)) {
+      final ref = playlistId == _myVodGroupsId
+          ? VodGroupList.ownOrderRef(title)
+          : VodGroupList.categoryOrderRef(playlistId, title);
+      await playlist.moveVodSectionEntry(
+        _movingGroupType,
+        ref,
+        delta,
+        shown: _shownVodOrderRefs(playlist, _movingGroupType),
+      );
+    } else if (playlistId == _myGroupsId) {
       await playlist.moveUserGroup(title, delta);
     } else if (_movingGroupType == 'tv' && playlist.mixGroupPlaylists) {
       await playlist.moveMixedGroup(playlistId, title, delta,
@@ -1920,6 +1983,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// (Samsung report, 2026-11-02) and channel rows had none at all.
   Widget _buildTouchMoveBar() {
     Future<void> step(int delta) async {
+      if (_movingSelectedChannels) {
+        await _moveBulkChannelStep(delta);
+        return;
+      }
+      if (_movingSelectedGroups) {
+        await _moveBulkGroupStep(delta);
+        return;
+      }
       if (_movingChannel != null) {
         await _moveChannelStep(delta);
         return;
@@ -1930,7 +2001,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       await _moveGroupStep(key.substring(0, i), key.substring(i + 2), delta);
     }
 
-    void done() => _movingChannel != null ? _endChannelMove() : _endGroupMove();
+    void done() {
+      if (_movingSelectedChannels) {
+        _endBulkChannelMove();
+      } else if (_movingSelectedGroups) {
+        _endBulkGroupMove();
+      } else if (_movingChannel != null) {
+        _endChannelMove();
+      } else {
+        _endGroupMove();
+      }
+    }
     Widget button(IconData icon, String label, VoidCallback onTap) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: FilledButton.tonalIcon(
@@ -1981,7 +2062,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Future<void> _moveGroupToTop(
       String playlistId, String title, String type) async {
     final playlist = context.read<PlaylistManager>();
-    if (type == 'tv' && playlist.mixGroupPlaylists) {
+    if (_useUnifiedVodMove(playlist, type)) {
+      final shown = _shownVodOrderRefs(playlist, type);
+      final ref = playlistId == _myVodGroupsId
+          ? VodGroupList.ownOrderRef(title)
+          : VodGroupList.categoryOrderRef(playlistId, title);
+      await playlist.moveVodSectionEntry(type, ref, -shown.length,
+          shown: shown);
+    } else if (type == 'tv' && playlist.mixGroupPlaylists) {
       final column = _liveColumnGroups(playlist);
       await playlist.moveMixedGroup(playlistId, title, -column.length,
           shown: column);
@@ -2006,6 +2094,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// mean either "favourite" or "hide" here, unlike the plain list where
   /// hold has only ever meant one thing.
   Future<void> _showChannelOptions(Channel channel) async {
+    if (_movingSelectedChannels) {
+      _endBulkChannelMove();
+      return;
+    }
     if (_selection.value != null) return _showSelectionOptions();
     // A Tuliprox channel: whether its server records for this account
     // (Player API DVR), read once and kept 5 minutes.
@@ -2635,6 +2727,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// [_movingChannelBindings]), OK or Back finishes.
   Channel? _movingChannel;
 
+  /// Continuous "Move Up / Down" mode for the ticked channels ([_selection]):
+  /// Up / Down slide all ticked channels together one place at a time, and
+  /// OK / Back / tap finishes and returns to selection mode.
+  bool _movingSelectedChannels = false;
+  String? _movingBulkChannelAnchorId;
+  bool _bulkMoveBusy = false;
+
+  bool get _anyChannelMoving =>
+      _movingChannel != null || _movingSelectedChannels;
+  bool get _anyGroupMoving => _movingGroupKey != null || _movingSelectedGroups;
+
   /// "Select" (hold OK on a channel > Select; owner, 2026-11-18: many
   /// channels into Favourites at once): the ticked channels by id, null =
   /// not selecting. OK ticks / unticks a row (plain list and Timeline guide
@@ -2648,7 +2751,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _selection.value = ticked;
   }
 
-  void _endSelection() => _selection.value = null;
+  void _endSelection() {
+    if (_movingSelectedChannels) {
+      setState(() {
+        _movingSelectedChannels = false;
+        _movingBulkChannelAnchorId = null;
+      });
+    }
+    _selection.value = null;
+  }
 
   /// Hold OK while selecting: Favourites for the ticked channels, or stop.
   Future<void> _showSelectionOptions() async {
@@ -2675,15 +2786,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onPressed: () => Navigator.of(context).pop('group'),
               child: Text(tr('Add to group…')),
             ),
-            // Bulk moves (owner, 2026-12-19): inside the group shown, the
-            // ticked ones keeping their order among themselves.
+            // Bulk moves (owner, 2026-12-19; continuous mode 2026-12-20):
+            // inside the group shown, the ticked ones keeping their order
+            // among themselves.
             TvDialogOption(
-              onPressed: () => Navigator.of(context).pop('up'),
-              child: Text(tr('Move up')),
-            ),
-            TvDialogOption(
-              onPressed: () => Navigator.of(context).pop('down'),
-              child: Text(tr('Move down')),
+              onPressed: () => Navigator.of(context).pop('move'),
+              child: Text(tr('Move Up / Down')),
             ),
             TvDialogOption(
               onPressed: () => Navigator.of(context).pop('top'),
@@ -2727,14 +2835,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       await _moveSelectionToGroup(ticked.values.toList());
       return;
     }
-    if (choice == 'up' || choice == 'down' || choice == 'top') {
-      await _moveSelection(
-          ticked.keys.toSet(),
-          switch (choice) {
-            'up' => BulkMove.up,
-            'down' => BulkMove.down,
-            _ => BulkMove.top,
-          });
+    if (choice == 'move') {
+      _startBulkChannelMove();
+      return;
+    }
+    if (choice == 'top') {
+      await _moveSelection(ticked.keys.toSet(), BulkMove.top);
       return;
     }
     final add = choice == 'add';
@@ -2774,35 +2880,123 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
   }
 
-  /// Selection > Move up / Move down / Move to top: the ticked channels of
-  /// the group shown move together, keeping their order among themselves,
-  /// saved where a single Move Up / Down saves (Favourites' own order, an
-  /// own group's, the playlist's per group). The selection stays: press
-  /// again to go on.
-  Future<void> _moveSelection(Set<String> ids, BulkMove how) async {
+  /// Checks whether the ticked channels can move in the currently displayed
+  /// live group; returns the group's visible channels and ticked ids in it, or
+  /// null after telling the user why not.
+  ({List<Channel> shown, Set<String> picked, String group, bool favourites})?
+      _validateChannelBulkMove(Set<String> ids) {
     final playlist = context.read<PlaylistManager>();
     final group = _effectiveLiveGroup(playlist);
     if (group == null ||
         group == _historyColorKey ||
         group == _catchupGroupSentinel ||
-        group == _recentGroupSentinel) {
+        group == _recentGroupSentinel ||
+        group == _searchGroupSentinel) {
       _say(tr("These channels can't be moved here."));
-      return;
+      return null;
     }
     final favourites = group == _favoritesGroupSentinel;
     if (favourites &&
         _mixFavorites &&
         playlist.favoriteLiveSort != FavoriteLiveSort.original) {
-      _say(tr('Favourites are sorted A–Z: pick Revert to original order to move.'));
-      return;
+      _say(tr(
+          'Favourites are sorted A–Z: pick Revert to original order to move.'));
+      return null;
     }
     final shown = _currentLiveChannels(playlist);
     final order = [for (final c in shown) c.id];
     final picked = ids.where(order.contains).toSet();
     if (picked.isEmpty) {
       _say(tr("The ticked channels aren't in this group."));
+      return null;
+    }
+    return (
+      shown: shown,
+      picked: picked,
+      group: group,
+      favourites: favourites,
+    );
+  }
+
+  void _startBulkChannelMove() {
+    final ticked = _selection.value;
+    if (ticked == null || ticked.isEmpty) return;
+    final check = _validateChannelBulkMove(ticked.keys.toSet());
+    if (check == null) return;
+    final anchor =
+        check.shown.firstWhere((c) => check.picked.contains(c.id)).id;
+    setState(() {
+      _movingSelectedChannels = true;
+      _movingBulkChannelAnchorId = anchor;
+    });
+    _focusMovedBulkChannel(anchor, delta: -1);
+  }
+
+  void _endBulkChannelMove() {
+    if (!_movingSelectedChannels) return;
+    setState(() {
+      _movingSelectedChannels = false;
+      _movingBulkChannelAnchorId = null;
+    });
+  }
+
+  void _focusMovedBulkChannel(String anchorId, {required int delta}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_movingSelectedChannels) return;
+      if (context.read<AppPreferences>().guideViewMode == 'timeline') {
+        _timelineGuideKey.currentState?.restoreFocusToChannel(anchorId);
+        return;
+      }
+      _movingChannelFocusNode.requestFocus();
+      final row = _movingChannelFocusNode.context;
+      if (row != null && row.mounted) {
+        // Zero duration = jump, never animate (CLAUDE.md §10).
+        Scrollable.ensureVisible(row,
+            alignmentPolicy: delta < 0
+                ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+                : ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      }
+    });
+  }
+
+  Future<void> _moveBulkChannelStep(int delta) async {
+    final ticked = _selection.value;
+    if (!_movingSelectedChannels ||
+        ticked == null ||
+        ticked.isEmpty ||
+        _bulkMoveBusy) {
       return;
     }
+    _bulkMoveBusy = true;
+    try {
+      final moved = await _moveSelection(
+        ticked.keys.toSet(),
+        delta < 0 ? BulkMove.up : BulkMove.down,
+      );
+      if (!mounted || !_movingSelectedChannels || !moved) return;
+      final playlist = context.read<PlaylistManager>();
+      final shown = _currentLiveChannels(playlist);
+      final ids = ticked.keys.toSet();
+      final anchor = delta < 0
+          ? shown.firstWhere((c) => ids.contains(c.id), orElse: () => shown.first)
+          : shown.lastWhere((c) => ids.contains(c.id), orElse: () => shown.last);
+      setState(() => _movingBulkChannelAnchorId = anchor.id);
+      _focusMovedBulkChannel(anchor.id, delta: delta);
+    } finally {
+      _bulkMoveBusy = false;
+    }
+  }
+
+  /// Selection > Move Up / Down / Move to Top: the ticked channels of
+  /// the group shown move together, keeping their order among themselves,
+  /// saved where a single Move Up / Down saves (Favourites' own order, an
+  /// own group's, the playlist's per group).
+  Future<bool> _moveSelection(Set<String> ids, BulkMove how) async {
+    final playlist = context.read<PlaylistManager>();
+    final check = _validateChannelBulkMove(ids);
+    if (check == null) return false;
+    final (:shown, :picked, :group, :favourites) = check;
+    final order = [for (final c in shown) c.id];
     final now = bulkMove(order, picked, how);
     if (favourites) {
       await playlist.orderFavoriteLiveChannels(now,
@@ -2821,8 +3015,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         await playlist.setChannelOrder(e.key, group, e.value);
       }
     }
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() {});
+    return true;
   }
 
   /// Selection > Move to group…: the ticked channels leave their groups for
@@ -2852,10 +3047,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   // --- Select… on the groups column -------------------------------------------
 
   /// Hold OK on a live group > Select… (owner, 2026-12-19): ticked groups by
-  /// [_groupKey], null = not selecting. OK ticks, hold OK = Move up / down /
-  /// to top or Hide, Back ends it. A notifier: a tick never rebuilds the TV
-  /// screen.
+  /// [_groupKey], null = not selecting. OK ticks, hold OK = Move Up / Down,
+  /// Move to Top or Hide, Back ends it. A notifier: a tick never rebuilds the
+  /// TV screen.
   final _groupSelection = ValueNotifier<Map<String, M3uGroup>?>(null);
+
+  /// Continuous "Move Up / Down" mode for the ticked groups ([_groupSelection]):
+  /// Up / Down slide all ticked groups together one place at a time, and
+  /// OK / Back / tap finishes and returns to selection mode.
+  bool _movingSelectedGroups = false;
 
   void _toggleGroupSelected(M3uGroup g) {
     final ticked = Map.of(_groupSelection.value ?? const <String, M3uGroup>{});
@@ -2864,7 +3064,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _groupSelection.value = ticked;
   }
 
-  void _endGroupSelection() => _groupSelection.value = null;
+  void _endGroupSelection() {
+    if (_movingSelectedGroups) {
+      setState(() => _movingSelectedGroups = false);
+    }
+    _groupSelection.value = null;
+  }
 
   Future<void> _showGroupSelectionOptions() async {
     final ticked = _groupSelection.value;
@@ -2879,12 +3084,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           if (n > 0) ...[
             TvDialogOption(
               autofocus: true,
-              onPressed: () => Navigator.of(context).pop('up'),
-              child: Text(tr('Move up')),
-            ),
-            TvDialogOption(
-              onPressed: () => Navigator.of(context).pop('down'),
-              child: Text(tr('Move down')),
+              onPressed: () => Navigator.of(context).pop('move'),
+              child: Text(tr('Move Up / Down')),
             ),
             TvDialogOption(
               onPressed: () => Navigator.of(context).pop('top'),
@@ -2917,25 +3118,92 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         }
         _endGroupSelection();
         _say(tr('{count} groups hidden', {'count': n}));
-      case 'up' || 'down' || 'top':
-        await _moveGroupSelection(
-            ticked.keys.toSet(),
-            switch (choice) {
-              'up' => BulkMove.up,
-              'down' => BulkMove.down,
-              _ => BulkMove.top,
-            });
+      case 'move':
+        _startBulkGroupMove();
+      case 'top':
+        await _moveGroupSelection(ticked.keys.toSet(), BulkMove.top);
+    }
+  }
+
+  void _startBulkGroupMove() {
+    final ticked = _groupSelection.value;
+    if (ticked == null || ticked.isEmpty) return;
+    if (context.read<AppPreferences>().liveGroupSort != LiveGroupSort.provider) {
+      _say(tr('Groups are sorted A–Z: switch to Provider order to move.'));
+      return;
+    }
+    final playlist = context.read<PlaylistManager>();
+    final shown = _liveColumnGroups(playlist);
+    final keys = ticked.keys.toSet();
+    final first = shown.where(
+        (g) => keys.contains(_groupKey(g.playlistId, g.title))).firstOrNull;
+    if (first == null) return;
+    final anchorKey = _groupKey(first.playlistId, first.title);
+    setState(() => _movingSelectedGroups = true);
+    _revealMovedBulkGroup(anchorKey, delta: -1, focus: true);
+  }
+
+  void _endBulkGroupMove() {
+    if (!_movingSelectedGroups) return;
+    setState(() => _movingSelectedGroups = false);
+  }
+
+  void _revealMovedBulkGroup(String anchorKey,
+      {required int delta, bool focus = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_movingSelectedGroups) return;
+      final rowState = _GroupRowState.built[anchorKey];
+      if (rowState != null && rowState.mounted) {
+        if (focus) rowState._focusNode.requestFocus();
+        Scrollable.ensureVisible(rowState.context,
+            alignmentPolicy: delta < 0
+                ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+                : ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      } else if (focus) {
+        setState(() => _focusGroupKeyOnBuild = anchorKey);
+      }
+    });
+  }
+
+  Future<void> _moveBulkGroupStep(int delta) async {
+    final ticked = _groupSelection.value;
+    if (!_movingSelectedGroups ||
+        ticked == null ||
+        ticked.isEmpty ||
+        _bulkMoveBusy) {
+      return;
+    }
+    _bulkMoveBusy = true;
+    try {
+      final moved = await _moveGroupSelection(
+        ticked.keys.toSet(),
+        delta < 0 ? BulkMove.up : BulkMove.down,
+      );
+      if (!mounted || !_movingSelectedGroups || !moved) return;
+      final playlist = context.read<PlaylistManager>();
+      final shown = _liveColumnGroups(playlist);
+      final keys = ticked.keys.toSet();
+      final matches = [
+        for (final g in shown)
+          if (keys.contains(_groupKey(g.playlistId, g.title))) g,
+      ];
+      if (matches.isEmpty) return;
+      final anchor = delta < 0 ? matches.first : matches.last;
+      _revealMovedBulkGroup(_groupKey(anchor.playlistId, anchor.title),
+          delta: delta);
+    } finally {
+      _bulkMoveBusy = false;
     }
   }
 
   /// The ticked groups move together among the groups the column lists
   /// (hidden ones keep their slots). A playlist's groups move among its own,
   /// as Move Up / Down does; with Mix playlists in groups, in the one list.
-  Future<void> _moveGroupSelection(Set<String> keys, BulkMove how) async {
+  Future<bool> _moveGroupSelection(Set<String> keys, BulkMove how) async {
     final playlist = context.read<PlaylistManager>();
     if (context.read<AppPreferences>().liveGroupSort != LiveGroupSort.provider) {
       _say(tr('Groups are sorted A–Z: switch to Provider order to move.'));
-      return;
+      return false;
     }
     final shown = _liveColumnGroups(playlist);
     if (playlist.mixGroupPlaylists) {
@@ -2947,12 +3215,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           if (keys.contains(_groupKey(g.playlistId, g.title)))
             PlaylistManager.mixedGroupKey(g.playlistId, g.title)
       };
+      if (picked.isEmpty) return false;
       await playlist.setMixedGroupOrder(bulkMove(order, picked, how));
     } else {
       final byPlaylist = <String, List<M3uGroup>>{};
       for (final g in shown) {
         (byPlaylist[g.playlistId] ??= []).add(g);
       }
+      var any = false;
       for (final e in byPlaylist.entries) {
         final titles = [for (final g in e.value) g.title];
         final picked = {
@@ -2960,12 +3230,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             if (keys.contains(_groupKey(g.playlistId, g.title))) g.title
         };
         if (picked.isEmpty) continue;
+        any = true;
         await playlist.reorderShownGroups(
             e.key, 'tv', bulkMove(titles, picked, how));
       }
+      if (!any) return false;
     }
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() {});
+    return true;
   }
 
   /// Selection > Add to group… (owner, 2026-11-18: custom groups too, not
@@ -2998,7 +3271,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     ));
   }
 
-  /// While selecting groups: the same bar.
+  /// While selecting groups: the same bar (switches to move instructions while
+  /// [_movingSelectedGroups] is active).
   Widget _buildGroupSelectionBar() =>
       ValueListenableBuilder<Map<String, M3uGroup>?>(
         valueListenable: _groupSelection,
@@ -3017,11 +3291,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         color: Colors.black.withValues(alpha: 0.85),
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
-                            color: Theme.of(context).colorScheme.primary),
+                            color: _movingSelectedGroups
+                                ? Colors.amber
+                                : Theme.of(context).colorScheme.primary),
                       ),
                       child: Text(
-                          tr('{count} selected · OK: tick · Hold OK: see options · Back: done',
-                              {'count': ticked.length}),
+                          _movingSelectedGroups
+                              ? tr(
+                                  'Moving {count} · Up / Down: move · OK / Back: done',
+                                  {'count': ticked.length})
+                              : tr(
+                                  '{count} selected · OK: tick · Hold OK: see options · Back: done',
+                                  {'count': ticked.length}),
                           style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w600)),
@@ -3031,7 +3312,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               ),
       );
 
-  /// While selecting: how many are ticked and the keys, over the guide.
+  /// While selecting: how many are ticked and the keys, over the guide
+  /// (switches to move instructions while [_movingSelectedChannels] is active).
   Widget _buildSelectionBar() => ValueListenableBuilder<Map<String, Channel>?>(
         valueListenable: _selection,
         builder: (context, ticked, _) => ticked == null
@@ -3049,11 +3331,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         color: Colors.black.withValues(alpha: 0.85),
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
-                            color: Theme.of(context).colorScheme.primary),
+                            color: _movingSelectedChannels
+                                ? Colors.amber
+                                : Theme.of(context).colorScheme.primary),
                       ),
                       child: Text(
-                          tr('{count} selected · OK: tick · Hold OK: see options · Back: done',
-                              {'count': ticked.length}),
+                          _movingSelectedChannels
+                              ? tr(
+                                  'Moving {count} · Up / Down: move · OK / Back: done',
+                                  {'count': ticked.length})
+                              : tr(
+                                  '{count} selected · OK: tick · Hold OK: see options · Back: done',
+                                  {'count': ticked.length}),
                           style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w600)),
@@ -3063,19 +3352,56 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               ),
       );
 
-  /// Given to whichever plain-list row shows [_movingChannel], so focus
-  /// follows the channel to its new index after each step.
+  /// Given to whichever plain-list row shows [_movingChannel] (or the anchor
+  /// of [_movingSelectedChannels]), so focus follows it after each step.
   final FocusNode _movingChannelFocusNode =
       FocusNode(debugLabel: 'moving-channel-row');
 
   Map<ShortcutActivator, VoidCallback> get _movingChannelBindings => {
         const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-            _moveChannelStep(-1),
+            _movingSelectedChannels
+                ? _moveBulkChannelStep(-1)
+                : _moveChannelStep(-1),
         const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-            _moveChannelStep(1),
+            _movingSelectedChannels
+                ? _moveBulkChannelStep(1)
+                : _moveChannelStep(1),
         // Stay on the row while moving.
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () {},
         const SingleActivator(LogicalKeyboardKey.arrowRight): () {},
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            _movingSelectedChannels ? _endBulkChannelMove() : _endChannelMove(),
+        const SingleActivator(LogicalKeyboardKey.goBack): () =>
+            _movingSelectedChannels ? _endBulkChannelMove() : _endChannelMove(),
+        const SingleActivator(LogicalKeyboardKey.browserBack): () =>
+            _movingSelectedChannels ? _endBulkChannelMove() : _endChannelMove(),
+        if (_movingSelectedChannels) ...{
+          const SingleActivator(LogicalKeyboardKey.select): _endBulkChannelMove,
+          const SingleActivator(LogicalKeyboardKey.enter): _endBulkChannelMove,
+          const SingleActivator(LogicalKeyboardKey.numpadEnter):
+              _endBulkChannelMove,
+          const SingleActivator(LogicalKeyboardKey.gameButtonA):
+              _endBulkChannelMove,
+        },
+      };
+
+  Map<ShortcutActivator, VoidCallback> get _movingGroupSelectionBindings => {
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+            _moveBulkGroupStep(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+            _moveBulkGroupStep(1),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {},
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () {},
+        const SingleActivator(LogicalKeyboardKey.escape): _endBulkGroupMove,
+        const SingleActivator(LogicalKeyboardKey.goBack): _endBulkGroupMove,
+        const SingleActivator(LogicalKeyboardKey.browserBack):
+            _endBulkGroupMove,
+        const SingleActivator(LogicalKeyboardKey.select): _endBulkGroupMove,
+        const SingleActivator(LogicalKeyboardKey.enter): _endBulkGroupMove,
+        const SingleActivator(LogicalKeyboardKey.numpadEnter):
+            _endBulkGroupMove,
+        const SingleActivator(LogicalKeyboardKey.gameButtonA):
+            _endBulkGroupMove,
       };
 
   /// Remote fast-forward / rewind in the groups column and the channel list:
@@ -3087,7 +3413,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   int _pendingRowJump = 0;
 
   Future<void> _jumpRows(int rows, {bool timeline = false}) async {
-    if (_focusDepth == 0 || _movingChannel != null || _movingGroupKey != null) {
+    if (_focusDepth == 0 || _anyChannelMoving || _anyGroupMoving) {
       return;
     }
     if (timeline) {
@@ -3276,6 +3602,320 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// channel list (`_filteredLiveChannelsForGuide`), never the plain
   /// "Live" list view.
   String _timelineFilterQuery = '';
+
+  // --- Live TV Search (Channels + Programmes with live preview) ------------
+  final LiveSearchMatcher _liveSearchMatcher = LiveSearchMatcher();
+  final TextEditingController _liveSearchController = TextEditingController();
+  final FocusNode _liveSearchGroupRowNode =
+      FocusNode(debugLabel: 'live-search-group-row');
+  final FocusNode _liveSearchFieldNode =
+      FocusNode(debugLabel: 'live-search-field');
+  final FocusNode _liveSearchChannelsChipNode =
+      FocusNode(debugLabel: 'live-search-channels-chip');
+  final FocusNode _liveSearchProgrammesChipNode =
+      FocusNode(debugLabel: 'live-search-programmes-chip');
+  final ScrollController _liveSearchProgrammesScroll = ScrollController();
+  final TypingWait _liveSearchWait = TypingWait();
+  final Map<int, FocusNode> _liveSearchProgrammeNodes = {};
+
+  String _liveSearchQuery = '';
+  String _liveSearchAppliedQuery = '';
+  LiveSearchMode _liveSearchMode = LiveSearchMode.channels;
+  List<Channel> _liveSearchChannels = const [];
+  List<(EpgProgram, Channel)> _liveSearchProgrammes = const [];
+  bool _liveSearchLoadingProgrammes = false;
+  bool _liveSearchLanding = false;
+  String? _liveSearchPreviousGroup;
+  int _liveSearchRun = 0;
+
+  bool _inLiveSearch(PlaylistManager playlist) =>
+      _effectiveLiveGroup(playlist) == _searchGroupSentinel;
+
+  FocusNode _liveSearchProgrammeNode(int index) =>
+      _liveSearchProgrammeNodes.putIfAbsent(
+          index, () => FocusNode(debugLabel: 'live-search-prog-$index'));
+
+  void _disposeLiveSearchProgrammeNodes() {
+    for (final node in _liveSearchProgrammeNodes.values) {
+      node.dispose();
+    }
+    _liveSearchProgrammeNodes.clear();
+  }
+
+  void _focusLiveSearchProgrammeIndex(int index, double rowHeight) {
+    if (_liveSearchProgrammes.isEmpty) return;
+    final target = index.clamp(0, _liveSearchProgrammes.length - 1);
+    final node = _liveSearchProgrammeNode(target);
+    if (_focusNodeBuilt(node)) {
+      node.requestFocus();
+      final ctx = node.context;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+      return;
+    }
+    if (_liveSearchProgrammesScroll.hasClients) {
+      final pos = _liveSearchProgrammesScroll.position;
+      final dest = (target * rowHeight).clamp(0.0, pos.maxScrollExtent);
+      _liveSearchProgrammesScroll.jumpTo(dest);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final built = _liveSearchProgrammeNode(target);
+      if (_focusNodeBuilt(built)) {
+        built.requestFocus();
+      }
+    });
+  }
+
+  void _onLiveSearchTyped(String value, {bool immediate = false}) {
+    if (_liveSearchController.text != value) {
+      _liveSearchController.value = TextEditingValue(
+        text: value,
+        selection: TextSelection.collapsed(offset: value.length),
+      );
+    }
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      _liveSearchWait.cancel();
+      _liveSearchRun++;
+      setState(() {
+        _liveSearchQuery = '';
+        _liveSearchAppliedQuery = '';
+        _liveSearchChannels = const [];
+        _liveSearchProgrammes = const [];
+        _liveSearchLoadingProgrammes = false;
+      });
+      return;
+    }
+    setState(() => _liveSearchQuery = value);
+    if (immediate) {
+      unawaited(_runLiveSearch(trimmed));
+      return;
+    }
+    if (TitleSearch(trimmed).compact.runes.length <
+        TypingPause.defaultMinLetters) {
+      _liveSearchWait.cancel();
+      _liveSearchRun++;
+      setState(() {
+        _liveSearchAppliedQuery = '';
+        _liveSearchChannels = const [];
+        _liveSearchProgrammes = const [];
+        _liveSearchLoadingProgrammes = false;
+      });
+      return;
+    }
+    _liveSearchWait.schedule(() => unawaited(_runLiveSearch(trimmed)));
+  }
+
+  void _onLiveSearchSubmitted(String value) {
+    _onLiveSearchTyped(value, immediate: true);
+    _focusLiveSearchResults();
+  }
+
+  Future<void> _runLiveSearch(String query) async {
+    _liveSearchWait.cancel();
+    final trimmed = query.trim();
+    final run = ++_liveSearchRun;
+    if (trimmed.isEmpty) {
+      setState(() {
+        _liveSearchAppliedQuery = '';
+        _liveSearchChannels = const [];
+        _liveSearchProgrammes = const [];
+        _liveSearchLoadingProgrammes = false;
+      });
+      return;
+    }
+    final playlist = context.read<PlaylistManager>();
+    final epg = context.read<EpgService>();
+    final searchable = playlist.searchChannels();
+    final channels = _liveSearchMatcher.rankChannels(searchable, trimmed);
+    final canSearchProgrammes =
+        TitleSearch(trimmed).compact.runes.length >= programmeSearchMinLetters;
+    setState(() {
+      _liveSearchAppliedQuery = trimmed;
+      _liveSearchChannels = channels;
+      _liveSearchLoadingProgrammes = canSearchProgrammes;
+      if (!canSearchProgrammes) _liveSearchProgrammes = const [];
+    });
+    if (_liveSearchProgrammesScroll.hasClients) {
+      _liveSearchProgrammesScroll.jumpTo(0);
+    }
+    if (!canSearchProgrammes) return;
+    final found = await epg.searchProgrammes(trimmed);
+    if (!mounted || run != _liveSearchRun) return;
+    final matched = _liveSearchMatcher.matchProgrammes(found, searchable);
+    setState(() {
+      _liveSearchProgrammes = matched;
+      _liveSearchLoadingProgrammes = false;
+    });
+    if (_liveSearchLanding &&
+        _liveSearchMode == LiveSearchMode.programmes &&
+        matched.isNotEmpty) {
+      _liveSearchLanding = false;
+      _focusWhenBuilt(_liveSearchProgrammeNode(0), 2);
+    }
+  }
+
+  void _clearLiveSearchQuery({bool refocusField = false}) {
+    _liveSearchWait.cancel();
+    _liveSearchRun++;
+    _liveSearchLanding = false;
+    _liveSearchController.clear();
+    setState(() {
+      _liveSearchQuery = '';
+      _liveSearchAppliedQuery = '';
+      _liveSearchChannels = const [];
+      _liveSearchProgrammes = const [];
+      _liveSearchLoadingProgrammes = false;
+    });
+    if (refocusField) _openLiveSearchInput();
+  }
+
+  /// Clears Live TV Search and returns to the groups column on the Search row.
+  void _exitLiveSearch({bool refocusGroup = true}) {
+    _liveSearchWait.cancel();
+    _liveSearchRun++;
+    _liveSearchLanding = false;
+    TvTextFieldGate.stopEditing(_liveSearchFieldNode);
+    _liveSearchController.clear();
+    final restore = _liveSearchPreviousGroup == _searchGroupSentinel
+        ? _favoritesGroupSentinel
+        : (_liveSearchPreviousGroup ?? _favoritesGroupSentinel);
+    setState(() {
+      _selectedGroup = restore;
+      _liveSearchQuery = '';
+      _liveSearchAppliedQuery = '';
+      _liveSearchChannels = const [];
+      _liveSearchProgrammes = const [];
+      _liveSearchLoadingProgrammes = false;
+      _guideFocus.value = (null, null);
+      if (_compact) {
+        _phonePage = 1;
+      } else {
+        _focusDepth = 1;
+      }
+    });
+    if (refocusGroup && !_compact) {
+      _focusWhenBuilt(_liveSearchGroupRowNode, 3);
+    }
+  }
+
+  void _openLiveSearchInput({bool openKeyboard = true}) {
+    if (!_compact && _focusDepth != 1) {
+      setState(() => _focusDepth = 1);
+    }
+    _focusAsked = _liveSearchFieldNode;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      void activate() {
+        if (!mounted || !_focusNodeBuilt(_liveSearchFieldNode)) return;
+        _liveSearchFieldNode.requestFocus();
+        if (openKeyboard && context.read<AppPreferences>().isTelevision) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _liveSearchFieldNode.hasFocus) {
+              TvTextFieldGate.startEditing(_liveSearchFieldNode);
+            }
+          });
+        }
+      }
+
+      if (_focusNodeBuilt(_liveSearchFieldNode)) {
+        activate();
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) => activate());
+      }
+    });
+  }
+
+  void _setLiveSearchMode(LiveSearchMode mode) {
+    if (_liveSearchMode == mode) return;
+    setState(() {
+      _liveSearchMode = mode;
+      _guideFocus.value = (null, null);
+    });
+    final trimmed = _liveSearchQuery.trim();
+    if (trimmed.isNotEmpty && trimmed != _liveSearchAppliedQuery) {
+      unawaited(_runLiveSearch(trimmed));
+    }
+  }
+
+  void _focusLiveSearchResults() {
+    final trimmed = _liveSearchQuery.trim();
+    if (trimmed.isNotEmpty && trimmed != _liveSearchAppliedQuery) {
+      unawaited(_runLiveSearch(trimmed));
+    }
+    TvTextFieldGate.stopEditing(_liveSearchFieldNode);
+    _liveSearchLanding = true;
+    FocusNode? immediateTarget;
+    if (_liveSearchMode == LiveSearchMode.programmes) {
+      immediateTarget = _liveSearchProgrammes.isNotEmpty
+          ? _liveSearchProgrammeNode(0)
+          : _liveSearchProgrammesChipNode;
+    } else if (context.read<AppPreferences>().guideViewMode != 'timeline' &&
+        _focusNodeBuilt(_firstLiveChannelFocusNode)) {
+      immediateTarget = _firstLiveChannelFocusNode;
+    } else {
+      immediateTarget = _liveSearchChannelsChipNode;
+    }
+    _focusAsked = immediateTarget;
+    if (!_compact && _focusDepth != 2) {
+      setState(() => _focusDepth = 2);
+    }
+    if (_focusNodeBuilt(immediateTarget)) {
+      immediateTarget.requestFocus();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_liveSearchMode == LiveSearchMode.channels) {
+        _liveSearchLanding = false;
+        if (context.read<AppPreferences>().guideViewMode == 'timeline') {
+          if (_timelineGuideKey.currentState?.focusEntry() ?? false) return;
+        } else if (_focusNodeBuilt(_firstLiveChannelFocusNode)) {
+          _focusWhenBuilt(_firstLiveChannelFocusNode, 2);
+          return;
+        }
+        if (_focusNodeBuilt(_liveSearchChannelsChipNode)) {
+          _focusWhenBuilt(_liveSearchChannelsChipNode, 2);
+        }
+        return;
+      }
+      if (_liveSearchProgrammes.isNotEmpty) {
+        _liveSearchLanding = false;
+        _focusWhenBuilt(_liveSearchProgrammeNode(0), 2);
+        return;
+      }
+      if (_focusNodeBuilt(_liveSearchProgrammesChipNode)) {
+        _focusWhenBuilt(_liveSearchProgrammesChipNode, 2);
+      }
+    });
+  }
+
+  void _openLiveSearchProgramme(EpgProgram programme, Channel channel) {
+    if (programmeOnNow(programme, DateTime.now())) {
+      _previewOrOpenChannel(channel);
+    } else {
+      unawaited(openProgrammeActions(
+        context,
+        channel: channel,
+        programme: programme,
+      ));
+    }
+  }
+
+  void _focusLiveSearchProgramme(EpgProgram programme, Channel channel) {
+    _liveListFocused.value = channel;
+    if (programmeOnNow(programme, DateTime.now())) {
+      _onGuideFocusChanged(channel, programme);
+    } else {
+      _guideFocus.value = (channel, programme);
+    }
+  }
 
   /// Backs [_TimelineVirtualKeyboard] on real TV/remote-control devices —
   /// see `_buildTimelineFilterBar`'s own doc comment for why this exists
@@ -3588,6 +4228,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _col1Scope = FocusScopeNode(debugLabel: 'tv-col1');
     _col2Scope = FocusScopeNode(debugLabel: 'tv-col2');
     _descriptionDwellTimer?.cancel();
+    _liveSearchWait.cancel();
+    TvTextFieldGate.stopEditing(_liveSearchFieldNode);
     setState(() {
       _tab = tab;
       _selectedGroup = null;
@@ -3857,6 +4499,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// the tab (the separate "Favorites" tab still exists too).
   static const _favoritesGroupSentinel = '__favorites__';
 
+  /// Live TV Search virtual group: searches all visible channels and EPG
+  /// programmes directly inside Live TV with the live preview player intact.
+  static const _searchGroupSentinel = '__search__';
+
   /// Pinned under History: every visible live channel with catch-up,
   /// across enabled playlists (Settings > Interface > Tabs can hide it).
   /// Android only — Windows has no catch-up playback yet.
@@ -4070,7 +4716,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   static const _groupFollowDelay = Duration(milliseconds: 700);
 
   void _onGroupHighlighted(String group) {
-    if (_tab != 'TV' || _movingGroupKey != null) return;
+    if (_tab != 'TV' || _anyGroupMoving || group == _searchGroupSentinel) return;
     if (!context.read<AppPreferences>().groupsFollowFocus) return;
     _groupFollowTimer?.cancel();
     _groupFollowTimer = Timer(_groupFollowDelay, () {
@@ -4097,6 +4743,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// column mixes bare titles pulled from every playlist's favorited
   /// groups together with no single caller-known playlist.
   void _onGroupSelected(String? group, {String? playlistId}) {
+    if (group == _searchGroupSentinel &&
+        _selectedGroup != _searchGroupSentinel) {
+      _liveSearchPreviousGroup =
+          _selectedGroup ?? _effectiveLiveGroup(context.read<PlaylistManager>());
+    }
+    if (group != _searchGroupSentinel) {
+      TvTextFieldGate.stopEditing(_liveSearchFieldNode);
+    }
     setState(() {
       _selectedGroup = group;
       if (_compact) _phonePage = 2;
@@ -4106,6 +4760,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _guideFocus.value = (null, null);
     });
     if (group == null) return;
+    if (group == _searchGroupSentinel) {
+      if (_timelineFilterActive) {
+        _timelineFilterController.clear();
+        setState(() {
+          _timelineFilterActive = false;
+          _timelineFilterQuery = '';
+        });
+      }
+      unawaited(context.read<PlaylistManager>().ensureLiveChannelsLoaded());
+      _openLiveSearchInput();
+      return;
+    }
     if (group == _catchupGroupSentinel ||
         group == _recentGroupSentinel ||
         group == _historyColorKey) {
@@ -4727,11 +5393,40 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
   }
 
+  /// When Settings > Backup & devices > Remote > "Resume preview channel to
+  /// full screen" is set to Back, pressing Back inside the Live TV guide
+  /// jumps straight back to full screen (other screens keep normal Back; Left
+  /// arrow still navigates from the guide to the groups column).
+  bool _tryBackResumeFromGuide() {
+    if (_tab != 'TV' ||
+        LiveResumeHint.effectiveResumeArrow != ResumeArrow.back) {
+      return false;
+    }
+    final playback = context.read<PlaybackService>();
+    final current = playback.currentChannel;
+    if (current != null &&
+        (current.isLive || playback.catchup != null) &&
+        playback.controller != null &&
+        !playback.isFullscreenActive) {
+      unawaited(_openPreviewFullScreen(current));
+      return true;
+    }
+    return LiveResumeHint.resumeNow();
+  }
+
   /// Shared by system Back and the wide-layout touch arrow.
-  void _handleBack() {
+  void _handleBack({bool fromTouchBar = false}) {
     if (ModalRoute.of(context)?.isCurrent != true) return;
     ++_browseFocusRequest;
     // Back mid "Move Up / Down" just finishes the move.
+    if (_movingSelectedGroups) {
+      _endBulkGroupMove();
+      return;
+    }
+    if (_movingSelectedChannels) {
+      _endBulkChannelMove();
+      return;
+    }
     if (_movingGroupKey != null) {
       _endGroupMove();
       return;
@@ -4764,6 +5459,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       // tabs: content -> groups -> exit; "More" (page 0) -> groups.
       if (_phonePage == 2) {
         if (_timelineFilterActive) _closeTimelineFilter();
+        if (_inLiveSearch(context.read<PlaylistManager>())) {
+          _exitLiveSearch();
+          return;
+        }
+        if (!fromTouchBar && _tryBackResumeFromGuide()) return;
         setState(() => _phonePage = 1);
       } else if (_phonePage == 0) {
         setState(() => _phonePage = 1);
@@ -4785,6 +5485,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _backToSportsOrExit();
       return;
     }
+    if (_tab == 'TV' && _inLiveSearch(context.read<PlaylistManager>())) {
+      _exitLiveSearch();
+      return;
+    }
     // Back while focus is literally inside the Timeline keyboard
     // closes it and drops into the guide instead of the normal
     // column-by-column walk below — requested directly. Clears the
@@ -4792,6 +5496,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // "quit filtering," not "keep it applied but hide the keyboard."
     if (_timelineKeyboardScope.hasFocus) {
       _closeTimelineFilter(toGuide: true);
+      return;
+    }
+    if (!fromTouchBar && _focusDepth == 2 && _tryBackResumeFromGuide()) {
       return;
     }
     // Back in the Timeline guide while it looks at another time (the past
@@ -4821,6 +5528,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     ++_browseFocusRequest;
     final target = (_focusDepth + delta).clamp(0, maxDepth);
     if (target == _focusDepth) return;
+    if (target == 1 &&
+        _tab == 'TV' &&
+        _selectedGroup == _searchGroupSentinel &&
+        !_compact) {
+      setState(() => _focusDepth = 1);
+      _focusWhenBuilt(_liveSearchFieldNode, 3);
+      return;
+    }
+    if (target == 2 &&
+        _tab == 'TV' &&
+        _selectedGroup == _searchGroupSentinel &&
+        !_compact) {
+      _focusLiveSearchResults();
+      return;
+    }
     final scope = switch (target) {
       0 => _col0Scope,
       1 => _col1Scope,
@@ -5180,6 +5902,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _guideHoldFocus.dispose();
     _timelineFilterFieldFocusNode.dispose();
     _timelineFilterController.dispose();
+    _liveSearchWait.cancel();
+    _liveSearchController.dispose();
+    _liveSearchGroupRowNode.dispose();
+    _liveSearchFieldNode.dispose();
+    _liveSearchChannelsChipNode.dispose();
+    _liveSearchProgrammesChipNode.dispose();
+    _liveSearchProgrammesScroll.dispose();
+    _disposeLiveSearchProgrammeNodes();
     _timelineKeyboardScope.dispose();
     for (final row in _timelineKeyboardNodes) {
       for (final node in row) {
@@ -5193,6 +5923,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     for (final timer in _pendingHideTimers.values) {
       timer.cancel();
     }
+    LiveResumeHint.inLiveGuide.value = false;
     super.dispose();
   }
 
@@ -5403,6 +6134,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// [_restoreLiveFocus] can find the playing channel's index in the exact
   /// same list instead of risking the two falling out of sync.
   List<Channel> _currentLiveChannels(PlaylistManager playlist) {
+    if (_effectiveLiveGroup(playlist) == _searchGroupSentinel) {
+      return _liveSearchChannels;
+    }
     if (_effectiveLiveGroup(playlist) == _historyColorKey) {
       return List.of(_historySnapshot ??= context
           .read<PlaybackService>()
@@ -5430,6 +6164,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final playing = _playingLive(context.read<PlaybackService>());
     final selected = switch (_selectedGroup) {
       null => 'none',
+      _searchGroupSentinel => 'search',
       _favoritesGroupSentinel => 'favourites',
       _catchupGroupSentinel => 'catch-up',
       _recentGroupSentinel => 'recent',
@@ -5452,6 +6187,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// group.
   List<Channel> _pickedFrom(PlaylistManager playlist) {
     _selectedGroup ??= _effectiveLiveGroup(playlist);
+    if (_inLiveSearch(playlist) &&
+        _liveSearchMode == LiveSearchMode.programmes) {
+      final seen = <String>{};
+      return [
+        for (final (_, ch) in _liveSearchProgrammes)
+          if (seen.add(ch.id)) ch,
+      ];
+    }
     return _currentLiveChannels(playlist);
   }
 
@@ -5672,6 +6415,22 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // The guide's search still on, and the channel changed in full screen to
     // one it leaves out: the search ends, or the remote went to the tabs.
     final manager = context.read<PlaylistManager>();
+    if (_inLiveSearch(manager) &&
+        _liveSearchMode == LiveSearchMode.programmes) {
+      final idx =
+          _liveSearchProgrammes.indexWhere((e) => e.$2.id == channel.id);
+      if (idx >= 0) {
+        final node = _liveSearchProgrammeNode(idx);
+        if (_focusNodeBuilt(node)) {
+          node.requestFocus();
+          return;
+        }
+      }
+      if (_focusNodeBuilt(_liveSearchProgrammesChipNode)) {
+        _liveSearchProgrammesChipNode.requestFocus();
+      }
+      return;
+    }
     if (_timelineFilterQuery.isNotEmpty &&
         !_filteredLiveChannelsForGuide(manager)
             .any((c) => c.id == channel.id) &&
@@ -5749,6 +6508,22 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       return;
     }
     final playlist = context.read<PlaylistManager>();
+    if (_inLiveSearch(playlist) &&
+        _liveSearchMode == LiveSearchMode.programmes) {
+      final idx =
+          _liveSearchProgrammes.indexWhere((e) => e.$2.id == channel.id);
+      if (idx >= 0) {
+        final node = _liveSearchProgrammeNode(idx);
+        if (_focusNodeBuilt(node)) {
+          node.requestFocus();
+          return;
+        }
+      }
+      if (_focusNodeBuilt(_liveSearchProgrammesChipNode)) {
+        _liveSearchProgrammesChipNode.requestFocus();
+      }
+      return;
+    }
     final channels = _currentLiveChannels(playlist);
     final index = channels.indexWhere((c) => c.id == channel.id);
     if (index < 0) {
@@ -5846,8 +6621,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   bool get takesNumbers =>
       mounted &&
       _tab == 'TV' &&
-      _movingChannel == null &&
-      _movingGroupKey == null &&
+      !_anyChannelMoving &&
+      !_anyGroupMoving &&
+      !_liveSearchFieldNode.hasFocus &&
       context.read<AppPreferences>().providerChannelNumbers &&
       ModalRoute.of(context)?.isCurrent == true;
 
@@ -6262,7 +7038,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   Future<void> _focusPreview(Channel channel) async {
-    if (_movingChannel != null) return;
+    if (_anyChannelMoving) return;
     final route = ModalRoute.of(context);
     if (route != null && !route.isCurrent) return;
     if (!context.read<AppPreferences>().guideFocusPreview) return;
@@ -8735,8 +9511,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         _focusDepth == 0 &&
         // On Demand's sub-pill is depth 0 too, but Back goes to it first.
         !_onSubPill &&
-        _movingChannel == null &&
-        _movingGroupKey == null &&
+        !_anyChannelMoving &&
+        !_anyGroupMoving &&
+        _selection.value == null &&
+        _groupSelection.value == null &&
         // Moving a tab: Menu comes to the app as Back and ends the move.
         _movingTab == null &&
         !(context.read<AppPreferences>().sportsMode &&
@@ -8754,7 +9532,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final epg = context.watch<EpgService>();
     final prefs = context.watch<AppPreferences>();
     final screen = MediaQuery.sizeOf(context);
-    _compact = screen.width < 600 && screen.height > screen.width;
+    _compact = PhoneLayout.portrait(screen);
     _frostedPill = _compact && FrostedTabBar.on(prefs);
     _shortScreen = _isShortPhoneScreen(context);
     // Read by the browse size getters (top-level, like their Windows
@@ -8793,6 +9571,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // Left/Right binding override just below for why the depth-2 column's
     // own key handling needs to know about it too.
     final showTimelineGuide = _tab == 'TV' && prefs.guideViewMode == 'timeline';
+    final showTimelineGrid = showTimelineGuide &&
+        !(_inLiveSearch(playlist) &&
+            _liveSearchMode == LiveSearchMode.programmes);
     final groupsHeld = _groupsHeldOpen;
     final playbackState = context.watch<PlaybackService>();
     final playing = playbackState.currentChannel;
@@ -8803,6 +9584,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             : null;
     // Only the phone layout has that preview (it sets its own state).
     if (!_compact) _syncPreviewHint(false);
+    _syncLiveGuideResumeHint(playlist);
     _fullVideo = _tab == 'TV' &&
         showTimelineGuide &&
         prefs.guideFullVideo &&
@@ -8830,6 +9612,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         prefs.topPillSlides,
         showTimelineGuide,
         _timelineFilterActive,
+        _selectedGroup == _searchGroupSentinel,
         _compactUi,
         _largeUi,
         _shortScreen,
@@ -8933,7 +9716,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                   onBack: !_compact &&
                                           !prefs.isTelevision &&
                                           _focusDepth > 0
-                                      ? _handleBack
+                                      ? () => _handleBack(fromTouchBar: true)
                                       : null,
                                   showClock: prefs.showClock),
                             ),
@@ -9013,11 +9796,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                               // the poster grid itself, where Left/Right move
                               // card-to-card (see _handleBrowseLeft for the
                               // "nowhere further left" escape).
-                              bindings: !isBrowseTab &&
-                                      _focusDepth == 2 &&
-                                      _movingChannel != null
-                                  ? _movingChannelBindings
-                                  : isBrowseTab
+                              bindings: !isBrowseTab && _movingSelectedGroups
+                                  ? _movingGroupSelectionBindings
+                                  : !isBrowseTab &&
+                                          (_movingSelectedChannels ||
+                                              (_focusDepth == 2 &&
+                                                  _movingChannel != null))
+                                      ? _movingChannelBindings
+                                      : isBrowseTab
                                       ? switch (_focusDepth) {
                                           0 =>
                                             <ShortcutActivator, VoidCallback>{
@@ -9088,7 +9874,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                           const SingleActivator(
                                                   LogicalKeyboardKey.arrowLeft):
                                               (_focusDepth == 2 &&
-                                                      showTimelineGuide)
+                                                      showTimelineGrid)
                                                   ? _handleTimelineLeft
                                                   : () {
                                                       // Top pill: nothing left
@@ -9112,7 +9898,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                               LogicalKeyboardKey
                                                   .arrowRight): (_focusDepth ==
                                                       2 &&
-                                                  showTimelineGuide)
+                                                  showTimelineGrid)
                                               ? _handleTimelineRight
                                               : _focusDepth == 2
                                                   ? _goFullscreenIfPlaying
@@ -9129,7 +9915,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                           // span in the next row, not "now").
                                           // See _TimelineGuideState.moveVertical.
                                           if (_focusDepth == 2 &&
-                                              showTimelineGuide) ...{
+                                              showTimelineGrid) ...{
                                             // Down from the filter button or
                                             // field (two separate nodes — see
                                             // _timelineFilterButtonFocusNode's
@@ -9178,7 +9964,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                           if (_topPill &&
                                               (_focusDepth == 1 ||
                                                   (_focusDepth == 2 &&
-                                                      !showTimelineGuide)))
+                                                      !showTimelineGrid)))
                                             const SingleActivator(
                                                     LogicalKeyboardKey.arrowUp):
                                                 _upOrPill,
@@ -9187,7 +9973,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                           if (_focusDepth > 0)
                                             ..._rowJumpBindings(
                                                 timeline: _focusDepth == 2 &&
-                                                    showTimelineGuide),
+                                                    showTimelineGrid),
                                         },
                               child: _compact
                                   ? _buildPhoneColumns(
@@ -9274,8 +10060,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   ],
                 ),
               ),
-              // Expanded rows and the filter keyboard need the description card's area.
-              if (_fullVideo && !prefs.guideExpanded && !_timelineFilterActive)
+              // Expanded rows and the filter/search keyboard need the description card's area.
+              if (_fullVideo &&
+                  !prefs.guideExpanded &&
+                  !_timelineFilterActive)
                 Positioned(
                   top: 12,
                   right: 12,
@@ -9288,8 +10076,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             epg))),
                   ),
                 ),
-              if (!prefs.isTelevision &&
-                  (_movingChannel != null || _movingGroupKey != null))
+              if (!prefs.isTelevision && (_anyChannelMoving || _anyGroupMoving))
                 _buildTouchMoveBar(),
               _buildSelectionBar(),
               _buildGroupSelectionBar(),
@@ -9552,6 +10339,24 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   bool _previewHintWanted = false;
   VoidCallback? _releasePreviewHint;
 
+  bool _liveGuideResumeWanted = false;
+
+  void _syncLiveGuideResumeHint(PlaylistManager playlist) {
+    final want = !_previewCovered &&
+        _tab == 'TV' &&
+        (_compact ? _phonePage == 2 : _focusDepth == 2) &&
+        !_timelineFilterActive &&
+        !_inLiveSearch(playlist);
+    _liveGuideResumeWanted = want;
+    if (want != LiveResumeHint.inLiveGuide.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        LiveResumeHint.inLiveGuide.value =
+            _liveGuideResumeWanted && !_previewCovered;
+      });
+    }
+  }
+
   /// A screen is pushed over this one: the preview isn't visible there, so
   /// the pill comes back (Sports etc. hide it themselves).
   bool _previewCovered = false;
@@ -9563,6 +10368,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     AppleTvMenu.setAtRoot(false);
     ++_browseFocusRequest;
     _previewCovered = true;
+    LiveResumeHint.inLiveGuide.value = false;
     _releasePreviewHint?.call();
     _releasePreviewHint = null;
   }
@@ -10718,8 +11524,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final playlistsRow = _playlistsRow(allGroups, groups, playlist,
         collapsed: collapsed,
         hidden: mixed,
-        // Favourites + the Playlists row (+ History); mixed: no Playlists row.
-        rowsAbove: (mixed ? 1 : 2) +
+        // Favourites + Search + the Playlists row (+ History); mixed: no Playlists row.
+        rowsAbove: (mixed ? 2 : 3) +
             (_showHistoryGroup ? 1 : 0) +
             (_showCatchupGroup ? 1 : 0) +
             (_showRecentGroup ? 1 : 0) +
@@ -10774,6 +11580,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         onHighlight: () =>
                             _onGroupHighlighted(_favoritesGroupSentinel),
                       ),
+                    ),
+                    // Live TV Search: clicking Search turns this row into the
+                    // search field (with VesperKeyboard on TV) while keeping
+                    // the preview + channel description intact in the guide.
+                    _buildLiveSearchGroupRow(
+                      active: effectiveGroup == _searchGroupSentinel,
+                      collapsed: collapsed,
                     ),
                     // A group like Favourites (owner, 2026-12-10): the
                     // channels watched last, newest first, in the list or
@@ -10909,26 +11722,43 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             group.playlistId, group.title)),
                         liveStyleId: _liveStyleIdOf(playlist.groupColorOf(
                             group.playlistId, group.title)),
-                        onTap: () => _groupSelection.value != null
-                            ? _toggleGroupSelected(group)
-                            : _ifGroupOpen(
-                                playlist,
-                                group,
-                                () => _onGroupSelected(group.title,
-                                    playlistId: group.playlistId)),
+                        onTap: () => _movingSelectedGroups
+                            ? _endBulkGroupMove()
+                            : _groupSelection.value != null
+                                ? _toggleGroupSelected(group)
+                                : _ifGroupOpen(
+                                    playlist,
+                                    group,
+                                    () => _onGroupSelected(group.title,
+                                        playlistId: group.playlistId)),
                         onHighlight: () => _onGroupHighlighted(group.title),
-                        onLongPress: () => _groupSelection.value != null
-                            ? _showGroupSelectionOptions()
-                            : _showGroupOptions(group.playlistId, group.title),
+                        onLongPress: () => _movingSelectedGroups
+                            ? _endBulkGroupMove()
+                            : _groupSelection.value != null
+                                ? _showGroupSelectionOptions()
+                                : _showGroupOptions(
+                                    group.playlistId, group.title),
                         iconWrap: (icon) => _GroupSelectionIcon(
                             _groupSelection,
                             _groupKey(group.playlistId, group.title),
                             icon),
                         moving: _movingGroupKey ==
-                            _groupKey(group.playlistId, group.title),
-                        onMove: (delta) => _moveGroupStep(
-                            group.playlistId, group.title, delta),
-                        onMoveDone: _endGroupMove,
+                                _groupKey(group.playlistId, group.title) ||
+                            (_movingSelectedGroups &&
+                                (_groupSelection.value?.containsKey(_groupKey(
+                                        group.playlistId, group.title)) ??
+                                    false)),
+                        bulkMoving: _movingSelectedGroups &&
+                            (_groupSelection.value?.containsKey(
+                                    _groupKey(group.playlistId, group.title)) ??
+                                false),
+                        onMove: (delta) => _movingSelectedGroups
+                            ? _moveBulkGroupStep(delta)
+                            : _moveGroupStep(
+                                group.playlistId, group.title, delta),
+                        onMoveDone: _movingSelectedGroups
+                            ? _endBulkGroupMove
+                            : _endGroupMove,
                         focusOnBuild: _focusGroupKeyOnBuild ==
                             _groupKey(group.playlistId, group.title),
                         onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
@@ -11068,8 +11898,51 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
 
     final history = !context.watch<AppPreferences>().hideBrowseHistory;
-    final myGroups = _myVodGroupRailRows(playlist,
-        collapsed: collapsed, showCounts: showCounts);
+    final kind = _vodKind;
+    unawaited(playlist.ensureVodGroupsRead());
+    final hasUnifiedOrder = playlist.hasVodDisplayOrder(kind);
+    final myGroups = hasUnifiedOrder
+        ? const <Widget>[]
+        : _myVodGroupRailRows(playlist,
+            collapsed: collapsed, showCounts: showCounts);
+    final multiPlaylist = {for (final g in groups) g.playlistId}.length > 1;
+    Widget categoryRailRow(M3uGroup group, {bool showPlaylistDetail = false}) =>
+        _GroupRow(
+          key: ValueKey(_groupKey(group.playlistId, group.title)),
+          icon: _groupLockIcon(playlist, group) ?? Icons.grid_view_rounded,
+          label: group.shownTitle,
+          detail: showPlaylistDetail
+              ? playlist.playlistNameFor(group.playlistId)
+              : null,
+          count: showCounts &&
+                  !playlist.isGroupLockedNow(group.playlistId, group.title) &&
+                  !group.isHidden
+              ? playlist.browseGroupCount(kind, group.playlistId, group.title)
+              : null,
+          selected: false,
+          collapsed: collapsed,
+          fontSize: _groupFontSize,
+          isFavorited: playlist.isGroupFavorited(group.playlistId, group.title),
+          isPendingHide: _isPendingHide(
+              playlist, group.playlistId, group.title, group.type),
+          onTap: () => _ifGroupOpen(playlist, group, () {
+            if (context.read<AppPreferences>().expandedBrowse) {
+              _openExpandedCatalog(kind, group.playlistId, group.title);
+            } else {
+              _leaveWhatsNewThen(
+                  () => _scrollToBrowseGroup(group.playlistId, group.title));
+            }
+          }, category: kind),
+          onLongPress: () => _showGroupOptions(group.playlistId, group.title,
+              category: kind),
+          moving: _movingGroupKey == _groupKey(group.playlistId, group.title),
+          onMove: (delta) =>
+              _moveGroupStep(group.playlistId, group.title, delta),
+          onMoveDone: _endGroupMove,
+          focusOnBuild: _focusGroupKeyOnBuild ==
+              _groupKey(group.playlistId, group.title),
+          onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
+        );
     final playlistsRow = _playlistsRow(allGroups, groups, playlist,
         collapsed: collapsed,
         rowsAbove: (whatsNew ? 4 : 3) +
@@ -11167,51 +12040,25 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             onLongPress: _allMenu,
           ),
         ),
-        // The viewer's own Movies / TV Shows groups (an AI made them).
-        ...myGroups,
-        if (playlistsRow != null) playlistsRow,
-        ..._groupRowsWithPlaylistDividers(
-          groups,
-          playlist,
-          collapsed: collapsed,
-          rowBuilder: (group) => _GroupRow(
-            key: ValueKey(_groupKey(group.playlistId, group.title)),
-            icon: _groupLockIcon(playlist, group) ?? Icons.grid_view_rounded,
-            label: group.shownTitle,
-            count: showCounts &&
-                    !playlist.isGroupLockedNow(
-                        group.playlistId, group.title) &&
-                    !group.isHidden
-                ? playlist.browseGroupCount(_tab == 'Movies' ? 'vod' : 'series',
-                    group.playlistId, group.title)
-                : null,
-            selected: false,
+        if (hasUnifiedOrder) ...[
+          if (playlistsRow != null) playlistsRow,
+          for (final entry in playlist.orderedVodEntries(kind, groups))
+            if (entry.own case final own?)
+              _myVodGroupRailRow(own,
+                  collapsed: collapsed, showCounts: showCounts)
+            else if (entry.category case final cat?)
+              categoryRailRow(cat, showPlaylistDetail: multiPlaylist),
+        ] else ...[
+          // The viewer's own Movies / TV Shows groups (an AI made them).
+          ...myGroups,
+          if (playlistsRow != null) playlistsRow,
+          ..._groupRowsWithPlaylistDividers(
+            groups,
+            playlist,
             collapsed: collapsed,
-            fontSize: _groupFontSize,
-            isFavorited:
-                playlist.isGroupFavorited(group.playlistId, group.title),
-            isPendingHide: _isPendingHide(
-                playlist, group.playlistId, group.title, group.type),
-            onTap: () => _ifGroupOpen(playlist, group, () {
-              if (context.read<AppPreferences>().expandedBrowse) {
-                _openExpandedCatalog(_tab == 'Movies' ? 'vod' : 'series',
-                    group.playlistId, group.title);
-              } else {
-                _leaveWhatsNewThen(
-                    () => _scrollToBrowseGroup(group.playlistId, group.title));
-              }
-            }, category: _tab == 'Movies' ? 'vod' : 'series'),
-            onLongPress: () => _showGroupOptions(group.playlistId, group.title,
-                category: _tab == 'Movies' ? 'vod' : 'series'),
-            moving: _movingGroupKey == _groupKey(group.playlistId, group.title),
-            onMove: (delta) =>
-                _moveGroupStep(group.playlistId, group.title, delta),
-            onMoveDone: _endGroupMove,
-            focusOnBuild: _focusGroupKeyOnBuild ==
-                _groupKey(group.playlistId, group.title),
-            onFocusedOnBuild: () => _focusGroupKeyOnBuild = null,
+            rowBuilder: (group) => categoryRailRow(group),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -11815,6 +12662,501 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     );
   }
 
+  // --- Live TV Search UI (Channels | Programmes with live preview) ---------
+
+  static bool _isLiveSearchActivateKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.select ||
+      key == LogicalKeyboardKey.enter ||
+      key == LogicalKeyboardKey.numpadEnter ||
+      key == LogicalKeyboardKey.gameButtonA ||
+      key == LogicalKeyboardKey.space;
+
+  /// In the Live TV groups column: shows the normal `Search` row until
+  /// selected, then turns in place into the actual search field (opening
+  /// [VesperKeyboard] on TV) so the preview and programme description stay
+  /// visible in the guide.
+  Widget _buildLiveSearchGroupRow({
+    required bool active,
+    required bool collapsed,
+  }) {
+    if (!active || collapsed || _compact) {
+      final label = _liveSearchQuery.trim();
+      return KeyedSubtree(
+        key: const ValueKey('live-search-group'),
+        child: _SelectableRow(
+          focusNode: _liveSearchGroupRowNode,
+          icon: Icons.search,
+          label: label.isEmpty ? tr('Search') : label,
+          selected: active,
+          collapsed: collapsed,
+          fontSize: _groupFontSize,
+          onTap: () => _onGroupSelected(_searchGroupSentinel),
+          onHighlight: () => _onGroupHighlighted(_searchGroupSentinel),
+        ),
+      );
+    }
+    final isTv = context.read<AppPreferences>().isTelevision;
+    final accent = Theme.of(context).colorScheme.primary;
+    return KeyedSubtree(
+      key: const ValueKey('live-search-group'),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, event) {
+          if (event is KeyUpEvent || !_liveSearchFieldNode.hasFocus) {
+            return KeyEventResult.ignored;
+          }
+          if (TvTextFieldGate.isEditing(_liveSearchFieldNode)) {
+            return KeyEventResult.ignored;
+          }
+          final k = event.logicalKey;
+          if (k == LogicalKeyboardKey.escape) {
+            _exitLiveSearch();
+            return KeyEventResult.handled;
+          }
+          if (isTv && k == LogicalKeyboardKey.arrowRight) {
+            _focusLiveSearchResults();
+            return KeyEventResult.handled;
+          }
+          if (isTv && k == LogicalKeyboardKey.arrowLeft) {
+            if (!_topPill) _moveColumnFocus(-1, 2);
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: TvTextFieldGate(
+          focusNode: _liveSearchFieldNode,
+          preferOwnKeyboard: true,
+          builder: (context, readOnly) => ListenableBuilder(
+            listenable: _liveSearchFieldNode,
+            builder: (context, _) {
+              final focused = _liveSearchFieldNode.hasFocus;
+              return Container(
+                margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                height: _compactUi ? 36 : (_largeUi ? 48 : 42),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: focused ? 0.55 : 0.35),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: focused
+                        ? accent
+                        : Colors.white.withValues(alpha: 0.28),
+                    width: focused ? 2 : 1.2,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.search,
+                        size: 16, color: focused ? accent : Colors.white70),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('live-search-field'),
+                        controller: _liveSearchController,
+                        focusNode: _liveSearchFieldNode,
+                        readOnly: readOnly,
+                        textInputAction: TextInputAction.search,
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: _groupFontSize),
+                        decoration: InputDecoration(
+                          hintText: tr('Search'),
+                          hintStyle: const TextStyle(
+                              color: Colors.white54, fontSize: _groupFontSize),
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        onChanged: _onLiveSearchTyped,
+                        onSubmitted: _onLiveSearchSubmitted,
+                      ),
+                    ),
+                    if (_liveSearchQuery.isNotEmpty)
+                      ExcludeFocus(
+                        child: IconButton(
+                          key: const ValueKey('live-search-clear'),
+                          tooltip: tr('Clear'),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                              minWidth: 24, minHeight: 24),
+                          icon: const Icon(Icons.close,
+                              color: Colors.white70, size: 15),
+                          onPressed: () =>
+                              _clearLiveSearchQuery(refocusField: true),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveSearchModeChip({
+    required Key key,
+    required LiveSearchMode mode,
+    required FocusNode focusNode,
+    required IconData icon,
+    required String label,
+    int? count,
+  }) {
+    final selected = _liveSearchMode == mode;
+    final accent = Theme.of(context).colorScheme.primary;
+    final text = count == null ? label : '$label ($count)';
+    return Focus(
+      focusNode: focusNode,
+      onKeyEvent: (_, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        final k = event.logicalKey;
+        if (_isLiveSearchActivateKey(k)) {
+          _setLiveSearchMode(mode);
+          return KeyEventResult.handled;
+        }
+        if (k == LogicalKeyboardKey.arrowDown) {
+          _focusLiveSearchResults();
+          return KeyEventResult.handled;
+        }
+        if (k == LogicalKeyboardKey.arrowUp) {
+          if (_compact && _focusNodeBuilt(_liveSearchFieldNode)) {
+            _liveSearchFieldNode.requestFocus();
+          } else if (_topPill) {
+            _focusPill();
+          } else {
+            _openLiveSearchInput(openKeyboard: false);
+          }
+          return KeyEventResult.handled;
+        }
+        if (k == LogicalKeyboardKey.arrowRight) {
+          if (mode == LiveSearchMode.channels &&
+              _focusNodeBuilt(_liveSearchProgrammesChipNode)) {
+            _liveSearchProgrammesChipNode.requestFocus();
+          }
+          return KeyEventResult.handled;
+        }
+        if (k == LogicalKeyboardKey.arrowLeft) {
+          if (mode == LiveSearchMode.programmes &&
+              _focusNodeBuilt(_liveSearchChannelsChipNode)) {
+            _liveSearchChannelsChipNode.requestFocus();
+          } else {
+            _moveColumnFocus(-1, 2);
+          }
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Builder(
+        builder: (context) {
+          final focused = Focus.of(context).hasFocus;
+          return Material(
+            key: key,
+            color: selected
+                ? accent.withValues(alpha: focused ? 0.95 : 0.78)
+                : Colors.white.withValues(alpha: focused ? 0.22 : 0.09),
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: focused
+                    ? Colors.white
+                    : selected
+                        ? accent
+                        : Colors.white.withValues(alpha: 0.20),
+                width: focused ? 2 : 1,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              canRequestFocus: false,
+              onTap: () => _setLiveSearchMode(mode),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon,
+                        size: 15,
+                        color: selected || focused
+                            ? Colors.white
+                            : Colors.white70),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                          color: selected || focused
+                              ? Colors.white
+                              : Colors.white70,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildLiveSearchModeChips() {
+    final hasQuery = _liveSearchAppliedQuery.isNotEmpty;
+    final hasProgQuery = hasQuery &&
+        TitleSearch(_liveSearchAppliedQuery).compact.runes.length >=
+            programmeSearchMinLetters &&
+        !_liveSearchLoadingProgrammes;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: _buildLiveSearchModeChip(
+            key: const ValueKey('live-search-mode-channels'),
+            mode: LiveSearchMode.channels,
+            focusNode: _liveSearchChannelsChipNode,
+            icon: Icons.live_tv,
+            label: tr('Channels'),
+            count: hasQuery ? _liveSearchChannels.length : null,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: _buildLiveSearchModeChip(
+            key: const ValueKey('live-search-mode-programmes'),
+            mode: LiveSearchMode.programmes,
+            focusNode: _liveSearchProgrammesChipNode,
+            icon: Icons.event_note,
+            label: tr('Programmes'),
+            count: hasProgQuery ? _liveSearchProgrammes.length : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Portrait phone (`_compact`): groups live on Page 1, so Page 2 keeps a
+  /// compact search field above the mode chips and results.
+  Widget _buildLiveSearchInputBar({bool compact = false}) {
+    final activeChip = _liveSearchMode == LiveSearchMode.channels
+        ? _liveSearchChannelsChipNode
+        : _liveSearchProgrammesChipNode;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          if (_focusNodeBuilt(activeChip)) {
+            activeChip.requestFocus();
+          } else {
+            _focusLiveSearchResults();
+          }
+          return KeyEventResult.handled;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.escape) {
+          _exitLiveSearch();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: TvTextFieldGate(
+        focusNode: _liveSearchFieldNode,
+        preferOwnKeyboard: true,
+        builder: (context, readOnly) => Container(
+          height: compact ? 38 : 44,
+          clipBehavior: Clip.antiAlias,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+                color: Colors.white.withValues(alpha: 0.22), width: 1.2),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              const Icon(Icons.search, color: Colors.white70, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('live-search-field'),
+                  controller: _liveSearchController,
+                  focusNode: _liveSearchFieldNode,
+                  readOnly: readOnly,
+                  textInputAction: TextInputAction.search,
+                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  decoration: InputDecoration(
+                    hintText: tr('Search channels and programmes…'),
+                    hintStyle:
+                        const TextStyle(color: Colors.white54, fontSize: 14),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  onChanged: _onLiveSearchTyped,
+                  onSubmitted: _onLiveSearchSubmitted,
+                ),
+              ),
+              if (_liveSearchQuery.isNotEmpty)
+                IconButton(
+                  key: const ValueKey('live-search-clear'),
+                  tooltip: tr('Clear'),
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 28, minHeight: 28),
+                  icon:
+                      const Icon(Icons.close, color: Colors.white70, size: 17),
+                  onPressed: () => _clearLiveSearchQuery(refocusField: true),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveSearchHeader({bool compact = false}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildLiveSearchInputBar(compact: compact),
+        const SizedBox(height: 6),
+        _buildLiveSearchModeChips(),
+      ],
+    );
+  }
+
+  Widget _buildLiveSearchProgrammesList(PlaylistManager playlist) {
+    final trimmed = _liveSearchQuery.trim();
+    if (trimmed.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            tr('Type to search channels and programmes.'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70),
+          ),
+        ),
+      );
+    }
+    if (TitleSearch(trimmed).compact.runes.length < programmeSearchMinLetters) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            tr('Type at least 3 letters to search programmes.'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70),
+          ),
+        ),
+      );
+    }
+    if (_liveSearchLoadingProgrammes) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_liveSearchProgrammes.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            tr('No programmes found.'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70),
+          ),
+        ),
+      );
+    }
+    final multiPlaylist =
+        _liveSearchProgrammes.map((e) => e.$2.playlistId).toSet().length > 1;
+    final scale = _compactUi ? 0.9 : (_largeUi ? 1.1 : 1.0);
+    final rowHeight = SearchListTile.channelHeight * scale + 4;
+    final list = ListView.builder(
+      key: const ValueKey('live-search-programmes-list'),
+      controller: _liveSearchProgrammesScroll,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      itemExtent: rowHeight,
+      itemCount: _liveSearchProgrammes.length,
+      itemBuilder: (context, i) {
+        final (prog, ch) = _liveSearchProgrammes[i];
+        return Focus(
+          key: ValueKey(
+              'live-search-prog-${ch.id}-${prog.start.millisecondsSinceEpoch}'),
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: (_, event) {
+            if (event is KeyUpEvent) return KeyEventResult.ignored;
+            final k = event.logicalKey;
+            if (k == LogicalKeyboardKey.arrowDown) {
+              if (i + 1 < _liveSearchProgrammes.length) {
+                _focusLiveSearchProgrammeIndex(i + 1, rowHeight);
+              }
+              return KeyEventResult.handled;
+            }
+            if (k == LogicalKeyboardKey.arrowUp) {
+              if (i > 0) {
+                _focusLiveSearchProgrammeIndex(i - 1, rowHeight);
+              } else if (event is KeyDownEvent) {
+                if (_focusNodeBuilt(_liveSearchProgrammesChipNode)) {
+                  _liveSearchProgrammesChipNode.requestFocus();
+                } else if (_focusNodeBuilt(_liveSearchFieldNode)) {
+                  _liveSearchFieldNode.requestFocus();
+                } else {
+                  _openLiveSearchInput();
+                }
+              }
+              return KeyEventResult.handled;
+            }
+            if (k == LogicalKeyboardKey.pageDown ||
+                k == LogicalKeyboardKey.channelDown ||
+                k == LogicalKeyboardKey.mediaFastForward) {
+              _focusLiveSearchProgrammeIndex(i + _rowJump, rowHeight);
+              return KeyEventResult.handled;
+            }
+            if (k == LogicalKeyboardKey.pageUp ||
+                k == LogicalKeyboardKey.channelUp ||
+                k == LogicalKeyboardKey.mediaRewind) {
+              _focusLiveSearchProgrammeIndex(i - _rowJump, rowHeight);
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: SearchProgrammeTile(
+            programme: prog,
+            channel: ch,
+            focusNode: _liveSearchProgrammeNode(i),
+            scale: scale,
+            source:
+                multiPlaylist ? playlist.playlistNameFor(ch.playlistId) : null,
+            onTap: () => _openLiveSearchProgramme(prog, ch),
+            onHold: () => unawaited(openProgrammeActions(
+              context,
+              channel: ch,
+              programme: prog,
+            )),
+            onFocusGained: () => _focusLiveSearchProgramme(prog, ch),
+            onLeft: () => _moveColumnFocus(-1, 2),
+          ),
+        );
+      },
+    );
+    if (isDesktopTarget) {
+      return Scrollbar(
+        controller: _liveSearchProgrammesScroll,
+        thumbVisibility: true,
+        child: list,
+      );
+    }
+    return list;
+  }
+
   Widget _buildLiveRegion(PlaylistManager playlist, EpgService epg) {
     // Kick off the live channel list's first load the moment this tab is
     // actually shown — see ensureLiveChannelsLoaded's doc comment for why
@@ -11838,13 +13180,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         rawChannel != null && (rawChannel.isLive || playback.catchup != null)
             ? rawChannel
             : null;
+    final prefs = context.watch<AppPreferences>();
+    final inLiveSearch = _inLiveSearch(playlist);
 
     // Opt-in alternate view (Settings > Theme > "Guide view") — see
     // _TimelineGuide's own doc comment. Checked after the two branches
     // above, not before: a favorited movies/shows group still needs its
     // own catalog UI regardless of this setting, same as it would with
     // the normal live-list view.
-    if (context.watch<AppPreferences>().guideViewMode == 'timeline') {
+    if (prefs.guideViewMode == 'timeline') {
       // A reduced, fixed-size preview plus a description panel stacked
       // *above* the guide (ynoTV's layout), rather than the guide taking
       // the whole region with no video at all — reported on real hardware
@@ -11864,7 +13208,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       final smallFilter = _timelineFilterActive &&
           isDesktopTarget &&
           !_compact &&
-          !context.read<AppPreferences>().isTelevision;
+          !prefs.isTelevision;
       final previewRow = _timelineFilterActive && !smallFilter
           ? _buildTimelineFilterBar(channel)
           : _compact
@@ -11889,6 +13233,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                       ? (constraints.maxWidth / 2)
                           .clamp(0.0, _shortScreen ? 100 * 16 / 9 : 284.0)
                       : 284.0;
+                  final nowPanel = _fullVideo
+                      ? const SizedBox.shrink()
+                      : ValueListenableBuilder<(Channel?, EpgProgram?)>(
+                          valueListenable: _guideFocus,
+                          builder: (context, focus, _) => _GuideNowPanel(
+                            focusedChannel: focus.$1,
+                            focusedProgram: focus.$2,
+                            playingChannel: channel,
+                            epg: epg,
+                          ),
+                        );
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -11946,29 +13301,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         child: _withSmallFilter(
                           smallFilter,
                           channel,
-                          _fullVideo
-                              ? const SizedBox.shrink()
-                              : ValueListenableBuilder<(Channel?, EpgProgram?)>(
-                                  valueListenable: _guideFocus,
-                                  builder: (context, focus, _) =>
-                                      _GuideNowPanel(
-                                    focusedChannel: focus.$1,
-                                    focusedProgram: focus.$2,
-                                    playingChannel: channel,
-                                    epg: epg,
-                                  ),
-                                ),
+                          nowPanel,
                         ),
                       ),
                     ],
                   );
                 });
 
-      final prefs = context.watch<AppPreferences>();
       // The full-video guide's 3-row layout below (not Expand, not the TV
       // filter keyboard's): the one that grows for a programme's details.
       final threeRowFullVideo = _fullVideo &&
-          !(prefs.guideExpanded && !_timelineFilterActive) &&
+          !(prefs.guideExpanded && !_timelineFilterActive && !inLiveSearch) &&
           !(_timelineFilterActive && prefs.isTelevision);
       final inCatchup = _effectiveLiveGroup(playlist) == _catchupGroupSentinel;
       final guide = Focus(
@@ -11979,7 +13322,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           rowDetails: _fullVideo && prefs.guideRowDetails,
           detailsGrow: threeRowFullVideo ? _guideDetailsGrow : null,
           channels: _filteredLiveChannelsForGuide(playlist),
-          empty: _lockedGroupNotice(playlist),
+          empty: inLiveSearch && _liveSearchQuery.trim().isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      tr('Type to search channels and programmes.'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                  ),
+                )
+              : _lockedGroupNotice(playlist),
           epg: epg,
           anchor: _guideAnchor,
           initialRow: _guideInitialRow,
@@ -12004,6 +13358,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             });
           },
           onOpenCatchup: (channel, at) {
+            if (_movingSelectedChannels) {
+              _endBulkChannelMove();
+              return;
+            }
             if (_movingChannel != null) {
               _endChannelMove();
               return;
@@ -12021,6 +13379,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           // stuck open, since nothing on that whole round trip ever touched
           // _timelineFilterActive on its own.
           onOpen: (channel) {
+            if (_movingSelectedChannels) {
+              _endBulkChannelMove();
+              return;
+            }
             if (_movingChannel != null) {
               _endChannelMove();
               return;
@@ -12032,15 +13394,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             if (_timelineFilterActive) _closeTimelineFilter();
             _previewOrOpenChannel(channel);
           },
-          movingChannelId: _movingChannel?.id,
+          movingChannelIds: _movingSelectedChannels
+              ? (_selection.value?.keys.toSet() ?? const {})
+              : (_movingChannel != null ? {_movingChannel!.id} : const {}),
           selection: _selection,
-          playlistTags: !_mixFavorites,
+          playlistTags: inLiveSearch || !_mixFavorites,
           onFocusChanged: _onGuideFocusChanged,
           onShowOptions: _showChannelOptions,
           onWindowStale: () => setState(() => _timelineGuideKey = GlobalKey()),
           translucent: _fullVideo,
           filterFocusNode: _timelineFilterButtonFocusNode,
-          onFilterToggle: _openTimelineFilter,
+          onFilterToggle:
+              inLiveSearch ? _openLiveSearchInput : _openTimelineFilter,
           // The Catch-up group: a day button beside the search button.
           dayFocusNode: inCatchup ? _catchupDayFocusNode : null,
           dayLabel: inCatchup ? _catchupDayLabel() : null,
@@ -12052,6 +13417,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           // on the field/keyboard here while inactive would land nowhere —
           // neither widget exists yet in that state.
           onReachedTop: () {
+            if (inLiveSearch) {
+              if (_focusNodeBuilt(_liveSearchChannelsChipNode)) {
+                _liveSearchChannelsChipNode.requestFocus();
+              } else if (_focusNodeBuilt(_liveSearchFieldNode)) {
+                _liveSearchFieldNode.requestFocus();
+              } else {
+                _openLiveSearchInput();
+              }
+              return;
+            }
             if (!_timelineFilterActive) {
               _timelineFilterButtonFocusNode.requestFocus();
             } else if (context.read<AppPreferences>().isTelevision) {
@@ -12063,10 +13438,35 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         ),
       );
 
+      final results = inLiveSearch &&
+              _liveSearchMode == LiveSearchMode.programmes
+          ? _buildLiveSearchProgrammesList(playlist)
+          : guide;
+
+      // On TV / tablet / desktop, the search input lives in the Search group
+      // row itself so the preview and description stay untouched; keep only
+      // the Channels | Programmes chips above the guide results.
+      Widget wrapSearchResults(Widget body) {
+        if (!inLiveSearch || _compact) return body;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _buildLiveSearchModeChips(),
+              ),
+            ),
+            Expanded(child: body),
+          ],
+        );
+      }
+
       // Expanded Timeline replaces the preview spacer with more guide rows.
       // The existing filter layout still owns its keyboard space when open.
       if (_fullVideo && prefs.guideExpanded && !_timelineFilterActive) {
-        return _fullVideoScrim(guide);
+        return _fullVideoScrim(wrapSearchResults(results));
       }
 
       final column = Column(
@@ -12093,17 +13493,26 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   _frost
                       ? const SizedBox(height: 12)
                       : Divider(height: 12, color: _columnLineColor),
+                ] else if (inLiveSearch) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                    child: _buildLiveSearchHeader(compact: true),
+                  ),
+                  _frost
+                      ? const SizedBox(height: 8)
+                      : Divider(height: 8, color: _columnLineColor),
                 ],
-                Expanded(child: guide),
+                Expanded(child: results),
               ]
-            : _timelineFilterActive &&
-                    context.read<AppPreferences>().isTelevision
+            : _timelineFilterActive && prefs.isTelevision
                 ? [
                     SizedBox(height: 200, child: previewRow),
                     _frost
-                      ? const SizedBox(height: 12)
-                      : Divider(height: 12, color: _columnLineColor),
-                    Expanded(child: _fullVideoScrim(guide, frostPanel: _fullVideo)),
+                        ? const SizedBox(height: 12)
+                        : Divider(height: 12, color: _columnLineColor),
+                    Expanded(
+                        child: _fullVideoScrim(wrapSearchResults(results),
+                            frostPanel: _fullVideo)),
                   ]
                 // Target platform, like the preview row's width above.
                 : isDesktopTarget
@@ -12123,9 +13532,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         // itself got real video in it.
                         Expanded(flex: 1, child: previewRow),
                         _frost
-                      ? const SizedBox(height: 12)
-                      : Divider(height: 12, color: _columnLineColor),
-                        Expanded(flex: 1, child: guide),
+                            ? const SizedBox(height: 12)
+                            : Divider(height: 12, color: _columnLineColor),
+                        Expanded(flex: 1, child: wrapSearchResults(results)),
                       ]
                     : _fullVideo
                         // Full-video mode: a 3-row guide at the bottom,
@@ -12133,7 +13542,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         ? [
                             Expanded(
                               child: LayoutBuilder(builder: (context, box) {
-                                final height =
+                                final baseHeight =
                                     _TimelineGuideState._rulerHeight +
                                         1 +
                                         // Same height in Compact guide: shorter
@@ -12150,6 +13559,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                                         ._largeUiRowHeight
                                                     : _TimelineGuideState
                                                         ._normalRowHeight));
+                                final height =
+                                    inLiveSearch ? baseHeight + 42 : baseHeight;
                                 // Room to grow into: the see-through space
                                 // above, less a strip of picture.
                                 _guideDetailsGrow.limit = math.max(
@@ -12166,7 +13577,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                           SizedBox(
                                               height: height + grow,
                                               child: child),
-                                      child: _fullVideoScrim(guide, frostPanel: _fullVideo),
+                                      child: _fullVideoScrim(
+                                          wrapSearchResults(results),
+                                          frostPanel: _fullVideo),
                                     ),
                                   ],
                                 );
@@ -12178,9 +13591,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                 height: _shortScreen ? 100 : 160,
                                 child: previewRow),
                             _frost
-                      ? const SizedBox(height: 12)
-                      : Divider(height: 12, color: _columnLineColor),
-                            Expanded(child: _fullVideoScrim(guide, frostPanel: _fullVideo)),
+                                ? const SizedBox(height: 12)
+                                : Divider(height: 12, color: _columnLineColor),
+                            Expanded(
+                                child: _fullVideoScrim(
+                                    wrapSearchResults(results),
+                                    frostPanel: _fullVideo)),
                           ],
       );
       // Frost theme: the preview and the guide on one glass panel (full
@@ -12194,6 +13610,29 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   : const EdgeInsets.all(10))
           : column;
     }
+
+    final liveListPanel = inLiveSearch
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+                child: _compact
+                    ? _buildLiveSearchHeader(compact: true)
+                    : Align(
+                        alignment: Alignment.centerLeft,
+                        child: _buildLiveSearchModeChips(),
+                      ),
+              ),
+              Divider(height: 1, color: Colors.white.withValues(alpha: 0.14)),
+              Expanded(
+                child: _liveSearchMode == LiveSearchMode.programmes
+                    ? _buildLiveSearchProgrammesList(playlist)
+                    : _buildLiveList(playlist),
+              ),
+            ],
+          )
+        : _buildLiveList(playlist);
 
     // A thin rounded frame around the whole pane — same "frosted glass"
     // language as SettingsPanel/the new gradient background, so this reads
@@ -12210,7 +13649,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // cover all of it) — video on top, list below.
     // The video itself is drawn once above the phone pages
     // (_buildPhoneColumns), so it stays on the groups page too.
-    if (_compact) return _phoneFrostPage(_buildLiveList(playlist));
+    if (_compact) return _phoneFrostPage(liveListPanel);
 
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -12271,8 +13710,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     child: RefinedFinishBackdrop(
                       translucent: true,
                       child: TimedSubtree('list',
-                          child: _timed(
-                              'listMake', () => _buildLiveList(playlist))),
+                          child: _timed('listMake', () => liveListPanel)),
                     ),
                   ),
                 ),
@@ -12293,20 +13731,45 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     width: cardWidth,
                     height: 190,
                     child: IgnorePointer(
-                      child: ValueListenableBuilder<Channel?>(
-                        valueListenable: _liveListFocused,
-                        builder: (context, focused, _) {
-                          final shown = focused ?? channel;
-                          if (shown == null) return const SizedBox.shrink();
-                          return DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.62),
-                              borderRadius: BorderRadius.circular(12),
+                      child: inLiveSearch &&
+                              _liveSearchMode == LiveSearchMode.programmes
+                          ? ValueListenableBuilder<(Channel?, EpgProgram?)>(
+                              valueListenable: _guideFocus,
+                              builder: (context, focus, _) {
+                                if (focus.$1 == null && channel == null) {
+                                  return const SizedBox.shrink();
+                                }
+                                return DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.62),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: _GuideNowPanel(
+                                    focusedChannel: focus.$1,
+                                    focusedProgram: focus.$2,
+                                    playingChannel: channel,
+                                    epg: epg,
+                                  ),
+                                );
+                              },
+                            )
+                          : ValueListenableBuilder<Channel?>(
+                              valueListenable: _liveListFocused,
+                              builder: (context, focused, _) {
+                                final shown = focused ?? channel;
+                                if (shown == null) {
+                                  return const SizedBox.shrink();
+                                }
+                                return DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.62),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child:
+                                      _ProgramDetails(channel: shown, epg: epg),
+                                );
+                              },
                             ),
-                            child: _ProgramDetails(channel: shown, epg: epg),
-                          );
-                        },
-                      ),
                     ),
                   ),
               ],
@@ -12334,6 +13797,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   void _toggleHiddenWithFeedback(BuildContext context, Channel channel) {
     final playlist = context.read<PlaylistManager>();
     playlist.toggleChannelHidden(channel);
+    if (_selectedGroup == _searchGroupSentinel &&
+        _liveSearchAppliedQuery.isNotEmpty) {
+      unawaited(_runLiveSearch(_liveSearchAppliedQuery));
+    }
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(playlist.isChannelHidden(channel)
           ? tr(
@@ -12508,18 +13975,25 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       final locked = _lockedGroupNotice(playlist);
       if (locked != null) return locked;
       return Center(
-        child: Text(
-          _selectedGroup == _favoritesGroupSentinel
-              ? tr(
-                  'No favorite channels yet — press Down while watching one to add it.')
-              : _selectedGroup == _historyColorKey
-                  ? tr('No channels watched yet.')
-                  : _selectedGroup == _catchupGroupSentinel
-                  ? tr('No channels with catch-up.')
-                  : _selectedGroup == _recentGroupSentinel
-                      ? tr('No channels added in the last 14 days.')
-                      : tr('No channels found.'),
-          textAlign: TextAlign.center,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            _selectedGroup == _searchGroupSentinel
+                ? (_liveSearchQuery.trim().isEmpty
+                    ? tr('Type to search channels and programmes.')
+                    : tr('No channels found.'))
+                : _selectedGroup == _favoritesGroupSentinel
+                    ? tr(
+                        'No favorite channels yet — press Down while watching one to add it.')
+                    : _selectedGroup == _historyColorKey
+                        ? tr('No channels watched yet.')
+                        : _selectedGroup == _catchupGroupSentinel
+                            ? tr('No channels with catch-up.')
+                            : _selectedGroup == _recentGroupSentinel
+                                ? tr('No channels added in the last 14 days.')
+                                : tr('No channels found.'),
+            textAlign: TextAlign.center,
+          ),
         ),
       );
     }
@@ -12568,7 +14042,33 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   Widget _buildLiveRow(PlaybackService playback, Channel channel, int i) {
     final isSelected = playback.liveChannel?.id == channel.id;
-    final isMoving = _movingChannel?.id == channel.id;
+    final isBulkMoving = _movingSelectedChannels &&
+        (_selection.value?.containsKey(channel.id) ?? false);
+    final isMoving = _movingChannel?.id == channel.id || isBulkMoving;
+    final isMovingAnchor = _movingChannel?.id == channel.id ||
+        (_movingSelectedChannels && _movingBulkChannelAnchorId == channel.id);
+    void onRowTap() {
+      if (_movingSelectedChannels) {
+        _endBulkChannelMove();
+      } else if (_movingChannel != null) {
+        _endChannelMove();
+      } else if (_selection.value != null) {
+        _toggleSelected(channel);
+      } else {
+        _previewOrOpenChannel(channel);
+      }
+    }
+
+    void onRowHold() {
+      if (_movingSelectedChannels) {
+        _endBulkChannelMove();
+      } else if (_movingChannel != null) {
+        _endChannelMove();
+      } else {
+        _showChannelOptions(channel);
+      }
+    }
+
     // The trailing star used to be independently D-pad-focusable (a
     // plain IconButton) — reported directly: moving down the list
     // would land the cursor on the star instead of the next channel,
@@ -12593,26 +14093,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 11)));
     final row = HoldToActivate(
-      onTap: () => isMoving
-          ? _endChannelMove()
-          : _selection.value != null
-              ? _toggleSelected(channel)
-              : _previewOrOpenChannel(channel),
-      onHold: () => isMoving ? _endChannelMove() : _showChannelOptions(channel),
+      onTap: onRowTap,
+      onHold: onRowHold,
       child: _SelectableRow(
         selected: isSelected || isMoving,
-        focusNode: isMoving
+        focusNode: isMovingAnchor
             ? _movingChannelFocusNode
             : isSelected
                 ? _currentChannelFocusNode
                 : (i == 0 ? _firstLiveChannelFocusNode : null),
-        onTap: () => isMoving
-            ? _endChannelMove()
-            : _selection.value != null
-                ? _toggleSelected(channel)
-                : _previewOrOpenChannel(channel),
-        onLongPress: () =>
-            isMoving ? _endChannelMove() : _showChannelOptions(channel),
+        onTap: onRowTap,
+        onLongPress: onRowHold,
         leading: SizedBox(
           width: logoWidth,
           height: _liveLogoSize,
@@ -12674,6 +14165,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
+      onKeyEvent: i == 0 && _selectedGroup == _searchGroupSentinel
+          ? (_, event) {
+              if (event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.arrowUp &&
+                  _focusNodeBuilt(_liveSearchChannelsChipNode)) {
+                _liveSearchChannelsChipNode.requestFocus();
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            }
+          : null,
       onFocusChange: (has) {
         if (has) {
           _liveListFocused.value = channel;
@@ -13211,89 +14713,97 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         },
       ),
     );
-    // The viewer's own groups, after Favourites (not in the Favourites
-    // view).
-    final mine = _showFavorites
-        ? (
-            rows: const <Widget>[],
-            keys: const <({String playlistId, String title})>[]
-          )
-        : _buildMyVodGroupRows(playlist,
-            firstRowIndex: aboveFavorites + favorites.rows.length);
-    final topRows = aboveFavorites + favorites.rows.length + mine.rows.length;
+    // Own groups and provider categories in unified display order (Favourites
+    // view shows only starred items and favourited provider categories).
+    if (!_showFavorites) unawaited(playlist.ensureVodGroupRows('vod'));
+    final sectionRows = <Widget>[];
+    final sectionKeys = <({String playlistId, String title})>[];
+    final baseIndex = aboveFavorites + favorites.rows.length;
+    final entries = _showFavorites
+        ? [for (final g in groupsWithItems) VodSectionEntry.category(g)]
+        : playlist.orderedVodEntries('vod', groupsWithItems);
+    for (final entry in entries) {
+      if (entry.own case final own?) {
+        final row = _buildMyVodGroupRow(playlist, own,
+            rowIndex: baseIndex + sectionRows.length);
+        if (row != null) {
+          sectionKeys.add((playlistId: _myVodGroupsId, title: own.title));
+          sectionRows.add(row);
+        }
+        continue;
+      }
+      final group = entry.category!;
+      final rowIndex = baseIndex + sectionRows.length;
+      sectionKeys.add((playlistId: group.playlistId, title: group.title));
+      sectionRows.add(KeyedSubtree(
+        key: _keyForGroup(group.playlistId, group.title),
+        child: _CategoryRow<Channel>(
+          // The real category size (which can be well past the
+          // _maxItemsPerCategory render cap that group.channels.length
+          // is limited to) when known — see
+          // PlaylistManager.vodCategoryTotalCount's doc comment.
+          title:
+              '${group.shownTitle} (${playlist.vodCategoryTotalCount(group.playlistId, group.title) ?? group.channels.length})${groupSuffix(group)}',
+          items: group.channels,
+          itemBuilder: (c, index) => PosterCard(
+            title: c.name,
+            imageUrl: c.logoUrl,
+            rating: c.rating,
+            watched: storage.isFullyWatched(c.id),
+            progressFraction: storage.getWatchedFraction(c.id),
+            cardWidth: _browsePosterWidth,
+            cardPosterHeight: _browsePosterHeight,
+            wideStyle: _wideBrowseCards,
+            backdropUrl: c.anyBackdropUrl,
+            artKey: c.id,
+            loadBackdrop: _movieBackdropLoader(c),
+            tapToPreview: _touchPreview,
+            focusNode: index == 0
+                ? _firstPosterFocusNodeForGroup(group.playlistId, group.title)
+                : null,
+            isFavorite: c.isFavorite,
+            onToggleFavorite: () => _holdMovie(c),
+            onTap: () => _openMovie(c,
+                groupPlaylistId: group.playlistId, groupTitle: group.title),
+            onFocusGained: () {
+              _updateBrowseFocus(
+                playlist: playlist,
+                id: c.id,
+                title: c.name,
+                imageUrl: c.logoUrl,
+                backdropUrl: c.anyBackdropUrl,
+                backdropOf: () => c.anyBackdropUrl,
+                fetchDescription: () => playlist.getHeroVodDescription(c),
+              );
+              _ensureRowVisible(_keyForGroup(group.playlistId, group.title));
+              _setFocusedBrowseRow(rowIndex);
+            },
+          ),
+        ),
+      ));
+    }
     // See _browseRowKeys' doc comment — parallel to `rows` below, same
     // order (Continue Watching first when present, then Favourites, then
-    // one entry per category), rebuilt fresh on every call.
+    // own groups + categories in unified display order), rebuilt fresh.
     _browseRowKeys = [
       if (continueRow != null) null,
       if (watchRow != null) (playlistId: '', title: _watchListRowTitle),
       ...favorites.keys,
-      ...mine.keys,
-      for (final group in groupsWithItems)
-        (playlistId: group.playlistId, title: group.title),
+      ...sectionKeys,
     ];
     return _buildBrowseScaffold(
       rows: [
         if (continueRow != null) continueRow,
         if (watchRow != null) watchRow,
         ...favorites.rows,
-        ...mine.rows,
-        for (final (groupIndex, group) in groupsWithItems.indexed)
-          KeyedSubtree(
-            key: _keyForGroup(group.playlistId, group.title),
-            child: _CategoryRow<Channel>(
-              // The real category size (which can be well past the
-              // _maxItemsPerCategory render cap that group.channels.length
-              // is limited to) when known — see
-              // PlaylistManager.vodCategoryTotalCount's doc comment.
-              title:
-                  '${group.shownTitle} (${playlist.vodCategoryTotalCount(group.playlistId, group.title) ?? group.channels.length})${groupSuffix(group)}',
-              items: group.channels,
-              itemBuilder: (c, index) => PosterCard(
-                title: c.name,
-                imageUrl: c.logoUrl,
-                rating: c.rating,
-                watched: storage.isFullyWatched(c.id),
-                progressFraction: storage.getWatchedFraction(c.id),
-                cardWidth: _browsePosterWidth,
-                cardPosterHeight: _browsePosterHeight,
-                wideStyle: _wideBrowseCards,
-                backdropUrl: c.anyBackdropUrl,
-                artKey: c.id,
-                loadBackdrop: _movieBackdropLoader(c),
-                tapToPreview: _touchPreview,
-                focusNode: index == 0
-                    ? _firstPosterFocusNodeForGroup(
-                        group.playlistId, group.title)
-                    : null,
-                isFavorite: c.isFavorite,
-                onToggleFavorite: () => _holdMovie(c),
-                onTap: () => _openMovie(c,
-                    groupPlaylistId: group.playlistId, groupTitle: group.title),
-                onFocusGained: () {
-                  _updateBrowseFocus(
-                    playlist: playlist,
-                    id: c.id,
-                    title: c.name,
-                    imageUrl: c.logoUrl,
-                    backdropUrl: c.anyBackdropUrl,
-                    backdropOf: () => c.anyBackdropUrl,
-                    fetchDescription: () => playlist.getHeroVodDescription(c),
-                  );
-                  _ensureRowVisible(
-                      _keyForGroup(group.playlistId, group.title));
-                  _setFocusedBrowseRow(topRows + groupIndex);
-                },
-              ),
-            ),
-          ),
+        ...sectionRows,
       ],
       emptyText: _showFavorites
-          ? (groupsWithItems.isEmpty && favorites.rows.isEmpty
+          ? (sectionRows.isEmpty && favorites.rows.isEmpty
               ? tr(
                   'No favourites yet. Hold Select on a poster or a group to add one.')
               : null)
-          : groupsWithItems.isEmpty && mine.rows.isEmpty
+          : sectionRows.isEmpty
               ? (playlist.vodCategoriesHidden('vod')
                   ? null
                   : tr('Loading movie categories...'))
@@ -13462,13 +14972,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           );
     rows.addAll(favorites.rows);
     rowKeys.addAll(favorites.keys);
-    // The viewer's own groups, after Favourites (not in the Favourites
-    // view).
-    if (!_showFavorites) {
-      final mine = _buildMyVodGroupRows(playlist, firstRowIndex: rows.length);
-      rows.addAll(mine.rows);
-      rowKeys.addAll(mine.keys);
-    }
     // See the identical kick-off in _buildMoviesBrowse (concurrency-capped
     // via ensureCategoriesLoaded — a plain per-category loop here fired
     // every category's network fetch at once on a brand-new provider,
@@ -13504,7 +15007,20 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             .toList()
         : groups;
     final groupSuffix = _favoriteGroupSuffix(shownGroups);
-    for (final group in shownGroups) {
+    if (!_showFavorites) unawaited(playlist.ensureVodGroupRows('series'));
+    final entries = _showFavorites
+        ? [for (final g in shownGroups) VodSectionEntry.category(g)]
+        : playlist.orderedVodEntries('series', shownGroups);
+    for (final entry in entries) {
+      if (entry.own case final own?) {
+        final row = _buildMyVodGroupRow(playlist, own, rowIndex: rowKeys.length);
+        if (row != null) {
+          rowKeys.add((playlistId: _myVodGroupsId, title: own.title));
+          rows.add(row);
+        }
+        continue;
+      }
+      final group = entry.category!;
       final items = playlist.visibleSeries(
           playlistId: group.playlistId, categoryName: group.title);
       if (items.isEmpty) continue;
@@ -14161,6 +15677,7 @@ class _GroupRow extends StatefulWidget {
     this.isPendingHide = false,
     this.fontSize,
     this.moving = false,
+    this.bulkMoving = false,
     this.onMove,
     this.onMoveDone,
     this.focusOnBuild = false,
@@ -14170,10 +15687,14 @@ class _GroupRow extends StatefulWidget {
     this.liveStyleId,
     this.detail,
     this.iconWrap,
+    this.iconBuilder,
   });
 
   final IconData icon;
   final String label;
+
+  /// Drawn instead of [icon] (an own Movies / TV Shows group's logo).
+  final Widget Function(double size, Color color)? iconBuilder;
 
   /// Select… on the groups column: the row's icon, or its tick while
   /// selecting ([_GroupSelectionIcon]).
@@ -14209,6 +15730,10 @@ class _GroupRow extends StatefulWidget {
 
   /// "Move Up / Down" mode — see `_TvHomeScreenState._movingGroupKey`.
   final bool moving;
+
+  /// Part of a multi-select bulk move: losing focus on one row does not end
+  /// the move (focus may shift to another moved row or the floating move bar).
+  final bool bulkMoving;
   final ValueChanged<int>? onMove;
   final VoidCallback? onMoveDone;
 
@@ -14386,8 +15911,11 @@ class _GroupRowState extends State<_GroupRow> {
     final plainIcon = Stack(
       clipBehavior: Clip.none,
       children: [
-        Icon(widget.moving ? Icons.swap_vert : widget.icon,
-            color: iconColor, size: _rowIconSize),
+        if (widget.iconBuilder != null && !widget.moving)
+          widget.iconBuilder!(_rowIconSize, iconColor)
+        else
+          Icon(widget.moving ? Icons.swap_vert : widget.icon,
+              color: iconColor, size: _rowIconSize),
         if (widget.isFavorited)
           Positioned(
             right: -4,
@@ -14397,7 +15925,8 @@ class _GroupRowState extends State<_GroupRow> {
           ),
       ],
     );
-    final iconWidget = widget.iconWrap?.call(plainIcon) ?? plainIcon;
+    final iconWidget =
+        widget.moving ? plainIcon : (widget.iconWrap?.call(plainIcon) ?? plainIcon);
 
     return Opacity(
       opacity: widget.isPendingHide ? 0.4 : 1.0,
@@ -14411,8 +15940,11 @@ class _GroupRowState extends State<_GroupRow> {
             setState(() => _focused = f);
             if (f) _ensureVisible(context);
             if (f && !widget.moving) widget.onHighlight?.call();
-            // Clicked/tapped away mid-move: treat as done.
-            if (!f && widget.moving) widget.onMoveDone?.call();
+            // Clicked/tapped away mid-move: treat as done (single-row only;
+            // bulk move may shift focus across moved rows or the move bar).
+            if (!f && widget.moving && !widget.bulkMoving) {
+              widget.onMoveDone?.call();
+            }
           },
           child: GestureDetector(
             onTap: widget.moving ? widget.onMoveDone : widget.onTap,
@@ -16214,7 +17746,7 @@ class _TimelineGuide extends StatefulWidget {
       required this.onOpen,
       required this.onFocusChanged,
       required this.onShowOptions,
-      this.movingChannelId,
+      this.movingChannelIds = const {},
       this.selection,
       this.playlistTags = true,
       required this.filterFocusNode,
@@ -16293,8 +17825,8 @@ class _TimelineGuide extends StatefulWidget {
   /// Hold-Select on a block — see [_TvHomeScreenState._showChannelOptions].
   final void Function(Channel channel) onShowOptions;
 
-  /// Row in "Move Up / Down" mode (marked in the channel column).
-  final String? movingChannelId;
+  /// Rows in "Move Up / Down" mode (marked in the channel column).
+  final Set<String> movingChannelIds;
 
   /// Ticked rows while selecting ([_TvHomeScreenState._selection]).
   final ValueListenable<Map<String, Channel>?>? selection;
@@ -16907,6 +18439,17 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     if (to != pos.pixels) _gridVScroll.jumpTo(to);
   }
 
+  /// Desktop only: the same hover-to-appear scrollbar the Groups column gets,
+  /// backed by [_gridVScroll] so dragging its thumb or clicking its track moves
+  /// both the programme grid and the mirrored channel labels together.
+  Widget _maybeChannelScrollbar(Widget child) {
+    if (!isDesktopTarget) return child;
+    return Scrollbar(
+      controller: _gridVScroll,
+      child: child,
+    );
+  }
+
   void _onGuideRowsLoaded() {
     if (mounted) setState(() {});
   }
@@ -17134,7 +18677,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
         _focusedRowIndex != row ||
         !_sameProgram(_focusedProgram, program) ||
         row >= widget.channels.length ||
-        widget.movingChannelId != null ||
+        widget.movingChannelIds.isNotEmpty ||
         widget.selection?.value != null ||
         ModalRoute.of(context)?.isCurrent == false) {
       return;
@@ -17906,53 +19449,64 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
                     // The names only follow the grid: a mouse wheel or a
                     // trackpad over them scrolls the grid (Windows user,
                     // 2026-11-14: the scrollbar showed, the list never moved).
+                    // On desktop, give the column the same hover-to-appear
+                    // Scrollbar as the Groups column, driven by `_gridVScroll`
+                    // so dragging or track-clicking moves both the grid and the
+                    // mirrored labels together.
                     child: Listener(
                       onPointerSignal: _scrollFromLabels,
                       onPointerPanZoomUpdate: (e) =>
                           _scrollGridBy(-e.panDelta.dy),
-                      child: ClipRect(
-                        child: ScrollConfiguration(
-                          behavior: ScrollConfiguration.of(context)
-                              .copyWith(scrollbars: false),
-                          // The grid's rows and gap, so they line up.
-                          child: CustomScrollView(
-                            controller: _labelVScroll,
-                            physics: const NeverScrollableScrollPhysics(),
-                            slivers: [
-                              GapExtentList(
-                                rowExtent: _rowHeight,
-                                gapAfter: gapRow,
-                                gapExtent: gap,
-                                delegate: SliverChildBuilderDelegate(
-                                  // Always aligned to the top, so the row with
-                                  // the gap is the same widget either way.
-                                  (context, i) => Align(
-                                    alignment: Alignment.topCenter,
-                                    child: _ChannelLabel(
-                                        channel: widget.channels[i],
-                                        // The provider's numbers (Settings >
-                                        // Your provider's channel numbers),
-                                        // else the row's place.
-                                        number: _phoneColumn
-                                            ? null
-                                            : ChannelNumbers.shown(
-                                                widget.channels, i,
-                                                provider: providerNumbers,
-                                                positions:
-                                                    prefs.guideChannelNumbers),
-                                        numberDigits: numberDigits,
-                                        playlistTag: _playlistTagFor(i),
-                                        moving: widget.channels[i].id ==
-                                            widget.movingChannelId,
-                                        selection: widget.selection),
+                      child: _maybeChannelScrollbar(
+                        ClipRect(
+                          child: ScrollConfiguration(
+                            behavior: ScrollConfiguration.of(context)
+                                .copyWith(scrollbars: false),
+                            // The grid's rows and gap, so they line up.
+                            child: CustomScrollView(
+                              controller: _labelVScroll,
+                              physics: const NeverScrollableScrollPhysics(),
+                              slivers: [
+                                GapExtentList(
+                                  rowExtent: _rowHeight,
+                                  gapAfter: gapRow,
+                                  gapExtent: gap,
+                                  delegate: SliverChildBuilderDelegate(
+                                    // Always aligned to the top, so the row with
+                                    // the gap is the same widget either way.
+                                    (context, i) => Align(
+                                      alignment: Alignment.topCenter,
+                                      child: _ChannelLabel(
+                                          channel: widget.channels[i],
+                                          // The provider's numbers (Settings >
+                                          // Your provider's channel numbers),
+                                          // else the row's place.
+                                          number: _phoneColumn
+                                              ? null
+                                              : ChannelNumbers.shown(
+                                                  widget.channels, i,
+                                                  provider: providerNumbers,
+                                                  positions:
+                                                      prefs.guideChannelNumbers),
+                                          numberDigits: numberDigits,
+                                          playlistTag: _playlistTagFor(i),
+                                          moving: widget.movingChannelIds
+                                              .contains(widget.channels[i].id),
+                                          selection: widget.selection,
+                                          onTap: () =>
+                                              widget.onOpen(widget.channels[i]),
+                                          onLongPress: () => widget
+                                              .onShowOptions(widget.channels[i]),
+                                        ),
+                                    ),
+                                    childCount: widget.channels.length,
                                   ),
-                                  childCount: widget.channels.length,
                                 ),
-                              ),
-                              if (pillGap > 0)
-                                SliverToBoxAdapter(
-                                    child: SizedBox(height: pillGap)),
-                            ],
+                                if (pillGap > 0)
+                                  SliverToBoxAdapter(
+                                      child: SizedBox(height: pillGap)),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -18431,22 +19985,53 @@ class _TimelineVirtualKeyboard extends StatelessWidget {
   /// widget's instantiation site for the exact callback wiring.
   final VoidCallback onExitDown;
 
-  void _moveFocus(int rowDelta, int colDelta) {
+  void _moveFocus(int rowDelta, int colDelta, {bool wrap = false}) {
     final current = FocusManager.instance.primaryFocus;
     for (var r = 0; r < nodes.length; r++) {
       for (var c = 0; c < nodes[r].length; c++) {
         if (nodes[r][c] != current) continue;
-        final nr = r + rowDelta;
+        var nr = r + rowDelta;
         if (nr >= nodes.length) {
           onExitDown();
           return;
         }
-        final clampedR = nr.clamp(0, nodes.length - 1);
-        final clampedC = (c + colDelta).clamp(0, nodes[clampedR].length - 1);
-        nodes[clampedR][clampedC].requestFocus();
+        if (nr < 0) {
+          nr = wrap ? nodes.length - 1 : 0;
+        }
+        final rowLen = nodes[nr].length;
+        var nc = c + colDelta;
+        if (nc < 0) {
+          nc = wrap ? rowLen - 1 : 0;
+        } else if (nc >= rowLen) {
+          nc = wrap ? 0 : rowLen - 1;
+        }
+        nodes[nr][nc].requestFocus();
         return;
       }
     }
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode _, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final wrap = event is KeyDownEvent;
+    final k = event.logicalKey;
+    if (k == LogicalKeyboardKey.arrowUp) {
+      _moveFocus(-1, 0, wrap: wrap);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowDown) {
+      _moveFocus(1, 0, wrap: wrap);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowLeft) {
+      _moveFocus(0, -1, wrap: wrap);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowRight) {
+      _moveFocus(0, 1, wrap: wrap);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   void _handleKey(String value) {
@@ -18464,17 +20049,10 @@ class _TimelineVirtualKeyboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-            _moveFocus(-1, 0),
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-            _moveFocus(1, 0),
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-            _moveFocus(0, -1),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-            _moveFocus(0, 1),
-      },
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _onKeyEvent,
       child: FocusScope(
         node: scope,
         child: Column(
@@ -18874,7 +20452,9 @@ class _ChannelLabel extends StatelessWidget {
       this.numberDigits,
       this.playlistTag,
       this.moving = false,
-      this.selection});
+      this.selection,
+      this.onTap,
+      this.onLongPress});
 
   final Channel channel;
 
@@ -18895,6 +20475,13 @@ class _ChannelLabel extends StatelessWidget {
   /// Gold playlist name in the top-left corner (see
   /// _TimelineGuideState._playlistTagFor).
   final String? playlistTag;
+
+  /// Tap / left-click on the channel cell (toggles its checkbox while
+  /// selecting, finishes a move, or previews/opens the channel).
+  final VoidCallback? onTap;
+
+  /// Long-press on the channel cell (opens channel / bulk options).
+  final VoidCallback? onLongPress;
 
   /// The programme titles' size (12): 14 cut most names short (owner
   /// photo, +875).
@@ -19111,7 +20698,15 @@ class _ChannelLabel extends StatelessWidget {
         ],
       ),
     );
-    if (tag == null) return Stack(children: [marked, corner]);
+    Widget wrapTap(Widget child) => onTap == null && onLongPress == null
+        ? child
+        : GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: child,
+          );
+    if (tag == null) return wrapTap(Stack(children: [marked, corner]));
     // One strip for the playlist name and the corner, so they never
     // overlap: the name keeps its ellipsis, the corner (REC, 4K) stays.
     final tagChip = Flexible(
@@ -19135,7 +20730,7 @@ class _ChannelLabel extends StatelessWidget {
               ),
             ),
           );
-    return Stack(
+    return wrapTap(Stack(
       children: [
         marked,
         Positioned(
@@ -19160,7 +20755,7 @@ class _ChannelLabel extends StatelessWidget {
           ),
         ),
       ],
-    );
+    ));
   }
 }
 
@@ -19821,10 +21416,40 @@ class _ProgramBlockState extends State<_ProgramBlock> {
   bool _focused = false;
   final FocusNode _node = FocusNode();
 
+  /// Drawn: some of it may be on screen. Off to the side only its place and
+  /// its focus stay, so the remote still finds it. A row holds every
+  /// programme of the six-hour window: a 24/7 channel's 7-22 min episodes
+  /// are 16-50 blocks, half of them never seen, and scrolling such a group
+  /// built them all (owner, Homatics, 2026-12-21).
+  bool _drawn = true;
+  double _screenWidth = double.infinity;
+
+  /// Measured with the whole screen's width, never the guide's own: that one
+  /// changes without a scroll (the groups column slides), and a block would
+  /// be missing.
+  bool get _nearScreen {
+    if (!widget.hScroll.hasClients) return true;
+    final left = widget.hScroll.offset;
+    return widget.blockLeft < left + _screenWidth &&
+        widget.blockLeft + widget.blockWidth > left;
+  }
+
+  void _onSideScroll() {
+    if (_nearScreen != _drawn) setState(() => _drawn = !_drawn);
+  }
+
   @override
   void initState() {
     super.initState();
     widget.onRegister?.call(_node);
+    widget.hScroll.addListener(_onSideScroll);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _screenWidth = MediaQuery.sizeOf(context).width;
+    _drawn = _nearScreen;
   }
 
   @override
@@ -19835,10 +21460,16 @@ class _ProgramBlockState extends State<_ProgramBlock> {
       old.onUnregister?.call(_node);
       widget.onRegister?.call(_node);
     }
+    if (old.hScroll != widget.hScroll) {
+      old.hScroll.removeListener(_onSideScroll);
+      widget.hScroll.addListener(_onSideScroll);
+    }
+    _drawn = _nearScreen;
   }
 
   @override
   void dispose() {
+    widget.hScroll.removeListener(_onSideScroll);
     widget.onUnregister?.call(_node);
     // _focused, not _node.hasFocus: the Focus widget below may already
     // have detached the node (focus moves on in a microtask).
@@ -19873,8 +21504,32 @@ class _ProgramBlockState extends State<_ProgramBlock> {
     pos.jumpTo(widget.blockLeft.clamp(0.0, pos.maxScrollExtent));
   }
 
+  void _onFocusChange(bool f) {
+    setState(() => _focused = f);
+    // Instant, not animated — the same "jumpTo, never animateTo
+    // on a real device" reasoning as the rest of this widget;
+    // only relevant once these blocks are numerous enough to
+    // scroll. onFocusGained runs first so the vertical axis has
+    // already been edge-scrolled (see
+    // _TimelineGuideState._ensureRowVisible) by the time
+    // ensureVisible looks at it — leaving it only the horizontal
+    // axis to settle.
+    if (f) {
+      widget.onFocusGained?.call();
+      _revealHorizontally();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    // The hold and tap handling goes too: it costs more than the drawing.
+    if (!_drawn && !_focused) {
+      return Focus(
+          focusNode: _node,
+          includeSemantics: false,
+          onFocusChange: _onFocusChange,
+          child: const SizedBox.expand());
+    }
     final scheme = Theme.of(context).colorScheme;
     // Every palette now gets the same contour + gradient-sheen treatment
     // — see `_SelectableRow`'s doc comment for the full story. Originally
@@ -19909,21 +21564,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
         onHold: widget.onShowOptions,
         child: Focus(
           focusNode: _node,
-          onFocusChange: (f) {
-            setState(() => _focused = f);
-            // Instant, not animated — the same "jumpTo, never animateTo
-            // on a real device" reasoning as the rest of this widget;
-            // only relevant once these blocks are numerous enough to
-            // scroll. onFocusGained runs first so the vertical axis has
-            // already been edge-scrolled (see
-            // _TimelineGuideState._ensureRowVisible) by the time
-            // ensureVisible looks at it — leaving it only the horizontal
-            // axis to settle.
-            if (f) {
-              widget.onFocusGained?.call();
-              _revealHorizontally();
-            }
-          },
+          onFocusChange: _onFocusChange,
           // TalkBack reads the programme and its time (the painted title
           // can be scrolled out of the block).
           child: Semantics(

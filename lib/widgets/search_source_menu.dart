@@ -12,7 +12,10 @@ import 'tv_dialog_option.dart';
 /// One row of [showSearchSourceMenu].
 class SearchSourceOption {
   const SearchSourceOption(
-      {required this.source, required this.title, this.quality});
+      {required this.source,
+      required this.title,
+      this.quality,
+      this.current = false});
 
   /// The playlist's name, or "IPTV" when every copy is from one playlist.
   final String source;
@@ -22,6 +25,10 @@ class SearchSourceOption {
 
   /// The gold tag on the left ("4K DV", "FHD"), null = none.
   final String? quality;
+
+  /// The version the page shows now (Other versions): a check, and the
+  /// remote starts on the first other one.
+  final bool current;
 }
 
 /// Search's "Choose a source" (OK on a result the provider lists several
@@ -34,6 +41,7 @@ Future<int?> showSearchSourceMenu(
   required List<SearchSourceOption> options,
 }) {
   final tagged = options.any((o) => o.quality != null);
+  final start = options.indexWhere((o) => !o.current);
   return showGlassMenu<int>(
     context: context,
     builder: (ctx) => SwallowHeldActivate(
@@ -59,7 +67,7 @@ Future<int?> showSearchSourceMenu(
           for (var i = 0; i < options.length; i++)
             TvDialogOption(
               key: ValueKey('search-source-$i'),
-              autofocus: i == 0,
+              autofocus: i == (start < 0 ? 0 : start),
               onPressed: () => Navigator.pop(ctx, i),
               child: Row(
                 children: [
@@ -94,6 +102,11 @@ Future<int?> showSearchSourceMenu(
                       ],
                     ),
                   ),
+                  if (options[i].current)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 8),
+                      child: Icon(Icons.check, size: 18),
+                    ),
                 ],
               ),
             ),

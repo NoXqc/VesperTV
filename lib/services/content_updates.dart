@@ -20,6 +20,7 @@ import 'playlists_here.dart';
 import 'playlist_session.dart' show PlaylistSession;
 import 'playlist_dns.dart';
 import 'playlist_wireguard.dart';
+import 'update_parts.dart';
 
 /// Settings > Profiles & startup > Startup > Update while VesperTV is
 /// closed (Android, opt-in, device-only). An hourly WorkManager job
@@ -468,23 +469,28 @@ class ContentDue {
   /// Playlist id -> when the job syncs it next: [earlyFor] before its full
   /// sync is due. Only enabled Xtream playlists and M3U links sync
   /// (`PlaylistSession.needsFullSync`; a playlist from a file never does).
-  static Map<String, DateTime> playlists(StorageService storage) => {
-        for (final p in storage.getPlaylists())
-          if (PlaylistsHere.used(storage, p) && p.isXtream)
-            p.id: _xtreamDue(storage, p)
-          else if (PlaylistsHere.used(storage, p) &&
-              updatesOnSchedule(p) &&
-              closedAppM3u(storage, p))
-            p.id: _m3uDue(storage, p),
-      };
+  static Map<String, DateTime> playlists(StorageService storage) {
+    final due = <String, DateTime>{};
+    for (final p in storage.getPlaylists()) {
+      if (!PlaylistsHere.used(storage, p)) continue;
+      if (p.isXtream) {
+        // A login with every part switched off is never due.
+        final at = _xtreamDue(storage, p);
+        if (at != null) due[p.id] = at;
+      } else if (updatesOnSchedule(p) && closedAppM3u(storage, p)) {
+        due[p.id] = _m3uDue(storage, p);
+      }
+    }
+    return due;
+  }
 
-  /// An Xtream login's next update; an account the panel called not active
-  /// waits `PlaylistSession.inactiveWait` from then.
-  static DateTime _xtreamDue(StorageService storage, PlaylistProfile p) {
-    final due = storage
-            .getLastFullSyncAt(p.id)
-            ?.add(p.syncInterval - earlyFor(p.syncInterval)) ??
-        _overdue;
+  /// An Xtream login's next update: the earliest of its parts (Live TV on
+  /// its own interval when it has one, Movies and TV Shows on the playlist's
+  /// `UpdateSchedule`); null = every part is switched off. An account the
+  /// panel called not active waits `PlaylistSession.inactiveWait` from then.
+  static DateTime? _xtreamDue(StorageService storage, PlaylistProfile p) {
+    final due = UpdateSchedule.nextDue(storage, p, early: earlyFor);
+    if (due == null) return null;
     final inactive = storage.getXtreamInactiveAt(p.id);
     final retry = inactive?.add(PlaylistSession.inactiveWait);
     return retry != null && retry.isAfter(due) ? retry : due;

@@ -8,6 +8,7 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/screens/settings/settings_catalog.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/playback_service.dart';
+import 'package:nox_iptv/services/remote_buttons.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/live_resume_hint.dart';
 import 'package:provider/provider.dart';
@@ -28,6 +29,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     storage = ZapStorage();
     await storage.init();
+    RemoteButtons.instance.attach(storage);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMessageHandler(
             'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
@@ -35,8 +37,14 @@ void main() {
     playback = PlaybackService(storage, GuidePlaylist(storage));
     LiveResumeHint.pillEnabled.value = true;
     LiveResumeHint.pillPlace.value = 'middle';
+    LiveResumeHint.holdRight.value = true;
+    LiveResumeHint.resumeArrow.value = ResumeArrow.holdRight;
+    LiveResumeHint.inLiveGuide.value = false;
   });
   tearDown(() {
+    LiveResumeHint.holdRight.value = true;
+    LiveResumeHint.resumeArrow.value = ResumeArrow.holdRight;
+    LiveResumeHint.inLiveGuide.value = false;
     LiveResumeHint.pillEnabled.value = true;
     LiveResumeHint.pillPlace.value = 'middle';
     playback.dispose();
@@ -205,6 +213,41 @@ void main() {
     expect(find.byIcon(Icons.keyboard_arrow_right), findsOneWidget);
   });
 
+  // Owner, 2026-12-20: users find holding Right not intuitive; a remote
+  // button can resume instead, and the hold can be turned off.
+  test('Hold Right to resume: on by default, stored', () async {
+    expect(storage.getHoldRightResume(), isTrue);
+    await storage.setHoldRightResume(false);
+    expect(storage.getHoldRightResume(), isFalse);
+  });
+
+  testWidgets('hold off: the pill names the channel without the hold hint',
+      (tester) async {
+    LiveResumeHint.holdRight.value = false;
+    await pump(tester);
+    expect(find.text('Test channel'), findsOneWidget);
+    expect(find.text('Hold '), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_right), findsNothing);
+  });
+
+  testWidgets('hold off: holding Right opens nothing', (tester) async {
+    LiveResumeHint.holdRight.value = false;
+    await pump(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    // A pushed player would be a second page (and fail without providers).
+    expect(find.byType(Scaffold), findsOneWidget);
+  });
+
+  test('a remote button with nothing on screen to resume does nothing', () {
+    expect(LiveResumeHint.resumeNow(), isFalse);
+  });
+
   test('the place is stored; anything unknown reads as the middle', () async {
     expect(storage.getResumePillPlace(), 'middle');
     await storage.setResumePillPlace('right');
@@ -261,6 +304,184 @@ void main() {
     testWidgets('hidden while the reminder is off', (tester) async {
       await storage.setShowResumePill(false);
       expect(await row(tester), isNull);
+    });
+  });
+
+  group('Resume preview channel to full screen (arrow remapper)', () {
+    test('defaults to hold_right, persists, and syncs with Hold Right toggle',
+        () async {
+      expect(storage.getResumeArrow(), 'hold_right');
+      await storage.setResumeArrow('hold_left');
+      expect(storage.getResumeArrow(), 'hold_left');
+      expect(storage.getHoldRightResume(), isTrue);
+
+      await storage.setHoldRightResume(false);
+      expect(storage.getResumeArrow(), 'off');
+
+      await storage.setHoldRightResume(true);
+      expect(storage.getResumeArrow(), 'hold_right');
+
+      await storage.setResumeArrow('right');
+      expect(storage.getResumeArrow(), 'right');
+      expect(storage.getHoldRightResume(), isTrue);
+
+      await storage.setResumeArrow('back');
+      expect(storage.getResumeArrow(), 'back');
+      expect(storage.getHoldRightResume(), isTrue);
+    });
+
+    testWidgets('pill hint follows holdLeft, click right, and guide-only Back',
+        (tester) async {
+      LiveResumeHint.resumeArrow.value = ResumeArrow.holdLeft;
+      await pump(tester);
+      expect(find.text('Hold '), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_left), findsOneWidget);
+      expect(find.text(' to resume'), findsOneWidget);
+
+      LiveResumeHint.resumeArrow.value = ResumeArrow.right;
+      await tester.pump();
+      expect(find.text('Press '), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_right), findsOneWidget);
+      expect(find.text(' to resume'), findsOneWidget);
+
+      // Back only advertises "Press Back to resume" while inside the live guide.
+      LiveResumeHint.resumeArrow.value = ResumeArrow.back;
+      LiveResumeHint.inLiveGuide.value = false;
+      await tester.pump();
+      expect(find.text('Back'), findsNothing);
+      expect(find.text(' to resume'), findsNothing);
+
+      LiveResumeHint.inLiveGuide.value = true;
+      await tester.pump();
+      expect(find.text('Press '), findsOneWidget);
+      expect(find.text('Back'), findsOneWidget);
+      expect(find.text(' to resume'), findsOneWidget);
+    });
+
+    testWidgets('click arrow does not hijack while clickSuppressed is active',
+        (tester) async {
+      LiveResumeHint.resumeArrow.value = ResumeArrow.right;
+      final release = LiveResumeHint.suppressClickWhileMounted();
+      addTearDown(release);
+      await pump(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(find.byType(Scaffold), findsOneWidget);
+    });
+
+    testWidgets(
+        'Remote setting warns only for navigation/fast-scroll arrows, never for full-screen player arrows or Back',
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+        (tester) async {
+      final prefs = AppPreferences(storage);
+      await prefs.init();
+      prefs.isTelevision = true;
+      addTearDown(prefs.dispose);
+      late SettingsChoice resumeChoice;
+
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider.value(value: storage),
+          ChangeNotifierProvider.value(value: prefs),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(builder: (context) {
+              final categories =
+                  SettingsCatalog(context, refresh: () {}).build().toList();
+              for (final c in categories) {
+                for (final i in c.items) {
+                  if (i is SettingsChoice && i.id == 'resume_preview_arrow') {
+                    resumeChoice = i;
+                  }
+                }
+              }
+              return const SizedBox();
+            }),
+          ),
+        ),
+      ));
+
+      expect(resumeChoice.selected, 'hold_right');
+      expect(
+          [for (final o in resumeChoice.options) o.value],
+          [
+            'hold_right',
+            'hold_left',
+            'hold_up',
+            'hold_down',
+            'right',
+            'left',
+            'up',
+            'down',
+            'back',
+            'off',
+          ]);
+      // Hold Right carries 'Default'; Back carries 'In the live guide only'; others have no subtitle.
+      expect(resumeChoice.options.first.subtitle, 'Default');
+      expect(
+          resumeChoice.options
+              .firstWhere((o) => o.value == 'back')
+              .subtitle,
+          'In the live guide only');
+      expect(
+          resumeChoice.options
+              .where((o) => o.value != 'hold_right' && o.value != 'back')
+              .every((o) => o.subtitle == null),
+          isTrue);
+
+      // Hold Left, Hold Right (even though Hold Right in player = Sources), Back, and Off save with no warning.
+      resumeChoice.onPick('hold_left');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(storage.getResumeArrow(), 'hold_left');
+      expect(LiveResumeHint.resumeArrow.value, ResumeArrow.holdLeft);
+
+      resumeChoice.onPick('hold_right');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(storage.getResumeArrow(), 'hold_right');
+
+      resumeChoice.onPick('back');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(storage.getResumeArrow(), 'back');
+      expect(LiveResumeHint.resumeArrow.value, ResumeArrow.back);
+
+      resumeChoice.onPick('off');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(storage.getResumeArrow(), 'off');
+
+      // Picking 'right' (click navigation arrow) warns and asks to confirm.
+      resumeChoice.onPick('right');
+      await tester.pumpAndSettle();
+      expect(find.text('Navigation button'), findsOneWidget);
+      expect(find.textContaining('navigate menus and the guide'), findsOneWidget);
+
+      // Cancel keeps 'off'.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(storage.getResumeArrow(), 'off');
+
+      // Confirm saves 'right'.
+      resumeChoice.onPick('right');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(storage.getResumeArrow(), 'right');
+      expect(LiveResumeHint.resumeArrow.value, ResumeArrow.right);
+
+      // Picking 'hold_down' (fast-scroll arrow) warns about scrolling lists.
+      resumeChoice.onPick('hold_down');
+      await tester.pumpAndSettle();
+      expect(find.text('Navigation button'), findsOneWidget);
+      expect(find.textContaining('scrolls quickly through lists'), findsOneWidget);
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(storage.getResumeArrow(), 'hold_down');
+      expect(LiveResumeHint.resumeArrow.value, ResumeArrow.holdDown);
     });
   });
 }

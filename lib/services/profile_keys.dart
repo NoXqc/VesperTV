@@ -150,6 +150,7 @@ const Set<String> profileKeyNames = {
   AppConstants.keySportsHideEmptyLeagues,
   AppConstants.keySportsHideRedZone,
   AppConstants.keySportsHideScores,
+  'vesper_v_pulse_always_show',
   AppConstants.keySportsLayout,
   AppConstants.keySportsLeagues,
   AppConstants.keySportsMode,

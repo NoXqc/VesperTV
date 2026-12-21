@@ -108,6 +108,7 @@ import '../services/ios_pip.dart';
 import '../services/silo_api.dart';
 import '../services/tuliprox.dart';
 import '../widgets/top_notice_overlay.dart';
+import '../utils/desktop_controls_auto_hide.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/video_fit.dart';
 import 'desktop_multiview_screen.dart';
@@ -587,6 +588,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       });
       return;
     }
+    if (_desktopBar) {
+      if (!_controlsVisible) setState(() => _controlsVisible = true);
+      _armDesktopHide();
+      return;
+    }
     final flashing = _zapHud != null;
     if (_controlsVisible && !flashing) return;
     _zapHud?.cancel();
@@ -601,18 +607,55 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _zapHud?.cancel();
     _zapHud = null;
     _tvZapInfo = false;
+    _desktopHide.cancel();
   }
 
   /// A TV remote (Apple TV), not a mouse and keyboard: the bar hides when
   /// nothing on it has focus, OK opens it on Play / Pause, and it hides
-  /// again by itself ([_armTvBarIdle]). A computer's bar shows from the
-  /// start and stays. Discord (Apple TV, 2026-11-20): the bar was on screen
-  /// with the picture holding the remote, so every arrow changed channel
-  /// or opened the side panel instead of moving along it.
+  /// again by itself ([_armTvBarIdle]). A computer's bar shows for 3 s when
+  /// opened and hides while playing, reappearing on a click ([_desktopHide]).
+  /// Discord (Apple TV, 2026-11-20): the bar was on screen with the picture
+  /// holding the remote, so every arrow changed channel or opened the side
+  /// panel instead of moving along it.
   bool get _tv => context.read<AppPreferences>().isTelevision;
 
   /// A TV remote's layout (Apple TV): Android TV's bars, see [_tvOptions].
   bool get _tvRemote => _tv && !_touch;
+
+  /// Computer (Windows / macOS / Linux): mouse & keyboard bar, auto-hidden
+  /// after 3 s while playing and shown again on click.
+  bool get _desktopBar => !_touch && !_tv;
+
+  late final DesktopControlsAutoHide _desktopHide = DesktopControlsAutoHide(
+    onHide: () {
+      if (!mounted || !_desktopBar || !_controlsVisible) return;
+      final inBar = _rootFocus.hasFocus && !_rootFocus.hasPrimaryFocus;
+      setState(() => _controlsVisible = false);
+      if (inBar) _rootFocus.requestFocus();
+    },
+    isPlaying: () => mounted && _player.state.playing,
+    isObstructed: () =>
+        !mounted ||
+        _sourceDrawerOpen ||
+        ModalRoute.isCurrentOf(context) == false,
+  );
+
+  void _armDesktopHide() {
+    if (!_desktopBar) return;
+    _desktopHide.arm(controlsVisible: _controlsVisible);
+  }
+
+  /// Keeps the computer control bar up while clicking buttons or dragging a
+  /// slider, and restarts the 3 s countdown on release (never on hover).
+  Widget _keepDesktopBarUp(Widget child) => Listener(
+        onPointerDown: (_) =>
+            _desktopHide.pointerDown(controlsVisible: _controlsVisible),
+        onPointerUp: (_) =>
+            _desktopHide.pointerUp(controlsVisible: _controlsVisible),
+        onPointerCancel: (_) =>
+            _desktopHide.pointerUp(controlsVisible: _controlsVisible),
+        child: child,
+      );
 
   /// Remote, live: the info bar shows (a zap, or OK).
   bool get _tvInfoBarShown =>
@@ -636,6 +679,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       }
     });
     _armTvBarIdle();
+    _armDesktopHide();
     // A game may have started since this channel was looked up.
     _checkGame();
   }
@@ -1062,6 +1106,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     if (sources == null || _sourceDrawerOpen) return;
     final channelId = _currentChannel.id;
     _sourceBackGuard.opened();
+    _stopZapHud();
     setState(() {
       _controlsVisible = false;
       _tvOptions = false;
@@ -1100,6 +1145,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     final queue = _queue;
     final channelId = _currentChannel.id;
     _sourceBackGuard.opened();
+    _stopZapHud();
     setState(() {
       _controlsVisible = false;
       _tvOptions = false;
@@ -1139,6 +1185,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     final manager = context.read<PlaylistManager>();
     final id = _currentChannel.id;
     _sourceBackGuard.opened();
+    _stopZapHud();
     setState(() {
       _controlsVisible = false;
       _tvOptions = false;
@@ -1232,6 +1279,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// recovery path this app fully controls, regardless of the exact
   /// low-level ffmpeg cause.
   StreamSubscription<bool>? _completedSubscription;
+  StreamSubscription<bool>? _playingSubscription;
 
   /// The live list's 4K tag ([Real4kChannels]): mpv reports the decoded
   /// size whenever it changes, channel switches included.
@@ -1489,6 +1537,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         ]));
       });
       _armTouchHide();
+    } else if (_desktopBar) {
+      _armDesktopHide();
     }
   }
 
@@ -1509,6 +1559,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _completedSubscription = _player.stream.completed.listen((completed) {
       // mpv is stopped on purpose while Apple's player has the stream.
       if (completed && mounted && !_isLive && !_inPip) _resumeAfterCut();
+    });
+    _playingSubscription = _player.stream.playing.listen((playing) {
+      if (!mounted || !_desktopBar) return;
+      _desktopHide.onPlayingChanged(playing, controlsVisible: _controlsVisible);
     });
     _errorSubscription = _player.stream.error.listen(_onPlayerError);
     _upNextSubscription = _player.stream.position.listen(_checkUpNext);
@@ -1640,6 +1694,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   Future<void> _stopListeningToPlayer() async {
     await _heightSubscription?.cancel();
     await _completedSubscription?.cancel();
+    await _playingSubscription?.cancel();
     await _errorSubscription?.cancel();
     await _upNextSubscription?.cancel();
     await _aetherFailures?.cancel();
@@ -1647,6 +1702,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _aetherInfoOff = null;
     _heightSubscription = null;
     _completedSubscription = null;
+    _playingSubscription = null;
     _errorSubscription = null;
     _upNextSubscription = null;
     _aetherFailures = null;
@@ -1946,6 +2002,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     final fit = prefs.videoFit.next;
     prefs.setVideoFit(fit);
     _armTouchHide();
+    _armDesktopHide();
     _fitPillTimer?.cancel();
     setState(() {
       _fitPill = fit;
@@ -2376,6 +2433,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     Tuliprox.instance.fallbackNotice.removeListener(_onTuliproxFallback);
     Tuliprox.instance.eventNotice.removeListener(_onTuliproxEvent);
     _touchHide?.cancel();
+    _desktopHide.dispose();
     _fitPillTimer?.cancel();
     if (_touch) {
       if (_inPip || _pipStarting) unawaited(IosPip.stop());
@@ -2398,6 +2456,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       _reportStopped();
     }
     _completedSubscription?.cancel();
+    _playingSubscription?.cancel();
     _heightSubscription?.cancel();
     _aetherFailures?.cancel();
     _aetherInfoOff?.call();
@@ -4763,9 +4822,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           focusNode: _rootFocus,
           autofocus: true,
           onKeyEvent: (_, event) {
-            // Remote: any key while the bar has focus keeps it up.
-            if (_tv && event is KeyDownEvent && !_rootFocus.hasPrimaryFocus) {
-              _armTvBarIdle();
+            // Remote / computer: any key while the bar has focus keeps it up.
+            if (event is KeyDownEvent && !_rootFocus.hasPrimaryFocus) {
+              if (_tv) _armTvBarIdle();
+              _armDesktopHide();
             }
             // Remote, Up / Down in the bar or the options row (Android's
             // flow): Down from the bar = the options row, Up there = the
@@ -5067,7 +5127,14 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               }
               _stopZapHud();
               setState(() => _controlsVisible = !_controlsVisible);
+              if (!_controlsVisible &&
+                  _desktopBar &&
+                  _rootFocus.hasFocus &&
+                  !_rootFocus.hasPrimaryFocus) {
+                _rootFocus.requestFocus();
+              }
               _armTouchHide();
+              _armDesktopHide();
               // Game stats (iPhone More, the computers' bar): a game may
               // have started since this channel was looked up.
               if (_controlsVisible) _checkGame();
@@ -5158,7 +5225,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       top: 0,
                       left: 0,
                       right: 0,
-                      child: Container(
+                      child: _keepDesktopBarUp(Container(
                         padding: const EdgeInsets.fromLTRB(8, 8, 16, 24),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -5179,13 +5246,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                             onPressed: _handleBack,
                           ),
                         ),
-                      ),
+                      )),
                     ),
                   Positioned(
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    child: Container(
+                    child: _keepDesktopBarUp(Container(
                       padding: const EdgeInsets.fromLTRB(16, 28, 16, 12),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -5198,7 +5265,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                         ),
                       ),
                       child: _buildBar(playlist),
-                    ),
+                    )),
                   ),
                   if (_isLive && !_inCatchup && !_panelOpen)
                     Positioned(
@@ -5210,7 +5277,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       child: Center(
                         child: ExcludeFocus(
                             excluding: _tv,
-                            child: PlayerSidePanelTab(onTap: _openPanel)),
+                            child: _keepDesktopBarUp(
+                                PlayerSidePanelTab(onTap: _openPanel))),
                       ),
                     ),
                 ],

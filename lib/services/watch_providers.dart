@@ -16,6 +16,10 @@ import '../utils/title_search.dart';
 import 'app_database_open.dart';
 import 'tmdb_enrichment_service.dart';
 
+/// One streaming service's logo: its brand ([StreamingBrands.brand]) and
+/// TMDB's file ("/abc.jpg").
+typedef ServiceLogo = ({String name, String path});
+
 /// A catalog title to find on TMDB by name ([WatchProviders.searchMany]):
 /// [key] = its cache key (the cleaned title's key and the year).
 typedef WatchTitle = ({String key, String title, int? year});
@@ -451,6 +455,57 @@ class WatchProviders {
     );
   }
 
+  /// The streaming services of [country] with TMDB's logo of each, one per
+  /// brand ([StreamingBrands]), most used first. Throws when TMDB doesn't
+  /// answer.
+  Future<List<ServiceLogo>> serviceLogos(String country) async {
+    final key = (apiKey() ?? '').trim();
+    if (key.isEmpty) return const [];
+    // Brand -> its best entry: the service itself before a plan with ads or
+    // a channel resold elsewhere, then TMDB's own order.
+    final best = <String, ({String name, String path, bool own, int at})>{};
+    for (final kind in const ['movie', 'tv']) {
+      await _slot();
+      final response = await _client
+          .get(Uri.parse('$_base/watch/providers/$kind').replace(
+              queryParameters: {'api_key': key, 'watch_region': country}))
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) {
+        throw Exception('TMDB HTTP ${response.statusCode}');
+      }
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      final results = data is Map ? data['results'] : null;
+      for (final e in results is List ? results : const []) {
+        if (e is! Map) continue;
+        final name = e['provider_name'];
+        final path = e['logo_path'];
+        if (name is! String || name.trim().isEmpty) continue;
+        if (path is! String || !path.startsWith('/')) continue;
+        final brand = StreamingBrands.brand(name);
+        final id = StreamingBrands.fold(brand);
+        final at = e['display_priority'];
+        final entry = (
+          name: brand,
+          path: path,
+          own: !StreamingBrands.isVariant(name),
+          at: at is int ? at : 1 << 20,
+        );
+        final had = best[id];
+        if (had == null ||
+            (entry.own && !had.own) ||
+            (entry.own == had.own && entry.at < had.at)) {
+          best[id] = entry;
+        }
+      }
+    }
+    final list = best.values.toList()
+      ..sort((a, b) {
+        final byPlace = a.at.compareTo(b.at);
+        return byPlace != 0 ? byPlace : a.name.compareTo(b.name);
+      });
+    return [for (final e in list) (name: e.name, path: e.path)];
+  }
+
   /// [ids]' offers in [country]: the cache first, then TMDB, [concurrency]
   /// at a time. [stop] true: no further request starts. Without a TMDB key
   /// only the cache answers (the rest is [WatchLookup.failed]).
@@ -749,6 +804,11 @@ class StreamingBrands {
   /// "+" reads as "plus", then [TitleSearch.fold].
   static String fold(String name) =>
       TitleSearch.fold(name.replaceAll('+', ' plus '));
+
+  /// Whether TMDB's [name] is a plan with ads or a resold channel, not the
+  /// service itself (their logos wear a second badge).
+  static bool isVariant(String name) =>
+      _reseller.hasMatch(name.trim()) || _withAds.hasMatch(name.trim());
 
   /// The one brand of TMDB's provider name [name]: a plan with ads and a
   /// channel resold through Amazon / Apple TV / Roku are the service itself;
