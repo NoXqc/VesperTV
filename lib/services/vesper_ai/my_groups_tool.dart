@@ -79,7 +79,8 @@ final _myGroupsTool = VesperTool(
       'down / before / after target / position), and reorder places a list '
       'of own groups and/or provider categories first (order), moves all own '
       'groups above or below provider categories (own_position: top / '
-      'bottom), or resets (reset: true). streaming: where up to 100 '
+      'bottom), or resets (reset: true). icon: a group\'s small icon '
+      '(icon). streaming: where up to 100 '
       'titles stream in the viewer\'s country (TMDB watch providers, data by '
       'JustWatch; needs the viewer\'s TMDB key). sort_by_service: the app '
       'sorts a category, several or the whole section into one group per '
@@ -104,6 +105,7 @@ final _myGroupsTool = VesperTool(
           'move',
           'reorder',
           'rename',
+          'icon',
           'categories',
           'titles',
           'streaming',
@@ -150,6 +152,13 @@ final _myGroupsTool = VesperTool(
         'type': 'boolean',
         'description': 'tab movies / series, reorder: true resets to the '
             'default order (own groups first, then provider categories).',
+      },
+      'icon': {
+        'type': 'string',
+        'description': 'tab movies / series, icon: automatic (the service\'s '
+            'logo when the group is one), a streaming service\'s name (its '
+            'logo), a picture link (https://...) or a symbol: '
+            '${GroupIcon.symbols.keys.join(', ')}.',
       },
       'category': {
         'type': 'string',

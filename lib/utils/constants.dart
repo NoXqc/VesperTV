@@ -1218,6 +1218,10 @@ class AppConstants {
   /// ProgrammeArt's saved matches (this device only, never transferred).
   static const String keyProgrammeArtCache = 'vesper_programme_art_cache';
 
+  /// The streaming services' logos (`StreamingLogos`): a cache of TMDB's
+  /// list (this device only, never transferred).
+  static const String keyStreamingLogos = 'vesper_streaming_logos';
+
   /// Settings > Appearance > Live TV > Channel name width (per viewer,
   /// 'normal' / 'wide' / 'wider'): the Timeline's channel column 1x / 1.3x /
   /// 1.6x so long names fit (Discord suggestion, owner's photo 2026-12-04).

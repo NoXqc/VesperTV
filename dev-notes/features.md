@@ -2727,3 +2727,22 @@ VOD and Series are fairly stable ... Live TV requires multiple updates through t
   `live_last_updated` per Xtream playlist, vesper_help "content_update_time".
 - Tests: test/update_parts_test.dart (26: the profile JSON, due times, real session runs against a fake provider counting
   `player_api.php` actions, the manager's launch / closed-app / set-time / Update Content paths).
+## Icons / service logos of the own Movies / TV Shows groups (2026-12-20, Claude, `claude/group-logos`)
+Kal-el23 (Discord): "the group feature is dope! ... an option to use the streaming service logo or just the regular four
+squares?"; owner: "the small icon to the left of each groups. He'd like a way to modify them and add logos ... when you ask
+the AI to filter your movie groups into streaming groups".
+- `VodGroup.icon` (JSON `i`, only when chosen; `lib/utils/group_icon.dart`): null = automatic, `sym:<id>` (16 symbols),
+  `tmdb:/<file>` (a service logo), `http(s)://` (own picture). `GroupIcon.clean` drops anything else to automatic. Synced
+  with the groups; an older build ignores it and drops it when it saves the groups.
+- Automatic: the logo of `VodGroup.logoService` = the sort's service (a renamed group keeps it), else the group's name
+  ("Netflix" made by hand); never for Other services / Not on a streaming service; no logo = the bookmark as before.
+- `StreamingLogos` (lib/services/streaming_logos.dart): TMDB `/watch/providers/movie` + `/tv` for the viewer's country with
+  the viewer's own key (`WatchProviders.serviceLogos`: one per `StreamingBrands` brand, the service itself before its plans
+  with ads / resold channels), 30 days on the device (`vesper_streaming_logos`, never synced), a failure tried again after
+  10 min. The pictures (image.tmdb.org, w92) need no key, so a picked logo shows on a device without one.
+- `GroupIconView` (row: a symbol's place, drawn 6 px larger so names stay in line; the symbol while loading / on an error),
+  `pickGroupIcon` (hold OK > Icon...: Automatic, symbols, the 60 most used services with the focused one's name, Picture
+  link...). AI `my_groups` action `icon` (automatic / symbol / service name / link), `list` shows it; vesper_help vod_groups.
+- Not done: live groups, the provider's own categories (still the four squares), the group's poster-row title.
+- Shared Dart, every platform. Tests: group_icon_test, tv_own_vod_groups_test (+1), vod_groups_tool_test (+1). Not run on
+  a device or against the real TMDB list.

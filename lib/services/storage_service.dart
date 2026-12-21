@@ -2226,6 +2226,12 @@ class StorageService {
   Future<void> setProgrammeArtCache(String value) =>
       _prefs.setString(AppConstants.keyProgrammeArtCache, value);
 
+  /// `StreamingLogos`' saved list (JSON).
+  String? getStreamingLogos() =>
+      _prefs.getString(AppConstants.keyStreamingLogos);
+  Future<void> setStreamingLogos(String value) =>
+      _prefs.setString(AppConstants.keyStreamingLogos, value);
+
   /// 'normal', 'wide' or 'wider'.
   String getGuideNameWidth() =>
       _guideString(AppConstants.keyGuideNameWidth) ?? 'normal';
@@ -3640,6 +3646,7 @@ class StorageService {
     AppConstants.keyM3uEntries,
     // TMDB programme pictures found on this device: a cache.
     AppConstants.keyProgrammeArtCache,
+    AppConstants.keyStreamingLogos,
     AppConstants.keyXtreamListFailed,
     AppConstants.keyGameReminders,
     AppConstants.keyProgrammeReminders,

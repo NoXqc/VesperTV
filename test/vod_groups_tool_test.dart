@@ -167,6 +167,27 @@ void main() {
     expect(f.manager.vodGroupTitles('vod'), ['Disney+']);
   });
 
+  test('icon: a symbol, a link, a service\'s logo needs the key, automatic',
+      () async {
+    await call({'action': 'create', 'group': 'Netflix'});
+    Future<Map<String, Object?>> icon(String? to) => call(
+        {'action': 'icon', 'group': 'netflix', if (to != null) 'icon': to});
+    expect((await icon('Star'))['icon'], 'sym:star');
+    expect(f.manager.vodGroupNamed('vod', 'Netflix')!.icon, 'sym:star');
+    final list = await call({'action': 'list'});
+    expect(((list['groups'] as List).single as Map)['icon'], 'sym:star');
+    expect((await icon('https://x.example/n.png'))['icon'],
+        'https://x.example/n.png');
+    expect((await icon(null))['error'], contains('Give icon'));
+    expect((await icon('Netflix'))['error'], contains('TMDB key'),
+        reason: 'no logo list here');
+    expect(f.manager.vodGroupNamed('vod', 'Netflix')!.icon,
+        'https://x.example/n.png',
+        reason: 'a refusal changes nothing');
+    expect((await icon('automatic'))['icon'], 'automatic');
+    expect(f.manager.vodGroupNamed('vod', 'Netflix')!.icon, isNull);
+  });
+
   test('tab series: shows, refs of their own kind only', () async {
     final page =
         await box.call('my_groups', {'tab': 'series', 'action': 'titles'});

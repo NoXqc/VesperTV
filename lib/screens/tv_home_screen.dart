@@ -15,6 +15,8 @@ import '../widgets/channel_link_dialog.dart';
 import '../widgets/game_poster.dart';
 import '../widgets/programme_art_view.dart';
 import '../widgets/glass_menu.dart';
+import '../widgets/group_icon_picker.dart';
+import '../widgets/group_icon_view.dart';
 import '../widgets/group_multi_pick.dart';
 import '../utils/focus_look.dart';
 import '../utils/frost_look.dart';
@@ -96,6 +98,7 @@ import '../utils/scroll_safety.dart';
 import '../utils/live_group_sort.dart';
 import '../utils/favorite_live_sort.dart';
 import '../utils/group_colors.dart';
+import '../utils/group_icon.dart';
 import '../services/live_group_styles.dart';
 import '../services/programme_search.dart';
 import '../widgets/live_style_picker.dart';
@@ -1581,6 +1584,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               child: Text(tr('Rename…')),
             ),
             TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('icon'),
+              child: Text(tr('Icon…')),
+            ),
+            TvDialogOption(
               onPressed: () => Navigator.of(context).pop('delete_group'),
               child: Text(tr('Delete this group')),
             ),
@@ -1624,6 +1631,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           return;
         }
         setState(() => _focusGroupKeyOnBuild = _groupKey(_myVodGroupsId, to));
+      case 'icon':
+        final icon = await pickGroupIcon(context, title, group.icon);
+        if (icon == null || !mounted) return;
+        await playlist.setVodGroupIcon(kind, title, icon.icon);
       case 'delete_group':
         await playlist.deleteVodGroup(kind, title);
         if (!mounted) return;
@@ -1645,7 +1656,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final rowKey = _groupKey(_myVodGroupsId, g.title);
     return _GroupRow(
       key: ValueKey(rowKey),
-      icon: Icons.bookmarks_rounded,
+      icon: GroupIcon.fallback,
+      // Its own logo / symbol (Icon…), else the service's logo.
+      iconBuilder: (size, color) => GroupIconView(
+          icon: g.icon, service: g.logoService, size: size, color: color),
       label: g.title,
       count: showCounts ? g.count : null,
       selected: false,
@@ -15673,10 +15687,14 @@ class _GroupRow extends StatefulWidget {
     this.liveStyleId,
     this.detail,
     this.iconWrap,
+    this.iconBuilder,
   });
 
   final IconData icon;
   final String label;
+
+  /// Drawn instead of [icon] (an own Movies / TV Shows group's logo).
+  final Widget Function(double size, Color color)? iconBuilder;
 
   /// Select… on the groups column: the row's icon, or its tick while
   /// selecting ([_GroupSelectionIcon]).
@@ -15893,8 +15911,11 @@ class _GroupRowState extends State<_GroupRow> {
     final plainIcon = Stack(
       clipBehavior: Clip.none,
       children: [
-        Icon(widget.moving ? Icons.swap_vert : widget.icon,
-            color: iconColor, size: _rowIconSize),
+        if (widget.iconBuilder != null && !widget.moving)
+          widget.iconBuilder!(_rowIconSize, iconColor)
+        else
+          Icon(widget.moving ? Icons.swap_vert : widget.icon,
+              color: iconColor, size: _rowIconSize),
         if (widget.isFavorited)
           Positioned(
             right: -4,

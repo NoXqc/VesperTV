@@ -68,6 +68,7 @@ import 'services/remote_assist/assist_host.dart';
 import 'services/remote_buttons.dart';
 import 'services/channel_numbers.dart';
 import 'services/startup_jobs.dart';
+import 'services/streaming_logos.dart';
 import 'services/streaming_sort_job.dart';
 import 'services/watch_providers.dart';
 import 'services/user_activity.dart';
@@ -1851,6 +1852,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // launch settled.
       final watchProviders = WatchProviders.instance ??=
           WatchProviders(apiKey: _storage.getTmdbApiKey);
+      StreamingLogos.instance ??=
+          StreamingLogos(storage: _storage, providers: watchProviders);
       final sortJob = StreamingSortJob.instance ??= StreamingSortJob(
           playlist: _playlistManager,
           storage: _storage,

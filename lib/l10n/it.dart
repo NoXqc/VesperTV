@@ -7062,6 +7062,23 @@ const Map<String, String> kIt = {
       "Su nessun servizio di streaming",
   "Show the provider's categories again":
       "Mostra di nuovo le categorie del provider",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Icona…",
+  "Group icon":
+      "Icona del gruppo",
+  "Picture link…":
+      "Link a un’immagine…",
+  "Picture link (https://…)":
+      "Link a un’immagine (https://…)",
+  "That isn't a picture link (https://…).":
+      "Non è un link a un’immagine (https://…).",
+  "Streaming services":
+      "Servizi di streaming",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Aggiungi la tua chiave TMDB nelle Impostazioni per vedere i loghi dei servizi di streaming.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "Impossibile caricare i loghi dei servizi di streaming. Riprova più tardi.",
   "Stop sorting titles":
       "Interrompi l'ordinamento dei titoli",
   "{group} deleted. Its titles stay in their categories.":

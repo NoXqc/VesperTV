@@ -6894,6 +6894,23 @@ const Map<String, String> kPl = {
       "W żadnym serwisie streamingowym",
   "Show the provider's categories again":
       "Pokaż ponownie kategorie dostawcy",
+  // An own group's icon (hold OK > Icon…).
+  "Icon…":
+      "Ikona…",
+  "Group icon":
+      "Ikona grupy",
+  "Picture link…":
+      "Link do obrazu…",
+  "Picture link (https://…)":
+      "Link do obrazu (https://…)",
+  "That isn't a picture link (https://…).":
+      "To nie jest link do obrazu (https://…).",
+  "Streaming services":
+      "Serwisy streamingowe",
+  "Add your TMDB key in Settings to see the streaming services' logos.":
+      "Dodaj swój klucz TMDB w Ustawieniach, aby zobaczyć logo serwisów streamingowych.",
+  "Couldn't load the streaming services' logos. Try again later.":
+      "Nie udało się wczytać logo serwisów streamingowych. Spróbuj ponownie później.",
   "Stop sorting titles":
       "Zatrzymaj sortowanie tytułów",
   "{group} deleted. Its titles stay in their categories.":

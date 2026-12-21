@@ -124,6 +124,12 @@ Future<String?> askGroupRename(BuildContext context, String current) =>
     _askNewName(context, current,
         title: tr('Rename group'), label: tr('Group name'));
 
+/// Hold OK on an own Movies / TV Shows group > Icon… > Picture link…: the
+/// link typed, or null.
+Future<String?> askGroupIconLink(BuildContext context, String current) =>
+    _askNewName(context, current,
+        title: tr('Group icon'), label: tr('Picture link (https://…)'));
+
 Future<String?> _askNewName(BuildContext context, String current,
     {required String title, required String label}) async {
   final controller = TextEditingController(text: current);
