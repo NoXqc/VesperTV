@@ -63,6 +63,19 @@ class LiveResumeHint extends StatefulWidget {
   /// hold-Right gesture keeps working.
   static final ValueNotifier<bool> pillEnabled = ValueNotifier(true);
 
+  /// Settings > Playback > "Hold Right to resume" (on by default). Users
+  /// found a hold not intuitive (owner, 2026-12-20): off, Right is only
+  /// Right, and a learned remote button set to "Resume the last channel"
+  /// ([resumeNow]) does it instead.
+  static final ValueNotifier<bool> holdRight = ValueNotifier(true);
+
+  static _LiveResumeHintState? _active;
+
+  /// A remote button's "Resume the last channel": what holding Right does.
+  /// False = nothing to resume (nothing in the background, or it's already
+  /// full screen).
+  static bool resumeNow() => _active?._resumeNow() ?? false;
+
   /// Settings > Playback > "Reminder position": 'middle' (bottom middle,
   /// the default), 'right' or 'left' (24 px from that edge). Device-only,
   /// like the switch; the pill moves at once.
@@ -134,6 +147,16 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
     // nor a fully non-blocking observer actually work for Right
     // specifically, and what this does instead.
     FocusManager.instance.addEarlyKeyEventHandler(_handleGlobalKey);
+    LiveResumeHint.holdRight.addListener(_onHiddenChanged);
+    LiveResumeHint._active = this;
+  }
+
+  bool _resumeNow() {
+    if (!mounted || !_canResume || _textFieldFocused) return false;
+    final channel = _resumableChannel;
+    if (channel == null) return false;
+    unawaited(_open(channel));
+    return true;
   }
 
   void _onPlaybackChanged() {
@@ -150,6 +173,8 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
     LiveResumeHint.pillEnabled.removeListener(_onHiddenChanged);
     LiveResumeHint.pillPlace.removeListener(_onHiddenChanged);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleGlobalKey);
+    LiveResumeHint.holdRight.removeListener(_onHiddenChanged);
+    if (LiveResumeHint._active == this) LiveResumeHint._active = null;
     _holdTimer?.cancel();
     super.dispose();
   }
@@ -249,6 +274,7 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
       _holdTimer?.cancel();
       _holdTimer = null;
     }
+    if (!LiveResumeHint.holdRight.value) return KeyEventResult.ignored;
     if (!_canResume || _textFieldFocused) return KeyEventResult.ignored;
     if (event.logicalKey != LogicalKeyboardKey.arrowRight)
       return KeyEventResult.ignored;
@@ -308,7 +334,11 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
         context,
         GestureDetector(
           onTap: _resume,
-          child: ResumePill(name: channel.name, hint: ResumePill.holdRight()),
+          child: ResumePill(
+              name: channel.name,
+              hint: LiveResumeHint.holdRight.value
+                  ? ResumePill.holdRight()
+                  : const SizedBox.shrink()),
         ));
   }
 }

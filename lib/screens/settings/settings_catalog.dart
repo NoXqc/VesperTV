@@ -3503,6 +3503,18 @@ class SettingsCatalog {
                       LiveResumeHint.pillEnabled.value = v;
                       await _storage.setShowResumePill(v);
                     })),
+            if (!usesMediaKit)
+              SettingsToggle(
+                  id: 'hold_right_resume',
+                  icon: Icons.keyboard_arrow_right,
+                  title: tr('Hold Right to resume'),
+                  help: tr(
+                      'Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button "Resume the last channel" in Settings > Backup & devices > Remote.'),
+                  value: _storage.getHoldRightResume(),
+                  onChanged: (v) => _save(() async {
+                        LiveResumeHint.holdRight.value = v;
+                        await _storage.setHoldRightResume(v);
+                      })),
             // Only while the reminder is on (owner, 2026-12-11: "make it
             // smaller and add the option to move it. Middle bottom.
             // Bottom right").

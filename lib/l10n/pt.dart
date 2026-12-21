@@ -2267,6 +2267,11 @@ const Map<String, String> kPt = {
   "Choose a folder": "Escolher uma pasta",
   "Choose a folder…": "Escolher uma pasta…",
   "On a tall screen, like a car's": "Num ecrã vertical, como o de um carro",
+  "Resume the last channel": "Retomar o último canal",
+  "Full screen on the channel playing in the background": "Ecrã inteiro no canal a reproduzir em segundo plano",
+  "Nothing to resume.": "Nada para retomar.",
+  "Hold Right to resume": "Manter Direita para retomar",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Manter Direita abre em ecrã inteiro o canal a reproduzir em segundo plano. Desligado: Direita só move; dê «Retomar o último canal» a um botão do comando em Definições > Cópias e dispositivos > Comando.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Este ficheiro está vazio.",
   "This file is too big (over {mb} MB).":

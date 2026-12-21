@@ -514,6 +514,10 @@ class AppConstants {
       'vesper_resume_last_channel_in_guide';
   static const String keyShowResumePill = 'vesper_show_resume_pill';
 
+  /// Settings > Playback: holding Right resumes the background channel
+  /// (on by default; off = only a remote button with Resume does it).
+  static const String keyHoldRightResume = 'vesper_hold_right_resume';
+
   /// Where the resume reminder sits: 'middle' (default), 'right', 'left'.
   static const String keyResumePillPlace = 'vesper_resume_pill_place';
 

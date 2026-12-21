@@ -36,6 +36,11 @@ class RemoteAction {
         Icons.fullscreen, RemoteActionGroup.playback),
     RemoteAction('last_channel', 'Previous channel', Icons.history,
         RemoteActionGroup.playback),
+    // What holding Right does (owner, 2026-12-20: users found the hold not
+    // intuitive; Settings > Playback can turn the hold off).
+    RemoteAction('resume', 'Resume the last channel', Icons.replay,
+        RemoteActionGroup.playback,
+        help: 'Full screen on the channel playing in the background'),
     RemoteAction('channel_up', 'Channel up', Icons.keyboard_arrow_up,
         RemoteActionGroup.playback,
         help: 'In the full-screen player'),

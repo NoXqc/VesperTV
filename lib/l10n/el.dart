@@ -2220,6 +2220,11 @@ const Map<String, String> kEl = {
   "Choose a folder": "Επιλογή φακέλου",
   "Choose a folder…": "Επιλογή φακέλου…",
   "On a tall screen, like a car's": "Σε κάθετη οθόνη, όπως ενός αυτοκινήτου",
+  "Resume the last channel": "Συνέχεια του τελευταίου καναλιού",
+  "Full screen on the channel playing in the background": "Πλήρης οθόνη στο κανάλι που παίζει στο παρασκήνιο",
+  "Nothing to resume.": "Δεν υπάρχει κάτι για συνέχεια.",
+  "Hold Right to resume": "Κρατήστε Δεξιά για συνέχεια",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Κρατώντας Δεξιά ανοίγει σε πλήρη οθόνη το κανάλι που παίζει στο παρασκήνιο. Ανενεργό: το Δεξιά μόνο μετακινεί· δώστε «Συνέχεια του τελευταίου καναλιού» σε ένα κουμπί στις Ρυθμίσεις > Αντίγραφα & συσκευές > Τηλεχειριστήριο.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Αυτό το αρχείο είναι κενό.",
   "This file is too big (over {mb} MB).":

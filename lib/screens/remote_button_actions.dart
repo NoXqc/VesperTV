@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
+import '../widgets/live_resume_hint.dart';
 import '../models/channel.dart';
 import '../services/app_preferences.dart';
 import '../services/epg_service.dart';
@@ -86,6 +87,9 @@ class RemoteButtonActions {
         await playback.stop();
       case 'full_screen':
         await _fullScreen(nav);
+      case 'resume':
+        if (_player != null) return;
+        if (!LiveResumeHint.resumeNow()) toast(tr('Nothing to resume.'));
       case 'last_channel':
         final player = _player;
         if (player != null) {

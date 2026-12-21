@@ -2158,6 +2158,11 @@ const Map<String, String> kPl = {
   "Choose a folder": "Wybierz folder",
   "Choose a folder…": "Wybierz folder…",
   "On a tall screen, like a car's": "Na pionowym ekranie, np. w samochodzie",
+  "Resume the last channel": "Wznów ostatni kanał",
+  "Full screen on the channel playing in the background": "Pełny ekran kanału odtwarzanego w tle",
+  "Nothing to resume.": "Nie ma czego wznowić.",
+  "Hold Right to resume": "Przytrzymaj Prawo, aby wznowić",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Przytrzymanie Prawo otwiera na pełnym ekranie kanał odtwarzany w tle. Wyłączone: Prawo tylko przesuwa; przypisz przyciskowi pilota „Wznów ostatni kanał” w Ustawienia > Kopia i urządzenia > Pilot.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Ten plik jest pusty.",
   "This file is too big (over {mb} MB).":

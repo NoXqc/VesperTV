@@ -2262,6 +2262,11 @@ const Map<String, String> kEs = {
   "Choose a folder": "Elegir una carpeta",
   "Choose a folder…": "Elegir una carpeta…",
   "On a tall screen, like a car's": "En una pantalla vertical, como la de un coche",
+  "Resume the last channel": "Reanudar el último canal",
+  "Full screen on the channel playing in the background": "Pantalla completa en el canal que se reproduce de fondo",
+  "Nothing to resume.": "Nada que reanudar.",
+  "Hold Right to resume": "Mantén Derecha para reanudar",
+  "Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button \"Resume the last channel\" in Settings > Backup & devices > Remote.": "Mantener Derecha abre a pantalla completa el canal que suena de fondo. Desactivado: Derecha solo mueve; asigna «Reanudar el último canal» a un botón del mando en Ajustes > Copia de seguridad y dispositivos > Mando.",
   // Add Playlist > File (2026-12-05).
   "This file is empty.": "Este archivo está vacío.",
   "This file is too big (over {mb} MB).":
