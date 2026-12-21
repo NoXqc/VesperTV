@@ -1,6 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import '../../l10n/l10n.dart';
 import '../../models/sports.dart';
 import '../../models/v_pulse.dart';
 import '../../utils/time_format.dart';
+import '../team_match_card.dart' show TeamCardSweep;
 import 'pulse_card.dart';
 
 /// Bottom floating strip of live game cards for V-Pulse.
@@ -25,6 +27,7 @@ class PulseStrip extends StatefulWidget {
     required this.controller,
     this.noSignalIds = const {},
     this.nextGameStart,
+    this.entranceDelay = Duration.zero,
     this.padding = const EdgeInsets.fromLTRB(24, 0, 24, 18),
   });
 
@@ -36,6 +39,10 @@ class PulseStrip extends StatefulWidget {
   /// Optional start time of the next upcoming game when [controller.games] is
   /// empty, shown as a compact pill at the bottom.
   final DateTime? nextGameStart;
+
+  /// The cards wait this long before they rise: the screen's light
+  /// (PulseScreenLight) is still on its way down to them.
+  final Duration entranceDelay;
 
   final EdgeInsetsGeometry padding;
 
@@ -57,6 +64,13 @@ class _PulseStripState extends State<PulseStrip> {
   double _lastViewportWidth = 0;
   bool _pendingSync = false;
 
+  /// V-Pulse was just turned on: the cards make their entrance (owner,
+  /// 2026-12-21: an animation "when it get activated"). Once: a strip that
+  /// comes back later is simply there.
+  bool _entered = false;
+  Timer? _entrance;
+  Duration _wait = Duration.zero;
+
   @override
   void initState() {
     super.initState();
@@ -77,6 +91,7 @@ class _PulseStripState extends State<PulseStrip> {
   @override
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
+    _entrance?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -136,10 +151,23 @@ class _PulseStripState extends State<PulseStrip> {
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.controller;
-    if (!c.stripVisible) return const SizedBox.shrink();
+    // Hidden, not removed: the cards keep their last state, so a strip that
+    // comes back because of a goal still flashes the card that scored.
+    return Offstage(
+      offstage: !widget.controller.stripVisible,
+      child: _content(),
+    );
+  }
 
+  Widget _content() {
+    final c = widget.controller;
     final games = c.games;
+    if (games.isNotEmpty && !_entered && _entrance == null) {
+      _wait = widget.entranceDelay;
+      _entrance = Timer(_wait + PulseEntrance.total, () {
+        if (mounted) setState(() => _entered = true);
+      });
+    }
     if (games.isEmpty) {
       final next = widget.nextGameStart;
       if (next == null) return const SizedBox.shrink();
@@ -228,7 +256,7 @@ class _PulseStripState extends State<PulseStrip> {
                 final targetId = c.targetId;
                 final hideScores = c.hideScores;
 
-                return SizedBox(
+                final cards = SizedBox(
                   width: viewportWidth,
                   height: PulseStrip.cardHeight,
                   child: ListView.separated(
@@ -253,12 +281,27 @@ class _PulseStripState extends State<PulseStrip> {
                         height: PulseStrip.cardHeight,
                         rest: isTarget && !isPlaying ? c.rest : null,
                       );
-                      return _IsolatedPulseCard(
+                      return PulseEntrance(
                         key: ValueKey('pulse-card-${item.id}'),
-                        spec: spec,
+                        turn: _entered
+                            ? null
+                            : _wait +
+                                PulseEntrance.stagger *
+                                    math.min(index, maxInView),
+                        // The card the viewer is on, or moving to.
+                        lit: item.id == (targetId ?? playingId),
+                        child: _IsolatedPulseCard(spec: spec),
                       );
                     },
                   ),
+                );
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!_entered)
+                      _PulseTitle(time: _wait + PulseEntrance.total),
+                    cards,
+                  ],
                 );
               },
             ),
@@ -349,7 +392,7 @@ class _PulseCardSpec {
 /// Gives each card its own [RepaintBoundary] and caches the built subtree while
 /// [spec] compares equal, so only cards whose data actually changed redraw.
 class _IsolatedPulseCard extends StatefulWidget {
-  const _IsolatedPulseCard({super.key, required this.spec});
+  const _IsolatedPulseCard({required this.spec});
 
   final _PulseCardSpec spec;
 
@@ -383,4 +426,153 @@ class _IsolatedPulseCardState extends State<_IsolatedPulseCard> {
       ),
     );
   }
+}
+
+/// A card's entrance when V-Pulse is turned on, and its light.
+///
+/// The cards rise one after the other, then Sports Trak's light
+/// ([TeamCardSweep]) runs once round the viewer's own; later round each card
+/// they land on. Nothing repeats; in Quiet focus style or with reduced motion
+/// the cards are simply there.
+class PulseEntrance extends StatefulWidget {
+  const PulseEntrance({
+    super.key,
+    required this.turn,
+    required this.lit,
+    required this.child,
+  });
+
+  /// When it rises, from the left; null = the entrance is over.
+  final Duration? turn;
+  final bool lit;
+  final Widget child;
+
+  static const stagger = Duration(milliseconds: 110);
+  static const rise = Duration(milliseconds: 320);
+
+  /// The last card in view has risen, and the title had time to be read.
+  static final total = stagger * PulseStrip.maxVisibleCards +
+      rise +
+      const Duration(milliseconds: 700);
+
+  @override
+  State<PulseEntrance> createState() => _PulseEntranceState();
+}
+
+class _PulseEntranceState extends State<PulseEntrance>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _rise;
+  Timer? _turn;
+
+  /// Not before its turn: the light would run round a card still below.
+  late bool _up = widget.turn == null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final turn = widget.turn;
+    if (turn == null || _rise != null) return;
+    final rise =
+        _rise = AnimationController(vsync: this, duration: PulseEntrance.rise);
+    if (!TeamCardSweep.enabled(context)) {
+      rise.value = 1;
+      _up = true;
+      return;
+    }
+    _turn = Timer(turn, () {
+      if (!mounted) return;
+      rise.forward();
+      setState(() => _up = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _turn?.cancel();
+    _rise?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rise = _rise;
+    final card = TeamCardSweep(
+      focused: widget.lit && _up,
+      radius: 11,
+      child: widget.child,
+    );
+    // The same widgets above the card for its whole life: taking them away
+    // after the entrance would build the card (and its light) again.
+    return SlideTransition(
+      position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
+          CurvedAnimation(
+              parent: rise ?? kAlwaysCompleteAnimation,
+              curve: Curves.easeOutCubic)),
+      // Not drawn before its turn: it showed under the screen's edge.
+      child: Opacity(opacity: _up ? 1 : 0, child: card),
+    );
+  }
+}
+
+/// "V-PULSE" over the cards while they come in.
+class _PulseTitle extends StatefulWidget {
+  const _PulseTitle({required this.time});
+  final Duration time;
+
+  @override
+  State<_PulseTitle> createState() => _PulseTitleState();
+}
+
+class _PulseTitleState extends State<_PulseTitle>
+    with SingleTickerProviderStateMixin {
+  late final _show = AnimationController(
+      vsync: this, duration: widget.time - const Duration(milliseconds: 100));
+
+  @override
+  void initState() {
+    super.initState();
+    _show.forward();
+  }
+
+  @override
+  void dispose() {
+    _show.dispose();
+    super.dispose();
+  }
+
+  static final _fade = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 12),
+    TweenSequenceItem(tween: ConstantTween(1), weight: 68),
+    TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 20),
+  ]);
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+        opacity: _fade.animate(_show),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.fromLTRB(10, 5, 14, 5),
+          decoration: BoxDecoration(
+            color: const Color(0xCC0B0E14),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: PulseCard.goldEdge),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.bolt, size: 18, color: PulseCard.goldEdge),
+              SizedBox(width: 4),
+              Text(
+                'V-PULSE',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 2,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 }

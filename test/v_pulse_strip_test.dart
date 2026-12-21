@@ -9,9 +9,11 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/models/v_pulse.dart';
 import 'package:nox_iptv/services/sports_channel_matcher.dart';
+import 'package:nox_iptv/screens/walkthrough/walkthrough_motion.dart';
 import 'package:nox_iptv/utils/time_format.dart';
 import 'package:nox_iptv/widgets/v_pulse/pulse_card.dart';
 import 'package:nox_iptv/widgets/v_pulse/pulse_menu.dart';
+import 'package:nox_iptv/widgets/v_pulse/pulse_screen_light.dart';
 import 'package:nox_iptv/widgets/v_pulse/pulse_strip.dart';
 
 class _FakePulseController extends ChangeNotifier implements PulseController {
@@ -196,6 +198,17 @@ Widget _app(Widget child, {Size size = const Size(960, 540)}) {
       child: Scaffold(backgroundColor: Colors.black, body: child),
     ),
   );
+}
+
+class _StatsOpens extends _FakePulseController {
+  _StatsOpens({super.games, super.playingId});
+  late BuildContext ctx;
+  @override
+  void openStats(String id) {
+    showDialog<void>(
+        context: ctx,
+        builder: (_) => const Material(child: Text('STATS WINDOW')));
+  }
 }
 
 void main() {
@@ -701,7 +714,7 @@ void main() {
         expect(find.byType(BackdropFilter), findsNothing);
         expect(find.text('Add to Multiview'), findsOneWidget);
         expect(find.text('Game stats'), findsOneWidget);
-        expect(find.text('Pin as home game'), findsOneWidget);
+        expect(find.text('Pin as main game'), findsOneWidget);
         expect(find.text('Hide this game'), findsOneWidget);
         expect(find.text('Highlights'), findsNothing);
         expect(find.textContaining('Auto Pulse'), findsNothing);
@@ -893,5 +906,175 @@ void main() {
         expect(closed, 1);
       },
     );
+  });
+
+  testWidgets('Game stats: the menu closes, the stats window stays open',
+      (tester) async {
+    final g = _pulseGame(
+        id: '1',
+        home: _team('h', 'Arsenal', 'ARS', score: '1'),
+        away: _team('a', 'Chelsea', 'CHE', score: '0'));
+    final c = _StatsOpens(games: [g], playingId: g.id);
+    addTearDown(c.dispose);
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+      c.ctx = context;
+      return const Scaffold();
+    })));
+    showPulseMenu(c.ctx, controller: c, game: g);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pulse-menu-stats')));
+    await tester.pumpAndSettle();
+    expect(find.text('STATS WINDOW'), findsOneWidget);
+    expect(find.byType(PulseMenu), findsNothing);
+  });
+
+  testWidgets('a strip that comes back because of a goal flashes that card',
+      (tester) async {
+    PulseGame g(String score, PulseBadge? badge) => _pulseGame(
+        id: '1',
+        badge: badge,
+        home: _team('h', 'Arsenal', 'ARS', score: score),
+        away: _team('a', 'Chelsea', 'CHE', score: '0'));
+    final c = _FakePulseController(games: [g('0', null)]);
+    addTearDown(c.dispose);
+    await tester.pumpWidget(_app(PulseStrip(controller: c)));
+    c.hideStrip();
+    await tester.pump();
+    expect(find.byType(PulseCard), findsNothing);
+    c._games = [g('1', PulseBadge.scored)];
+    c.showStrip();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(ValueKey('pulse-score-flash-${c.games.single.id}')),
+        findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
+  group('the entrance and the light', () {
+    final lights = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.foregroundPainter is WalkthroughEdgeSweep);
+    List<PulseGame> three() => [
+          for (final n in ['1', '2', '3'])
+            _pulseGame(
+                id: n,
+                home: _team('h$n', 'Home $n', 'HOM', score: '0'),
+                away: _team('a$n', 'Away $n', 'AWA', score: '0'))
+        ];
+
+    testWidgets(
+        'turned on: title, the cards rise, light round the own card only',
+        (tester) async {
+      final games = three();
+      final c = _FakePulseController(games: games, playingId: games.first.id);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(_app(PulseStrip(controller: c)));
+      final strip = tester.getRect(find.byType(ListView));
+      double top(int i) => tester.getRect(find.byType(PulseCard).at(i)).top;
+      expect(top(0), strip.bottom, reason: 'below, before its turn');
+      double shown(int i) => tester
+          .widget<Opacity>(find
+              .ancestor(
+                  of: find.byType(PulseCard).at(i),
+                  matching: find.byType(Opacity))
+              .first)
+          .opacity;
+      expect(shown(2), 0, reason: 'nothing peeks out at the edge');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('V-PULSE'), findsOneWidget);
+      expect(lights, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect([for (var i = 0; i < 3; i++) top(i)], everyElement(strip.top));
+      expect([for (var i = 0; i < 3; i++) shown(i)], everyElement(1));
+      // Settles = nothing repeats.
+      await tester.pumpAndSettle();
+      await tester.pump(PulseEntrance.total);
+      await tester.pumpAndSettle();
+      expect(find.text('V-PULSE'), findsNothing);
+      expect(lights, findsNothing);
+
+      // A strip that comes back is simply there.
+      c.hideStrip();
+      await tester.pump();
+      c.showStrip();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('V-PULSE'), findsNothing);
+      expect(lights, findsNothing);
+
+      // Skipping past card 2: only the card rested on lights up, once.
+      c.targetId = games[1].id;
+      await tester.pump(const Duration(milliseconds: 80));
+      c.targetId = games[2].id;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 160));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(lights, findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey('pulse-card-${games[2].id}')),
+              matching: lights),
+          findsOneWidget);
+      await tester.pumpAndSettle();
+      c._targetId = null;
+      c.playingId = games[2].id;
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(lights, findsNothing, reason: 'not again when it starts');
+    });
+
+    testWidgets('reduced motion: the cards are there at once, no light',
+        (tester) async {
+      final games = three();
+      final c = _FakePulseController(games: games, playingId: games.first.id);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(MaterialApp(
+          home: MediaQuery(
+              data: const MediaQueryData(
+                  size: Size(960, 540), disableAnimations: true),
+              child: PulseStrip(controller: c))));
+      await tester.pump();
+      final strip = tester.getRect(find.byType(ListView));
+      expect(tester.getRect(find.byType(PulseCard).first).top, strip.top);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(lights, findsNothing);
+      await tester.pump(PulseEntrance.total);
+    });
+
+    testWidgets('the screen light: once, and even on every screen shape',
+        (tester) async {
+      // TV, ultrawide, phone upright, 4:3: one lap along all four edges.
+      for (final size in const [
+        Size(1920, 1080),
+        Size(960, 540),
+        Size(3440, 1440),
+        Size(412, 915),
+        Size(1024, 768)
+      ]) {
+        final m = PulseScreenLightPainter.wayOf(size).computeMetrics().toList();
+        expect(m, hasLength(1));
+        final from = m.first.getTangentForOffset(0)!.position;
+        final to = m.first.getTangentForOffset(m.first.length)!.position;
+        expect(from.dx, closeTo(size.width / 2, .1));
+        expect(to.dx, closeTo(size.width / 2, .1));
+        expect(from.dy, greaterThan(size.height * .98));
+        expect(to.dy, from.dy);
+        final b = PulseScreenLightPainter.wayOf(size).getBounds();
+        final edge = size.shortestSide * .008;
+        for (final gap in [
+          b.left,
+          b.top,
+          size.width - b.right,
+          size.height - b.bottom
+        ]) {
+          expect(gap, closeTo(edge, .1));
+        }
+      }
+      final light = find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is PulseScreenLightPainter);
+      await tester.pumpWidget(_app(const PulseScreenLight()));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(light, findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(light, findsNothing);
+    });
   });
 }

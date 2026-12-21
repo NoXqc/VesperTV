@@ -11,6 +11,7 @@ import '../models/sports.dart';
 import '../services/goals_alerts.dart';
 import '../services/sports_service.dart';
 import '../services/viewer_profile_service.dart';
+import '../services/v_pulse_session.dart';
 import 'game_reminder_overlay.dart';
 
 /// App-wide, non-interactive score card. Never requests focus or touches playback.
@@ -141,7 +142,9 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
   }
 
   void _enqueue(List<GoalAlertNotice> notices) {
-    _queue.addAll(notices.where(_service!.isCurrent));
+    // V-Pulse: its card flashes for the goal, no pop-up over it.
+    _queue.addAll(notices.where(
+        (n) => _service!.isCurrent(n) && !VPulseSession.shows(n.game)));
     // Show the most recent scores if several leagues update together.
     if (_queue.length > 8) _queue.removeRange(0, _queue.length - 8);
     if (_notice != null && !_service!.isCurrent(_notice!)) {

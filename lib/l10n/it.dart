@@ -7252,6 +7252,11 @@ const Map<String, String> kIt = {
   "another profile":
       "un altro profilo",
   // V-Pulse
+  "V-Pulse": "V-Pulse",
+  "Looking for live games…": "Ricerca delle partite in diretta…",
+  "All my leagues": "Tutti i miei campionati",
+  "V-Pulse: always show the games": "V-Pulse: mostra sempre le partite",
+  "V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.": "V-Pulse passa da una partita in diretta all'altra a schermo intero. Le schede si nascondono dopo 5 secondi, perché i canali mostrano lì il proprio punteggio. Attivo = restano. Salvato per questo profilo.",
   "PENALTIES": "RIGORI",
   "SHOOTOUT": "RIGORI",
   "GOAL": "GOL",
@@ -7266,8 +7271,8 @@ const Map<String, String> kIt = {
   "Next game starts at {time}": "Prossima partita alle {time}",
   "Add to Multiview": "Aggiungi a Multiview",
   "Pick up to {max} games": "Scegli fino a {max} partite",
-  "Pin as home game": "Fissa come partita principale",
-  "Pinned as home game": "Fissata come partita principale",
+  "Pin as main game": "Fissa come partita principale",
+  "Pinned as main game": "Fissata come partita principale",
   "Which games": "Quali partite",
   "Hide this game": "Nascondi questa partita",
 };

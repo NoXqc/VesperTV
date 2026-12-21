@@ -79,7 +79,8 @@ class VPulseGames {
         _recordScore(entry.id, fresh.game, now);
         if (fresh.game.state == GameState.post) {
           entry.endedAt ??= now;
-          if (!holdEnded && now.difference(entry.endedAt!) >= retentionDuration) {
+          if (!holdEnded &&
+              now.difference(entry.endedAt!) >= retentionDuration) {
             _retiredEnded.add(entry.id);
             continue;
           }
@@ -477,8 +478,7 @@ class VPulseGames {
     if (raw == null) return null;
     final s = raw.trim();
     if (s.isEmpty || s.contains(':')) return null;
-    final match =
-        _soccerMarkRe.firstMatch(s) ?? _soccerPlusRe.firstMatch(s);
+    final match = _soccerMarkRe.firstMatch(s) ?? _soccerPlusRe.firstMatch(s);
     if (match != null) {
       return (
         base: int.parse(match.group(1)!),
@@ -536,8 +536,7 @@ class VPulseGames {
   static final _extraTimeWordRe =
       RegExp(r'\b(extra\s+time|aet)\b', caseSensitive: false);
   static final _extraTimeAbbrRe = RegExp(r'\bET\b');
-  static final _amPmEtRe =
-      RegExp(r'(?:AM|PM)\s+ET\b', caseSensitive: false);
+  static final _amPmEtRe = RegExp(r'(?:AM|PM)\s+ET\b', caseSensitive: false);
   static final _halftimeRe =
       RegExp(r'\b(half[\s-]?time|intermission)\b', caseSensitive: false);
   static final _htAbbrRe = RegExp(r'\bHT\b');

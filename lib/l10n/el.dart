@@ -7216,6 +7216,11 @@ const Map<String, String> kEl = {
   "another profile":
       "άλλο προφίλ",
   // V-Pulse
+  "V-Pulse": "V-Pulse",
+  "Looking for live games…": "Αναζήτηση ζωντανών αγώνων…",
+  "All my leagues": "Όλα τα πρωταθλήματά μου",
+  "V-Pulse: always show the games": "V-Pulse: να εμφανίζονται πάντα οι αγώνες",
+  "V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.": "Το V-Pulse αλλάζει ανάμεσα στους ζωντανούς αγώνες σε πλήρη οθόνη. Οι κάρτες κρύβονται μετά από 5 δευτερόλεπτα, γιατί τα κανάλια δείχνουν εκεί το δικό τους σκορ. Ενεργό = παραμένουν. Αποθηκεύεται για αυτό το προφίλ.",
   "PENALTIES": "ΠΕΝΑΛΤΙ",
   "SHOOTOUT": "ΠΕΝΑΛΤΙ",
   "GOAL": "ΓΚΟΛ",
@@ -7230,8 +7235,8 @@ const Map<String, String> kEl = {
   "Next game starts at {time}": "Ο επόμενος αγώνας αρχίζει στις {time}",
   "Add to Multiview": "Προσθήκη στο Multiview",
   "Pick up to {max} games": "Επιλέξτε έως {max} αγώνες",
-  "Pin as home game": "Καρφίτσωμα ως βασικός αγώνας",
-  "Pinned as home game": "Καρφιτσωμένο ως βασικός αγώνας",
+  "Pin as main game": "Καρφίτσωμα ως βασικός αγώνας",
+  "Pinned as main game": "Καρφιτσωμένο ως βασικός αγώνας",
   "Which games": "Ποιοι αγώνες",
   "Hide this game": "Απόκρυψη αυτού του αγώνα",
 };

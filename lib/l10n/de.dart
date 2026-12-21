@@ -7148,6 +7148,11 @@ const Map<String, String> kDe = {
   "another profile":
       "ein anderes Profil",
   // V-Pulse
+  "V-Pulse": "V-Pulse",
+  "Looking for live games…": "Suche nach Live-Spielen…",
+  "All my leagues": "Alle meine Ligen",
+  "V-Pulse: always show the games": "V-Pulse: Spiele immer anzeigen",
+  "V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.": "V-Pulse wechselt im Vollbild zwischen den Live-Spielen. Die Karten verschwinden nach 5 Sekunden, weil die Sender dort ihren eigenen Spielstand zeigen. An = sie bleiben. Für dieses Profil gespeichert.",
   "PENALTIES": "ELFMETERSCHIESSEN",
   "SHOOTOUT": "PENALTYSCHIESSEN",
   "GOAL": "TOR",
@@ -7162,8 +7167,8 @@ const Map<String, String> kDe = {
   "Next game starts at {time}": "Nächstes Spiel beginnt um {time}",
   "Add to Multiview": "Zu Multiview hinzufügen",
   "Pick up to {max} games": "Bis zu {max} Spiele wählen",
-  "Pin as home game": "Als Heimspiel anheften",
-  "Pinned as home game": "Als Heimspiel angeheftet",
+  "Pin as main game": "Als Hauptspiel anheften",
+  "Pinned as main game": "Als Hauptspiel angeheftet",
   "Which games": "Welche Spiele",
   "Hide this game": "Dieses Spiel ausblenden",
 };

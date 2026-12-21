@@ -7072,6 +7072,11 @@ const Map<String, String> kUk = {
   "another profile":
       "інший профіль",
   // V-Pulse
+  "V-Pulse": "V-Pulse",
+  "Looking for live games…": "Пошук матчів наживо…",
+  "All my leagues": "Усі мої ліги",
+  "V-Pulse: always show the games": "V-Pulse: завжди показувати матчі",
+  "V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.": "V-Pulse перемикає матчі наживо на весь екран. Картки ховаються через 5 секунд, бо канали показують там власний рахунок. Увімкнено = вони залишаються. Зберігається для цього профілю.",
   "PENALTIES": "ПЕНАЛЬТІ",
   "SHOOTOUT": "БУЛІТИ",
   "GOAL": "ГОЛ",
@@ -7086,8 +7091,8 @@ const Map<String, String> kUk = {
   "Next game starts at {time}": "Наступна гра о {time}",
   "Add to Multiview": "Додати до Multiview",
   "Pick up to {max} games": "Оберіть до {max} ігор",
-  "Pin as home game": "Закріпити як основну гру",
-  "Pinned as home game": "Закріплено як основну гру",
+  "Pin as main game": "Закріпити як основну гру",
+  "Pinned as main game": "Закріплено як основну гру",
   "Which games": "Які ігри",
   "Hide this game": "Приховати цю гру",
 };

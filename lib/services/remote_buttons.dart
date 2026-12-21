@@ -183,6 +183,8 @@ enum PlayerArrow {
     // The game's stats full screen, while the channel shows a game Sports
     // Trak knows (Kal-el23, Discord, 2026-12-05).
     ('opt:game_stats', 'Game stats'),
+    // Flip through the live games (sean_cap, Discord, 2026-12-21).
+    ('opt:v_pulse', 'V-Pulse'),
     ('opt:episodes', 'Episodes'),
     ('opt:audio', 'Audio track'),
     ('opt:subtitles', 'Subtitles'),

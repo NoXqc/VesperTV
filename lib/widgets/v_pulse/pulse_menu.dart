@@ -84,9 +84,12 @@ enum _MenuPage { main, multiview, filter }
 /// - Add to Multiview (this game pre-ticked + tick others → `openInMultiview`)
 /// - Game stats (`openStats`)
 /// - Highlights (shown only when `onHighlights != null` and `badge == ended`)
-/// - Pin as home game (`pin`)
+/// - Pin as main game (`pin`)
 /// - Which games (shown when `onFilter != null` and `filterChoices` non-empty)
 /// - Hide this game (`hide`)
+///
+/// A choice closes the menu first, then acts: an action that opens a window
+/// (stats) had that window closed instead of the menu.
 ///
 /// If the target game disappears from [controller.games] while the menu is open,
 /// the menu stays open on that game's last known data and focus stays put.
@@ -337,8 +340,8 @@ class _PulseMenuState extends State<PulseMenu> {
         if (_pickedMultiviewIds.contains(g.id)) g.id,
     ];
     if (ordered.isEmpty) return;
-    widget.controller.openInMultiview(ordered);
     widget.onClose();
+    widget.controller.openInMultiview(ordered);
   }
 
   String? _selectedFilterLabel() {
@@ -481,8 +484,8 @@ class _PulseMenuState extends State<PulseMenu> {
           title: tr('Game stats'),
           trailing: const SizedBox.shrink(),
           onTap: () {
-            widget.controller.openStats(_game.id);
             widget.onClose();
+            widget.controller.openStats(_game.id);
           },
         ),
         if (_showHighlights)
@@ -493,23 +496,23 @@ class _PulseMenuState extends State<PulseMenu> {
             title: tr('Highlights'),
             trailing: const SizedBox.shrink(),
             onTap: () {
-              widget.onHighlights!(_game.id);
               widget.onClose();
+              widget.onHighlights!(_game.id);
             },
           ),
         TvMenuTile(
           key: const ValueKey('pulse-menu-pin'),
           focusNode: _pinRowNode,
           icon: _game.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-          title: tr('Pin as home game'),
-          subtitle: _game.pinned ? tr('Pinned as home game') : null,
+          title: tr('Pin as main game'),
+          subtitle: _game.pinned ? tr('Pinned as main game') : null,
           trailing: _game.pinned
               ? const Icon(Icons.check_rounded,
                   size: 18, color: PulseCard.goldEdge)
               : const SizedBox.shrink(),
           onTap: () {
-            widget.controller.pin(_game.id);
             widget.onClose();
+            widget.controller.pin(_game.id);
           },
         ),
         if (_showFilter)
@@ -528,8 +531,8 @@ class _PulseMenuState extends State<PulseMenu> {
           title: tr('Hide this game'),
           trailing: const SizedBox.shrink(),
           onTap: () {
-            widget.controller.hide(_game.id);
             widget.onClose();
+            widget.controller.hide(_game.id);
           },
         ),
       ],
@@ -615,8 +618,8 @@ class _PulseMenuState extends State<PulseMenu> {
                     size: 18, color: PulseCard.goldEdge)
                 : const SizedBox.shrink(),
             onTap: () {
-              widget.onFilter!(choice.id);
               widget.onClose();
+              widget.onFilter!(choice.id);
             },
           ),
       ],

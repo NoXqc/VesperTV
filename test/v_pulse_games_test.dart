@@ -23,7 +23,8 @@ SportsTeam _team(String id, String name, {String? score, String? color}) =>
       id: id,
       name: name,
       shortName: name,
-      abbreviation: name.substring(0, name.length >= 3 ? 3 : name.length).toUpperCase(),
+      abbreviation:
+          name.substring(0, name.length >= 3 ? 3 : name.length).toUpperCase(),
       score: score,
       color: color,
     );
@@ -104,14 +105,22 @@ void main() {
       // Whole-word "SO" only.
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'eng.1', statusText: 'SOCCER', homeScore: '3', awayScore: '0'),
+          _game(
+              leagueId: 'eng.1',
+              statusText: 'SOCCER',
+              homeScore: '3',
+              awayScore: '0'),
           now: _t0,
         ),
         isNull,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'eng.1', statusText: 'Delayed so far', homeScore: '3', awayScore: '0'),
+          _game(
+              leagueId: 'eng.1',
+              statusText: 'Delayed so far',
+              homeScore: '3',
+              awayScore: '0'),
           now: _t0,
         ),
         isNull,
@@ -132,9 +141,11 @@ void main() {
     });
 
     test('scored lasts 3 minutes after score rises', () {
-      final g = _game(leagueId: 'eng.1', period: 1, clock: "22'", statusText: "22'");
+      final g =
+          _game(leagueId: 'eng.1', period: 1, clock: "22'", statusText: "22'");
       expect(
-        VPulseGames.badgeFor(g, now: _t0.add(const Duration(minutes: 3)), scoredAt: _t0),
+        VPulseGames.badgeFor(g,
+            now: _t0.add(const Duration(minutes: 3)), scoredAt: _t0),
         PulseBadge.scored,
       );
       expect(
@@ -198,28 +209,48 @@ void main() {
       // 79' -> close, 80' -> finalMinutes.
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'eng.1', period: 2, clock: "79'", homeScore: '1', awayScore: '1'),
+          _game(
+              leagueId: 'eng.1',
+              period: 2,
+              clock: "79'",
+              homeScore: '1',
+              awayScore: '1'),
           now: _t0,
         ),
         PulseBadge.close,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'eng.1', period: 2, clock: "80'", homeScore: '1', awayScore: '1'),
+          _game(
+              leagueId: 'eng.1',
+              period: 2,
+              clock: "80'",
+              homeScore: '1',
+              awayScore: '1'),
           now: _t0,
         ),
         PulseBadge.finalMinutes,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'eng.1', period: 2, clock: "80'", homeScore: '2', awayScore: '1'),
+          _game(
+              leagueId: 'eng.1',
+              period: 2,
+              clock: "80'",
+              homeScore: '2',
+              awayScore: '1'),
           now: _t0,
         ),
         PulseBadge.finalMinutes,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'eng.1', period: 2, clock: "80'", homeScore: '3', awayScore: '1'),
+          _game(
+              leagueId: 'eng.1',
+              period: 2,
+              clock: "80'",
+              homeScore: '3',
+              awayScore: '1'),
           now: _t0,
         ),
         isNull,
@@ -227,14 +258,24 @@ void main() {
       // 59' -> null, 60' -> close.
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'eng.1', period: 2, clock: "59'", homeScore: '1', awayScore: '0'),
+          _game(
+              leagueId: 'eng.1',
+              period: 2,
+              clock: "59'",
+              homeScore: '1',
+              awayScore: '0'),
           now: _t0,
         ),
         isNull,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'eng.1', period: 2, clock: "60'", homeScore: '1', awayScore: '0'),
+          _game(
+              leagueId: 'eng.1',
+              period: 2,
+              clock: "60'",
+              homeScore: '1',
+              awayScore: '0'),
           now: _t0,
         ),
         PulseBadge.close,
@@ -245,21 +286,33 @@ void main() {
       const card = SportsRedCard(teamId: 'h1', minute: "31'");
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'eng.1', period: 1, clock: "31'", redCards: const [card]),
+          _game(
+              leagueId: 'eng.1',
+              period: 1,
+              clock: "31'",
+              redCards: const [card]),
           now: _t0,
         ),
         PulseBadge.redCard,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'eng.1', period: 1, clock: "36'", redCards: const [card]),
+          _game(
+              leagueId: 'eng.1',
+              period: 1,
+              clock: "36'",
+              redCards: const [card]),
           now: _t0,
         ),
         PulseBadge.redCard,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'eng.1', period: 1, clock: "37'", redCards: const [card]),
+          _game(
+              leagueId: 'eng.1',
+              period: 1,
+              clock: "37'",
+              redCards: const [card]),
           now: _t0,
         ),
         isNull,
@@ -390,10 +443,17 @@ void main() {
   });
 
   group('badgeFor — football (section 3b)', () {
-    test('overtime, finalMinutes (5:00/5:01, 8/9 pts), redZone, close, halftime', () {
+    test(
+        'overtime, finalMinutes (5:00/5:01, 8/9 pts), redZone, close, halftime',
+        () {
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nfl', period: 5, clock: '8:00', homeScore: '20', awayScore: '20'),
+          _game(
+              leagueId: 'nfl',
+              period: 5,
+              clock: '8:00',
+              homeScore: '20',
+              awayScore: '20'),
           now: _t0,
         ),
         PulseBadge.overtime,
@@ -401,21 +461,36 @@ void main() {
       // Exact limits: 5:00 / 5:01 and 8 / 9 points.
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nfl', period: 4, clock: '5:00', homeScore: '21', awayScore: '13'),
+          _game(
+              leagueId: 'nfl',
+              period: 4,
+              clock: '5:00',
+              homeScore: '21',
+              awayScore: '13'),
           now: _t0,
         ),
         PulseBadge.finalMinutes,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nfl', period: 4, clock: '5:01', homeScore: '21', awayScore: '13'),
+          _game(
+              leagueId: 'nfl',
+              period: 4,
+              clock: '5:01',
+              homeScore: '21',
+              awayScore: '13'),
           now: _t0,
         ),
         PulseBadge.close,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nfl', period: 4, clock: '5:00', homeScore: '22', awayScore: '13'),
+          _game(
+              leagueId: 'nfl',
+              period: 4,
+              clock: '5:00',
+              homeScore: '22',
+              awayScore: '13'),
           now: _t0,
         ),
         isNull,
@@ -467,7 +542,11 @@ void main() {
       // Halftime.
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'college-football', period: 2, clock: '0:00', statusText: 'Halftime'),
+          _game(
+              leagueId: 'college-football',
+              period: 2,
+              clock: '0:00',
+              statusText: 'Halftime'),
           now: _t0,
         ),
         PulseBadge.halftime,
@@ -475,7 +554,13 @@ void main() {
       // Football never shows penalties.
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nfl', period: 2, clock: '8:00', shootout: true, homeScore: '14', awayScore: '0'),
+          _game(
+              leagueId: 'nfl',
+              period: 2,
+              clock: '8:00',
+              shootout: true,
+              homeScore: '14',
+              awayScore: '0'),
           now: _t0,
         ),
         isNull,
@@ -484,7 +569,8 @@ void main() {
   });
 
   group('badgeFor — hockey (section 3b)', () {
-    test('shootout vs period 5 playoff 2OT, finalMinutes, close, intermission', () {
+    test('shootout vs period 5 playoff 2OT, finalMinutes, close, intermission',
+        () {
       // Shootout via whole-word SO or shootout flag.
       expect(
         VPulseGames.badgeFor(
@@ -495,7 +581,11 @@ void main() {
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nhl', period: 5, shootout: true, statusText: 'Shootout'),
+          _game(
+              leagueId: 'nhl',
+              period: 5,
+              shootout: true,
+              statusText: 'Shootout'),
           now: _t0,
         ),
         PulseBadge.penalties,
@@ -503,7 +593,8 @@ void main() {
       // Period 5 without shootout = 2nd OT in NHL playoffs -> overtime, NOT penalties.
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nhl', period: 5, clock: '12:00', statusText: '2nd OT'),
+          _game(
+              leagueId: 'nhl', period: 5, clock: '12:00', statusText: '2nd OT'),
           now: _t0,
         ),
         PulseBadge.overtime,
@@ -525,7 +616,12 @@ void main() {
       // "SO" inside another word does not trigger shootout.
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nhl', period: 1, statusText: 'SEASON', homeScore: '3', awayScore: '0'),
+          _game(
+              leagueId: 'nhl',
+              period: 1,
+              statusText: 'SEASON',
+              homeScore: '3',
+              awayScore: '0'),
           now: _t0,
         ),
         isNull,
@@ -533,21 +629,36 @@ void main() {
       // 3rd period: 5:00 vs 5:01, 1 goal vs 2 goals.
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nhl', period: 3, clock: '5:00', homeScore: '2', awayScore: '1'),
+          _game(
+              leagueId: 'nhl',
+              period: 3,
+              clock: '5:00',
+              homeScore: '2',
+              awayScore: '1'),
           now: _t0,
         ),
         PulseBadge.finalMinutes,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nhl', period: 3, clock: '5:01', homeScore: '2', awayScore: '1'),
+          _game(
+              leagueId: 'nhl',
+              period: 3,
+              clock: '5:01',
+              homeScore: '2',
+              awayScore: '1'),
           now: _t0,
         ),
         PulseBadge.close,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nhl', period: 3, clock: '5:00', homeScore: '3', awayScore: '1'),
+          _game(
+              leagueId: 'nhl',
+              period: 3,
+              clock: '5:00',
+              homeScore: '3',
+              awayScore: '1'),
           now: _t0,
         ),
         isNull,
@@ -555,14 +666,22 @@ void main() {
       // Intermission (including End of 2nd with 0:00 clock).
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nhl', period: 2, clock: '0:00', statusText: 'End of 2nd'),
+          _game(
+              leagueId: 'nhl',
+              period: 2,
+              clock: '0:00',
+              statusText: 'End of 2nd'),
           now: _t0,
         ),
         PulseBadge.halftime,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nhl', period: 1, clock: '0:00', statusText: '1st Intermission'),
+          _game(
+              leagueId: 'nhl',
+              period: 1,
+              clock: '0:00',
+              statusText: '1st Intermission'),
           now: _t0,
         ),
         PulseBadge.halftime,
@@ -575,7 +694,12 @@ void main() {
       // Basketball never shows scored.
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nba', period: 2, clock: '8:00', homeScore: '40', awayScore: '38'),
+          _game(
+              leagueId: 'nba',
+              period: 2,
+              clock: '8:00',
+              homeScore: '40',
+              awayScore: '38'),
           now: _t0,
           scoredAt: _t0,
         ),
@@ -583,56 +707,91 @@ void main() {
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nba', period: 5, clock: '4:00', homeScore: '105', awayScore: '105'),
+          _game(
+              leagueId: 'nba',
+              period: 5,
+              clock: '4:00',
+              homeScore: '105',
+              awayScore: '105'),
           now: _t0,
         ),
         PulseBadge.overtime,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nba', period: 4, clock: '3:00', homeScore: '98', awayScore: '92'),
+          _game(
+              leagueId: 'nba',
+              period: 4,
+              clock: '3:00',
+              homeScore: '98',
+              awayScore: '92'),
           now: _t0,
         ),
         PulseBadge.finalMinutes,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nba', period: 4, clock: '3:01', homeScore: '98', awayScore: '92'),
+          _game(
+              leagueId: 'nba',
+              period: 4,
+              clock: '3:01',
+              homeScore: '98',
+              awayScore: '92'),
           now: _t0,
         ),
         PulseBadge.close,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nba', period: 4, clock: '3:00', homeScore: '99', awayScore: '92'),
+          _game(
+              leagueId: 'nba',
+              period: 4,
+              clock: '3:00',
+              homeScore: '99',
+              awayScore: '92'),
           now: _t0,
         ),
         PulseBadge.close,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nba', period: 4, clock: '3:00', homeScore: '100', awayScore: '92'),
+          _game(
+              leagueId: 'nba',
+              period: 4,
+              clock: '3:00',
+              homeScore: '100',
+              awayScore: '92'),
           now: _t0,
         ),
         PulseBadge.close,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nba', period: 4, clock: '3:00', homeScore: '101', awayScore: '92'),
+          _game(
+              leagueId: 'nba',
+              period: 4,
+              clock: '3:00',
+              homeScore: '101',
+              awayScore: '92'),
           now: _t0,
         ),
         isNull,
       );
       expect(
         VPulseGames.badgeFor(
-          _game(leagueId: 'nba', period: 2, clock: '0:00', statusText: 'Halftime'),
+          _game(
+              leagueId: 'nba',
+              period: 2,
+              clock: '0:00',
+              statusText: 'Halftime'),
           now: _t0,
         ),
         PulseBadge.halftime,
       );
     });
 
-    test('men\'s college basketball uses 2 halves; women\'s uses 4 quarters', () {
+    test('men\'s college basketball uses 2 halves; women\'s uses 4 quarters',
+        () {
       expect(
         VPulseGames.badgeFor(
           _game(
@@ -726,7 +885,8 @@ void main() {
         awayScore: '3',
       );
       expect(VPulseGames.badgeFor(baseball, now: _t0), isNull);
-      expect(VPulseGames.badgeFor(baseball, now: _t0, scoredAt: _t0), PulseBadge.scored);
+      expect(VPulseGames.badgeFor(baseball, now: _t0, scoredAt: _t0),
+          PulseBadge.scored);
       expect(
         VPulseGames.badgeFor(
           _game(leagueId: 'mlb', statusText: 'Halftime'),
@@ -760,56 +920,138 @@ void main() {
     });
   });
 
-  group('VPulseGames.update — score memory, order, missing, ended, filters', () {
-    test('first sight at 2-1 is not a goal; score rise shows GOAL for 3 min; disallowed goal clears immediately', () {
+  group('VPulseGames.update — score memory, order, missing, ended, filters',
+      () {
+    test(
+        'first sight at 2-1 is not a goal; score rise shows GOAL for 3 min; disallowed goal clears immediately',
+        () {
       final pulse = VPulseGames();
-      final g1 = _game(id: '10', leagueId: 'eng.1', period: 1, clock: "30'", homeScore: '2', awayScore: '1');
+      final g1 = _game(
+          id: '10',
+          leagueId: 'eng.1',
+          period: 1,
+          clock: "30'",
+          homeScore: '2',
+          awayScore: '1');
       // Opening V-Pulse at 2-1 shows no GOAL.
       var cards = pulse.update([_live(g1)], now: _t0);
       expect(cards.single.badge, isNull);
 
       // Score goes up to 3-1 at +1 min -> GOAL.
       final t1 = _t0.add(const Duration(minutes: 1));
-      final g2 = _game(id: '10', leagueId: 'eng.1', period: 1, clock: "31'", homeScore: '3', awayScore: '1');
+      final g2 = _game(
+          id: '10',
+          leagueId: 'eng.1',
+          period: 1,
+          clock: "31'",
+          homeScore: '3',
+          awayScore: '1');
       cards = pulse.update([_live(g2)], now: t1);
       expect(cards.single.badge, PulseBadge.scored);
 
       // Still GOAL at +3:00 after the score went up, gone at +3:01.
-      cards = pulse.update([_live(g2)], now: t1.add(const Duration(minutes: 3)));
+      cards =
+          pulse.update([_live(g2)], now: t1.add(const Duration(minutes: 3)));
       expect(cards.single.badge, PulseBadge.scored);
-      cards = pulse.update([_live(g2)], now: t1.add(const Duration(minutes: 3, seconds: 1)));
+      cards = pulse.update([_live(g2)],
+          now: t1.add(const Duration(minutes: 3, seconds: 1)));
       expect(cards.single.badge, isNull);
 
       // Another goal at +5 min, then disallowed (score drops back) -> cleared at once.
       final t2 = _t0.add(const Duration(minutes: 5));
-      final g3 = _game(id: '10', leagueId: 'eng.1', period: 1, clock: "35'", homeScore: '4', awayScore: '1');
+      final g3 = _game(
+          id: '10',
+          leagueId: 'eng.1',
+          period: 1,
+          clock: "35'",
+          homeScore: '4',
+          awayScore: '1');
       cards = pulse.update([_live(g3)], now: t2);
       expect(cards.single.badge, PulseBadge.scored);
 
-      final disallowed = _game(id: '10', leagueId: 'eng.1', period: 1, clock: "36'", homeScore: '3', awayScore: '1');
-      cards = pulse.update([_live(disallowed)], now: t2.add(const Duration(seconds: 30)));
+      final disallowed = _game(
+          id: '10',
+          leagueId: 'eng.1',
+          period: 1,
+          clock: "36'",
+          homeScore: '3',
+          awayScore: '1');
+      cards = pulse.update([_live(disallowed)],
+          now: t2.add(const Duration(seconds: 30)));
       expect(cards.single.badge, isNull);
     });
 
     test('basketball score rise never shows scored', () {
       final pulse = VPulseGames();
-      final g1 = _game(id: 'b1', leagueId: 'nba', period: 2, clock: '8:00', homeScore: '40', awayScore: '38');
+      final g1 = _game(
+          id: 'b1',
+          leagueId: 'nba',
+          period: 2,
+          clock: '8:00',
+          homeScore: '40',
+          awayScore: '38');
       pulse.update([_live(g1)], now: _t0);
-      final g2 = _game(id: 'b1', leagueId: 'nba', period: 2, clock: '7:45', homeScore: '43', awayScore: '38');
-      final cards = pulse.update([_live(g2)], now: _t0.add(const Duration(seconds: 15)));
+      final g2 = _game(
+          id: 'b1',
+          leagueId: 'nba',
+          period: 2,
+          clock: '7:45',
+          homeScore: '43',
+          awayScore: '38');
+      final cards =
+          pulse.update([_live(g2)], now: _t0.add(const Duration(seconds: 15)));
       expect(cards.single.badge, isNull);
     });
 
-    test('initial sort (homeId, My Teams, closest & latest) stays stable as games start and change', () {
+    test(
+        'initial sort (homeId, My Teams, closest & latest) stays stable as games start and change',
+        () {
       final pulse = VPulseGames();
-      final blowout = _game(id: 'blowout', leagueId: 'eng.1', period: 2, clock: "85'", homeScore: '4', awayScore: '0');
-      final closeEarly = _game(id: 'early', leagueId: 'eng.1', period: 1, clock: "20'", homeScore: '1', awayScore: '1');
-      final closeLate = _game(id: 'late', leagueId: 'eng.1', period: 2, clock: "82'", homeScore: '1', awayScore: '1');
-      final followed = _game(id: 'myteam', leagueId: 'eng.1', period: 1, clock: "15'", homeScore: '3', awayScore: '0', homeId: 'fav');
-      final home = _game(id: 'home', leagueId: 'eng.1', period: 1, clock: "10'", homeScore: '5', awayScore: '0');
+      final blowout = _game(
+          id: 'blowout',
+          leagueId: 'eng.1',
+          period: 2,
+          clock: "85'",
+          homeScore: '4',
+          awayScore: '0');
+      final closeEarly = _game(
+          id: 'early',
+          leagueId: 'eng.1',
+          period: 1,
+          clock: "20'",
+          homeScore: '1',
+          awayScore: '1');
+      final closeLate = _game(
+          id: 'late',
+          leagueId: 'eng.1',
+          period: 2,
+          clock: "82'",
+          homeScore: '1',
+          awayScore: '1');
+      final followed = _game(
+          id: 'myteam',
+          leagueId: 'eng.1',
+          period: 1,
+          clock: "15'",
+          homeScore: '3',
+          awayScore: '0',
+          homeId: 'fav');
+      final home = _game(
+          id: 'home',
+          leagueId: 'eng.1',
+          period: 1,
+          clock: "10'",
+          homeScore: '5',
+          awayScore: '0');
 
       var cards = pulse.update(
-        [_live(blowout), _live(closeEarly), _live(closeLate), _live(followed), _live(home)],
+        [
+          _live(blowout),
+          _live(closeEarly),
+          _live(closeLate),
+          _live(followed),
+          _live(home)
+        ],
         now: _t0,
         homeId: 'eng.1:home',
         followedTeams: {const FollowedTeam('eng.1', 'fav')},
@@ -823,10 +1065,29 @@ void main() {
 
       // Scores flip and homeId changes, plus a new game starts: existing order
       // never changes, new game joins at the end, pinned updates to new homeId.
-      final blowoutTied = _game(id: 'blowout', leagueId: 'eng.1', period: 2, clock: "88'", homeScore: '4', awayScore: '4');
-      final newbie = _game(id: 'new', leagueId: 'eng.1', period: 1, clock: "5'", homeScore: '0', awayScore: '0');
+      final blowoutTied = _game(
+          id: 'blowout',
+          leagueId: 'eng.1',
+          period: 2,
+          clock: "88'",
+          homeScore: '4',
+          awayScore: '4');
+      final newbie = _game(
+          id: 'new',
+          leagueId: 'eng.1',
+          period: 1,
+          clock: "5'",
+          homeScore: '0',
+          awayScore: '0');
       cards = pulse.update(
-        [_live(blowoutTied), _live(closeEarly), _live(closeLate), _live(followed), _live(home), _live(newbie)],
+        [
+          _live(blowoutTied),
+          _live(closeEarly),
+          _live(closeLate),
+          _live(followed),
+          _live(home),
+          _live(newbie)
+        ],
         now: _t0.add(const Duration(minutes: 1)),
         homeId: 'eng.1:late',
         followedTeams: {const FollowedTeam('eng.1', 'fav')},
@@ -841,8 +1102,20 @@ void main() {
 
     test('ended games stay 3 min (and while holdEnded), then leave', () {
       final pulse = VPulseGames();
-      final g1 = _game(id: '1', leagueId: 'nhl', period: 3, clock: '1:00', homeScore: '2', awayScore: '2');
-      final g2 = _game(id: '2', leagueId: 'nhl', period: 2, clock: '10:00', homeScore: '1', awayScore: '0');
+      final g1 = _game(
+          id: '1',
+          leagueId: 'nhl',
+          period: 3,
+          clock: '1:00',
+          homeScore: '2',
+          awayScore: '2');
+      final g2 = _game(
+          id: '2',
+          leagueId: 'nhl',
+          period: 2,
+          clock: '10:00',
+          homeScore: '1',
+          awayScore: '0');
       pulse.update([_live(g1), _live(g2)], now: _t0);
 
       // Game 1 finishes.
@@ -860,7 +1133,8 @@ void main() {
       expect(cards.first.badge, PulseBadge.ended);
 
       // Feed drops finished game 1 on next poll; it still shows ended until 3 min.
-      cards = pulse.update([_live(g2)], now: tEnd.add(const Duration(minutes: 2, seconds: 59)));
+      cards = pulse.update([_live(g2)],
+          now: tEnd.add(const Duration(minutes: 2, seconds: 59)));
       expect(cards.map((c) => c.game.id).toList(), ['1', '2']);
       expect(cards.first.badge, PulseBadge.ended);
 
@@ -882,15 +1156,35 @@ void main() {
       expect(cards.map((c) => c.game.id).toList(), ['2']);
     });
 
-    test('missing is not ended: keeps card & score with no badge, leaves after 3 min, keeps place if back', () {
+    test(
+        'missing is not ended: keeps card & score with no badge, leaves after 3 min, keeps place if back',
+        () {
       final pulse = VPulseGames();
-      final g1 = _game(id: '1', leagueId: 'eng.1', period: 2, clock: "82'", homeScore: '1', awayScore: '1');
-      final g2 = _game(id: '2', leagueId: 'eng.1', period: 2, clock: "70'", homeScore: '2', awayScore: '1');
+      final g1 = _game(
+          id: '1',
+          leagueId: 'eng.1',
+          period: 2,
+          clock: "82'",
+          homeScore: '1',
+          awayScore: '1');
+      final g2 = _game(
+          id: '2',
+          leagueId: 'eng.1',
+          period: 2,
+          clock: "70'",
+          homeScore: '2',
+          awayScore: '1');
       pulse.update([_live(g1), _live(g2)], now: _t0);
 
       // Game 1 goes missing (e.g. channel match dropped) while game 3 starts.
       final tMiss = _t0.add(const Duration(seconds: 30));
-      final g3 = _game(id: '3', leagueId: 'eng.1', period: 1, clock: "10'", homeScore: '0', awayScore: '0');
+      final g3 = _game(
+          id: '3',
+          leagueId: 'eng.1',
+          period: 1,
+          clock: "10'",
+          homeScore: '0',
+          awayScore: '0');
       var cards = pulse.update([_live(g2), _live(g3)], now: tMiss);
       expect(cards.map((c) => c.game.id).toList(), ['1', '2', '3']);
       expect(cards.first.badge, isNull); // NOT PulseBadge.ended!
@@ -898,7 +1192,13 @@ void main() {
       expect(cards.first.game.away.score, '1');
 
       // Game 1 comes back before 3 min -> keeps its original slot (index 0) and live badge.
-      final g1Back = _game(id: '1', leagueId: 'eng.1', period: 2, clock: "84'", homeScore: '1', awayScore: '1');
+      final g1Back = _game(
+          id: '1',
+          leagueId: 'eng.1',
+          period: 2,
+          clock: "84'",
+          homeScore: '1',
+          awayScore: '1');
       cards = pulse.update(
         [_live(g2), _live(g3), _live(g1Back)],
         now: tMiss.add(const Duration(minutes: 2)),
@@ -939,7 +1239,8 @@ void main() {
       expect(cards, isEmpty);
     });
 
-    test('sportsGameWithLooks preserves period, clock, redCards and shootout', () {
+    test('sportsGameWithLooks preserves period, clock, redCards and shootout',
+        () {
       final g = _game(
         leagueId: 'eng.1',
         period: 2,
@@ -953,7 +1254,8 @@ void main() {
       expect(filled.home.color, 'ff0000');
       expect(filled.period, 2);
       expect(filled.clock, "81'");
-      expect(filled.redCards, const [SportsRedCard(teamId: 'h1', minute: "79'")]);
+      expect(
+          filled.redCards, const [SportsRedCard(teamId: 'h1', minute: "79'")]);
       expect(filled.shootout, isTrue);
     });
   });

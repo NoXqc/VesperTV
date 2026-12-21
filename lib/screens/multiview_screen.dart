@@ -2727,10 +2727,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         _othersHidden = true;
       }
     }
+    // Screen 1 is taken by the player handed over (V-Pulse opens the other
+    // games beside it).
+    final from = handover == null ? 0 : 1;
     final initial = [
       if (widget.initialChannel case final c?) c,
       ...widget.initialChannels,
-    ].take(_cellCount).toList();
+    ].take(_cellCount - from).toList();
     final storage = context.read<StorageService>();
     if (initial.isEmpty && storage.getMultiviewMain()) {
       _main = true;
@@ -2741,14 +2744,16 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     } else if (initial.isEmpty && storage.getMultiviewNine()) {
       _nine = true;
     }
-    if (initial.length > 1) _slots = initial.length;
+    if (initial.isNotEmpty && initial.length + from > 1) {
+      _slots = initial.length + from;
+    }
     // One at a time: weak boxes (and 1-connection accounts) choke on
     // several streams opening together.
     if (initial.isNotEmpty) {
       unawaited(() async {
         for (final (i, channel) in initial.indexed) {
           if (!mounted) return;
-          await _assign(i, channel,
+          await _assign(i + from, channel,
               startAt: i == 0 ? widget.initialPosition : null);
         }
       }());
