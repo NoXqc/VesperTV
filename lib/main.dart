@@ -1473,6 +1473,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         ..beforeRefresh = _playlistManager.ensureLiveChannelsLoaded
         // Each guide's channel filter, read after the lists loaded.
         ..guideFilters = _playlistManager.guideFilters;
+      _playlistManager.onNameEventsRead = _epgService.nameEventsRead;
       // An M3U's own guides (`#EXTM3U url-tvg`), found at a download or the
       // first launch after an update: loaded at once.
       _playlistManager.onGuidesFound =

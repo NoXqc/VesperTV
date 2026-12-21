@@ -147,6 +147,7 @@ class PlaylistManager extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _favoriteCatalogGeneration++;
     _eventRefreshTimer?.cancel();
     _shownCountsTimer?.cancel();
@@ -3028,87 +3029,87 @@ class PlaylistManager extends ChangeNotifier {
   Map<String, ChannelNameEvent> _nameEvents = const {};
   Set<String> _idleEventIds = const {};
 
+  /// The names were read after a change ([channelNameEventsByEpgId] gave the
+  /// old ones meanwhile): the guide takes them now.
+  VoidCallback? onNameEventsRead;
+
+  /// Never reads the names here: the guide asks while it draws. 27,761
+  /// channels, 6,316 of them events, took 1.6-1.8 s on the Homatics: a frozen
+  /// screen at launch and after groups were removed (2026-12-21). The names
+  /// known come back at once and [_refreshNameEvents] reads the rest.
   Map<String, ChannelNameEvent> channelNameEventsByEpgId() {
-    final key = _liveListsKey();
     final at = _nameEventsAt;
-    if (key == _nameEventsKey && at != null) {
-      // Older than 5 minutes: keep answering with it while the names are
-      // read again in the background, a slice at a time. Read here, on the
-      // main thread, the pass took 339 ms and stalled a group change on the
-      // Homatics (2026-11-12).
-      if (DateTime.now().difference(at) >= const Duration(minutes: 5)) {
-        unawaited(_refreshNameEvents(key));
-      }
-      return _nameEvents;
+    if (at == null ||
+        DateTime.now().difference(at) >= const Duration(minutes: 5) ||
+        _liveListsKey() != _nameEventsKey) {
+      unawaited(_refreshNameEvents());
     }
-    final out = <String, ChannelNameEvent>{};
-    final idle = <String>{};
-    // SlowMain with what it read (counts only): the pass's cost follows the
-    // names it parses, not the list's size.
-    final watch = Stopwatch()..start();
-    var lists = 0, scanned = 0, parsed = 0;
-    final now = DateTime.now();
-    for (final session in _sessions) {
-      if (!_shown(session)) continue;
-      lists++;
-      final channels =
-          session.isXtream ? session.liveChannels : session.channels;
-      scanned += channels.length;
-      for (var i = 0; i < channels.length; i++) {
-        if (_readNameEvent(session, channels[i], now, out, idle)) parsed++;
-      }
-    }
-    final ms = watch.elapsedMilliseconds;
-    if (ms >= 200) {
-      debugPrint('SlowMain: nameEvents ${ms}ms ($lists lists, $scanned '
-          'channels, $parsed names read, ${out.length} events, '
-          '${idle.length} idle slots)');
-    }
-    _setNameEvents(key, out, idle);
     return _nameEvents;
   }
 
   bool _nameEventsRefreshing = false;
+  bool _disposed = false;
 
-  /// [channelNameEventsByEpgId]'s pass, yielding every 2000 channels so
-  /// frames keep coming. Dropped if a live list changes meanwhile (the next
-  /// read then does a fresh pass).
-  Future<void> _refreshNameEvents(String key) async {
+  /// How long one step of [_refreshNameEvents] holds the UI. Time, not a
+  /// number of channels: a name with an event in it takes ~0.25 ms on a weak
+  /// box, 2000 of them in a row half a second.
+  static const _nameEventsStepMs = 6;
+
+  /// [channelNameEventsByEpgId]'s pass, a few ms at a time so frames keep
+  /// coming; from the start again when a live list changes meanwhile.
+  Future<void> _refreshNameEvents() async {
     if (_nameEventsRefreshing) return;
     _nameEventsRefreshing = true;
     try {
-      final now = DateTime.now();
-      final out = <String, ChannelNameEvent>{};
-      final idle = <String>{};
-      var n = 0;
-      for (final session in List.of(_sessions)) {
-        if (!_shown(session)) continue;
-        final channels =
-            session.isXtream ? session.liveChannels : session.channels;
-        for (var i = 0; i < channels.length; i++) {
-          if (++n % 2000 == 0) {
-            await Future<void>.delayed(Duration.zero);
-            if (_liveListsKey() != key) return;
-          }
-          _readNameEvent(session, channels[i], now, out, idle);
-        }
+      while (true) {
+        // First of all the frame that asked.
+        await Future<void>.delayed(Duration.zero);
+        if (_disposed) return;
+        final key = _liveListsKey();
+        final changed = key != _nameEventsKey;
+        final read = await _readNameEvents(key);
+        if (read == null) continue;
+        _setNameEvents(key, read.$1, read.$2);
+        if (changed) onNameEventsRead?.call();
+        return;
       }
-      if (_liveListsKey() == key) _setNameEvents(key, out, idle);
     } finally {
       _nameEventsRefreshing = false;
     }
   }
 
-  /// True when it parsed [c]'s name for an event (`@` in it).
-  bool _readNameEvent(PlaylistSession session, Channel c, DateTime now,
+  /// Null: a live list changed on the way.
+  Future<(Map<String, ChannelNameEvent>, Set<String>)?> _readNameEvents(
+      String key) async {
+    final now = DateTime.now();
+    final out = <String, ChannelNameEvent>{};
+    final idle = <String>{};
+    final step = Stopwatch()..start();
+    for (final session in List.of(_sessions)) {
+      if (!_shown(session)) continue;
+      final channels =
+          session.isXtream ? session.liveChannels : session.channels;
+      for (var i = 0; i < channels.length; i++) {
+        if (i % 16 == 15 && step.elapsedMilliseconds >= _nameEventsStepMs) {
+          await Future<void>.delayed(Duration.zero);
+          if (_disposed || _liveListsKey() != key) return null;
+          step.reset();
+        }
+        _readNameEvent(session, channels[i], now, out, idle);
+      }
+    }
+    return (out, idle);
+  }
+
+  void _readNameEvent(PlaylistSession session, Channel c, DateTime now,
       Map<String, ChannelNameEvent> out, Set<String> idle) {
     final name = c.name;
     final hasAt = name.contains('@');
-    if (!hasAt && !mayBeIdleEventChannelName(name)) return false;
+    if (!hasAt && !mayBeIdleEventChannelName(name)) return;
     if (!c.isLive ||
         session.hiddenGroups.contains(session.liveGroupOf(c)) ||
         session.isLiveHidden(c.rawId)) {
-      return false;
+      return;
     }
     final event = hasAt ? parseChannelNameEvent(name, now: now) : null;
     if (event != null) {
@@ -3116,7 +3117,6 @@ class PlaylistManager extends ChangeNotifier {
     } else if (isIdleEventChannelName(name)) {
       idle.add(normalizeEpgId(c.epgId));
     }
-    return hasAt;
   }
 
   void _setNameEvents(
