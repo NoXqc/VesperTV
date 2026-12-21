@@ -4926,6 +4926,1579 @@
      ]
     }
    }
+  },
+  "MX": {
+   "name": "México",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "MX",
+    "ceid": "MX:es-419"
+   },
+   "outlets": [
+    {
+     "id": "eluniversal-mx",
+     "name": "El Universal",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.eluniversal.com.mx/arc/outboundfeeds/rss/",
+      "world": "https://www.eluniversal.com.mx/arc/outboundfeeds/rss/category/mundo/",
+      "national": "https://www.eluniversal.com.mx/arc/outboundfeeds/rss/category/nacion/",
+      "economy": "https://www.eluniversal.com.mx/arc/outboundfeeds/rss/category/cartera/",
+      "tech": "https://www.eluniversal.com.mx/arc/outboundfeeds/rss/category/techbit/",
+      "sports": "https://www.eluniversal.com.mx/arc/outboundfeeds/rss/category/universal-deportes/",
+      "entertainment": "https://www.eluniversal.com.mx/arc/outboundfeeds/rss/category/espectaculos/"
+     }
+    },
+    {
+     "id": "jornada",
+     "name": "La Jornada",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.jornada.com.mx/rss/edicion.xml",
+      "world": "https://www.jornada.com.mx/rss/mundo.xml",
+      "politics": "https://www.jornada.com.mx/rss/politica.xml",
+      "economy": "https://www.jornada.com.mx/rss/economia.xml",
+      "sports": "https://www.jornada.com.mx/rss/deportes.xml",
+      "entertainment": "https://www.jornada.com.mx/rss/cultura.xml"
+     }
+    },
+    {
+     "id": "infobae-mx",
+     "name": "Infobae México",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.infobae.com/arc/outboundfeeds/rss/category/mexico/",
+      "economy": "https://www.infobae.com/arc/outboundfeeds/rss/category/economia/",
+      "tech": "https://www.infobae.com/arc/outboundfeeds/rss/category/tecno/",
+      "sports": "https://www.infobae.com/arc/outboundfeeds/rss/category/deportes/"
+     }
+    },
+    {
+     "id": "elfinanciero-mx",
+     "name": "El Financiero",
+     "lang": "es",
+     "channels": [
+      "El Financiero Bloomberg"
+     ],
+     "feeds": {
+      "top": "https://www.elfinanciero.com.mx/arc/outboundfeeds/rss/?outputType=xml",
+      "economy": "https://www.elfinanciero.com.mx/arc/outboundfeeds/rss/?outputType=xml"
+     }
+    },
+    {
+     "id": "eleconomista-mx",
+     "name": "El Economista",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.eleconomista.com.mx/rss/ultimas-noticias",
+      "economy": "https://www.eleconomista.com.mx/rss/ultimas-noticias"
+     }
+    },
+    {
+     "id": "reforma",
+     "name": "Reforma",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.reforma.com/rss/portada.xml"
+     }
+    },
+    {
+     "id": "expansion-mx",
+     "name": "Expansión",
+     "lang": "es",
+     "feeds": {
+      "top": "https://expansion.mx/rss",
+      "economy": "https://expansion.mx/rss"
+     }
+    },
+    {
+     "id": "lopezdoriga",
+     "name": "López-Dóriga",
+     "lang": "es",
+     "feeds": {
+      "top": "https://lopezdoriga.com/feed/"
+     }
+    },
+    {
+     "id": "xataka-mx",
+     "name": "Xataka México",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.xataka.com.mx/feedburner.xml",
+      "tech": "https://www.xataka.com.mx/feedburner.xml"
+     }
+    }
+   ],
+   "regions": {
+    "CMX": {
+     "name": "Ciudad de México",
+     "outlets": [
+      {
+       "id": "jornada-cdmx",
+       "name": "La Jornada Capital",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.jornada.com.mx/rss/capital.xml"
+       }
+      }
+     ]
+    },
+    "JAL": {
+     "name": "Jalisco",
+     "outlets": [
+      {
+       "id": "informador-jal",
+       "name": "El Informador",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.informador.mx/rss/ultimas-noticias.xml"
+       }
+      },
+      {
+       "id": "mural-jal",
+       "name": "Mural",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.mural.com.mx/rss/portada.xml"
+       }
+      }
+     ]
+    },
+    "NLE": {
+     "name": "Nuevo León",
+     "outlets": [
+      {
+       "id": "elnorte-nle",
+       "name": "El Norte",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.elnorte.com/rss/portada.xml"
+       }
+      }
+     ]
+    },
+    "BCN": {
+     "name": "Baja California",
+     "outlets": [
+      {
+       "id": "zetatijuana-bcn",
+       "name": "Zeta Tijuana",
+       "lang": "es",
+       "feeds": {
+        "top": "https://zetatijuana.com/feed/"
+       }
+      }
+     ]
+    },
+    "MEX": {
+     "name": "Estado de México"
+    },
+    "PUE": {
+     "name": "Puebla"
+    },
+    "GUA": {
+     "name": "Guanajuato"
+    },
+    "VER": {
+     "name": "Veracruz"
+    },
+    "YUC": {
+     "name": "Yucatán"
+    },
+    "QUE": {
+     "name": "Querétaro"
+    },
+    "SIN": {
+     "name": "Sinaloa"
+    },
+    "CHH": {
+     "name": "Chihuahua"
+    },
+    "SON": {
+     "name": "Sonora"
+    },
+    "ROO": {
+     "name": "Quintana Roo"
+    }
+   }
+  },
+  "GT": {
+   "name": "Guatemala",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "GT",
+    "ceid": "GT:es-419"
+   },
+   "outlets": [
+    {
+     "id": "prensalibre-gt",
+     "name": "Prensa Libre",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.prensalibre.com/feed/"
+     }
+    },
+    {
+     "id": "lahora-gt",
+     "name": "La Hora",
+     "lang": "es",
+     "feeds": {
+      "top": "https://lahora.gt/feed/"
+     }
+    },
+    {
+     "id": "emisorasunidas-gt",
+     "name": "Emisoras Unidas",
+     "lang": "es",
+     "feeds": {
+      "top": "https://emisorasunidas.com/feed/"
+     }
+    },
+    {
+     "id": "guatevision-gt",
+     "name": "Guatevisión",
+     "lang": "es",
+     "channels": [
+      "Guatevision",
+      "Guatevisión"
+     ],
+     "feeds": {
+      "top": "https://www.guatevision.com/feed/"
+     }
+    },
+    {
+     "id": "tn23-gt",
+     "name": "TN23",
+     "lang": "es",
+     "channels": [
+      "TN23",
+      "TN 23"
+     ],
+     "feeds": {
+      "top": "https://www.tn23.tv/feed/"
+     }
+    },
+    {
+     "id": "relato-gt",
+     "name": "Relato",
+     "lang": "es",
+     "feeds": {
+      "top": "https://relato.gt/feed/"
+     }
+    },
+    {
+     "id": "perspectiva-gt",
+     "name": "Perspectiva",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.perspectiva.gt/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "GU": {
+     "name": "Ciudad de Guatemala"
+    },
+    "QZ": {
+     "name": "Quetzaltenango"
+    },
+    "ES": {
+     "name": "Escuintla"
+    },
+    "SA": {
+     "name": "Sacatepéquez"
+    },
+    "PE": {
+     "name": "Petén"
+    }
+   }
+  },
+  "SV": {
+   "name": "El Salvador",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "SV",
+    "ceid": "SV:es-419"
+   },
+   "outlets": [
+    {
+     "id": "elsalvador-com",
+     "name": "El Diario de Hoy",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.elsalvador.com/feed/"
+     }
+    },
+    {
+     "id": "contrapunto-sv",
+     "name": "ContraPunto",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.contrapunto.com.sv/feed/"
+     }
+    },
+    {
+     "id": "lapagina-sv",
+     "name": "La Página",
+     "lang": "es",
+     "feeds": {
+      "top": "https://lapagina.com.sv/feed/"
+     }
+    },
+    {
+     "id": "tcsahora-sv",
+     "name": "TCS Ahora",
+     "lang": "es",
+     "channels": [
+      "TCS",
+      "Canal 2",
+      "Canal 4",
+      "Canal 6"
+     ],
+     "feeds": {
+      "top": "https://www.tcsahora.com/feed/"
+     }
+    },
+    {
+     "id": "yskl-sv",
+     "name": "Radio YSKL",
+     "lang": "es",
+     "feeds": {
+      "top": "https://radioyskl.com/feed/"
+     }
+    },
+    {
+     "id": "cronio-sv",
+     "name": "Cronio",
+     "lang": "es",
+     "feeds": {
+      "top": "https://cronio.sv/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "SS": {
+     "name": "San Salvador"
+    },
+    "SA": {
+     "name": "Santa Ana"
+    },
+    "SM": {
+     "name": "San Miguel"
+    },
+    "LI": {
+     "name": "La Libertad"
+    }
+   }
+  },
+  "HN": {
+   "name": "Honduras",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "HN",
+    "ceid": "HN:es-419"
+   },
+   "outlets": [
+    {
+     "id": "proceso-hn",
+     "name": "Proceso Digital",
+     "lang": "es",
+     "feeds": {
+      "top": "https://proceso.hn/feed/"
+     }
+    },
+    {
+     "id": "hondudiario-hn",
+     "name": "Hondudiario",
+     "lang": "es",
+     "feeds": {
+      "top": "https://hondudiario.com/feed/"
+     }
+    },
+    {
+     "id": "radioamerica-hn",
+     "name": "Radio América",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.radioamerica.hn/feed/"
+     }
+    },
+    {
+     "id": "criterio-hn",
+     "name": "Criterio.hn",
+     "lang": "es",
+     "feeds": {
+      "top": "https://criterio.hn/feed/"
+     }
+    },
+    {
+     "id": "confidencialhn",
+     "name": "ConfidencialHN",
+     "lang": "es",
+     "feeds": {
+      "top": "https://confidencialhn.com/feed/"
+     }
+    },
+    {
+     "id": "contracorriente-hn",
+     "name": "Contracorriente",
+     "lang": "es",
+     "feeds": {
+      "top": "https://contracorriente.red/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "FM": {
+     "name": "Tegucigalpa"
+    },
+    "CR": {
+     "name": "San Pedro Sula"
+    },
+    "AT": {
+     "name": "La Ceiba"
+    },
+    "CM": {
+     "name": "Comayagua"
+    }
+   }
+  },
+  "NI": {
+   "name": "Nicaragua",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "NI",
+    "ceid": "NI:es-419"
+   },
+   "outlets": [
+    {
+     "id": "confidencial-ni",
+     "name": "Confidencial",
+     "lang": "es",
+     "feeds": {
+      "top": "https://confidencial.digital/feed/"
+     }
+    },
+    {
+     "id": "canal10-ni",
+     "name": "Canal 10",
+     "lang": "es",
+     "channels": [
+      "Canal 10 Nicaragua",
+      "Canal 10"
+     ],
+     "feeds": {
+      "top": "https://www.canal10.com.ni/feed/"
+     }
+    },
+    {
+     "id": "despacho505-ni",
+     "name": "Despacho 505",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.despacho505.com/feed/"
+     }
+    },
+    {
+     "id": "nicaraguainvestiga-ni",
+     "name": "Nicaragua Investiga",
+     "lang": "es",
+     "feeds": {
+      "top": "https://nicaraguainvestiga.com/feed/"
+     }
+    },
+    {
+     "id": "divergentes-ni",
+     "name": "Divergentes",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.divergentes.com/feed/"
+     }
+    },
+    {
+     "id": "expedientepublico-ni",
+     "name": "Expediente Público",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.expedientepublico.org/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "MN": {
+     "name": "Managua"
+    },
+    "LE": {
+     "name": "León"
+    },
+    "GR": {
+     "name": "Granada"
+    },
+    "ES": {
+     "name": "Estelí"
+    }
+   }
+  },
+  "CR": {
+   "name": "Costa Rica",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "CR",
+    "ceid": "CR:es-419"
+   },
+   "outlets": [
+    {
+     "id": "delfino-cr",
+     "name": "Delfino.cr",
+     "lang": "es",
+     "feeds": {
+      "top": "https://delfino.cr/feed"
+     }
+    },
+    {
+     "id": "diarioextra-cr",
+     "name": "Diario Extra",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.diarioextra.com/feed/"
+     }
+    },
+    {
+     "id": "elmundo-cr",
+     "name": "El Mundo CR",
+     "lang": "es",
+     "feeds": {
+      "top": "https://elmundo.cr/feed/"
+     }
+    },
+    {
+     "id": "monumental-cr",
+     "name": "Monumental",
+     "lang": "es",
+     "channels": [
+      "Repretel",
+      "Monumental"
+     ],
+     "feeds": {
+      "top": "https://www.monumental.co.cr/feed/"
+     }
+    },
+    {
+     "id": "semanario-cr",
+     "name": "Semanario Universidad",
+     "lang": "es",
+     "feeds": {
+      "top": "https://semanariouniversidad.com/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "SJ": {
+     "name": "San José"
+    },
+    "A": {
+     "name": "Alajuela"
+    },
+    "C": {
+     "name": "Cartago"
+    },
+    "H": {
+     "name": "Heredia"
+    },
+    "G": {
+     "name": "Guanacaste"
+    },
+    "P": {
+     "name": "Puntarenas"
+    },
+    "L": {
+     "name": "Limón"
+    }
+   }
+  },
+  "PA": {
+   "name": "Panamá",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "PA",
+    "ceid": "PA:es-419"
+   },
+   "outlets": [
+    {
+     "id": "tvn-pa",
+     "name": "TVN Noticias",
+     "lang": "es",
+     "channels": [
+      "TVN",
+      "TVN Panamá",
+      "TVN Noticias"
+     ],
+     "feeds": {
+      "top": "https://www.tvn-2.com/rss/"
+     }
+    },
+    {
+     "id": "telemetro-pa",
+     "name": "Telemetro",
+     "lang": "es",
+     "channels": [
+      "Telemetro"
+     ],
+     "feeds": {
+      "top": "https://www.telemetro.com/rss/pages/ultimas-noticias.xml"
+     }
+    },
+    {
+     "id": "panamaamerica-pa",
+     "name": "Panamá América",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.panamaamerica.com.pa/rss.xml"
+     }
+    },
+    {
+     "id": "critica-pa",
+     "name": "Crítica",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.critica.com.pa/rss.xml"
+     }
+    }
+   ],
+   "regions": {
+    "8": {
+     "name": "Ciudad de Panamá"
+    },
+    "3": {
+     "name": "Colón"
+    },
+    "4": {
+     "name": "Chiriquí"
+    },
+    "10": {
+     "name": "Panamá Oeste"
+    }
+   }
+  },
+  "DO": {
+   "name": "República Dominicana",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "DO",
+    "ceid": "DO:es-419"
+   },
+   "outlets": [
+    {
+     "id": "diariolibre-do",
+     "name": "Diario Libre",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.diariolibre.com/rss/portada.xml"
+     }
+    },
+    {
+     "id": "elnacional-do",
+     "name": "El Nacional",
+     "lang": "es",
+     "feeds": {
+      "top": "https://elnacional.com.do/feed/"
+     }
+    },
+    {
+     "id": "noticiassin-do",
+     "name": "Noticias SIN",
+     "lang": "es",
+     "channels": [
+      "Color Visión",
+      "Noticias SIN"
+     ],
+     "feeds": {
+      "top": "https://noticiassin.com/feed/"
+     }
+    },
+    {
+     "id": "cdn-do",
+     "name": "CDN",
+     "lang": "es",
+     "channels": [
+      "CDN 37",
+      "CDN"
+     ],
+     "feeds": {
+      "top": "https://cdn.com.do/feed/"
+     }
+    },
+    {
+     "id": "ndigital-do",
+     "name": "N Digital",
+     "lang": "es",
+     "feeds": {
+      "top": "https://n.com.do/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "SD": {
+     "name": "Santo Domingo"
+    },
+    "ST": {
+     "name": "Santiago"
+    },
+    "LA": {
+     "name": "La Altagracia"
+    },
+    "SC": {
+     "name": "San Cristóbal"
+    }
+   }
+  },
+  "PR": {
+   "name": "Puerto Rico",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "PR",
+    "ceid": "PR:es-419"
+   },
+   "outlets": [
+    {
+     "id": "elvocero-pr",
+     "name": "El Vocero",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.elvocero.com/search/?f=rss&t=article&l=25&s=start_time&sd=desc"
+     }
+    },
+    {
+     "id": "metro-pr",
+     "name": "Metro Puerto Rico",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.metro.pr/arc/outboundfeeds/rss/"
+     }
+    },
+    {
+     "id": "noticel-pr",
+     "name": "NotiCel",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.noticel.com/rss"
+     }
+    },
+    {
+     "id": "telemundopr",
+     "name": "Telemundo PR",
+     "lang": "es",
+     "channels": [
+      "Telemundo PR",
+      "WKAQ"
+     ],
+     "feeds": {
+      "top": "https://www.telemundopr.com/?rss=y"
+     }
+    },
+    {
+     "id": "wapa-pr",
+     "name": "WAPA TV",
+     "lang": "es",
+     "channels": [
+      "WAPA",
+      "WAPA TV",
+      "WAPA América"
+     ],
+     "feeds": {
+      "top": "https://wapa.tv/search/?f=rss&t=article&l=25&s=start_time&sd=desc"
+     }
+    },
+    {
+     "id": "periodismoinv-pr",
+     "name": "Centro de Periodismo Investigativo",
+     "lang": "es",
+     "feeds": {
+      "top": "https://periodismoinvestigativo.com/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "SJ": {
+     "name": "San Juan"
+    },
+    "BY": {
+     "name": "Bayamón"
+    },
+    "PO": {
+     "name": "Ponce"
+    },
+    "MY": {
+     "name": "Mayagüez"
+    },
+    "CG": {
+     "name": "Caguas"
+    }
+   }
+  },
+  "CO": {
+   "name": "Colombia",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "CO",
+    "ceid": "CO:es-419"
+   },
+   "outlets": [
+    {
+     "id": "eltiempo-co",
+     "name": "El Tiempo",
+     "lang": "es",
+     "channels": [
+      "Citytv",
+      "El Tiempo TV"
+     ],
+     "feeds": {
+      "top": "https://www.eltiempo.com/rss/colombia.xml",
+      "world": "https://www.eltiempo.com/rss/mundo.xml",
+      "politics": "https://www.eltiempo.com/rss/politica.xml",
+      "economy": "https://www.eltiempo.com/rss/economia.xml",
+      "tech": "https://www.eltiempo.com/rss/tecnosfera.xml",
+      "sports": "https://www.eltiempo.com/rss/deportes.xml",
+      "entertainment": "https://www.eltiempo.com/rss/cultura.xml"
+     }
+    },
+    {
+     "id": "semana-co",
+     "name": "Semana",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.semana.com/arc/outboundfeeds/rss/"
+     }
+    },
+    {
+     "id": "infobae-co",
+     "name": "Infobae Colombia",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.infobae.com/arc/outboundfeeds/rss/category/colombia/"
+     }
+    },
+    {
+     "id": "portafolio-co",
+     "name": "Portafolio",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.portafolio.co/rss/economia",
+      "economy": "https://www.portafolio.co/rss/economia"
+     }
+    },
+    {
+     "id": "valoraanalitik-co",
+     "name": "Valora Analitik",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.valoraanalitik.com/feed/",
+      "economy": "https://www.valoraanalitik.com/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "DC": {
+     "name": "Bogotá",
+     "outlets": [
+      {
+       "id": "eltiempo-bogota",
+       "name": "El Tiempo Bogotá",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.eltiempo.com/rss/bogota.xml"
+       }
+      }
+     ]
+    },
+    "ANT": {
+     "name": "Antioquia",
+     "outlets": [
+      {
+       "id": "elcolombiano-ant",
+       "name": "El Colombiano",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.elcolombiano.com/rss/Colombia.xml"
+       }
+      },
+      {
+       "id": "eltiempo-medellin",
+       "name": "El Tiempo Medellín",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.eltiempo.com/rss/colombia_medellin.xml"
+       }
+      }
+     ]
+    },
+    "VAC": {
+     "name": "Valle del Cauca",
+     "outlets": [
+      {
+       "id": "elpais-cali",
+       "name": "El País Cali",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.elpais.com.co/arc/outboundfeeds/rss/"
+       }
+      },
+      {
+       "id": "eltiempo-cali",
+       "name": "El Tiempo Cali",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.eltiempo.com/rss/colombia_cali.xml"
+       }
+      }
+     ]
+    },
+    "ATL": {
+     "name": "Atlántico",
+     "outlets": [
+      {
+       "id": "eltiempo-barranquilla",
+       "name": "El Tiempo Barranquilla",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.eltiempo.com/rss/colombia_barranquilla.xml"
+       }
+      }
+     ]
+    },
+    "SAN": {
+     "name": "Santander"
+    },
+    "BOL": {
+     "name": "Bolívar"
+    }
+   }
+  },
+  "AR": {
+   "name": "Argentina",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "AR",
+    "ceid": "AR:es-419"
+   },
+   "outlets": [
+    {
+     "id": "clarin-ar",
+     "name": "Clarín",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.clarin.com/rss/lo-ultimo/",
+      "world": "https://www.clarin.com/rss/mundo/",
+      "politics": "https://www.clarin.com/rss/politica/",
+      "economy": "https://www.clarin.com/rss/economia/",
+      "tech": "https://www.clarin.com/rss/tecnologia/",
+      "sports": "https://www.clarin.com/rss/deportes/",
+      "entertainment": "https://www.clarin.com/rss/espectaculos/"
+     }
+    },
+    {
+     "id": "lanacion-ar",
+     "name": "La Nación",
+     "lang": "es",
+     "channels": [
+      "LN+",
+      "La Nación+"
+     ],
+     "feeds": {
+      "top": "https://www.lanacion.com.ar/arc/outboundfeeds/rss/"
+     }
+    },
+    {
+     "id": "infobae-ar",
+     "name": "Infobae",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.infobae.com/arc/outboundfeeds/rss/",
+      "economy": "https://www.infobae.com/arc/outboundfeeds/rss/category/economia/",
+      "tech": "https://www.infobae.com/arc/outboundfeeds/rss/category/tecno/",
+      "sports": "https://www.infobae.com/arc/outboundfeeds/rss/category/deportes/"
+     }
+    },
+    {
+     "id": "perfil-ar",
+     "name": "Perfil",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.perfil.com/feed"
+     }
+    },
+    {
+     "id": "ambito-ar",
+     "name": "Ámbito",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.ambito.com/rss/pages/home.xml",
+      "economy": "https://www.ambito.com/rss/pages/home.xml"
+     }
+    },
+    {
+     "id": "cronista-ar",
+     "name": "El Cronista",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.cronista.com/files/rss/news.xml",
+      "economy": "https://www.cronista.com/files/rss/news.xml"
+     }
+    },
+    {
+     "id": "ole-ar",
+     "name": "Olé",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.ole.com.ar/rss/ultimas-noticias/",
+      "sports": "https://www.ole.com.ar/rss/ultimas-noticias/"
+     }
+    }
+   ],
+   "regions": {
+    "BA": {
+     "name": "Buenos Aires"
+    },
+    "CB": {
+     "name": "Córdoba"
+    },
+    "SF": {
+     "name": "Santa Fe"
+    },
+    "MZ": {
+     "name": "Mendoza"
+    },
+    "TM": {
+     "name": "Tucumán"
+    },
+    "SA": {
+     "name": "Salta"
+    }
+   }
+  },
+  "CL": {
+   "name": "Chile",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "CL",
+    "ceid": "CL:es-419"
+   },
+   "outlets": [
+    {
+     "id": "cooperativa-cl",
+     "name": "Cooperativa",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.cooperativa.cl/noticias/site/tax/port/all/rss____1.xml"
+     }
+    },
+    {
+     "id": "adnradio-cl",
+     "name": "ADN Radio",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.adnradio.cl/arc/outboundfeeds/rss/"
+     }
+    },
+    {
+     "id": "ciper-cl",
+     "name": "CIPER Chile",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.ciperchile.cl/feed/"
+     }
+    },
+    {
+     "id": "radiouchile-cl",
+     "name": "Radio U. de Chile",
+     "lang": "es",
+     "feeds": {
+      "top": "https://radio.uchile.cl/feed/"
+     }
+    },
+    {
+     "id": "lanacion-cl",
+     "name": "La Nación Chile",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.lanacion.cl/feed/"
+     }
+    },
+    {
+     "id": "elciudadano-cl",
+     "name": "El Ciudadano",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.elciudadano.com/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "RM": {
+     "name": "Santiago"
+    },
+    "VS": {
+     "name": "Valparaíso"
+    },
+    "BI": {
+     "name": "Biobío"
+    },
+    "AN": {
+     "name": "Antofagasta"
+    },
+    "AR": {
+     "name": "Araucanía"
+    }
+   }
+  },
+  "PE": {
+   "name": "Perú",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "PE",
+    "ceid": "PE:es-419"
+   },
+   "outlets": [
+    {
+     "id": "rpp-pe",
+     "name": "RPP Noticias",
+     "lang": "es",
+     "channels": [
+      "RPP",
+      "RPP TV",
+      "RPP Noticias"
+     ],
+     "feeds": {
+      "top": "https://rpp.pe/rss"
+     }
+    },
+    {
+     "id": "andina-pe",
+     "name": "Andina",
+     "lang": "es",
+     "feeds": {
+      "top": "https://andina.pe/agencia/rss"
+     }
+    },
+    {
+     "id": "infobae-pe",
+     "name": "Infobae Perú",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.infobae.com/arc/outboundfeeds/rss/category/peru/"
+     }
+    },
+    {
+     "id": "convoca-pe",
+     "name": "Convoca",
+     "lang": "es",
+     "feeds": {
+      "top": "https://convoca.pe/rss.xml"
+     }
+    },
+    {
+     "id": "idl-reporteros-pe",
+     "name": "IDL-Reporteros",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.idl-reporteros.pe/feed/"
+     }
+    },
+    {
+     "id": "wayka-pe",
+     "name": "Wayka",
+     "lang": "es",
+     "feeds": {
+      "top": "https://wayka.pe/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "LIM": {
+     "name": "Lima"
+    },
+    "ARE": {
+     "name": "Arequipa",
+     "outlets": [
+      {
+       "id": "elbuho-are",
+       "name": "El Búho",
+       "lang": "es",
+       "feeds": {
+        "top": "https://elbuho.pe/feed/"
+       }
+      }
+     ]
+    },
+    "CUS": {
+     "name": "Cusco"
+    },
+    "LAL": {
+     "name": "La Libertad"
+    },
+    "PIU": {
+     "name": "Piura"
+    }
+   }
+  },
+  "EC": {
+   "name": "Ecuador",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "EC",
+    "ceid": "EC:es-419"
+   },
+   "outlets": [
+    {
+     "id": "elcomercio-ec",
+     "name": "El Comercio",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.elcomercio.com/feed/"
+     }
+    },
+    {
+     "id": "metroecuador-ec",
+     "name": "Metro Ecuador",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.metroecuador.com.ec/arc/outboundfeeds/rss/"
+     }
+    },
+    {
+     "id": "eldiario-ec",
+     "name": "El Diario Ecuador",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.eldiario.ec/feed/"
+     }
+    },
+    {
+     "id": "gk-ec",
+     "name": "GK",
+     "lang": "es",
+     "feeds": {
+      "top": "https://gk.city/feed/"
+     }
+    },
+    {
+     "id": "confirmado-ec",
+     "name": "Confirmado.net",
+     "lang": "es",
+     "feeds": {
+      "top": "https://confirmado.net/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "P": {
+     "name": "Quito"
+    },
+    "G": {
+     "name": "Guayaquil"
+    },
+    "A": {
+     "name": "Cuenca",
+     "outlets": [
+      {
+       "id": "elmercurio-ec",
+       "name": "El Mercurio",
+       "lang": "es",
+       "feeds": {
+        "top": "https://elmercurio.com.ec/feed/"
+       }
+      }
+     ]
+    },
+    "M": {
+     "name": "Manabí"
+    }
+   }
+  },
+  "UY": {
+   "name": "Uruguay",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "UY",
+    "ceid": "UY:es-419"
+   },
+   "outlets": [
+    {
+     "id": "elpais-uy",
+     "name": "El País Uruguay",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.elpais.com.uy/rss"
+     }
+    },
+    {
+     "id": "elobservador-uy",
+     "name": "El Observador",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.elobservador.com.uy/rss/pages/home.xml"
+     }
+    },
+    {
+     "id": "ladiaria-uy",
+     "name": "la diaria",
+     "lang": "es",
+     "feeds": {
+      "top": "https://ladiaria.com.uy/feeds/articulos/"
+     }
+    },
+    {
+     "id": "subrayado-uy",
+     "name": "Subrayado",
+     "lang": "es",
+     "channels": [
+      "Canal 10 Uruguay",
+      "Subrayado"
+     ],
+     "feeds": {
+      "top": "https://www.subrayado.com.uy/rss/pages/home.xml"
+     }
+    },
+    {
+     "id": "teledoce-uy",
+     "name": "Telemundo 12",
+     "lang": "es",
+     "channels": [
+      "Teledoce",
+      "Canal 12"
+     ],
+     "feeds": {
+      "top": "https://www.teledoce.com/feed/"
+     }
+    },
+    {
+     "id": "montevideo-uy",
+     "name": "Montevideo Portal",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.montevideo.com.uy/anxml.aspx?59"
+     }
+    }
+   ],
+   "regions": {
+    "MO": {
+     "name": "Montevideo"
+    },
+    "CA": {
+     "name": "Canelones"
+    },
+    "MA": {
+     "name": "Maldonado"
+    },
+    "SA": {
+     "name": "Salto"
+    }
+   }
+  },
+  "PY": {
+   "name": "Paraguay",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "PY",
+    "ceid": "PY:es-419"
+   },
+   "outlets": [
+    {
+     "id": "hoy-py",
+     "name": "Hoy",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.hoy.com.py/feed"
+     }
+    },
+    {
+     "id": "elnacional-py",
+     "name": "El Nacional",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.elnacional.com.py/feed/"
+     }
+    },
+    {
+     "id": "adndigital-py",
+     "name": "ADN Digital",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.adndigital.com.py/feed/"
+     }
+    },
+    {
+     "id": "ip-py",
+     "name": "Agencia IP",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.ip.gov.py/ip/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "ASU": {
+     "name": "Asunción"
+    },
+    "11": {
+     "name": "Central"
+    },
+    "10": {
+     "name": "Alto Paraná"
+    },
+    "7": {
+     "name": "Itapúa"
+    }
+   }
+  },
+  "BO": {
+   "name": "Bolivia",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "BO",
+    "ceid": "BO:es-419"
+   },
+   "outlets": [
+    {
+     "id": "lostiempos-bo",
+     "name": "Los Tiempos",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.lostiempos.com/rss/ultimas"
+     }
+    },
+    {
+     "id": "opinion-bo",
+     "name": "Opinión",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.opinion.com.bo/rss/"
+     }
+    },
+    {
+     "id": "eldiario-bo",
+     "name": "El Diario",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.eldiario.net/portal/feed/"
+     }
+    },
+    {
+     "id": "urgente-bo",
+     "name": "Urgente.bo",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.urgente.bo/rss.xml"
+     }
+    },
+    {
+     "id": "erbol-bo",
+     "name": "Erbol",
+     "lang": "es",
+     "feeds": {
+      "top": "https://erbol.com.bo/rss.xml"
+     }
+    }
+   ],
+   "regions": {
+    "L": {
+     "name": "La Paz"
+    },
+    "S": {
+     "name": "Santa Cruz"
+    },
+    "C": {
+     "name": "Cochabamba"
+    },
+    "H": {
+     "name": "Chuquisaca"
+    }
+   }
+  },
+  "VE": {
+   "name": "Venezuela",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es-419",
+    "gl": "VE",
+    "ceid": "VE:es-419"
+   },
+   "outlets": [
+    {
+     "id": "elnacional-ve",
+     "name": "El Nacional",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.elnacional.com/feed/"
+     }
+    },
+    {
+     "id": "talcual-ve",
+     "name": "TalCual",
+     "lang": "es",
+     "feeds": {
+      "top": "https://talcualdigital.com/feed/"
+     }
+    },
+    {
+     "id": "elpitazo-ve",
+     "name": "El Pitazo",
+     "lang": "es",
+     "feeds": {
+      "top": "https://elpitazo.net/feed/"
+     }
+    },
+    {
+     "id": "runrunes-ve",
+     "name": "Runrun.es",
+     "lang": "es",
+     "feeds": {
+      "top": "https://runrun.es/feed/"
+     }
+    },
+    {
+     "id": "prodavinci-ve",
+     "name": "Prodavinci",
+     "lang": "es",
+     "feeds": {
+      "top": "https://prodavinci.com/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "A": {
+     "name": "Caracas"
+    },
+    "V": {
+     "name": "Zulia"
+    },
+    "G": {
+     "name": "Carabobo"
+    },
+    "M": {
+     "name": "Miranda"
+    },
+    "K": {
+     "name": "Lara"
+    }
+   }
   }
  }
 }
