@@ -74,6 +74,8 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
     final session = VPulseSession(
       feed: () => MultiviewSports.todaysGames(
           storage: storage, playlist: playlist, epg: epg),
+      quickFeed: () => MultiviewSports.todaysGames(
+          storage: storage, playlist: playlist, epg: epg, guide: false),
       play: pulsePlay,
       onWatched: pulseWatched,
       onLeave: endPulse,

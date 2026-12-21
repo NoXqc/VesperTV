@@ -2726,6 +2726,7 @@ with a matched channel show**.
 - **Session rules & timings (`VPulseSession`):**
   - **One stream, 0.7 s rest:** `restTime = 700 ms` (`_restTick = 70 ms`, wall-clock `Stopwatch` guard so busy boxes
     still switch on time). Skipped cards never open a stream.
+  - **Games at once (`quickFeed`):** the first answer needs no guide search (`matchDay(guide: false)`: picks, names, team channels, networks); the full one adds the rest and sorts once more unless the viewer already moved. On the Homatics just after a start the guide search took 53 s and V-Pulse looked empty (box 1376). "Looking for live games…" stays until there is an answer. No light round the cards (owner: slow on every swap), only the lap round the screen on entry.
   - **Dead channel:** `channelFailed` retries the game's next matched channel once (`_tries == 0`), then adds the game
     to `noSignalIds` ("No signal" on the card) and returns to the last working game/channel (`_goodId` / `_goodChannel`).
   - **Recent after 30 s:** `pulsePlay` calls `PlaybackService.play(..., recordHistory: false)`; `watchedAfter = 30 s`
