@@ -626,6 +626,10 @@ class VPulseKeys {
     if (key == LogicalKeyboardKey.arrowUp) {
       session.leave();
     } else if (key == LogicalKeyboardKey.arrowDown) {
+      // The menu takes the keys, the release of this press too: kept as held,
+      // the next Hold Down did nothing (1378-1381). [HeldKeySwallow] has the
+      // rest of the press.
+      _end();
       onMenu();
     } else {
       session.goHome();

@@ -43,6 +43,7 @@ Future<void> showPulseMenu(
   required PulseController controller,
   required PulseGame game,
   void Function(String id)? onHighlights,
+  Future<bool>? liveHighlights,
   List<PulseFilterChoice> filterChoices = const [],
   String? selectedFilterId,
   void Function(String filterId)? onFilter,
@@ -65,6 +66,7 @@ Future<void> showPulseMenu(
           controller: controller,
           game: game,
           onHighlights: onHighlights,
+          liveHighlights: liveHighlights,
           filterChoices: filterChoices,
           selectedFilterId: selectedFilterId,
           onFilter: onFilter,
@@ -89,7 +91,8 @@ enum _MenuPage { main, multiview, filter, channel }
 /// - Add to Multiview (this game pre-ticked + tick others → `openInMultiview`)
 /// - Game stats (`openStats`)
 /// - Change channel (shown when the game has 2+ channels → `chooseChannel`)
-/// - Highlights (shown only when `onHighlights != null` and `badge == ended`)
+/// - Highlights (`onHighlights != null`, and the game ended or has clips
+///   already: `liveHighlights`)
 /// - Pin as main game (`pin`)
 /// - Which games (shown when `onFilter != null` and `filterChoices` non-empty)
 /// - Hide this game (`hide`)
@@ -106,6 +109,7 @@ class PulseMenu extends StatefulWidget {
     required this.game,
     required this.onClose,
     this.onHighlights,
+    this.liveHighlights,
     this.filterChoices = const [],
     this.selectedFilterId,
     this.onFilter,
@@ -127,6 +131,10 @@ class PulseMenu extends StatefulWidget {
   /// Optional callback for Highlights; when null (e.g. App Store builds), the
   /// Highlights row is omitted even for ended games.
   final void Function(String id)? onHighlights;
+
+  /// Whether the game, still on, has clips already; asked while the menu
+  /// opens, the button comes when they are there.
+  final Future<bool>? liveHighlights;
 
   /// Caller-supplied choices for "Which games" (all leagues, one league, My
   /// Teams first, etc.).
@@ -166,7 +174,12 @@ class _PulseMenuState extends State<PulseMenu> {
     widget.controller.addListener(_onControllerChanged);
     _focusSoon(_multiviewRowNode);
     _used();
+    widget.liveHighlights?.then((some) {
+      if (some && mounted) setState(() => _liveClips = true);
+    });
   }
+
+  bool _liveClips = false;
 
   Timer? _idleTimer;
 
@@ -307,7 +320,8 @@ class _PulseMenuState extends State<PulseMenu> {
   bool get _showChannel => _channelChoices().length >= 2;
 
   bool get _showHighlights =>
-      widget.onHighlights != null && _game.badge == PulseBadge.ended;
+      widget.onHighlights != null &&
+      (_liveClips || _game.badge == PulseBadge.ended);
 
   bool get _showFilter =>
       widget.onFilter != null && widget.filterChoices.isNotEmpty;
@@ -568,7 +582,11 @@ class _PulseMenuState extends State<PulseMenu> {
             focusNode: _filterRowNode,
             icon: Icons.filter_list_rounded,
             label: tr('Which games'),
-            detail: _selectedFilterLabel(),
+            // "All my leagues", the first choice, says nothing new and
+            // seven buttons are wide.
+            detail: widget.selectedFilterId == widget.filterChoices.first.id
+                ? null
+                : _selectedFilterLabel(),
             onTap: _openFilterPicker,
           ),
         _PulseMenuButton(
@@ -799,7 +817,7 @@ class _PulseMenuButtonState extends State<_PulseMenuButton> {
       focusColor: Colors.transparent,
       child: Container(
         height: 38,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: _focused ? PulseCard.goldEdge : null,
           borderRadius: BorderRadius.circular(19),

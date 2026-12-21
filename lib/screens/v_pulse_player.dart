@@ -11,6 +11,7 @@ import '../models/channel.dart';
 import '../models/v_pulse.dart';
 import '../services/app_log.dart';
 import '../services/epg_service.dart';
+import '../services/game_highlights.dart';
 import '../services/multiview_sports.dart';
 import '../services/playlist_manager.dart';
 import '../services/sports_channel_matcher.dart';
@@ -263,10 +264,18 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
     }
     // What the choice opens runs after the menu closed.
     PulseGame? highlights;
+    // Clips of a game on now: only when there are some, never with Hide
+    // scores (their titles give the game away).
+    final clips = !session.hideScores && GameHighlights.offeredLive(game.game)
+        ? GameHighlights.instance
+            .forGame(game.game)
+            .then((list) => list.isNotEmpty, onError: (Object _) => false)
+        : null;
     await _over(() => showPulseMenu(
           context,
           controller: session,
           game: game,
+          liveHighlights: clips,
           onHighlights: kAppStoreBinary
               ? null
               : (id) => highlights =
@@ -281,9 +290,11 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
         ));
     final ended = highlights;
     if (ended == null || !mounted || _session != session) return;
-    await _over(() => showGameHighlights(context, ended.game));
+    var played = false;
+    await _over(
+        () async => played = await showGameHighlights(context, ended.game));
     // The videos played in this player's place.
-    if (mounted && _session == session) session.playAgain();
+    if (played && mounted && _session == session) session.playAgain();
   }
 
   Future<void> _stats(PulseGame game) async {
