@@ -308,7 +308,7 @@ class MainActivity : FlutterActivity() {
                         " importance=${e.importance}" +
                         " pss=${e.pss / 1024}MB rss=${e.rss / 1024}MB" +
                         (e.description?.let { " ($it)" } ?: "")
-                ) + nativeCrashLines(e) +
+                ) + nativeCrashLines(e) + notRespondingLines(e) +
                     if (e.reason == android.app.ApplicationExitInfo.REASON_CRASH) {
                         JavaCrashNote.linesFor(this, e.timestamp)
                     } else {
@@ -317,6 +317,22 @@ class MainActivity : FlutterActivity() {
             }
         } catch (e: Exception) {
             listOf("unavailable: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * Android 11+: what the main thread was doing when Android found the app not responding
+     * ([AnrSummary]), from the thread dump it keeps for this app.
+     */
+    private fun notRespondingLines(e: android.app.ApplicationExitInfo): List<String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+            e.reason != android.app.ApplicationExitInfo.REASON_ANR
+        ) return emptyList()
+        return try {
+            e.traceInputStream?.bufferedReader()?.use { AnrSummary.summarize(it.lineSequence()) }
+                ?: listOf("  (no thread dump kept)")
+        } catch (x: Exception) {
+            listOf("  (thread dump unreadable: ${x.javaClass.simpleName})")
         }
     }
 
