@@ -162,6 +162,25 @@ Files: `docs/remote.html`, `dev-notes/features.md`. Nothing else (`guide.json` i
 3. Say plainly: Android TV with a remote only for now; one provider connection is enough; only games with a matched channel show.
 4. Something in the code that looks wrong or differs from this plan: tell the owner, don't fix it.
 
+### Task 7: choose the channel of a game (GemBridge)
+Owner: "I'm sure users would like a way to select a source for each matches if needed."
+Folder `C:\Users\aarse\VesperTV-gemini`: `git switch -c gemini/v-pulse-channel claude/v-pulse`.
+Files: `lib/widgets/v_pulse/pulse_menu.dart`, `test/v_pulse_menu_channel_test.dart` (new), `docs/remote.html` and `dev-notes/features.md` (V-Pulse parts).
+Nothing else: the engine is ready, no change in the session, the player, the strip or `lib/models/v_pulse.dart`.
+1. The Hold Down pill gets one more button after Game stats: `tr('Change channel')` (the string exists in all 8 languages: add none), only when the
+   game has 2 or more channels (`_game.live.matches`). Its `detail` = the name of the channel it plays on.
+2. OK opens a new page of the pill (`_MenuPage.channel`), built like the "Which games" page: one button per match, best first, each channel once
+   (by `channel.id`). If `controller.channelOf(id)` is not among them (picked elsewhere), it comes first. The current one is marked (`on:`), and
+   the remote starts on it.
+3. Picking one: `widget.onClose()` first, then `widget.controller.chooseChannel(_game.id, channel)`. That plays it and remembers it for this game.
+   Picking the current one only closes the menu.
+4. Back goes from the page to the button it came from. The page counts as `PulseMenu.idlePicking` (it does by itself through `_openPage`).
+   The list can change while the page is open (`_onControllerChanged`): the remote must never be left on a button that is gone.
+5. Tests: the button is hidden with one channel; the list, its order and the marked one; picking calls `chooseChannel` once and closes; Back;
+   the focused channel disappearing. The fake controller in `test/v_pulse_strip_test.dart` shows how (copy what you need, don't edit that file).
+6. `remote.html` + `features.md`: one sentence each where the Hold Down menu is described. `features.md` also: the menu goes by itself after 6 s.
+7. Not in this task: a list of all channels, and changing a team's channel for good.
+
 ## 9. Box test before anyone else gets it
 An evening with 5+ live games: skip 3 cards = exactly one channel opens; 20 flips in a row; a dead channel; a game ending while its
 card is focused; 1-connection account; holds on the Homatics and on a Fire TV remote; Hide scores on; frames while a 4K60 game plays.

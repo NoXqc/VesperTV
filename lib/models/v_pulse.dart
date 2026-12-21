@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../services/multiview_sports.dart';
 import '../services/sports_channel_matcher.dart';
+import 'channel.dart';
 import 'sports.dart';
 
 /// V-Pulse (dev-notes/v-pulse-plan.md): what one game's card can say, most
@@ -88,4 +89,10 @@ abstract class PulseController implements Listenable {
   /// The hold-Down menu's actions.
   void openStats(String id);
   void openInMultiview(List<String> ids);
+
+  /// The channel [id]'s game plays on (one of its [LiveGameChannel.matches],
+  /// or one the viewer chose), and the viewer's choice of another one: the
+  /// game plays there now, and next time too.
+  Channel? channelOf(String id);
+  void chooseChannel(String id, Channel channel);
 }

@@ -28,6 +28,7 @@ class VPulseSession extends ChangeNotifier implements PulseController {
     this.onLeave,
     this.onStats,
     this.onMultiview,
+    this.onChannelChosen,
     bool Function()? hideScores,
     bool Function()? alwaysShow,
     Set<FollowedTeam> Function()? followedTeams,
@@ -58,6 +59,9 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   final void Function(PulseGame game)? onStats;
   final void Function(List<Channel> channels)? onMultiview;
 
+  /// The viewer chose a channel for a game: remembered for next time.
+  final void Function(PulseGame game, Channel channel)? onChannelChosen;
+
   final bool Function() _hideScores;
   final bool Function() _alwaysShow;
   final Set<FollowedTeam> Function() _followedTeams;
@@ -70,6 +74,10 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   static const hideAfter = Duration(seconds: 5);
   static const pollEvery = Duration(seconds: 30);
   static const watchedAfter = Duration(seconds: 30);
+
+  /// A channel that plays this long works. Not at once: while a channel
+  /// opens, the player still says "playing" of the one before it.
+  static const settledAfter = Duration(seconds: 3);
 
   /// Games that haven't started, shown beside a single live one.
   static const maxUpcoming = 3;
@@ -161,6 +169,7 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   Future<void> start(Channel? current) async {
     _current = this;
     _channel = _goodChannel = current;
+    _settled = current != null;
     if (current != null) _asked.add(current.id);
     showStrip();
     _poll = Timer.periodic(pollEvery, (_) => unawaited(refresh()));
@@ -375,18 +384,26 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   void _goTo(String id) {
     final game = _game(id);
     if (game == null || id == _playing) return;
+    if (_settled && _playing != null) {
+      _goodId = _playing;
+      _goodChannel = _channel;
+    }
     _noSignal.remove(id);
     _tries = 0;
     _playing = id;
     _open(_channelFor[id] ?? game.live.matches.first.channel);
   }
 
-  /// Send log: how long a change of game took, from the card to a picture.
-  Stopwatch? _swap;
+  /// The channel on now has played [settledAfter]: the one to come back to
+  /// when the next game's channel fails.
+  bool _settled = false;
+  Timer? _settle;
 
   void _open(Channel channel) {
     _channel = channel;
-    _swap = Stopwatch()..start();
+    _settled = false;
+    _settle?.cancel();
+    _settle = null;
     _asked.add(channel.id);
     _watched?.cancel();
     _watched = Timer(watchedAfter, () => onWatched?.call(channel));
@@ -396,13 +413,11 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   /// The player: [channelId] shows a picture.
   void channelPlays(String channelId) {
     if (_channel?.id != channelId || _closed) return;
-    if (_swap case final swap?) {
-      _swap = null;
-      debugPrint('VPulse: picture after ${swap.elapsedMilliseconds} ms');
-    }
-    _goodId = _playing;
-    _goodChannel = _channel;
-    if (_playing case final id?) _channelFor[id] = _channel!;
+    if (_settled) return;
+    _settle ??= Timer(settledAfter, () {
+      _settled = true;
+      if (_playing case final id?) _channelFor[id] = _channel!;
+    });
   }
 
   /// The player: [channelId] can't be played. The game's next channel once,
@@ -410,6 +425,8 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   void channelFailed(String channelId) {
     final id = _playing;
     if (_channel?.id != channelId || id == null || _closed) return;
+    _settle?.cancel();
+    _settled = false;
     final others = [
       for (final m in _game(id)?.live.matches ?? const [])
         if (m.channel.id != channelId) m.channel as Channel,
@@ -452,6 +469,16 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   }
 
   // --- the menu and holds --------------------------------------------------
+
+  @override
+  Channel? channelOf(String id) =>
+      _channelFor[id] ?? _game(id)?.live.matches.firstOrNull?.channel;
+
+  @override
+  void chooseChannel(String id, Channel channel) {
+    if (_game(id) case final game?) onChannelChosen?.call(game, channel);
+    pickChannel(id, channel);
+  }
 
   @override
   void goHome() {
@@ -512,6 +539,7 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   void dispose() {
     _closed = true;
     if (_current == this) _current = null;
+    _settle?.cancel();
     _poll?.cancel();
     _restTimer?.cancel();
     _hideTimer?.cancel();

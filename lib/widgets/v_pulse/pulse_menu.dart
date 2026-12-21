@@ -1,6 +1,8 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -110,6 +112,12 @@ class PulseMenu extends StatefulWidget {
   /// Maximum number of simultaneous games Multiview supports.
   static const int maxMultiviewGames = 4;
 
+  /// Goes by itself this long after the last key, like the player's bar
+  /// (owner, 2026-12-21: "The menu never disappears"); longer where there is
+  /// something to read and tick.
+  static const idle = Duration(seconds: 6);
+  static const idlePicking = Duration(seconds: 15);
+
   final PulseController controller;
   final PulseGame game;
   final VoidCallback onClose;
@@ -153,6 +161,21 @@ class _PulseMenuState extends State<PulseMenu> {
     _pickedMultiviewIds.add(_game.id);
     widget.controller.addListener(_onControllerChanged);
     _focusSoon(_multiviewRowNode);
+    _used();
+  }
+
+  Timer? _idleTimer;
+
+  void _used() {
+    _idleTimer?.cancel();
+    _idleTimer = Timer(
+        _page == _MenuPage.main ? PulseMenu.idle : PulseMenu.idlePicking,
+        widget.onClose);
+  }
+
+  void _openPage(_MenuPage page) {
+    setState(() => _page = page);
+    _used();
   }
 
   @override
@@ -172,6 +195,7 @@ class _PulseMenuState extends State<PulseMenu> {
 
   @override
   void dispose() {
+    _idleTimer?.cancel();
     widget.controller.removeListener(_onControllerChanged);
     _scopeNode.dispose();
     _multiviewRowNode.dispose();
@@ -289,12 +313,12 @@ class _PulseMenuState extends State<PulseMenu> {
 
   void _handleBack() {
     if (_page == _MenuPage.multiview) {
-      setState(() => _page = _MenuPage.main);
+      _openPage(_MenuPage.main);
       _focusSoon(_multiviewRowNode);
       return;
     }
     if (_page == _MenuPage.filter) {
-      setState(() => _page = _MenuPage.main);
+      _openPage(_MenuPage.main);
       _focusSoon(_filterRowNode);
       return;
     }
@@ -303,7 +327,7 @@ class _PulseMenuState extends State<PulseMenu> {
 
   void _openMultiviewPicker() {
     _pickedMultiviewIds.add(_game.id);
-    setState(() => _page = _MenuPage.multiview);
+    _openPage(_MenuPage.multiview);
     final candidates = _multiviewCandidates();
     // Focus the second game if available so the user can immediately tick it,
     // otherwise focus the confirm row.
@@ -315,7 +339,7 @@ class _PulseMenuState extends State<PulseMenu> {
 
   void _openFilterPicker() {
     if (!_showFilter) return;
-    setState(() => _page = _MenuPage.filter);
+    _openPage(_MenuPage.filter);
     final selected = widget.filterChoices
         .where((c) => c.id == widget.selectedFilterId)
         .firstOrNull;
@@ -509,8 +533,8 @@ class _PulseMenuState extends State<PulseMenu> {
       child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): _handleBack,
-          const SingleActivator(LogicalKeyboardKey.goBack): _handleBack,
-          const SingleActivator(LogicalKeyboardKey.browserBack): _handleBack,
+          // The remote's Back comes as Android's own Back ([PopScope]):
+          // taken here too, one press did two things.
           const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _move(-1),
           const SingleActivator(LogicalKeyboardKey.arrowRight): () => _move(1),
           // One row: nowhere to go.
@@ -520,6 +544,10 @@ class _PulseMenuState extends State<PulseMenu> {
         child: FocusScope(
           node: _scopeNode,
           autofocus: true,
+          onKeyEvent: (_, __) {
+            _used();
+            return KeyEventResult.ignored;
+          },
           child: Material(
             type: MaterialType.transparency,
             child: Column(

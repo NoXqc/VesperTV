@@ -18,6 +18,7 @@ import '../services/sports_follows.dart';
 import '../services/storage_service.dart';
 import '../services/v_pulse_session.dart';
 import '../utils/app_store.dart';
+import '../utils/playback_modal_back_guard.dart';
 import '../widgets/game_highlights_sheet.dart';
 import '../widgets/v_pulse/pulse_menu.dart';
 import '../widgets/v_pulse/pulse_screen_light.dart';
@@ -52,8 +53,18 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
   VPulseSession? _session;
   VPulseKeys? _keys;
 
-  /// The screen's light hasn't reached the cards' place yet.
+  /// The order things come in (owner, 2026-12-21, box build 1378: the cards
+  /// "took over the wrap around light"): the games are found, then the light
+  /// goes round the screen, then the cards rise.
+  bool _lit = false;
+  bool _cardsUp = false;
+
+  /// The cards come anyway, whatever happens to the light.
   Timer? _light;
+
+  /// One press of Back can arrive twice (a key and Android's own Back): it
+  /// closed the menu and left V-Pulse too (1378).
+  final _backGuard = PlaybackModalBackGuard(onChanged: () {});
 
   /// The menu or one of its windows is over the player.
   bool _covered = false;
@@ -80,6 +91,8 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
       onWatched: pulseWatched,
       onLeave: endPulse,
       onStats: (game) => unawaited(_stats(game)),
+      onChannelChosen: (game, channel) => unawaited(
+          SportsChannelPicks.load(storage).pickForGame(game.game, channel.id)),
       onMultiview: (channels) => unawaited(_multiview(channels)),
       hideScores: storage.getSportsHideScores,
       alwaysShow: storage.getVPulseAlwaysShow,
@@ -90,14 +103,36 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
       _keys = VPulseKeys(session: session, onMenu: () => unawaited(_menu()));
     });
     _light?.cancel();
-    _light = Timer(PulseScreenLight.lead, () {});
+    _lit = _cardsUp = false;
+    session.addListener(_onPulse);
     pulseFocus.requestFocus();
     unawaited(session.start(on ?? pulseChannel));
+  }
+
+  void _onPulse() {
+    final session = _session;
+    if (session == null || _cardsUp || session.games.isEmpty) return;
+    // The viewer is already moving: no waiting for a light.
+    if (session.targetId != null) {
+      _raiseCards();
+    } else if (!_lit) {
+      setState(() => _lit = true);
+      _light = Timer(const Duration(seconds: 5), _raiseCards);
+    }
+  }
+
+  void _raiseCards() {
+    if (_cardsUp || !mounted || _session == null) return;
+    _light?.cancel();
+    setState(() => _cardsUp = true);
+    _session!.showStrip();
   }
 
   void endPulse() {
     final session = _session;
     if (session == null) return;
+    session.removeListener(_onPulse);
+    _light?.cancel();
     _keys?.dispose();
     if (mounted) {
       setState(() {
@@ -116,6 +151,7 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
   /// The player's dispose.
   void disposePulse() {
     _light?.cancel();
+    _backGuard.dispose();
     _keys?.dispose();
     _session?.dispose();
     _keys = null;
@@ -131,7 +167,7 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
   /// Back: the strip goes first, then V-Pulse.
   void pulseBack() {
     final session = _session;
-    if (session == null) return;
+    if (session == null || _backGuard.blocksBack) return;
     if (session.stripVisible &&
         !context.read<StorageService>().getVPulseAlwaysShow()) {
       session.hideStrip();
@@ -163,7 +199,10 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
     final session = _session;
     if (session == null) return const SizedBox.shrink();
     return Stack(children: [
-      Positioned.fill(child: PulseScreenLight(key: ObjectKey(session))),
+      if (_lit)
+        Positioned.fill(
+            child:
+                PulseScreenLight(key: ObjectKey(session), onDone: _raiseCards)),
       Positioned.fill(child: _pulseCards(session)),
     ]);
   }
@@ -187,12 +226,13 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
             ),
           );
         }
+        if (session.games.isNotEmpty && !_cardsUp) {
+          return const SizedBox.shrink();
+        }
         return PulseStrip(
           controller: session,
           noSignalIds: session.noSignalIds,
           nextGameStart: session.nextStart,
-          entranceDelay:
-              _light?.isActive ?? false ? PulseScreenLight.lead : Duration.zero,
         );
       },
     );
@@ -201,10 +241,12 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
   /// Runs [open] with the keys left to what it opens.
   Future<void> _over(Future<void> Function() open) async {
     _covered = true;
+    _backGuard.opened();
     try {
       await open();
     } finally {
       _covered = false;
+      _backGuard.closed();
       if (mounted) pulseFocus.requestFocus();
     }
   }
@@ -258,9 +300,7 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
         hideScores: storage.getSportsHideScores()));
     final channel = picked;
     if (channel == null || !mounted || _session != session) return;
-    unawaited(
-        SportsChannelPicks.load(storage).pickForGame(game.game, channel.id));
-    session.pickChannel(game.id, channel);
+    session.chooseChannel(game.id, channel);
   }
 
   Future<void> _multiview(List<Channel> channels) async {
