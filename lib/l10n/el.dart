@@ -6572,6 +6572,10 @@ const Map<String, String> kEl = {
       "Ανάγνωση φωναχτά",
   "Stop reading":
       "Διακοπή ανάγνωσης",
+  "Reading speed":
+      "Ταχύτητα ανάγνωσης",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "Πόσο γρήγορα η «Ανάγνωση φωναχτά» διαβάζει τα άρθρα. Οι πολύ υψηλές ταχύτητες (3x, 4x) εξαρτώνται από τη φωνή της συσκευής σας. Αποθηκεύεται σε αυτή τη συσκευή.",
   "Volume up":
       "Αύξηση έντασης",
   "Volume down":

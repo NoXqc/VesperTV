@@ -6426,6 +6426,10 @@ const Map<String, String> kUk = {
       "Прочитати вголос",
   "Stop reading":
       "Зупинити читання",
+  "Reading speed":
+      "Швидкість читання",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "Як швидко «Прочитати вголос» читає новини. Дуже високі швидкості (3x, 4x) залежать від голосу вашого пристрою. Зберігається на цьому пристрої.",
   "Volume up":
       "Гучніше",
   "Volume down":

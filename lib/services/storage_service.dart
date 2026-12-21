@@ -1589,6 +1589,12 @@ class StorageService {
   Future<void> setNewsBreakingSeen(List<String> value) =>
       _prefs.setStringList(AppConstants.keyNewsBreakingSeen, value);
 
+  /// Settings > News > Reading speed (device-only, 1.0 by default).
+  double getNewsReadSpeed() =>
+      _prefs.getDouble(AppConstants.keyNewsReadSpeed) ?? 1.0;
+  Future<void> setNewsReadSpeed(double value) =>
+      _prefs.setDouble(AppConstants.keyNewsReadSpeed, value);
+
   /// The profile in use is a Kids profile.
   bool get activeViewerRestricted =>
       getViewerProfiles().any((p) => p.id == _activeViewerId && p.isRestricted);
@@ -3580,6 +3586,7 @@ class StorageService {
     AppConstants.keyDeviceDefaults,
     AppConstants.keyAudioPassthrough,
     AppConstants.keyAudioDelayMs,
+    AppConstants.keyNewsReadSpeed,
     AppConstants.keyVideoMediaOverlay,
     AppConstants.keyNativeVideoSurface,
     AppConstants.keyUiTexture,

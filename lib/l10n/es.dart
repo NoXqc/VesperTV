@@ -6596,6 +6596,10 @@ const Map<String, String> kEs = {
       "Leer en voz alta",
   "Stop reading":
       "Dejar de leer",
+  "Reading speed":
+      "Velocidad de lectura",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "Qué rápido lee las noticias «Leer en voz alta». Las velocidades muy altas (3x, 4x) dependen de la voz de tu dispositivo. Guardado en este dispositivo.",
   "Volume up":
       "Subir volumen",
   "Volume down":

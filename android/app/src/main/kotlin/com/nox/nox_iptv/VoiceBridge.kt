@@ -47,7 +47,14 @@ class VoiceBridge(private val activity: Activity) {
     private var pendingSpeech: Pair<String, String>? = null
 
     /** A News story waiting for the engine ([speakNews]). */
-    private var pendingNews: Triple<List<String>, String, Int>? = null
+    private data class PendingNews(
+        val parts: List<String>,
+        val lang: String,
+        val id: Int,
+        val rate: Float,
+    )
+
+    private var pendingNews: PendingNews? = null
 
     /** The News story being read: its id and last part's utterance id. */
     @Volatile private var newsLast: String? = null
@@ -146,7 +153,8 @@ class VoiceBridge(private val activity: Activity) {
                 val parts = call.argument<List<String>>("parts") ?: emptyList()
                 val lang = call.argument<String>("lang") ?: "en"
                 val id = call.argument<Number>("id")?.toInt() ?: 0
-                result.success(speakNews(parts, lang, id))
+                val rate = (call.argument<Number>("rate")?.toFloat() ?: 1.0f).coerceIn(0.5f, 4.0f)
+                result.success(speakNews(parts, lang, id, rate))
             }
             "takeAssist" -> {
                 val pending = assistPending
@@ -231,23 +239,29 @@ class VoiceBridge(private val activity: Activity) {
 
     /**
      * News "Read it" (NewsSpeech): [parts] already cut at sentence ends under the engine's limit
-     * (getMaxSpeechInputLength, ~4000), the first flushing whatever spoke, the rest queued. The
-     * last part's end = `finished news <id>` to Dart; a stop or an error = `cancelled news <id>`.
+     * (getMaxSpeechInputLength, ~4000), the first flushing whatever spoke, the rest queued. Each
+     * part's start = `part news <id> <partIndex>`; the last part's end = `finished news <id>` to
+     * Dart; a stop or an error = `cancelled news <id>`.
      */
-    private fun speakNews(parts: List<String>, lang: String, id: Int): String {
-        val texts = parts.flatMap { chunk(it) }.filter { it.isNotBlank() }
-        if (texts.isEmpty()) return "nothing to read"
+    private fun speakNews(parts: List<String>, lang: String, id: Int, rate: Float): String {
+        val utterances = mutableListOf<Pair<Int, String>>()
+        parts.forEachIndexed { partIdx, part ->
+            for (piece in chunk(part)) {
+                if (piece.isNotBlank()) utterances.add(partIdx to piece)
+            }
+        }
+        if (utterances.isEmpty()) return "nothing to read"
         val engine = tts
         if (engine == null || !ttsReady) {
-            pendingNews = Triple(texts, lang, id)
+            pendingNews = PendingNews(parts, lang, id, rate)
             if (engine == null) {
                 tts = TextToSpeech(activity.applicationContext) { status ->
                     ttsReady = status == TextToSpeech.SUCCESS
                     val n = pendingNews
                     pendingNews = null
                     if (n != null) {
-                        if (ttsReady) speakNews(n.first, n.second, n.third)
-                        else report("cancelled news ${n.third}")
+                        if (ttsReady) speakNews(n.parts, n.lang, n.id, n.rate)
+                        else report("cancelled news ${n.id}")
                     }
                 }
             }
@@ -256,23 +270,40 @@ class VoiceBridge(private val activity: Activity) {
         listenForProgress(engine)
         return try {
             engine.language = Locale.forLanguageTag(lang)
+            val applied = applyRate(engine, rate)
             newsId = id
-            newsLast = "news$id:${texts.size - 1}"
-            texts.forEachIndexed { i, t ->
+            val last = utterances.last()
+            newsLast = "news$id:${last.first}:${utterances.size - 1}"
+            utterances.forEachIndexed { uIdx, (partIdx, text) ->
                 engine.speak(
-                    t,
-                    if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+                    text,
+                    if (uIdx == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
                     null,
-                    "news$id:$i",
+                    "news$id:$partIdx:$uIdx",
                 )
             }
-            "reading ${texts.size} part(s), lang $lang"
+            "reading ${utterances.size} part(s), lang $lang, rate ${applied}x"
         } catch (e: Exception) {
             Log.w(TAG, "speakNews failed: ${e.javaClass.simpleName}")
             newsLast = null
             report("cancelled news $id")
             "failed: ${e.javaClass.simpleName}"
         }
+    }
+
+    /**
+     * Sets the engine's speech rate. Some engines cap rates above 2x or 3x and return ERROR:
+     * step down so the story still plays, and return the rate accepted.
+     */
+    private fun applyRate(engine: TextToSpeech, wanted: Float): Float {
+        if (engine.setSpeechRate(wanted) == TextToSpeech.SUCCESS) return wanted
+        for (fallback in floatArrayOf(3.0f, 2.0f, 1.5f, 1.0f)) {
+            if (fallback < wanted && engine.setSpeechRate(fallback) == TextToSpeech.SUCCESS) {
+                Log.i(TAG, "speech rate ${wanted}x refused, using ${fallback}x")
+                return fallback
+            }
+        }
+        return 1.0f
     }
 
     /** A part still over the engine's limit: cut at a space, else hard. */
@@ -299,7 +330,15 @@ class VoiceBridge(private val activity: Activity) {
         if (progressSet) return
         progressSet = true
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
+            override fun onStart(utteranceId: String?) {
+                if (utteranceId == null) return
+                val id = newsId
+                val prefix = "news$id:"
+                if (!utteranceId.startsWith(prefix)) return
+                val part = utteranceId.substring(prefix.length).substringBefore(':').toIntOrNull()
+                    ?: return
+                report("part news $id $part")
+            }
 
             override fun onDone(utteranceId: String?) {
                 if (utteranceId != null && utteranceId == newsLast) {
@@ -351,8 +390,8 @@ class VoiceBridge(private val activity: Activity) {
                 val n = pendingNews
                 pendingNews = null
                 if (n != null) {
-                    if (ttsReady) speakNews(n.first, n.second, n.third)
-                    else report("cancelled news ${n.third}")
+                    if (ttsReady) speakNews(n.parts, n.lang, n.id, n.rate)
+                    else report("cancelled news ${n.id}")
                 }
             }
             return
@@ -362,6 +401,8 @@ class VoiceBridge(private val activity: Activity) {
             return
         }
         try {
+            // Engine is shared with News "Read it": Vesper AI replies always stay at normal speed.
+            engine.setSpeechRate(1.0f)
             engine.language = Locale.forLanguageTag(lang)
             engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vesper")
         } catch (e: Exception) {

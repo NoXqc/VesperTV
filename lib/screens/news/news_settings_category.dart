@@ -9,6 +9,7 @@ import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
 import '../../services/news/news_bank.dart';
 import '../../services/news/news_service.dart';
+import '../../services/news/news_speech.dart';
 import '../settings/settings_catalog.dart';
 import 'news_screen.dart' show newsTopicLabel;
 
@@ -58,6 +59,26 @@ SettingsCategory newsSettingsCategory(
                 'While VesperTV is open, a small pop-up at the top left when three or more of your outlets put the same story at the top within half an hour. It never takes the remote.'),
             value: p.breaking,
             onChanged: (v) => unawaited(save(p.copyWith(breaking: v)))),
+        if (NewsSpeech.supportsSpeed)
+          SettingsChoice(
+              id: 'news_read_speed',
+              icon: Icons.speed,
+              title: tr('Reading speed'),
+              help: tr(
+                  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device."),
+              options: [
+                for (final s in NewsSpeech.speeds)
+                  SettingsOption('$s', NewsSpeech.speedLabel(s)),
+              ],
+              selected:
+                  '${NewsSpeech.normalizeSpeed(prefs.storage.getNewsReadSpeed())}',
+              onPick: (v) {
+                final speed = double.tryParse(v);
+                if (speed == null) return;
+                unawaited(NewsSpeech.instance
+                    .setRate(speed, storage: prefs.storage)
+                    .then((_) => refresh()));
+              }),
       ]),
       // Several at once: each brings its national outlets and topic feeds.
       SettingsSection(title: tr('Countries'), [

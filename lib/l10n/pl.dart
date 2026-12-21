@@ -6440,6 +6440,10 @@ const Map<String, String> kPl = {
       "Przeczytaj na głos",
   "Stop reading":
       "Zatrzymaj czytanie",
+  "Reading speed":
+      "Prędkość czytania",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "Jak szybko „Przeczytaj na głos” czyta artykuły. Bardzo wysokie prędkości (3x, 4x) zależą od głosu urządzenia. Zapisywane na tym urządzeniu.",
   "Volume up":
       "Głośniej",
   "Volume down":

@@ -6502,6 +6502,10 @@ const Map<String, String> kDe = {
       "Vorlesen",
   "Stop reading":
       "Vorlesen beenden",
+  "Reading speed":
+      "Lesegeschwindigkeit",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "Wie schnell „Vorlesen“ Nachrichtenartikel vorliest. Sehr hohe Geschwindigkeiten (3x, 4x) hängen von der Stimme deines Geräts ab. Auf diesem Gerät gespeichert.",
   "Volume up":
       "Lauter",
   "Volume down":

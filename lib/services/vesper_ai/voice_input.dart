@@ -201,12 +201,12 @@ class VoiceInput {
   /// queued natively; its end comes back as `finished news <id>` ([onSpeech]).
   /// False when the device refused.
   Future<bool> speakNews(List<String> parts,
-      {required String lang, required int id}) async {
+      {required String lang, required int id, double rate = 1.0}) async {
     if (!_speaks || parts.isEmpty) return false;
     _ensureHandler();
     try {
       final answer = await _channel.invokeMethod<Object?>(
-          'speakNews', {'parts': parts, 'lang': lang, 'id': id});
+          'speakNews', {'parts': parts, 'lang': lang, 'id': id, 'rate': rate});
       if (answer != null) debugPrint('Speech: $answer');
       return true;
     } catch (e) {

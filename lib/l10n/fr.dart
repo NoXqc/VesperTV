@@ -6620,6 +6620,10 @@ const Map<String, String> kFr = {
       "Lire à voix haute",
   "Stop reading":
       "Arrêter la lecture",
+  "Reading speed":
+      "Vitesse de lecture",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "À quelle vitesse « Lire à voix haute » lit les articles. Les vitesses très rapides (3x, 4x) dépendent de la voix de votre appareil. Enregistré sur cet appareil.",
   "Volume up":
       "Volume +",
   "Volume down":

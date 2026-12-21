@@ -6610,6 +6610,10 @@ const Map<String, String> kPt = {
       "Ler em voz alta",
   "Stop reading":
       "Parar de ler",
+  "Reading speed":
+      "Velocidade de leitura",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "A rapidez com que «Ler em voz alta» lê as notícias. Velocidades muito altas (3x, 4x) dependem da voz do dispositivo. Guardado neste dispositivo.",
   "Volume up":
       "Aumentar volume",
   "Volume down":
