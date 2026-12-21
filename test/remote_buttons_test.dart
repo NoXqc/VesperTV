@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/remote_buttons.dart';
@@ -231,5 +232,20 @@ void main() {
     expect(RemoteKeys.androidKeyCodes(_bookmarkId), [174]);
     expect(RemoteKeys.androidKeyCodes(LogicalKeyboardKey.keyA.keyId),
         contains(29));
+  });
+
+  test('V-Pulse is offered where the player has it: Android only', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(PlayerArrow.offered('opt:v_pulse'), isTrue);
+    for (final t in [
+      TargetPlatform.iOS,
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+      TargetPlatform.linux
+    ]) {
+      debugDefaultTargetPlatformOverride = t;
+      expect(PlayerArrow.offered('opt:v_pulse'), isFalse, reason: '$t');
+    }
   });
 }

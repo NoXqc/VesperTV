@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import '../utils/desktop_platform.dart';
 import '../utils/constants.dart';
 import 'app_update_service.dart';
 import 'external_player.dart';
@@ -216,8 +217,12 @@ enum PlayerArrow {
 
   /// Whether Settings offers [id] on this device: the External player
   /// tile is Android's only.
-  static bool offered(String id) =>
-      id != 'opt:external_player' || ExternalPlayer.onAndroid();
+  static bool offered(String id) => switch (id) {
+        'opt:external_player' => ExternalPlayer.onAndroid(),
+        // In Android's player only, so far.
+        'opt:v_pulse' => !usesMediaKitTarget,
+        _ => true,
+      };
 
   /// The options-row tile [action] presses (`opt:<id>`), or null.
   static String? optionTileOf(String action) =>
