@@ -14,6 +14,7 @@ import '../../utils/title_search.dart';
 import '../../utils/typing_pause.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/glass_menu.dart';
+import '../../widgets/live_resume_hint.dart';
 import '../../widgets/native_video_hole.dart';
 import '../../widgets/roll_down_menu.dart';
 import '../../widgets/setting_row.dart';
@@ -590,9 +591,12 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
       ? RecordingService.instance.settings.network?.base
       : null;
 
+  VoidCallback? _releaseClickResume;
+
   @override
   void initState() {
     super.initState();
+    _releaseClickResume = LiveResumeHint.suppressClickWhileMounted();
     _loadVolumes();
     if (RecordingService.networkFolderSupported) {
       RecordingService.instance.addListener(_onRecordingSettings);
@@ -608,6 +612,7 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
 
   @override
   void dispose() {
+    _releaseClickResume?.call();
     if (RecordingService.networkFolderSupported) {
       RecordingService.instance.removeListener(_onRecordingSettings);
     }

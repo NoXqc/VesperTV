@@ -8,6 +8,7 @@ import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/screens/settings/settings_catalog.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/playback_service.dart';
+import 'package:nox_iptv/services/remote_buttons.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/live_resume_hint.dart';
 import 'package:provider/provider.dart';
@@ -28,6 +29,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     storage = ZapStorage();
     await storage.init();
+    RemoteButtons.instance.attach(storage);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMessageHandler(
             'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
@@ -35,9 +37,12 @@ void main() {
     playback = PlaybackService(storage, GuidePlaylist(storage));
     LiveResumeHint.pillEnabled.value = true;
     LiveResumeHint.pillPlace.value = 'middle';
+    LiveResumeHint.holdRight.value = true;
+    LiveResumeHint.resumeArrow.value = ResumeArrow.holdRight;
   });
   tearDown(() {
     LiveResumeHint.holdRight.value = true;
+    LiveResumeHint.resumeArrow.value = ResumeArrow.holdRight;
     LiveResumeHint.pillEnabled.value = true;
     LiveResumeHint.pillPlace.value = 'middle';
     playback.dispose();
@@ -297,6 +302,128 @@ void main() {
     testWidgets('hidden while the reminder is off', (tester) async {
       await storage.setShowResumePill(false);
       expect(await row(tester), isNull);
+    });
+  });
+
+  group('Resume preview channel to full screen (arrow remapper)', () {
+    test('defaults to hold_right, persists, and syncs with Hold Right toggle',
+        () async {
+      expect(storage.getResumeArrow(), 'hold_right');
+      await storage.setResumeArrow('hold_left');
+      expect(storage.getResumeArrow(), 'hold_left');
+      expect(storage.getHoldRightResume(), isTrue);
+
+      await storage.setHoldRightResume(false);
+      expect(storage.getResumeArrow(), 'off');
+
+      await storage.setHoldRightResume(true);
+      expect(storage.getResumeArrow(), 'hold_right');
+
+      await storage.setResumeArrow('right');
+      expect(storage.getResumeArrow(), 'right');
+      expect(storage.getHoldRightResume(), isTrue);
+    });
+
+    testWidgets('pill hint follows holdLeft and click right', (tester) async {
+      LiveResumeHint.resumeArrow.value = ResumeArrow.holdLeft;
+      await pump(tester);
+      expect(find.text('Hold '), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_left), findsOneWidget);
+      expect(find.text(' to resume'), findsOneWidget);
+
+      LiveResumeHint.resumeArrow.value = ResumeArrow.right;
+      await tester.pump();
+      expect(find.text('Press '), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_right), findsOneWidget);
+      expect(find.text(' to resume'), findsOneWidget);
+    });
+
+    testWidgets('click arrow does not hijack while clickSuppressed is active',
+        (tester) async {
+      LiveResumeHint.resumeArrow.value = ResumeArrow.right;
+      final release = LiveResumeHint.suppressClickWhileMounted();
+      addTearDown(release);
+      await pump(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(find.byType(Scaffold), findsOneWidget);
+    });
+
+    testWidgets(
+        'Remote setting warns and asks to confirm when arrow is already assigned in remapper',
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+        (tester) async {
+      final prefs = AppPreferences(storage);
+      await prefs.init();
+      prefs.isTelevision = true;
+      addTearDown(prefs.dispose);
+      late SettingsChoice resumeChoice;
+
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider.value(value: storage),
+          ChangeNotifierProvider.value(value: prefs),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(builder: (context) {
+              final categories =
+                  SettingsCatalog(context, refresh: () {}).build().toList();
+              for (final c in categories) {
+                for (final i in c.items) {
+                  if (i is SettingsChoice && i.id == 'resume_preview_arrow') {
+                    resumeChoice = i;
+                  }
+                }
+              }
+              return const SizedBox();
+            }),
+          ),
+        ),
+      ));
+
+      expect(resumeChoice.selected, 'hold_right');
+      expect(
+          [for (final o in resumeChoice.options) o.value],
+          [
+            'hold_right',
+            'hold_left',
+            'hold_up',
+            'hold_down',
+            'right',
+            'left',
+            'up',
+            'down',
+            'off',
+          ]);
+
+      // Picking an unassigned arrow (hold_left: defaultHold is 'none') saves immediately with no dialog.
+      resumeChoice.onPick('hold_left');
+      await tester.pumpAndSettle();
+      expect(find.text('Button already assigned'), findsNothing);
+      expect(storage.getResumeArrow(), 'hold_left');
+      expect(LiveResumeHint.resumeArrow.value, ResumeArrow.holdLeft);
+
+      // Picking 'right' (already assigned to 'Last channel' in the player) warns and asks to confirm.
+      resumeChoice.onPick('right');
+      await tester.pumpAndSettle();
+      expect(find.text('Button already assigned'), findsOneWidget);
+      expect(find.textContaining('Last channel'), findsOneWidget);
+
+      // Cancel keeps 'hold_left'.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(storage.getResumeArrow(), 'hold_left');
+      expect(LiveResumeHint.resumeArrow.value, ResumeArrow.holdLeft);
+
+      // Confirm saves 'right'.
+      resumeChoice.onPick('right');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(storage.getResumeArrow(), 'right');
+      expect(LiveResumeHint.resumeArrow.value, ResumeArrow.right);
     });
   });
 }

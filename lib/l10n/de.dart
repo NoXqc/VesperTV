@@ -7172,6 +7172,17 @@ const Map<String, String> kDe = {
   "No programmes found.": "Keine Sendungen gefunden.",
   "Type at least 3 letters to search programmes.":
       "Gib mindestens 3 Buchstaben ein, um Sendungen zu suchen.",
+  "Resume preview channel to full screen": "Vorschaukanal im Vollbild fortsetzen",
+  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Pfeiltaste (kurz drücken oder halten), die den Vorschau- oder Hintergrund-Live-Kanal wieder im Vollbild öffnet (standardmäßig Rechts halten).",
+  "Hold Right": "Rechts halten",
+  "Hold Left": "Links halten",
+  "Hold Up": "Oben halten",
+  "Hold Down": "Unten halten",
+  "Press ": "Drücke ",
+  "Assigned: {action}": "Zugewiesen: {action}",
+  "Button already assigned": "Taste bereits zugewiesen",
+  "{button} is already assigned to \"{action}\" in the remote remapper. Use it to resume the preview channel to full screen anyway?": "{button} ist in der Tastenbelegung bereits „{action}“ zugewiesen. Trotzdem zum Fortsetzen des Vorschaukanals im Vollbild verwenden?",
+  "{button} is already assigned to \"Resume preview channel to full screen\". Assign \"{action}\" in the player anyway?": "{button} ist bereits „Vorschaukanal im Vollbild fortsetzen“ zugewiesen. Trotzdem „{action}“ im Player zuweisen?",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

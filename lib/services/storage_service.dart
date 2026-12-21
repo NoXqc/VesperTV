@@ -1642,12 +1642,45 @@ class StorageService {
   Future<void> setShowResumePill(bool value) =>
       _prefs.setBool(AppConstants.keyShowResumePill, value);
 
+  static const _resumeArrowIds = {
+    'hold_right',
+    'hold_left',
+    'hold_up',
+    'hold_down',
+    'right',
+    'left',
+    'up',
+    'down',
+    'off',
+  };
+
   /// Holding Right resumes the background channel ([LiveResumeHint.holdRight]).
   /// On by default; off = a remote button set to Resume the last channel.
   bool getHoldRightResume() =>
       _prefs.getBool(AppConstants.keyHoldRightResume) ?? true;
-  Future<void> setHoldRightResume(bool value) =>
-      _prefs.setBool(AppConstants.keyHoldRightResume, value);
+  Future<void> setHoldRightResume(bool value) async {
+    await _prefs.setBool(AppConstants.keyHoldRightResume, value);
+    if (!value) {
+      await _prefs.setString(AppConstants.keyResumeArrow, 'off');
+    } else if (_prefs.getString(AppConstants.keyResumeArrow) == 'off') {
+      await _prefs.setString(AppConstants.keyResumeArrow, 'hold_right');
+    }
+  }
+
+  /// Which arrow click or hold resumes the preview / background live channel
+  /// to full screen ('hold_right' default; migrates legacy holdRight=false to
+  /// 'off').
+  String getResumeArrow() {
+    final v = _prefs.getString(AppConstants.keyResumeArrow);
+    if (v != null && _resumeArrowIds.contains(v)) return v;
+    return getHoldRightResume() ? 'hold_right' : 'off';
+  }
+
+  Future<void> setResumeArrow(String value) async {
+    final valid = _resumeArrowIds.contains(value) ? value : 'hold_right';
+    await _prefs.setString(AppConstants.keyResumeArrow, valid);
+    await _prefs.setBool(AppConstants.keyHoldRightResume, valid != 'off');
+  }
 
   /// Where the resume reminder sits ([LiveResumeHint.pillPlace]): 'middle'
   /// (bottom middle, the default), 'right' or 'left'.

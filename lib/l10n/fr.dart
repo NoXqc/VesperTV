@@ -7290,6 +7290,17 @@ const Map<String, String> kFr = {
   "No programmes found.": "Aucune émission trouvée.",
   "Type at least 3 letters to search programmes.":
       "Tapez au moins 3 lettres pour rechercher des émissions.",
+  "Resume preview channel to full screen": "Reprendre la chaîne en aperçu en plein écran",
+  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Pression ou appui long sur une flèche pour remettre en plein écran la chaîne en aperçu ou en arrière-plan (Maintenir Droite par défaut).",
+  "Hold Right": "Maintenir Droite",
+  "Hold Left": "Maintenir Gauche",
+  "Hold Up": "Maintenir Haut",
+  "Hold Down": "Maintenir Bas",
+  "Press ": "Appuyez sur ",
+  "Assigned: {action}": "Attribué : {action}",
+  "Button already assigned": "Bouton déjà attribué",
+  "{button} is already assigned to \"{action}\" in the remote remapper. Use it to resume the preview channel to full screen anyway?": "{button} est déjà attribué à « {action} » dans la télécommande. L’utiliser quand même pour reprendre la chaîne en aperçu en plein écran ?",
+  "{button} is already assigned to \"Resume preview channel to full screen\". Assign \"{action}\" in the player anyway?": "{button} est déjà attribué à « Reprendre la chaîne en aperçu en plein écran ». Attribuer quand même « {action} » dans le lecteur ?",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

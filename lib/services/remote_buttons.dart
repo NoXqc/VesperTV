@@ -222,6 +222,54 @@ enum PlayerArrow {
       action.startsWith('opt:') ? action.substring(4) : null;
 }
 
+/// Which D-pad arrow (click or hold) resumes the preview / background live
+/// channel to full screen ([LiveResumeHint]). Stored in
+/// [AppConstants.keyResumeArrow]; [holdRight] is the default.
+enum ResumeArrow {
+  holdRight('hold_right', 'Hold Right', PlayerArrow.right, true),
+  holdLeft('hold_left', 'Hold Left', PlayerArrow.left, true),
+  holdUp('hold_up', 'Hold Up', PlayerArrow.up, true),
+  holdDown('hold_down', 'Hold Down', PlayerArrow.down, true),
+  right('right', 'Right', PlayerArrow.right, false),
+  left('left', 'Left', PlayerArrow.left, false),
+  up('up', 'Up', PlayerArrow.up, false),
+  down('down', 'Down', PlayerArrow.down, false),
+  off('off', 'Off', null, false);
+
+  const ResumeArrow(this.id, this.label, this.arrow, this.hold);
+
+  /// Stored preference value; never rename.
+  final String id;
+
+  /// English UI label (translate with `tr(label)`).
+  final String label;
+
+  /// Matching [PlayerArrow] for remapper conflict checks, or null for [off].
+  final PlayerArrow? arrow;
+
+  /// True for a long hold, false for a single click/press.
+  final bool hold;
+
+  LogicalKeyboardKey? get logicalKey => switch (arrow) {
+        PlayerArrow.left => LogicalKeyboardKey.arrowLeft,
+        PlayerArrow.right => LogicalKeyboardKey.arrowRight,
+        PlayerArrow.up => LogicalKeyboardKey.arrowUp,
+        PlayerArrow.down => LogicalKeyboardKey.arrowDown,
+        null => null,
+      };
+
+  IconData? get arrowIcon => switch (arrow) {
+        PlayerArrow.left => Icons.keyboard_arrow_left,
+        PlayerArrow.right => Icons.keyboard_arrow_right,
+        PlayerArrow.up => Icons.keyboard_arrow_up,
+        PlayerArrow.down => Icons.keyboard_arrow_down,
+        null => null,
+      };
+
+  static ResumeArrow fromId(String? id) =>
+      values.firstWhere((v) => v.id == id, orElse: () => holdRight);
+}
+
 /// The full-screen player while it is open ([RemoteButtons.player]): the
 /// actions that only make sense there go to its own handlers.
 abstract interface class RemotePlayerTarget {
@@ -449,6 +497,15 @@ class RemoteButtons {
     }
     _holds = next;
     await _saveArrows();
+  }
+
+  /// What [choice]'s arrow (click or hold) is already assigned to in the
+  /// player arrow remapper, or null when unassigned (`none` / [ResumeArrow.off]).
+  String? playerArrowConflict(ResumeArrow choice) {
+    final arrow = choice.arrow;
+    if (arrow == null) return null;
+    final action = choice.hold ? arrowHold(arrow) : arrowAction(arrow);
+    return action == PlayerArrow.defaultHold ? null : action;
   }
 
   Future<void> _saveArrows() async {

@@ -57,6 +57,18 @@ class TypingWait {
     }
   }
 
+  /// Runs [fire] after [keyboardWait] for an embedded TV keyboard whose own
+  /// remote presses call [noteActivity] instead of [VesperKeyboard.presses].
+  void scheduleKeyboard(VoidCallback fire) {
+    cancel();
+    _fire = fire;
+    _timer = Timer(keyboardWait, _run);
+  }
+
+  /// A remote press on an embedded TV keyboard (arrows included): restart the
+  /// wait while a search is pending so moving across keys never stalls.
+  void noteActivity() => _pressed();
+
   /// A remote press on the keyboard: the wait starts again.
   void _pressed() {
     if (_fire == null) return;

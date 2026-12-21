@@ -7280,6 +7280,17 @@ const Map<String, String> kPt = {
   "No programmes found.": "Nenhum programa encontrado.",
   "Type at least 3 letters to search programmes.":
       "Escreva pelo menos 3 letras para pesquisar programas.",
+  "Resume preview channel to full screen": "Retomar canal em pré-visualização em ecrã inteiro",
+  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Toque ou pressão longa numa seta para voltar ao ecrã inteiro no canal em pré-visualização ou em segundo plano (Manter Direita por predefinição).",
+  "Hold Right": "Manter Direita",
+  "Hold Left": "Manter Esquerda",
+  "Hold Up": "Manter Cima",
+  "Hold Down": "Manter Baixo",
+  "Press ": "Prima ",
+  "Assigned: {action}": "Atribuído: {action}",
+  "Button already assigned": "Botão já atribuído",
+  "{button} is already assigned to \"{action}\" in the remote remapper. Use it to resume the preview channel to full screen anyway?": "{button} já está atribuído a \"{action}\" no mapeamento do comando. Usar mesmo assim para retomar o canal em pré-visualização em ecrã inteiro?",
+  "{button} is already assigned to \"Resume preview channel to full screen\". Assign \"{action}\" in the player anyway?": "{button} já está atribuído a \"Retomar canal em pré-visualização em ecrã inteiro\". Atribuir \"{action}\" no leitor mesmo assim?",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -7242,6 +7242,17 @@ const Map<String, String> kEl = {
   "No programmes found.": "Δεν βρέθηκαν προγράμματα.",
   "Type at least 3 letters to search programmes.":
       "Πληκτρολογήστε τουλάχιστον 3 γράμματα για αναζήτηση προγραμμάτων.",
+  "Resume preview channel to full screen": "Συνέχιση καναλιού προεπισκόπησης σε πλήρη οθόνη",
+  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Πάτημα ή κράτημα βέλους που επαναφέρει το ζωντανό κανάλι προεπισκόπησης ή παρασκηνίου σε πλήρη οθόνη (προεπιλογή: Κράτημα Δεξιά).",
+  "Hold Right": "Κράτημα Δεξιά",
+  "Hold Left": "Κράτημα Αριστερά",
+  "Hold Up": "Κράτημα Πάνω",
+  "Hold Down": "Κράτημα Κάτω",
+  "Press ": "Πάτησε ",
+  "Assigned: {action}": "Ανατεθειμένο: {action}",
+  "Button already assigned": "Το κουμπί έχει ήδη ανατεθεί",
+  "{button} is already assigned to \"{action}\" in the remote remapper. Use it to resume the preview channel to full screen anyway?": "Το {button} έχει ήδη ανατεθεί στην ενέργεια «{action}» στις ρυθμίσεις τηλεχειριστηρίου. Να χρησιμοποιηθεί και για συνέχιση του καναλιού προεπισκόπησης σε πλήρη οθόνη;",
+  "{button} is already assigned to \"Resume preview channel to full screen\". Assign \"{action}\" in the player anyway?": "Το {button} έχει ήδη ανατεθεί στη «Συνέχιση καναλιού προεπισκόπησης σε πλήρη οθόνη». Να ανατεθεί το «{action}» στον player έτσι κι αλλιώς;",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

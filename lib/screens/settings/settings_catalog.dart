@@ -3116,6 +3116,23 @@ class SettingsCatalog {
                 'Press a button on your remote, then choose what a short press and a hold do: open Favourites or the guide, change the audio track, record... For this profile on this device.'),
             value: count == 0 ? null : '$count',
             page: (_) => const RemoteButtonsScreen()),
+      if (!usesMediaKitTarget)
+        SettingsChoice(
+            id: 'resume_preview_arrow',
+            icon: Icons.fullscreen,
+            title: tr('Resume preview channel to full screen'),
+            help: tr(
+                'Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).'),
+            options: [
+              for (final choice in ResumeArrow.values)
+                SettingsOption(
+                  choice.id,
+                  tr(choice.label),
+                  subtitle: _resumeArrowOptionSubtitle(choice, buttons),
+                ),
+            ],
+            selected: _storage.getResumeArrow(),
+            onPick: (v) => unawaited(_pickResumeArrow(v, buttons))),
       for (final arrow in PlayerArrow.values) ...[
         SettingsChoice(
             id: 'player_arrow_${arrow.name}',
@@ -3141,7 +3158,8 @@ class SettingsCatalog {
                           id == arrow.defaultAction ? tr('Default') : null),
             ],
             selected: buttons.arrowAction(arrow),
-            onPick: (v) => _saveViewer(() => buttons.setArrow(arrow, v))),
+            onPick: (v) =>
+                unawaited(_pickPlayerArrow(buttons, arrow, false, v))),
         // Owner, 2026-11-21: Left = guide, hold Left = side drawer.
         SettingsChoice(
             id: 'player_arrow_${arrow.holdKey}',
@@ -3163,9 +3181,12 @@ class SettingsCatalog {
                   SettingsOption(id, playerArrowLabel(id)),
             ],
             selected: buttons.arrowHold(arrow),
-            onPick: (v) => _saveViewer(() => buttons.setArrowHold(arrow, v))),
+            onPick: (v) =>
+                unawaited(_pickPlayerArrow(buttons, arrow, true, v))),
       ],
-      if (buttons.isCustomised)
+      if (buttons.isCustomised ||
+          (!usesMediaKitTarget &&
+              _storage.getResumeArrow() != ResumeArrow.holdRight.id))
         SettingsAction(
             id: 'remote_reset',
             icon: Icons.restart_alt,
@@ -3191,9 +3212,104 @@ class SettingsCatalog {
                   ],
                 ),
               );
-              if (ok == true) await _saveViewer(buttons.reset);
+              if (ok == true) {
+                await _saveViewer(() async {
+                  await buttons.reset();
+                  if (!usesMediaKitTarget) {
+                    LiveResumeHint.resumeArrow.value = ResumeArrow.holdRight;
+                    LiveResumeHint.holdRight.value = true;
+                    await _storage.setResumeArrow(ResumeArrow.holdRight.id);
+                  }
+                });
+              }
             }),
     ]);
+  }
+
+  String? _resumeArrowOptionSubtitle(
+      ResumeArrow choice, RemoteButtons buttons) {
+    final conflict = buttons.playerArrowConflict(choice);
+    final isDefault = choice == ResumeArrow.holdRight;
+    if (conflict != null) {
+      final assigned = tr('Assigned: {action}',
+          {'action': playerArrowLabel(conflict)});
+      return isDefault ? '${tr('Default')} · $assigned' : assigned;
+    }
+    return isDefault ? tr('Default') : null;
+  }
+
+  Future<void> _pickResumeArrow(String value, RemoteButtons buttons) async {
+    final choice = ResumeArrow.fromId(value);
+    final conflict = buttons.playerArrowConflict(choice);
+    if (conflict != null) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Button already assigned')),
+          content: Text(tr(
+            '{button} is already assigned to "{action}" in the remote remapper. Use it to resume the preview channel to full screen anyway?',
+            {
+              'button': tr(choice.label),
+              'action': playerArrowLabel(conflict),
+            },
+          )),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(tr('Cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(tr('Confirm')),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await _save(() async {
+      LiveResumeHint.resumeArrow.value = choice;
+      LiveResumeHint.holdRight.value = choice != ResumeArrow.off;
+      await _storage.setResumeArrow(choice.id);
+    });
+  }
+
+  Future<void> _pickPlayerArrow(RemoteButtons buttons, PlayerArrow arrow,
+      bool hold, String action) async {
+    if (!usesMediaKitTarget && action != PlayerArrow.defaultHold) {
+      final currentResume = ResumeArrow.fromId(_storage.getResumeArrow());
+      if (currentResume.arrow == arrow && currentResume.hold == hold) {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(tr('Button already assigned')),
+            content: Text(tr(
+              '{button} is already assigned to "Resume preview channel to full screen". Assign "{action}" in the player anyway?',
+              {
+                'button': tr(currentResume.label),
+                'action': playerArrowLabel(action),
+              },
+            )),
+            actions: [
+              TextButton(
+                autofocus: true,
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(tr('Cancel')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(tr('Confirm')),
+              ),
+            ],
+          ),
+        );
+        if (ok != true) return;
+      }
+    }
+    await _saveViewer(() => hold
+        ? buttons.setArrowHold(arrow, action)
+        : buttons.setArrow(arrow, action));
   }
 
   // -------------------------------------------------------------------- help
@@ -3510,10 +3626,14 @@ class SettingsCatalog {
                   title: tr('Hold Right to resume'),
                   help: tr(
                       'Holding Right opens the channel playing in the background in full screen. Off: Right only moves; give a remote button "Resume the last channel" in Settings > Backup & devices > Remote.'),
-                  value: _storage.getHoldRightResume(),
+                  value: ResumeArrow.fromId(_storage.getResumeArrow()) !=
+                      ResumeArrow.off,
                   onChanged: (v) => _save(() async {
+                        final next =
+                            v ? ResumeArrow.holdRight : ResumeArrow.off;
+                        LiveResumeHint.resumeArrow.value = next;
                         LiveResumeHint.holdRight.value = v;
-                        await _storage.setHoldRightResume(v);
+                        await _storage.setResumeArrow(next.id);
                       })),
             // Only while the reminder is on (owner, 2026-12-11: "make it
             // smaller and add the option to move it. Middle bottom.

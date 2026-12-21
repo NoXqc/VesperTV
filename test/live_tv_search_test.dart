@@ -324,7 +324,7 @@ void main() {
 
     Future<void> finishPlayback(WidgetTester tester) async {
       await playback.stop();
-      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(seconds: 13));
     }
 
     testWidgets(
@@ -344,7 +344,7 @@ void main() {
 
       // Search for "TSN": matches TSN 1 and TSN 2 HD (excludes hidden channel).
       await tester.enterText(find.byKey(const ValueKey('live-search-field')), 'TSN');
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 1600));
       await tester.pumpAndSettle();
 
       expect(find.text('Channels (2)'), findsOneWidget);
@@ -362,7 +362,7 @@ void main() {
 
       // Switch to Programmes with a 2-letter query -> shows 3-letter hint.
       await tester.enterText(find.byKey(const ValueKey('live-search-field')), 'ho');
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 1600));
       await tester.tap(find.byKey(const ValueKey('live-search-mode-programmes')));
       await tester.pumpAndSettle();
       expect(find.text('Type at least 3 letters to search programmes.'),
@@ -371,7 +371,7 @@ void main() {
       // Search for "hockey" -> finds on-now + upcoming programmes (no hidden).
       await tester.enterText(
           find.byKey(const ValueKey('live-search-field')), 'hockey');
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 1600));
       await tester.pumpAndSettle();
 
       expect(find.text('Programmes (2)'), findsOneWidget);
@@ -403,7 +403,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byKey(const ValueKey('live-search-field')), 'CBC');
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 1600));
       await tester.pumpAndSettle();
 
       expect(find.text('Channels (1)'), findsOneWidget);
@@ -419,7 +419,7 @@ void main() {
       // Search programmes in Plain Live List mode and tap on-now programme.
       await tester.enterText(
           find.byKey(const ValueKey('live-search-field')), 'hockey');
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 1600));
       await tester.tap(find.byKey(const ValueKey('live-search-mode-programmes')));
       await tester.pumpAndSettle();
 
@@ -433,7 +433,7 @@ void main() {
     });
 
     testWidgets(
-        'TV mode (isTelevision): virtual keyboard types query and updates counts beside preview',
+        'TV mode (isTelevision): virtual keyboard wraps, debounces like global search, Left from Channels focuses search field, and Programmes list scrolls down & plays',
         (tester) async {
       await pumpHome(tester, isTv: true, viewMode: 'timeline');
 
@@ -445,17 +445,85 @@ void main() {
       expect(find.byKey(const ValueKey('live-search-mode-channels')), findsOneWidget);
       expect(find.byKey(const ValueKey('live-search-mode-programmes')), findsOneWidget);
 
-      // Type "CBC" via the on-screen virtual keyboard keys.
-      await tester.tap(find.text('C'));
+      // Keyboard wraps horizontally on fresh press: starts on 'A', Left wraps to 'M', Right wraps back to 'A'.
+      final nodeA = FocusManager.instance.primaryFocus;
+      expect(nodeA, isNotNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pump();
-      await tester.tap(find.text('B'));
+      final nodeM = FocusManager.instance.primaryFocus;
+      expect(nodeM, isNot(equals(nodeA)));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump();
-      await tester.tap(find.text('C'));
-      await tester.pump(const Duration(milliseconds: 350));
+      expect(FocusManager.instance.primaryFocus, equals(nodeA));
+
+      // Up from top row ('A') wraps to bottom row ('0').
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      final node0 = FocusManager.instance.primaryFocus;
+      expect(node0, isNot(equals(nodeA)));
+
+      // Type "HOCKEY" via virtual keyboard; moving arrows resets debounce so search waits until rest.
+      for (final ch in ['H', 'O', 'C', 'K', 'E', 'Y']) {
+        await tester.tap(find.text(ch));
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      // At 400ms after last tap, debounce (1s) has not fired yet.
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Programmes (2)'), findsNothing);
+
+      // Arrow movement resets the wait; after resting 1.1s, search completes.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Programmes (2)'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 650));
+      await tester.pumpAndSettle();
+      expect(find.text('Programmes (2)'), findsOneWidget);
+
+      // Switch to Programmes and close keyboard by pressing Down from bottom row.
+      await tester.tap(find.byKey(const ValueKey('live-search-mode-programmes')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Channels (1)'), findsOneWidget);
-      expect(find.text('CBC News Network'), findsOneWidget);
+      // Dismiss keyboard to results (inline TV pill + Channels | Programmes chips).
+      await tester.tap(find.text('✕'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('live-search-tv-pill')), findsOneWidget);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'live-search-prog-0');
+
+      // Down moves from programme 0 to programme 1 (not swallowed by Timeline shortcuts!).
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'live-search-prog-1');
+
+      // Up moves back to programme 0, then OK plays its channel in preview!
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'live-search-prog-0');
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(opened, contains(_sports1.url));
+      expect(playback.currentChannel?.id, _sports1.id);
+
+      // Up from programme 0 -> Programmes chip -> Left -> Channels chip -> Left -> Search field (NOT groups!).
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus?.debugLabel,
+          'live-search-programmes-chip');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus?.debugLabel,
+          'live-search-channels-chip');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus?.debugLabel,
+          'live-search-field');
+
+      // Right from search field returns to Channels chip.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus?.debugLabel,
+          'live-search-channels-chip');
+
+      await finishPlayback(tester);
     });
   });
 }

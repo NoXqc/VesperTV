@@ -7096,6 +7096,17 @@ const Map<String, String> kUk = {
   "No programmes found.": "Програм не знайдено.",
   "Type at least 3 letters to search programmes.":
       "Введіть щонайменше 3 літери для пошуку програм.",
+  "Resume preview channel to full screen": "Розгорнути канал попереднього перегляду на весь екран",
+  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Натискання або утримання стрілки, яке повертає канал попереднього перегляду чи фоновий канал на весь екран (типово: Утримувати Вправо).",
+  "Hold Right": "Утримувати Вправо",
+  "Hold Left": "Утримувати Вліво",
+  "Hold Up": "Утримувати Вгору",
+  "Hold Down": "Утримувати Вниз",
+  "Press ": "Натисніть ",
+  "Assigned: {action}": "Призначено: {action}",
+  "Button already assigned": "Кнопку вже призначено",
+  "{button} is already assigned to \"{action}\" in the remote remapper. Use it to resume the preview channel to full screen anyway?": "{button} вже призначено дії «{action}» у налаштуваннях пульта. Усе одно використовувати її для розгортання каналу попереднього перегляду на весь екран?",
+  "{button} is already assigned to \"Resume preview channel to full screen\". Assign \"{action}\" in the player anyway?": "{button} вже призначено дії «Розгорнути канал попереднього перегляду на весь екран». Усе одно призначити «{action}» у плеєрі?",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

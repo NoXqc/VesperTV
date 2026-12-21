@@ -7110,6 +7110,17 @@ const Map<String, String> kPl = {
   "No programmes found.": "Nie znaleziono programów.",
   "Type at least 3 letters to search programmes.":
       "Wpisz co najmniej 3 litery, aby wyszukać programy.",
+  "Resume preview channel to full screen": "Wznów kanał podglądu na pełnym ekranie",
+  "Arrow press or hold that returns the preview or background live channel to full screen (Hold Right by default).": "Naciśnięcie lub przytrzymanie strzałki przywracające kanał podglądu lub w tle na pełny ekran (domyślnie Przytrzymaj W prawo).",
+  "Hold Right": "Przytrzymaj W prawo",
+  "Hold Left": "Przytrzymaj W lewo",
+  "Hold Up": "Przytrzymaj W górę",
+  "Hold Down": "Przytrzymaj W dół",
+  "Press ": "Naciśnij ",
+  "Assigned: {action}": "Przypisano: {action}",
+  "Button already assigned": "Przycisk jest już przypisany",
+  "{button} is already assigned to \"{action}\" in the remote remapper. Use it to resume the preview channel to full screen anyway?": "{button} jest już przypisany do „{action}” w mapowaniu pilota. Czy mimo to użyć go do wznawiania kanału podglądu na pełnym ekranie?",
+  "{button} is already assigned to \"Resume preview channel to full screen\". Assign \"{action}\" in the player anyway?": "{button} jest już przypisany do „Wznów kanał podglądu na pełnym ekranie”. Czy mimo to przypisać „{action}” w odtwarzaczu?",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

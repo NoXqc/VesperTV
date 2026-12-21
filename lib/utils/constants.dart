@@ -522,6 +522,10 @@ class AppConstants {
   /// (on by default; off = only a remote button with Resume does it).
   static const String keyHoldRightResume = 'vesper_hold_right_resume';
 
+  /// Settings > Backup & devices > Remote: which arrow click or hold resumes
+  /// the background/preview live channel to full screen ('hold_right' default).
+  static const String keyResumeArrow = 'vesper_resume_arrow';
+
   /// Where the resume reminder sits: 'middle' (default), 'right', 'left'.
   static const String keyResumePillPlace = 'vesper_resume_pill_place';
 

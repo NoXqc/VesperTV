@@ -3554,8 +3554,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   final FocusNode _liveSearchProgrammesChipNode =
       FocusNode(debugLabel: 'live-search-programmes-chip');
   final ScrollController _liveSearchProgrammesScroll = ScrollController();
-  final TypingWait _liveSearchWait =
-      TypingWait(textWait: const Duration(milliseconds: 300));
+  final TypingWait _liveSearchWait = TypingWait();
   final Map<int, FocusNode> _liveSearchProgrammeNodes = {};
 
   String _liveSearchQuery = '';
@@ -3581,6 +3580,37 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _liveSearchProgrammeNodes.clear();
   }
 
+  void _focusLiveSearchProgrammeIndex(int index, double rowHeight) {
+    if (_liveSearchProgrammes.isEmpty) return;
+    final target = index.clamp(0, _liveSearchProgrammes.length - 1);
+    final node = _liveSearchProgrammeNode(target);
+    if (_focusNodeBuilt(node)) {
+      node.requestFocus();
+      final ctx = node.context;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+      return;
+    }
+    if (_liveSearchProgrammesScroll.hasClients) {
+      final pos = _liveSearchProgrammesScroll.position;
+      final dest = (target * rowHeight).clamp(0.0, pos.maxScrollExtent);
+      _liveSearchProgrammesScroll.jumpTo(dest);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final built = _liveSearchProgrammeNode(target);
+      if (_focusNodeBuilt(built)) {
+        built.requestFocus();
+      }
+    });
+  }
+
   void _onLiveSearchTyped(String value, {bool immediate = false}) {
     if (_liveSearchController.text != value) {
       _liveSearchController.value = TextEditingValue(
@@ -3604,6 +3634,22 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     setState(() => _liveSearchQuery = value);
     if (immediate) {
       unawaited(_runLiveSearch(trimmed));
+      return;
+    }
+    if (TitleSearch(trimmed).compact.runes.length <
+        TypingPause.defaultMinLetters) {
+      _liveSearchWait.cancel();
+      _liveSearchRun++;
+      setState(() {
+        _liveSearchAppliedQuery = '';
+        _liveSearchChannels = const [];
+        _liveSearchProgrammes = const [];
+        _liveSearchLoadingProgrammes = false;
+      });
+      return;
+    }
+    if (_liveSearchKeyboardOpen) {
+      _liveSearchWait.scheduleKeyboard(() => unawaited(_runLiveSearch(trimmed)));
     } else {
       _liveSearchWait.schedule(() => unawaited(_runLiveSearch(trimmed)));
     }
@@ -3695,6 +3741,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (trimmed.isNotEmpty && trimmed != _liveSearchAppliedQuery) {
       unawaited(_runLiveSearch(trimmed));
     }
+    FocusNode? immediateTarget;
+    if (_liveSearchMode == LiveSearchMode.programmes) {
+      immediateTarget = _liveSearchProgrammes.isNotEmpty
+          ? _liveSearchProgrammeNode(0)
+          : _liveSearchProgrammesChipNode;
+    } else if (context.read<AppPreferences>().guideViewMode != 'timeline' &&
+        _focusNodeBuilt(_firstLiveChannelFocusNode)) {
+      immediateTarget = _firstLiveChannelFocusNode;
+    } else {
+      immediateTarget = _liveSearchChannelsChipNode;
+    }
+    _focusAsked = immediateTarget;
+    if (_focusNodeBuilt(immediateTarget)) {
+      immediateTarget.requestFocus();
+    }
     if (_liveSearchKeyboardOpen) {
       setState(() => _liveSearchKeyboardOpen = false);
     }
@@ -3704,23 +3765,20 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         if (context.read<AppPreferences>().guideViewMode == 'timeline') {
           if (_timelineGuideKey.currentState?.focusEntry() ?? false) return;
         } else if (_focusNodeBuilt(_firstLiveChannelFocusNode)) {
-          _firstLiveChannelFocusNode.requestFocus();
+          _focusWhenBuilt(_firstLiveChannelFocusNode, 2);
           return;
         }
         if (_focusNodeBuilt(_liveSearchChannelsChipNode)) {
-          _liveSearchChannelsChipNode.requestFocus();
+          _focusWhenBuilt(_liveSearchChannelsChipNode, 2);
         }
         return;
       }
       if (_liveSearchProgrammes.isNotEmpty) {
-        final first = _liveSearchProgrammeNode(0);
-        if (_focusNodeBuilt(first)) {
-          first.requestFocus();
-          return;
-        }
+        _focusWhenBuilt(_liveSearchProgrammeNode(0), 2);
+        return;
       }
       if (_focusNodeBuilt(_liveSearchProgrammesChipNode)) {
-        _liveSearchProgrammesChipNode.requestFocus();
+        _focusWhenBuilt(_liveSearchProgrammesChipNode, 2);
       }
     });
   }
@@ -5974,6 +6032,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// group.
   List<Channel> _pickedFrom(PlaylistManager playlist) {
     _selectedGroup ??= _effectiveLiveGroup(playlist);
+    if (_inLiveSearch(playlist) &&
+        _liveSearchMode == LiveSearchMode.programmes) {
+      final seen = <String>{};
+      return [
+        for (final (_, ch) in _liveSearchProgrammes)
+          if (seen.add(ch.id)) ch,
+      ];
+    }
     return _currentLiveChannels(playlist);
   }
 
@@ -9352,6 +9418,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // Left/Right binding override just below for why the depth-2 column's
     // own key handling needs to know about it too.
     final showTimelineGuide = _tab == 'TV' && prefs.guideViewMode == 'timeline';
+    final showTimelineGrid = showTimelineGuide &&
+        !(_inLiveSearch(playlist) &&
+            _liveSearchMode == LiveSearchMode.programmes);
     final groupsHeld = _groupsHeldOpen;
     final playbackState = context.watch<PlaybackService>();
     final playing = playbackState.currentChannel;
@@ -9652,7 +9721,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                           const SingleActivator(
                                                   LogicalKeyboardKey.arrowLeft):
                                               (_focusDepth == 2 &&
-                                                      showTimelineGuide)
+                                                      showTimelineGrid)
                                                   ? _handleTimelineLeft
                                                   : () {
                                                       // Top pill: nothing left
@@ -9676,7 +9745,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                               LogicalKeyboardKey
                                                   .arrowRight): (_focusDepth ==
                                                       2 &&
-                                                  showTimelineGuide)
+                                                  showTimelineGrid)
                                               ? _handleTimelineRight
                                               : _focusDepth == 2
                                                   ? _goFullscreenIfPlaying
@@ -9693,7 +9762,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                           // span in the next row, not "now").
                                           // See _TimelineGuideState.moveVertical.
                                           if (_focusDepth == 2 &&
-                                              showTimelineGuide) ...{
+                                              showTimelineGrid) ...{
                                             // Down from the filter button or
                                             // field (two separate nodes — see
                                             // _timelineFilterButtonFocusNode's
@@ -9742,7 +9811,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                           if (_topPill &&
                                               (_focusDepth == 1 ||
                                                   (_focusDepth == 2 &&
-                                                      !showTimelineGuide)))
+                                                      !showTimelineGrid)))
                                             const SingleActivator(
                                                     LogicalKeyboardKey.arrowUp):
                                                 _upOrPill,
@@ -9751,7 +9820,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                           if (_focusDepth > 0)
                                             ..._rowJumpBindings(
                                                 timeline: _focusDepth == 2 &&
-                                                    showTimelineGuide),
+                                                    showTimelineGrid),
                                         },
                               child: _compact
                                   ? _buildPhoneColumns(
@@ -12429,6 +12498,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     required IconData icon,
     required String label,
     int? count,
+    bool inline = false,
   }) {
     final selected = _liveSearchMode == mode;
     final isTv = context.read<AppPreferences>().isTelevision;
@@ -12461,16 +12531,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           }
           return KeyEventResult.handled;
         }
-        if (k == LogicalKeyboardKey.arrowRight &&
-            mode == LiveSearchMode.channels &&
-            _focusNodeBuilt(_liveSearchProgrammesChipNode)) {
-          _liveSearchProgrammesChipNode.requestFocus();
+        if (k == LogicalKeyboardKey.arrowRight) {
+          if (mode == LiveSearchMode.channels &&
+              _focusNodeBuilt(_liveSearchProgrammesChipNode)) {
+            _liveSearchProgrammesChipNode.requestFocus();
+          }
           return KeyEventResult.handled;
         }
         if (k == LogicalKeyboardKey.arrowLeft) {
           if (mode == LiveSearchMode.programmes &&
               _focusNodeBuilt(_liveSearchChannelsChipNode)) {
             _liveSearchChannelsChipNode.requestFocus();
+          } else if (mode == LiveSearchMode.channels &&
+              inline &&
+              _focusNodeBuilt(_liveSearchFieldNode)) {
+            _liveSearchFieldNode.requestFocus();
           } else {
             _moveColumnFocus(-1, 2);
           }
@@ -12537,7 +12612,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     );
   }
 
-  Widget _buildLiveSearchModeChips() {
+  Widget _buildLiveSearchModeChips({bool inline = false}) {
     final hasQuery = _liveSearchAppliedQuery.isNotEmpty;
     final hasProgQuery = hasQuery &&
         TitleSearch(_liveSearchAppliedQuery).compact.runes.length >=
@@ -12554,6 +12629,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             icon: Icons.live_tv,
             label: tr('Channels'),
             count: hasQuery ? _liveSearchChannels.length : null,
+            inline: inline,
           ),
         ),
         const SizedBox(width: 6),
@@ -12565,13 +12641,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             icon: Icons.event_note,
             label: tr('Programmes'),
             count: hasProgQuery ? _liveSearchProgrammes.length : null,
+            inline: inline,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildLiveSearchInputBar({bool compact = false}) {
+  Widget _buildLiveSearchInputBar({bool compact = false, bool inline = false}) {
     final isTv = context.watch<AppPreferences>().isTelevision;
     final activeChip = _liveSearchMode == LiveSearchMode.channels
         ? _liveSearchChannelsChipNode
@@ -12583,7 +12660,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         onKeyEvent: (_, event) {
           if (event is! KeyDownEvent) return KeyEventResult.ignored;
           if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-            if (_focusNodeBuilt(activeChip)) {
+            if (!inline && _focusNodeBuilt(activeChip)) {
               activeChip.requestFocus();
             } else {
               _focusLiveSearchResults();
@@ -12664,8 +12741,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           _openLiveSearchInput();
           return KeyEventResult.handled;
         }
+        if (k == LogicalKeyboardKey.arrowRight) {
+          if (inline && _focusNodeBuilt(_liveSearchChannelsChipNode)) {
+            _liveSearchChannelsChipNode.requestFocus();
+          }
+          return KeyEventResult.handled;
+        }
         if (k == LogicalKeyboardKey.arrowDown) {
-          if (_focusNodeBuilt(activeChip)) {
+          if (!inline && _focusNodeBuilt(activeChip)) {
             activeChip.requestFocus();
           } else {
             _focusLiveSearchResults();
@@ -12748,9 +12831,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (inline) {
       return Row(
         children: [
-          Expanded(child: _buildLiveSearchInputBar(compact: true)),
+          Expanded(
+              child: _buildLiveSearchInputBar(compact: true, inline: true)),
           const SizedBox(width: 8),
-          _buildLiveSearchModeChips(),
+          _buildLiveSearchModeChips(inline: true),
         ],
       );
     }
@@ -12817,6 +12901,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             child: _TimelineVirtualKeyboard(
               scope: _timelineKeyboardScope,
               nodes: _timelineKeyboardNodes,
+              onActivity: _liveSearchWait.noteActivity,
               onChar: (c) => _onLiveSearchTyped('$_liveSearchQuery$c'),
               onSpace: () => _onLiveSearchTyped('$_liveSearchQuery '),
               onBackspace: () {
@@ -12909,42 +12994,73 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final multiPlaylist =
         _liveSearchProgrammes.map((e) => e.$2.playlistId).toSet().length > 1;
     final scale = _compactUi ? 0.9 : (_largeUi ? 1.1 : 1.0);
+    final rowHeight = SearchListTile.channelHeight * scale + 4;
     final list = ListView.builder(
       key: const ValueKey('live-search-programmes-list'),
       controller: _liveSearchProgrammesScroll,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      itemExtent: rowHeight,
       itemCount: _liveSearchProgrammes.length,
       itemBuilder: (context, i) {
         final (prog, ch) = _liveSearchProgrammes[i];
-        final tile = SearchProgrammeTile(
-          programme: prog,
-          channel: ch,
-          focusNode: _liveSearchProgrammeNode(i),
-          scale: scale,
-          source: multiPlaylist ? playlist.playlistNameFor(ch.playlistId) : null,
-          onTap: () => _openLiveSearchProgramme(prog, ch),
-          onHold: () => unawaited(openProgrammeActions(
-            context,
-            channel: ch,
-            programme: prog,
-          )),
-          onFocusGained: () => _focusLiveSearchProgramme(prog, ch),
-          onLeft: () => _moveColumnFocus(-1, 2),
-        );
-        if (i != 0) return tile;
         return Focus(
+          key: ValueKey(
+              'live-search-prog-${ch.id}-${prog.start.millisecondsSinceEpoch}'),
           canRequestFocus: false,
           skipTraversal: true,
           onKeyEvent: (_, event) {
-            if (event is KeyDownEvent &&
-                event.logicalKey == LogicalKeyboardKey.arrowUp &&
-                _focusNodeBuilt(_liveSearchProgrammesChipNode)) {
-              _liveSearchProgrammesChipNode.requestFocus();
+            if (event is KeyUpEvent) return KeyEventResult.ignored;
+            final k = event.logicalKey;
+            if (k == LogicalKeyboardKey.arrowDown) {
+              if (i + 1 < _liveSearchProgrammes.length) {
+                _focusLiveSearchProgrammeIndex(i + 1, rowHeight);
+              }
+              return KeyEventResult.handled;
+            }
+            if (k == LogicalKeyboardKey.arrowUp) {
+              if (i > 0) {
+                _focusLiveSearchProgrammeIndex(i - 1, rowHeight);
+              } else if (event is KeyDownEvent) {
+                if (_focusNodeBuilt(_liveSearchProgrammesChipNode)) {
+                  _liveSearchProgrammesChipNode.requestFocus();
+                } else if (_focusNodeBuilt(_liveSearchFieldNode)) {
+                  _liveSearchFieldNode.requestFocus();
+                } else {
+                  _openLiveSearchInput();
+                }
+              }
+              return KeyEventResult.handled;
+            }
+            if (k == LogicalKeyboardKey.pageDown ||
+                k == LogicalKeyboardKey.channelDown ||
+                k == LogicalKeyboardKey.mediaFastForward) {
+              _focusLiveSearchProgrammeIndex(i + _rowJump, rowHeight);
+              return KeyEventResult.handled;
+            }
+            if (k == LogicalKeyboardKey.pageUp ||
+                k == LogicalKeyboardKey.channelUp ||
+                k == LogicalKeyboardKey.mediaRewind) {
+              _focusLiveSearchProgrammeIndex(i - _rowJump, rowHeight);
               return KeyEventResult.handled;
             }
             return KeyEventResult.ignored;
           },
-          child: tile,
+          child: SearchProgrammeTile(
+            programme: prog,
+            channel: ch,
+            focusNode: _liveSearchProgrammeNode(i),
+            scale: scale,
+            source:
+                multiPlaylist ? playlist.playlistNameFor(ch.playlistId) : null,
+            onTap: () => _openLiveSearchProgramme(prog, ch),
+            onHold: () => unawaited(openProgrammeActions(
+              context,
+              channel: ch,
+              programme: prog,
+            )),
+            onFocusGained: () => _focusLiveSearchProgramme(prog, ch),
+            onLeft: () => _moveColumnFocus(-1, 2),
+          ),
         );
       },
     );
@@ -19781,6 +19897,7 @@ class _TimelineVirtualKeyboard extends StatelessWidget {
     required this.onBackspace,
     required this.onClose,
     required this.onExitDown,
+    this.onActivity,
   });
 
   /// A-Z, 0-9, space/backspace/close — three uniform rows of 13 so the
@@ -19819,50 +19936,82 @@ class _TimelineVirtualKeyboard extends StatelessWidget {
   /// widget's instantiation site for the exact callback wiring.
   final VoidCallback onExitDown;
 
-  void _moveFocus(int rowDelta, int colDelta) {
+  /// Notifies the owner of any navigation or typing press so a debounced
+  /// search ([TypingWait]) waits until the user pauses on the keyboard.
+  final VoidCallback? onActivity;
+
+  void _moveFocus(int rowDelta, int colDelta, {bool wrap = false}) {
+    onActivity?.call();
     final current = FocusManager.instance.primaryFocus;
     for (var r = 0; r < nodes.length; r++) {
       for (var c = 0; c < nodes[r].length; c++) {
         if (nodes[r][c] != current) continue;
-        final nr = r + rowDelta;
+        var nr = r + rowDelta;
         if (nr >= nodes.length) {
           onExitDown();
           return;
         }
-        final clampedR = nr.clamp(0, nodes.length - 1);
-        final clampedC = (c + colDelta).clamp(0, nodes[clampedR].length - 1);
-        nodes[clampedR][clampedC].requestFocus();
+        if (nr < 0) {
+          nr = wrap ? nodes.length - 1 : 0;
+        }
+        final rowLen = nodes[nr].length;
+        var nc = c + colDelta;
+        if (nc < 0) {
+          nc = wrap ? rowLen - 1 : 0;
+        } else if (nc >= rowLen) {
+          nc = wrap ? 0 : rowLen - 1;
+        }
+        nodes[nr][nc].requestFocus();
         return;
       }
     }
   }
 
+  KeyEventResult _onKeyEvent(FocusNode _, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final wrap = event is KeyDownEvent;
+    final k = event.logicalKey;
+    if (k == LogicalKeyboardKey.arrowUp) {
+      _moveFocus(-1, 0, wrap: wrap);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowDown) {
+      _moveFocus(1, 0, wrap: wrap);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowLeft) {
+      _moveFocus(0, -1, wrap: wrap);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowRight) {
+      _moveFocus(0, 1, wrap: wrap);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   void _handleKey(String value) {
     switch (value) {
       case 'space':
+        onActivity?.call();
         onSpace();
       case 'back':
+        onActivity?.call();
         onBackspace();
       case 'close':
         onClose();
       default:
+        onActivity?.call();
         onChar(value);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-            _moveFocus(-1, 0),
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-            _moveFocus(1, 0),
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-            _moveFocus(0, -1),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-            _moveFocus(0, 1),
-      },
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _onKeyEvent,
       child: FocusScope(
         node: scope,
         child: Column(
