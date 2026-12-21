@@ -17,6 +17,7 @@ import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/live_search.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/vesper_keyboard.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
@@ -433,45 +434,32 @@ void main() {
     });
 
     testWidgets(
-        'TV mode (isTelevision): virtual keyboard wraps, debounces like global search, Left from Channels focuses search field, and Programmes list scrolls down & plays',
+        'TV mode (isTelevision): Search group becomes TextField with VesperKeyboard, confirms into results, Programmes list scrolls down & plays, and Back clears',
         (tester) async {
       await pumpHome(tester, isTv: true, viewMode: 'timeline');
 
       await tester.tap(find.byKey(const ValueKey('live-search-group')));
       await tester.pumpAndSettle();
 
-      // Virtual keyboard opens automatically on TV; mode chips stay visible.
-      expect(find.byKey(const ValueKey('live-search-tv-keyboard')), findsOneWidget);
+      // Search group row became the actual search TextField and opened VesperKeyboard.
+      expect(find.byKey(const ValueKey('live-search-field')), findsOneWidget);
+      expect(VesperKeyboard.isOpen, isTrue);
+      expect(find.text('Type to search channels and programmes.'), findsOneWidget);
       expect(find.byKey(const ValueKey('live-search-mode-channels')), findsOneWidget);
       expect(find.byKey(const ValueKey('live-search-mode-programmes')), findsOneWidget);
 
-      // Keyboard wraps horizontally on fresh press: starts on 'A', Left wraps to 'M', Right wraps back to 'A'.
-      final nodeA = FocusManager.instance.primaryFocus;
-      expect(nodeA, isNotNull);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-      await tester.pump();
-      final nodeM = FocusManager.instance.primaryFocus;
-      expect(nodeM, isNot(equals(nodeA)));
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pump();
-      expect(FocusManager.instance.primaryFocus, equals(nodeA));
-
-      // Up from top row ('A') wraps to bottom row ('0').
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-      await tester.pump();
-      final node0 = FocusManager.instance.primaryFocus;
-      expect(node0, isNot(equals(nodeA)));
-
-      // Type "HOCKEY" via virtual keyboard; moving arrows resets debounce so search waits until rest.
-      for (final ch in ['H', 'O', 'C', 'K', 'E', 'Y']) {
-        await tester.tap(find.text(ch));
+      // Type "hockey" via VesperKeyboard; remote movement resets debounce until rest.
+      final kb = VesperKeyboard.current!;
+      for (final ch in ['h', 'o', 'c', 'k', 'e', 'y']) {
+        expect(kb.debugFocus(ch), isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
         await tester.pump(const Duration(milliseconds: 200));
       }
-      // At 400ms after last tap, debounce (1s) has not fired yet.
+      // At 400ms after last key, debounce (1s) has not fired yet.
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Programmes (2)'), findsNothing);
 
-      // Arrow movement resets the wait; after resting 1.1s, search completes.
+      // Arrow movement on VesperKeyboard resets the wait; after resting 1.1s, search completes.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Programmes (2)'), findsNothing);
@@ -479,14 +467,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Programmes (2)'), findsOneWidget);
 
-      // Switch to Programmes and close keyboard by pressing Down from bottom row.
-      await tester.tap(find.byKey(const ValueKey('live-search-mode-programmes')));
+      // Confirm (Search/Done) on VesperKeyboard closes it and moves focus into results.
+      expect(kb.debugFocus('done'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
+      expect(VesperKeyboard.isOpen, isFalse);
+      // Query "hockey" has 0 channels, so Channels mode lands on the Channels chip.
+      expect(FocusManager.instance.primaryFocus?.debugLabel,
+          'live-search-channels-chip');
 
-      // Dismiss keyboard to results (inline TV pill + Channels | Programmes chips).
-      await tester.tap(find.text('✕'));
+      // Right -> Programmes chip -> OK -> Down moves into Programmes results.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus?.debugLabel,
+          'live-search-programmes-chip');
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('live-search-tv-pill')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'live-search-prog-0');
 
       // Down moves from programme 0 to programme 1 (not swallowed by Timeline shortcuts!).
@@ -503,7 +501,7 @@ void main() {
       expect(opened, contains(_sports1.url));
       expect(playback.currentChannel?.id, _sports1.id);
 
-      // Up from programme 0 -> Programmes chip -> Left -> Channels chip -> Left -> Search field (NOT groups!).
+      // Up from programme 0 -> Programmes chip -> Left -> Channels chip -> Left -> Search field in groups column.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump();
       expect(FocusManager.instance.primaryFocus?.debugLabel,
@@ -513,15 +511,24 @@ void main() {
       expect(FocusManager.instance.primaryFocus?.debugLabel,
           'live-search-channels-chip');
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(FocusManager.instance.primaryFocus?.debugLabel,
           'live-search-field');
+      expect(VesperKeyboard.isOpen, isFalse);
 
-      // Right from search field returns to Channels chip.
+      // Right from search field returns to results (programme 0).
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'live-search-prog-0');
+
+      // Back clears Live TV Search and returns focus to the Search row in groups.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('live-search-field')), findsNothing);
+      expect(find.byKey(const ValueKey('live-search-mode-channels')), findsNothing);
+      expect(find.byKey(const ValueKey('live-search-group')), findsOneWidget);
       expect(FocusManager.instance.primaryFocus?.debugLabel,
-          'live-search-channels-chip');
+          'live-search-group-row');
 
       await finishPlayback(tester);
     });

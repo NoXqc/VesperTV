@@ -7117,10 +7117,9 @@ const Map<String, String> kPl = {
   "Hold Up": "Przytrzymaj W górę",
   "Hold Down": "Przytrzymaj W dół",
   "Press ": "Naciśnij ",
-  "Assigned: {action}": "Przypisano: {action}",
-  "Button already assigned": "Przycisk jest już przypisany",
-  "{button} is already assigned to \"{action}\" in the remote remapper. Use it to resume the preview channel to full screen anyway?": "{button} jest już przypisany do „{action}” w mapowaniu pilota. Czy mimo to użyć go do wznawiania kanału podglądu na pełnym ekranie?",
-  "{button} is already assigned to \"Resume preview channel to full screen\". Assign \"{action}\" in the player anyway?": "{button} jest już przypisany do „Wznów kanał podglądu na pełnym ekranie”. Czy mimo to przypisać „{action}” w odtwarzaczu?",
+  "Navigation button": "Przycisk nawigacji",
+  "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} zwykle szybko przewija listy. Gdy aktywny jest kanał podglądu lub w tle, przytrzymanie przywróci pełny ekran. Czy mimo to użyć {button}?",
+  "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} służy zwykle do nawigacji po menu i przewodniku. Gdy aktywny jest kanał podglądu lub w tle, naciśnięcie przywróci pełny ekran. Czy mimo to użyć {button}?",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

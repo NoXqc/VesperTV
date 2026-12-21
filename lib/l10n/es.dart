@@ -7273,10 +7273,9 @@ const Map<String, String> kEs = {
   "Hold Up": "Mantener Arriba",
   "Hold Down": "Mantener Abajo",
   "Press ": "Pulsa ",
-  "Assigned: {action}": "Asignado: {action}",
-  "Button already assigned": "Botón ya asignado",
-  "{button} is already assigned to \"{action}\" in the remote remapper. Use it to resume the preview channel to full screen anyway?": "{button} ya está asignado a \"{action}\" en la configuración del mando. ¿Usarlo también para volver al canal en vista previa a pantalla completa?",
-  "{button} is already assigned to \"Resume preview channel to full screen\". Assign \"{action}\" in the player anyway?": "{button} ya está asignado a \"Volver al canal en vista previa a pantalla completa\". ¿Asignar \"{action}\" en el reproductor de todos modos?",
+  "Navigation button": "Botón de navegación",
+  "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} normalmente desplaza rápidamente por las listas. Mientras haya un canal en vista previa o en segundo plano activo, mantenerlo volverá a pantalla completa en su lugar. ¿Usar {button} de todos modos?",
+  "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} normalmente se usa para navegar por los menús y la guía. Mientras haya un canal en vista previa o en segundo plano activo, pulsarlo volverá a pantalla completa en su lugar. ¿Usar {button} de todos modos?",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

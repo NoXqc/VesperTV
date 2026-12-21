@@ -625,8 +625,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _phonePage = 1;
       _timelineFilterActive = false;
       _timelineFilterQuery = '';
-      _liveSearchKeyboardOpen = false;
       _liveSearchQuery = '';
+      _liveSearchAppliedQuery = '';
       _liveSearchChannels = const [];
       _liveSearchProgrammes = const [];
       _liveSearchLoadingProgrammes = false;
@@ -3548,7 +3548,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   // --- Live TV Search (Channels + Programmes with live preview) ------------
   final LiveSearchMatcher _liveSearchMatcher = LiveSearchMatcher();
   final TextEditingController _liveSearchController = TextEditingController();
-  final FocusNode _liveSearchFieldNode = FocusNode(debugLabel: 'live-search-field');
+  final FocusNode _liveSearchGroupRowNode =
+      FocusNode(debugLabel: 'live-search-group-row');
+  final FocusNode _liveSearchFieldNode =
+      FocusNode(debugLabel: 'live-search-field');
   final FocusNode _liveSearchChannelsChipNode =
       FocusNode(debugLabel: 'live-search-channels-chip');
   final FocusNode _liveSearchProgrammesChipNode =
@@ -3563,7 +3566,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   List<Channel> _liveSearchChannels = const [];
   List<(EpgProgram, Channel)> _liveSearchProgrammes = const [];
   bool _liveSearchLoadingProgrammes = false;
-  bool _liveSearchKeyboardOpen = false;
+  bool _liveSearchLanding = false;
+  String? _liveSearchPreviousGroup;
   int _liveSearchRun = 0;
 
   bool _inLiveSearch(PlaylistManager playlist) =>
@@ -3648,11 +3652,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       });
       return;
     }
-    if (_liveSearchKeyboardOpen) {
-      _liveSearchWait.scheduleKeyboard(() => unawaited(_runLiveSearch(trimmed)));
-    } else {
-      _liveSearchWait.schedule(() => unawaited(_runLiveSearch(trimmed)));
-    }
+    _liveSearchWait.schedule(() => unawaited(_runLiveSearch(trimmed)));
+  }
+
+  void _onLiveSearchSubmitted(String value) {
+    _onLiveSearchTyped(value, immediate: true);
+    _focusLiveSearchResults();
   }
 
   Future<void> _runLiveSearch(String query) async {
@@ -3691,11 +3696,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _liveSearchProgrammes = matched;
       _liveSearchLoadingProgrammes = false;
     });
+    if (_liveSearchLanding &&
+        _liveSearchMode == LiveSearchMode.programmes &&
+        matched.isNotEmpty) {
+      _liveSearchLanding = false;
+      _focusWhenBuilt(_liveSearchProgrammeNode(0), 2);
+    }
   }
 
   void _clearLiveSearchQuery({bool refocusField = false}) {
     _liveSearchWait.cancel();
     _liveSearchRun++;
+    _liveSearchLanding = false;
     _liveSearchController.clear();
     setState(() {
       _liveSearchQuery = '';
@@ -3707,19 +3719,58 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (refocusField) _openLiveSearchInput();
   }
 
-  void _openLiveSearchInput() {
-    if (context.read<AppPreferences>().isTelevision) {
-      setState(() => _liveSearchKeyboardOpen = true);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _liveSearchKeyboardOpen) {
-          _timelineKeyboardNodes.first.first.requestFocus();
-        }
-      });
-      return;
+  /// Clears Live TV Search and returns to the groups column on the Search row.
+  void _exitLiveSearch({bool refocusGroup = true}) {
+    _liveSearchWait.cancel();
+    _liveSearchRun++;
+    _liveSearchLanding = false;
+    TvTextFieldGate.stopEditing(_liveSearchFieldNode);
+    _liveSearchController.clear();
+    final restore = _liveSearchPreviousGroup == _searchGroupSentinel
+        ? _favoritesGroupSentinel
+        : (_liveSearchPreviousGroup ?? _favoritesGroupSentinel);
+    setState(() {
+      _selectedGroup = restore;
+      _liveSearchQuery = '';
+      _liveSearchAppliedQuery = '';
+      _liveSearchChannels = const [];
+      _liveSearchProgrammes = const [];
+      _liveSearchLoadingProgrammes = false;
+      _guideFocus.value = (null, null);
+      if (_compact) {
+        _phonePage = 1;
+      } else {
+        _focusDepth = 1;
+      }
+    });
+    if (refocusGroup && !_compact) {
+      _focusWhenBuilt(_liveSearchGroupRowNode, 3);
     }
+  }
+
+  void _openLiveSearchInput({bool openKeyboard = true}) {
+    if (!_compact && _focusDepth != 1) {
+      setState(() => _focusDepth = 1);
+    }
+    _focusAsked = _liveSearchFieldNode;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _focusNodeBuilt(_liveSearchFieldNode)) {
+      if (!mounted) return;
+      void activate() {
+        if (!mounted || !_focusNodeBuilt(_liveSearchFieldNode)) return;
         _liveSearchFieldNode.requestFocus();
+        if (openKeyboard && context.read<AppPreferences>().isTelevision) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _liveSearchFieldNode.hasFocus) {
+              TvTextFieldGate.startEditing(_liveSearchFieldNode);
+            }
+          });
+        }
+      }
+
+      if (_focusNodeBuilt(_liveSearchFieldNode)) {
+        activate();
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) => activate());
       }
     });
   }
@@ -3741,6 +3792,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (trimmed.isNotEmpty && trimmed != _liveSearchAppliedQuery) {
       unawaited(_runLiveSearch(trimmed));
     }
+    TvTextFieldGate.stopEditing(_liveSearchFieldNode);
+    _liveSearchLanding = true;
     FocusNode? immediateTarget;
     if (_liveSearchMode == LiveSearchMode.programmes) {
       immediateTarget = _liveSearchProgrammes.isNotEmpty
@@ -3753,15 +3806,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       immediateTarget = _liveSearchChannelsChipNode;
     }
     _focusAsked = immediateTarget;
+    if (!_compact && _focusDepth != 2) {
+      setState(() => _focusDepth = 2);
+    }
     if (_focusNodeBuilt(immediateTarget)) {
       immediateTarget.requestFocus();
-    }
-    if (_liveSearchKeyboardOpen) {
-      setState(() => _liveSearchKeyboardOpen = false);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_liveSearchMode == LiveSearchMode.channels) {
+        _liveSearchLanding = false;
         if (context.read<AppPreferences>().guideViewMode == 'timeline') {
           if (_timelineGuideKey.currentState?.focusEntry() ?? false) return;
         } else if (_focusNodeBuilt(_firstLiveChannelFocusNode)) {
@@ -3774,6 +3828,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         return;
       }
       if (_liveSearchProgrammes.isNotEmpty) {
+        _liveSearchLanding = false;
         _focusWhenBuilt(_liveSearchProgrammeNode(0), 2);
         return;
       }
@@ -4116,10 +4171,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _col2Scope = FocusScopeNode(debugLabel: 'tv-col2');
     _descriptionDwellTimer?.cancel();
     _liveSearchWait.cancel();
+    TvTextFieldGate.stopEditing(_liveSearchFieldNode);
     setState(() {
       _tab = tab;
       _selectedGroup = null;
-      _liveSearchKeyboardOpen = false;
       _focusedTitle = null;
       _focusedImageUrl = null;
       _focusedBackdropUrl = null;
@@ -4630,9 +4685,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// column mixes bare titles pulled from every playlist's favorited
   /// groups together with no single caller-known playlist.
   void _onGroupSelected(String? group, {String? playlistId}) {
+    if (group == _searchGroupSentinel &&
+        _selectedGroup != _searchGroupSentinel) {
+      _liveSearchPreviousGroup =
+          _selectedGroup ?? _effectiveLiveGroup(context.read<PlaylistManager>());
+    }
+    if (group != _searchGroupSentinel) {
+      TvTextFieldGate.stopEditing(_liveSearchFieldNode);
+    }
     setState(() {
       _selectedGroup = group;
-      if (group != _searchGroupSentinel) _liveSearchKeyboardOpen = false;
       if (_compact) _phonePage = 2;
       // Otherwise the Timeline Guide's header keeps describing a program
       // from whichever group was focused before this switch, until the
@@ -4649,9 +4711,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         });
       }
       unawaited(context.read<PlaylistManager>().ensureLiveChannelsLoaded());
-      if (!_compact && _focusDepth != 2) {
-        setState(() => _focusDepth = 2);
-      }
       _openLiveSearchInput();
       return;
     }
@@ -5321,8 +5380,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       // tabs: content -> groups -> exit; "More" (page 0) -> groups.
       if (_phonePage == 2) {
         if (_timelineFilterActive) _closeTimelineFilter();
-        if (_liveSearchKeyboardOpen) {
-          setState(() => _liveSearchKeyboardOpen = false);
+        if (_inLiveSearch(context.read<PlaylistManager>())) {
+          _exitLiveSearch();
+          return;
         }
         setState(() => _phonePage = 1);
       } else if (_phonePage == 0) {
@@ -5345,13 +5405,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _backToSportsOrExit();
       return;
     }
-    if (_liveSearchKeyboardOpen) {
-      if (_liveSearchQuery.trim().isNotEmpty) {
-        _focusLiveSearchResults();
-      } else {
-        setState(() => _liveSearchKeyboardOpen = false);
-        _moveColumnFocus(-1, 2);
-      }
+    if (_tab == 'TV' && _inLiveSearch(context.read<PlaylistManager>())) {
+      _exitLiveSearch();
       return;
     }
     // Back while focus is literally inside the Timeline keyboard
@@ -5390,6 +5445,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     ++_browseFocusRequest;
     final target = (_focusDepth + delta).clamp(0, maxDepth);
     if (target == _focusDepth) return;
+    if (target == 1 &&
+        _tab == 'TV' &&
+        _selectedGroup == _searchGroupSentinel &&
+        !_compact) {
+      setState(() => _focusDepth = 1);
+      _focusWhenBuilt(_liveSearchFieldNode, 3);
+      return;
+    }
+    if (target == 2 &&
+        _tab == 'TV' &&
+        _selectedGroup == _searchGroupSentinel &&
+        !_compact) {
+      _focusLiveSearchResults();
+      return;
+    }
     final scope = switch (target) {
       0 => _col0Scope,
       1 => _col1Scope,
@@ -5751,6 +5821,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _timelineFilterController.dispose();
     _liveSearchWait.cancel();
     _liveSearchController.dispose();
+    _liveSearchGroupRowNode.dispose();
     _liveSearchFieldNode.dispose();
     _liveSearchChannelsChipNode.dispose();
     _liveSearchProgrammesChipNode.dispose();
@@ -6469,7 +6540,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       !_anyChannelMoving &&
       !_anyGroupMoving &&
       !_liveSearchFieldNode.hasFocus &&
-      !_liveSearchKeyboardOpen &&
       context.read<AppPreferences>().providerChannelNumbers &&
       ModalRoute.of(context)?.isCurrent == true;
 
@@ -9359,7 +9429,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         !_onSubPill &&
         !_anyChannelMoving &&
         !_anyGroupMoving &&
-        !_liveSearchKeyboardOpen &&
         _selection.value == null &&
         _groupSelection.value == null &&
         // Moving a tab: Menu comes to the app as Back and ends the move.
@@ -9458,7 +9527,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         prefs.topPillSlides,
         showTimelineGuide,
         _timelineFilterActive,
-        _liveSearchKeyboardOpen,
         _selectedGroup == _searchGroupSentinel,
         _compactUi,
         _largeUi,
@@ -9910,8 +9978,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               // Expanded rows and the filter/search keyboard need the description card's area.
               if (_fullVideo &&
                   !prefs.guideExpanded &&
-                  !_timelineFilterActive &&
-                  !_liveSearchKeyboardOpen)
+                  !_timelineFilterActive)
                 Positioned(
                   top: 12,
                   right: 12,
@@ -11410,20 +11477,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             _onGroupHighlighted(_favoritesGroupSentinel),
                       ),
                     ),
-                    // Live TV Search: searches all channels & EPG programmes
-                    // directly inside Live TV with the live preview player intact.
-                    KeyedSubtree(
-                      key: const ValueKey('live-search-group'),
-                      child: _SelectableRow(
-                        icon: Icons.search,
-                        label: tr('Search'),
-                        selected: effectiveGroup == _searchGroupSentinel,
-                        collapsed: collapsed,
-                        fontSize: _groupFontSize,
-                        onTap: () => _onGroupSelected(_searchGroupSentinel),
-                        onHighlight: () =>
-                            _onGroupHighlighted(_searchGroupSentinel),
-                      ),
+                    // Live TV Search: clicking Search turns this row into the
+                    // search field (with VesperKeyboard on TV) while keeping
+                    // the preview + channel description intact in the guide.
+                    _buildLiveSearchGroupRow(
+                      active: effectiveGroup == _searchGroupSentinel,
+                      collapsed: collapsed,
                     ),
                     // A group like Favourites (owner, 2026-12-10): the
                     // channels watched last, newest first, in the list or
@@ -12491,6 +12550,130 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       key == LogicalKeyboardKey.gameButtonA ||
       key == LogicalKeyboardKey.space;
 
+  /// In the Live TV groups column: shows the normal `Search` row until
+  /// selected, then turns in place into the actual search field (opening
+  /// [VesperKeyboard] on TV) so the preview and programme description stay
+  /// visible in the guide.
+  Widget _buildLiveSearchGroupRow({
+    required bool active,
+    required bool collapsed,
+  }) {
+    if (!active || collapsed || _compact) {
+      final label = _liveSearchQuery.trim();
+      return KeyedSubtree(
+        key: const ValueKey('live-search-group'),
+        child: _SelectableRow(
+          focusNode: _liveSearchGroupRowNode,
+          icon: Icons.search,
+          label: label.isEmpty ? tr('Search') : label,
+          selected: active,
+          collapsed: collapsed,
+          fontSize: _groupFontSize,
+          onTap: () => _onGroupSelected(_searchGroupSentinel),
+          onHighlight: () => _onGroupHighlighted(_searchGroupSentinel),
+        ),
+      );
+    }
+    final isTv = context.read<AppPreferences>().isTelevision;
+    final accent = Theme.of(context).colorScheme.primary;
+    return KeyedSubtree(
+      key: const ValueKey('live-search-group'),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, event) {
+          if (event is KeyUpEvent || !_liveSearchFieldNode.hasFocus) {
+            return KeyEventResult.ignored;
+          }
+          if (TvTextFieldGate.isEditing(_liveSearchFieldNode)) {
+            return KeyEventResult.ignored;
+          }
+          final k = event.logicalKey;
+          if (k == LogicalKeyboardKey.escape) {
+            _exitLiveSearch();
+            return KeyEventResult.handled;
+          }
+          if (isTv && k == LogicalKeyboardKey.arrowRight) {
+            _focusLiveSearchResults();
+            return KeyEventResult.handled;
+          }
+          if (isTv && k == LogicalKeyboardKey.arrowLeft) {
+            if (!_topPill) _moveColumnFocus(-1, 2);
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: TvTextFieldGate(
+          focusNode: _liveSearchFieldNode,
+          preferOwnKeyboard: true,
+          builder: (context, readOnly) => ListenableBuilder(
+            listenable: _liveSearchFieldNode,
+            builder: (context, _) {
+              final focused = _liveSearchFieldNode.hasFocus;
+              return Container(
+                margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                height: _compactUi ? 36 : (_largeUi ? 48 : 42),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: focused ? 0.55 : 0.35),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: focused
+                        ? accent
+                        : Colors.white.withValues(alpha: 0.28),
+                    width: focused ? 2 : 1.2,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.search,
+                        size: 16, color: focused ? accent : Colors.white70),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('live-search-field'),
+                        controller: _liveSearchController,
+                        focusNode: _liveSearchFieldNode,
+                        readOnly: readOnly,
+                        textInputAction: TextInputAction.search,
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: _groupFontSize),
+                        decoration: InputDecoration(
+                          hintText: tr('Search'),
+                          hintStyle: const TextStyle(
+                              color: Colors.white54, fontSize: _groupFontSize),
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        onChanged: _onLiveSearchTyped,
+                        onSubmitted: _onLiveSearchSubmitted,
+                      ),
+                    ),
+                    if (_liveSearchQuery.isNotEmpty)
+                      ExcludeFocus(
+                        child: IconButton(
+                          key: const ValueKey('live-search-clear'),
+                          tooltip: tr('Clear'),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                              minWidth: 24, minHeight: 24),
+                          icon: const Icon(Icons.close,
+                              color: Colors.white70, size: 15),
+                          onPressed: () =>
+                              _clearLiveSearchQuery(refocusField: true),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildLiveSearchModeChip({
     required Key key,
     required LiveSearchMode mode,
@@ -12498,10 +12681,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     required IconData icon,
     required String label,
     int? count,
-    bool inline = false,
   }) {
     final selected = _liveSearchMode == mode;
-    final isTv = context.read<AppPreferences>().isTelevision;
     final accent = Theme.of(context).colorScheme.primary;
     final text = count == null ? label : '$label ($count)';
     return Focus(
@@ -12518,16 +12699,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           return KeyEventResult.handled;
         }
         if (k == LogicalKeyboardKey.arrowUp) {
-          if (!isTv && _focusNodeBuilt(_liveSearchFieldNode)) {
+          if (_compact && _focusNodeBuilt(_liveSearchFieldNode)) {
             _liveSearchFieldNode.requestFocus();
-          } else if (isTv) {
-            if (_liveSearchKeyboardOpen) {
-              _timelineKeyboardNodes.first.first.requestFocus();
-            } else if (_focusNodeBuilt(_liveSearchFieldNode)) {
-              _liveSearchFieldNode.requestFocus();
-            } else {
-              _openLiveSearchInput();
-            }
+          } else if (_topPill) {
+            _focusPill();
+          } else {
+            _openLiveSearchInput(openKeyboard: false);
           }
           return KeyEventResult.handled;
         }
@@ -12542,10 +12719,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           if (mode == LiveSearchMode.programmes &&
               _focusNodeBuilt(_liveSearchChannelsChipNode)) {
             _liveSearchChannelsChipNode.requestFocus();
-          } else if (mode == LiveSearchMode.channels &&
-              inline &&
-              _focusNodeBuilt(_liveSearchFieldNode)) {
-            _liveSearchFieldNode.requestFocus();
           } else {
             _moveColumnFocus(-1, 2);
           }
@@ -12612,7 +12785,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     );
   }
 
-  Widget _buildLiveSearchModeChips({bool inline = false}) {
+  Widget _buildLiveSearchModeChips() {
     final hasQuery = _liveSearchAppliedQuery.isNotEmpty;
     final hasProgQuery = hasQuery &&
         TitleSearch(_liveSearchAppliedQuery).compact.runes.length >=
@@ -12629,7 +12802,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             icon: Icons.live_tv,
             label: tr('Channels'),
             count: hasQuery ? _liveSearchChannels.length : null,
-            inline: inline,
           ),
         ),
         const SizedBox(width: 6),
@@ -12641,43 +12813,41 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             icon: Icons.event_note,
             label: tr('Programmes'),
             count: hasProgQuery ? _liveSearchProgrammes.length : null,
-            inline: inline,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildLiveSearchInputBar({bool compact = false, bool inline = false}) {
-    final isTv = context.watch<AppPreferences>().isTelevision;
+  /// Portrait phone (`_compact`): groups live on Page 1, so Page 2 keeps a
+  /// compact search field above the mode chips and results.
+  Widget _buildLiveSearchInputBar({bool compact = false}) {
     final activeChip = _liveSearchMode == LiveSearchMode.channels
         ? _liveSearchChannelsChipNode
         : _liveSearchProgrammesChipNode;
-    if (!isTv) {
-      return Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        onKeyEvent: (_, event) {
-          if (event is! KeyDownEvent) return KeyEventResult.ignored;
-          if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-            if (!inline && _focusNodeBuilt(activeChip)) {
-              activeChip.requestFocus();
-            } else {
-              _focusLiveSearchResults();
-            }
-            return KeyEventResult.handled;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          if (_focusNodeBuilt(activeChip)) {
+            activeChip.requestFocus();
+          } else {
+            _focusLiveSearchResults();
           }
-          if (event.logicalKey == LogicalKeyboardKey.escape) {
-            if (_liveSearchQuery.isNotEmpty) {
-              _clearLiveSearchQuery();
-            } else {
-              _moveColumnFocus(-1, 2);
-            }
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: Container(
+          return KeyEventResult.handled;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.escape) {
+          _exitLiveSearch();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: TvTextFieldGate(
+        focusNode: _liveSearchFieldNode,
+        preferOwnKeyboard: true,
+        builder: (context, readOnly) => Container(
           height: compact ? 38 : 44,
           clipBehavior: Clip.antiAlias,
           alignment: Alignment.center,
@@ -12693,12 +12863,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               const Icon(Icons.search, color: Colors.white70, size: 18),
               const SizedBox(width: 8),
               Expanded(
-                // tv-text-field-gate: exempt — desktop/touch branch (!isTv);
-                // real TV devices use _TimelineVirtualKeyboard below.
                 child: TextField(
                   key: const ValueKey('live-search-field'),
                   controller: _liveSearchController,
                   focusNode: _liveSearchFieldNode,
+                  readOnly: readOnly,
+                  textInputAction: TextInputAction.search,
                   style: const TextStyle(color: Colors.white, fontSize: 14),
                   decoration: InputDecoration(
                     hintText: tr('Search channels and programmes…'),
@@ -12709,10 +12879,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     contentPadding: EdgeInsets.zero,
                   ),
                   onChanged: _onLiveSearchTyped,
-                  onSubmitted: (value) {
-                    _onLiveSearchTyped(value, immediate: true);
-                    _focusLiveSearchResults();
-                  },
+                  onSubmitted: _onLiveSearchSubmitted,
                 ),
               ),
               if (_liveSearchQuery.isNotEmpty)
@@ -12729,115 +12896,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             ],
           ),
         ),
-      );
-    }
-
-    return Focus(
-      focusNode: _liveSearchFieldNode,
-      onKeyEvent: (_, event) {
-        if (event is! KeyDownEvent) return KeyEventResult.ignored;
-        final k = event.logicalKey;
-        if (_isLiveSearchActivateKey(k)) {
-          _openLiveSearchInput();
-          return KeyEventResult.handled;
-        }
-        if (k == LogicalKeyboardKey.arrowRight) {
-          if (inline && _focusNodeBuilt(_liveSearchChannelsChipNode)) {
-            _liveSearchChannelsChipNode.requestFocus();
-          }
-          return KeyEventResult.handled;
-        }
-        if (k == LogicalKeyboardKey.arrowDown) {
-          if (!inline && _focusNodeBuilt(activeChip)) {
-            activeChip.requestFocus();
-          } else {
-            _focusLiveSearchResults();
-          }
-          return KeyEventResult.handled;
-        }
-        if (k == LogicalKeyboardKey.arrowLeft) {
-          _moveColumnFocus(-1, 2);
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      child: Builder(
-        builder: (context) {
-          final focused = Focus.of(context).hasFocus;
-          return Material(
-            key: const ValueKey('live-search-tv-pill'),
-            color: Colors.black.withValues(alpha: focused ? 0.55 : 0.35),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: focused
-                    ? Colors.white
-                    : Colors.white.withValues(alpha: 0.22),
-                width: focused ? 2 : 1.2,
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              canRequestFocus: false,
-              onTap: _openLiveSearchInput,
-              child: SizedBox(
-                height: compact ? 38 : 44,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.search, color: Colors.white70, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _liveSearchQuery.isEmpty
-                              ? tr('Search channels and programmes…')
-                              : _liveSearchQuery,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: _liveSearchQuery.isEmpty
-                                ? Colors.white54
-                                : Colors.white,
-                          ),
-                        ),
-                      ),
-                      if (_liveSearchQuery.isNotEmpty)
-                        ExcludeFocus(
-                          child: IconButton(
-                            key: const ValueKey('live-search-clear'),
-                            tooltip: tr('Clear'),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                                minWidth: 28, minHeight: 28),
-                            icon: const Icon(Icons.close,
-                                color: Colors.white70, size: 17),
-                            onPressed: _clearLiveSearchQuery,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
       ),
     );
   }
 
-  Widget _buildLiveSearchHeader({bool compact = false, bool inline = false}) {
-    if (inline) {
-      return Row(
-        children: [
-          Expanded(
-              child: _buildLiveSearchInputBar(compact: true, inline: true)),
-          const SizedBox(width: 8),
-          _buildLiveSearchModeChips(inline: true),
-        ],
-      );
-    }
+  Widget _buildLiveSearchHeader({bool compact = false}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -12845,107 +12908,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         _buildLiveSearchInputBar(compact: compact),
         const SizedBox(height: 6),
         _buildLiveSearchModeChips(),
-      ],
-    );
-  }
-
-  Widget _buildLiveSearchTvKeyboardCard() {
-    return Container(
-      key: const ValueKey('live-search-tv-keyboard'),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.18), width: 1.5),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.search, color: Colors.white70, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  _liveSearchQuery.isEmpty
-                      ? tr('Search channels and programmes…')
-                      : _liveSearchQuery,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: _liveSearchQuery.isEmpty
-                        ? Colors.white54
-                        : Colors.white,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: _liveSearchQuery.isNotEmpty
-                    ? tr('Clear')
-                    : tr('Close'),
-                icon: const Icon(Icons.close, color: Colors.white70, size: 18),
-                onPressed: () {
-                  if (_liveSearchQuery.isNotEmpty) {
-                    _clearLiveSearchQuery();
-                  } else {
-                    setState(() => _liveSearchKeyboardOpen = false);
-                    _moveColumnFocus(-1, 2);
-                  }
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: _TimelineVirtualKeyboard(
-              scope: _timelineKeyboardScope,
-              nodes: _timelineKeyboardNodes,
-              onActivity: _liveSearchWait.noteActivity,
-              onChar: (c) => _onLiveSearchTyped('$_liveSearchQuery$c'),
-              onSpace: () => _onLiveSearchTyped('$_liveSearchQuery '),
-              onBackspace: () {
-                if (_liveSearchQuery.isNotEmpty) {
-                  _onLiveSearchTyped(_liveSearchQuery.substring(
-                      0, _liveSearchQuery.length - 1));
-                }
-              },
-              onClose: () {
-                if (_liveSearchQuery.trim().isNotEmpty) {
-                  _focusLiveSearchResults();
-                } else {
-                  setState(() => _liveSearchKeyboardOpen = false);
-                  _moveColumnFocus(-1, 2);
-                }
-              },
-              onExitDown: _focusLiveSearchResults,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLiveSearchTvKeyboardBar(Channel? channel) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: _fullVideo
-              ? const SizedBox.shrink()
-              : Container(
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        width: 1.5),
-                  ),
-                  child: _buildTimelinePreviewBox(channel),
-                ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(child: _buildLiveSearchTvKeyboardCard()),
       ],
     );
   }
@@ -13126,130 +13088,110 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           isDesktopTarget &&
           !_compact &&
           !prefs.isTelevision;
-      final smallLiveSearch =
-          inLiveSearch && isDesktopTarget && !_compact && !prefs.isTelevision;
-      final tvLiveSearchKeyboard =
-          inLiveSearch && _liveSearchKeyboardOpen && prefs.isTelevision;
       final previewRow = _timelineFilterActive && !smallFilter
           ? _buildTimelineFilterBar(channel)
-          : tvLiveSearchKeyboard
-              ? _buildLiveSearchTvKeyboardBar(channel)
-              : _compact
-                  // Portrait phone: no room beside the video for the
-                  // description panel — just the video, full width.
-                  ? Container(
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.18),
-                            width: 1.5),
-                      ),
-                      child: _buildTimelinePreviewBox(channel),
-                    )
-                  : LayoutBuilder(builder: (context, constraints) {
-                      // 284px fits beside the description on a TV, but an
-                      // unfolded phone (~720px) with tabs + groups open leaves
-                      // the whole row narrower than that: give the video at
-                      // most half the row there instead of overflowing.
-                      final fixedPreviewWidth = constraints.maxWidth.isFinite
-                          ? (constraints.maxWidth / 2)
-                              .clamp(0.0, _shortScreen ? 100 * 16 / 9 : 284.0)
-                          : 284.0;
-                      final nowPanel = _fullVideo
-                          ? const SizedBox.shrink()
-                          : ValueListenableBuilder<(Channel?, EpgProgram?)>(
-                              valueListenable: _guideFocus,
-                              builder: (context, focus, _) => _GuideNowPanel(
-                                focusedChannel: focus.$1,
-                                focusedProgram: focus.$2,
-                                playingChannel: channel,
-                                epg: epg,
-                              ),
-                            );
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Windows gets a proportionally wider video box (Expanded,
-                          // instead of a fixed 284px) to match its own taller preview
-                          // row below — a fixed width sized for the Android TV box's
-                          // fixed 160px-tall row would look like a thin sliver once that
-                          // row is several times taller on a resizable desktop window.
-                          // Target platform, not dart:io: same on a device, but tests
-                          // then get the layout they ask for on any host OS.
-                          isDesktopTarget
-                              ? Expanded(
-                                  // flex 2:1 against the description panel's flex 1 below
-                                  // (was 2:3, i.e. 40% of the row) — requested directly:
-                                  // extend the mini player right by at least 50%; 2:1
-                                  // gives it roughly two-thirds of the row (a ~67%
-                                  // increase from 40%), well past that minimum, since the
-                                  // live program description next to it doesn't need to
-                                  // be nearly that wide to stay readable.
-                                  flex: 2,
-                                  child: Container(
-                                    clipBehavior: Clip.antiAlias,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.18),
-                                          width: 1.5),
-                                    ),
-                                    child: _buildTimelinePreviewBox(channel),
-                                  ),
-                                )
-                              // Full-video mode: the video is the screen-wide
-                              // layer behind everything, this slot stays empty.
-                              : _fullVideo
-                                  ? SizedBox(width: fixedPreviewWidth)
-                                  : Container(
-                                      width: fixedPreviewWidth,
-                                      clipBehavior: Clip.antiAlias,
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.18),
-                                            width: 1.5),
-                                      ),
-                                      child: _buildTimelinePreviewBox(channel),
-                                    ),
-                          Expanded(
-                            flex: 1,
-                            // Full-video mode: the description is a small card
-                            // in the screen's top-right corner instead (drawn by
-                            // build, _buildFullVideoNowCard) — this slot stays
-                            // empty so the picture shows.
-                            child: smallLiveSearch
-                                ? Padding(
-                                    padding: const EdgeInsets.only(left: 10),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        _buildLiveSearchHeader(compact: true),
-                                        const SizedBox(height: 8),
-                                        Expanded(child: nowPanel),
-                                      ],
-                                    ),
-                                  )
-                                : _withSmallFilter(
-                                    smallFilter,
-                                    channel,
-                                    nowPanel,
-                                  ),
+          : _compact
+              // Portrait phone: no room beside the video for the
+              // description panel — just the video, full width.
+              ? Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        width: 1.5),
+                  ),
+                  child: _buildTimelinePreviewBox(channel),
+                )
+              : LayoutBuilder(builder: (context, constraints) {
+                  // 284px fits beside the description on a TV, but an
+                  // unfolded phone (~720px) with tabs + groups open leaves
+                  // the whole row narrower than that: give the video at
+                  // most half the row there instead of overflowing.
+                  final fixedPreviewWidth = constraints.maxWidth.isFinite
+                      ? (constraints.maxWidth / 2)
+                          .clamp(0.0, _shortScreen ? 100 * 16 / 9 : 284.0)
+                      : 284.0;
+                  final nowPanel = _fullVideo
+                      ? const SizedBox.shrink()
+                      : ValueListenableBuilder<(Channel?, EpgProgram?)>(
+                          valueListenable: _guideFocus,
+                          builder: (context, focus, _) => _GuideNowPanel(
+                            focusedChannel: focus.$1,
+                            focusedProgram: focus.$2,
+                            playingChannel: channel,
+                            epg: epg,
                           ),
-                        ],
-                      );
-                    });
+                        );
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Windows gets a proportionally wider video box (Expanded,
+                      // instead of a fixed 284px) to match its own taller preview
+                      // row below — a fixed width sized for the Android TV box's
+                      // fixed 160px-tall row would look like a thin sliver once that
+                      // row is several times taller on a resizable desktop window.
+                      // Target platform, not dart:io: same on a device, but tests
+                      // then get the layout they ask for on any host OS.
+                      isDesktopTarget
+                          ? Expanded(
+                              // flex 2:1 against the description panel's flex 1 below
+                              // (was 2:3, i.e. 40% of the row) — requested directly:
+                              // extend the mini player right by at least 50%; 2:1
+                              // gives it roughly two-thirds of the row (a ~67%
+                              // increase from 40%), well past that minimum, since the
+                              // live program description next to it doesn't need to
+                              // be nearly that wide to stay readable.
+                              flex: 2,
+                              child: Container(
+                                clipBehavior: Clip.antiAlias,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.18),
+                                      width: 1.5),
+                                ),
+                                child: _buildTimelinePreviewBox(channel),
+                              ),
+                            )
+                          // Full-video mode: the video is the screen-wide
+                          // layer behind everything, this slot stays empty.
+                          : _fullVideo
+                              ? SizedBox(width: fixedPreviewWidth)
+                              : Container(
+                                  width: fixedPreviewWidth,
+                                  clipBehavior: Clip.antiAlias,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.18),
+                                        width: 1.5),
+                                  ),
+                                  child: _buildTimelinePreviewBox(channel),
+                                ),
+                      Expanded(
+                        flex: 1,
+                        // Full-video mode: the description is a small card
+                        // in the screen's top-right corner instead (drawn by
+                        // build, _buildFullVideoNowCard) — this slot stays
+                        // empty so the picture shows.
+                        child: _withSmallFilter(
+                          smallFilter,
+                          channel,
+                          nowPanel,
+                        ),
+                      ),
+                    ],
+                  );
+                });
 
       // The full-video guide's 3-row layout below (not Expand, not the TV
-      // filter/search keyboard's): the one that grows for a programme's details.
+      // filter keyboard's): the one that grows for a programme's details.
       final threeRowFullVideo = _fullVideo &&
           !(prefs.guideExpanded && !_timelineFilterActive && !inLiveSearch) &&
-          !((_timelineFilterActive || _liveSearchKeyboardOpen) &&
-              prefs.isTelevision);
+          !(_timelineFilterActive && prefs.isTelevision);
       final inCatchup = _effectiveLiveGroup(playlist) == _catchupGroupSentinel;
       final guide = Focus(
         focusNode: _guideHoldFocus,
@@ -13380,50 +13322,30 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           ? _buildLiveSearchProgrammesList(playlist)
           : guide;
 
-      // In TV keyboard mode, keep the Channels | Programmes chips directly
-      // above the results so counts stay live while typing. In full-video
-      // mode without desktop smallLiveSearch, keep the compact search strip
-      // attached to the top of the guide scrim.
-      Widget wrapSearchResults(Widget body, {bool includeInput = false}) {
-        if (tvLiveSearchKeyboard) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: _buildLiveSearchModeChips(),
-                ),
+      // On TV / tablet / desktop, the search input lives in the Search group
+      // row itself so the preview and description stay untouched; keep only
+      // the Channels | Programmes chips above the guide results.
+      Widget wrapSearchResults(Widget body) {
+        if (!inLiveSearch || _compact) return body;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _buildLiveSearchModeChips(),
               ),
-              Expanded(child: body),
-            ],
-          );
-        }
-        if (includeInput) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-                child: _buildLiveSearchHeader(
-                    compact: true, inline: !_compact),
-              ),
-              Expanded(child: body),
-            ],
-          );
-        }
-        return body;
+            ),
+            Expanded(child: body),
+          ],
+        );
       }
 
       // Expanded Timeline replaces the preview spacer with more guide rows.
       // The existing filter layout still owns its keyboard space when open.
-      if (_fullVideo &&
-          prefs.guideExpanded &&
-          !_timelineFilterActive &&
-          !tvLiveSearchKeyboard) {
-        return _fullVideoScrim(
-            wrapSearchResults(results, includeInput: inLiveSearch));
+      if (_fullVideo && prefs.guideExpanded && !_timelineFilterActive) {
+        return _fullVideoScrim(wrapSearchResults(results));
       }
 
       final column = Column(
@@ -13461,8 +13383,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 ],
                 Expanded(child: results),
               ]
-            : (_timelineFilterActive || tvLiveSearchKeyboard) &&
-                    prefs.isTelevision
+            : _timelineFilterActive && prefs.isTelevision
                 ? [
                     SizedBox(height: 200, child: previewRow),
                     _frost
@@ -13492,7 +13413,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         _frost
                             ? const SizedBox(height: 12)
                             : Divider(height: 12, color: _columnLineColor),
-                        Expanded(flex: 1, child: results),
+                        Expanded(flex: 1, child: wrapSearchResults(results)),
                       ]
                     : _fullVideo
                         // Full-video mode: a 3-row guide at the bottom,
@@ -13518,7 +13439,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                                     : _TimelineGuideState
                                                         ._normalRowHeight));
                                 final height =
-                                    inLiveSearch ? baseHeight + 52 : baseHeight;
+                                    inLiveSearch ? baseHeight + 42 : baseHeight;
                                 // Room to grow into: the see-through space
                                 // above, less a strip of picture.
                                 _guideDetailsGrow.limit = math.max(
@@ -13536,8 +13457,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                               height: height + grow,
                                               child: child),
                                       child: _fullVideoScrim(
-                                          wrapSearchResults(results,
-                                              includeInput: inLiveSearch),
+                                          wrapSearchResults(results),
                                           frostPanel: _fullVideo),
                                     ),
                                   ],
@@ -13552,15 +13472,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             _frost
                                 ? const SizedBox(height: 12)
                                 : Divider(height: 12, color: _columnLineColor),
-                            if (inLiveSearch) ...[
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: _buildLiveSearchHeader(
-                                    compact: true, inline: true),
-                              ),
-                            ],
                             Expanded(
-                                child: _fullVideoScrim(results,
+                                child: _fullVideoScrim(
+                                    wrapSearchResults(results),
                                     frostPanel: _fullVideo)),
                           ],
       );
@@ -13582,7 +13496,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-                child: _buildLiveSearchHeader(compact: true),
+                child: _compact
+                    ? _buildLiveSearchHeader(compact: true)
+                    : Align(
+                        alignment: Alignment.centerLeft,
+                        child: _buildLiveSearchModeChips(),
+                      ),
               ),
               Divider(height: 1, color: Colors.white.withValues(alpha: 0.14)),
               Expanded(
@@ -13674,17 +13593,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     ),
                   ),
                 ),
-                if (inLiveSearch &&
-                    _liveSearchKeyboardOpen &&
-                    prefs.isTelevision &&
-                    box.maxWidth > 380 + 240)
-                  Positioned(
-                    top: 12,
-                    left: 380 + 12,
-                    right: 12,
-                    height: 220,
-                    child: _buildLiveSearchTvKeyboardCard(),
-                  ),
                 // "Updating TV guide…" over the video's top left, beside the
                 // list, while a guide update runs (the Timeline guide shows
                 // it on its hours line). Its own listener and layer.
@@ -19897,7 +19805,6 @@ class _TimelineVirtualKeyboard extends StatelessWidget {
     required this.onBackspace,
     required this.onClose,
     required this.onExitDown,
-    this.onActivity,
   });
 
   /// A-Z, 0-9, space/backspace/close — three uniform rows of 13 so the
@@ -19936,12 +19843,7 @@ class _TimelineVirtualKeyboard extends StatelessWidget {
   /// widget's instantiation site for the exact callback wiring.
   final VoidCallback onExitDown;
 
-  /// Notifies the owner of any navigation or typing press so a debounced
-  /// search ([TypingWait]) waits until the user pauses on the keyboard.
-  final VoidCallback? onActivity;
-
   void _moveFocus(int rowDelta, int colDelta, {bool wrap = false}) {
-    onActivity?.call();
     final current = FocusManager.instance.primaryFocus;
     for (var r = 0; r < nodes.length; r++) {
       for (var c = 0; c < nodes[r].length; c++) {
@@ -19993,15 +19895,12 @@ class _TimelineVirtualKeyboard extends StatelessWidget {
   void _handleKey(String value) {
     switch (value) {
       case 'space':
-        onActivity?.call();
         onSpace();
       case 'back':
-        onActivity?.call();
         onBackspace();
       case 'close':
         onClose();
       default:
-        onActivity?.call();
         onChar(value);
     }
   }

@@ -7249,10 +7249,9 @@ const Map<String, String> kEl = {
   "Hold Up": "Κράτημα Πάνω",
   "Hold Down": "Κράτημα Κάτω",
   "Press ": "Πάτησε ",
-  "Assigned: {action}": "Ανατεθειμένο: {action}",
-  "Button already assigned": "Το κουμπί έχει ήδη ανατεθεί",
-  "{button} is already assigned to \"{action}\" in the remote remapper. Use it to resume the preview channel to full screen anyway?": "Το {button} έχει ήδη ανατεθεί στην ενέργεια «{action}» στις ρυθμίσεις τηλεχειριστηρίου. Να χρησιμοποιηθεί και για συνέχιση του καναλιού προεπισκόπησης σε πλήρη οθόνη;",
-  "{button} is already assigned to \"Resume preview channel to full screen\". Assign \"{action}\" in the player anyway?": "Το {button} έχει ήδη ανατεθεί στη «Συνέχιση καναλιού προεπισκόπησης σε πλήρη οθόνη». Να ανατεθεί το «{action}» στον player έτσι κι αλλιώς;",
+  "Navigation button": "Κουμπί πλοήγησης",
+  "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "Το {button} συνήθως κάνει γρήγορη κύλιση σε λίστες. Όσο είναι ενεργό ένα κανάλι προεπισκόπησης ή παρασκηνίου, κρατώντας το θα επιστρέφει σε πλήρη οθόνη. Να χρησιμοποιηθεί το {button} έτσι κι αλλιώς;",
+  "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "Το {button} χρησιμοποιείται συνήθως για πλοήγηση στα μενού και στον οδηγό. Όσο είναι ενεργό ένα κανάλι προεπισκόπησης ή παρασκηνίου, πατώντας το θα επιστρέφει σε πλήρη οθόνη. Να χρησιμοποιηθεί το {button} έτσι κι αλλιώς;",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

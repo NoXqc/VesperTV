@@ -7103,10 +7103,9 @@ const Map<String, String> kUk = {
   "Hold Up": "Утримувати Вгору",
   "Hold Down": "Утримувати Вниз",
   "Press ": "Натисніть ",
-  "Assigned: {action}": "Призначено: {action}",
-  "Button already assigned": "Кнопку вже призначено",
-  "{button} is already assigned to \"{action}\" in the remote remapper. Use it to resume the preview channel to full screen anyway?": "{button} вже призначено дії «{action}» у налаштуваннях пульта. Усе одно використовувати її для розгортання каналу попереднього перегляду на весь екран?",
-  "{button} is already assigned to \"Resume preview channel to full screen\". Assign \"{action}\" in the player anyway?": "{button} вже призначено дії «Розгорнути канал попереднього перегляду на весь екран». Усе одно призначити «{action}» у плеєрі?",
+  "Navigation button": "Кнопка навігації",
+  "{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?": "{button} зазвичай швидко прокручує списки. Поки активний канал попереднього перегляду або фоновий канал, утримання повертатиме його на весь екран. Усе одно використовувати {button}?",
+  "{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?": "{button} зазвичай використовується для навігації в меню та телегіді. Поки активний канал попереднього перегляду або фоновий канал, натискання повертатиме його на весь екран. Усе одно використовувати {button}?",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

@@ -351,7 +351,7 @@ void main() {
     });
 
     testWidgets(
-        'Remote setting warns and asks to confirm when arrow is already assigned in remapper',
+        'Remote setting warns only for navigation/fast-scroll arrows, never for full-screen player arrows',
         variant: TargetPlatformVariant.only(TargetPlatform.android),
         (tester) async {
       final prefs = AppPreferences(storage);
@@ -397,25 +397,38 @@ void main() {
             'down',
             'off',
           ]);
+      // Only Hold Right carries the Default subtitle (no player-arrow conflict subtitles).
+      expect(resumeChoice.options.first.subtitle, 'Default');
+      expect(resumeChoice.options.skip(1).every((o) => o.subtitle == null),
+          isTrue);
 
-      // Picking an unassigned arrow (hold_left: defaultHold is 'none') saves immediately with no dialog.
+      // Hold Left, Hold Right (even though Hold Right in player = Sources), and Off save with no warning.
       resumeChoice.onPick('hold_left');
       await tester.pumpAndSettle();
-      expect(find.text('Button already assigned'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
       expect(storage.getResumeArrow(), 'hold_left');
       expect(LiveResumeHint.resumeArrow.value, ResumeArrow.holdLeft);
 
-      // Picking 'right' (already assigned to 'Last channel' in the player) warns and asks to confirm.
+      resumeChoice.onPick('hold_right');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(storage.getResumeArrow(), 'hold_right');
+
+      resumeChoice.onPick('off');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(storage.getResumeArrow(), 'off');
+
+      // Picking 'right' (click navigation arrow) warns and asks to confirm.
       resumeChoice.onPick('right');
       await tester.pumpAndSettle();
-      expect(find.text('Button already assigned'), findsOneWidget);
-      expect(find.textContaining('Last channel'), findsOneWidget);
+      expect(find.text('Navigation button'), findsOneWidget);
+      expect(find.textContaining('navigate menus and the guide'), findsOneWidget);
 
-      // Cancel keeps 'hold_left'.
+      // Cancel keeps 'off'.
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(storage.getResumeArrow(), 'hold_left');
-      expect(LiveResumeHint.resumeArrow.value, ResumeArrow.holdLeft);
+      expect(storage.getResumeArrow(), 'off');
 
       // Confirm saves 'right'.
       resumeChoice.onPick('right');
@@ -424,6 +437,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(storage.getResumeArrow(), 'right');
       expect(LiveResumeHint.resumeArrow.value, ResumeArrow.right);
+
+      // Picking 'hold_down' (fast-scroll arrow) warns about scrolling lists.
+      resumeChoice.onPick('hold_down');
+      await tester.pumpAndSettle();
+      expect(find.text('Navigation button'), findsOneWidget);
+      expect(find.textContaining('scrolls quickly through lists'), findsOneWidget);
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(storage.getResumeArrow(), 'hold_down');
+      expect(LiveResumeHint.resumeArrow.value, ResumeArrow.holdDown);
     });
   });
 }

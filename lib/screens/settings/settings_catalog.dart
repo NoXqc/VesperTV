@@ -3128,11 +3128,13 @@ class SettingsCatalog {
                 SettingsOption(
                   choice.id,
                   tr(choice.label),
-                  subtitle: _resumeArrowOptionSubtitle(choice, buttons),
+                  subtitle: choice == ResumeArrow.holdRight
+                      ? tr('Default')
+                      : null,
                 ),
             ],
             selected: _storage.getResumeArrow(),
-            onPick: (v) => unawaited(_pickResumeArrow(v, buttons))),
+            onPick: (v) => unawaited(_pickResumeArrow(v))),
       for (final arrow in PlayerArrow.values) ...[
         SettingsChoice(
             id: 'player_arrow_${arrow.name}',
@@ -3159,7 +3161,7 @@ class SettingsCatalog {
             ],
             selected: buttons.arrowAction(arrow),
             onPick: (v) =>
-                unawaited(_pickPlayerArrow(buttons, arrow, false, v))),
+                unawaited(_saveViewer(() => buttons.setArrow(arrow, v)))),
         // Owner, 2026-11-21: Left = guide, hold Left = side drawer.
         SettingsChoice(
             id: 'player_arrow_${arrow.holdKey}',
@@ -3182,7 +3184,7 @@ class SettingsCatalog {
             ],
             selected: buttons.arrowHold(arrow),
             onPick: (v) =>
-                unawaited(_pickPlayerArrow(buttons, arrow, true, v))),
+                unawaited(_saveViewer(() => buttons.setArrowHold(arrow, v)))),
       ],
       if (buttons.isCustomised ||
           (!usesMediaKitTarget &&
@@ -3226,33 +3228,37 @@ class SettingsCatalog {
     ]);
   }
 
-  String? _resumeArrowOptionSubtitle(
-      ResumeArrow choice, RemoteButtons buttons) {
-    final conflict = buttons.playerArrowConflict(choice);
-    final isDefault = choice == ResumeArrow.holdRight;
-    if (conflict != null) {
-      final assigned = tr('Assigned: {action}',
-          {'action': playerArrowLabel(conflict)});
-      return isDefault ? '${tr('Default')} · $assigned' : assigned;
-    }
-    return isDefault ? tr('Default') : null;
-  }
+  /// Warns only when the chosen resume arrow conflicts with navigation or
+  /// fast-scrolling outside the full-screen player. Full-screen player arrow
+  /// assignments run inside playback and never conflict with resuming.
+  String? _resumeArrowWarning(ResumeArrow choice) => switch (choice) {
+        ResumeArrow.holdRight ||
+        ResumeArrow.holdLeft ||
+        ResumeArrow.off =>
+          null,
+        ResumeArrow.holdUp || ResumeArrow.holdDown => tr(
+            '{button} normally scrolls quickly through lists. While a preview or background channel is active, holding it will return to full screen instead. Use {button} anyway?',
+            {'button': tr(choice.label)},
+          ),
+        ResumeArrow.right ||
+        ResumeArrow.left ||
+        ResumeArrow.up ||
+        ResumeArrow.down =>
+          tr(
+            '{button} is normally used to navigate menus and the guide. While a preview or background channel is active, pressing it will return to full screen instead. Use {button} anyway?',
+            {'button': tr(choice.label)},
+          ),
+      };
 
-  Future<void> _pickResumeArrow(String value, RemoteButtons buttons) async {
+  Future<void> _pickResumeArrow(String value) async {
     final choice = ResumeArrow.fromId(value);
-    final conflict = buttons.playerArrowConflict(choice);
-    if (conflict != null) {
+    final warning = _resumeArrowWarning(choice);
+    if (warning != null) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(tr('Button already assigned')),
-          content: Text(tr(
-            '{button} is already assigned to "{action}" in the remote remapper. Use it to resume the preview channel to full screen anyway?',
-            {
-              'button': tr(choice.label),
-              'action': playerArrowLabel(conflict),
-            },
-          )),
+          title: Text(tr('Navigation button')),
+          content: Text(warning),
           actions: [
             TextButton(
               autofocus: true,
@@ -3273,43 +3279,6 @@ class SettingsCatalog {
       LiveResumeHint.holdRight.value = choice != ResumeArrow.off;
       await _storage.setResumeArrow(choice.id);
     });
-  }
-
-  Future<void> _pickPlayerArrow(RemoteButtons buttons, PlayerArrow arrow,
-      bool hold, String action) async {
-    if (!usesMediaKitTarget && action != PlayerArrow.defaultHold) {
-      final currentResume = ResumeArrow.fromId(_storage.getResumeArrow());
-      if (currentResume.arrow == arrow && currentResume.hold == hold) {
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: Text(tr('Button already assigned')),
-            content: Text(tr(
-              '{button} is already assigned to "Resume preview channel to full screen". Assign "{action}" in the player anyway?',
-              {
-                'button': tr(currentResume.label),
-                'action': playerArrowLabel(action),
-              },
-            )),
-            actions: [
-              TextButton(
-                autofocus: true,
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(tr('Cancel')),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(tr('Confirm')),
-              ),
-            ],
-          ),
-        );
-        if (ok != true) return;
-      }
-    }
-    await _saveViewer(() => hold
-        ? buttons.setArrowHold(arrow, action)
-        : buttons.setArrow(arrow, action));
   }
 
   // -------------------------------------------------------------------- help

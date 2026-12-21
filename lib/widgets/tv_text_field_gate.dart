@@ -77,6 +77,7 @@ class TvTextFieldGate extends StatefulWidget {
     required this.focusNode,
     required this.builder,
     this.onTypingEnded,
+    this.preferOwnKeyboard = false,
   });
 
   final FocusNode focusNode;
@@ -86,6 +87,10 @@ class TvTextFieldGate extends StatefulWidget {
   /// never told the app about) with the remote still on the field, for a
   /// page that moves on to its results. Not when focus went elsewhere.
   final VoidCallback? onTypingEnded;
+
+  /// When true on TV, always open [VesperKeyboard] rather than the system IME
+  /// (used by Live TV Search so preview and channel details stay visible).
+  final bool preferOwnKeyboard;
 
   static final _editors = <FocusNode, _TvTextFieldGateState>{};
 
@@ -486,7 +491,8 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   /// keyboard. Android TV boxes, and Apple TV since 2026-12-11 (owner: "I
   /// find the apple keyboard to be so bad"; there it never opens an input
   /// connection, [_startTyping]).
-  bool get _ownKeyboardOn => context.read<AppPreferences>().tvKeyboard;
+  bool get _ownKeyboardOn =>
+      widget.preferOwnKeyboard || context.read<AppPreferences>().tvKeyboard;
 
   /// Done on VesperTV's keyboard after the field's own action: like the
   /// TV keyboard's action key, the keyboard closes (unless the action

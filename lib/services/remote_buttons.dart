@@ -244,7 +244,7 @@ enum ResumeArrow {
   /// English UI label (translate with `tr(label)`).
   final String label;
 
-  /// Matching [PlayerArrow] for remapper conflict checks, or null for [off].
+  /// Matching direction arrow, or null for [off].
   final PlayerArrow? arrow;
 
   /// True for a long hold, false for a single click/press.
@@ -497,15 +497,6 @@ class RemoteButtons {
     }
     _holds = next;
     await _saveArrows();
-  }
-
-  /// What [choice]'s arrow (click or hold) is already assigned to in the
-  /// player arrow remapper, or null when unassigned (`none` / [ResumeArrow.off]).
-  String? playerArrowConflict(ResumeArrow choice) {
-    final arrow = choice.arrow;
-    if (arrow == null) return null;
-    final action = choice.hold ? arrowHold(arrow) : arrowAction(arrow);
-    return action == PlayerArrow.defaultHold ? null : action;
   }
 
   Future<void> _saveArrows() async {
