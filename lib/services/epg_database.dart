@@ -1111,8 +1111,8 @@ class EpgDatabase {
     final before = await channelIdsFromSource(run.sourceUrl);
     final all = before.difference(run._stored.keys.toSet());
     final kept = partial ? all : keepGone?.call(all) ?? const <String>{};
-    final batch = db.batch();
-    const chunk = 500;
+    final deletes = <_StepDelete>[];
+    const chunk = stepRows;
     run._stored.forEach((channel, left) {
       final newest = run._newest[channel];
       final starts = partial
@@ -1124,29 +1124,75 @@ class EpgDatabase {
       for (var i = 0; i < starts.length; i += chunk) {
         final part = starts.sublist(
             i, i + chunk > starts.length ? starts.length : i + chunk);
-        batch.rawDelete(
-            'DELETE FROM programme WHERE channel_id = ? AND start IN '
-            '(${List.filled(part.length, '?').join(',')}) AND source_url = ?',
-            [channel, ...part, run.sourceUrl]);
+        deletes.add((
+          sql: 'DELETE FROM programme WHERE channel_id = ? AND start IN '
+              '(${List.filled(part.length, '?').join(',')}) AND source_url = ?',
+          args: [channel, ...part, run.sourceUrl],
+          rows: part.length,
+        ));
       }
     });
     final gone = all.difference(kept).toList();
-    for (var i = 0; i < gone.length; i += chunk) {
-      final part =
-          gone.sublist(i, i + chunk > gone.length ? gone.length : i + chunk);
-      batch.rawDelete(
-          'DELETE FROM programme WHERE channel_id IN '
-          '(${List.filled(part.length, '?').join(',')}) AND source_url = ?',
-          [...part, run.sourceUrl]);
+    // Whole channels: a few dozen rows each, so only some per step.
+    const channels = 10;
+    for (var i = 0; i < gone.length; i += channels) {
+      final part = gone.sublist(
+          i, i + channels > gone.length ? gone.length : i + channels);
+      deletes.add((
+        sql: 'DELETE FROM programme WHERE channel_id IN '
+            '(${List.filled(part.length, '?').join(',')}) AND source_url = ?',
+        args: [...part, run.sourceUrl],
+        rows: chunk,
+      ));
     }
-    final results = await batch.commit();
-    for (final n in results) {
-      if (n is int) run.removed += n;
-    }
+    run.removed += await _deleteInSteps(db, deletes, 'sync finish');
     run.channelsGone = gone.length;
     run.channelsKept = kept.length;
     _invalidateSports();
     return kept;
+  }
+
+  /// Rows per commit of a big delete ([_deleteInSteps]).
+  @visibleForTesting
+  static const stepRows = 500;
+
+  /// Runs [deletes] about [stepRows] rows per commit, resting in between,
+  /// and returns the rows deleted. One transaction for all of them wrote
+  /// ~80 MB to the write-ahead log at once (41,000 rows, 367,000 programmes)
+  /// and copied it into the file at the commit: a SHIELD's storage was busy
+  /// for so long that the main thread stood still 4-7.6 s after a guide
+  /// update, over Android's 5 s = "not responding" (LOG-TYR68L, LOG-FYXL6N,
+  /// LOG-32DDG7). In steps the log stays around 6 MB and the guide's reads
+  /// get their turn. Stopped half way, the rest goes with the next update.
+  Future<int> _deleteInSteps(
+      Database db, List<_StepDelete> deletes, String label) async {
+    final total = Stopwatch()..start();
+    var removed = 0, steps = 0, longest = 0;
+    for (var i = 0; i < deletes.length;) {
+      final batch = db.batch();
+      var rows = 0;
+      do {
+        final d = deletes[i++];
+        batch.rawDelete(d.sql, d.args);
+        rows += d.rows;
+      } while (i < deletes.length && rows + deletes[i].rows <= stepRows);
+      final watch = Stopwatch()..start();
+      for (final n in await batch.commit()) {
+        if (n is int) removed += n;
+      }
+      final ms = watch.elapsedMilliseconds;
+      steps++;
+      if (ms > longest) longest = ms;
+      // Slow storage: as long a rest as the step took.
+      if (ms >= 50 && i < deletes.length) {
+        await Future<void>.delayed(Duration(milliseconds: ms > 250 ? 250 : ms));
+      }
+    }
+    if (total.elapsedMilliseconds >= 500) {
+      debugPrint('EpgDatabase: $label: $removed rows in $steps step(s), '
+          'longest $longest ms, ${total.elapsedMilliseconds} ms');
+    }
+    return removed;
   }
 
   /// The (normalized) channel ids [sourceUrl] has programmes for: the
@@ -1198,30 +1244,49 @@ class EpgDatabase {
       {Map<String, int> keep = const {}}) async {
     final db = await _database;
     _invalidateSports();
-    if (keep.isEmpty) {
-      await db.delete('programme', where: 'stop < ?', whereArgs: [minStopMs]);
-      await _dropUnusedImages(db);
-      return;
-    }
-    await db.transaction((txn) async {
-      await txn.execute('CREATE TEMP TABLE IF NOT EXISTS catchup_keep '
-          '(channel_id TEXT PRIMARY KEY, min_stop INTEGER) WITHOUT ROWID');
-      await txn.delete('catchup_keep');
-      final batch = txn.batch();
-      for (final e in keep.entries) {
-        batch
-            .insert('catchup_keep', {'channel_id': e.key, 'min_stop': e.value});
+    // What each channel has to lose, from the stop index alone (`+`: not
+    // the table's own order, which would read every row of the guide).
+    final past = await db.rawQuery(trimSql, [minStopMs]);
+    final deletes = <_StepDelete>[];
+    // `start <`: a programme starts before it ends, so only the past end of
+    // a channel's key range is read.
+    void add(List<String> ids, int stop, int rows) => deletes.add((
+          sql: 'DELETE FROM programme WHERE channel_id IN '
+              '(${List.filled(ids.length, '?').join(',')}) '
+              'AND start < ? AND stop < ?',
+          args: [...ids, stop, stop],
+          rows: rows,
+        ));
+    var ids = <String>[];
+    var rows = 0;
+    for (final r in past) {
+      final id = r['channel_id'] as String;
+      final n = r['n'] as int;
+      final own = keep[id];
+      if (own != null && own < minStopMs) {
+        // Catch-up: most of these stay, how many go isn't known here.
+        if ((r['oldest'] as int) < own) add([id], own, n > 50 ? 50 : n);
+        continue;
       }
-      await batch.commit(noResult: true);
-      await txn.rawDelete(
-          'DELETE FROM programme WHERE stop < ? AND '
-          'stop < COALESCE((SELECT min_stop FROM catchup_keep k '
-          'WHERE k.channel_id = programme.channel_id), ?)',
-          [minStopMs, minStopMs]);
-      await txn.delete('catchup_keep');
-    });
-    await _dropUnusedImages(db);
+      if (ids.isNotEmpty && rows + n > stepRows) {
+        add(ids, minStopMs, rows);
+        ids = [];
+        rows = 0;
+      }
+      ids.add(id);
+      rows += n;
+    }
+    if (ids.isNotEmpty) add(ids, minStopMs, rows);
+    await _deleteInSteps(db, deletes, 'trim');
+    await PerfDiagnostics.timed(
+        'epg trim pictures', () => _dropUnusedImages(db));
   }
+
+  /// Channels with programmes that ended before `?`: how many, the oldest end.
+  @visibleForTesting
+  static const trimSql = 'SELECT channel_id, COUNT(*) AS n, '
+      'MIN(stop) AS oldest FROM programme WHERE stop < ? '
+      'GROUP BY +channel_id ORDER BY +channel_id';
 
   Future<void> clearAll() async {
     final db = await _database;
@@ -1230,6 +1295,10 @@ class EpgDatabase {
     await _dropUnusedImages(db);
   }
 }
+
+/// One statement of a big delete, and about how many rows it takes
+/// ([EpgDatabase._deleteInSteps]).
+typedef _StepDelete = ({String sql, List<Object?> args, int rows});
 
 /// One guide's update ([EpgDatabase.startSync]): its stored rows, read a
 /// channel at a time as the guide reaches it, and what the update did.

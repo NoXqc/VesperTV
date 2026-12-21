@@ -205,4 +205,55 @@ void main() {
     await epgOld.finishSync(run);
     expect(run.written, 1, reason: 'no value yet: written once');
   });
+
+  group('Deletes after an update go in steps (LOG-TYR68L)', () {
+    Future<List<String>> left() async => [
+          for (final r
+              in await db.rawQuery('SELECT channel_id, start FROM programme '
+                  'ORDER BY channel_id, start'))
+            '${r['channel_id']} ${(r['start'] as int) ~/ hour}'
+        ];
+
+    test('the trim keeps exactly what one sweep kept', () async {
+      final channels = [for (var i = 0; i < 90; i++) 'ch$i'];
+      // Every third channel has catch-up, each with its own horizon; one
+      // horizon is later than the trim's own cut.
+      final keep = {
+        for (var i = 0; i < 90; i += 3) 'ch$i': (i == 3 ? 95 : 10 + i) * hour
+      };
+      await epg.insertBatch(guide(channels, 0, 100), 'src', 1);
+      const cut = 90 * hour + 1;
+      final expected = [
+        for (final r in await db.rawQuery('SELECT channel_id, start, stop '
+            'FROM programme ORDER BY channel_id, start'))
+          if (!((r['stop'] as int) < cut &&
+              (r['stop'] as int) < (keep[r['channel_id']] ?? cut)))
+            '${r['channel_id']} ${(r['start'] as int) ~/ hour}'
+      ];
+      await epg.deleteEndedBefore(cut, keep: keep);
+      expect(await left(), expected);
+      expect(expected.length, inExclusiveRange(900, 9000));
+      // Nothing left to do: nothing changes.
+      await epg.deleteEndedBefore(cut, keep: keep);
+      expect(await left(), expected);
+    });
+
+    test('its list comes from the stop index, never the whole table', () async {
+      final plan = await db
+          .rawQuery('EXPLAIN QUERY PLAN ${EpgDatabase.trimSql}', [hour]);
+      final text = plan.map((r) => r['detail']).join(' | ');
+      expect(text, contains('stop<?'));
+      expect(text, isNot(contains('SCAN programme')));
+    });
+
+    test('a guide that drops many channels and rows', () async {
+      final channels = [for (var i = 0; i < 64; i++) 'ch$i'];
+      await update('u', guide(channels, 0, 30), batch: 500);
+      await update('other', guide(['x'], 0, 5));
+      final run =
+          await update('u', guide(channels.sublist(0, 20), 0, 10), batch: 500);
+      expect(run.removed, 44 * 30 + 20 * 20);
+      expect((await left()).length, 20 * 10 + 5);
+    });
+  });
 }
