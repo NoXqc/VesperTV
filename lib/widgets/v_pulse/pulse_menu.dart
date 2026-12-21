@@ -8,11 +8,8 @@ import '../../l10n/l10n.dart';
 import '../../models/sports.dart';
 import '../../models/v_pulse.dart';
 import '../../utils/refined_finish.dart' show GlassBlur;
-import '../glass_menu.dart';
-import '../team_match_card.dart' show TeamCardColors;
-import '../tv_menu_tile.dart';
-import 'pulse_card.dart'
-    show PulseCard, pulseBadgeColor, pulseBadgeLabel, pulseTeamLabel;
+import 'pulse_card.dart' show PulseCard, pulseTeamLabel;
+import 'pulse_strip.dart' show PulseStrip;
 
 /// One entry in the V-Pulse menu's "Which games" picker.
 ///
@@ -31,11 +28,13 @@ class PulseFilterChoice {
   final String? subtitle;
 }
 
-/// Opens [PulseMenu] as a lightweight overlay dialog over the live player.
+/// Opens [PulseMenu] over the live player: a pill just above the cards, the
+/// match neither covered nor dimmed (owner, 2026-12-21: "A floating pill type
+/// at the bottom of the screen. A menu in the middle of the screen hides the
+/// match").
 ///
-/// Uses no live blur over moving video (`GlassMenuSurface` without a frost
-/// capture draws a dark smoky panel) and does not wrap in `SwallowHeldActivate`
-/// (the player handles held Down via `HeldKeySwallow`).
+/// No live blur over moving video, and no `SwallowHeldActivate` (the player
+/// handles held Down via `HeldKeySwallow`).
 Future<void> showPulseMenu(
   BuildContext context, {
   required PulseController controller,
@@ -51,12 +50,14 @@ Future<void> showPulseMenu(
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.black45,
+    barrierColor: Colors.transparent,
     transitionDuration: GlassBlur.motion(const Duration(milliseconds: 140)),
     pageBuilder: (dialogContext, _, __) => Align(
-      alignment: const Alignment(0, -0.32),
+      alignment: Alignment.bottomCenter,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 112),
+        // Over the cards, also while they are hidden: it never jumps.
+        padding: const EdgeInsets.fromLTRB(
+            24, 0, 24, 18 + PulseStrip.cardHeight + 12),
         child: PulseMenu(
           controller: controller,
           game: game,
@@ -78,7 +79,8 @@ Future<void> showPulseMenu(
 
 enum _MenuPage { main, multiview, filter }
 
-/// Compact Hold-Down action menu for V-Pulse.
+/// V-Pulse's Hold Down menu: one row of buttons in a floating pill. Left /
+/// Right move along it (round the end too), OK picks, Back steps back.
 ///
 /// Choices (section 1 of `dev-notes/v-pulse-plan.md`, phase 1):
 /// - Add to Multiview (this game pre-ticked + tick others → `openInMultiview`)
@@ -353,286 +355,152 @@ class _PulseMenuState extends State<PulseMenu> {
     return null;
   }
 
-  Widget _buildHeader(BuildContext context) {
-    final g = _game.game;
-    final hideScores = widget.controller.hideScores;
-    final colors = TeamCardColors.of(g) ?? TeamCardColors.plain;
-    final badgeLabel =
-        pulseBadgeLabel(_game.badge, g.league, hideScores: hideScores);
-    final badgeColor =
-        _game.badge != null ? pulseBadgeColor(_game.badge!) : null;
+  /// The buttons of the page shown, in order: Left / Right go along them.
+  List<FocusNode> get _nodes => switch (_page) {
+        _MenuPage.main => [
+            _multiviewRowNode,
+            _statsRowNode,
+            if (_showHighlights) _highlightsRowNode,
+            _pinRowNode,
+            if (_showFilter) _filterRowNode,
+            _hideRowNode,
+          ],
+        _MenuPage.multiview => [
+            for (final g in _multiviewCandidates()) _multiviewNodeFor(g.id),
+            _multiviewConfirmNode,
+          ],
+        _MenuPage.filter => [
+            for (final c in widget.filterChoices) _filterNodeFor(c.id),
+          ],
+      };
 
-    final String titleText;
-    final String? subText;
-    switch (_page) {
-      case _MenuPage.main:
-        titleText =
-            '${pulseTeamLabel(g.first)} ${g.joiner} ${pulseTeamLabel(g.second)}';
-        final parts = <String>[g.league.shortName];
-        if (!hideScores &&
-            g.state != GameState.pre &&
-            (g.first.score?.isNotEmpty ?? false) &&
-            (g.second.score?.isNotEmpty ?? false)) {
-          parts.add('${g.first.score} – ${g.second.score}');
-        }
-        if (!hideScores && g.statusText.isNotEmpty) {
-          parts.add(trSports(g.statusText));
-        }
-        subText = parts.join(' · ');
-      case _MenuPage.multiview:
-        titleText = tr('Add to Multiview');
-        subText = tr(
-          'Pick up to {max} games',
-          {'max': PulseMenu.maxMultiviewGames},
-        );
-      case _MenuPage.filter:
-        titleText = tr('Which games');
-        subText = _selectedFilterLabel();
+  void _move(int by) {
+    final nodes = _nodes;
+    final at = nodes.indexWhere((n) => n.hasFocus);
+    if (at < 0) {
+      _ensureFocusSomewhere();
+      return;
     }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-      child: Row(
-        children: [
-          Container(
-            width: 4,
-            height: 30,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(2),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  TeamCardColors.tone(colors.away),
-                  TeamCardColors.tone(colors.home),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  titleText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                if (subText != null && subText.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      subText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xB3FFFFFF),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (_page == _MenuPage.main &&
-              badgeLabel != null &&
-              badgeColor != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: 0.88),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                badgeLabel,
-                style: const TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+    nodes[(at + by) % nodes.length].requestFocus();
   }
 
-  Widget _buildMainList() {
-    final filterLabel = _selectedFilterLabel();
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        TvMenuTile(
+  String _gameLabel(SportsGame g) =>
+      '${pulseTeamLabel(g.first)} ${g.joiner} ${pulseTeamLabel(g.second)}';
+
+  String? _score(SportsGame g) {
+    if (widget.controller.hideScores || g.state == GameState.pre) return null;
+    final first = g.first.score ?? '', second = g.second.score ?? '';
+    return first.isEmpty || second.isEmpty ? null : '$first – $second';
+  }
+
+  /// The small line over the pill: the game, or what to pick.
+  String _title() => switch (_page) {
+        _MenuPage.main => _gameLabel(_game.game),
+        _MenuPage.multiview => '${tr('Add to Multiview')} · '
+              '${tr('Pick up to {max} games', {
+                'max': PulseMenu.maxMultiviewGames
+              })}',
+        _MenuPage.filter => tr('Which games'),
+      };
+
+  List<Widget> _mainButtons() => [
+        _PulseMenuButton(
           key: const ValueKey('pulse-menu-multiview'),
           focusNode: _multiviewRowNode,
           icon: Icons.grid_view_rounded,
-          title: tr('Add to Multiview'),
+          label: tr('Add to Multiview'),
           onTap: _openMultiviewPicker,
         ),
-        TvMenuTile(
+        _PulseMenuButton(
           key: const ValueKey('pulse-menu-stats'),
           focusNode: _statsRowNode,
           icon: Icons.bar_chart_rounded,
-          title: tr('Game stats'),
-          trailing: const SizedBox.shrink(),
+          label: tr('Game stats'),
           onTap: () {
             widget.onClose();
             widget.controller.openStats(_game.id);
           },
         ),
         if (_showHighlights)
-          TvMenuTile(
+          _PulseMenuButton(
             key: const ValueKey('pulse-menu-highlights'),
             focusNode: _highlightsRowNode,
             icon: Icons.play_circle_outline_rounded,
-            title: tr('Highlights'),
-            trailing: const SizedBox.shrink(),
+            label: tr('Highlights'),
             onTap: () {
               widget.onClose();
               widget.onHighlights!(_game.id);
             },
           ),
-        TvMenuTile(
+        _PulseMenuButton(
           key: const ValueKey('pulse-menu-pin'),
           focusNode: _pinRowNode,
           icon: _game.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-          title: tr('Pin as main game'),
-          subtitle: _game.pinned ? tr('Pinned as main game') : null,
-          trailing: _game.pinned
-              ? const Icon(Icons.check_rounded,
-                  size: 18, color: PulseCard.goldEdge)
-              : const SizedBox.shrink(),
+          label:
+              _game.pinned ? tr('Pinned as main game') : tr('Pin as main game'),
+          on: _game.pinned,
           onTap: () {
             widget.onClose();
             widget.controller.pin(_game.id);
           },
         ),
         if (_showFilter)
-          TvMenuTile(
+          _PulseMenuButton(
             key: const ValueKey('pulse-menu-filter'),
             focusNode: _filterRowNode,
             icon: Icons.filter_list_rounded,
-            title: tr('Which games'),
-            subtitle: filterLabel,
+            label: tr('Which games'),
+            detail: _selectedFilterLabel(),
             onTap: _openFilterPicker,
           ),
-        TvMenuTile(
+        _PulseMenuButton(
           key: const ValueKey('pulse-menu-hide'),
           focusNode: _hideRowNode,
           icon: Icons.visibility_off_outlined,
-          title: tr('Hide this game'),
-          trailing: const SizedBox.shrink(),
+          label: tr('Hide this game'),
           onTap: () {
             widget.onClose();
             widget.controller.hide(_game.id);
           },
         ),
-      ],
-    );
-  }
+      ];
 
-  Widget _buildMultiviewList() {
-    final candidates = _multiviewCandidates();
-    final hideScores = widget.controller.hideScores;
-    final playingId = widget.controller.playingId;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final item in candidates)
-          Builder(builder: (context) {
-            final g = item.game;
-            final checked = _pickedMultiviewIds.contains(item.id);
-            final parts = <String>[g.league.shortName];
-            if (item.id == playingId) {
-              parts.add(tr('Now playing'));
-            }
-            if (!hideScores &&
-                g.state != GameState.pre &&
-                (g.first.score?.isNotEmpty ?? false) &&
-                (g.second.score?.isNotEmpty ?? false)) {
-              parts.add('${g.first.score} – ${g.second.score}');
-            }
-            return TvMenuTile(
-              key: ValueKey('pulse-menu-mv-${item.id}'),
-              focusNode: _multiviewNodeFor(item.id),
-              icon: checked
-                  ? Icons.check_box_rounded
-                  : Icons.check_box_outline_blank_rounded,
-              title:
-                  '${pulseTeamLabel(g.first)} ${g.joiner} ${pulseTeamLabel(g.second)}',
-              subtitle: parts.join(' · '),
-              trailing: const SizedBox.shrink(),
-              onTap: () => _toggleMultiviewGame(item.id),
-            );
-          }),
-      ],
-    );
-  }
-
-  Widget _buildMultiviewFooter() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Divider(height: 1, color: Color(0x22FFFFFF)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: TvMenuTile(
-            key: const ValueKey('pulse-menu-mv-confirm'),
-            focusNode: _multiviewConfirmNode,
-            icon: Icons.check_circle_outline_rounded,
-            title: tr('Open in Multiview'),
-            subtitle:
-                '${_pickedMultiviewIds.length} / ${PulseMenu.maxMultiviewGames}',
-            trailing: const SizedBox.shrink(),
-            onTap: _confirmMultiview,
+  List<Widget> _multiviewButtons() => [
+        for (final item in _multiviewCandidates())
+          _PulseMenuButton(
+            key: ValueKey('pulse-menu-mv-${item.id}'),
+            focusNode: _multiviewNodeFor(item.id),
+            icon: _pickedMultiviewIds.contains(item.id)
+                ? Icons.check_box_rounded
+                : Icons.check_box_outline_blank_rounded,
+            label: _gameLabel(item.game),
+            detail: _score(item.game),
+            on: _pickedMultiviewIds.contains(item.id),
+            onTap: () => _toggleMultiviewGame(item.id),
           ),
-        ),
-      ],
-    );
-  }
+      ];
 
-  Widget _buildFilterList() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
+  List<Widget> _filterButtons() => [
         for (final choice in widget.filterChoices)
-          TvMenuTile(
+          _PulseMenuButton(
             key: ValueKey('pulse-menu-filter-${choice.id}'),
             focusNode: _filterNodeFor(choice.id),
             icon: choice.id == widget.selectedFilterId
                 ? Icons.radio_button_checked_rounded
                 : Icons.radio_button_unchecked_rounded,
-            title: choice.label,
-            subtitle: choice.subtitle,
-            trailing: choice.id == widget.selectedFilterId
-                ? const Icon(Icons.check_rounded,
-                    size: 18, color: PulseCard.goldEdge)
-                : const SizedBox.shrink(),
+            label: choice.label,
+            detail: choice.subtitle,
+            on: choice.id == widget.selectedFilterId,
             onTap: () {
               widget.onClose();
               widget.onFilter!(choice.id);
             },
           ),
-      ],
-    );
-  }
+      ];
 
   @override
   Widget build(BuildContext context) {
-    final screenH = MediaQuery.sizeOf(context).height;
-    final maxListHeight = _page == _MenuPage.multiview
-        ? (screenH * 0.50).clamp(180.0, 320.0)
-        : (screenH * 0.66).clamp(220.0, 440.0);
-
+    final score = _page == _MenuPage.main ? _score(_game.game) : null;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -643,49 +511,176 @@ class _PulseMenuState extends State<PulseMenu> {
           const SingleActivator(LogicalKeyboardKey.escape): _handleBack,
           const SingleActivator(LogicalKeyboardKey.goBack): _handleBack,
           const SingleActivator(LogicalKeyboardKey.browserBack): _handleBack,
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _move(-1),
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () => _move(1),
+          // One row: nowhere to go.
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () {},
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () {},
         },
         child: FocusScope(
           node: _scopeNode,
           autofocus: true,
           child: Material(
             type: MaterialType.transparency,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400, minWidth: 300),
-              child: GlassMenuSurface(
-                radius: 16,
-                child: CompactMenus(
-                  child: Builder(
-                    builder: (menuContext) => CompactMenus.listTheme(
-                      menuContext,
-                      child: Column(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(_title(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _titleStyle),
+                    ),
+                    if (score != null)
+                      Text('  $score',
+                          style:
+                              _titleStyle.copyWith(color: PulseCard.goldEdge)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xC70B0E14),
+                    borderRadius: BorderRadius.circular(_radius),
+                    border: Border.all(color: const Color(0x4DFFFFFF)),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(_radius),
+                    child: Padding(
+                      padding: const EdgeInsets.all(5),
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _buildHeader(menuContext),
-                          const Divider(height: 1, color: Color(0x22FFFFFF)),
-                          ConstrainedBox(
-                            constraints:
-                                BoxConstraints(maxHeight: maxListHeight),
+                          Flexible(
                             child: SingleChildScrollView(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 6),
-                              child: switch (_page) {
-                                _MenuPage.main => _buildMainList(),
-                                _MenuPage.multiview => _buildMultiviewList(),
-                                _MenuPage.filter => _buildFilterList(),
-                              },
+                              key: ValueKey(_page),
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: switch (_page) {
+                                  _MenuPage.main => _mainButtons(),
+                                  _MenuPage.multiview => _multiviewButtons(),
+                                  _MenuPage.filter => _filterButtons(),
+                                },
+                              ),
                             ),
                           ),
-                          if (_page == _MenuPage.multiview)
-                            _buildMultiviewFooter(),
+                          // Always in view, however many games there are:
+                          // Left from the first one reaches it too.
+                          if (_page == _MenuPage.multiview) ...[
+                            const SizedBox(
+                                height: 22,
+                                child: VerticalDivider(
+                                    width: 9, color: Color(0x33FFFFFF))),
+                            _PulseMenuButton(
+                              key: const ValueKey('pulse-menu-mv-confirm'),
+                              focusNode: _multiviewConfirmNode,
+                              icon: Icons.check_circle_outline_rounded,
+                              label: tr('Open in Multiview'),
+                              detail: '${_pickedMultiviewIds.length} / '
+                                  '${PulseMenu.maxMultiviewGames}',
+                              onTap: _confirmMultiview,
+                            ),
+                          ],
                         ],
                       ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  static const _radius = 24.0;
+  static const _titleStyle = TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w700,
+      color: Colors.white,
+      shadows: [
+        Shadow(color: Color(0xE6000000), blurRadius: 5),
+        Shadow(color: Color(0xCC000000), blurRadius: 2),
+      ]);
+}
+
+/// One button of the pill: gold with the remote on it, a gold icon when it
+/// is on (ticked, pinned, chosen).
+class _PulseMenuButton extends StatefulWidget {
+  const _PulseMenuButton({
+    super.key,
+    required this.focusNode,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.detail,
+    this.on = false,
+  });
+
+  final FocusNode focusNode;
+  final IconData icon;
+  final String label;
+  final String? detail;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  State<_PulseMenuButton> createState() => _PulseMenuButtonState();
+}
+
+class _PulseMenuButtonState extends State<_PulseMenuButton> {
+  late bool _focused = widget.focusNode.hasFocus;
+
+  void _onFocus(bool focused) {
+    setState(() => _focused = focused);
+    // jumpTo-like: no scroll animation on a weak box.
+    if (focused) Scrollable.ensureVisible(context, alignment: 0.5);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _focused ? const Color(0xFF14110A) : Colors.white;
+    final detail = widget.detail;
+    return InkWell(
+      focusNode: widget.focusNode,
+      onFocusChange: _onFocus,
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(19),
+      focusColor: Colors.transparent,
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: _focused ? PulseCard.goldEdge : null,
+          borderRadius: BorderRadius.circular(19),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(widget.icon,
+                size: 17,
+                color: widget.on && !_focused ? PulseCard.goldEdge : text),
+            const SizedBox(width: 6),
+            Text(widget.label,
+                maxLines: 1,
+                style: TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w600, color: text)),
+            if (detail != null && detail.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              Text(detail,
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      color: _focused
+                          ? const Color(0xB314110A)
+                          : const Color(0xB3FFFFFF))),
+            ],
+          ],
         ),
       ),
     );
