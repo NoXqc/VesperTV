@@ -3806,6 +3806,8 @@ const Map<String, String> kIt = {
   "{count} added to {group}": "{count} aggiunti a {group}",
   "{count} selected · OK: tick · Hold OK: see options · Back: done":
       "{count} selezionati · OK: spunta · Tieni premuto OK: vedi le opzioni · Indietro: fine",
+  "Moving {count} · Up / Down: move · OK / Back: done":
+      "Spostamento di {count} · Su / Giù: sposta · OK / Indietro: fine",
   "Subscription ended": "Abbonamento scaduto",
   "Subscription ends today": "L'abbonamento scade oggi",
   "Subscription ends tomorrow": "L'abbonamento scade domani",
@@ -7251,6 +7253,12 @@ const Map<String, String> kIt = {
       "{phone} vuole riprodurre qualcosa per {profile}. Passa prima a {profile}.",
   "another profile":
       "un altro profilo",
+  "Search channels and programmes…": "Cerca canali e programmi…",
+  "Type to search channels and programmes.":
+      "Digita per cercare canali e programmi.",
+  "No programmes found.": "Nessun programma trovato.",
+  "Type at least 3 letters to search programmes.":
+      "Digita almeno 3 lettere per cercare programmi.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

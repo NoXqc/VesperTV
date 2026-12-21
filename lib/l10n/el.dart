@@ -3767,6 +3767,8 @@ const Map<String, String> kEl = {
   "{count} added to {group}": "{count} προστέθηκαν στο {group}",
   "{count} selected · OK: tick · Hold OK: see options · Back: done":
       "{count} επιλεγμένα · OK: σημείωση · Κράτα OK: επιλογές · Πίσω: τέλος",
+  "Moving {count} · Up / Down: move · OK / Back: done":
+      "Μετακίνηση {count} · Πάνω / Κάτω: μετακίνηση · OK / Πίσω: τέλος",
   "Subscription ended": "Η συνδρομή έληξε",
   "Subscription ends today": "Η συνδρομή λήγει σήμερα",
   "Subscription ends tomorrow": "Η συνδρομή λήγει αύριο",
@@ -7215,6 +7217,12 @@ const Map<String, String> kEl = {
       "Το {phone} θέλει να παίξει κάτι για το {profile}. Αλλάξτε πρώτα στο {profile}.",
   "another profile":
       "άλλο προφίλ",
+  "Search channels and programmes…": "Αναζήτηση καναλιών και προγραμμάτων…",
+  "Type to search channels and programmes.":
+      "Πληκτρολογήστε για αναζήτηση καναλιών και προγραμμάτων.",
+  "No programmes found.": "Δεν βρέθηκαν προγράμματα.",
+  "Type at least 3 letters to search programmes.":
+      "Πληκτρολογήστε τουλάχιστον 3 γράμματα για αναζήτηση προγραμμάτων.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

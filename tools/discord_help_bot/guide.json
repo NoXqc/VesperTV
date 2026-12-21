@@ -64,6 +64,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "e74a5dd040a7967b",
+    "category": "Live TV",
+    "title": "Search inside Live TV with live preview",
+    "answer": "Pick Search in the Live TV groups column (right under Favourites) to search across all your visible live channels and TV guide programmes without leaving Live TV. Switch between Channels (shown right in the Timeline guide or Live list, best matches first) and Programmes (on now or in the next 7 days, starting at 3 letters). Press OK once to preview a matching channel — or an on-now programme's channel — in the Live TV player while staying in Search; press OK again to go full screen. Pressing OK on an upcoming programme opens its reminder and recording menu, and holding OK opens channel or programme options. Hidden channels, PIN-locked groups and Kids profile restrictions are respected.",
+    "controls": "Live TV → Search (under Favourites)",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "ba9cc8950d070a30",
     "category": "Live TV",
     "title": "Search channels",
@@ -115,7 +123,7 @@
     "id": "bf37fb34beef4ad6",
     "category": "Live TV",
     "title": "Move or hide several channels or groups at once",
-    "answer": "Select… ticks the row you held; OK ticks or unticks others, Back stops. Then hold OK for the options. Channels: Add to / Remove from Favourites, Add to group… (a copy), Move up, Move down, Move to Top (inside the group shown, the ticked ones keep their order among themselves; press again to go on), Move to group… (they leave their groups for one of your own groups) and Hide these channels. Groups (hold OK on a live group → Select…): Move up, Move down, Move to Top and Hide these groups. Hidden groups keep their place. When the groups (or a mixed Favourites list) are sorted A–Z nothing moves: switch back to Provider order (or Revert to original order) first.",
+    "answer": "Select… ticks the row you held; OK (or clicking / tapping a row or its checkbox) ticks or unticks others, Back stops. Then hold OK for the options. Channels: Add to / Remove from Favourites, Add to group… (a copy), Move Up / Down (use ↑ / ↓ to slide the ticked rows together inside the group shown, keeping their order among themselves, then OK or Back to finish), Move to Top, Move to group… (they leave their groups for one of your own groups) and Hide these channels. Groups (hold OK on a live group → Select…): Move Up / Down (use ↑ / ↓ together, then OK or Back to finish), Move to Top and Hide these groups. Hidden groups keep their place. When the groups (or a mixed Favourites list) are sorted A–Z nothing moves: switch back to Provider order (or Revert to original order) first.",
     "controls": "Hold OK on a channel or a live group → Select…",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },

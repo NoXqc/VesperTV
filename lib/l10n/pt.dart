@@ -3808,6 +3808,8 @@ const Map<String, String> kPt = {
   "{count} added to {group}": "{count} adicionados a {group}",
   "{count} selected · OK: tick · Hold OK: see options · Back: done":
       "{count} selecionados · OK: marcar · Manter OK: ver opções · Voltar: concluído",
+  "Moving {count} · Up / Down: move · OK / Back: done":
+      "A mover {count} · Cima / Baixo: mover · OK / Voltar: concluído",
   "Subscription ended": "Subscrição terminada",
   "Subscription ends today": "A subscrição termina hoje",
   "Subscription ends tomorrow": "A subscrição termina amanhã",
@@ -7253,6 +7255,12 @@ const Map<String, String> kPt = {
       "{phone} quer reproduzir algo para {profile}. Mude primeiro para {profile}.",
   "another profile":
       "outro perfil",
+  "Search channels and programmes…": "Pesquisar canais e programas…",
+  "Type to search channels and programmes.":
+      "Escreva para pesquisar canais e programas.",
+  "No programmes found.": "Nenhum programa encontrado.",
+  "Type at least 3 letters to search programmes.":
+      "Escreva pelo menos 3 letras para pesquisar programas.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

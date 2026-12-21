@@ -3627,6 +3627,8 @@ const Map<String, String> kUk = {
   "{count} added to {group}": "Додано до {group}: {count}",
   "{count} selected · OK: tick · Hold OK: see options · Back: done":
       "Вибрано: {count} · OK: позначити · Утримувати OK: параметри · «Назад»: готово",
+  "Moving {count} · Up / Down: move · OK / Back: done":
+      "Переміщення: {count} · Вгору / Вниз: перемістити · OK / «Назад»: готово",
   "Subscription ended": "Підписка закінчилася",
   "Subscription ends today": "Підписка закінчується сьогодні",
   "Subscription ends tomorrow": "Підписка закінчується завтра",
@@ -7071,6 +7073,12 @@ const Map<String, String> kUk = {
       "{phone} хоче відтворити щось для профілю {profile}. Спершу перемкніть на {profile}.",
   "another profile":
       "інший профіль",
+  "Search channels and programmes…": "Пошук каналів і програм…",
+  "Type to search channels and programmes.":
+      "Введіть текст для пошуку каналів і програм.",
+  "No programmes found.": "Програм не знайдено.",
+  "Type at least 3 letters to search programmes.":
+      "Введіть щонайменше 3 літери для пошуку програм.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
