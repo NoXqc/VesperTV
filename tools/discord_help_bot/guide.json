@@ -576,6 +576,30 @@
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
   {
+    "id": "fc70892ed74753f9",
+    "category": "Full screen",
+    "title": "V-Pulse: flip through live games",
+    "answer": "Puts a strip of floating game cards along the bottom of the full-screen player so you can flip between every live game in your Sports Trak leagues without opening a menu. Start it from the player's options row ( OK then ▼ → V-Pulse ), from the V-Pulse button in Sports Trak (after Networks), or by putting V-Pulse on a player arrow in Settings → Backup & devices → Remote (player arrows only, not spare remote buttons). Only games with a matched channel in your playlists show; when only one live game is on, up to three upcoming games show beside it as \"Starts HH:MM\" cards and keep their place. Only one stream plays at a time, so one provider connection is enough. If a game's channel fails, V-Pulse tries its next channel once, then marks the card No signal and goes back to the game that worked. A game joins Recent after you watch it for 30 seconds. Android TV with a remote only for now.",
+    "controls": "Options row → V-Pulse · Sports Trak → V-Pulse · player arrow → V-Pulse LIVE · ANDROID TV",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "2e827a465579d9f5",
+    "category": "Full screen",
+    "title": "V-Pulse remote controls",
+    "answer": "← and → move along the game cards (hold to keep moving); skipped cards never open a stream, and the channel switches after a moment once you stop. OK on a card you are moving to switches right away; OK on the game already on screen shows or hides the cards. Hold OK jumps back to your main game (the one you started on, or the one you pinned). A tap on ▲ or ▼ brings the cards up without changing channel. Hold ▲ leaves V-Pulse and stays on the game on screen. Hold ▼ opens the V-Pulse menu: Add to Multiview (tick up to 4 games), Game stats , Highlights (on finished games), Pin as main game , Which games (All my leagues or one live league) and Hide this game . Back hides the cards first (unless Always show is on), then leaves V-Pulse while staying on this game. Opening another channel ( CH+ / CH− or number keys) also leaves V-Pulse.",
+    "controls": "V-Pulse · ← → · OK / Hold OK · Hold ▲ / Hold ▼ · Back LIVE · ANDROID TV",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
+    "id": "810681f290687e8a",
+    "category": "Full screen",
+    "title": "Keep the V-Pulse cards on screen",
+    "answer": "Off by default. The game cards hide after 5 seconds so they don't cover a channel's own score bar, and come back briefly when another game has a goal or score, a shootout, overtime, a close finish or a red card (once per game for a close finish or a red card; never for red zone, close or half-time). Turn on V-Pulse: always show the games (saved for this profile) to keep the cards on screen until you hide them with OK or leave V-Pulse ( Back then leaves straight away). Goal alerts for games on the cards flash their card instead of opening a pop-up. Hide scores in Sports Trak hides scores, clocks and badges (except FINAL) and stops other games' events from bringing the cards back.",
+    "controls": "Settings → Sports Trak → V-Pulse: always show the games ANDROID TV",
+    "url": "https://vespertv.app/remote.html#Full%20screen"
+  },
+  {
     "id": "085dd54ff0bc126e",
     "category": "Full screen",
     "title": "Player bar + info card",
@@ -595,7 +619,7 @@
     "id": "781cd08e30d0c973",
     "category": "Full screen",
     "title": "Choose what the arrows do in the player",
-    "answer": "Left, Right, Up and Down in the full-screen live player, with nothing on screen, can each do something else: side drawer, Favourites (the side drawer on your favourite channels), last channel, channel up / down, player bar, back to the guide, or one of the options row's buttons (Sources, Audio track, Subtitles, Audio sync, Subtitle sync, Recall, Watch from the start, Reload channel, Live buffer, Stream info, Picture, Multiview, Search). Each arrow can also get a second action when you hold it for half a second: out of the box, hold Right opens Sources (the drawer on the right) while a short Right is still the last channel. The Siri Remote on Apple TV does the same. A button the channel doesn't have (Watch from the start without catch-up) does nothing.",
+    "answer": "Left, Right, Up and Down in the full-screen live player, with nothing on screen, can each do something else: side drawer, Favourites (the side drawer on your favourite channels), last channel, channel up / down, player bar, back to the guide, or one of the options row's buttons (Sources, Game stats, V-Pulse, Audio track, Subtitles, Audio sync, Subtitle sync, Recall, Watch from the start, Reload channel, Live buffer, Stream info, Picture, Multiview, Search). Each arrow can also get a second action when you hold it for half a second: out of the box, hold Right opens Sources (the drawer on the right) while a short Right is still the last channel. The Siri Remote on Apple TV does the same. A button the channel doesn't have (Watch from the start without catch-up) does nothing.",
     "controls": "Settings › Backup & devices › Remote LIVE · TV",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
@@ -651,7 +675,7 @@
     "id": "5f71da8ddda39a6a",
     "category": "Full screen",
     "title": "More options",
-    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Speed (not on live TV), Sleep timer, Audio track, Subtitles, Audio sync, Subtitle sync (while subtitles are on), linked channel, Multiview, PiP (Android TV boxes), Sources, Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player's pill.",
+    "answer": "Down from the player bar swaps it for a row of options: Channels list, Stream info, Recall, Watch from the start, Reload channel, Speed (not on live TV), Sleep timer, Audio track, Subtitles, Audio sync, Subtitle sync (while subtitles are on), linked channel, Multiview, PiP (Android TV boxes), Sources, Game stats, V-Pulse (live TV on Android TV boxes), Picture and Search. Left / Right move along it, OK picks one, Up or Back returns to the player bar. Phones keep these buttons in the player's pill.",
     "controls": "OK then ▼ TV",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
@@ -1709,6 +1733,14 @@
     "title": "Pick its channel",
     "answer": "NFL Sundays. Hide this button removes it; Settings → Sports Trak → NFL RedZone button brings it back.",
     "controls": "Hold OK on the RedZone pill",
+    "url": "https://vespertv.app/remote.html#Sports%20Trak"
+  },
+  {
+    "id": "ab94211726becb25",
+    "category": "Sports Trak",
+    "title": "Start V-Pulse from Sports Trak",
+    "answer": "At the end of the row with My Teams and Networks (after RedZone on NFL Sundays), once a live game has a matched channel in your playlists. Press OK to open the first live game full screen with V-Pulse on, so you can flip between every live game with ← and → over one provider connection. Android TV with a remote only for now.",
+    "controls": "OK on the V-Pulse button ANDROID TV",
     "url": "https://vespertv.app/remote.html#Sports%20Trak"
   },
   {
