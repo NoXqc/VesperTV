@@ -21416,10 +21416,40 @@ class _ProgramBlockState extends State<_ProgramBlock> {
   bool _focused = false;
   final FocusNode _node = FocusNode();
 
+  /// Drawn: some of it may be on screen. Off to the side only its place and
+  /// its focus stay, so the remote still finds it. A row holds every
+  /// programme of the six-hour window: a 24/7 channel's 7-22 min episodes
+  /// are 16-50 blocks, half of them never seen, and scrolling such a group
+  /// built them all (owner, Homatics, 2026-12-21).
+  bool _drawn = true;
+  double _screenWidth = double.infinity;
+
+  /// Measured with the whole screen's width, never the guide's own: that one
+  /// changes without a scroll (the groups column slides), and a block would
+  /// be missing.
+  bool get _nearScreen {
+    if (!widget.hScroll.hasClients) return true;
+    final left = widget.hScroll.offset;
+    return widget.blockLeft < left + _screenWidth &&
+        widget.blockLeft + widget.blockWidth > left;
+  }
+
+  void _onSideScroll() {
+    if (_nearScreen != _drawn) setState(() => _drawn = !_drawn);
+  }
+
   @override
   void initState() {
     super.initState();
     widget.onRegister?.call(_node);
+    widget.hScroll.addListener(_onSideScroll);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _screenWidth = MediaQuery.sizeOf(context).width;
+    _drawn = _nearScreen;
   }
 
   @override
@@ -21430,10 +21460,16 @@ class _ProgramBlockState extends State<_ProgramBlock> {
       old.onUnregister?.call(_node);
       widget.onRegister?.call(_node);
     }
+    if (old.hScroll != widget.hScroll) {
+      old.hScroll.removeListener(_onSideScroll);
+      widget.hScroll.addListener(_onSideScroll);
+    }
+    _drawn = _nearScreen;
   }
 
   @override
   void dispose() {
+    widget.hScroll.removeListener(_onSideScroll);
     widget.onUnregister?.call(_node);
     // _focused, not _node.hasFocus: the Focus widget below may already
     // have detached the node (focus moves on in a microtask).
@@ -21468,8 +21504,32 @@ class _ProgramBlockState extends State<_ProgramBlock> {
     pos.jumpTo(widget.blockLeft.clamp(0.0, pos.maxScrollExtent));
   }
 
+  void _onFocusChange(bool f) {
+    setState(() => _focused = f);
+    // Instant, not animated — the same "jumpTo, never animateTo
+    // on a real device" reasoning as the rest of this widget;
+    // only relevant once these blocks are numerous enough to
+    // scroll. onFocusGained runs first so the vertical axis has
+    // already been edge-scrolled (see
+    // _TimelineGuideState._ensureRowVisible) by the time
+    // ensureVisible looks at it — leaving it only the horizontal
+    // axis to settle.
+    if (f) {
+      widget.onFocusGained?.call();
+      _revealHorizontally();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    // The hold and tap handling goes too: it costs more than the drawing.
+    if (!_drawn && !_focused) {
+      return Focus(
+          focusNode: _node,
+          includeSemantics: false,
+          onFocusChange: _onFocusChange,
+          child: const SizedBox.expand());
+    }
     final scheme = Theme.of(context).colorScheme;
     // Every palette now gets the same contour + gradient-sheen treatment
     // — see `_SelectableRow`'s doc comment for the full story. Originally
@@ -21504,21 +21564,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
         onHold: widget.onShowOptions,
         child: Focus(
           focusNode: _node,
-          onFocusChange: (f) {
-            setState(() => _focused = f);
-            // Instant, not animated — the same "jumpTo, never animateTo
-            // on a real device" reasoning as the rest of this widget;
-            // only relevant once these blocks are numerous enough to
-            // scroll. onFocusGained runs first so the vertical axis has
-            // already been edge-scrolled (see
-            // _TimelineGuideState._ensureRowVisible) by the time
-            // ensureVisible looks at it — leaving it only the horizontal
-            // axis to settle.
-            if (f) {
-              widget.onFocusGained?.call();
-              _revealHorizontally();
-            }
-          },
+          onFocusChange: _onFocusChange,
           // TalkBack reads the programme and its time (the painted title
           // can be scrolled out of the block).
           child: Semantics(
