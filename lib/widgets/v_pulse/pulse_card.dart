@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import 'dart:math' as math;
-import 'dart:ui' as ui show FontFeature;
+import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
@@ -69,12 +69,14 @@ String pulseTeamLabel(SportsTeam team) {
   return team.name;
 }
 
-/// One floating see-through game card in the V-Pulse strip.
+/// One floating see-through pill game card in the V-Pulse strip.
 ///
-/// Performance (CLAUDE.md §10): no live blur, no repeating animation. Each card
-/// sits inside its own [RepaintBoundary] (provided by the strip or caller), and
-/// the target rest progress bar sits in its own nested [RepaintBoundary] driven
-/// by [rest] so ticking the bar never repaints the card's text or logos.
+/// Performance (CLAUDE.md §10): no `BackdropFilter`, no `ImageFiltered`, no
+/// repeating animation. Only the soft layers (translucent opposite-corner team
+/// colour blooms and the localized dark scrim behind the text) are painted once
+/// into a quarter-scale cached [ui.Image] ([_BakedPulseSoftBg]), while the
+/// rounded clip ([cornerRadius]), outer borders, and top specular shine line
+/// are drawn at full resolution so every edge stays crisp on a TV.
 class PulseCard extends StatefulWidget {
   const PulseCard({
     super.key,
@@ -91,12 +93,35 @@ class PulseCard extends StatefulWidget {
   static const double defaultWidth = 176;
   static const double defaultHeight = 92;
 
+  /// Shared corner radius for every corner in the card (clip, borders, goal
+  /// flash, and strip light).
+  static const double cornerRadius = 20;
+
   /// VesperTV brand gold for the card currently on screen.
   static const Color goldEdge = Color(0xFFE0B84C);
 
   /// Tests and render scripts: supplies an offline [ImageProvider] for a logo.
   @visibleForTesting
   static ImageProvider Function(String url)? debugImage;
+
+  /// Tests: keys currently held in the baked soft-background image cache.
+  @visibleForTesting
+  static Iterable<String> get debugBakedKeys =>
+      _BakedPulseSoftBgState._cache.keys;
+
+  /// Tests: lookup of a cached baked soft-background image by key.
+  @visibleForTesting
+  static ui.Image? debugBakedImage(String key) =>
+      _BakedPulseSoftBgState._cache[key];
+
+  /// Tests: clears and disposes all cached baked soft-background images.
+  @visibleForTesting
+  static void debugClearBakedCache() {
+    for (final img in _BakedPulseSoftBgState._cache.values) {
+      img.dispose();
+    }
+    _BakedPulseSoftBgState._cache.clear();
+  }
 
   final PulseGame game;
   final bool isPlaying;
@@ -119,7 +144,10 @@ class PulseCard extends StatefulWidget {
 class _PulseCardState extends State<PulseCard>
     with SingleTickerProviderStateMixin {
   static const _tabular = [ui.FontFeature.tabularFigures()];
-  static const _softShadow = [Shadow(color: Color(0x99000000), blurRadius: 4)];
+  static const _crispShadow = [
+    Shadow(color: Color(0xCC000000), blurRadius: 5, offset: Offset(0, 1)),
+    Shadow(color: Color(0x99000000), blurRadius: 2),
+  ];
 
   late final AnimationController _pulse;
   Color _pulseColor = PulseCard.goldEdge;
@@ -205,212 +233,164 @@ class _PulseCardState extends State<PulseCard>
     final secondLeads =
         firstNum != null && secondNum != null && secondNum > firstNum;
 
-    final Color fillColor = widget.isPlaying
-        ? const Color(0xE3171B26)
-        : widget.isTarget
-            ? const Color(0xD6131720)
-            : const Color(0xBD0B0E14);
-
     final Color borderColor = widget.isPlaying
         ? PulseCard.goldEdge
         : widget.isTarget
-            ? const Color(0xD9F5E9C8)
-            : const Color(0x2EFFFFFF);
+            ? const Color(0xE6F7ECCB)
+            : const Color(0x4DFFFFFF);
     final double borderWidth = widget.isPlaying
-        ? 2.0
+        ? 2.2
         : widget.isTarget
-            ? 1.6
+            ? 1.7
             : 1.0;
 
-    final radius = BorderRadius.circular(11);
+    final radius = BorderRadius.circular(PulseCard.cornerRadius);
+    final emphasis = widget.isPlaying
+        ? _CardEmphasis.playing
+        : widget.isTarget
+            ? _CardEmphasis.target
+            : _CardEmphasis.plain;
 
     return SizedBox(
       width: widget.width,
       height: widget.height,
       child: Stack(
         children: [
-          // Base dark see-through card + team colour edges + content.
+          // Full-resolution rounded clip wrapping the quarter-scale baked soft
+          // background, full-res specular top shine, content, and rest bar.
           Positioned.fill(
             child: ClipRRect(
               borderRadius: radius,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: fillColor,
-                  borderRadius: radius,
-                ),
-                child: Stack(
-                  children: [
-                    // Subtle tinted left-side wash from each team's colour.
-                    Positioned.fill(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: _BakedPulseSoftBg(
+                      colors: colors,
+                      emphasis: emphasis,
+                    ),
+                  ),
+                  // Full-resolution crisp specular top shine + subtle team rail.
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _PulseShinePainter(
+                          radius: PulseCard.cornerRadius,
+                          firstTone: firstTone,
+                          secondTone: secondTone,
+                          emphasis: emphasis,
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Card body: top status/badge bar + two team rows.
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 11, 7),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.centerLeft,
-                                  end: Alignment.centerRight,
-                                  colors: [
-                                    firstTone.withValues(
-                                        alpha: widget.isPlaying ? 0.26 : 0.18),
-                                    firstTone.withValues(alpha: 0.0),
-                                  ],
-                                  stops: const [0.0, 0.56],
+                          SizedBox(
+                            height: 17,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    status,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: widget.noSignal
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      letterSpacing: 0.2,
+                                      color: widget.noSignal
+                                          ? const Color(0xFFFF8A80)
+                                          : const Color(0xE0FFFFFF),
+                                      fontFeatures: _tabular,
+                                      shadows: GlassBlur.shadows(_crispShadow),
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                if (pulseGame.pinned)
+                                  const Padding(
+                                    padding: EdgeInsets.only(left: 4),
+                                    child: Icon(
+                                      Icons.push_pin_rounded,
+                                      size: 11,
+                                      color: PulseCard.goldEdge,
+                                    ),
+                                  ),
+                                if (badgeLabel != null && badgeBg != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 4),
+                                    child: _BadgePill(
+                                      label: badgeLabel,
+                                      color: badgeBg,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
+                          const SizedBox(height: 5),
                           Expanded(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.centerLeft,
-                                  end: Alignment.centerRight,
-                                  colors: [
-                                    secondTone.withValues(
-                                        alpha: widget.isPlaying ? 0.26 : 0.18),
-                                    secondTone.withValues(alpha: 0.0),
-                                  ],
-                                  stops: const [0.0, 0.56],
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                _TeamLine(
+                                  team: g.first,
+                                  tone: firstTone,
+                                  showScore: showScores,
+                                  leadingScore: firstLeads,
+                                  bright: widget.isPlaying,
                                 ),
-                              ),
+                                _TeamLine(
+                                  team: g.second,
+                                  tone: secondTone,
+                                  showScore: showScores,
+                                  leadingScore: secondLeads,
+                                  bright: widget.isPlaying,
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
-                    // Thin team-colour edge inset inside the outer border so
-                    // playing/target borders never cover it (top = first,
-                    // bottom = second).
+                  ),
+                  // Rest progress line at the bottom edge of the target card.
+                  if (widget.isTarget &&
+                      !widget.isPlaying &&
+                      widget.rest != null)
                     Positioned(
-                      left: borderWidth + 1,
-                      top: 6,
-                      bottom: 6,
-                      width: 3,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: ColoredBox(color: firstTone)),
-                            const SizedBox(height: 2),
-                            Expanded(child: ColoredBox(color: secondTone)),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // Card body: top status/badge bar + two team rows.
-                    Positioned.fill(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(11, 6, 8, 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            SizedBox(
-                              height: 17,
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      status,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: widget.noSignal
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                        letterSpacing: 0.2,
-                                        color: widget.noSignal
-                                            ? const Color(0xFFFF8A80)
-                                            : const Color(0xB8FFFFFF),
-                                        fontFeatures: _tabular,
-                                        shadows: GlassBlur.shadows(_softShadow),
-                                      ),
-                                    ),
-                                  ),
-                                  if (pulseGame.pinned)
-                                    const Padding(
-                                      padding: EdgeInsets.only(left: 4),
-                                      child: Icon(
-                                        Icons.push_pin_rounded,
-                                        size: 11,
-                                        color: PulseCard.goldEdge,
-                                      ),
-                                    ),
-                                  if (badgeLabel != null && badgeBg != null)
-                                    Padding(
-                                      padding: const EdgeInsets.only(left: 4),
-                                      child: _BadgePill(
-                                        label: badgeLabel,
-                                        color: badgeBg,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceEvenly,
-                                children: [
-                                  _TeamLine(
-                                    team: g.first,
-                                    tone: firstTone,
-                                    showScore: showScores,
-                                    leadingScore: firstLeads,
-                                    bright: widget.isPlaying,
-                                  ),
-                                  _TeamLine(
-                                    team: g.second,
-                                    tone: secondTone,
-                                    showScore: showScores,
-                                    leadingScore: secondLeads,
-                                    bright: widget.isPlaying,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // Rest progress line at the bottom edge of the target card.
-                    if (widget.isTarget &&
-                        !widget.isPlaying &&
-                        widget.rest != null)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: 3,
-                        child: RepaintBoundary(
-                          child: ValueListenableBuilder<double>(
-                            valueListenable: widget.rest!,
-                            builder: (context, value, _) {
-                              final clamped = value.clamp(0.0, 1.0);
-                              return Align(
-                                alignment: Alignment.centerLeft,
-                                child: FractionallySizedBox(
-                                  widthFactor: clamped,
-                                  heightFactor: 1.0,
-                                  child: const ColoredBox(
-                                    color: PulseCard.goldEdge,
-                                  ),
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 3.5,
+                      child: RepaintBoundary(
+                        child: ValueListenableBuilder<double>(
+                          valueListenable: widget.rest!,
+                          builder: (context, value, _) {
+                            final clamped = value.clamp(0.0, 1.0);
+                            return Align(
+                              alignment: Alignment.centerLeft,
+                              child: FractionallySizedBox(
+                                widthFactor: clamped,
+                                heightFactor: 1.0,
+                                child: const ColoredBox(
+                                  color: PulseCard.goldEdge,
                                 ),
-                              );
-                            },
-                          ),
+                              ),
+                            );
+                          },
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
           ),
-          // Crisp outer border (gold when playing, light outline when target).
+          // Crisp full-resolution outer border (gold playing, pale target).
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
@@ -435,10 +415,10 @@ class _PulseCardState extends State<PulseCard>
                     key: ValueKey('pulse-score-flash-${pulseGame.id}'),
                     decoration: BoxDecoration(
                       borderRadius: radius,
-                      color: _pulseColor.withValues(alpha: 0.22 * strength),
+                      color: _pulseColor.withValues(alpha: 0.28 * strength),
                       border: Border.all(
                         color: _pulseColor.withValues(alpha: 0.95 * strength),
-                        width: 2.4,
+                        width: 2.5,
                       ),
                     ),
                   );
@@ -452,6 +432,229 @@ class _PulseCardState extends State<PulseCard>
   }
 }
 
+enum _CardEmphasis { plain, target, playing }
+
+/// Quarter-scale cached picture of ONLY the soft parts of a [PulseCard]:
+/// the translucent opposite-corner team-colour blooms and the localized soft
+/// dark scrim behind the text/score region. Rounded clips, borders, and crisp
+/// specular lines are drawn at full resolution above it.
+class _BakedPulseSoftBg extends StatefulWidget {
+  const _BakedPulseSoftBg({
+    required this.colors,
+    required this.emphasis,
+  });
+
+  final TeamCardColors colors;
+  final _CardEmphasis emphasis;
+
+  static const double _scale = 0.25;
+
+  @override
+  State<_BakedPulseSoftBg> createState() => _BakedPulseSoftBgState();
+}
+
+class _BakedPulseSoftBgState extends State<_BakedPulseSoftBg> {
+  static final Map<String, ui.Image> _cache = {};
+  static const _maxCache = 64;
+
+  ui.Image? _image;
+  String? _key;
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  ui.Image _bake(Size size, String key) {
+    final hit = _cache.remove(key);
+    if (hit != null) return _cache[key] = hit;
+    final w = (size.width * _BakedPulseSoftBg._scale).ceil().clamp(16, 256);
+    final h = (size.height * _BakedPulseSoftBg._scale).ceil().clamp(12, 128);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(w / size.width, h / size.height);
+    _paintCornerAuraPill(canvas, size, widget.colors, widget.emphasis);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(w, h);
+    picture.dispose();
+    while (_cache.length >= _maxCache) {
+      _cache.remove(_cache.keys.first)?.dispose();
+    }
+    return _cache[key] = image;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final size = constraints.biggest;
+      if (!size.isFinite || size.isEmpty) return const SizedBox.shrink();
+      final key = '${widget.emphasis.name}|'
+          '${widget.colors.key}|${size.width.round()}x${size.height.round()}';
+      if (key != _key) {
+        _key = key;
+        _image?.dispose();
+        _image = _bake(size, key).clone();
+      }
+      return RawImage(
+        image: _image,
+        width: size.width,
+        height: size.height,
+        fit: BoxFit.fill,
+        filterQuality: FilterQuality.low,
+      );
+    });
+  }
+}
+
+/// Paints ONLY the soft layers (translucent opposite-corner team colour blooms
+/// + localized soft dark scrim behind the text/score rows) into the
+/// quarter-scale cached picture.
+void _paintCornerAuraPill(
+  Canvas canvas,
+  Size size,
+  TeamCardColors colors,
+  _CardEmphasis emphasis,
+) {
+  final w = size.width;
+  final h = size.height;
+  final rect = Offset.zero & size;
+  final first = TeamCardColors.tone(colors.away);
+  final second = TeamCardColors.tone(colors.home);
+
+  // Subtle boost when playing / target while keeping the whole pill genuinely
+  // see-through so the live match shows through underneath.
+  final boost = switch (emphasis) {
+    _CardEmphasis.playing => 0.10,
+    _CardEmphasis.target => 0.05,
+    _CardEmphasis.plain => 0.0,
+  };
+
+  // Light smoky base tint so video stays visible through the pill.
+  canvas.drawRect(
+    rect,
+    Paint()..color = Color.fromRGBO(7, 10, 16, 0.28 + boost * 0.4),
+  );
+
+  // Opposite-corner team-colour blooms (top-left = first, bottom-right = second).
+  canvas.save();
+  canvas.clipRect(rect);
+  canvas.drawOval(
+    Rect.fromCenter(
+      center: Offset(w * 0.20, h * 0.22),
+      width: w * 1.02,
+      height: h * 0.98,
+    ),
+    Paint()
+      ..color = first.withValues(alpha: (0.60 + boost).clamp(0.0, 0.84))
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.16),
+  );
+  canvas.drawOval(
+    Rect.fromCenter(
+      center: Offset(w * 0.80, h * 0.80),
+      width: w * 1.02,
+      height: h * 0.98,
+    ),
+    Paint()
+      ..color = second.withValues(alpha: (0.60 + boost).clamp(0.0, 0.84))
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.16),
+  );
+  canvas.restore();
+
+  // Localized soft dark scrim strictly behind the team rows + clock strip so
+  // bright grass, white ice, and TV scoreboards never wash out the text.
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromLTWH(w * 0.06, h * 0.27, w * 0.88, h * 0.64),
+      Radius.circular(h * 0.25),
+    ),
+    Paint()
+      ..color = const Color(0x6E04060B)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, h * 0.13),
+  );
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromLTWH(w * 0.05, h * 0.06, w * 0.48, h * 0.19),
+      Radius.circular(h * 0.09),
+    ),
+    Paint()
+      ..color = const Color(0x5504060B)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, h * 0.08),
+  );
+}
+
+/// Full-resolution crisp specular top shine and subtle team-colour inner rail.
+class _PulseShinePainter extends CustomPainter {
+  const _PulseShinePainter({
+    required this.radius,
+    required this.firstTone,
+    required this.secondTone,
+    required this.emphasis,
+  });
+
+  final double radius;
+  final Color firstTone;
+  final Color secondTone;
+  final _CardEmphasis emphasis;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Crisp 1 px top glass shine line between the rounded top corners.
+    final inset = math.max(radius * 0.75, 10.0);
+    if (w > inset * 2 + 4) {
+      final topAlpha = emphasis == _CardEmphasis.playing ? 0.55 : 0.40;
+      canvas.drawLine(
+        Offset(inset, 1.0),
+        Offset(w - inset, 1.0),
+        Paint()
+          ..strokeWidth = 1.0
+          ..shader = ui.Gradient.linear(
+            Offset(inset, 0),
+            Offset(w - inset, 0),
+            [
+              Colors.white.withValues(alpha: 0.0),
+              Colors.white.withValues(alpha: topAlpha),
+              Colors.white.withValues(alpha: 0.0),
+            ],
+            const [0.0, 0.5, 1.0],
+          ),
+      );
+    }
+
+    // Subtle team-coloured inner left rail inset cleanly inside the pill curve
+    // so both teams' colours stay legible even when one side is dark charcoal.
+    final railY0 = math.max(radius * 0.65, 14.0);
+    final railY1 = h - railY0;
+    if (railY1 - railY0 > 12) {
+      final mid = (railY0 + railY1) / 2;
+      final railX = emphasis == _CardEmphasis.playing ? 4.5 : 3.5;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(railX, railY0, railX + 2.5, mid - 1.5),
+          const Radius.circular(2),
+        ),
+        Paint()..color = firstTone.withValues(alpha: 0.92),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(railX, mid + 1.5, railX + 2.5, railY1),
+          const Radius.circular(2),
+        ),
+        Paint()..color = secondTone.withValues(alpha: 0.92),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PulseShinePainter oldDelegate) =>
+      oldDelegate.radius != radius ||
+      oldDelegate.firstTone != firstTone ||
+      oldDelegate.secondTone != secondTone ||
+      oldDelegate.emphasis != emphasis;
+}
+
 class _BadgePill extends StatelessWidget {
   const _BadgePill({required this.label, required this.color});
 
@@ -461,10 +664,10 @@ class _BadgePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(4),
+        color: color.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(5),
       ),
       child: Text(
         label,
@@ -492,7 +695,10 @@ class _TeamLine extends StatelessWidget {
   });
 
   static const _tabular = [ui.FontFeature.tabularFigures()];
-  static const _softShadow = [Shadow(color: Color(0x99000000), blurRadius: 4)];
+  static const _crispShadow = [
+    Shadow(color: Color(0xD9000000), blurRadius: 5, offset: Offset(0, 1)),
+    Shadow(color: Color(0xB3000000), blurRadius: 2),
+  ];
 
   final SportsTeam team;
   final Color tone;
@@ -521,8 +727,8 @@ class _TeamLine extends StatelessWidget {
               height: 1.15,
               color: bright || leadingScore
                   ? Colors.white
-                  : const Color(0xE0FFFFFF),
-              shadows: GlassBlur.shadows(_softShadow),
+                  : const Color(0xEBFFFFFF),
+              shadows: GlassBlur.shadows(_crispShadow),
             ),
           ),
         ),
@@ -537,9 +743,9 @@ class _TeamLine extends StatelessWidget {
               fontSize: 14,
               fontWeight: leadingScore ? FontWeight.w800 : FontWeight.w600,
               height: 1.1,
-              color: leadingScore ? Colors.white : const Color(0xC8FFFFFF),
+              color: leadingScore ? Colors.white : const Color(0xD9FFFFFF),
               fontFeatures: _tabular,
-              shadows: GlassBlur.shadows(_softShadow),
+              shadows: GlassBlur.shadows(_crispShadow),
             ),
           ),
         ],
@@ -583,9 +789,9 @@ class _PulseTeamLogo extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: tone.withValues(alpha: 0.88),
+        color: tone.withValues(alpha: 0.92),
         border: Border.all(
-          color: const Color(0x3DFFFFFF),
+          color: const Color(0x4DFFFFFF),
           width: 0.8,
         ),
       ),
