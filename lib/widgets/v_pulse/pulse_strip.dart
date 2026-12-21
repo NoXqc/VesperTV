@@ -288,8 +288,6 @@ class _PulseStripState extends State<PulseStrip> {
                             : _wait +
                                 PulseEntrance.stagger *
                                     math.min(index, maxInView),
-                        // The card the viewer is on, or moving to.
-                        lit: item.id == (targetId ?? playingId),
                         child: _IsolatedPulseCard(spec: spec),
                       );
                     },
@@ -428,23 +426,20 @@ class _IsolatedPulseCardState extends State<_IsolatedPulseCard> {
   }
 }
 
-/// A card's entrance when V-Pulse is turned on, and its light.
-///
-/// The cards rise one after the other, then Sports Trak's light
-/// ([TeamCardSweep]) runs once round the viewer's own; later round each card
-/// they land on. Nothing repeats; in Quiet focus style or with reduced motion
-/// the cards are simply there.
+/// A card's entrance when V-Pulse is turned on: the cards rise one after the
+/// other. No light round a card (owner, 2026-12-21, box build 1376: "It's
+/// trying to do it on every swap ... it feels slow"): a channel switch holds
+/// the screen still for up to a second on the Homatics. In Quiet focus style
+/// or with reduced motion the cards are simply there.
 class PulseEntrance extends StatefulWidget {
   const PulseEntrance({
     super.key,
     required this.turn,
-    required this.lit,
     required this.child,
   });
 
   /// When it rises, from the left; null = the entrance is over.
   final Duration? turn;
-  final bool lit;
   final Widget child;
 
   static const stagger = Duration(milliseconds: 110);
@@ -464,7 +459,6 @@ class _PulseEntranceState extends State<PulseEntrance>
   AnimationController? _rise;
   Timer? _turn;
 
-  /// Not before its turn: the light would run round a card still below.
   late bool _up = widget.turn == null;
 
   @override
@@ -496,20 +490,15 @@ class _PulseEntranceState extends State<PulseEntrance>
   @override
   Widget build(BuildContext context) {
     final rise = _rise;
-    final card = TeamCardSweep(
-      focused: widget.lit && _up,
-      radius: PulseCard.cornerRadius,
-      child: widget.child,
-    );
     // The same widgets above the card for its whole life: taking them away
-    // after the entrance would build the card (and its light) again.
+    // after the entrance would build the card again.
     return SlideTransition(
       position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
           CurvedAnimation(
               parent: rise ?? kAlwaysCompleteAnimation,
               curve: Curves.easeOutCubic)),
       // Not drawn before its turn: it showed under the screen's edge.
-      child: Opacity(opacity: _up ? 1 : 0, child: card),
+      child: Opacity(opacity: _up ? 1 : 0, child: widget.child),
     );
   }
 }

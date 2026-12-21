@@ -1,6 +1,8 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:async';
+
 // Comes with flutter_test.
 // ignore: depend_on_referenced_packages
 import 'package:fake_async/fake_async.dart';
@@ -258,6 +260,68 @@ void main() {
       t.flushMicrotasks();
       expect(s.games.map((g) => g.game.id), ['1', '2', '3', '4']);
       expect(s.games[1].badge, PulseBadge.ended);
+    });
+  });
+
+  test('the games known by name show at once, the guide adds the rest', () {
+    fakeAsync((t) {
+      final full = Completer<List<LiveGameChannel>>();
+      final s = VPulseSession(
+          feed: () => full.future,
+          quickFeed: () async => [_g('2'), _g('3')],
+          play: (c) {});
+      s.start(_ch('c1'));
+      t.flushMicrotasks();
+      expect([for (final g in s.games) g.game.id], ['2', '3']);
+      expect(s.loaded, isFalse);
+      expect(s.playingId, isNull);
+      t.elapse(const Duration(seconds: 6));
+      expect(s.stripVisible, isFalse);
+
+      // The guide knows the game on screen: it comes first.
+      full.complete([_g('1'), _g('2'), _g('3')]);
+      t.flushMicrotasks();
+      expect([for (final g in s.games) g.game.id], ['1', '2', '3']);
+      expect(s.playingId, 'eng.1:1');
+      expect(s.stripVisible, isTrue);
+      s.dispose();
+      t.elapse(const Duration(seconds: 1));
+    });
+  });
+
+  test('the guide never moves the cards under the thumb', () {
+    fakeAsync((t) {
+      final full = Completer<List<LiveGameChannel>>();
+      final s = VPulseSession(
+          feed: () => full.future,
+          quickFeed: () async => [_g('2'), _g('3')],
+          play: (c) {});
+      s.start(_ch('c1'));
+      t.flushMicrotasks();
+      s.step(1);
+      full.complete([_g('1'), _g('2'), _g('3')]);
+      t.flushMicrotasks();
+      expect([for (final g in s.games) g.game.id], ['2', '3', '1']);
+      s.dispose();
+      t.elapse(const Duration(seconds: 1));
+    });
+  });
+
+  test('"Looking for live games" stays until there is an answer', () {
+    fakeAsync((t) {
+      final full = Completer<List<LiveGameChannel>>();
+      final s = VPulseSession(
+          feed: () => full.future, quickFeed: () async => [], play: (c) {});
+      s.start(_ch('c1'));
+      t.elapse(const Duration(seconds: 50));
+      expect(s.stripVisible, isTrue);
+      full.complete([]);
+      t.elapse(const Duration(seconds: 4));
+      expect(s.stripVisible, isTrue, reason: 'no games: said for 5 s');
+      t.elapse(const Duration(seconds: 2));
+      expect(s.stripVisible, isFalse);
+      s.dispose();
+      t.elapse(const Duration(seconds: 1));
     });
   });
 

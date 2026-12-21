@@ -1473,9 +1473,13 @@ class SportsChannelMatcher {
 
   /// Suggestions for every game in [games], keyed by
   /// [SportsChannelPicks.eventKey], best first, at most [limit] each.
+  ///
+  /// [guide] false: without the guide search, at once (picks, channel names,
+  /// team channels and networks only). The search took 53 s on the Homatics
+  /// just after a start; a caller then asks again with it.
   Future<Map<String, List<ChannelMatch>>> matchDay(
       List<SportsGame> games, SportsChannelPicks picks,
-      {int limit = 8}) async {
+      {int limit = 8, bool guide = true}) async {
     // prepare() can replace the shared index during a guide query or hidden
     // name normalization. One match uses an immutable snapshot throughout.
     final snapshot = SportsChannelMatcher(_epg)
@@ -1492,7 +1496,7 @@ class SportsChannelMatcher {
       .._hiddenHits = _hiddenHits
       .._guideCache = _guideCache;
     final result =
-        await snapshot._matchDay(List.of(games), picks, limit: limit);
+        await snapshot._matchDay(List.of(games), picks, limit, guide);
     // The hidden names the snapshot normalized (to say a game is only on a
     // hidden channel) stay for the next match while the index is the same:
     // they were redone on every match, ~190 ms per 60,000 hidden channels
@@ -1500,7 +1504,7 @@ class SportsChannelMatcher {
     if (identical(_hidden, snapshot._hidden) && _hiddenNames == null) {
       _hiddenNames = snapshot._hiddenNames;
     }
-    if (identical(_channels, snapshot._channels)) {
+    if (guide && identical(_channels, snapshot._channels)) {
       for (final g in games) {
         final key = SportsChannelPicks.eventKey(g);
         final reason = snapshot._noMatch[key];
@@ -1514,9 +1518,8 @@ class SportsChannelMatcher {
     return result;
   }
 
-  Future<Map<String, List<ChannelMatch>>> _matchDay(
-      List<SportsGame> games, SportsChannelPicks picks,
-      {int limit = 8}) async {
+  Future<Map<String, List<ChannelMatch>>> _matchDay(List<SportsGame> games,
+      SportsChannelPicks picks, int limit, bool guide) async {
     final out = <String, List<ChannelMatch>>{};
     if (games.isEmpty) return out;
     // A whole day is matched on the UI isolate: hand the remote a turn every
@@ -1595,9 +1598,11 @@ class SportsChannelMatcher {
     }
     if (latest.isAfter(upper)) latest = upper;
     final List<EpgProgram> programmes =
-        _byEpgId.isEmpty ? const [] : await _guideHits(earliest, latest, terms);
+        !guide || _byEpgId.isEmpty
+            ? const []
+            : await _guideHits(earliest, latest, terms);
     // Send log: once per day, league set and guide update ([_logRun]).
-    final logKey = _logRun(anchor, games);
+    final logKey = guide ? _logRun(anchor, games) : null;
     final described = <SportsGame>{};
     final noneDetails = <String, String>{};
 
@@ -1939,6 +1944,7 @@ class SportsChannelMatcher {
         _noMatch.remove(key);
         continue;
       }
+      if (!guide) continue; // Why there is none: the full pass says.
       var hiddenChannel = hiddenInGuide;
       if (hiddenChannel == null && _hidden.isNotEmpty && groups.isNotEmpty) {
         final known = _hiddenHits[key];

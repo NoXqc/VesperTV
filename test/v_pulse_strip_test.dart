@@ -962,7 +962,7 @@ void main() {
         ];
 
     testWidgets(
-        'turned on: title, the cards rise, light round the own card only',
+        'turned on: title and the cards rise; never a light round a card',
         (tester) async {
       final games = three();
       final c = _FakePulseController(games: games, playingId: games.first.id);
@@ -982,7 +982,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('V-PULSE'), findsOneWidget);
-      expect(lights, findsOneWidget);
+      expect(lights, findsNothing);
       await tester.pump(const Duration(milliseconds: 400));
       expect([for (var i = 0; i < 3; i++) top(i)], everyElement(strip.top));
       expect([for (var i = 0; i < 3; i++) shown(i)], everyElement(1));
@@ -1001,24 +1001,19 @@ void main() {
       expect(find.text('V-PULSE'), findsNothing);
       expect(lights, findsNothing);
 
-      // Skipping past card 2: only the card rested on lights up, once.
+      // Moving along the cards, and a card that starts to play.
       c.targetId = games[1].id;
       await tester.pump(const Duration(milliseconds: 80));
       c.targetId = games[2].id;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 160));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(lights, findsOneWidget);
-      expect(
-          find.descendant(
-              of: find.byKey(ValueKey('pulse-card-${games[2].id}')),
-              matching: lights),
-          findsOneWidget);
+      expect(lights, findsNothing);
       await tester.pumpAndSettle();
       c._targetId = null;
       c.playingId = games[2].id;
       await tester.pump(const Duration(milliseconds: 300));
-      expect(lights, findsNothing, reason: 'not again when it starts');
+      expect(lights, findsNothing);
     });
 
     testWidgets('reduced motion: the cards are there at once, no light',

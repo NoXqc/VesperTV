@@ -58,18 +58,23 @@ class MultiviewSports {
   /// the scores feed at once, then again with channels: matching waits for
   /// the whole live list, ~11 s after a cold start on the owner's
   /// 26,718-channel playlist).
+  ///
+  /// [guide] false: with the channels their names give, without the guide
+  /// search ([SportsChannelMatcher.matchDay]).
   static Future<List<LiveGameChannel>> todaysGames({
     required StorageService storage,
     required PlaylistManager playlist,
     required EpgService epg,
     bool match = true,
+    bool guide = true,
   }) async {
     final all = await _games(
         storage: storage,
         playlist: playlist,
         epg: epg,
         liveOnly: false,
-        match: match);
+        match: match,
+        guide: guide);
     final now = DateTime.now();
     for (final g in all) {
       if (g.game.state != GameState.post) _lastUnfinished[g.game.id] = now;
@@ -173,6 +178,7 @@ class MultiviewSports {
     required EpgService epg,
     required bool liveOnly,
     bool match = true,
+    bool guide = true,
   }) async {
     final fake = debugGames;
     if (fake != null) return fake(match);
@@ -190,11 +196,16 @@ class MultiviewSports {
       ];
     }
     final matcher = SportsChannelMatcher.shared(epg);
-    await playlist.ensureLiveChannelsLoaded();
+    // At once: the viewer's own lists are enough (other profiles' load
+    // behind them, 30 s more on a cold start).
+    await (guide
+        ? playlist.ensureLiveChannelsLoaded()
+        : playlist.ensureShownLiveChannelsLoaded());
     await matcher.prepare(playlist.sportsChannels(),
         hidden: playlist.sportsHiddenChannels());
-    final matches =
-        await matcher.matchDay(games, SportsChannelPicks.load(storage));
+    final matches = await matcher.matchDay(
+        games, SportsChannelPicks.load(storage),
+        guide: guide);
     return [
       for (final g in games)
         if (matches[SportsChannelPicks.eventKey(g)] case final m?

@@ -22,6 +22,7 @@ import 'v_pulse_games.dart';
 class VPulseSession extends ChangeNotifier implements PulseController {
   VPulseSession({
     required this.feed,
+    this.quickFeed,
     required this.play,
     this.onWatched,
     this.onLeave,
@@ -42,6 +43,11 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   /// Today's games with their channels ([MultiviewSports.todaysGames]): the
   /// live-only list leaves finished games out, so FINAL would never show.
   final Future<List<LiveGameChannel>> Function() feed;
+
+  /// The games whose channels are known without the guide search, shown while
+  /// the first [feed] is under way: 55 s on the Homatics just after a start,
+  /// and V-Pulse looked empty until then (owner, 2026-12-21).
+  final Future<List<LiveGameChannel>> Function()? quickFeed;
 
   /// Plays [Channel] in the full-screen player, without adding it to Recent.
   final void Function(Channel channel) play;
@@ -82,7 +88,7 @@ class VPulseSession extends ChangeNotifier implements PulseController {
       _current!._games.any(
           (g) => g.game.id == game.id && g.game.league.id == game.league.id);
 
-  final _builder = VPulseGames();
+  var _builder = VPulseGames();
   final _hidden = <String>{};
   final _noSignal = <String>{};
 
@@ -105,6 +111,9 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   int _tries = 0;
   bool _visible = true;
   bool _loaded = false;
+
+  /// The viewer moved along the cards: their order stays from here on.
+  bool _moved = false;
   bool _loading = false;
   bool _closed = false;
   Timer? _poll, _restTimer, _hideTimer, _watched;
@@ -155,8 +164,27 @@ class VPulseSession extends ChangeNotifier implements PulseController {
     if (current != null) _asked.add(current.id);
     showStrip();
     _poll = Timer.periodic(pollEvery, (_) => unawaited(refresh()));
+    final wait = Stopwatch()..start();
+    unawaited(_quick(wait));
     await refresh();
-    AppLog.add('VPulse: on, ${_games.length} game(s) with a channel');
+    if (_closed) return;
+    debugPrint('VPulse: ${_games.length} game(s) with a channel, '
+        '${wait.elapsedMilliseconds} ms');
+  }
+
+  Future<void> _quick(Stopwatch wait) async {
+    try {
+      final found = await quickFeed?.call();
+      if (found == null || _closed || _loaded) return;
+      _latest = found;
+      _rebuild();
+      if (_games.isEmpty) return;
+      debugPrint('VPulse: ${_games.length} game(s) by name, '
+          '${wait.elapsedMilliseconds} ms');
+      showStrip();
+    } catch (e) {
+      debugPrint('VPulse: no games by name (${e.runtimeType})');
+    }
   }
 
   Future<void> refresh() async {
@@ -166,8 +194,13 @@ class VPulseSession extends ChangeNotifier implements PulseController {
       final all = await feed();
       if (_closed) return;
       _latest = all;
+      final first = !_loaded, before = _games.length;
       _loaded = true;
+      // The guide found more: sorted once more, unless the viewer is already
+      // on the move.
+      if (first && !_moved) _builder = VPulseGames();
       _rebuild();
+      if (first && (before == 0 || _games.length != before)) showStrip();
     } catch (e) {
       // The cards stay as they are; the next poll tries again.
       AppLog.add('VPulse: games not read (${e.runtimeType})');
@@ -279,6 +312,8 @@ class VPulseSession extends ChangeNotifier implements PulseController {
     _hideTimer?.cancel();
     if (_alwaysShow()) return;
     _hideTimer = Timer(hideAfter, () {
+      // "Looking for live games" stays until there is an answer.
+      if (_games.isEmpty && !_loaded) return;
       if (_target == null) hideStrip();
     });
   }
@@ -291,6 +326,7 @@ class VPulseSession extends ChangeNotifier implements PulseController {
       showStrip();
       return;
     }
+    _moved = true;
     final from = _games.indexWhere((g) => g.id == (_target ?? _playing));
     final to = from < 0
         ? (by > 0 ? 0 : _games.length - 1)
@@ -345,8 +381,12 @@ class VPulseSession extends ChangeNotifier implements PulseController {
     _open(_channelFor[id] ?? game.live.matches.first.channel);
   }
 
+  /// Send log: how long a change of game took, from the card to a picture.
+  Stopwatch? _swap;
+
   void _open(Channel channel) {
     _channel = channel;
+    _swap = Stopwatch()..start();
     _asked.add(channel.id);
     _watched?.cancel();
     _watched = Timer(watchedAfter, () => onWatched?.call(channel));
@@ -356,6 +396,10 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   /// The player: [channelId] shows a picture.
   void channelPlays(String channelId) {
     if (_channel?.id != channelId || _closed) return;
+    if (_swap case final swap?) {
+      _swap = null;
+      debugPrint('VPulse: picture after ${swap.elapsedMilliseconds} ms');
+    }
     _goodId = _playing;
     _goodChannel = _channel;
     if (_playing case final id?) _channelFor[id] = _channel!;
