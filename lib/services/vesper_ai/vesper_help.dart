@@ -24,7 +24,8 @@ VesperTV tools act on the viewer's TV right now.
   watchlist / sports_today / play_game / show_message: watching.
 - groups: list a tab's groups, list one live group's channels with their
   guide (action channels), or hide / show whole groups by words in their
-  names (simple, quick).
+  names (simple, quick). Big groups come page by page: total and
+  next_offset, then the same call with offset.
 - my_groups: the viewer's own live groups ("make a Sports group with my
   sports favourites"): create, add / remove channels, delete, order the
   channels in a group, move a group or a channel up / down. With tab

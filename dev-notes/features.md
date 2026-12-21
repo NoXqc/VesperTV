@@ -2746,3 +2746,23 @@ the AI to filter your movie groups into streaming groups".
 - Not done: live groups, the provider's own categories (still the four squares), the group's poster-row title.
 - Shared Dart, every platform. Tests: group_icon_test, tv_own_vod_groups_test (+1), vod_groups_tool_test (+1). Not run on
   a device or against the real TMDB list.
+## Other versions on a movie / show page + AI group lists page by page (2026-12-20, Claude, `claude/title-versions`)
+Owner: "Have the App to grab the same titles and regroup them/offer the other version when you find one and click on its
+poster ... do a quick search and match the same title ... an option that shows me the different quality for this movie (4k
+or 4kDV)". Jfrsn (Discord): "my_groups list and order actions cut off at 200 channels, and the groups channels action stops
+at 120 ... add an offset and limit ... return the full list for your own groups".
+- `TitleVersions` (lib/services/title_versions.dart): after the page's details (their year), one `searchVisibleVod` /
+  `searchVisibleSeries` (100 rows; hidden, locked, unlisted and kids rules are Search's). Same title = the same TMDB id (two
+  different ids = no), else the same cleaned title (`searchTitleParts`) and years at most one apart; a copy without a year
+  counts only while every dated copy of that name is one film ("War" 1983 / 2026). Best picture first
+  (`titleQualityOf`), 20 at most, the shown one always in.
+- Button **Other versions · N** after Restart (only with one or more others); OK = Search's Choose a source menu
+  (`pickTitleVersion`: quality tag, playlist when several, category, provider name, a check on the current one, the remote
+  on the first other). The page swaps in place (`_MoviePage` / `_SeriesPage` keyed by the id), never a route replacement: the
+  opener waits on its push to give the focus back. A show that won't load looks for versions too. Media Hub shows / movies:
+  not here (their Sources). Page chips use `titleQualityOf` (4K DV, FHD too; was 4K / HDR only and missed "4KDV:").
+- Not done: posters stay one per copy in the rows and catalogs (no regrouping there); the resume point is each copy's own.
+- AI: `my_groups` list = `total` per group, up to 1000 channels in one answer, `group` + `offset` / `limit` for the rest
+  (`next_offset`); `order` answers the same way; `groups` channels: `offset`, `limit` (120, at most 500). The toolbox
+  keeps 20,000 refs (was 2000: a group read in pages lost its first refs before order could use them).
+- Shared Dart, every platform. Tests: title_versions_test (9), vesper_my_groups_tool_test (+1). Not run on a device.

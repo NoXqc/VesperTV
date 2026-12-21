@@ -7067,6 +7067,8 @@ const Map<String, String> kEs = {
       "Añade tu clave de TMDB en Ajustes para ver los logotipos de los servicios de streaming.",
   "Couldn't load the streaming services' logos. Try again later.":
       "No se pudieron cargar los logotipos de los servicios de streaming. Inténtalo más tarde.",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Otras versiones",
   "Stop sorting titles":
       "Detener la ordenación de títulos",
   "{group} deleted. Its titles stay in their categories.":

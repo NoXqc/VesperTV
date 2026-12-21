@@ -7081,6 +7081,8 @@ const Map<String, String> kPt = {
       "Adicione a sua chave TMDB nas Definições para ver os logótipos dos serviços de streaming.",
   "Couldn't load the streaming services' logos. Try again later.":
       "Não foi possível carregar os logótipos dos serviços de streaming. Tente novamente mais tarde.",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Outras versões",
   "Stop sorting titles":
       "Parar de organizar títulos",
   "{group} deleted. Its titles stay in their categories.":

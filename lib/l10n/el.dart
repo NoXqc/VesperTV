@@ -7043,6 +7043,8 @@ const Map<String, String> kEl = {
       "Πρόσθεσε το κλειδί TMDB στις Ρυθμίσεις για να δεις τα λογότυπα των υπηρεσιών streaming.",
   "Couldn't load the streaming services' logos. Try again later.":
       "Δεν ήταν δυνατή η φόρτωση των λογότυπων. Δοκίμασε ξανά αργότερα.",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Άλλες εκδόσεις",
   "Stop sorting titles":
       "Διακοπή ταξινόμησης τίτλων",
   "{group} deleted. Its titles stay in their categories.":

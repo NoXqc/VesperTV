@@ -7079,6 +7079,8 @@ const Map<String, String> kIt = {
       "Aggiungi la tua chiave TMDB nelle Impostazioni per vedere i loghi dei servizi di streaming.",
   "Couldn't load the streaming services' logos. Try again later.":
       "Impossibile caricare i loghi dei servizi di streaming. Riprova più tardi.",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Altre versioni",
   "Stop sorting titles":
       "Interrompi l'ordinamento dei titoli",
   "{group} deleted. Its titles stay in their categories.":

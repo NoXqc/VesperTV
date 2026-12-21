@@ -6897,6 +6897,8 @@ const Map<String, String> kUk = {
       "Додайте свій ключ TMDB у Налаштуваннях, щоб бачити логотипи стримінгових сервісів.",
   "Couldn't load the streaming services' logos. Try again later.":
       "Не вдалося завантажити логотипи стримінгових сервісів. Спробуйте пізніше.",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Інші версії",
   "Stop sorting titles":
       "Зупинити сортування назв",
   "{group} deleted. Its titles stay in their categories.":

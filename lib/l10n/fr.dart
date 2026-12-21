@@ -7091,6 +7091,8 @@ const Map<String, String> kFr = {
       "Ajoutez votre clé TMDB dans les Paramètres pour voir les logos des services de streaming.",
   "Couldn't load the streaming services' logos. Try again later.":
       "Impossible de charger les logos des services de streaming. Réessayez plus tard.",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Autres versions",
   "Stop sorting titles":
       "Arrêter le tri des titres",
   "{group} deleted. Its titles stay in their categories.":

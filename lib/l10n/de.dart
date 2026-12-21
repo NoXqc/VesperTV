@@ -6973,6 +6973,8 @@ const Map<String, String> kDe = {
       "Füge in den Einstellungen deinen TMDB-Schlüssel hinzu, um die Logos der Streamingdienste zu sehen.",
   "Couldn't load the streaming services' logos. Try again later.":
       "Die Logos der Streamingdienste konnten nicht geladen werden. Versuche es später erneut.",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Andere Versionen",
   "Stop sorting titles":
       "Sortieren der Titel beenden",
   "{group} deleted. Its titles stay in their categories.":

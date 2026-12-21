@@ -16,9 +16,10 @@ part of 'vesper_tools.dart';
   }
   final channels = <Channel>[];
   final unknown = <String>[];
+  final seen = <String>{};
   for (final r in refs) {
     final c = box.lookup('$r');
-    if (c is Channel && c.isLive && !channels.any((x) => x.id == c.id)) {
+    if (c is Channel && c.isLive && seen.add(c.id)) {
       channels.add(c);
     } else if (c is! Channel || !c.isLive) {
       unknown.add('$r');
@@ -43,12 +44,17 @@ int _moveTarget(String to, int from, int length, int steps) {
   return index.clamp(0, length - 1);
 }
 
+/// Channels a `list` / `order` answer holds at most (more by offset).
+const _groupPage = 1000;
+
 final _myGroupsTool = VesperTool(
   name: 'my_groups',
   description:
       'The viewer\'s own live TV groups (top of the TV tab\'s groups, like '
       'hold OK > Move to group… on the TV, and the playlist editor\'s Move / '
-      'Copy to group). list: each with its channels. create: a new empty '
+      'Copy to group). list: each with its channels (1000 in all; with group '
+      'and offset / limit: that group page by page, next_offset = more). '
+      'create: a new empty '
       'group. add: channels (refs) into a group, made if new; they leave '
       'their provider group and show only in it (still favourites if they '
       'were). With playlist: into that playlist\'s own (provider) group '
@@ -170,6 +176,16 @@ final _myGroupsTool = VesperTool(
         'items': {'type': 'string'},
         'description': 'sort_by_service: several categories.',
       },
+      'offset': {
+        'type': 'integer',
+        'description': 'tab tv, list with a group, or order: how many '
+            'channels of the answer to skip (next_offset of the one before).',
+      },
+      'limit': {
+        'type': 'integer',
+        'description': 'With offset: how many channels (default and at most '
+            '1000).',
+      },
       'page': {
         'type': 'integer',
         'description': 'titles, or list with a group: the page (1 = first).',
@@ -286,18 +302,47 @@ final _myGroupsTool = VesperTool(
     await playlist.ensureLiveChannelsLoaded();
     List<Channel> channelsOf(String title) =>
         playlist.visibleChannels(groupTitle: title, category: 'tv');
+    final offset = _int(args, 'offset', 0, min: 0, max: 1000000);
+    final limit =
+        _int(args, 'limit', _groupPage, min: 1, max: _groupPage);
     if (action == 'list') {
+      final wanted = _str(args, 'group');
+      final groups = [
+        for (final g in playlist.userGroups)
+          if (wanted.isEmpty ||
+              g == wanted ||
+              TitleSearch.fold(g) == TitleSearch.fold(wanted))
+            g
+      ];
+      if (wanted.isNotEmpty && groups.isEmpty) {
+        throw VesperToolError('"$wanted" is not one of the viewer\'s own '
+            'groups (list without group shows them).');
+      }
+      // Every group whole, up to one page of channels in all: then what is
+      // left of a group comes with its next_offset.
+      var room = wanted.isEmpty ? _groupPage : limit;
+      final skip = wanted.isEmpty ? 0 : offset;
+      final listed = <Map<String, Object?>>[];
+      for (final g in groups) {
+        final all = channelsOf(g);
+        final page = all.skip(skip).take(room).toList();
+        room -= page.length;
+        final next = skip + page.length;
+        listed.add({
+          'name': g,
+          'total': all.length,
+          if (skip > 0) 'offset': skip,
+          if (next < all.length) 'next_offset': next,
+          'channels': [
+            for (final c in page) {'ref': box.refFor(c), 'title': c.name}
+          ],
+        });
+      }
       return {
-        'groups': [
-          for (final g in playlist.userGroups)
-            {
-              'name': g,
-              'channels': [
-                for (final c in channelsOf(g).take(200))
-                  {'ref': box.refFor(c), 'title': c.name}
-              ],
-            }
-        ],
+        'groups': listed,
+        if (listed.any((g) => g.containsKey('next_offset')))
+          'note': 'A group with next_offset has more: list again with that '
+              'group and offset.',
         if (playlist.userGroups.isEmpty)
           'note': 'No own groups yet: create or add makes one.',
       };
@@ -416,8 +461,12 @@ final _myGroupsTool = VesperTool(
             .orderUserGroupChannels(title, [for (final c in channels) c.id]);
         return {
           'group': title,
+          'total': now.length,
+          if (offset > 0) 'offset': offset,
+          if (offset + limit < now.length) 'next_offset': offset + limit,
           'order': [
-            for (final (i, c) in now.take(200).indexed) '${i + 1}. ${c.name}'
+            for (final (i, c) in now.skip(offset).take(limit).indexed)
+              '${offset + i + 1}. ${c.name}'
           ],
           if (unknown.isNotEmpty) 'not_live_channels': unknown,
         };
