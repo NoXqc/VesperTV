@@ -288,13 +288,19 @@ class VesperToolbox {
     final ref = '$prefix${_nextRef++}';
     _refs[ref] = item;
     _refOf[key] = ref;
-    if (_refs.length > 2000) {
+    _refKey[ref] = key;
+    if (_refs.length > _maxRefs) {
       final oldest = _refs.keys.first;
       _refs.remove(oldest);
-      _refOf.removeWhere((_, v) => v == oldest);
+      _refOf.remove(_refKey.remove(oldest));
     }
     return ref;
   }
+
+  /// Enough for every channel of a few big groups read page by page, then
+  /// ordered in one call (Jfrsn, Discord, 2026-12-19).
+  static const _maxRefs = 20000;
+  final Map<String, String> _refKey = {};
 
   Object? lookup(String ref) => _refs[ref.trim().toLowerCase()];
 
@@ -1812,6 +1818,15 @@ final List<VesperTool> vesperTools = [
           'type': 'string',
           'enum': ['list', 'channels', 'hide', 'show', 'colour', 'move'],
         },
+        'offset': {
+          'type': 'integer',
+          'description': 'For channels: how many to skip (next_offset of the '
+              'answer before).',
+        },
+        'limit': {
+          'type': 'integer',
+          'description': 'For channels: how many (default 120, at most 500).',
+        },
         'keep_prefixes': {
           'type': 'array',
           'items': {'type': 'string'},
@@ -1886,7 +1901,11 @@ final List<VesperTool> vesperTools = [
     run: (box, args, caller) async {
       final action = _str(args, 'action');
       final tab = _str(args, 'tab');
-      if (action == 'channels') return _groupChannels(box, _str(args, 'group'));
+      if (action == 'channels') {
+        return _groupChannels(box, _str(args, 'group'),
+            offset: _int(args, 'offset', 0, min: 0, max: 1000000),
+            limit: _int(args, 'limit', 120, min: 1, max: 500));
+      }
       if (action == 'colour' || action == 'color') {
         return _colourGroups(box, args);
       }

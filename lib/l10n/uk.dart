@@ -6861,6 +6861,8 @@ const Map<String, String> kUk = {
       "Немає в жодному стримінговому сервісі",
   "Show the provider's categories again":
       "Знову показати категорії провайдера",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Інші версії",
   "Stop sorting titles":
       "Зупинити сортування назв",
   "{group} deleted. Its titles stay in their categories.":

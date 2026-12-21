@@ -2176,6 +2176,14 @@
     "url": "https://vespertv.app/remote.html#Vesper%20AI"
   },
   {
+    "id": "09ea1d74c0bd5609",
+    "category": "Vesper AI",
+    "title": "See a movie or show in another quality",
+    "answer": "When your playlists have the same movie or show more than once (4K, 4K Dolby Vision, FHD, another category or another playlist), its page gets an Other versions button a moment after it opens, with how many others there are. OK lists them, best picture first, each with its quality, category and your provider's own name; the one you are on has a check. Pick one and the page changes to it, and Back still goes to the list you came from. The quality comes from the provider's title, so a copy with no quality in its name has no tag. Two titles with different years are never mixed, and hidden or locked groups stay hidden. No button means no other version was found.",
+    "controls": "Movies / TV Shows → OK on a title → Other versions",
+    "url": "https://vespertv.app/remote.html#Vesper%20AI"
+  },
+  {
     "id": "def38b9200f483be",
     "category": "Vesper AI",
     "title": "Sort movies into your own groups with an AI",

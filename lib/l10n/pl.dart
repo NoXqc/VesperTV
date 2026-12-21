@@ -6875,6 +6875,8 @@ const Map<String, String> kPl = {
       "W żadnym serwisie streamingowym",
   "Show the provider's categories again":
       "Pokaż ponownie kategorie dostawcy",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Inne wersje",
   "Stop sorting titles":
       "Zatrzymaj sortowanie tytułów",
   "{group} deleted. Its titles stay in their categories.":

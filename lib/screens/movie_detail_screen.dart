@@ -17,7 +17,10 @@ import '../services/playback_service.dart';
 import '../services/play_on_tv/play_on_tv.dart';
 import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
+import '../services/search_title_groups.dart' show titleQualityOf;
+import '../services/title_versions.dart';
 import '../widgets/play_on_tv_sheet.dart';
+import '../widgets/title_versions_menu.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
 import '../services/tracker_api.dart';
@@ -70,8 +73,40 @@ class MovieDetailScreen extends StatefulWidget {
   State<MovieDetailScreen> createState() => _MovieDetailScreenState();
 }
 
+/// The movie on the page: Other versions swaps it in place, so Back still
+/// goes where the page was opened from (and its opener gets its focus back
+/// only then).
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
+  late Channel _shown = widget.channel;
+
+  @override
+  Widget build(BuildContext context) => _MoviePage(
+      key: ValueKey(_shown.id),
+      channel: _shown,
+      castDiscovery: widget.castDiscovery,
+      onVersion: (c) => setState(() => _shown = c));
+}
+
+class _MoviePage extends StatefulWidget {
+  const _MoviePage(
+      {super.key,
+      required this.channel,
+      required this.castDiscovery,
+      required this.onVersion});
+
+  final Channel channel;
+  final ArchiveDiscoveryService? castDiscovery;
+  final ValueChanged<Channel> onVersion;
+
+  @override
+  State<_MoviePage> createState() => _MoviePageState();
+}
+
+class _MoviePageState extends State<_MoviePage> {
   VodDetails? _details;
+
+  /// This movie and its other versions ([TitleVersions]); one = no button.
+  List<Channel> _versions = const [];
   bool _loading = true;
 
   final _backNode = FocusNode(debugLabel: 'movie-back');
@@ -89,6 +124,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   final _playNode = FocusNode(debugLabel: 'movie-play');
   final _plotNode = FocusNode(debugLabel: 'movie-plot');
   final _restartNode = FocusNode(debugLabel: 'movie-restart');
+  final _versionsNode = FocusNode(debugLabel: 'movie-versions');
   final _favNode = FocusNode(debugLabel: 'movie-fav');
   final _watchListNode = FocusNode(debugLabel: 'movie-watch-list');
   final _downloadNode = FocusNode(debugLabel: 'movie-download');
@@ -110,7 +146,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _playNode.requestFocus();
     });
-    _load(playlist);
+    // After the details: they often have the year the name lacks.
+    unawaited(_load(playlist).then((_) => _findVersions(playlist)));
     unawaited(_syncTrackers());
     unawaited(_pullServerProgress());
   }
@@ -137,6 +174,27 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     if (changed && mounted) setState(() {});
   }
 
+  Future<void> _findVersions(PlaylistManager playlist) async {
+    if (!mounted) return;
+    try {
+      final found = await TitleVersions.ofMovie(playlist, widget.channel,
+          year: _details?.year);
+      if (mounted && found.length > 1) setState(() => _versions = found);
+    } catch (e) {
+      debugPrint('MovieDetailScreen: versions not found: $e');
+    }
+  }
+
+  Future<void> _pickVersion() async {
+    final picked = await pickTitleVersion(context,
+        versions: _versions,
+        current: widget.channel,
+        nameOf: (c) => c.name,
+        playlistOf: (c) => c.playlistId,
+        categoryOf: (c) => c.group);
+    if (picked != null && mounted) widget.onVersion(picked);
+  }
+
   Future<void> _load(PlaylistManager playlist) async {
     try {
       // Cache-first — also stamps the provider's HD poster/backdrop onto
@@ -160,6 +218,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _playNode,
       _plotNode,
       _restartNode,
+      _versionsNode,
       _favNode,
       _watchListNode,
       _downloadNode,
@@ -339,7 +398,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     if (ms != null) {
       chips.add(_formatMinutes(math.max((ms / 60000).round(), 1)));
     }
-    chips.addAll(qualityTagsOf(widget.channel.name));
+    if (titleQualityOf(widget.channel.name).label case final q?) chips.add(q);
     final genre = _details?.genre;
     if (genre != null) {
       chips.addAll(genre
@@ -630,6 +689,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _playNode,
       _trailerNode,
       if (resume) _restartNode,
+      if (_versions.length > 1) _versionsNode,
       _favNode,
       _watchListNode,
       if (downloadsAvailable) _downloadNode,
@@ -674,6 +734,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             label: tr('Restart'),
             scale: s,
             onPressed: () => _play(restart: true),
+            onFocused: _revealTop,
+          ),
+        if (_versions.length > 1)
+          DetailPillButton(
+            focusNode: _versionsNode,
+            icon: Icons.layers_outlined,
+            label: otherVersionsLabel(_versions.length),
+            scale: s,
+            onPressed: _pickVersion,
             onFocused: _revealTop,
           ),
         DetailPillButton(

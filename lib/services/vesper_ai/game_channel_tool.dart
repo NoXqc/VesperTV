@@ -6,9 +6,10 @@ part of 'vesper_tools.dart';
 // plays, exactly like the viewer's hold OK > channel pick on the card
 // (SportsChannelPicks.pickForGame, per viewer, kept 7 days).
 
-/// The live channels of the group best named by [name], with now / next.
-Future<Map<String, Object?>> _groupChannels(
-    VesperToolbox box, String name) async {
+/// The live channels of the group best named by [name], with now / next:
+/// [limit] of them from [offset].
+Future<Map<String, Object?>> _groupChannels(VesperToolbox box, String name,
+    {required int offset, required int limit}) async {
   if (name.isEmpty) throw VesperToolError('Say which group.');
   await box.playlist.ensureLiveChannelsLoaded();
   final title = box.findLiveGroup(name);
@@ -38,8 +39,11 @@ Future<Map<String, Object?>> _groupChannels(
         };
   return {
     'group': title,
+    'total': channels.length,
+    if (offset > 0) 'offset': offset,
+    if (offset + limit < channels.length) 'next_offset': offset + limit,
     'channels': [
-      for (final c in channels.take(_groupChannelCap))
+      for (final c in channels.skip(offset).take(limit))
         {
           ...box.describeChannel(c, withNow: false),
           if (slot(box.epg.getCurrentProgram(c.epgId)) case final now?)
@@ -48,15 +52,12 @@ Future<Map<String, Object?>> _groupChannels(
             'next': next,
         }
     ],
-    if (channels.length > _groupChannelCap)
-      'note': '${channels.length} channels in this group; the first '
-          '$_groupChannelCap are listed. search finds others by name.',
+    if (offset + limit < channels.length)
+      'note': 'More channels follow: call again with offset next_offset.',
     if (channels.isEmpty) 'note': 'Every channel of this group is hidden.',
     if (similar.isNotEmpty) 'similar_groups': similar,
   };
 }
-
-const _groupChannelCap = 120;
 
 final _gameChannelTool = VesperTool(
   name: 'game_channel',

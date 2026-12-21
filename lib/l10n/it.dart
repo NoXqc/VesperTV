@@ -7041,6 +7041,8 @@ const Map<String, String> kIt = {
       "Su nessun servizio di streaming",
   "Show the provider's categories again":
       "Mostra di nuovo le categorie del provider",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Altre versioni",
   "Stop sorting titles":
       "Interrompi l'ordinamento dei titoli",
   "{group} deleted. Its titles stay in their categories.":

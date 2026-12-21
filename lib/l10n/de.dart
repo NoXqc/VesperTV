@@ -6937,6 +6937,8 @@ const Map<String, String> kDe = {
       "Bei keinem Streamingdienst",
   "Show the provider's categories again":
       "Kategorien des Anbieters wieder anzeigen",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Andere Versionen",
   "Stop sorting titles":
       "Sortieren der Titel beenden",
   "{group} deleted. Its titles stay in their categories.":

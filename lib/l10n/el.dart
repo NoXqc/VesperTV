@@ -7005,6 +7005,8 @@ const Map<String, String> kEl = {
       "Σε καμία υπηρεσία streaming",
   "Show the provider's categories again":
       "Εμφάνιση ξανά των κατηγοριών του παρόχου",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Άλλες εκδόσεις",
   "Stop sorting titles":
       "Διακοπή ταξινόμησης τίτλων",
   "{group} deleted. Its titles stay in their categories.":

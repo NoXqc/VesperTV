@@ -7030,6 +7030,8 @@ const Map<String, String> kEs = {
       "En ningún servicio de streaming",
   "Show the provider's categories again":
       "Mostrar de nuevo las categorías del proveedor",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Otras versiones",
   "Stop sorting titles":
       "Detener la ordenación de títulos",
   "{group} deleted. Its titles stay in their categories.":

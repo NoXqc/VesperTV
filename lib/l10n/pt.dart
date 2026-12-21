@@ -7043,6 +7043,8 @@ const Map<String, String> kPt = {
       "Em nenhum serviço de streaming",
   "Show the provider's categories again":
       "Mostrar de novo as categorias do fornecedor",
+  // Movie / show page: the same title in another quality or playlist.
+  "Other versions": "Outras versões",
   "Stop sorting titles":
       "Parar de organizar títulos",
   "{group} deleted. Its titles stay in their categories.":
