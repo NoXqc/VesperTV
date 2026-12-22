@@ -13,6 +13,13 @@ private final class IntelDartProject: FlutterDartProject {
   @objc func enableImpeller() -> Bool {
     return CommandLine.arguments.contains("--impeller")
   }
+
+  /// The engine looks for this file in the bundle of the project's class: the
+  /// app's for this one, where it isn't (an empty window).
+  @objc func ICUDataPath() -> String? {
+    return Bundle(for: FlutterDartProject.self)
+      .path(forResource: "icudtl.dat", ofType: nil)
+  }
 }
 #endif
 
