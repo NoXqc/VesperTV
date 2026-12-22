@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import 'live_start_hold.dart';
 import 'startup_quiet.dart';
 
 /// The heavy work of the first minutes after launch, one job at a time, and
@@ -89,6 +90,7 @@ class StartupJobs {
     try {
       if (previous != null) await previous;
       await whenRemoteRests();
+      await LiveStartHold.clear(name);
       final at = _sinceUi.elapsed.inSeconds;
       final clock = Stopwatch()..start();
       cap = Timer(maxTurn, () {

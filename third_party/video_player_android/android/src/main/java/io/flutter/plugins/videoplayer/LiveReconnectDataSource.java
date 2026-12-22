@@ -71,6 +71,8 @@ final class LiveReconnectDataSource implements DataSource {
 
   @Override
   public long open(@NonNull DataSpec dataSpec) throws IOException {
+    // The player's loading thread opens and reads this source.
+    if (live()) LiveThreads.first();
     bytesSinceOpen = 0;
     pendingOff = 0;
     pendingLen = 0;

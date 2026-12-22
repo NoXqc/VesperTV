@@ -29,6 +29,7 @@ import 'content_updates.dart';
 import 'm3u_refusal.dart';
 import 'channel_name_events.dart';
 import 'epg_service.dart';
+import 'live_start_hold.dart';
 import 'live_stream_format.dart';
 import 'playlist_session.dart';
 import 'update_parts.dart';
@@ -3192,6 +3193,11 @@ class PlaylistManager extends ChangeNotifier {
           shownLoads = loads;
           if (!shownDone.isCompleted) shownDone.complete();
           continue;
+        }
+        // Nobody on screen waits for another profile's list.
+        if (!shownPart && LiveStartHold.active) {
+          await LiveStartHold.clear('a list for another profile');
+          continue; // The order may have changed meanwhile.
         }
         done.add(next);
         final before = next.liveLoads;

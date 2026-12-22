@@ -350,6 +350,7 @@ final class Timeshift {
    * next load reopens it ([openReader] -> [restartWriter]).
    */
   private void writeLoop(int gen, DataSource first) {
+    LiveThreads.first();
     try {
       writeLoopUnguarded(gen, first);
     } catch (Throwable t) {
@@ -482,8 +483,13 @@ final class Timeshift {
       if (room < 0) capBytes = Math.max(DISK_CHUNK, head - tail + room);
     }
     trim();
-    lock.notifyAll();
+    // Up to ~1000 blocks a second come in: only wake a player that waits for one.
+    if (waiting > 0) lock.notifyAll();
   }
+
+
+  /** Under lock: reads waiting for new bytes. */
+  private int waiting;
 
   private Chunk newChunk() {
     Chunk c;
@@ -627,11 +633,14 @@ final class Timeshift {
             long now = clock.nowMs();
             if (leaveDeadline == 0) leaveDeadline = now + leaveWaitMs;
             if (now >= leaveDeadline) return STOPPED;
+            waiting++;
             try {
               lock.wait(Math.min(250, leaveDeadline - now));
             } catch (InterruptedException e) {
               Thread.currentThread().interrupt();
               throw new InterruptedIOException();
+            } finally {
+              waiting--;
             }
             continue;
           }
@@ -650,11 +659,14 @@ final class Timeshift {
             throw new SocketTimeoutException(
                 "timeshift: no data for " + READ_WAIT_MS / 1000 + " s");
           }
+          waiting++;
           try {
             lock.wait(Math.min(250, deadline - now));
           } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new InterruptedIOException();
+          } finally {
+            waiting--;
           }
         }
         chunk = chunkAt(c.pos);
@@ -948,36 +960,52 @@ final class Timeshift {
 
     void feed(byte[] b, int off, int n, long offsetOfB, long nowMs) {
       if (startMs < 0) startMs = nowMs;
-      for (int i = 0; i < n; i++) {
-        if (fill == 0) {
-          if (b[off + i] != 0x47) continue;
-          pktStart = offsetOfB + i;
+      int i = 0;
+      if (fill > 0) {
+        // The rest of the packet the last block ended in.
+        int k = Math.min(TS - fill, n);
+        System.arraycopy(b, off, pkt, fill, k);
+        fill += k;
+        if (fill < TS) return;
+        fill = 0;
+        packet(pkt, 0, nowMs);
+        i = k;
+      }
+      // Whole packets are read where they are: copied byte by byte, a 4K channel's ~2 MB a second
+      // cost the thread that takes them off the network.
+      while (i < n) {
+        if (b[off + i] != 0x47) {
+          i++;
+          continue;
         }
-        pkt[fill++] = b[off + i];
-        if (fill == TS) {
-          fill = 0;
-          packet(nowMs);
+        pktStart = offsetOfB + i;
+        if (n - i < TS) {
+          fill = n - i;
+          System.arraycopy(b, off + i, pkt, 0, fill);
+          return;
         }
+        packet(b, off + i, nowMs);
+        i += TS;
       }
     }
 
-    private void packet(long nowMs) {
-      int b1 = pkt[1] & 0xFF;
+    private void packet(byte[] p, int at, long nowMs) {
+      int b1 = p[at + 1] & 0xFF;
       if ((b1 & 0x80) != 0) return;
       boolean pusi = (b1 & 0x40) != 0;
-      int pid = ((b1 & 0x1F) << 8) | (pkt[2] & 0xFF);
-      int afc = (pkt[3] >> 4) & 3;
+      int pid = ((b1 & 0x1F) << 8) | (p[at + 2] & 0xFF);
+      int afc = (p[at + 3] >> 4) & 3;
       boolean key = false;
-      if ((afc & 2) != 0 && (pkt[4] & 0xFF) > 0) {
-        int afLen = pkt[4] & 0xFF;
-        int flags = pkt[5] & 0xFF;
+      if ((afc & 2) != 0 && (p[at + 4] & 0xFF) > 0) {
+        int afLen = p[at + 4] & 0xFF;
+        int flags = p[at + 5] & 0xFF;
         if ((flags & 0x10) != 0 && afLen >= 7) {
           if (pcrPid == -1 || (pid != pcrPid && nowMs - lastPcrMs > 3_000)) {
             // The first PCR PID, or the old one went quiet (another program): follow this one.
             pcrPid = pid;
             lastPcr = -1;
           }
-          if (pid == pcrPid) pcr(pcrBase(), nowMs);
+          if (pid == pcrPid) pcr(pcrBase(p, at), nowMs);
         }
         key = (flags & 0x40) != 0 && pusi && pid == pcrPid;
       }
@@ -991,9 +1019,9 @@ final class Timeshift {
       if (key || mediaUs - lastEntryUs >= EVERY_US || count == 0) add(pktStart, mediaUs, key);
     }
 
-    private long pcrBase() {
-      return ((pkt[6] & 0xFFL) << 25) | ((pkt[7] & 0xFFL) << 17) | ((pkt[8] & 0xFFL) << 9)
-          | ((pkt[9] & 0xFFL) << 1) | ((pkt[10] & 0xFFL) >> 7);
+    private static long pcrBase(byte[] p, int at) {
+      return ((p[at + 6] & 0xFFL) << 25) | ((p[at + 7] & 0xFFL) << 17)
+          | ((p[at + 8] & 0xFFL) << 9) | ((p[at + 9] & 0xFFL) << 1) | ((p[at + 10] & 0xFFL) >> 7);
     }
 
     private void pcr(long base, long nowMs) {

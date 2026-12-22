@@ -13,6 +13,7 @@ import '../utils/constants.dart';
 import 'epg_channel_info.dart';
 import 'epg_database.dart';
 import 'epg_service.dart' show normalizeEpgId;
+import 'live_start_hold.dart';
 
 /// The XMLTV guide reader of `EpgService`, on its own so it can run on a
 /// background isolate ([parseXmltvInIsolate]): reading a guide is pure Dart
@@ -440,6 +441,8 @@ Future<XmltvParseResult> parseXmltvInIsolate(
         case SendPort port:
           toReader = port;
         case 'more':
+          // A channel starting has the processor first; the download waits too.
+          await LiveStartHold.clear('the guide');
           final has = await input.moveNext();
           final chunk = has ? input.current : null;
           toReader!.send((

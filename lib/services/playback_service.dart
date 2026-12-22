@@ -45,6 +45,7 @@ import 'tracker_sync.dart';
 import 'watch_tracker.dart';
 import 'vod_buffering.dart';
 import 'live_backup_servers.dart';
+import 'live_start_hold.dart';
 import 'live_stream_format.dart';
 import 'live_comeback.dart';
 import 'live_freeze_guard.dart';
@@ -1003,7 +1004,10 @@ class PlaybackService extends ChangeNotifier {
     // both share one provider connection.
     final openUrl = await openUrlFor?.call(channel) ?? channel.url;
     if (gen != _playGen) return;
-    if (channel.isLive) debugPrint(livePlayLogLine(channel, openUrl));
+    if (channel.isLive) {
+      LiveStartHold.begin();
+      debugPrint(livePlayLogLine(channel, openUrl));
+    }
 
     // Leaving a Tuliprox stream: it ends on the server first, so the new
     // channel finds a one-connection account free instead of waiting for

@@ -19,6 +19,7 @@ import 'recording_service.dart';
 import 'mpv_tls_fallback.dart';
 import 'stream_open_check.dart';
 import 'subtitle_delay.dart';
+import 'live_start_hold.dart';
 import 'live_stream_format.dart';
 import 'live_timeshift.dart';
 import 'linux_render_size.dart';
@@ -806,6 +807,7 @@ Future<void> openDesktopStream(Player player, Channel channel,
   if (play && (MusicPlayer.supported || MusicPlayer.serverOnly)) {
     unawaited(MusicPlayer.instance.pauseForVideo());
   }
+  if (play && channel.isLive) LiveStartHold.begin();
   // Null: an AetherEngine player ([_openAether]).
   final native = mpvOf(player);
   _openedChannels[player] = channel;

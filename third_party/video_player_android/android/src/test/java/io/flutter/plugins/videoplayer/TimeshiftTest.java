@@ -274,6 +274,31 @@ public class TimeshiftTest {
   }
 
   @Test
+  public void index_sameWhateverThePieces_junkInFrontIncluded() {
+    byte[] ts = stream(PER_GROUP * 25 * 4, 0, 0); // 4 s
+    byte[] s = new byte[ts.length + 77];
+    java.util.Arrays.fill(s, 0, 77, (byte) 0x11);
+    System.arraycopy(ts, 0, s, 77, ts.length);
+    Timeshift.TsIndex whole = new Timeshift.TsIndex();
+    whole.feed(s, 0, s.length, 0, 0);
+    assertEquals(4, whole.keyframes());
+    for (int most : new int[] {1, 5, 187, 188, 189, 400, 8192}) {
+      java.util.Random random = new java.util.Random(most);
+      Timeshift.TsIndex cut = new Timeshift.TsIndex();
+      int at = 0;
+      while (at < s.length) {
+        int n = Math.min(1 + random.nextInt(most), s.length - at);
+        cut.feed(s, at, n, at, 0);
+        at += n;
+      }
+      assertEquals("pieces up to " + most, whole.newestUs(), cut.newestUs());
+      assertEquals("pieces up to " + most, whole.keyframes(), cut.keyframes());
+      assertEquals("pieces up to " + most, whole.startFor(2_500_000, 0), cut.startFor(2_500_000, 0));
+      assertEquals("pieces up to " + most, whole.timeAt(s.length / 2), cut.timeAt(s.length / 2));
+    }
+  }
+
+  @Test
   public void release_whileTheWriterReads_neverEndsTheApp() throws Exception {
     // cillfog (Discord, OnePlus CPH2449, LOG-PESV4J, 2026-11-26): a channel change with the copy
     // on = "crash (java)". release() closes the writer's connection from another thread; media3's
