@@ -2412,14 +2412,23 @@ computers; every call site is behind `kAppStoreBinary` (the compiler drops it on
   the press swallowed (`HeldKeySwallow`); a learned Play / Pause through `BreakingNewsOverlay.takePlayPause`
   (RemoteButtonActions.run). A ⏯ hint on it. A tap / click opens it too. The story stays on top of the News tab
   (All + Top stories) with a BREAKING tag for an hour (`NewsService.pinBreaking`, memory only).
-- **Read it (reading speed, GitHub #58 Part A):** `NewsSpeech` (`lib/services/news/news_speech.dart`) splits stories
-  into ~350-character sentence chunks (`readPartMax`) so changing speed mid-story continues from the part being spoken
-  instead of restarting at the title (`VoiceBridge.kt` reports `part news <id> <partIndex>` on each utterance start,
-  never logging story words). `Settings > News > Reading speed` (`vesper_news_read_speed`, device-only in
-  `StorageService._transferSkipExact`, Android-only for now) and the speed button beside **Stop reading**
-  (`NewsReadButton`, remote `Left`/`Right` in `NewsReaderScreen`: text → Stop reading → speed and back) offer
-  `0.75x, 1x, 1.25x, 1.5x, 2x, 3x, 4x`. `VoiceBridge.kt` sets `TextToSpeech.setSpeechRate` on every `speakNews` call
-  (stepping down `3x → 2x → 1.5x → 1x` if an engine returns `ERROR`) and resets `1.0f` on every Vesper AI `speak` call.
+- **Read it (reading speed & phone background, GitHub #58 Parts A & B):** `NewsSpeech`
+  (`lib/services/news/news_speech.dart`) splits stories into ~350-character sentence chunks (`readPartMax`) so changing
+  speed mid-story continues from the part being spoken instead of restarting at the title (`VoiceBridge.kt` reports
+  `part news <id> <partIndex>` on each utterance start, never logging story words). `Settings > News > Reading speed`
+  (`vesper_news_read_speed`, device-only in `StorageService._transferSkipExact`, Android-only for now) and the speed
+  button beside **Stop reading** (`NewsReadButton`, remote `Left`/`Right` in `NewsReaderScreen`: text → Stop reading →
+  speed and back) offer `0.75x, 1x, 1.25x, 1.5x, 2x, 3x, 4x`. `VoiceBridge.kt` sets `TextToSpeech.setSpeechRate` on
+  every `speakNews` call (stepping down `3x → 2x → 1.5x → 1x` if an engine returns `ERROR`) and resets `1.0f` on every
+  Vesper AI `speak` call. On Android phones, `Settings > News > Keep reading in the background`
+  (`vesper_news_read_background`, device-only, phones only, on by default) keeps reading on `AppLifecycleListener.onHide`
+  via `NewsReadService` (`mediaPlayback` foreground service, notification id `4717` with headline + Stop, bounded 2 h
+  partial wake lock; started right when `speakNews` runs while VesperTV is on screen so Android 12+ doesn't refuse it,
+  and works without requesting `POST_NOTIFICATIONS`; stops on finish, Stop, swipe-away `onTaskRemoved`, audio focus loss,
+  or `VoiceBridge.dispose`). Audio focus (`AUDIOFOCUS_GAIN`, `USAGE_MEDIA` / `CONTENT_TYPE_SPEECH`) is requested on
+  phones only (TV boxes send false focus losses, LOG-V5ET8S): stops on `LOSS` / `LOSS_TRANSIENT` (calls, V-Musik,
+  another player; latest action wins between Read it and V-Musik), keeps reading on `LOSS_TRANSIENT_CAN_DUCK`
+  (notification ping). Opening another page or leaving the page still stops reading everywhere.
 - Tests: test/news_test.dart (parser RSS / Atom / pictures, clustering, Watch live incl. an event-named channel with
   no guide, region picker + Google fallback, the tab's focus, the bundled bank), test/news_read_aloud_test.dart.
 

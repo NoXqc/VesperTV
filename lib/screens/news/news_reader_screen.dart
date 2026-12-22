@@ -194,6 +194,11 @@ class _NewsReaderScreenState extends State<NewsReaderScreen> {
                                               ? NewsReadButton(
                                                   storyKey:
                                                       '${story.key}#reader',
+                                                  title: article != null &&
+                                                          article
+                                                              .title.isNotEmpty
+                                                      ? article.title
+                                                      : story.title,
                                                   focusNode: _readFocus,
                                                   speedFocusNode: _speedFocus,
                                                   text: () => readerSpeechText(

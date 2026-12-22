@@ -2,9 +2,18 @@ package com.nox.nox_iptv
 
 import android.Manifest
 import android.app.Activity
+import android.app.UiModeManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -38,6 +47,9 @@ class VoiceBridge(private val activity: Activity) {
         private const val TAG = "VesperVoice"
     }
 
+    private val appContext: Context
+        get() = activity.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
     private var events: EventChannel.EventSink? = null
     private var recognizer: SpeechRecognizer? = null
@@ -45,6 +57,21 @@ class VoiceBridge(private val activity: Activity) {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeech: Pair<String, String>? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var legacyFocusHeld = false
+
+    private val hasAudioFocus: Boolean
+        get() = audioFocusRequest != null || legacyFocusHeld
+
+    /** Phone-only audio focus: stop on LOSS / LOSS_TRANSIENT, keep reading on short notification ducks. */
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                stopNewsInternally("audio focus lost ($change)")
+            }
+        }
+    }
 
     /** A News story waiting for the engine ([speakNews]). */
     private data class PendingNews(
@@ -52,6 +79,11 @@ class VoiceBridge(private val activity: Activity) {
         val lang: String,
         val id: Int,
         val rate: Float,
+        val background: Boolean,
+        val title: String,
+        val stopLabel: String,
+        val channelName: String?,
+        val serviceStarted: Boolean,
     )
 
     private var pendingNews: PendingNews? = null
@@ -63,6 +95,7 @@ class VoiceBridge(private val activity: Activity) {
     private var assistPending = false
 
     fun connect(messenger: BinaryMessenger) {
+        NewsReadService.onStopRequested = { stopNewsInternally("notification or swipe") }
         channel = MethodChannel(messenger, "vespertv/voice").also {
             it.setMethodCallHandler(::handle)
         }
@@ -100,8 +133,14 @@ class VoiceBridge(private val activity: Activity) {
     }
 
     fun dispose() {
+        NewsReadService.onStopRequested = null
+        pendingNews = null
+        newsLast = null
+        abandonAudioFocus()
+        NewsReadService.stop(appContext)
         recognizer?.destroy()
         recognizer = null
+        tts?.stop()
         tts?.shutdown()
         tts = null
     }
@@ -146,7 +185,10 @@ class VoiceBridge(private val activity: Activity) {
             }
             "stopSpeaking" -> {
                 pendingNews = null
+                newsLast = null
                 tts?.stop()
+                abandonAudioFocus()
+                NewsReadService.stop(appContext)
                 result.success(null)
             }
             "speakNews" -> {
@@ -154,7 +196,13 @@ class VoiceBridge(private val activity: Activity) {
                 val lang = call.argument<String>("lang") ?: "en"
                 val id = call.argument<Number>("id")?.toInt() ?: 0
                 val rate = (call.argument<Number>("rate")?.toFloat() ?: 1.0f).coerceIn(0.5f, 4.0f)
-                result.success(speakNews(parts, lang, id, rate))
+                val background = call.argument<Boolean>("background") ?: false
+                val title = call.argument<String>("title") ?: ""
+                val stopLabel = call.argument<String>("stopLabel") ?: "Stop"
+                val channelName = call.argument<String>("channelName")
+                result.success(
+                    speakNews(parts, lang, id, rate, background, title, stopLabel, channelName)
+                )
             }
             "takeAssist" -> {
                 val pending = assistPending
@@ -237,35 +285,155 @@ class VoiceBridge(private val activity: Activity) {
         }
     }
 
+    /** Same TV check as MainActivity: TV boxes never request audio focus or start NewsReadService. */
+    private fun isTelevisionDevice(): Boolean {
+        val uiMode = appContext.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        val isTvUiMode = uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        val pm = appContext.packageManager
+        val hasLeanback = pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+            pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+        return isTvUiMode || hasLeanback
+    }
+
+    private fun speechAudioAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+
+    private fun requestAudioFocus(attrs: AudioAttributes): Boolean {
+        if (hasAudioFocus) return true
+        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return true
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(attrs)
+                    .setOnAudioFocusChangeListener(focusListener)
+                    .build()
+                val res = am.requestAudioFocus(req)
+                if (res == AudioManager.AUDIOFOCUS_REQUEST_FAILED) {
+                    false
+                } else {
+                    audioFocusRequest = req
+                    true
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val res = am.requestAudioFocus(
+                    focusListener,
+                    AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN,
+                )
+                if (res == AudioManager.AUDIOFOCUS_REQUEST_FAILED) {
+                    false
+                } else {
+                    legacyFocusHeld = true
+                    true
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "requestAudioFocus failed: ${e.javaClass.simpleName}")
+            true
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        if (!hasAudioFocus) return
+        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                audioFocusRequest?.let { am?.abandonAudioFocusRequest(it) }
+                audioFocusRequest = null
+            } else {
+                @Suppress("DEPRECATION")
+                am?.abandonAudioFocus(focusListener)
+                legacyFocusHeld = false
+            }
+        } catch (_: Exception) {
+            audioFocusRequest = null
+            legacyFocusHeld = false
+        }
+    }
+
+    private fun stopNewsInternally(reason: String) {
+        mainHandler.post {
+            val activeId = pendingNews?.id ?: if (newsLast != null) newsId else 0
+            pendingNews = null
+            newsLast = null
+            try {
+                tts?.stop()
+            } catch (_: Exception) {
+            }
+            abandonAudioFocus()
+            NewsReadService.stop(appContext)
+            if (activeId != 0) {
+                Log.i(TAG, "news reading stopped ($reason)")
+                report("cancelled news $activeId")
+            }
+        }
+    }
+
     /**
      * News "Read it" (NewsSpeech): [parts] already cut at sentence ends under the engine's limit
      * (getMaxSpeechInputLength, ~4000), the first flushing whatever spoke, the rest queued. Each
      * part's start = `part news <id> <partIndex>`; the last part's end = `finished news <id>` to
      * Dart; a stop or an error = `cancelled news <id>`.
+     *
+     * On Android phones with [background] enabled, [NewsReadService] starts right here while
+     * VesperTV is on screen (Android 12+ refuses foreground services started in the background).
+     * Audio focus is requested on phones only; TV boxes send false focus losses.
      */
-    private fun speakNews(parts: List<String>, lang: String, id: Int, rate: Float): String {
+    private fun speakNews(
+        parts: List<String>,
+        lang: String,
+        id: Int,
+        rate: Float,
+        background: Boolean,
+        title: String,
+        stopLabel: String,
+        channelName: String?,
+        serviceAlreadyStarted: Boolean = false,
+    ): String {
         val utterances = mutableListOf<Pair<Int, String>>()
         parts.forEachIndexed { partIdx, part ->
             for (piece in chunk(part)) {
                 if (piece.isNotBlank()) utterances.add(partIdx to piece)
             }
         }
-        if (utterances.isEmpty()) return "nothing to read"
+        if (utterances.isEmpty()) {
+            abandonAudioFocus()
+            NewsReadService.stop(appContext)
+            return "nothing to read"
+        }
+        val phone = !isTelevisionDevice()
+        var serviceStarted = serviceAlreadyStarted
+        if (phone && background) {
+            if (!serviceAlreadyStarted) {
+                serviceStarted = NewsReadService.start(appContext, title, stopLabel, channelName)
+            }
+        } else {
+            NewsReadService.stop(appContext)
+            serviceStarted = false
+        }
         val engine = tts
         if (engine == null || !ttsReady) {
-            pendingNews = PendingNews(parts, lang, id, rate)
+            pendingNews = PendingNews(
+                parts, lang, id, rate, background, title, stopLabel, channelName, serviceStarted,
+            )
             if (engine == null) {
-                tts = TextToSpeech(activity.applicationContext) { status ->
-                    ttsReady = status == TextToSpeech.SUCCESS
-                    val n = pendingNews
-                    pendingNews = null
-                    if (n != null) {
-                        if (ttsReady) speakNews(n.parts, n.lang, n.id, n.rate)
-                        else report("cancelled news ${n.id}")
-                    }
-                }
+                tts = TextToSpeech(appContext) { status -> onTtsInit(status) }
             }
             return "waiting for the text-to-speech engine"
+        }
+        if (phone) {
+            val attrs = speechAudioAttributes()
+            engine.setAudioAttributes(attrs)
+            if (!requestAudioFocus(attrs)) {
+                newsLast = null
+                NewsReadService.stop(appContext)
+                report("cancelled news $id")
+                return "audio focus refused"
+            }
         }
         listenForProgress(engine)
         return try {
@@ -286,8 +454,42 @@ class VoiceBridge(private val activity: Activity) {
         } catch (e: Exception) {
             Log.w(TAG, "speakNews failed: ${e.javaClass.simpleName}")
             newsLast = null
+            abandonAudioFocus()
+            NewsReadService.stop(appContext)
             report("cancelled news $id")
             "failed: ${e.javaClass.simpleName}"
+        }
+    }
+
+    /** Runs the TTS init callback on the main thread so state and service calls stay race-free. */
+    private fun onTtsInit(status: Int) {
+        mainHandler.post {
+            if (tts == null) return@post
+            ttsReady = status == TextToSpeech.SUCCESS
+            val p = pendingSpeech
+            pendingSpeech = null
+            if (ttsReady && p != null) speak(p.first, p.second)
+            val n = pendingNews
+            pendingNews = null
+            if (n != null) {
+                if (ttsReady) {
+                    speakNews(
+                        n.parts,
+                        n.lang,
+                        n.id,
+                        n.rate,
+                        n.background,
+                        n.title,
+                        n.stopLabel,
+                        n.channelName,
+                        serviceAlreadyStarted = n.serviceStarted,
+                    )
+                } else {
+                    abandonAudioFocus()
+                    NewsReadService.stop(appContext)
+                    report("cancelled news ${n.id}")
+                }
+            }
         }
     }
 
@@ -332,18 +534,28 @@ class VoiceBridge(private val activity: Activity) {
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 if (utteranceId == null) return
-                val id = newsId
-                val prefix = "news$id:"
-                if (!utteranceId.startsWith(prefix)) return
-                val part = utteranceId.substring(prefix.length).substringBefore(':').toIntOrNull()
-                    ?: return
-                report("part news $id $part")
+                mainHandler.post {
+                    val id = newsId
+                    val prefix = "news$id:"
+                    if (!utteranceId.startsWith(prefix)) return@post
+                    val part = utteranceId.substring(prefix.length).substringBefore(':').toIntOrNull()
+                        ?: return@post
+                    report("part news $id $part")
+                }
             }
 
             override fun onDone(utteranceId: String?) {
-                if (utteranceId != null && utteranceId == newsLast) {
-                    newsLast = null
-                    report("finished news $newsId")
+                if (utteranceId == null) return
+                mainHandler.post {
+                    if (utteranceId == newsLast) {
+                        val finishedId = newsId
+                        newsLast = null
+                        if (newsId == finishedId && newsLast == null) {
+                            abandonAudioFocus()
+                            NewsReadService.stop(appContext)
+                            report("finished news $finishedId")
+                        }
+                    }
                 }
             }
 
@@ -364,36 +576,41 @@ class VoiceBridge(private val activity: Activity) {
 
     /** A part of the story being read stopped or failed: the reading is over. */
     private fun newsEnded(utteranceId: String?) {
-        val last = newsLast ?: return
-        if (utteranceId == null || !utteranceId.startsWith("news$newsId:")) return
-        if (last.startsWith("news$newsId:")) {
-            newsLast = null
-            report("cancelled news $newsId")
+        if (utteranceId == null) return
+        mainHandler.post {
+            val last = newsLast ?: return@post
+            val finishedId = newsId
+            if (!utteranceId.startsWith("news$finishedId:")) return@post
+            if (last.startsWith("news$finishedId:")) {
+                newsLast = null
+                if (newsId == finishedId && newsLast == null) {
+                    abandonAudioFocus()
+                    NewsReadService.stop(appContext)
+                    report("cancelled news $finishedId")
+                }
+            }
         }
     }
 
     /** To Dart's VoiceInput (`speech`), on the main thread. */
     private fun report(event: String) {
-        activity.runOnUiThread { channel?.invokeMethod("speech", event) }
+        mainHandler.post { channel?.invokeMethod("speech", event) }
     }
 
     private fun speak(text: String, lang: String) {
         if (text.isBlank()) return
+        val oldNewsId = pendingNews?.id ?: if (newsLast != null) newsId else 0
+        if (oldNewsId != 0) {
+            pendingNews = null
+            newsLast = null
+            abandonAudioFocus()
+            NewsReadService.stop(appContext)
+            report("cancelled news $oldNewsId")
+        }
         val engine = tts
         if (engine == null) {
             pendingSpeech = text to lang
-            tts = TextToSpeech(activity.applicationContext) { status ->
-                ttsReady = status == TextToSpeech.SUCCESS
-                val p = pendingSpeech
-                pendingSpeech = null
-                if (ttsReady && p != null) speak(p.first, p.second)
-                val n = pendingNews
-                pendingNews = null
-                if (n != null) {
-                    if (ttsReady) speakNews(n.parts, n.lang, n.id, n.rate)
-                    else report("cancelled news ${n.id}")
-                }
-            }
+            tts = TextToSpeech(appContext) { status -> onTtsInit(status) }
             return
         }
         if (!ttsReady) {

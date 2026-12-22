@@ -79,6 +79,17 @@ SettingsCategory newsSettingsCategory(
                     .setRate(speed, storage: prefs.storage)
                     .then((_) => refresh()));
               }),
+        if (NewsSpeech.supportsBackground(isTelevision: prefs.isTelevision))
+          SettingsToggle(
+              id: 'news_read_background',
+              icon: Icons.headphones,
+              title: tr('Keep reading in the background'),
+              help: tr(
+                  'On a phone, Read it keeps reading the story when you go Home or turn the screen off, with a notification to stop it. Opening another page or a video still stops it. Saved on this device.'),
+              value: prefs.storage.getNewsReadBackground(),
+              onChanged: (v) => unawaited(NewsSpeech.instance
+                  .setBackground(v, storage: prefs.storage)
+                  .then((_) => refresh()))),
       ]),
       // Several at once: each brings its national outlets and topic feeds.
       SettingsSection(title: tr('Countries'), [

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
+import '../services/app_preferences.dart';
 import '../services/news/news_speech.dart';
 import '../services/storage_service.dart';
 import '../utils/route_observer.dart';
@@ -24,6 +25,7 @@ class NewsReadButton extends StatefulWidget {
     required this.storyKey,
     required this.text,
     required this.lang,
+    this.title,
     this.focusNode,
     this.speedFocusNode,
   });
@@ -40,6 +42,9 @@ class NewsReadButton extends StatefulWidget {
   /// What is read, built when pressed.
   final String Function() text;
   final String lang;
+
+  /// Story headline shown in the background-reading notification on phones.
+  final String? title;
 
   @override
   State<NewsReadButton> createState() => _NewsReadButtonState();
@@ -67,6 +72,14 @@ class _NewsReadButtonState extends State<NewsReadButton> with RouteAware {
     }
   }
 
+  AppPreferences? _readPrefs() {
+    try {
+      return context.read<AppPreferences?>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -78,6 +91,10 @@ class _NewsReadButtonState extends State<NewsReadButton> with RouteAware {
   void didChangeDependencies() {
     super.didChangeDependencies();
     NewsSpeech.instance.attachStorage(_readStorage());
+    final prefs = _readPrefs();
+    if (prefs != null) {
+      NewsSpeech.instance.setTelevision(prefs.isTelevision);
+    }
     final route = ModalRoute.of(context);
     if (route != _route && route is PageRoute<void>) {
       appRouteObserver.unsubscribe(this);
@@ -161,8 +178,14 @@ class _NewsReadButtonState extends State<NewsReadButton> with RouteAware {
           focusNode: _readFocus,
           onTap: () => unawaited(on
               ? NewsSpeech.instance.stop('Stop pressed')
-              : NewsSpeech.instance
-                  .start(widget.storyKey, widget.text(), lang: widget.lang)),
+              : NewsSpeech.instance.start(
+                  widget.storyKey,
+                  widget.text(),
+                  lang: widget.lang,
+                  title: widget.title,
+                  stopLabel: tr('Stop'),
+                  channelName: tr('News'),
+                )),
         );
         if (!NewsSpeech.supportsSpeed) return button;
         return ValueListenableBuilder<double>(

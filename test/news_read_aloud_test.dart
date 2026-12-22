@@ -417,4 +417,173 @@ void main() {
       expect(itemsOff.any((i) => i.id == 'news_read_speed'), isFalse);
     });
   });
+
+  group('background reading (Android phones)', () {
+    final calls = <MethodCall>[];
+    late StorageService storage;
+    late AppPreferences prefs;
+
+    setUp(() async {
+      calls.clear();
+      SharedPreferences.setMockInitialValues({});
+      storage = StorageService();
+      await storage.init();
+      prefs = AppPreferences(storage);
+      await prefs.init();
+      VoiceInput.debugNative = true;
+      NewsSpeech.debugSupportsSpeed = true;
+      NewsSpeech.debugSupportsBackground = true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('vespertv/voice'),
+              (call) async {
+        calls.add(call);
+        return null;
+      });
+    });
+
+    tearDown(() async {
+      await NewsSpeech.instance.stop('test');
+      NewsSpeech.instance.debugReset();
+      VoiceInput.debugNative = null;
+    });
+
+    test('phone keeps reading when the app leaves the screen; TV box stops',
+        () async {
+      NewsSpeech.instance.attachStorage(storage);
+      NewsSpeech.instance.setTelevision(false);
+      await NewsSpeech.instance.start(
+        's-phone',
+        'Secret phone headline. Body text.',
+        lang: 'en',
+        title: 'Secret phone headline',
+        stopLabel: 'Stop',
+        channelName: 'News',
+      );
+      final phoneCall = calls.lastWhere((c) => c.method == 'speakNews');
+      final phoneArgs = phoneCall.arguments as Map;
+      expect(phoneArgs['background'], isTrue);
+      expect(phoneArgs['title'], 'Secret phone headline');
+      expect(phoneArgs['stopLabel'], 'Stop');
+      expect(phoneArgs['channelName'], 'News');
+
+      // Leaving the app on a phone keeps reading (no stopSpeaking).
+      NewsSpeech.instance.debugAppHide();
+      expect(NewsSpeech.instance.reading.value, 's-phone');
+      expect(calls.where((c) => c.method == 'stopSpeaking'), isEmpty);
+
+      // Turning the switch off on a phone stops when the app leaves.
+      await NewsSpeech.instance.setBackground(false, storage: storage);
+      expect(storage.getNewsReadBackground(), isFalse);
+      NewsSpeech.instance.debugAppHide();
+      expect(NewsSpeech.instance.reading.value, isNull);
+      expect(calls.where((c) => c.method == 'stopSpeaking'), hasLength(1));
+
+      // On a TV box, reading always stops when leaving the screen and never
+      // asks native for background service.
+      await NewsSpeech.instance.setBackground(true, storage: storage);
+      NewsSpeech.instance.setTelevision(true);
+      await NewsSpeech.instance.start(
+        's-tv',
+        'TV headline. Body text.',
+        lang: 'en',
+        title: 'TV headline',
+      );
+      final tvArgs =
+          calls.lastWhere((c) => c.method == 'speakNews').arguments as Map;
+      expect(tvArgs['background'], isFalse);
+
+      NewsSpeech.instance.debugAppHide();
+      expect(NewsSpeech.instance.reading.value, isNull);
+      expect(calls.where((c) => c.method == 'stopSpeaking'), hasLength(2));
+    });
+
+    testWidgets(
+        'on a phone with background on, opening another page still stops reading',
+        (tester) async {
+      prefs.isTelevision = false;
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<StorageService>.value(value: storage),
+          ChangeNotifierProvider<AppPreferences>.value(value: prefs),
+        ],
+        child: MaterialApp(
+          navigatorObservers: [appRouteObserver],
+          home: Scaffold(
+            body: NewsReadButton(
+              storyKey: 's-bg',
+              title: 'Top Story',
+              text: () => 'Top Story. Details here.',
+              lang: 'en',
+            ),
+          ),
+        ),
+      ));
+
+      await tester.tap(find.byKey(const ValueKey('news-read-aloud')));
+      await tester.pump();
+      expect(NewsSpeech.instance.reading.value, 's-bg');
+      final speakArgs =
+          calls.lastWhere((c) => c.method == 'speakNews').arguments as Map;
+      expect(speakArgs['background'], isTrue);
+      expect(speakArgs['title'], 'Top Story');
+
+      // Leaving the app keeps reading...
+      NewsSpeech.instance.debugAppHide();
+      await tester.pump();
+      expect(NewsSpeech.instance.reading.value, 's-bg');
+
+      // ...but pushing another page (e.g. a player) still stops it.
+      final nav = tester.state<NavigatorState>(find.byType(Navigator));
+      nav.push(MaterialPageRoute<void>(builder: (_) => const SizedBox()));
+      await tester.pumpAndSettle();
+      expect(NewsSpeech.instance.reading.value, isNull);
+      expect(calls.last.method, 'stopSpeaking');
+    });
+
+    test('Settings > News shows background switch on phones only, on by default',
+        () async {
+      final news = NewsService(storage);
+      prefs.isTelevision = false;
+      final phoneCat = newsSettingsCategory(prefs, news, () {});
+      final phoneItems = phoneCat.sections.expand((s) => s.items).toList();
+      final bgToggle = phoneItems.whereType<SettingsToggle>().firstWhere(
+            (i) => i.id == 'news_read_background',
+          );
+      expect(bgToggle.value, isTrue);
+
+      bgToggle.onChanged(false);
+      await Future<void>.delayed(Duration.zero);
+      expect(storage.getNewsReadBackground(), isFalse);
+
+      prefs.isTelevision = true;
+      final tvCat = newsSettingsCategory(prefs, news, () {});
+      final tvItems = tvCat.sections.expand((s) => s.items).toList();
+      expect(tvItems.any((i) => i.id == 'news_read_background'), isFalse);
+    });
+
+    test('never logs the story words or headline', () async {
+      final logged = <String>[];
+      final oldPrint = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) logged.add(message);
+      };
+      addTearDown(() => debugPrint = oldPrint);
+
+      NewsSpeech.instance.attachStorage(storage);
+      NewsSpeech.instance.setTelevision(false);
+      await NewsSpeech.instance.start(
+        's-priv',
+        'Confidential headline. Private article body.',
+        lang: 'en',
+        title: 'Confidential headline',
+      );
+      await NewsSpeech.instance.setRate(2.0, storage: storage);
+      NewsSpeech.instance.debugAppHide();
+      await NewsSpeech.instance.stop('done');
+
+      final joined = logged.join('\n');
+      expect(joined, isNot(contains('Confidential')));
+      expect(joined, isNot(contains('Private article')));
+    });
+  });
 }

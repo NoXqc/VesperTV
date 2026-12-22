@@ -231,6 +231,11 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="A home media server the user turns on: it serves the user's music to their own phones and TVs over their network, with the screen off, until the user turns it off."/>
         </service>
+        <!-- News "Read it" continuing with the screen off or after Home on phones (NewsReadService.kt). -->
+        <service
+            android:name=".NewsReadService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"/>
         <receiver android:name=".SportsAlarmReceiver" android:exported="false"/>
         <receiver android:name=".RecorderAlarmReceiver" android:exported="false"/>
         <!-- Playlist Manager > Update content at a set time (ContentTimeAlarm.kt). -->

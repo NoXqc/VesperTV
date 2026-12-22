@@ -1595,6 +1595,13 @@ class StorageService {
   Future<void> setNewsReadSpeed(double value) =>
       _prefs.setDouble(AppConstants.keyNewsReadSpeed, value);
 
+  /// Settings > News > Keep reading in the background (phones only, device-only,
+  /// on by default).
+  bool getNewsReadBackground() =>
+      _prefs.getBool(AppConstants.keyNewsReadBackground) ?? true;
+  Future<void> setNewsReadBackground(bool value) =>
+      _prefs.setBool(AppConstants.keyNewsReadBackground, value);
+
   /// The profile in use is a Kids profile.
   bool get activeViewerRestricted =>
       getViewerProfiles().any((p) => p.id == _activeViewerId && p.isRestricted);
@@ -3584,6 +3591,7 @@ class StorageService {
     AppConstants.keyAudioPassthrough,
     AppConstants.keyAudioDelayMs,
     AppConstants.keyNewsReadSpeed,
+    AppConstants.keyNewsReadBackground,
     AppConstants.keyVideoMediaOverlay,
     AppConstants.keyNativeVideoSurface,
     AppConstants.keyUiTexture,

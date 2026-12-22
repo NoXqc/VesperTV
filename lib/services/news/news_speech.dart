@@ -58,25 +58,67 @@ class NewsSpeech {
   @visibleForTesting
   static bool? debugSupportsSpeed;
 
+  /// Default for Settings > News > Keep reading in the background (phones).
+  static const bool defaultBackground = true;
+
+  /// Background reading with screen off / Home is Android phones only.
+  static bool supportsBackground({required bool isTelevision}) {
+    final override = debugSupportsBackground;
+    if (override != null) return override && !isTelevision;
+    return !kIsWeb && Platform.isAndroid && !isTelevision;
+  }
+
+  @visibleForTesting
+  static bool? debugSupportsBackground;
+
   /// The key of the story being read now, or null.
   final ValueNotifier<String?> reading = ValueNotifier(null);
 
   /// Current reading speed (device-only, saved in [StorageService]).
   final ValueNotifier<double> rate = ValueNotifier(defaultRate);
 
+  /// Keep reading with the screen off or after Home (Android phones only,
+  /// device-only, on by default).
+  final ValueNotifier<bool> background = ValueNotifier(defaultBackground);
+
   StorageService? _storage;
+  bool _isTelevision = false;
   int _id = 0;
   List<String> _activeParts = const [];
   String? _activeLang;
+  String? _activeTitle;
+  String? _activeStopLabel;
+  String? _activeChannelName;
   int _partBase = 0;
   int _currentPart = 0;
   AppLifecycleListener? _lifecycle;
 
-  /// Connects [storage] so the device's saved speed is loaded and updated.
+  /// Whether reading should keep going when VesperTV leaves the screen.
+  bool get canContinueInBackground =>
+      supportsBackground(isTelevision: _isTelevision) && background.value;
+
+  /// Tells [NewsSpeech] whether this device is a TV box (TV boxes always stop
+  /// reading when VesperTV leaves the screen).
+  void setTelevision(bool isTelevision) {
+    _isTelevision = isTelevision;
+  }
+
+  /// Connects [storage] so the device's saved speed and background choice are
+  /// loaded and updated.
   void attachStorage(StorageService? storage) {
     if (storage == null || identical(_storage, storage)) return;
     _storage = storage;
     rate.value = normalizeSpeed(storage.getNewsReadSpeed());
+    background.value = storage.getNewsReadBackground();
+  }
+
+  /// Turns background reading on or off on this device.
+  Future<void> setBackground(bool on, {StorageService? storage}) async {
+    if (storage != null) _storage = storage;
+    background.value = on;
+    if (_storage != null) {
+      await _storage!.setNewsReadBackground(on);
+    }
   }
 
   /// Changes the reading speed, persists it on this device, and if a story is
@@ -138,7 +180,14 @@ class NewsSpeech {
   }
 
   /// Reads [text] aloud for story [key] (a running one stops first).
-  Future<void> start(String key, String text, {required String lang}) async {
+  Future<void> start(
+    String key,
+    String text, {
+    required String lang,
+    String? title,
+    String? stopLabel,
+    String? channelName,
+  }) async {
     if (!available) return;
     if (reading.value != null) await stop('a new Read it');
     final parts = split(text, max: readPartMax);
@@ -146,15 +195,27 @@ class NewsSpeech {
     final id = ++_id;
     _activeParts = parts;
     _activeLang = lang;
+    _activeTitle = title;
+    _activeStopLabel = stopLabel;
+    _activeChannelName = channelName;
     _partBase = 0;
     _currentPart = 0;
     _attach();
     reading.value = key;
     final speed = rate.value;
+    final bg = canContinueInBackground;
     debugPrint('NewsSpeech: start chars=${text.length} lang=$lang '
-        'parts=${parts.length} rate=${speedLabel(speed)}');
-    final ok = await VoiceInput.instance
-        .speakNews(parts, lang: lang, id: id, rate: speed);
+        'parts=${parts.length} rate=${speedLabel(speed)} bg=$bg');
+    final ok = await VoiceInput.instance.speakNews(
+      parts,
+      lang: lang,
+      id: id,
+      rate: speed,
+      background: bg,
+      title: title,
+      stopLabel: stopLabel,
+      channelName: channelName,
+    );
     if (!ok && _id == id) {
       reading.value = null;
       _clearActive();
@@ -171,10 +232,19 @@ class NewsSpeech {
     _partBase = from;
     final id = ++_id;
     final speed = rate.value;
+    final bg = canContinueInBackground;
     debugPrint('NewsSpeech: rate ${speedLabel(speed)} '
         'from part $from/${_activeParts.length}');
-    final ok = await VoiceInput.instance
-        .speakNews(remaining, lang: lang, id: id, rate: speed);
+    final ok = await VoiceInput.instance.speakNews(
+      remaining,
+      lang: lang,
+      id: id,
+      rate: speed,
+      background: bg,
+      title: _activeTitle,
+      stopLabel: _activeStopLabel,
+      channelName: _activeChannelName,
+    );
     if (!ok && _id == id) {
       reading.value = null;
       _clearActive();
@@ -195,6 +265,9 @@ class NewsSpeech {
   void _clearActive() {
     _activeParts = const [];
     _activeLang = null;
+    _activeTitle = null;
+    _activeStopLabel = null;
+    _activeChannelName = null;
     _partBase = 0;
     _currentPart = 0;
   }
@@ -202,8 +275,16 @@ class NewsSpeech {
   void _attach() {
     if (_lifecycle != null) return;
     VoiceInput.instance.onSpeech = _onSpeech;
-    _lifecycle =
-        AppLifecycleListener(onHide: () => unawaited(stop('app left')));
+    _lifecycle = AppLifecycleListener(onHide: _onAppHide);
+  }
+
+  void _onAppHide() {
+    if (reading.value == null) return;
+    if (canContinueInBackground) {
+      debugPrint('NewsSpeech: app left, continuing in background');
+      return;
+    }
+    unawaited(stop('app left'));
   }
 
   /// Native: `part news <id> <partIndex>`, `finished news <id>` /
@@ -233,13 +314,19 @@ class NewsSpeech {
   void debugSpeech(Object? event) => _onSpeech(event);
 
   @visibleForTesting
+  void debugAppHide() => _onAppHide();
+
+  @visibleForTesting
   int get debugId => _id;
 
   @visibleForTesting
   void debugReset() {
     _storage = null;
+    _isTelevision = false;
     rate.value = defaultRate;
+    background.value = defaultBackground;
     debugSupportsSpeed = null;
+    debugSupportsBackground = null;
     _clearActive();
   }
 }

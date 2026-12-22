@@ -6612,6 +6612,10 @@ const Map<String, String> kIt = {
       "Velocità di lettura",
   "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
       "Quanto velocemente «Leggi ad alta voce» legge le notizie. Le velocità molto alte (3x, 4x) dipendono dalla voce del dispositivo. Salvato su questo dispositivo.",
+  "Keep reading in the background":
+      "Continua a leggere in background",
+  "On a phone, Read it keeps reading the story when you go Home or turn the screen off, with a notification to stop it. Opening another page or a video still stops it. Saved on this device.":
+      "Sul telefono, «Leggi ad alta voce» continua a leggere la notizia quando torni alla schermata Home o spegni lo schermo, con una notifica per interromperla. Aprire un'altra pagina o un video la interrompe comunque. Salvato su questo dispositivo.",
   "Volume up":
       "Alza volume",
   "Volume down":
