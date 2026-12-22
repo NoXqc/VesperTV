@@ -7290,8 +7290,6 @@ const Map<String, String> kEl = {
   // V-Pulse
   "V-Pulse": "V-Pulse",
   "Looking for live games…": "Αναζήτηση ζωντανών αγώνων…",
-  "All my leagues": "Όλα τα πρωταθλήματά μου",
-  "V-Pulse: always show the games": "V-Pulse: να εμφανίζονται πάντα οι αγώνες",
   "V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.": "Το V-Pulse αλλάζει ανάμεσα στους ζωντανούς αγώνες σε πλήρη οθόνη. Οι κάρτες κρύβονται μετά από 5 δευτερόλεπτα, γιατί τα κανάλια δείχνουν εκεί το δικό τους σκορ. Ενεργό = παραμένουν. Αποθηκεύεται για αυτό το προφίλ.",
   "PENALTIES": "ΠΕΝΑΛΤΙ",
   "SHOOTOUT": "ΠΕΝΑΛΤΙ",
@@ -7309,12 +7307,21 @@ const Map<String, String> kEl = {
   "Pick up to {max} games": "Επιλέξτε έως {max} αγώνες",
   "Pin as main game": "Καρφίτσωμα ως βασικός αγώνας",
   "Pinned as main game": "Καρφιτσωμένο ως βασικός αγώνας",
-  "Which games": "Ποιοι αγώνες",
   "Hide this game": "Απόκρυψη αυτού του αγώνα",
   "A Nuvio or Strand collections file (.json)": "Ένα αρχείο συλλογών Nuvio ή Strand (.json)",
   "{found} of {n} tiles ready": "{found} από {n} πλακίδια έτοιμα",
   "Add your TMDB API key in Settings > Media Hub > TMDB to load these tiles.":
       "Πρόσθεσε το κλειδί TMDB API στις Ρυθμίσεις > Media Hub > TMDB για να φορτώσουν αυτά τα πλακίδια.",
+  "Always show the games": "Να εμφανίζονται πάντα οι αγώνες",
+  "Switch channel": "Αλλαγή καναλιού",
+  "Choose whether moving along the game cards switches the channel after a brief pause, or waits until you press OK. Saved for this viewer.": "Επίλεξε αν η μετακίνηση στις κάρτες αγώνων αλλάζει κανάλι μετά από μικρή παύση ή περιμένει να πατήσεις OK. Αποθηκεύεται για αυτό το προφίλ.",
+  "When resting on a card": "Με παύση σε μια κάρτα",
+  "Switches automatically after a brief pause": "Αλλάζει αυτόματα μετά από μικρή παύση",
+  "When pressing OK": "Με πάτημα OK",
+  "Browse cards freely, then press OK to switch": "Περιηγήσου ελεύθερα στις κάρτες και πάτα OK για αλλαγή",
+  "Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.": "Με ποιους ζωντανούς αγώνες ανοίγει το V-Pulse. Μπορείς επίσης να αλλάζεις ανάμεσα στο αγαπημένο πρωτάθλημα, όλα τα πρωταθλήματα ή ένα πρωτάθλημα κρατώντας πατημένο το Κάτω στο V-Pulse. Αποθηκεύεται για αυτό το προφίλ.",
+  "Every live game in your Sports Trak leagues": "Κάθε ζωντανός αγώνας στα πρωταθλήματα Sports Trak σου",
+  "Star a league in Edit leagues first": "Βάλε πρώτα αστέρι σε ένα πρωτάθλημα στην Επεξεργασία πρωταθλημάτων",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

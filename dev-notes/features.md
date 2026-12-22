@@ -2781,8 +2781,10 @@ with a matched channel show**.
     `MultiviewSports.sortTodaysGames` with `PlayerScreen(vPulse: true)`).
   - Assignable to a **player arrow only** (`opt:v_pulse` in `PlayerArrow.actions`, `Settings > Backup & devices > Remote`;
     not in `RemoteAction.all` spare remote buttons).
-  - `Settings > Sports Trak > Channels > V-Pulse: always show the games` (`vesper_v_pulse_always_show`, off by default,
-    per profile, synced via `profile_keys.dart`).
+  - `Settings > Sports Trak > V-Pulse` (Antigravity, 2026-12-21; per profile, synced via `profile_keys.dart`): `Always show
+    the games` (`vesper_v_pulse_always_show`, off), `Switch channel` (`vesper_v_pulse_switch_on_click`, off = 0.7 s rest; on =
+    only OK switches, the browsed card is dropped after 5 s idle), `Leagues` (`vesper_v_pulse_favorite_league`, off = all;
+    on = opens on the starred league, `favoriteSportsLeague`).
 - **Remote keys (`VPulseKeys` in `lib/services/v_pulse_session.dart`, `VPulsePlayer.pulseBack` in `lib/screens/v_pulse_player.dart`):**
   - `Left` / `Right`: `session.step(-1 / 1)`; held arrows throttle at `_stepGap = 160 ms`.
   - `OK` (`select`, `enter`, `numpadEnter`, `gameButtonA`): tap = `goNow()` (switches immediately when targeting another
@@ -2793,7 +2795,8 @@ with a matched channel show**.
     `idle = 6 s`, or `idlePicking = 15 s` on sub-pages: `Add to Multiview` up to 4 games, `Game stats` with Watch on
     channel pick, `Change channel` when the game has 2+ channels — lists deduplicated matches best-first with
     `controller.channelOf` marked and calls `chooseChannel` to switch and remember it for that game, `Highlights` on
-    `ended` games when `!kAppStoreBinary`, `Pin as main game`, `Which games` = `All my leagues` + live leagues,
+    `ended` games when `!kAppStoreBinary`, `Pin as main game`, `Leagues` = `All leagues`, the starred `Favourite league`, live leagues (opens straight
+    away when the league shown has no live game),
     `Hide this game`).
   - `Back`: `pulseBack()` hides the strip first when `stripVisible && !alwaysShow`, else leaves V-Pulse staying on the
     game. Opening another channel outside V-Pulse (`CH+` / `CH-`, number keys, AI: `!session.owns(channelId)`) ends it.

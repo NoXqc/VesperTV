@@ -490,4 +490,109 @@ void main() {
       expect(s.games.map((g) => g.id), isNot(contains('eng.1:2')));
     });
   });
+
+  test(
+      'switchOnClick: browsing cards never auto-switches; OK switches; idle hides strip',
+      () {
+    fakeAsync((t) {
+      final t0 = DateTime(2026, 12, 21, 15, 20);
+      var always = false;
+      final played = <String>[];
+      final s = VPulseSession(
+        feed: () async => [_g('1'), _g('2'), _g('3')],
+        play: (c) => played.add(c.id),
+        alwaysShow: () => always,
+        switchOnClick: () => true,
+        now: () => t0,
+      );
+      s.start(_ch('c1'));
+      t.flushMicrotasks();
+
+      // Move right twice: target follows, rest stays 0, channel never swaps.
+      s.step(1);
+      expect(s.targetId, 'eng.1:2');
+      expect(s.rest.value, 0);
+      t.elapse(const Duration(seconds: 2));
+      expect(played, isEmpty);
+      expect(s.playingId, 'eng.1:1');
+      expect(s.targetId, 'eng.1:2');
+
+      // Press OK: switches immediately to target.
+      s.goNow();
+      expect(played, ['c2']);
+      expect(s.playingId, 'eng.1:2');
+      expect(s.targetId, isNull);
+
+      // Browse to another card without clicking OK: hides after 5s and clears target.
+      s.step(1);
+      expect(s.targetId, 'eng.1:3');
+      t.elapse(VPulseSession.hideAfter);
+      expect(s.stripVisible, isFalse);
+      expect(s.targetId, isNull);
+      expect(played, ['c2']);
+
+      // With alwaysShow on, browsing stays visible with target highlighted.
+      always = true;
+      s.step(1);
+      expect(s.targetId, 'eng.1:3');
+      t.elapse(const Duration(seconds: 10));
+      expect(s.stripVisible, isTrue);
+      expect(s.targetId, 'eng.1:3');
+      expect(played, ['c2']);
+
+      s.dispose();
+    });
+  });
+
+  test('initialLeagueId filters on start and scopes nextStart', () {
+    fakeAsync((t) {
+      final t0 = DateTime(2026, 12, 21, 15, 20);
+      final nhlPre = (
+        game: SportsGame(
+            id: 'pre-nhl',
+            league: kSportsLeagues.firstWhere((l) => l.id == 'nhl'),
+            start: t0.add(const Duration(hours: 2)),
+            state: GameState.pre,
+            statusText: '',
+            home: const SportsTeam(
+                id: 'h', name: 'H', shortName: 'H', abbreviation: 'H'),
+            away: const SportsTeam(
+                id: 'a', name: 'A', shortName: 'A', abbreviation: 'A')),
+        matches: [ChannelMatch(_ch('c9'), MatchReason.name, 1)],
+      );
+      final nflPre = (
+        game: SportsGame(
+            id: 'pre-nfl',
+            league: kSportsLeagues.firstWhere((l) => l.id == 'nfl'),
+            start: t0.add(const Duration(hours: 1)),
+            state: GameState.pre,
+            statusText: '',
+            home: const SportsTeam(
+                id: 'h', name: 'H', shortName: 'H', abbreviation: 'H'),
+            away: const SportsTeam(
+                id: 'a', name: 'A', shortName: 'A', abbreviation: 'A')),
+        matches: [ChannelMatch(_ch('c8'), MatchReason.name, 1)],
+      );
+      final s = VPulseSession(
+        feed: () async => [_g('1', league: 'nfl'), nhlPre, nflPre],
+        play: (_) {},
+        initialLeagueId: 'nhl',
+        now: () => t0,
+      );
+      s.start(null);
+      t.flushMicrotasks();
+
+      expect(s.leagueId, 'nhl');
+      expect(s.games, isEmpty);
+      expect(s.nextStart, t0.add(const Duration(hours: 2)));
+      expect(s.leagues.map((l) => l.id), ['nfl']);
+
+      s.showLeague(null);
+      expect(s.games.map((g) => g.game.id), ['1', 'pre-nfl', 'pre-nhl']);
+      expect(s.nextStart, t0.add(const Duration(hours: 1)));
+      expect(s.stripVisible, isTrue);
+
+      s.dispose();
+    });
+  });
 }

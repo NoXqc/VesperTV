@@ -14,7 +14,7 @@ import '../../utils/refined_finish.dart' show GlassBlur;
 import 'pulse_card.dart' show PulseCard, pulseTeamLabel;
 import 'pulse_strip.dart' show PulseStrip;
 
-/// One entry in the V-Pulse menu's "Which games" picker.
+/// One entry in the V-Pulse menu's "Leagues" picker.
 ///
 /// Built by the caller (never derived from [PulseController.games], since
 /// picking a single league hides the other leagues from [PulseController.games]).
@@ -24,11 +24,15 @@ class PulseFilterChoice {
     required this.id,
     required this.label,
     this.subtitle,
+    this.starred = false,
   });
 
   final String id;
   final String label;
   final String? subtitle;
+
+  /// Marks the viewer's starred favourite league from Sports Trak.
+  final bool starred;
 }
 
 /// Opens [PulseMenu] over the live player: a pill just above the cards, the
@@ -36,12 +40,16 @@ class PulseFilterChoice {
 /// at the bottom of the screen. A menu in the middle of the screen hides the
 /// match").
 ///
+/// When [game] is null (e.g. the active league filter currently has no live
+/// games), opens directly on the Leagues picker so the viewer can switch back
+/// to All leagues.
+///
 /// No live blur over moving video, and no `SwallowHeldActivate` (the player
 /// handles held Down via `HeldKeySwallow`).
 Future<void> showPulseMenu(
   BuildContext context, {
   required PulseController controller,
-  required PulseGame game,
+  PulseGame? game,
   void Function(String id)? onHighlights,
   Future<bool>? liveHighlights,
   List<PulseFilterChoice> filterChoices = const [],
@@ -94,7 +102,7 @@ enum _MenuPage { main, multiview, filter, channel }
 /// - Highlights (`onHighlights != null`, and the game ended or has clips
 ///   already: `liveHighlights`)
 /// - Pin as main game (`pin`)
-/// - Which games (shown when `onFilter != null` and `filterChoices` non-empty)
+/// - Leagues (shown when `onFilter != null` and `filterChoices` non-empty)
 /// - Hide this game (`hide`)
 ///
 /// A choice closes the menu first, then acts: an action that opens a window
@@ -106,7 +114,7 @@ class PulseMenu extends StatefulWidget {
   const PulseMenu({
     super.key,
     required this.controller,
-    required this.game,
+    this.game,
     required this.onClose,
     this.onHighlights,
     this.liveHighlights,
@@ -125,7 +133,10 @@ class PulseMenu extends StatefulWidget {
   static const idlePicking = Duration(seconds: 15);
 
   final PulseController controller;
-  final PulseGame game;
+
+  /// Target game; null opens directly on the Leagues picker when the current
+  /// league filter has no live games.
+  final PulseGame? game;
   final VoidCallback onClose;
 
   /// Optional callback for Highlights; when null (e.g. App Store builds), the
@@ -136,8 +147,8 @@ class PulseMenu extends StatefulWidget {
   /// opens, the button comes when they are there.
   final Future<bool>? liveHighlights;
 
-  /// Caller-supplied choices for "Which games" (all leagues, one league, My
-  /// Teams first, etc.).
+  /// Caller-supplied choices for "Leagues" (All leagues, Favourite league,
+  /// individual live leagues).
   final List<PulseFilterChoice> filterChoices;
   final String? selectedFilterId;
   final void Function(String filterId)? onFilter;
@@ -147,8 +158,8 @@ class PulseMenu extends StatefulWidget {
 }
 
 class _PulseMenuState extends State<PulseMenu> {
-  late PulseGame _game;
-  _MenuPage _page = _MenuPage.main;
+  PulseGame? _game;
+  late _MenuPage _page;
 
   final FocusScopeNode _scopeNode = FocusScopeNode();
   final FocusNode _multiviewRowNode = FocusNode();
@@ -170,9 +181,19 @@ class _PulseMenuState extends State<PulseMenu> {
   void initState() {
     super.initState();
     _game = widget.game;
-    _pickedMultiviewIds.add(_game.id);
+    _page = _game == null ? _MenuPage.filter : _MenuPage.main;
+    if (_game case final g?) {
+      _pickedMultiviewIds.add(g.id);
+    }
     widget.controller.addListener(_onControllerChanged);
-    _focusSoon(_multiviewRowNode);
+    if (_page == _MenuPage.filter && widget.filterChoices.isNotEmpty) {
+      final selected = widget.filterChoices
+          .where((c) => c.id == widget.selectedFilterId)
+          .firstOrNull;
+      _focusSoon(_filterNodeFor((selected ?? widget.filterChoices.first).id));
+    } else {
+      _focusSoon(_multiviewRowNode);
+    }
     _used();
     widget.liveHighlights?.then((some) {
       if (some && mounted) setState(() => _liveClips = true);
@@ -202,11 +223,12 @@ class _PulseMenuState extends State<PulseMenu> {
       oldWidget.controller.removeListener(_onControllerChanged);
       widget.controller.addListener(_onControllerChanged);
     }
-    if (oldWidget.game.id != widget.game.id) {
+    if (oldWidget.game?.id != widget.game?.id) {
       _game = widget.game;
-      _pickedMultiviewIds
-        ..clear()
-        ..add(_game.id);
+      _pickedMultiviewIds.clear();
+      if (_game case final g?) {
+        _pickedMultiviewIds.add(g.id);
+      }
     }
   }
 
@@ -237,8 +259,12 @@ class _PulseMenuState extends State<PulseMenu> {
 
   void _onControllerChanged() {
     if (!mounted) return;
-    final fresh =
-        widget.controller.games.where((g) => g.id == _game.id).firstOrNull;
+    final currentGame = _game;
+    final fresh = currentGame == null
+        ? null
+        : widget.controller.games
+            .where((g) => g.id == currentGame.id)
+            .firstOrNull;
     final wasHighlightsVisible = _showHighlights;
     if (fresh != null) {
       _game = fresh;
@@ -250,10 +276,10 @@ class _PulseMenuState extends State<PulseMenu> {
     // Keep Multiview focus anchored if a secondary candidate disappeared while
     // focused.
     var needsMultiviewRefocus = false;
-    if (_page == _MenuPage.multiview) {
+    if (_page == _MenuPage.multiview && _game != null) {
       final candidateIds = _multiviewCandidates().map((g) => g.id).toSet();
       _pickedMultiviewIds.removeWhere(
-        (id) => id != _game.id && !candidateIds.contains(id),
+        (id) => id != _game!.id && !candidateIds.contains(id),
       );
       for (final entry in _multiviewItemNodes.entries) {
         if (entry.value.hasFocus && !candidateIds.contains(entry.key)) {
@@ -265,7 +291,7 @@ class _PulseMenuState extends State<PulseMenu> {
 
     // Keep Change channel focus anchored if the focused channel disappeared.
     var needsChannelRefocus = false;
-    if (_page == _MenuPage.channel) {
+    if (_page == _MenuPage.channel && _game != null) {
       final channelIds = {for (final c in _channelChoices()) c.id};
       for (final entry in _channelItemNodes.entries) {
         if (entry.value.hasFocus && !channelIds.contains(entry.key)) {
@@ -288,13 +314,13 @@ class _PulseMenuState extends State<PulseMenu> {
       _focusSoon(_statsRowNode);
     } else if (needsMultiviewRefocus) {
       _focusSoon(_multiviewConfirmNode);
-    } else if (needsChannelRefocus) {
+    } else if (needsChannelRefocus && _game != null) {
       final choices = _channelChoices();
       if (choices.isEmpty) {
         _openPage(_MenuPage.main);
         _focusSoon(_statsRowNode);
       } else {
-        final currentId = widget.controller.channelOf(_game.id)?.id;
+        final currentId = widget.controller.channelOf(_game!.id)?.id;
         final target = choices.where((c) => c.id == currentId).firstOrNull ??
             choices.first;
         _focusSoon(_channelNodeFor(target.id));
@@ -305,12 +331,14 @@ class _PulseMenuState extends State<PulseMenu> {
   /// Distinct channels for [_game], best first. If the game plays on a channel
   /// picked elsewhere (not in `matches`), it comes first.
   List<Channel> _channelChoices() {
+    final g = _game;
+    if (g == null) return const [];
     final list = <Channel>[];
     final seen = <String>{};
-    for (final m in _game.live.matches) {
+    for (final m in g.live.matches) {
       if (seen.add(m.channel.id)) list.add(m.channel);
     }
-    final current = widget.controller.channelOf(_game.id);
+    final current = widget.controller.channelOf(g.id);
     if (current != null && seen.add(current.id)) {
       list.insert(0, current);
     }
@@ -320,17 +348,20 @@ class _PulseMenuState extends State<PulseMenu> {
   bool get _showChannel => _channelChoices().length >= 2;
 
   bool get _showHighlights =>
+      _game != null &&
       widget.onHighlights != null &&
-      (_liveClips || _game.badge == PulseBadge.ended);
+      (_liveClips || _game!.badge == PulseBadge.ended);
 
   bool get _showFilter =>
       widget.onFilter != null && widget.filterChoices.isNotEmpty;
 
   List<PulseGame> _multiviewCandidates() {
-    final list = <PulseGame>[_game];
-    final seen = <String>{_game.id};
-    for (final g in widget.controller.games) {
-      if (seen.add(g.id)) list.add(g);
+    final g = _game;
+    if (g == null) return const [];
+    final list = <PulseGame>[g];
+    final seen = <String>{g.id};
+    for (final item in widget.controller.games) {
+      if (seen.add(item.id)) list.add(item);
     }
     return list;
   }
@@ -378,9 +409,10 @@ class _PulseMenuState extends State<PulseMenu> {
           }
         }
       case _MenuPage.channel:
+        final g = _game;
         final choices = _channelChoices();
-        if (choices.isNotEmpty) {
-          final currentId = widget.controller.channelOf(_game.id)?.id;
+        if (g != null && choices.isNotEmpty) {
+          final currentId = widget.controller.channelOf(g.id)?.id;
           final target = choices.where((c) => c.id == currentId).firstOrNull ??
               choices.first;
           final node = _channelItemNodes[target.id];
@@ -392,17 +424,17 @@ class _PulseMenuState extends State<PulseMenu> {
   }
 
   void _handleBack() {
-    if (_page == _MenuPage.multiview) {
+    if (_page == _MenuPage.multiview && _game != null) {
       _openPage(_MenuPage.main);
       _focusSoon(_multiviewRowNode);
       return;
     }
-    if (_page == _MenuPage.filter) {
+    if (_page == _MenuPage.filter && _game != null) {
       _openPage(_MenuPage.main);
       _focusSoon(_filterRowNode);
       return;
     }
-    if (_page == _MenuPage.channel) {
+    if (_page == _MenuPage.channel && _game != null) {
       _openPage(_MenuPage.main);
       _focusSoon(_showChannel ? _channelRowNode : _statsRowNode);
       return;
@@ -411,7 +443,9 @@ class _PulseMenuState extends State<PulseMenu> {
   }
 
   void _openMultiviewPicker() {
-    _pickedMultiviewIds.add(_game.id);
+    final g = _game;
+    if (g == null) return;
+    _pickedMultiviewIds.add(g.id);
     _openPage(_MenuPage.multiview);
     final candidates = _multiviewCandidates();
     // Focus the second game if available so the user can immediately tick it,
@@ -433,10 +467,11 @@ class _PulseMenuState extends State<PulseMenu> {
   }
 
   void _openChannelPicker() {
+    final g = _game;
     final choices = _channelChoices();
-    if (choices.length < 2) return;
+    if (g == null || choices.length < 2) return;
     _openPage(_MenuPage.channel);
-    final currentId = widget.controller.channelOf(_game.id)?.id;
+    final currentId = widget.controller.channelOf(g.id)?.id;
     final target =
         choices.where((c) => c.id == currentId).firstOrNull ?? choices.first;
     _focusSoon(_channelNodeFor(target.id));
@@ -469,7 +504,11 @@ class _PulseMenuState extends State<PulseMenu> {
     final id = widget.selectedFilterId;
     if (id == null) return null;
     for (final c in widget.filterChoices) {
-      if (c.id == id) return c.label;
+      if (c.id == id) {
+        return c.starred && (c.subtitle?.isNotEmpty ?? false)
+            ? c.subtitle
+            : c.label;
+      }
     }
     return null;
   }
@@ -499,6 +538,7 @@ class _PulseMenuState extends State<PulseMenu> {
 
   void _move(int by) {
     final nodes = _nodes;
+    if (nodes.isEmpty) return;
     final at = nodes.indexWhere((n) => n.hasFocus);
     if (at < 0) {
       _ensureFocusSomewhere();
@@ -518,88 +558,92 @@ class _PulseMenuState extends State<PulseMenu> {
 
   /// The small line over the pill: the game, or what to pick.
   String _title() => switch (_page) {
-        _MenuPage.main => _gameLabel(_game.game),
+        _MenuPage.main =>
+          _game == null ? tr('Leagues') : _gameLabel(_game!.game),
         _MenuPage.multiview => '${tr('Add to Multiview')} · '
               '${tr('Pick up to {max} games', {
                 'max': PulseMenu.maxMultiviewGames
               })}',
-        _MenuPage.filter => tr('Which games'),
+        _MenuPage.filter => tr('Leagues'),
         _MenuPage.channel => tr('Change channel'),
       };
 
-  List<Widget> _mainButtons() => [
+  List<Widget> _mainButtons() {
+    final g = _game;
+    if (g == null) return const [];
+    return [
+      _PulseMenuButton(
+        key: const ValueKey('pulse-menu-multiview'),
+        focusNode: _multiviewRowNode,
+        icon: Icons.grid_view_rounded,
+        label: tr('Add to Multiview'),
+        onTap: _openMultiviewPicker,
+      ),
+      _PulseMenuButton(
+        key: const ValueKey('pulse-menu-stats'),
+        focusNode: _statsRowNode,
+        icon: Icons.bar_chart_rounded,
+        label: tr('Game stats'),
+        onTap: () {
+          widget.onClose();
+          widget.controller.openStats(g.id);
+        },
+      ),
+      if (_showChannel)
         _PulseMenuButton(
-          key: const ValueKey('pulse-menu-multiview'),
-          focusNode: _multiviewRowNode,
-          icon: Icons.grid_view_rounded,
-          label: tr('Add to Multiview'),
-          onTap: _openMultiviewPicker,
+          key: const ValueKey('pulse-menu-channel'),
+          focusNode: _channelRowNode,
+          icon: Icons.tv_rounded,
+          label: tr('Change channel'),
+          onTap: _openChannelPicker,
         ),
+      if (_showHighlights)
         _PulseMenuButton(
-          key: const ValueKey('pulse-menu-stats'),
-          focusNode: _statsRowNode,
-          icon: Icons.bar_chart_rounded,
-          label: tr('Game stats'),
+          key: const ValueKey('pulse-menu-highlights'),
+          focusNode: _highlightsRowNode,
+          icon: Icons.play_circle_outline_rounded,
+          label: tr('Highlights'),
           onTap: () {
             widget.onClose();
-            widget.controller.openStats(_game.id);
+            widget.onHighlights!(g.id);
           },
         ),
-        if (_showChannel)
-          _PulseMenuButton(
-            key: const ValueKey('pulse-menu-channel'),
-            focusNode: _channelRowNode,
-            icon: Icons.tv_rounded,
-            label: tr('Change channel'),
-            onTap: _openChannelPicker,
-          ),
-        if (_showHighlights)
-          _PulseMenuButton(
-            key: const ValueKey('pulse-menu-highlights'),
-            focusNode: _highlightsRowNode,
-            icon: Icons.play_circle_outline_rounded,
-            label: tr('Highlights'),
-            onTap: () {
-              widget.onClose();
-              widget.onHighlights!(_game.id);
-            },
-          ),
+      _PulseMenuButton(
+        key: const ValueKey('pulse-menu-pin'),
+        focusNode: _pinRowNode,
+        icon: g.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+        label: g.pinned ? tr('Pinned as main game') : tr('Pin as main game'),
+        on: g.pinned,
+        onTap: () {
+          widget.onClose();
+          widget.controller.pin(g.id);
+        },
+      ),
+      if (_showFilter)
         _PulseMenuButton(
-          key: const ValueKey('pulse-menu-pin'),
-          focusNode: _pinRowNode,
-          icon: _game.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-          label:
-              _game.pinned ? tr('Pinned as main game') : tr('Pin as main game'),
-          on: _game.pinned,
-          onTap: () {
-            widget.onClose();
-            widget.controller.pin(_game.id);
-          },
+          key: const ValueKey('pulse-menu-filter'),
+          focusNode: _filterRowNode,
+          icon: Icons.filter_list_rounded,
+          label: tr('Leagues'),
+          // "All leagues", the first choice, says nothing new and
+          // seven buttons are wide.
+          detail: widget.selectedFilterId == widget.filterChoices.first.id
+              ? null
+              : _selectedFilterLabel(),
+          onTap: _openFilterPicker,
         ),
-        if (_showFilter)
-          _PulseMenuButton(
-            key: const ValueKey('pulse-menu-filter'),
-            focusNode: _filterRowNode,
-            icon: Icons.filter_list_rounded,
-            label: tr('Which games'),
-            // "All my leagues", the first choice, says nothing new and
-            // seven buttons are wide.
-            detail: widget.selectedFilterId == widget.filterChoices.first.id
-                ? null
-                : _selectedFilterLabel(),
-            onTap: _openFilterPicker,
-          ),
-        _PulseMenuButton(
-          key: const ValueKey('pulse-menu-hide'),
-          focusNode: _hideRowNode,
-          icon: Icons.visibility_off_outlined,
-          label: tr('Hide this game'),
-          onTap: () {
-            widget.onClose();
-            widget.controller.hide(_game.id);
-          },
-        ),
-      ];
+      _PulseMenuButton(
+        key: const ValueKey('pulse-menu-hide'),
+        focusNode: _hideRowNode,
+        icon: Icons.visibility_off_outlined,
+        label: tr('Hide this game'),
+        onTap: () {
+          widget.onClose();
+          widget.controller.hide(g.id);
+        },
+      ),
+    ];
+  }
 
   List<Widget> _multiviewButtons() => [
         for (final item in _multiviewCandidates())
@@ -621,9 +665,13 @@ class _PulseMenuState extends State<PulseMenu> {
           _PulseMenuButton(
             key: ValueKey('pulse-menu-filter-${choice.id}'),
             focusNode: _filterNodeFor(choice.id),
-            icon: choice.id == widget.selectedFilterId
-                ? Icons.radio_button_checked_rounded
-                : Icons.radio_button_unchecked_rounded,
+            icon: choice.starred
+                ? (choice.id == widget.selectedFilterId
+                    ? Icons.star_rounded
+                    : Icons.star_outline_rounded)
+                : (choice.id == widget.selectedFilterId
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded),
             label: choice.label,
             detail: choice.subtitle,
             on: choice.id == widget.selectedFilterId,
@@ -635,7 +683,9 @@ class _PulseMenuState extends State<PulseMenu> {
       ];
 
   List<Widget> _channelButtons() {
-    final currentId = widget.controller.channelOf(_game.id)?.id;
+    final g = _game;
+    if (g == null) return const [];
+    final currentId = widget.controller.channelOf(g.id)?.id;
     return [
       for (final channel in _channelChoices())
         _PulseMenuButton(
@@ -649,7 +699,7 @@ class _PulseMenuState extends State<PulseMenu> {
           onTap: () {
             widget.onClose();
             if (channel.id != currentId) {
-              widget.controller.chooseChannel(_game.id, channel);
+              widget.controller.chooseChannel(g.id, channel);
             }
           },
         ),
@@ -658,7 +708,8 @@ class _PulseMenuState extends State<PulseMenu> {
 
   @override
   Widget build(BuildContext context) {
-    final score = _page == _MenuPage.main ? _score(_game.game) : null;
+    final score =
+        _page == _MenuPage.main && _game != null ? _score(_game!.game) : null;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {

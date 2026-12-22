@@ -837,7 +837,7 @@ void main() {
     );
 
     testWidgets(
-      'Which games uses caller filterChoices even when controller.games only has one league',
+      'Leagues uses caller filterChoices even when controller.games only has one league',
       (tester) async {
         final g1 = liveGame('1'); // only eng.1 in controller.games
         final controller = _FakePulseController(
@@ -848,9 +848,13 @@ void main() {
 
         const choices = [
           PulseFilterChoice(id: 'all', label: 'All leagues'),
-          PulseFilterChoice(id: 'eng.1', label: 'Premier League'),
+          PulseFilterChoice(
+            id: 'eng.1',
+            label: 'Favourite league',
+            subtitle: 'EPL',
+            starred: true,
+          ),
           PulseFilterChoice(id: 'nhl', label: 'NHL'),
-          PulseFilterChoice(id: 'my_teams', label: 'My Teams'),
         ];
         final picked = <String>[];
         var closed = 0;
@@ -867,21 +871,65 @@ void main() {
         )));
         await tester.pump();
 
-        expect(find.text('Which games'), findsOneWidget);
-        expect(find.text('Premier League'), findsOneWidget);
+        expect(find.text('Leagues'), findsOneWidget);
+        expect(find.text('EPL'), findsOneWidget);
 
         await _tapMenu(tester, find.byKey(const ValueKey('pulse-menu-filter')));
         await tester.pump();
 
-        // NHL and All leagues appear even though controller.games only has eng.1.
+        // Starred favourite league uses the star icon; NHL and All leagues appear.
         expect(find.text('All leagues'), findsOneWidget);
+        expect(find.text('Favourite league'), findsOneWidget);
+        expect(find.byIcon(Icons.star_rounded), findsOneWidget);
         expect(find.text('NHL'), findsOneWidget);
-        expect(find.text('My Teams'), findsOneWidget);
 
         await _tapMenu(
             tester, find.byKey(const ValueKey('pulse-menu-filter-nhl')));
         await tester.pump();
         expect(picked, ['nhl']);
+        expect(closed, 1);
+      },
+    );
+
+    testWidgets(
+      'filter-only PulseMenu (game == null) opens directly on Leagues picker',
+      (tester) async {
+        final controller = _FakePulseController(games: const []);
+        addTearDown(controller.dispose);
+
+        const choices = [
+          PulseFilterChoice(id: '', label: 'All leagues'),
+          PulseFilterChoice(
+            id: 'nhl',
+            label: 'Favourite league',
+            subtitle: 'NHL',
+            starred: true,
+          ),
+        ];
+        final picked = <String>[];
+        var closed = 0;
+
+        await tester.pumpWidget(_app(Center(
+          child: PulseMenu(
+            controller: controller,
+            game: null,
+            filterChoices: choices,
+            selectedFilterId: 'nhl',
+            onFilter: picked.add,
+            onClose: () => closed++,
+          ),
+        )));
+        await tester.pump();
+
+        expect(find.text('Leagues'), findsOneWidget);
+        expect(find.text('All leagues'), findsOneWidget);
+        expect(find.text('Favourite league'), findsOneWidget);
+        expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+
+        await _tapMenu(
+            tester, find.byKey(const ValueKey('pulse-menu-filter-')));
+        await tester.pump();
+        expect(picked, ['']);
         expect(closed, 1);
       },
     );

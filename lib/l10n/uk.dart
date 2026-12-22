@@ -7144,8 +7144,6 @@ const Map<String, String> kUk = {
   // V-Pulse
   "V-Pulse": "V-Pulse",
   "Looking for live games…": "Пошук матчів наживо…",
-  "All my leagues": "Усі мої ліги",
-  "V-Pulse: always show the games": "V-Pulse: завжди показувати матчі",
   "V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.": "V-Pulse перемикає матчі наживо на весь екран. Картки ховаються через 5 секунд, бо канали показують там власний рахунок. Увімкнено = вони залишаються. Зберігається для цього профілю.",
   "PENALTIES": "ПЕНАЛЬТІ",
   "SHOOTOUT": "БУЛІТИ",
@@ -7163,12 +7161,21 @@ const Map<String, String> kUk = {
   "Pick up to {max} games": "Оберіть до {max} ігор",
   "Pin as main game": "Закріпити як основну гру",
   "Pinned as main game": "Закріплено як основну гру",
-  "Which games": "Які ігри",
   "Hide this game": "Приховати цю гру",
   "A Nuvio or Strand collections file (.json)": "Файл колекцій Nuvio або Strand (.json)",
   "{found} of {n} tiles ready": "{found} із {n} плиток готові",
   "Add your TMDB API key in Settings > Media Hub > TMDB to load these tiles.":
       "Додайте свій ключ TMDB API у Налаштування > Media Hub > TMDB, щоб завантажити ці плитки.",
+  "Always show the games": "Завжди показувати матчі",
+  "Switch channel": "Перемикання каналу",
+  "Choose whether moving along the game cards switches the channel after a brief pause, or waits until you press OK. Saved for this viewer.": "Виберіть, чи переміщення по картках матчів перемикає канал після короткої паузи, чи чекає натискання OK. Збережено для цього профілю.",
+  "When resting on a card": "Після паузи на картці",
+  "Switches automatically after a brief pause": "Перемикає автоматично після короткої паузи",
+  "When pressing OK": "Після натискання OK",
+  "Browse cards freely, then press OK to switch": "Вільно переглядайте картки, а потім натисніть OK для перемикання",
+  "Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.": "Які матчі наживо відкриваються у V-Pulse. Ви також можете будь-коли перемикати улюблену лігу, усі ліги або одну лігу, утримуючи Вниз у V-Pulse. Збережено для цього профілю.",
+  "Every live game in your Sports Trak leagues": "Усі матчі наживо у ваших лігах Sports Trak",
+  "Star a league in Edit leagues first": "Спочатку позначте лігу зірочкою в Редагувати ліги",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

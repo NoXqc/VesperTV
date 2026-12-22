@@ -2026,6 +2026,21 @@ class StorageService {
   Future<void> setVPulseAlwaysShow(bool value) =>
       _prefs.setBool(_vk('vesper_v_pulse_always_show'), value);
 
+  /// V-Pulse: false (default) swaps channel after a brief pause on a card;
+  /// true lets the viewer browse cards freely and requires pressing OK to
+  /// switch channel. Per viewer.
+  bool getVPulseSwitchOnClick() =>
+      _prefs.getBool(_vk('vesper_v_pulse_switch_on_click')) ?? false;
+  Future<void> setVPulseSwitchOnClick(bool value) =>
+      _prefs.setBool(_vk('vesper_v_pulse_switch_on_click'), value);
+
+  /// V-Pulse: false (default) shows all the viewer's Sports Trak leagues;
+  /// true starts on the viewer's starred favourite league. Per viewer.
+  bool getVPulseFavoriteLeagueOnly() =>
+      _prefs.getBool(_vk('vesper_v_pulse_favorite_league')) ?? false;
+  Future<void> setVPulseFavoriteLeagueOnly(bool value) =>
+      _prefs.setBool(_vk('vesper_v_pulse_favorite_league'), value);
+
   bool getSportsHideScores() =>
       _prefs.getBool(_vk(AppConstants.keySportsHideScores)) ?? false;
   bool getSportsMode() =>

@@ -11,6 +11,7 @@ import 'package:nox_iptv/models/game_highlight.dart';
 import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/screens/multiview_screen.dart';
 import 'package:nox_iptv/screens/player_screen.dart';
+import 'package:nox_iptv/screens/settings/settings_catalog.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/game_highlights.dart';
@@ -94,10 +95,10 @@ Channel _ch(String id) => Channel(
     url: 'http://x/$id',
     group: 'S');
 
-LiveGameChannel _g(String n) => (
+LiveGameChannel _g(String n, {String league = 'eng.1'}) => (
       game: SportsGame(
           id: n,
-          league: kSportsLeagues.firstWhere((l) => l.id == 'eng.1'),
+          league: kSportsLeagues.firstWhere((l) => l.id == league),
           start: DateTime(2026, 12, 21, 15),
           state: GameState.live,
           statusText: "20'",
@@ -126,7 +127,9 @@ void main() {
 
   Future<void> run(
       WidgetTester tester, Future<void> Function(_Playback playback) check,
-      {bool vPulse = false, bool early = false}) async {
+      {bool vPulse = false,
+      bool early = false,
+      Future<void> Function(StorageService storage)? configure}) async {
     final platform = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = _Platform();
     addTearDown(() => VideoPlayerPlatform.instance = platform);
@@ -136,6 +139,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = ZapStorage();
     await storage.init();
+    if (configure != null) await configure(storage);
     final prefs = AppPreferences(storage);
     await prefs.init();
     prefs.isTelevision = true;
@@ -529,5 +533,182 @@ void main() {
         'c2'
       ]);
     });
+  });
+
+  testWidgets('click-to-switch setting: browse freely, press OK to switch',
+      (tester) async {
+    await run(
+      tester,
+      configure: (s) => s.setVPulseSwitchOnClick(true),
+      (playback) async {
+        await tester.sendKeyEvent(right);
+        for (var i = 0; i < 15; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(playback.plays, isEmpty,
+            reason: 'click mode never auto-switches on rest');
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(playback.plays, ['c2']);
+      },
+    );
+  });
+
+  testWidgets(
+      'Hold Down > Leagues: Favourite league filters and persists; All restores',
+      (tester) async {
+    MultiviewSports.debugGames = (_) async => [
+          _g('1', league: 'nhl'),
+          _g('2', league: 'nhl'),
+          _g('3', league: 'nfl'),
+        ];
+    await run(
+      tester,
+      configure: (s) => s.setSportsFavoriteLeague('nhl'),
+      (playback) async {
+        final storage = Provider.of<StorageService>(
+            tester.element(find.byType(PlayerScreen)),
+            listen: false);
+        expect(find.byType(PulseCard), findsNWidgets(3));
+
+        await hold(tester, down);
+        expect(find.text('Leagues'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('pulse-menu-filter')));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.text('All leagues'), findsOneWidget);
+        expect(find.text('Favourite league'), findsOneWidget);
+        expect(find.text('NHL'), findsWidgets);
+        expect(find.byIcon(Icons.star_outline_rounded), findsOneWidget);
+        expect(find.text('NFL'), findsWidgets);
+
+        await tester.tap(find.byKey(const ValueKey('pulse-menu-filter-nhl')));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byType(PulseCard), findsNWidgets(2));
+        expect(storage.getVPulseFavoriteLeagueOnly(), isTrue);
+
+        await hold(tester, down);
+        await tester.tap(find.byKey(const ValueKey('pulse-menu-filter')));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('pulse-menu-filter-')));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byType(PulseCard), findsNWidgets(3));
+        expect(storage.getVPulseFavoriteLeagueOnly(), isFalse);
+      },
+    );
+  });
+
+  testWidgets('empty favourite league still opens Leagues picker on Hold Down',
+      (tester) async {
+    MultiviewSports.debugGames = (_) async => [_g('1', league: 'nfl')];
+    await run(
+      tester,
+      early: true,
+      configure: (s) async {
+        await s.setSportsFavoriteLeague('nhl');
+        await s.setVPulseFavoriteLeagueOnly(true);
+      },
+      (playback) async {
+        final storage = Provider.of<StorageService>(
+            tester.element(find.byType(PlayerScreen)),
+            listen: false);
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(find.byType(PulseCard), findsNothing);
+        expect(find.text('No live games on your channels right now'),
+            findsOneWidget);
+
+        await hold(tester, down);
+        expect(find.byType(PulseMenu), findsOneWidget);
+        expect(
+            find.byKey(const ValueKey('pulse-menu-filter-')), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('pulse-menu-filter-')));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byType(PulseCard), findsOneWidget);
+        expect(storage.getVPulseFavoriteLeagueOnly(), isFalse);
+      },
+    );
+  });
+
+  testWidgets(
+      'Settings > Sports Trak has V-Pulse section with always-show, switch mode and leagues',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = ZapStorage();
+    await storage.init();
+    await storage.setSportsFavoriteLeague('nhl');
+    final prefs = AppPreferences(storage);
+    await prefs.init();
+    addTearDown(prefs.dispose);
+
+    late List<SettingsSection> sections;
+    late StateSetter rebuild;
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        Provider<StorageService>.value(value: storage),
+        ChangeNotifierProvider<AppPreferences>.value(value: prefs),
+      ],
+      child: MaterialApp(
+        home: StatefulBuilder(builder: (context, setState) {
+          rebuild = setState;
+          sections = SettingsCatalog(context, refresh: () => setState(() {}))
+              .build()
+              .firstWhere((c) => c.id == 'sports')
+              .sections;
+          return const SizedBox.shrink();
+        }),
+      ),
+    ));
+
+    final channels = sections.firstWhere((s) => s.title == 'Channels');
+    expect(channels.items.any((i) => i.id == 'v_pulse_always_show'), isFalse,
+        reason: 'Always show the games moved into V-Pulse section');
+
+    final vPulse = sections.firstWhere((s) => s.title == 'V-Pulse');
+    expect(vPulse.items.map((i) => i.id).toList(), [
+      'v_pulse_always_show',
+      'v_pulse_switch_mode',
+      'v_pulse_leagues',
+    ]);
+
+    final alwaysShow = vPulse.items[0] as SettingsToggle;
+    expect(alwaysShow.value, isFalse);
+    alwaysShow.onChanged(true);
+    await tester.pump();
+    expect(storage.getVPulseAlwaysShow(), isTrue);
+
+    final switchMode = vPulse.items[1] as SettingsChoice;
+    expect(switchMode.selected, 'swap');
+    switchMode.onPick('click');
+    await tester.pump();
+    expect(storage.getVPulseSwitchOnClick(), isTrue);
+    switchMode.onPick('swap');
+    await tester.pump();
+    expect(storage.getVPulseSwitchOnClick(), isFalse);
+
+    final leagues = vPulse.items[2] as SettingsChoice;
+    expect(leagues.selected, 'all');
+    final favOption = leagues.options.firstWhere((o) => o.value == 'favorite');
+    expect(favOption.subtitle, 'NHL');
+    expect(favOption.dimmed, isFalse);
+    leagues.onPick('favorite');
+    await tester.pump();
+    expect(storage.getVPulseFavoriteLeagueOnly(), isTrue);
+    leagues.onPick('all');
+    await tester.pump();
+    expect(storage.getVPulseFavoriteLeagueOnly(), isFalse);
+
+    await storage.setSportsFavoriteLeague(null);
+    rebuild(() {});
+    await tester.pump();
+    final noFavLeagues = sections
+        .firstWhere((s) => s.title == 'V-Pulse')
+        .items[2] as SettingsChoice;
+    final noFavOption =
+        noFavLeagues.options.firstWhere((o) => o.value == 'favorite');
+    expect(noFavOption.subtitle, 'Star a league in Edit leagues first');
+    expect(noFavOption.dimmed, isTrue);
   });
 }

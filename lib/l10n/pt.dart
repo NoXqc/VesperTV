@@ -7328,8 +7328,6 @@ const Map<String, String> kPt = {
   // V-Pulse
   "V-Pulse": "V-Pulse",
   "Looking for live games…": "À procura de jogos em direto…",
-  "All my leagues": "Todas as minhas ligas",
-  "V-Pulse: always show the games": "V-Pulse: mostrar sempre os jogos",
   "V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.": "O V-Pulse passa de um jogo em direto para outro em ecrã inteiro. Os cartões escondem-se ao fim de 5 segundos, porque os canais mostram ali o seu próprio resultado. Ligado = ficam visíveis. Guardado para este perfil.",
   "PENALTIES": "PENÁLTIS",
   "SHOOTOUT": "DESEMPATE",
@@ -7347,12 +7345,21 @@ const Map<String, String> kPt = {
   "Pick up to {max} games": "Escolha até {max} jogos",
   "Pin as main game": "Fixar como jogo principal",
   "Pinned as main game": "Fixado como jogo principal",
-  "Which games": "Quais jogos",
   "Hide this game": "Ocultar este jogo",
   "A Nuvio or Strand collections file (.json)": "Um ficheiro de coleções Nuvio ou Strand (.json)",
   "{found} of {n} tiles ready": "{found} de {n} mosaicos prontos",
   "Add your TMDB API key in Settings > Media Hub > TMDB to load these tiles.":
       "Adicione a sua chave da API TMDB em Definições > Media Hub > TMDB para carregar estes mosaicos.",
+  "Always show the games": "Mostrar sempre os jogos",
+  "Switch channel": "Mudar de canal",
+  "Choose whether moving along the game cards switches the channel after a brief pause, or waits until you press OK. Saved for this viewer.": "Escolha se percorrer os cartões de jogos muda de canal após uma breve pausa ou aguarda que prima OK. Guardado para este perfil.",
+  "When resting on a card": "Ao parar num cartão",
+  "Switches automatically after a brief pause": "Muda automaticamente após uma breve pausa",
+  "When pressing OK": "Ao premir OK",
+  "Browse cards freely, then press OK to switch": "Percorra os cartões livremente e prima OK para mudar",
+  "Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.": "Com que jogos em direto o V-Pulse abre. Também pode alternar entre a sua liga favorita, todas as ligas ou uma única liga a qualquer momento mantendo premido Baixo no V-Pulse. Guardado para este perfil.",
+  "Every live game in your Sports Trak leagues": "Todos os jogos em direto das suas ligas do Sports Trak",
+  "Star a league in Edit leagues first": "Marque primeiro uma liga com estrela em Editar ligas",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

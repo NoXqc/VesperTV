@@ -16,6 +16,7 @@ import '../services/multiview_sports.dart';
 import '../services/playlist_manager.dart';
 import '../services/sports_channel_matcher.dart';
 import '../services/sports_follows.dart';
+import '../services/sports_service.dart';
 import '../services/storage_service.dart';
 import '../services/v_pulse_session.dart';
 import '../utils/app_store.dart';
@@ -84,6 +85,7 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
     final storage = context.read<StorageService>();
     final playlist = context.read<PlaylistManager>();
     final epg = context.read<EpgService>();
+    final fav = favoriteSportsLeague(storage);
     pulseHideBars();
     final session = VPulseSession(
       feed: () => MultiviewSports.todaysGames(
@@ -99,6 +101,8 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
       onMultiview: (channels) => unawaited(_multiview(channels)),
       hideScores: storage.getSportsHideScores,
       alwaysShow: storage.getVPulseAlwaysShow,
+      switchOnClick: storage.getVPulseSwitchOnClick,
+      initialLeagueId: storage.getVPulseFavoriteLeagueOnly() ? fav?.id : null,
       followedTeams: () => SportsFollows.load(storage).teams.toSet(),
     );
     setState(() {
@@ -284,11 +288,49 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
   Future<void> _menu() async {
     final session = _session;
     if (session == null || _covered) return;
+    final storage = context.read<StorageService>();
+    final fav = favoriteSportsLeague(storage);
+    final filterChoices = [
+      PulseFilterChoice(id: '', label: tr('All leagues')),
+      if (fav != null)
+        PulseFilterChoice(
+          id: fav.id,
+          label: tr('Favourite league'),
+          subtitle: fav.shortName,
+          starred: true,
+        ),
+      for (final l in session.leagues)
+        if (l.id != fav?.id) PulseFilterChoice(id: l.id, label: l.shortName),
+    ];
+    void onFilter(String id) {
+      final next = id.isEmpty ? null : id;
+      session.showLeague(next);
+      if (session.games.isNotEmpty) _raiseCards();
+      if (next == null) {
+        unawaited(storage.setVPulseFavoriteLeagueOnly(false));
+      } else if (fav != null && next == fav.id) {
+        unawaited(storage.setVPulseFavoriteLeagueOnly(true));
+      }
+    }
+
     final id = session.targetId ?? session.playingId;
     final game = session.games.where((g) => g.id == id).firstOrNull ??
         session.games.firstOrNull;
     if (game == null) {
-      session.showStrip();
+      // Filtered to a league with no live games right now: still let Hold Down
+      // open the Leagues picker so the viewer can switch back to All leagues.
+      if (session.leagueId != null || filterChoices.length > 1) {
+        await _over(() => showPulseMenu(
+              context,
+              controller: session,
+              game: null,
+              filterChoices: filterChoices,
+              selectedFilterId: session.leagueId ?? '',
+              onFilter: onFilter,
+            ));
+      } else {
+        session.showStrip();
+      }
       return;
     }
     // What the choice opens runs after the menu closed.
@@ -311,13 +353,9 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
               ? null
               : (id) => highlights =
                   session.games.where((g) => g.id == id).firstOrNull,
-          filterChoices: [
-            PulseFilterChoice(id: '', label: tr('All my leagues')),
-            for (final l in session.leagues)
-              PulseFilterChoice(id: l.id, label: l.name),
-          ],
+          filterChoices: filterChoices,
           selectedFilterId: session.leagueId ?? '',
-          onFilter: (id) => session.showLeague(id.isEmpty ? null : id),
+          onFilter: onFilter,
         ));
     final ended = highlights;
     if (ended == null || !mounted || _session != session) return;
