@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/playlist_profile.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/live_start_hold.dart';
 import 'package:nox_iptv/services/perf_diagnostics.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -98,6 +99,7 @@ void main() {
   });
 
   tearDown(() async {
+    LiveStartHold.reset();
     manager.dispose();
     await catalog.close();
     try {
@@ -156,6 +158,34 @@ void main() {
       expect(loaded(id), n);
     }
     await first;
+  });
+
+  test('a channel starting: the shown list loads, the other profiles\' wait',
+      () async {
+    // 0.8 s of the hold are left.
+    LiveStartHold.now =
+        () => DateTime.now().subtract(const Duration(milliseconds: 11200));
+    LiveStartHold.begin();
+    LiveStartHold.now = DateTime.now;
+    final all = manager.ensureLiveChannelsLoaded();
+    await manager.ensureShownLiveChannelsLoaded();
+    expect(loaded('shown'), 250);
+    if (LiveStartHold.active) expect(loaded('pa'), 0);
+    await all;
+    expect(LiveStartHold.active, isFalse);
+    for (final (id, n) in _lists) {
+      expect(loaded(id), n);
+    }
+  });
+
+  test('a channel starting with every list in: nobody waits', () async {
+    await manager.ensureLiveChannelsLoaded();
+    LiveStartHold.begin();
+    final watch = Stopwatch()..start();
+    // The player's side panel, Search, Sports Trak.
+    await manager.ensureLiveChannelsLoaded();
+    expect(LiveStartHold.active, isTrue);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
   });
 
   test('a profile that sees every playlist: all loaded, in playlist order',

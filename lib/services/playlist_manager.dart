@@ -3194,8 +3194,9 @@ class PlaylistManager extends ChangeNotifier {
           if (!shownDone.isCompleted) shownDone.complete();
           continue;
         }
-        // Nobody on screen waits for another profile's list.
-        if (!shownPart && LiveStartHold.active) {
+        // Nobody on screen waits for another profile's list. Only a real load:
+        // the side panel, Search, Sports Trak... wait for this run.
+        if (!shownPart && next.liveLoadDue && LiveStartHold.active) {
           await LiveStartHold.clear('a list for another profile');
           continue; // The order may have changed meanwhile.
         }

@@ -1875,6 +1875,15 @@ class PlaylistSession {
         PerfDiagnostics.task('liveLoad', _loadLiveChannelsOnce);
   }
 
+  /// [ensureLiveChannelsLoaded] would start a load now.
+  bool get liveLoadDue {
+    final wait = liveRetryAfter;
+    return isXtream &&
+        liveChannels.isEmpty &&
+        liveChannelsFuture == null &&
+        (wait == null || !clock().isBefore(wait));
+  }
+
   /// The wait after the first, second and every later failed load in a row.
   static const _liveRetrySteps = [
     Duration(seconds: 30),
