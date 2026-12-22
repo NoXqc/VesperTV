@@ -31,10 +31,14 @@ class VPulseSession extends ChangeNotifier implements PulseController {
     this.onChannelChosen,
     bool Function()? hideScores,
     bool Function()? alwaysShow,
+    bool Function()? switchOnClick,
+    String? initialLeagueId,
     Set<FollowedTeam> Function()? followedTeams,
     DateTime Function()? now,
   })  : _hideScores = hideScores ?? _no,
         _alwaysShow = alwaysShow ?? _no,
+        _switchOnClick = switchOnClick ?? _no,
+        _leagueId = initialLeagueId,
         _followedTeams = followedTeams ?? _none,
         _now = now ?? DateTime.now;
 
@@ -66,6 +70,7 @@ class VPulseSession extends ChangeNotifier implements PulseController {
 
   final bool Function() _hideScores;
   final bool Function() _alwaysShow;
+  final bool Function() _switchOnClick;
   final Set<FollowedTeam> Function() _followedTeams;
   final DateTime Function() _now;
 
@@ -150,7 +155,7 @@ class VPulseSession extends ChangeNotifier implements PulseController {
   /// The league shown (null = all of the viewer's).
   String? get leagueId => _leagueId;
 
-  /// The leagues with a live game, for the menu's Which games.
+  /// The leagues with a live game, for the menu's Leagues picker.
   List<SportsLeague> get leagues => {
         for (final l in _latest)
           if (l.game.state == GameState.live && l.matches.isNotEmpty)
@@ -162,6 +167,7 @@ class VPulseSession extends ChangeNotifier implements PulseController {
     DateTime? next;
     for (final l in _latest) {
       if (l.game.state != GameState.pre) continue;
+      if (_leagueId != null && l.game.league.id != _leagueId) continue;
       if (next == null || l.game.start.isBefore(next)) next = l.game.start;
     }
     return next;
@@ -325,7 +331,9 @@ class VPulseSession extends ChangeNotifier implements PulseController {
     _hideTimer = Timer(hideAfter, () {
       // "Looking for live games" stays until there is an answer.
       if (_games.isEmpty && !_loaded) return;
-      if (_target == null) hideStrip();
+      // Never hide mid-rest while auto-switching; in click mode, hide after
+      // inactivity and drop the browsed target.
+      if (_restTimer == null) hideStrip();
     });
   }
 
@@ -346,18 +354,20 @@ class VPulseSession extends ChangeNotifier implements PulseController {
     final id = _games[to].id;
     if (id != _playing) {
       _target = id;
-      final clock = Stopwatch()..start();
-      var ticks = 0;
-      _restTimer = Timer.periodic(_restTick, (_) {
-        ticks++;
-        final done = ticks * _restTick.inMilliseconds;
-        _rest.value =
-            (done / restTime.inMilliseconds).clamp(0.0, 1.0).toDouble();
-        // A box too busy for its timers still waits the real time.
-        if (done >= restTime.inMilliseconds || clock.elapsed >= restTime) {
-          goNow();
-        }
-      });
+      if (!_switchOnClick()) {
+        final clock = Stopwatch()..start();
+        var ticks = 0;
+        _restTimer = Timer.periodic(_restTick, (_) {
+          ticks++;
+          final done = ticks * _restTick.inMilliseconds;
+          _rest.value =
+              (done / restTime.inMilliseconds).clamp(0.0, 1.0).toDouble();
+          // A box too busy for its timers still waits the real time.
+          if (done >= restTime.inMilliseconds || clock.elapsed >= restTime) {
+            goNow();
+          }
+        });
+      }
     }
     showStrip();
   }
@@ -536,11 +546,12 @@ class VPulseSession extends ChangeNotifier implements PulseController {
     _rebuild();
   }
 
-  /// Which games: one league, or all (null).
+  /// Leagues filter: one league, or all (null).
   void showLeague(String? id) {
     _leagueId = id;
     _dropTarget();
     _rebuild();
+    showStrip();
   }
 
   @override

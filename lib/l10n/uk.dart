@@ -7150,6 +7150,16 @@ const Map<String, String> kUk = {
   "Pinned as main game": "Закріплено як основну гру",
   "Which games": "Які ігри",
   "Hide this game": "Приховати цю гру",
+  "Always show the games": "Завжди показувати матчі",
+  "Switch channel": "Перемикання каналу",
+  "Choose whether moving along the game cards switches the channel after a brief pause, or waits until you press OK. Saved for this viewer.": "Виберіть, чи переміщення по картках матчів перемикає канал після короткої паузи, чи чекає натискання OK. Збережено для цього профілю.",
+  "When resting on a card": "Після паузи на картці",
+  "Switches automatically after a brief pause": "Перемикає автоматично після короткої паузи",
+  "When pressing OK": "Після натискання OK",
+  "Browse cards freely, then press OK to switch": "Вільно переглядайте картки, а потім натисніть OK для перемикання",
+  "Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.": "Які матчі наживо відкриваються у V-Pulse. Ви також можете будь-коли перемикати улюблену лігу, усі ліги або одну лігу, утримуючи Вниз у V-Pulse. Збережено для цього профілю.",
+  "Every live game in your Sports Trak leagues": "Усі матчі наживо у ваших лігах Sports Trak",
+  "Star a league in Edit leagues first": "Спочатку позначте лігу зірочкою в Редагувати ліги",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

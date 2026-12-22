@@ -7332,6 +7332,16 @@ const Map<String, String> kIt = {
   "Pinned as main game": "Fissata come partita principale",
   "Which games": "Quali partite",
   "Hide this game": "Nascondi questa partita",
+  "Always show the games": "Mostra sempre le partite",
+  "Switch channel": "Cambia canale",
+  "Choose whether moving along the game cards switches the channel after a brief pause, or waits until you press OK. Saved for this viewer.": "Scegli se spostandoti tra le schede delle partite il canale cambia dopo una breve pausa oppure aspetta che premi OK. Salvato per questo profilo.",
+  "When resting on a card": "Sostando su una scheda",
+  "Switches automatically after a brief pause": "Cambia automaticamente dopo una breve pausa",
+  "When pressing OK": "Premendo OK",
+  "Browse cards freely, then press OK to switch": "Scorri liberamente le schede, poi premi OK per cambiare",
+  "Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.": "Con quali partite in diretta si apre V-Pulse. Puoi anche passare tra il campionato preferito, tutti i campionati o un singolo campionato in qualsiasi momento tenendo premuto Giù in V-Pulse. Salvato per questo profilo.",
+  "Every live game in your Sports Trak leagues": "Tutte le partite in diretta dei tuoi campionati Sports Trak",
+  "Star a league in Edit leagues first": "Aggiungi prima una stella a un campionato in Modifica campionati",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

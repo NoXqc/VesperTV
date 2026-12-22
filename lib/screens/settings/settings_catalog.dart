@@ -17,6 +17,7 @@ import '../../services/playlist_wireguard.dart';
 import '../../models/playlist_profile.dart';
 import '../../services/aether/player_engine.dart';
 import '../../services/sports_helper.dart';
+import '../../services/sports_service.dart';
 import '../../services/app_preferences.dart';
 import '../../services/archive_service.dart';
 import '../../services/audio_delay.dart';
@@ -1982,6 +1983,7 @@ class SettingsCatalog {
         (p.owner == null || p.owner == viewer);
     final preferredGone =
         preferred != null && !playlists.any((p) => p.id == preferred && on(p));
+    final favLeague = favoriteSportsLeague(_storage);
     return SettingsCategory(
       id: 'sports',
       icon: Icons.sports,
@@ -2146,17 +2148,57 @@ class SettingsCatalog {
                 value: !_storage.getSportsHideRedZone(),
                 onChanged: (v) =>
                     _saveViewer(() => _storage.setSportsHideRedZone(!v))),
-            if (vPulseSupported)
+          ]),
+          if (vPulseSupported)
+            SettingsSection(title: tr('V-Pulse'), [
               SettingsToggle(
                   id: 'v_pulse_always_show',
                   icon: Icons.bolt,
-                  title: tr('V-Pulse: always show the games'),
+                  title: tr('Always show the games'),
                   help: tr(
                       'V-Pulse flips through the live games in full screen. Its game cards hide after 5 seconds, because channels show their own score there. On = they stay. Saved for this viewer.'),
                   value: _storage.getVPulseAlwaysShow(),
                   onChanged: (v) =>
                       _saveViewer(() => _storage.setVPulseAlwaysShow(v))),
-          ]),
+              SettingsChoice(
+                  id: 'v_pulse_switch_mode',
+                  icon: Icons.swap_horiz,
+                  title: tr('Switch channel'),
+                  help: tr(
+                      'Choose whether moving along the game cards switches the channel after a brief pause, or waits until you press OK. Saved for this viewer.'),
+                  options: [
+                    SettingsOption('swap', tr('When resting on a card'),
+                        subtitle:
+                            tr('Switches automatically after a brief pause')),
+                    SettingsOption('click', tr('When pressing OK'),
+                        subtitle:
+                            tr('Browse cards freely, then press OK to switch')),
+                  ],
+                  selected:
+                      _storage.getVPulseSwitchOnClick() ? 'click' : 'swap',
+                  onPick: (v) => _saveViewer(
+                      () => _storage.setVPulseSwitchOnClick(v == 'click'))),
+              SettingsChoice(
+                  id: 'v_pulse_leagues',
+                  icon: Icons.filter_list,
+                  title: tr('Leagues'),
+                  help: tr(
+                      'Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.'),
+                  options: [
+                    SettingsOption('all', tr('All leagues'),
+                        subtitle:
+                            tr('Every live game in your Sports Trak leagues')),
+                    SettingsOption('favorite', tr('Favourite league'),
+                        subtitle: favLeague?.name ??
+                            tr('Star a league in Edit leagues first'),
+                        dimmed: favLeague == null),
+                  ],
+                  selected: _storage.getVPulseFavoriteLeagueOnly()
+                      ? 'favorite'
+                      : 'all',
+                  onPick: (v) => _saveViewer(() =>
+                      _storage.setVPulseFavoriteLeagueOnly(v == 'favorite'))),
+            ]),
           // ESPN refuses most VPN servers (Reddit vpnify, Discord NordVPN,
           // 2026-12-03): the Sports helper add-on fetches the scores outside
           // the VPN for Sports Trak alone (SportsHelper).
