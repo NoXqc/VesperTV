@@ -118,6 +118,13 @@ Future<void> _press(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.pumpAndSettle();
 }
 
+/// From the rail's first entry, Movies.
+Future<void> _openCollections(WidgetTester tester) async {
+  await _press(tester, LogicalKeyboardKey.arrowDown);
+  await _press(tester, LogicalKeyboardKey.arrowDown);
+  await _press(tester, LogicalKeyboardKey.enter);
+}
+
 String? get _focused => FocusManager.instance.primaryFocus?.debugLabel;
 
 /// The focused poster's title.
@@ -143,7 +150,7 @@ Widget _app(ArchiveService service, StorageService storage, Widget home,
     );
 
 void main() {
-  testWidgets('tiles after the rows they replace; OK opens the page',
+  testWidgets('the tiles are a page of their own; OK opens a tile',
       (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     tester.view.physicalSize = const Size(1280, 720);
@@ -154,14 +161,17 @@ void main() {
     await tester.pumpWidget(_app(service, storage, const ArchiveScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Streaming'), findsOneWidget);
-    expect(find.byType(CollectionTile), findsNWidgets(2));
+    expect(find.byType(CollectionTile), findsNothing);
     expect(find.text('Popular'), findsWidgets,
         reason: 'a catalog in no collection stays a row (and a bar jump)');
     expect(find.text('Netflix Movies'), findsNothing,
         reason: 'the tiles hold their catalogs');
 
-    // Rail -> the first row, the tiles.
+    // Rail: Movies, TV Shows, Collections -> the tiles.
+    await _openCollections(tester);
+    expect(find.text('Streaming'), findsOneWidget);
+    expect(find.byType(CollectionTile), findsNWidgets(2));
+    expect(find.text('Popular'), findsNothing);
     await _press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focused, 'archive-card');
     expect(find.text('Streaming · 2 catalogs'), findsOneWidget,
@@ -190,7 +200,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HubFolderScreen), findsNothing);
     await service.setCollectionsHideRows(false);
-    await tester.pumpAndSettle();
+    await _press(tester, LogicalKeyboardKey.arrowLeft);
+    await _press(tester, LogicalKeyboardKey.arrowLeft);
+    await _press(tester, LogicalKeyboardKey.arrowUp);
+    await _press(tester, LogicalKeyboardKey.arrowUp);
+    await _press(tester, LogicalKeyboardKey.enter);
     expect(find.text('Netflix Movies'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox());
@@ -211,6 +225,7 @@ void main() {
     await tester.pumpWidget(
         _app(service, storage, const ArchiveScreen(), prefs: prefs));
     await tester.pumpAndSettle();
+    await _openCollections(tester);
     await _press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focused, 'archive-card');
 
@@ -346,7 +361,7 @@ void main() {
     await tester.pumpAndSettle();
     expect({for (final c in service.collections) c.label: c.enabled},
         {'Discover': false, 'Streaming': true});
-    expect(service.collectionRows(ArchiveType.movie).map((r) => r.customTitle),
+    expect(service.collectionRows().map((r) => r.customTitle),
         ['Streaming']);
     await tester.pumpWidget(const SizedBox());
     service.dispose();

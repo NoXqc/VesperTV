@@ -3407,8 +3407,9 @@ const Map<String, String> kUk = {
       "OK — параметри: увімк./вимк., головна, порядок, оновлення, видалення.",
   "Turn on": "Увімкнути",
   "Update from its link": "Оновити за посиланням",
-  "{n} collections added. They show on the Media Hub tab.":
-      "Додано колекцій: {n}. Вони показуються на вкладці Media Hub.",
+  "{n} collections added. They are in the Media Hub's Collections tab.":
+      "Додано колекцій: {n}. Вони на вкладці «Колекції» в Media Hub.",
+  "All your catalogs are in your collections.": "Усі ваші каталоги у ваших колекціях.",
   "No collections in that file.": "У цьому файлі немає колекцій.",
   "Collections file link": "Посилання на файл колекцій",
   "Rows of tiles, like Nuvio": "Рядки плиток, як у Nuvio",

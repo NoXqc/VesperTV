@@ -401,6 +401,7 @@ class HubFullCard extends StatefulWidget {
     this.onSelect,
     this.selectFirst = false,
     this.showName = true,
+    this.movingPicture,
     this.progress,
     this.tag,
     this.tagStrong = false,
@@ -421,6 +422,9 @@ class HubFullCard extends StatefulWidget {
 
   /// Off for a tile whose cover already says it.
   final bool showName;
+
+  /// A tile's animated picture, played while the remote is on it.
+  final String? movingPicture;
   final double? progress;
   final String? tag;
   final bool tagStrong;
@@ -480,6 +484,20 @@ class _HubFullCardState extends State<HubFullCard> {
                 clipBehavior: Clip.antiAlias,
                 child: Stack(fit: StackFit.expand, children: [
                   widget.picture,
+                  // On its own layer: each new frame would repaint the row.
+                  if (widget.movingPicture case final url? when _focused)
+                    RepaintBoundary(
+                      child: HdNetworkImage(
+                        key: ValueKey(url),
+                        url: url,
+                        kind: ImageKind.backdrop,
+                        decodeWidth: HdNetworkImage.cardDecodeWidth(
+                            context, widget.metrics.open,
+                            oversample: 1),
+                        fadeInDuration: const Duration(milliseconds: 200),
+                        errorWidget: (_) => const SizedBox.shrink(),
+                      ),
+                    ),
                   if (foot)
                     const DecoratedBox(
                       decoration: BoxDecoration(

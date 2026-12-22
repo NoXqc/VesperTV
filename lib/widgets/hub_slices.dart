@@ -362,20 +362,17 @@ class _HubSliceRowState extends State<HubSliceRow>
 
 /// Nothing shows in the margins: whole slices only.
 class HubMarginClip extends CustomClipper<Rect> {
-  const HubMarginClip({this.spill = 0});
-
-  /// Room past the margin for a focused tile's frame and glow.
-  final double spill;
+  const HubMarginClip();
 
   @override
-  Rect getClip(Size size) {
-    final side = HubSliceMetrics.side - spill;
-    return Rect.fromLTRB(
-        side, -spill, math.max(side, size.width - side), size.height + spill);
-  }
+  Rect getClip(Size size) => Rect.fromLTRB(
+      HubSliceMetrics.side,
+      0,
+      math.max(HubSliceMetrics.side, size.width - HubSliceMetrics.side),
+      size.height);
 
   @override
-  bool shouldReclip(HubMarginClip oldClipper) => oldClipper.spill != spill;
+  bool shouldReclip(HubMarginClip oldClipper) => false;
 }
 
 /// A small arrow in a margin when the row goes on on that side.
@@ -1103,40 +1100,6 @@ class _PosterAtRight extends StatelessWidget {
           child: poster),
     ]);
   }
-}
-
-/// A collection's tile in a row the remote is not on: the cover and a name
-/// that reads from a couch. (The big tile scaled down had 5 px letters.)
-class HubSmallTile extends StatelessWidget {
-  const HubSmallTile(
-      {super.key,
-      required this.folder,
-      required this.metrics,
-      required this.onTap,
-      this.previewPosters = const []});
-  final HubFolder folder;
-
-  /// No cover: these fanned ([FannedPosterCover]).
-  final List<String> previewPosters;
-  final HubSliceMetrics metrics;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ExcludeFocus(
-        child: GestureDetector(
-          onTap: onTap,
-          child: Padding(
-            padding: EdgeInsets.only(right: metrics.gap),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(HubSliceMetrics.radius),
-              child: HubTileCover(
-                  folder: folder,
-                  previewPosters: previewPosters,
-                  width: metrics.closed),
-            ),
-          ),
-        ),
-      );
 }
 
 /// A collection tile's picture, [width] wide, with its name unless the cover

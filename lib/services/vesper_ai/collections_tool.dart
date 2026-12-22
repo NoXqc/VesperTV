@@ -55,7 +55,7 @@ HubCollection _collectionNamed(List<HubCollection> list, String name) {
 final _collectionsTool = VesperTool(
   name: 'collections',
   description:
-      'Media Hub collections: rows of tiles on the Media Hub tab (Streaming: '
+      'Media Hub collections: rows of tiles in its Collections tab (Streaming: '
       'Netflix, Disney+…), each tile opening a page of catalogs from the '
       'viewer\'s add-ons (imported from a Nuvio collections file). list: the '
       'collections and their tiles (with collection: each tile\'s catalogs). '

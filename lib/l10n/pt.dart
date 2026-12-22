@@ -3572,8 +3572,9 @@ const Map<String, String> kPt = {
       "OK para as suas opções: ligar ou desligar, Início, ordem, atualizar, remover.",
   "Turn on": "Ligar",
   "Update from its link": "Atualizar a partir da sua ligação",
-  "{n} collections added. They show on the Media Hub tab.":
-      "{n} coleções adicionadas. Aparecem no separador Media Hub.",
+  "{n} collections added. They are in the Media Hub's Collections tab.":
+      "{n} coleções adicionadas. Estão no separador Coleções do Media Hub.",
+  "All your catalogs are in your collections.": "Todos os seus catálogos estão nas suas coleções.",
   "No collections in that file.": "Não há coleções nesse ficheiro.",
   "Collections file link": "Ligação do ficheiro de coleções",
   "Rows of tiles, like Nuvio": "Linhas de mosaicos, como o Nuvio",

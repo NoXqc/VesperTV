@@ -3529,8 +3529,9 @@ const Map<String, String> kEl = {
       "OK για τις επιλογές της: ενεργοποίηση ή απενεργοποίηση, Αρχική, σειρά, ενημέρωση, αφαίρεση.",
   "Turn on": "Ενεργοποίηση",
   "Update from its link": "Ενημέρωση από τον σύνδεσμό της",
-  "{n} collections added. They show on the Media Hub tab.":
-      "Προστέθηκαν {n} συλλογές. Εμφανίζονται στην καρτέλα Media Hub.",
+  "{n} collections added. They are in the Media Hub's Collections tab.":
+      "Προστέθηκαν {n} συλλογές. Βρίσκονται στην καρτέλα Συλλογές του Media Hub.",
+  "All your catalogs are in your collections.": "Όλοι οι κατάλογοί σου είναι στις συλλογές σου.",
   "No collections in that file.": "Δεν υπάρχουν συλλογές σε αυτό το αρχείο.",
   "Collections file link": "Σύνδεσμος αρχείου συλλογών",
   "Rows of tiles, like Nuvio": "Σειρές από πλακίδια, όπως στο Nuvio",

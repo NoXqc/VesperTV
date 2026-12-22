@@ -3465,8 +3465,9 @@ const Map<String, String> kDe = {
       "OK für ihre Optionen: an oder aus, Startseite, Reihenfolge, aktualisieren, entfernen.",
   "Turn on": "Einschalten",
   "Update from its link": "Über ihren Link aktualisieren",
-  "{n} collections added. They show on the Media Hub tab.":
-      "{n} Sammlungen hinzugefügt. Sie erscheinen im Media-Hub-Tab.",
+  "{n} collections added. They are in the Media Hub's Collections tab.":
+      "{n} Sammlungen hinzugefügt. Sie stehen im Media Hub im Tab Sammlungen.",
+  "All your catalogs are in your collections.": "Alle deine Kataloge sind in deinen Sammlungen.",
   "No collections in that file.": "Keine Sammlungen in dieser Datei.",
   "Collections file link": "Link zur Sammlungsdatei",
   "Rows of tiles, like Nuvio": "Kachelreihen, wie bei Nuvio",

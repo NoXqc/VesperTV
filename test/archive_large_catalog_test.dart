@@ -50,6 +50,8 @@ class _Catalogs extends ArchiveService {
   List<ArchiveRow> rows(ArchiveType type, {bool includeHidden = false}) =>
       entries;
   @override
+  List<ArchiveRow> collectionRows() => const [];
+  @override
   List<String> genres(ArchiveType type) => [ArchiveService.otherGenre];
   @override
   String? genre(ArchiveType type) => ArchiveService.otherGenre;

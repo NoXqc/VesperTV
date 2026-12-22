@@ -563,11 +563,11 @@ void main() {
               client: MockClient((_) async => http.Response('[]', 200))));
       addTearDown(service.dispose);
       await service.importCollectionsJson(jsonEncode(_strandExport));
-      expect(service.collectionRows(ArchiveType.movie), isNotEmpty);
+      expect(service.collectionRows(), isNotEmpty);
       await storage.setActiveViewerId('kid');
       await service.importCollectionsJson(jsonEncode(_strandExport));
       expect(service.collections, isNotEmpty);
-      expect(service.collectionRows(ArchiveType.movie), isEmpty);
+      expect(service.collectionRows(), isEmpty);
     });
   });
 
@@ -665,8 +665,7 @@ void main() {
       expect(service.collections.length, 2);
 
       // Without TMDB key: Trakt tile (AMC+) is immediately ready; TMDB-only tiles wait for TMDB key.
-      expect(service.hasAny(ArchiveType.movie), isTrue);
-      final rowsNoKey = service.collectionRows(ArchiveType.movie);
+      final rowsNoKey = service.collectionRows();
       expect(rowsNoKey.length, 1);
       expect(rowsNoKey.single.folders.map((f) => f.title).toList(), ['AMC+']);
 
@@ -681,7 +680,7 @@ void main() {
 
       // Set TMDB API key -> TMDB-backed tiles appear immediately!
       await storage.setTmdbApiKey('test-tmdb-key');
-      final rowsWithKey = service.collectionRows(ArchiveType.movie);
+      final rowsWithKey = service.collectionRows();
       expect(rowsWithKey.length, 2);
       expect(rowsWithKey[0].folders.map((f) => f.title).toList(),
           ['Apple TV+', 'AMC+']);

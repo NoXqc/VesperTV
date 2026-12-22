@@ -14,7 +14,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/hub_look.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:nox_iptv/widgets/card_trailer.dart';
-import 'package:nox_iptv/widgets/collection_tile.dart';
+import 'package:nox_iptv/widgets/hub_full.dart';
 import 'package:nox_iptv/widgets/hub_slices.dart';
 import 'package:nox_iptv/widgets/hub_spotlight.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
@@ -101,7 +101,7 @@ class _Rows extends ArchiveService {
   List<ArchiveRow> rows(ArchiveType type, {bool includeHidden = false}) =>
       empty || type != ArchiveType.movie ? const [] : entries;
   @override
-  List<ArchiveRow> collectionRows(ArchiveType type) => [
+  List<ArchiveRow> collectionRows() => [
         if (tiles)
           ArchiveRow(
               source: _source,
@@ -480,23 +480,28 @@ void main() {
     await _end(t);
   });
 
-  testWidgets('a collection keeps its tiles between the slices', (t) async {
+  testWidgets('a collection has its tiles on a page of their own', (t) async {
     await _start(t, setUp: (s) => s.tiles = true);
     await _rest(t);
+    await _press(t, _down, 2);
+    expect(_on(t), 'a-0', reason: 'no tiles between the titles');
+    await _press(t, _up, 4);
+    await _press(t, _right, 2);
+    await _press(t, LogicalKeyboardKey.select);
     await _press(t, _down);
-    expect(_on(t), 'n0', reason: "What's New stays above them");
-    await _press(t, _down);
-    CollectionTile? tile() => t
-        .widgetList<CollectionTile>(find.byType(CollectionTile))
+    HubFullCard? tile() => t
+        .widgetList<HubFullCard>(find.byType(HubFullCard))
         .where((c) => c.focusNode.hasFocus)
         .firstOrNull;
-    expect(tile()?.folder.title, 'Tile 0');
-    expect(_open(t), isEmpty, reason: 'the row above folds');
+    expect(tile()?.label, 'Tile 0');
+    expect(_open(t), isEmpty);
     await _press(t, _right);
-    expect(tile()?.folder.title, 'Tile 1');
+    expect(tile()?.label, 'Tile 1');
+    // Back to the films, where they were left.
+    await _press(t, _up);
+    await _press(t, _left, 2);
+    await _press(t, LogicalKeyboardKey.select);
     await _press(t, _down);
-    expect(_on(t), 'a-0');
-    await _press(t, _up, 3);
     expect(_on(t), 'c0');
     expect(t.takeException(), isNull);
     await _end(t);
@@ -509,7 +514,7 @@ void main() {
       Size(1280, 720),
       Size(1920, 1080)
     ]) {
-      await _start(t, size: size, setUp: (s) => s.tiles = true);
+      await _start(t, size: size);
       var small = 0;
       void whole(String when) {
         const side = HubSliceMetrics.side;
@@ -532,19 +537,6 @@ void main() {
           expect(right, lessThanOrEqualTo(size.width - side + 0.6),
               reason: what);
           if (card.metrics.compact) small++;
-        }
-        // A tile's box has its own (scaled) empty padding around it.
-        final pad = 14 * size.width / 960;
-        for (final e in find.byType(CollectionTile).evaluate()) {
-          final box = e.renderObject! as RenderBox;
-          final r = MatrixUtils.transformRect(
-              box.getTransformTo(null), Offset.zero & box.size);
-          if (r.right <= side + 8 || r.left >= size.width - side - 8) continue;
-          if (r.bottom <= list.top + 0.6 || r.top >= size.height) continue;
-          expect(r.left, greaterThanOrEqualTo(side - pad),
-              reason: 'tile $when');
-          expect(r.right, lessThanOrEqualTo(size.width - side + pad),
-              reason: 'tile $when on $size: $r');
         }
       }
 

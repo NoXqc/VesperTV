@@ -3561,8 +3561,9 @@ const Map<String, String> kEs = {
       "OK para sus opciones: activar o desactivar, Inicio, orden, actualizar, quitar.",
   "Turn on": "Activar",
   "Update from its link": "Actualizar desde su enlace",
-  "{n} collections added. They show on the Media Hub tab.":
-      "{n} colecciones añadidas. Aparecen en la pestaña Media Hub.",
+  "{n} collections added. They are in the Media Hub's Collections tab.":
+      "{n} colecciones añadidas. Están en la pestaña Colecciones del Media Hub.",
+  "All your catalogs are in your collections.": "Todos tus catálogos están en tus colecciones.",
   "No collections in that file.": "No hay colecciones en ese archivo.",
   "Collections file link": "Enlace del archivo de colecciones",
   "Rows of tiles, like Nuvio": "Filas de mosaicos, como Nuvio",

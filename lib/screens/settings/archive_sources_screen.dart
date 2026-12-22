@@ -78,10 +78,16 @@ enum _Pane {
 /// options, the switch to turn it on or off.
 class ArchiveSourcesScreen extends StatefulWidget {
   const ArchiveSourcesScreen(
-      {super.key, this.startOnAdd = false, this.startOnSettings = false});
+      {super.key,
+      this.startOnAdd = false,
+      this.startOnSettings = false,
+      this.startOnCollections = false});
 
   /// The Media Hub's More > Settings & Sources: opens with Settings picked.
   final bool startOnSettings;
+
+  /// From the Media Hub's Collections page.
+  final bool startOnCollections;
 
   /// Opens with Add a source picked (the setup walkthrough), not All.
   final bool startOnAdd;
@@ -103,7 +109,9 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
       ? _Pane.settings
       : widget.startOnAdd
           ? _Pane.add
-          : _Pane.all;
+          : widget.startOnCollections
+              ? _Pane.collections
+              : _Pane.all;
   late _Pane _selected = _start;
   bool _inPane = false;
 
@@ -1573,7 +1581,7 @@ class _AddSourceState extends State<_AddSource> {
     if (json != null || (links.isEmpty && HubCollection.isFileLink(url))) {
       String message;
       try {
-        message = tr('{n} collections added. They show on the Media Hub tab.',
+        message = tr("{n} collections added. They are in the Media Hub's Collections tab.",
             {
               'n': json != null
                   ? await service.importCollectionsJson(json)

@@ -32,8 +32,8 @@ VesperTV tools act on the viewer's TV right now.
   movies / series: own Movies / TV Shows groups, and sorting a whole
   section into streaming-service groups ("clean up my movies into
   Netflix, Disney+..."). Read topic "vod_groups" first.
-- collections: the Media Hub's rows of tiles (Streaming: Netflix,
-  Disney+…): turn one on / off, show it on Home, order them, add / remove
+- collections: the Media Hub's Collections tab, rows of tiles (Streaming:
+  Netflix, Disney+…): turn one on / off, show it on Home, order them, add / remove
   the add-on catalogs a tile opens, make or rename tiles. Only catalogs the
   add-ons already have (action catalogs lists them).
 - hub_rows: hide / show / pin / move / rename the Media Hub tab's rows

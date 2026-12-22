@@ -85,8 +85,8 @@ class _Rows extends ArchiveService {
   List<ArchiveRow> rows(ArchiveType type, {bool includeHidden = false}) =>
       type == ArchiveType.movie ? entries : [catalog('s', 8)];
   @override
-  List<ArchiveRow> collectionRows(ArchiveType type) => [
-        if (tiles && type == ArchiveType.movie)
+  List<ArchiveRow> collectionRows() => [
+        if (tiles)
           ArchiveRow(
               source: _source,
               catalog: _source.catalogs.first,
@@ -224,7 +224,7 @@ void main() {
     // One row, and the next one by name.
     expect(find.textContaining('Continue watching', findRichText: true),
         findsOneWidget);
-    expect(find.text('Streaming'), findsOneWidget);
+    expect(find.text('Catalog a'), findsOneWidget);
     expect(t.takeException(), isNull);
     await _end(t);
   });
@@ -252,7 +252,7 @@ void main() {
 
   testWidgets('no card is ever cut, along a long row and back', (t) async {
     await _start(t);
-    await _press(t, _down, 2);
+    await _press(t, _down);
     expect(_on(t), 'Title a-0');
     Future<void> whole(String at) async {
       await _rest(t);
@@ -293,7 +293,7 @@ void main() {
   testWidgets('a row is where it was left when the remote comes back',
       (t) async {
     await _start(t);
-    await _press(t, _down, 2);
+    await _press(t, _down);
     await _press(t, _right, 17);
     await _rest(t);
     final place = t.getRect(_card);
@@ -346,6 +346,12 @@ void main() {
       (t) async {
     CardTrailer.debugFind = (_) async => throw StateError('no trailer here');
     await _start(t, prefs: {'vesper_card_trailers': true});
+    // Movies, TV Shows, Collections: its first tile shows at once.
+    await _press(t, _up, 2);
+    await _press(t, _right, 2);
+    await _press(t, LogicalKeyboardKey.select);
+    await _rest(t);
+    expect(_shown(t)!.name, 'Tile 0');
     await _press(t, _down);
     expect(_on(t), 'Tile 0');
     await _press(t, _right, 6);
@@ -361,7 +367,7 @@ void main() {
 
   testWidgets('no wide picture: the whole poster stands in', (t) async {
     await _start(t);
-    await _press(t, _down, 2);
+    await _press(t, _down);
     await _press(t, _right, 3);
     await _rest(t);
     final shown = _shown(t)!;
@@ -424,12 +430,12 @@ void main() {
     }
     expect(find.text('Continue watching'), findsOneWidget,
         reason: 'the row before, by name');
-    expect(_on(t), 'Tile 0');
+    expect(_on(t), 'Title a-0');
     await t.tapAt(t.getCenter(find.byType(HubFullCard).at(2)));
     await t.pump();
     await _rest(t);
-    expect(_on(t), 'Tile 2');
-    expect(_shown(t)!.name, 'Tile 2');
+    expect(_on(t), 'Title a-2');
+    expect(_shown(t)!.name, 'Title a-2');
     expect(find.byType(ArchiveScreen), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
     await _end(t);

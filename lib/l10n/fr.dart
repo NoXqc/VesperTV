@@ -3581,8 +3581,9 @@ const Map<String, String> kFr = {
       "OK pour ses options : activer ou désactiver, Accueil, ordre, mise à jour, retrait.",
   "Turn on": "Activer",
   "Update from its link": "Mettre à jour à partir de son lien",
-  "{n} collections added. They show on the Media Hub tab.":
-      "{n} collections ajoutées. Elles s'affichent dans l'onglet Media Hub.",
+  "{n} collections added. They are in the Media Hub's Collections tab.":
+      "{n} collections ajoutées. Elles sont dans l’onglet Collections du Media Hub.",
+  "All your catalogs are in your collections.": "Tous vos catalogues sont dans vos collections.",
   "No collections in that file.": "Aucune collection dans ce fichier.",
   "Collections file link": "Lien du fichier de collections",
   "Rows of tiles, like Nuvio": "Des rangées de tuiles, comme Nuvio",

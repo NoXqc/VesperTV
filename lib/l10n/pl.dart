@@ -3400,8 +3400,9 @@ const Map<String, String> kPl = {
       "OK otwiera opcje: włącz lub wyłącz, Start, kolejność, aktualizuj, usuń.",
   "Turn on": "Włącz",
   "Update from its link": "Aktualizuj z jego linku",
-  "{n} collections added. They show on the Media Hub tab.":
-      "Dodano kolekcje: {n}. Pojawią się na karcie Media Hub.",
+  "{n} collections added. They are in the Media Hub's Collections tab.":
+      "Dodano kolekcje: {n}. Są na karcie Kolekcje w Media Hub.",
+  "All your catalogs are in your collections.": "Wszystkie twoje katalogi są w twoich kolekcjach.",
   "No collections in that file.": "W tym pliku nie ma kolekcji.",
   "Collections file link": "Link do pliku kolekcji",
   "Rows of tiles, like Nuvio": "Wiersze kafelków, jak w Nuvio",

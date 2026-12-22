@@ -2962,3 +2962,22 @@ Owner: the page behind a tile still had the old look and a half-cut second row; 
 - A tile's catalogs come in one by one: until an arrow is pressed the page stands on its first row; after that the row in use stays
   where it is, and when it goes the remote gets the row in its place.
 - Tests: hub_folder_look_test (19: whole cards on three TV sizes, held arrows, late rows, trailer under another page).
+
+## The Media Hub's Collections tab (`claude/hub-collections-tab`, 2026-12-22)
+Owner, after 1391: "Since Collections shows TV shows and movie inside their page ... if a user add a collection (strand or
+the vesper one or any other) a Collection tab shows at the top".
+- `_HubPage { titles, whatsNew, collections }` in archive_screen.dart. The tab comes after TV Shows as soon as one enabled
+  collection has a tile with catalogs, and goes with the last one (`_leaveCollections`: back on Movies). Slices / Full picture:
+  the bar; phones: the pill; Classic: the side menu; a narrow window: its menu.
+- `ArchiveService.collectionRows()` has no type any more: tiles are in neither Movies nor TV Shows, and a search or genre there
+  doesn't touch them. `narrowed(type)` = search, genre or Newest on. Hide their catalogs from the rows works as before.
+- Slices: equal rows of whole tiles, three on a TV (`_tileGrid`, `_tileMetrics`, `_tileFrom`): the page moves only when the
+  remote leaves the rows in view. The tiles are `HubFullCard`s, which now play a tile's animated picture (Full picture didn't).
+  The scaled-up tiles between film rows are gone (`HubSmallTile`, `_tilesToFit`). Phones and Classic: no poster-high gap under
+  a row of tiles (`_tileSlack`).
+- Every catalog in a collection: Movies / TV Shows say so, with a button to the tab. No source at all, only collections (Strand
+  needs none): the Media Hub opens on the tab; before, "Add a source" hid the tiles.
+- The top bar fits in every language (`_barFit`): with one word more, Greek ran over, and English with a search on; all of it
+  gets a little smaller only then.
+- On the tab: no Genres / Catalogs / Newest; More > Go to row and Customize (opens the collections' settings) are the tab's own.
+- Tests: hub_collections_page_test. Seen on the emulator with the owner's Strand file: TV in both looks, phone. Not on a box or Apple.

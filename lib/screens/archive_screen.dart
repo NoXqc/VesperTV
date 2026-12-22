@@ -86,6 +86,10 @@ class ArchiveScreen extends StatefulWidget {
   State<ArchiveScreen> createState() => _ArchiveScreenState();
 }
 
+/// The tab's pages: Movies / TV Shows ([_ArchiveScreenState._type]), What's
+/// New's slideshow, the collections' tiles.
+enum _HubPage { titles, whatsNew, collections }
+
 class _ArchiveScreenState extends State<ArchiveScreen>
     with WidgetsBindingObserver, RouteAware {
   ArchiveType _type = ArchiveType.movie;
@@ -137,7 +141,13 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// The bar's What's New: a page of its own, the slideshow over the whole
   /// screen, films and shows taking turns ([HubSpotlight.page]). (An entry
   /// that only went to the row: "I don't like that", owner, 2026-12-21.)
-  bool _newPage = false;
+  bool get _newPage => _page == _HubPage.whatsNew;
+  _HubPage _page = _HubPage.titles;
+
+  /// The collections' tiles, films and shows together (owner, 2026-12-22:
+  /// "a Collection tab shows at the top"): in the bar while there are some.
+  bool get _tilesPage => _page == _HubPage.collections;
+  final _tilesNode = FocusNode(debugLabel: 'archive-bar-collections');
 
   /// The first row takes the remote once, unless it was used before.
   bool _sliceEnter = true;
@@ -165,7 +175,30 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   void _setTall(ArchiveRow row) {
     if (!_barLook || _tallKey == row.key) return;
     _tallKey = row.key;
+    if (_tileGrid) {
+      _tileFrom = _tileFromFor(
+          _hub.collectionRows().indexWhere((r) => r.key == row.key));
+    }
     _tallTick.value++;
+  }
+
+  /// Slices' Collections page: equal rows of whole tiles, [_tileRows] on the
+  /// screen from row [_tileFrom] on. The page moves only when the remote
+  /// leaves them.
+  bool get _tileGrid => _tilesPage && _barLook && !_full;
+  static const _tileRows = 3;
+  int _tileFrom = 0;
+  int _tileFromFor(int r) =>
+      r < 0 ? 0 : _tileFrom.clamp(math.max(0, r - _tileRows + 1), r);
+
+  HubSliceMetrics get _tileMetrics {
+    final screen = MediaQuery.sizeOf(context);
+    final room = _sliceRoom - screen.height * 0.04 + _sliceGap;
+    return HubSliceMetrics.compactFor(
+        screen,
+        math.min(room / _tileRows - _compactHeader - _sliceGap,
+            // A tall tablet: not three rows of huge ones.
+            screen.width * 0.13));
   }
 
   /// The rows' own height on this page ([_buildContent]).
@@ -195,6 +228,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// screen is left out (mouse and touch scroll freely, theirs all show).
   bool _rowFits(List<ArchiveRow> rows, int r) {
     if (!(context.read<AppPreferences?>()?.isTelevision ?? false)) return true;
+    if (_tileGrid) return r < _tileFrom + _tileRows;
     final tall = rows.indexWhere(_isTall);
     if (tall < 0 || r <= tall) return true;
     var bottom = 0.0;
@@ -205,8 +239,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         _sliceRoom - MediaQuery.sizeOf(context).height * 0.04 + 1;
   }
 
-  /// Where the tall row sits at the top.
+  /// Where the tall row sits at the top (tiles: the first row in view).
   double _rowTop(List<ArchiveRow> rows, int r) {
+    if (_tileGrid) return _tileFromFor(r) * _extentOf(rows[r]);
     var offset = 0.0;
     for (var k = 0; k < r; k++) {
       offset += _extentOf(rows[k]);
@@ -222,6 +257,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       if (!(context.read<AppPreferences?>()?.isTelevision ?? false)) return;
       final r = rows.indexWhere(_isTall);
       if (r < 0) return;
+      if (_tileGrid && _tileFromFor(r) != _tileFrom) {
+        _tileFrom = _tileFromFor(r);
+        _tallTick.value++;
+      }
       final to =
           _rowTop(rows, r).clamp(0.0, _scroll.position.maxScrollExtent);
       if ((_scroll.offset - to).abs() > 0.5) _scroll.jumpTo(to);
@@ -266,29 +305,20 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     await context.read<StorageService?>()?.setHubHiddenRows(_hiddenRows);
   }
 
-  /// The tab's rows: the service's, with the collections' tile rows after
-  /// search and Continue watching (Nuvio's home), and the catalogs those
-  /// tiles open left out of the list with their switch on (less clutter).
+  /// The page's rows: the collections' tiles, or the service's rows without
+  /// the catalogs those tiles open, with their switch on (less clutter).
   List<ArchiveRow> _rowsOf(ArchiveService service, [ArchiveType? type]) {
-    final rows = _whatsNewUp(service, service.rows(type ?? _type));
-    final tiles = service.collectionRows(type ?? _type);
-    if (tiles.isEmpty) return rows;
-    final hide = service.collectionsHideRows
-        ? service.collectionRowKeys()
-        : const <String>{};
-    final slices = _barLook;
-    var at = rows.indexWhere((r) =>
-        !r.isSearch &&
-        r.continuations == null &&
-        // Slices: What's New stays above the tiles.
-        !(slices && _isWhatsNew(r)));
-    if (at < 0) at = rows.length;
-    return [
-      ...rows.take(at),
-      ...tiles,
-      for (final row in rows.skip(at))
-        if (!hide.contains(row.key)) row,
-    ];
+    if (_tilesPage) return service.collectionRows();
+    final of = type ?? _type;
+    final rows = _whatsNewUp(service, service.rows(of));
+    if (service.narrowed(of) || !service.collectionsHideRows) return rows;
+    final hide = service.collectionRowKeys();
+    return hide.isEmpty
+        ? rows
+        : [
+            for (final row in rows)
+              if (!hide.contains(row.key)) row,
+          ];
   }
 
   /// Slices has no slideshow: What's New is a row right under Continue
@@ -327,12 +357,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       _newSlides.isNotEmpty;
 
   void _openNewPage() {
-    if (!_newPage) {
-      setState(() {
-        _newPage = true;
-        _resetPage();
-      });
-    }
+    _openPage(_HubPage.whatsNew);
     _spotPlay.requestFocus();
   }
 
@@ -614,6 +639,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     super.initState();
     _openPages++;
     _hub = context.read<ArchiveService>();
+    // Only collections (Strand needs no add-on): straight to them.
+    if (_hub.sources.isEmpty && _hub.collectionRows().isNotEmpty) {
+      _page = _HubPage.collections;
+    }
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _previewForeground =
@@ -777,6 +806,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _barScope.dispose();
     _railSearchNode.dispose();
     _railShowsNode.dispose();
+    _tilesNode.dispose();
     _railLiveNode.dispose();
     _railWatchListNode.dispose();
     _railRefreshNode.dispose();
@@ -836,8 +866,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// A hidden row is only its title line (owner, 2026-11-11: less clutter).
   double _extentOf(ArchiveRow row) {
     if (!_barLook) {
-      return _rowHidden(row) ? _rowHeaderHeight + 6 : _rowExtent;
+      return _rowHidden(row)
+          ? _rowHeaderHeight + 6
+          : _rowExtent - _tileSlack(row);
     }
+    if (_tileGrid) return _compactHeader + _tileMetrics.height + _sliceGap;
     final tall = _isTall(row);
     final header = tall ? _tallHeader : _compactHeader;
     return _rowHidden(row)
@@ -866,18 +899,17 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   static double get _cardExtent => PosterCard.width + PosterCard.gap + 8;
   static const _rowPadding = 20.0;
 
-  /// A tile's own padding and the row's, in its slot.
-  static double get _tilePad => PosterCard.gap + 8;
-
-  /// Slices: a collection's tiles grow with the row in use, up to its
-  /// height, and so that whole tiles fill it from margin to margin.
-  double _tileScale(ArchiveRow row) {
-    final most = _sliceMetrics.height / _cardRowHeight;
-    final room = MediaQuery.sizeOf(context).width - 2 * HubSliceMetrics.side;
-    final slot = CollectionTile.slotOf(row.folders.first.shape);
-    if (row.folders.length * slot - _tilePad <= room / most) return most;
-    final n = ((room / most + _tilePad) / slot).ceil();
-    return room / (n * slot - _tilePad);
+  /// What a tile leaves empty of a poster's height: it has one line under it,
+  /// or none (a page of tiles was half gaps).
+  static double _tileSlack(ArchiveRow row) {
+    if (row.collection == null) return 0;
+    final look = PosterLook.current;
+    final named = look.showTitles && row.folders.any((f) => !f.hideTitle);
+    return math.max(
+        0,
+        PosterCard.height -
+            PosterCard.posterHeight -
+            (named ? 24 * look.scale : 0));
   }
 
   /// The posters fanned on a tile without a cover (fetched once if none are
@@ -887,47 +919,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final previews = service.folderPreviewPosters(folder);
     if (previews.isEmpty) service.warmFolderPreview(folder);
     return previews;
-  }
-
-  Widget _tilesToFit(ArchiveRow row, Widget Function() tiles) {
-    if (!_barLook) return tiles();
-    if (!_isTall(row)) {
-      final metrics = _compactMetrics;
-      return HubSliceRow(
-        metrics: metrics,
-        controller: _rowScroll(row.key),
-        itemCount: row.folders.length,
-        open: null,
-        at: (_lastIndex[row.key] ?? 0).clamp(0, row.folders.length - 1),
-        itemBuilder: (_, i) => HubSmallTile(
-            folder: row.folders[i],
-            previewPosters: _tilePreviews(
-                context.read<ArchiveService>(), row.folders[i]),
-            metrics: metrics,
-            onTap: () => _openFolder(row, i)),
-      );
-    }
-    final k = _tileScale(row);
-    final width = MediaQuery.sizeOf(context).width;
-    return SizedBox(
-      width: width,
-      height: _sliceMetrics.height,
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ClipRect(
-          clipper: HubMarginClip(spill: _tilePad / 2 * k),
-          child: SizedBox(
-            width: width,
-            height: _cardRowHeight * k,
-            child: FittedBox(
-              fit: BoxFit.fill,
-              child: SizedBox(
-                  width: width / k, height: _cardRowHeight, child: tiles()),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   /// The focused card's slot when it is drawn wide (Nuvio style, owner
@@ -1428,8 +1419,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         }
         return;
       }
-      if (_barLook && !tiles) {
-        final to = _sliceMetrics.revealMoving(
+      if (_barLook) {
+        final to = (tiles ? _tileMetrics : _sliceMetrics).revealMoving(
             pos.pixels, i, row.items.length, _sliceOpenAt(row));
         if ((to - pos.pixels).abs() > 0.5) c.jumpTo(to);
         return;
@@ -1594,6 +1585,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       ),
     );
     if (query == null || query.trim().isEmpty || !mounted) return;
+    // From the Collections page (a phone's search field).
+    _setType(type);
     setState(() => _focusedRow = 0);
     if (_scroll.hasClients) _scroll.jumpTo(0);
     await service.search(type, query);
@@ -1701,13 +1694,43 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   }
 
   void _setType(ArchiveType type) {
-    if (type == _type && !_newPage) return;
+    if (type == _type && _page == _HubPage.titles) return;
     setState(() {
       _type = type;
-      _newPage = false;
+      _page = _HubPage.titles;
       _resetPage();
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _openPage(_HubPage page) {
+    if (_page == page) return;
+    setState(() {
+      _page = page;
+      _resetPage();
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _openCollections() => _openPage(_HubPage.collections);
+
+  /// The last collection went (turned off, another profile): back to the
+  /// titles, the remote on their tab if it was on a tile.
+  void _leaveCollections() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_tilesPage || _rowsOf(_hub).isNotEmpty) return;
+      _setType(_type);
+      if (ModalRoute.of(context)?.isCurrent != false) _focusBar();
+    });
+  }
+
+  /// Customize: the page's rows, or its collections.
+  Future<void> _customize() async {
+    if (_tilesPage) {
+      await _openWithPin(const ArchiveSourcesScreen(startOnCollections: true));
+    } else {
+      await showArchiveRowSettings(context, _type);
+    }
   }
 
   /// Another page of the tab: from its top, nothing open or focused.
@@ -1718,6 +1741,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _sliceOpen = null;
     _sliceArt = null;
     _tallKey = null;
+    _tileFrom = 0;
     _spotUp.value = true;
     _focusedRow = 0;
     _focusedRowKey = null;
@@ -1747,11 +1771,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       _phoneLayout && _spotlightAllowed(service);
 
   bool _spotlightAllowed(ArchiveService service) =>
+      _page == _HubPage.titles &&
       _slideshowOn &&
       service.whatsNewSource != null &&
-      service.searchQuery(_type) == null &&
-      service.genre(_type) == null &&
-      !service.newest(_type) &&
+      !service.narrowed(_type) &&
       (_spotItems[_type]?.isNotEmpty ?? false);
 
   /// Settings > Appearance > Movies & TV Shows > What's New slideshow.
@@ -1975,7 +1998,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _loadSpotlight(service);
     final spotOn = _spotlightOn(service);
     // Its source went (turned off, another profile): back to the rows.
-    if (_newPage && !_hasNewPage(service)) _newPage = false;
+    if (_newPage && !_hasNewPage(service)) _page = _HubPage.titles;
+    if (_tilesPage && rows.isEmpty) _leaveCollections();
     if (slices && !_newPage) _enterSlices(rows);
 
     return PopScope(
@@ -2139,10 +2163,12 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   Widget _buildRail(ArchiveService service, List<ArchiveRow> rows) {
     final hasSearch = ArchiveType.values.any(service.canSearch);
+    final hasTiles = service.collectionRows().isNotEmpty;
     final nodes = [
       if (hasSearch) _railSearchNode,
       _firstRailNode,
       _railShowsNode,
+      if (hasTiles) _tilesNode,
       if (service.hasLiveTv) _railLiveNode,
       _railWatchListNode,
       _railRefreshNode,
@@ -2222,16 +2248,24 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                     node: _firstRailNode,
                     icon: Icons.movie,
                     label: tr('Movies'),
-                    active: _type == ArchiveType.movie,
+                    active: !_tilesPage && _type == ArchiveType.movie,
                     onTap: () => _setType(ArchiveType.movie),
                   ),
                   _railButton(
                     node: _railShowsNode,
                     icon: Icons.video_library,
                     label: tr('TV Shows'),
-                    active: _type == ArchiveType.series,
+                    active: !_tilesPage && _type == ArchiveType.series,
                     onTap: () => _setType(ArchiveType.series),
                   ),
+                  if (hasTiles)
+                    _railButton(
+                      node: _tilesNode,
+                      icon: Icons.dashboard_outlined,
+                      label: tr('Collections'),
+                      active: _tilesPage,
+                      onTap: _openCollections,
+                    ),
                   // TV add-ons' channels (ArchiveSource.isLiveTv).
                   if (service.hasLiveTv)
                     _railButton(
@@ -2324,7 +2358,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       .push(MaterialPageRoute(builder: (_) => const ArchiveWatchListScreen()));
 
   Future<void> _openTypeMenu() async {
-    final picked = await showRollDownMenu<ArchiveType>(
+    final picked = await showRollDownMenu<Object>(
       context,
       anchor: rollDownAnchorOf(_firstRailNode.context),
       title: tr('Media Hub'),
@@ -2335,15 +2369,23 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             value: ArchiveType.movie,
             icon: Icons.movie,
             label: tr('Movies'),
-            selected: _type == ArchiveType.movie),
+            selected: !_tilesPage && _type == ArchiveType.movie),
         RollDownMenuItem(
             value: ArchiveType.series,
             icon: Icons.video_library,
             label: tr('TV Shows'),
-            selected: _type == ArchiveType.series),
+            selected: !_tilesPage && _type == ArchiveType.series),
+        if (_hub.collectionRows().isNotEmpty)
+          RollDownMenuItem(
+              value: _HubPage.collections,
+              icon: Icons.dashboard_outlined,
+              label: tr('Collections'),
+              selected: _tilesPage),
       ],
     );
-    if (picked != null && mounted) _setType(picked);
+    if (!mounted) return;
+    if (picked is ArchiveType) _setType(picked);
+    if (picked == _HubPage.collections) _openCollections();
   }
 
   /// A phone (touch, narrow): one top row (Back, the title, a small
@@ -2428,13 +2470,19 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           PhonePillItem(
               icon: Icons.movie,
               label: tr('Movies'),
-              selected: _type == ArchiveType.movie,
+              selected: !_tilesPage && _type == ArchiveType.movie,
               onTap: () => _setType(ArchiveType.movie)),
           PhonePillItem(
               icon: Icons.video_library,
               label: tr('TV Shows'),
-              selected: _type == ArchiveType.series,
+              selected: !_tilesPage && _type == ArchiveType.series,
               onTap: () => _setType(ArchiveType.series)),
+          if (service.collectionRows().isNotEmpty)
+            PhonePillItem(
+                icon: Icons.dashboard_outlined,
+                label: tr('Collections'),
+                selected: _tilesPage,
+                onTap: _openCollections),
           PhonePillItem(
               icon: Icons.extension_outlined,
               label: tr('Sources'),
@@ -2443,7 +2491,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
               icon: Icons.sort,
               label: tr('Sort'),
               onTap: () => _openPhoneMenu(service, rows)),
-          if (service.browseOnlyCatalogs(_type).isNotEmpty)
+          if (_showMoreCatalogs(service))
             PhonePillItem(
                 icon: Icons.explore_outlined,
                 label: tr('Discover'),
@@ -2467,9 +2515,16 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           // font) the second chip was cut off ("TV Sh…", owner 2026-11-02).
           _RailTile(
             focusNode: _firstRailNode,
-            icon:
-                _type == ArchiveType.movie ? Icons.movie : Icons.video_library,
-            label: _type == ArchiveType.movie ? tr('Movies') : tr('TV Shows'),
+            icon: _tilesPage
+                ? Icons.dashboard_outlined
+                : _type == ArchiveType.movie
+                    ? Icons.movie
+                    : Icons.video_library,
+            label: _tilesPage
+                ? tr('Collections')
+                : _type == ArchiveType.movie
+                    ? tr('Movies')
+                    : tr('TV Shows'),
             selected: true,
             trailing: Icons.arrow_drop_down,
             onTap: _openTypeMenu,
@@ -2608,15 +2663,17 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   /// The floating bar's buttons, in order (for explicit Left/Right).
   List<FocusNode> _barNodes(ArchiveService service, List<ArchiveRow> rows) => [
-        if (service.genres(_type).isNotEmpty) _barGenreNode,
-        if (_showMoreCatalogs(service)) _barCatalogsNode,
-        if (_showNewest(service)) _barNewestNode,
-        if (_narrow && service.canSearch(_type)) _railSearchNode,
-        if (service.searchQuery(_type) != null) ...[
-          _barSourceNode,
-          _barClearNode
+        if (!_tilesPage) ...[
+          if (service.genres(_type).isNotEmpty) _barGenreNode,
+          if (_showMoreCatalogs(service)) _barCatalogsNode,
+          if (_showNewest(service)) _barNewestNode,
+          if (_narrow && service.canSearch(_type)) _railSearchNode,
+          if (service.searchQuery(_type) != null) ...[
+            _barSourceNode,
+            _barClearNode
+          ],
+          if (service.genre(_type) == ArchiveService.otherGenre) _barBackNode,
         ],
-        if (service.genre(_type) == ArchiveService.otherGenre) _barBackNode,
         for (final r in _barRows(rows)) _barRowNode(rows[r].key),
         _barManageNode,
       ];
@@ -2625,6 +2682,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// the home screen ([ArchiveService.browseOnlyCatalogs]), not while
   /// searching.
   bool _showMoreCatalogs(ArchiveService service) =>
+      !_tilesPage &&
       service.searchQuery(_type) == null &&
       service.browseOnlyCatalogs(_type).isNotEmpty;
 
@@ -2683,6 +2741,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// The Newest button: only when a source has a release-year catalog, and
   /// not under Other (custom catalogs have none).
   bool _showNewest(ArchiveService service) =>
+      !_tilesPage &&
       service.genre(_type) != ArchiveService.otherGenre &&
       service.canNewest(_type);
 
@@ -2706,11 +2765,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// first button).
   void _focusBar() {
     if (_barLook) {
-      (_newPage
-              ? _barNewNode
-              : _type == ArchiveType.movie
-                  ? _firstRailNode
-                  : _railShowsNode)
+      (switch (_page) {
+        _HubPage.whatsNew => _barNewNode,
+        _HubPage.collections => _tilesNode,
+        _ => _type == ArchiveType.movie ? _firstRailNode : _railShowsNode,
+      })
           .requestFocus();
       return;
     }
@@ -2742,8 +2801,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   Future<void> _openPhoneMenu(
       ArchiveService service, List<ArchiveRow> rows) async {
     final movies = _type == ArchiveType.movie;
-    final genre = service.genre(_type);
-    final query = service.searchQuery(_type);
+    final genre = _tilesPage ? null : service.genre(_type);
+    final query = _tilesPage ? null : service.searchQuery(_type);
     final items = <(IconData, String, bool, Future<void> Function())>[
       (
         Icons.bookmark_rounded,
@@ -2751,7 +2810,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         false,
         () async => _openWatchList()
       ),
-      if (service.genres(_type).isNotEmpty)
+      if (!_tilesPage && service.genres(_type).isNotEmpty)
         (
           Icons.category_outlined,
           genre == null
@@ -2796,7 +2855,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         Icons.tune,
         tr('Customize'),
         false,
-        () => showArchiveRowSettings(context, _type)
+        _customize
       ),
     ];
     final picked = await showModalBottomSheet<int>(
@@ -2836,9 +2895,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     if (nodes.isEmpty) return const SizedBox.shrink();
     final narrow = MediaQuery.sizeOf(context).width < 700;
     final barRows = _barRows(rows);
-    final canSearch = service.canSearch(_type);
-    final hasGenres = service.genres(_type).isNotEmpty;
-    final other = service.genre(_type) == ArchiveService.otherGenre;
+    final canSearch = !_tilesPage && service.canSearch(_type);
+    final hasGenres = !_tilesPage && service.genres(_type).isNotEmpty;
+    final other =
+        !_tilesPage && service.genre(_type) == ArchiveService.otherGenre;
     void move(int delta) {
       final i = nodes.indexWhere((n) => n.hasFocus);
       final to = i + delta;
@@ -2849,7 +2909,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       }
     }
 
-    final query = service.searchQuery(_type);
+    final query = _tilesPage ? null : service.searchQuery(_type);
     final genre = service.genre(_type);
     final movies = _type == ArchiveType.movie;
     return Padding(
@@ -3010,7 +3070,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                         icon: Icons.tune,
                         label: tr('Customize'),
                         onTap: () async {
-                          await showArchiveRowSettings(context, _type);
+                          await _customize();
                           if (mounted) _focusBarNode(_barManageNode);
                         }),
                     const SizedBox(width: 8),
@@ -3026,7 +3086,26 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   Widget _buildContent(
       ArchiveService service, List<ArchiveRow> rows, ColorScheme scheme) {
-    if (service.sources.isEmpty) {
+    // On its way back to the titles ([_leaveCollections]).
+    if (_tilesPage && rows.isEmpty) return const SizedBox.shrink();
+    final bare = service.sources.isEmpty;
+    final hasTiles = service.collectionRows().isNotEmpty;
+    if (rows.isEmpty &&
+        hasTiles &&
+        !service.narrowed(_type) &&
+        (bare || service.collectionsHideRows && !service.refreshing)) {
+      return _EmptyState(
+        text: tr('All your catalogs are in your collections.'),
+        action: tr('Collections'),
+        onAction: () {
+          _openCollections();
+          _focusBar();
+        },
+        focusNode: _emptyActionNode,
+        onUp: _focusBar,
+      );
+    }
+    if (bare && !hasTiles) {
       return _EmptyState(
         text: appStoreBuild
             ? tr(
@@ -3275,30 +3354,12 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       ColorScheme scheme) {
     PerfDiagnostics.hubRowBuilds++;
     final row = rows[r];
-    if (_barLook && row.collection == null) {
-      return _buildSliceRow(service, rows, r, scheme);
-    }
-    if (_barLook) {
-      return HubRowShape<(bool, bool)>(
-          key: _rowKey(row.key),
-          listenable: _tallTick,
-          shape: () => (_isTall(row), _rowFits(rows, r)),
-          builder: (context, shape) => shape.$2
-              ? _buildClassicRow(service, rows, r, scheme)
-              : const SizedBox.shrink());
-    }
-    return _buildClassicRow(service, rows, r, scheme);
-  }
-
-  /// Posters, or a collection's tiles (in Slices too).
-  Widget _buildClassicRow(ArchiveService service, List<ArchiveRow> rows,
-      int r, ColorScheme scheme) {
-    final row = rows[r];
+    if (_barLook) return _buildSliceRow(service, rows, r, scheme);
     return Column(
-      key: _barLook ? null : _rowKey(row.key),
+      key: _rowKey(row.key),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_barLook) _sliceHeader(service, row, r, scheme) else SizedBox(
+        SizedBox(
           height: _rowHeaderHeight,
           child: Padding(
             padding: _hasEye(row)
@@ -3359,8 +3420,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           ),
         ),
         if (row.collection != null)
-          _tilesToFit(row, () => SizedBox(
-            height: _cardRowHeight,
+          SizedBox(
+            height: _cardRowHeight - _tileSlack(row),
             child: _mouseRow(
                 row,
                 arrowTop: _zoomRoom,
@@ -3371,14 +3432,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   // The focused tile grows past the row (its top edge was cut,
                   // owner photo, 2026-11-11): cut at the sides only.
                   clipBehavior: Clip.none,
-                  padding: _barLook
-                      ? EdgeInsets.fromLTRB(
-                          HubSliceMetrics.side / _tileScale(row) - _tilePad / 2,
-                          _zoomRoom,
-                          HubSliceMetrics.side / _tileScale(row) - _tilePad / 2,
-                          0)
-                      : const EdgeInsets.fromLTRB(
-                          _rowPadding, _zoomRoom, _rowPadding, 0),
+                  padding: const EdgeInsets.fromLTRB(
+                      _rowPadding, _zoomRoom, _rowPadding, 0),
                   itemExtentBuilder: _tileExtentBuilder(row),
                   scrollCacheExtent:
                       ScrollCacheExtent.pixels(_cardExtent * 5),
@@ -3402,8 +3457,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                         onHold: () => _tileMenu(row, i),
                         onFocusGained: () {
                           _hoverTimer?.cancel();
-                          _setTall(row);
-                          if (_barLook) _setSliceOpen(null, 0);
                           _focusedRowKey = row.key;
                           _lastIndex[row.key] = i;
                           _focusedRow = r;
@@ -3424,7 +3477,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                     );
                   },
                 ))),
-          ))
+          )
         else if (!_rowHidden(row))
           ValueListenableBuilder<int>(
               valueListenable: _wideTickOf(row.key),
@@ -3622,11 +3675,12 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       [
         _firstRailNode,
         _railShowsNode,
+        if (service.collectionRows().isNotEmpty) _tilesNode,
         if (_hasNewPage(service)) _barNewNode,
         _railWatchListNode,
         if (service.canSearch(_type)) _railSearchNode,
         // These three belong to Movies / TV Shows.
-        if (!_newPage) ...[
+        if (_page == _HubPage.titles) ...[
           if (service.searchQuery(_type) != null) _barClearNode,
           if (service.genres(_type).isNotEmpty) _barGenreNode,
           if (_showMoreCatalogs(service)) _barCatalogsNode,
@@ -3667,7 +3721,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
                 HubSliceMetrics.side - 12, 22, HubSliceMetrics.side - 12, 10),
-            child: Row(children: [
+            child: _barFit([
               if (needsBackArrow)
                 ExcludeFocus(
                   child: IconButton(
@@ -3680,14 +3734,23 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   onPicture: _newPage || _full,
                   focusNode: _firstRailNode,
                   label: tr('Movies'),
-                  active: !_newPage && _type == ArchiveType.movie,
+                  active: _page == _HubPage.titles &&
+                      _type == ArchiveType.movie,
                   onTap: () => _setType(ArchiveType.movie)),
               HubBarItem(
                   onPicture: _newPage || _full,
                   focusNode: _railShowsNode,
                   label: tr('TV Shows'),
-                  active: !_newPage && _type == ArchiveType.series,
+                  active: _page == _HubPage.titles &&
+                      _type == ArchiveType.series,
                   onTap: () => _setType(ArchiveType.series)),
+              if (nodes.contains(_tilesNode))
+                HubBarItem(
+                    onPicture: _newPage || _full,
+                    focusNode: _tilesNode,
+                    label: tr('Collections'),
+                    active: _tilesPage,
+                    onTap: _openCollections),
               if (nodes.contains(_barNewNode))
                 HubBarItem(
                     onPicture: _newPage || _full,
@@ -3700,7 +3763,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   focusNode: _railWatchListNode,
                   label: tr('Watch list'),
                   onTap: _openWatchList),
-              const Spacer(),
+            ], [
               if (nodes.contains(_railSearchNode))
                 HubBarItem(
                     onPicture: _newPage || _full,
@@ -3740,7 +3803,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   onPicture: _newPage || _full,
                   focusNode: _barMoreNode,
                   label: tr('More'),
-                  lit: !_newPage && service.newest(_type),
+                  lit: _page == _HubPage.titles && service.newest(_type),
                   onTap: () => _openSliceMore(service, rows)),
             ]),
           ),
@@ -3749,19 +3812,42 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     );
   }
 
+  /// The bar's two ends, on one line whatever the language and with a search
+  /// on: all of it a little smaller when it would run past the edge (Greek,
+  /// or six words and a search in English).
+  static Widget _barFit(List<Widget> left, List<Widget> right) => SizedBox(
+        height: 34,
+        width: double.infinity,
+        child: LayoutBuilder(
+          builder: (_, box) => FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: box.maxWidth),
+              child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(mainAxisSize: MainAxisSize.min, children: left),
+                    Row(mainAxisSize: MainAxisSize.min, children: right),
+                  ]),
+            ),
+          ),
+        ),
+      );
+
   /// Everything the bar has no room for.
   Future<void> _openSliceMore(
       ArchiveService service, List<ArchiveRow> rows) async {
     final history = rows.indexWhere((r) => r.isHistory);
     final options = <(String, String)>[
-      if (!_newPage && service.searchQuery(_type) != null)
+      if (_page == _HubPage.titles && service.searchQuery(_type) != null)
         ('searchSources', tr('Search sources')),
       if (history >= 0) ('history', tr('Recently watched')),
       if (rows.length > 1) ('row', tr('Go to row')),
-      if (!_newPage && _showNewest(service))
+      if (_page == _HubPage.titles && _showNewest(service))
         ('newest', '${service.newest(_type) ? '✓  ' : ''}${tr('Newest')}'),
       if (service.hasLiveTv) ('live', tr('Live TV')),
-      ('customize', tr('Customize rows')),
+      ('customize', _tilesPage ? tr('Customize') : tr('Customize rows')),
       ('refresh', service.refreshing ? tr('Updating…') : tr('Refresh')),
       ('sources', tr('Settings & Sources')),
       ('servers', tr('Servers')),
@@ -3791,14 +3877,14 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         _focusRow(rows, history);
         return;
       case 'row':
-        _setType(_type);
+        if (_newPage) _setType(_type);
         if (await _pickSliceRow(service, rows)) return;
       case 'newest':
         await _toggleNewest(service);
       case 'live':
         _openLiveTv();
       case 'customize':
-        await showArchiveRowSettings(context, _type);
+        await _customize();
       case 'refresh':
         unawaited(service.refresh(force: true, manifests: true));
       case 'sources':
@@ -3858,7 +3944,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   Widget _sliceHeader(
       ArchiveService service, ArchiveRow row, int r, ColorScheme scheme) {
     final hidden = _rowHidden(row);
-    final tall = _isTall(row);
+    // Tiles: every row the same, the remote's in white.
+    final here = _isTall(row);
+    final tall = here && !_tileGrid;
     final whole = row.itemSources != null ||
         row.continuations != null ||
         _isWhatsNew(row);
@@ -3872,7 +3960,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             child: ValueListenableBuilder<int>(
               valueListenable: _focusTick,
               builder: (context, _, __) {
-                final here = tall;
                 return Text.rich(
                     TextSpan(text: _rowTitle(service, row), children: [
                       if (here && whole && !hidden)
@@ -3888,7 +3975,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: here ? _tallTitle : 18,
+                        fontSize: tall ? _tallTitle : 18,
                         fontWeight: FontWeight.w700,
                         color:
                             here ? Colors.white : const Color(0xFFC9C1B1)));
@@ -3930,7 +4017,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   Widget _buildSliceList(ArchiveService service, List<ArchiveRow> rows,
       ColorScheme scheme, BoxConstraints box) {
     _sliceRoom = box.maxHeight;
-    if (!rows.any(_isTall)) _tallKey = rows.first.key;
+    if (!rows.any(_isTall)) {
+      _tallKey = rows.first.key;
+      _tileFrom = 0;
+    }
     _pinTall(rows);
     // One delegate per build: a step between rows only lays the list out
     // again (the heights change) and rebuilds the two rows that change shape.
@@ -3975,7 +4065,12 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       builder: (context, shape) {
         final (tall, fits) = shape;
         if (!fits) return const SizedBox.shrink();
-        final metrics = tall ? _sliceMetrics : _compactMetrics;
+        final tiles = row.collection != null;
+        final metrics = tiles
+            ? _tileMetrics
+            : tall
+                ? _sliceMetrics
+                : _compactMetrics;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -3996,9 +4091,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                         open: open,
                         at: (_lastIndex[row.key] ?? 0)
                             .clamp(0, row.items.length - 1),
-                        itemBuilder: (context, i) => _buildSlice(
-                            service, row, r, i, metrics,
-                            open: i == open, selectFirst: selectFirst),
+                        itemBuilder: (context, i) => tiles
+                            ? _buildFullTile(
+                                service, row, r, i, metrics, selectFirst)
+                            : _buildSlice(service, row, r, i, metrics,
+                                open: i == open, selectFirst: selectFirst),
                       ),
                     );
                   },
@@ -4201,12 +4298,13 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           folder: folder,
           previewPosters: _tilePreviews(service, folder),
           width: metrics.open),
+      movingPicture: folder.focusUrl,
       onTap: () => _openFolder(row, i),
       onHold: () => _tileMenu(row, i),
       onFocusGained: () {
         _focusedRowKey = row.key;
         _lastIndex[row.key] = i;
-        _armFull(row, i);
+        _armWidePreview(row, i);
         _focusedRow = r;
         _focused = row.items[i];
         _focusedFolder = folder;

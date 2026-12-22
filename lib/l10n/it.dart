@@ -3572,8 +3572,9 @@ const Map<String, String> kIt = {
       "OK per le sue opzioni: attiva o disattiva, Home, ordine, aggiorna, rimuovi.",
   "Turn on": "Attiva",
   "Update from its link": "Aggiorna dal suo link",
-  "{n} collections added. They show on the Media Hub tab.":
-      "{n} raccolte aggiunte. Appaiono nella scheda Media Hub.",
+  "{n} collections added. They are in the Media Hub's Collections tab.":
+      "{n} raccolte aggiunte. Sono nella scheda Raccolte del Media Hub.",
+  "All your catalogs are in your collections.": "Tutti i tuoi cataloghi sono nelle tue raccolte.",
   "No collections in that file.": "Nessuna raccolta in quel file.",
   "Collections file link": "Link del file di raccolte",
   "Rows of tiles, like Nuvio": "File di riquadri, come Nuvio",

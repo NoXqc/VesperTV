@@ -222,14 +222,12 @@ void main() {
       expect(service.collections.single.link,
           'https://raw.githubusercontent.com/me/setup/main/c.json');
 
-      final rows = service.collectionRows(ArchiveType.movie);
+      final rows = service.collectionRows();
       expect(rows, hasLength(1));
       expect(rows.single.customTitle, 'Streaming');
       expect(rows.single.key, 'collection|collections.streaming');
       expect(rows.single.folders.map((f) => f.title), ['Netflix'],
           reason: "a tile whose catalogs aren't installed is left out");
-      expect(service.collectionRows(ArchiveType.series), hasLength(1),
-          reason: 'tiles show under Movies and TV Shows');
 
       final netflix = rows.single.folders.single;
       expect(service.folderRows(netflix), isEmpty);
@@ -255,16 +253,16 @@ void main() {
       addTearDown(service.dispose);
       await service.importCollections('https://x.example/a.json');
       await service.setCollectionEnabled('collections.streaming', false);
-      expect(service.collectionRows(ArchiveType.movie), isEmpty);
+      expect(service.collectionRows(), isEmpty);
       await service.importCollections('https://x.example/a.json');
       expect(service.collections, hasLength(1), reason: 'same id: updated');
       expect(service.collections.single.enabled, isFalse);
 
       await service.setCollectionEnabled('collections.streaming', true);
-      expect(service.collectionRows(ArchiveType.movie), hasLength(1));
+      expect(service.collectionRows(), hasLength(1));
       await service.removeCollection('collections.streaming');
       expect(service.collections, isEmpty);
-      expect(service.collectionRows(ArchiveType.movie), isEmpty);
+      expect(service.collectionRows(), isEmpty);
     });
 
     test('adding a removed collection again brings its switches back',
@@ -494,7 +492,7 @@ void main() {
           reason: 'never a row, even with the rows switch off');
       expect(
           requests.any((u) => u.path.contains('streaming.netflix')), isFalse);
-      final tiles = service.collectionRows(ArchiveType.movie);
+      final tiles = service.collectionRows();
       expect(tiles.single.folders.map((f) => f.title), ['Netflix']);
       await service.loadFolder(tiles.single.folders.single);
       expect(
@@ -575,13 +573,14 @@ void main() {
       expect(service.collections, isEmpty);
     });
 
-    test('tiles step aside while searching', () async {
+    test('a search leaves the Collections page alone', () async {
       final (service, _) = await _service();
       addTearDown(service.dispose);
       await service.importCollections('https://x.example/a.json');
-      expect(service.collectionRows(ArchiveType.movie), hasLength(1));
+      expect(service.collectionRows(), hasLength(1));
       await service.search(ArchiveType.movie, 'Title');
-      expect(service.collectionRows(ArchiveType.movie), isEmpty);
+      expect(service.narrowed(ArchiveType.movie), isTrue);
+      expect(service.collectionRows(), hasLength(1));
     });
   });
 }

@@ -2613,21 +2613,22 @@ class ArchiveService extends ChangeNotifier {
     return HubFolder(id: id, title: catalog.name, sources: const []);
   }
 
-  (Object?, Object?, int, ArchiveType, String?)? _tileRowsFor;
+  (Object?, Object?, int, String?)? _tileRowsFor;
   List<ArchiveRow> _tileRows = const [];
 
-  /// The Media Hub tab's tile rows: each enabled collection with the
-  /// folders whose catalogs are installed (none = no row). Not in [rows]:
-  /// they hold no titles. Hidden while searching or filtering.
-  List<ArchiveRow> collectionRows(ArchiveType type) {
-    if (searchQuery(type) != null || genre(type) != null || newest(type)) {
-      return const [];
-    }
+  /// A search, a genre or Newest is on for [type].
+  bool narrowed(ArchiveType type) =>
+      searchQuery(type) != null || genre(type) != null || newest(type);
+
+  /// The Media Hub's Collections page: each enabled collection with the
+  /// folders whose catalogs are installed (none = no row). A tile holds
+  /// movies and shows, so they are a page of their own, in neither [rows].
+  List<ArchiveRow> collectionRows() {
     final list = collections;
     final index = _catalogsById;
     final tmdbKey = _storage.getTmdbApiKey();
     final state =
-        (_collectionsRaw, index, _storage.viewerGeneration, type, tmdbKey);
+        (_collectionsRaw, index, _storage.viewerGeneration, tmdbKey);
     if (_tileRowsFor == state) return _tileRows;
     _tileRowsFor = state;
     return _tileRows = [
@@ -2641,12 +2642,13 @@ class ArchiveService extends ChangeNotifier {
             ArchiveRow(
               source: ArchiveSource(
                   manifestUrl: 'collection://${c.id}', name: c.label),
-              catalog: ArchiveCatalog(type: type, id: c.id, name: c.label),
+              catalog: ArchiveCatalog(
+                  type: ArchiveType.movie, id: c.id, name: c.label),
               items: [
                 for (final f in folders)
                   ArchiveMeta(
                       id: 'collection:${f.id}',
-                      type: type,
+                      type: ArchiveType.movie,
                       name: f.title,
                       posterUrl: f.coverUrl,
                       backgroundUrl: f.backdropUrl,
@@ -2828,7 +2830,6 @@ class ArchiveService extends ChangeNotifier {
   bool hasAny(ArchiveType type) =>
       enabledSources.any(
           (s) => _showCatalogs(s) && s.catalogs.any((c) => c.type == type)) ||
-      collectionRows(type).isNotEmpty ||
       _favoritesRow(type) != null ||
       _historyRow(type) != null;
 

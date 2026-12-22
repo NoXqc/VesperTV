@@ -94,7 +94,7 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
         }
         if (!mounted) return;
         if (!fresh.any((c) => c.label == 'Streaming')) {
-          _toast(tr('{n} collections added. They show on the Media Hub tab.',
+          _toast(tr("{n} collections added. They are in the Media Hub's Collections tab.",
               {'n': n}));
           return;
         }
@@ -111,7 +111,7 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
       _toast(noKey && service.collections.any((c) => c.needsTmdbKey)
           ? tr(
               'Add your TMDB API key in Settings > Media Hub > TMDB to load these tiles.')
-          : tr('{n} collections added. They show on the Media Hub tab.',
+          : tr("{n} collections added. They are in the Media Hub's Collections tab.",
               {'n': n}));
     } on ArchiveApiException {
       if (isRawJson) {
