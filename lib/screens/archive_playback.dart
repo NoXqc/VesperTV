@@ -748,6 +748,7 @@ Future<void> openArchiveSeries(
         external: true);
   }
 
+  final rows = ArchiveDiscoveryController();
   return Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => SeriesDetailScreen(
             series: XtreamSeries(
@@ -791,7 +792,9 @@ Future<void> openArchiveSeries(
                 source: source,
                 meta: preview,
                 entryNode: entry,
+                controller: rows,
                 onReturn: back),
+            discoveryController: rows,
           )));
 }
 

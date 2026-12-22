@@ -1,8 +1,5 @@
 import 'dart:async';
 
-import '../widgets/glass_menu.dart';
-import '../widgets/tv_dialog_option.dart';
-import '../widgets/hold_to_activate.dart';
 import '../widgets/archive_discovery_panel.dart';
 import '../widgets/detail_trailer.dart';
 import '../services/app_preferences.dart';
@@ -254,7 +251,6 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
 
   Widget _buildInfo(ArchiveMeta meta) {
     final storage = context.read<StorageService>();
-    final scheme = Theme.of(context).colorScheme;
     final narrow = MediaQuery.sizeOf(context).width < 700;
     final movieId =
         ArchiveService.channelId(widget.source, meta.id, episode: false);
@@ -272,36 +268,16 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
         Text(meta.name,
             style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
-        // One quiet line, not a box round every word.
-        Text.rich(
-            TextSpan(children: [
-              if (meta.rating != null) ...[
-                WidgetSpan(
-                    alignment: PlaceholderAlignment.middle,
-                    child: Icon(Icons.star_rounded,
-                        size: 18, color: scheme.primary)),
-                TextSpan(
-                    text: ' ${meta.rating!}',
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w700)),
-              ],
-              TextSpan(
-                  text: [
-                if (meta.rating != null) '',
-                if (meta.year != null) meta.year!,
-                if (meta.runtime != null) meta.runtime!,
-                if (meta.genres.isNotEmpty) meta.genres.take(2).join(', '),
-              ].join('  ·  ')),
-              TextSpan(
-                  text: '  ·  ${widget.source.name}',
-                  style: const TextStyle(color: Colors.white54)),
-            ]),
-            maxLines: narrow ? 2 : 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14.5,
-                fontWeight: FontWeight.w500)),
+        DetailFacts(
+          rating: meta.rating,
+          facts: [
+            if (meta.year != null) meta.year!,
+            if (meta.runtime != null) meta.runtime!,
+            if (meta.genres.isNotEmpty) meta.genres.take(2).join(', '),
+          ],
+          source: widget.source.name,
+          maxLines: narrow ? 2 : 1,
+        ),
         const SizedBox(height: 12),
         if (meta.description != null)
           ConstrainedBox(
@@ -333,10 +309,8 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
             if (external) _externalNode,
             _moreNode,
           ],
-          child: DetailRoundActions(
-              namesShown: narrow,
-              child: Wrap(
-                  spacing: narrow ? 4 : 12, runSpacing: 10, children: [
+          child: DetailRoundActions.line(context,
+              scale: 1, narrow: narrow, children: [
             DetailPillButton(
               focusNode: _playNode,
               icon: _starting ? Icons.hourglass_top : Icons.play_arrow_rounded,
@@ -383,63 +357,42 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
                   _play(restart: watched, external: true);
                 },
               ),
-            DetailPillButton(
+            DetailMoreButton(
               focusNode: _moreNode,
-              icon: Icons.more_horiz_rounded,
-              label: tr('More'),
+              title: meta.name,
               scale: 1,
-              onPressed: () => _more(meta,
-                  another: another,
-                  watched: watched,
-                  positionMs: resume ? positionMs : null),
+              actions: [
+                // Phones: this movie on a TV, at the same point.
+                if (PlayOnTv.canSend)
+                  (
+                    icon: Icons.cast,
+                    label: tr('Play on TV'),
+                    onPressed: () => unawaited(showPlayOnTvSheet(
+                        context, PlayOnTvItems.hub(widget.source, meta),
+                        positionMs: resume ? positionMs : null))
+                  ),
+                if (another)
+                  (
+                    icon: Icons.apps_rounded,
+                    label: tr('Open in another player…'),
+                    onPressed: () {
+                      ExternalPlayer.instance.choose(ask: true);
+                      _play(restart: watched, external: true);
+                    }
+                  ),
+                (
+                  icon: Icons.tune,
+                  label: tr('Customize title page'),
+                  onPressed: () => unawaited(_rowsBelow
+                      .customize()
+                      .then((_) => mounted ? _moreNode.requestFocus() : null))
+                ),
+              ],
             ),
-          ])),
+          ]),
         ),
       ],
     );
-  }
-
-  /// What is used now and then: another player for this film, the phone's
-  /// Play on TV, the order of the rows below.
-  Future<void> _more(ArchiveMeta meta,
-      {required bool another,
-      required bool watched,
-      required int? positionMs}) async {
-    final options = [
-      if (PlayOnTv.canSend) ('tv', tr('Play on TV')),
-      if (another) ('player', tr('Open in another player…')),
-      ('customize', tr('Customize title page')),
-    ];
-    final choice = await showGlassMenu<String>(
-      context: context,
-      builder: (dialogContext) => SwallowHeldActivate(
-        child: GlassMenuDialog(
-          title: Text(meta.name),
-          children: [
-            for (final (i, (id, label)) in options.indexed)
-              TvDialogOption(
-                autofocus: i == 0,
-                onPressed: () => Navigator.of(dialogContext).pop(id),
-                child: Text(label),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted) return;
-    _moreNode.requestFocus();
-    switch (choice) {
-      case 'tv':
-        await showPlayOnTvSheet(
-            context, PlayOnTvItems.hub(widget.source, meta),
-            positionMs: positionMs);
-      case 'player':
-        ExternalPlayer.instance.choose(ask: true);
-        await _play(restart: watched, external: true);
-      case 'customize':
-        await _rowsBelow.customize();
-        if (mounted) _moreNode.requestFocus();
-    }
   }
 
   /// Left / Right walk the buttons in order, Up / Down the wrapped rows, as on

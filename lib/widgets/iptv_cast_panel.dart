@@ -22,6 +22,7 @@ class IptvCastPanel extends StatelessWidget {
       this.year,
       required this.entryNode,
       required this.onReturn,
+      this.controller,
       this.discovery});
   final String id, title;
   final bool series;
@@ -29,6 +30,7 @@ class IptvCastPanel extends StatelessWidget {
   final int? year;
   final FocusNode entryNode;
   final VoidCallback onReturn;
+  final ArchiveDiscoveryController? controller;
   final ArchiveDiscoveryService? discovery;
 
   @override
@@ -45,6 +47,7 @@ class IptvCastPanel extends StatelessWidget {
             year: year?.toString()),
         entryNode: entryNode,
         onReturn: onReturn,
+        controller: controller,
         discovery: discovery,
         openTitle: (meta) => _open(context, storage, viewer, meta));
   }

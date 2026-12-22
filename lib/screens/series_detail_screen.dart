@@ -1,3 +1,5 @@
+import '../widgets/archive_discovery_panel.dart'
+    show ArchiveDiscoveryController;
 import '../widgets/glass_menu.dart';
 import '../widgets/detail_trailer.dart';
 import '../services/gone_series.dart';
@@ -90,6 +92,7 @@ class SeriesDetailScreen extends StatefulWidget {
     this.imdbId,
     this.sourceLabel,
     this.discoveryBuilder,
+    this.discoveryController,
     this.castDiscovery,
     this.followTarget,
     this.watchListItem,
@@ -127,6 +130,10 @@ class SeriesDetailScreen extends StatefulWidget {
   final Widget Function(FocusNode entryNode, VoidCallback returnToEpisodes)?
       discoveryBuilder;
   final ArchiveDiscoveryService? castDiscovery;
+
+  /// The rows [discoveryBuilder] makes: Down goes into them, and the page has
+  /// their Customize title page.
+  final ArchiveDiscoveryController? discoveryController;
 
   final XtreamSeries series;
 
@@ -192,6 +199,8 @@ class _SeriesPage extends StatefulWidget {
       page.discoveryBuilder;
   ArchiveDiscoveryService? get castDiscovery =>
       page.castDiscovery;
+  ArchiveDiscoveryController? get discoveryController =>
+      page.discoveryController;
   Future<SeriesEpisodesResult> Function()? get loadEpisodes =>
       page.loadEpisodes;
   Future<void> Function(Channel episode, List<Channel> allEpisodes)? get playEpisode =>
@@ -234,6 +243,10 @@ class _SeriesPageState extends State<_SeriesPage> {
   final _episodeTick = ValueNotifier<int>(0);
 
   final _discoveryNode = FocusNode(debugLabel: 'series-discovery');
+  final _moreNode = FocusNode(debugLabel: 'series-more');
+  final _castRow = ArchiveDiscoveryController();
+  ArchiveDiscoveryController get _rowsBelow =>
+      widget.discoveryController ?? _castRow;
   final _backNode = FocusNode(debugLabel: 'series-back');
   final _backgroundTrailer = GlobalKey<DetailTrailerState>();
   TrailerRequest get _trailerRequest => TrailerRequest(
@@ -293,6 +306,7 @@ class _SeriesPageState extends State<_SeriesPage> {
   @override
   void initState() {
     super.initState();
+    _rowsBelow.sections = [_seasonsKey, _episodesKey];
     // Something visible holds focus while the episodes load (and stays
     // there if loading fails); Play takes it over once they're in.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -457,6 +471,7 @@ class _SeriesPageState extends State<_SeriesPage> {
     for (final n in [
       _backNode,
       _discoveryNode,
+      _moreNode,
       _playNode,
       _plotNode,
       _restartNode,
@@ -1091,13 +1106,10 @@ class _SeriesPageState extends State<_SeriesPage> {
     return r;
   }
 
-  List<String> get _metaChips {
+  List<String> get _facts {
     final chips = <String>[];
     final year = _year;
     if (year != null) chips.add('$year');
-    if (widget.loadEpisodes == null) {
-      if (titleQualityOf(widget.series.name).label case final q?) chips.add(q);
-    }
     if (_loaded) {
       if (_seasons.length > 1) {
         chips.add(tr('{n} seasons', {'n': _seasons.length}));
@@ -1111,13 +1123,21 @@ class _SeriesPageState extends State<_SeriesPage> {
     if (runTime != null && runTime > 0) chips.add(_formatMinutes(runTime));
     final genre = _details?.genre;
     if (genre != null) {
-      chips.addAll(genre
+      final genres = genre
           .split(RegExp(r'\s*[,/&|]\s*'))
           .where((g) => g.isNotEmpty)
-          .take(2));
+          .take(2)
+          .join(', ');
+      if (genres.isNotEmpty) chips.add(genres);
     }
     return chips;
   }
+
+  /// In a box after the facts: this copy's picture.
+  List<String> get _badges => [
+        if (widget.loadEpisodes == null)
+          if (titleQualityOf(widget.series.name).label case final q?) q,
+      ];
 
   String? get _credits {
     final cast = _details?.cast;
@@ -1145,6 +1165,7 @@ class _SeriesPageState extends State<_SeriesPage> {
           tmdbId: widget.series.tmdbId,
           year: _details?.year ?? widget.series.knownYear,
           entryNode: _discoveryNode,
+          controller: _castRow,
           onReturn: onReturn,
           discovery: widget.castDiscovery);
 
@@ -1336,6 +1357,19 @@ class _SeriesPageState extends State<_SeriesPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // The show itself is exactly one screen: the rows after it start
+              // below its edge, never a heading cut in half there.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                    minWidth: w,
+                    minHeight: math.max(
+                        0,
+                        c.maxHeight -
+                            8 * s -
+                            MediaQuery.paddingOf(context).top)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: pad - 8 * s),
                 child: _buildBackButton(s),
@@ -1350,17 +1384,21 @@ class _SeriesPageState extends State<_SeriesPage> {
                       DetailPoster(url: poster, width: 116 * s),
                       SizedBox(width: 22 * s),
                     ],
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                          maxWidth: math.min(w * 0.6,
+                    // The words keep to the left part; the line of buttons
+                    // may run on past them.
+                    Expanded(
+                      child: _buildHeaderText(s,
+                          textWidth: math.min(w * 0.6,
                               w - 2 * pad - (poster != null ? 138 * s : 0))),
-                      child: _buildHeaderText(s),
                     ),
                   ],
                 ),
               ),
               SizedBox(height: 12 * s),
               ..._buildEpisodeSection(s, pad),
+                  ],
+                ),
+              ),
               if (_hasDiscovery)
                 Padding(
                     padding: EdgeInsets.symmetric(horizontal: pad),
@@ -1396,14 +1434,13 @@ class _SeriesPageState extends State<_SeriesPage> {
     );
   }
 
-  Widget _buildHeaderText(double s, {bool narrow = false}) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _buildHeaderText(double s,
+      {bool narrow = false, double textWidth = double.infinity}) {
     final plot = _data?.plot ??
         context.read<PlaylistManager>().peekCachedDescription(widget.series.id);
     final credits = _credits;
     final rating = _rating;
-    final chips = _metaChips;
-    return Column(
+    final words = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1420,24 +1457,14 @@ class _SeriesPageState extends State<_SeriesPage> {
                 const [Shadow(color: Colors.black87, blurRadius: 12)]),
           ),
         ),
-        SizedBox(height: 8 * s),
-        Wrap(
-          spacing: 6 * s,
-          runSpacing: 6 * s,
-          children: [
-            if (rating != null)
-              DetailMetaChip(
-                scale: s,
-                leading: Icon(Icons.star_rounded,
-                    size: 14 * s, color: scheme.primary),
-                label: rating,
-                strong: true,
-              ),
-            for (final chip in chips) DetailMetaChip(scale: s, label: chip),
-            if (widget.sourceLabel != null)
-              DetailMetaChip(scale: s, label: widget.sourceLabel!),
-          ],
-        ),
+        SizedBox(height: 6 * s),
+        DetailFacts(
+            rating: rating,
+            facts: _facts,
+            badges: _badges,
+            source: widget.sourceLabel,
+            scale: s,
+            maxLines: narrow ? 2 : 1),
         if (_loaded)
           NextEpisodeAirDate(
             details: _details,
@@ -1478,6 +1505,14 @@ class _SeriesPageState extends State<_SeriesPage> {
             style: TextStyle(color: Colors.white54, fontSize: 12 * s),
           ),
         ],
+      ],
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: textWidth), child: words),
         SizedBox(height: 12 * s),
         _buildActions(s, narrow: narrow),
       ],
@@ -1501,6 +1536,7 @@ class _SeriesPageState extends State<_SeriesPage> {
       if (watchItem != null) _watchListNode,
       if (_canDownload) _downloadNode,
       if (_castNames.isNotEmpty || _canCast) _castNode,
+      if (widget.discoveryController != null) _moreNode,
     ];
     void move(int delta) {
       final active = nodes.where((node) => node.context != null).toList();
@@ -1606,17 +1642,29 @@ class _SeriesPageState extends State<_SeriesPage> {
           selected: !_canCast && _showCast,
           scale: s,
           onPressed: () => _canCast
-              ? _discoveryNode.requestFocus()
+              ? _rowsBelow.enter()
               : setState(() => _showCast = !_showCast),
           onFocused: _revealTop,
         ),
+      if (widget.discoveryController case final rows?)
+        DetailMoreButton(
+          focusNode: _moreNode,
+          title: _title,
+          scale: s,
+          onFocused: _revealTop,
+          actions: [
+            (
+              icon: Icons.tune,
+              label: tr('Customize title page'),
+              onPressed: () => unawaited(rows
+                  .customize()
+                  .then((_) => mounted ? _moreNode.requestFocus() : null))
+            ),
+          ],
+        ),
     ];
-    final row = Wrap(
-      spacing: 10 * s,
-      runSpacing: 10 * s,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: buttons,
-    );
+    final row = DetailRoundActions.line(context,
+        scale: s, narrow: narrow, children: buttons);
     if (narrow) return row;
     return CallbackShortcuts(
       bindings: _arrows(
@@ -1631,7 +1679,7 @@ class _SeriesPageState extends State<_SeriesPage> {
           } else if (_loaded && _allEpisodes.isNotEmpty) {
             _focusSeasonsOrEpisodes();
           } else if (_hasDiscovery) {
-            _discoveryNode.requestFocus();
+            _rowsBelow.enter();
           }
         },
         left: () => move(-1),
@@ -1689,7 +1737,7 @@ class _SeriesPageState extends State<_SeriesPage> {
             up: () => _seasons.isNotEmpty
                 ? _seasonNode(season).requestFocus()
                 : _playNode.requestFocus(),
-            down: !_hasDiscovery ? null : () => _discoveryNode.requestFocus(),
+            down: !_hasDiscovery ? null : _rowsBelow.enter,
             left: () => _focusEpisode((_highlight[season] ?? 0) - 1),
             right: () => _focusEpisode((_highlight[season] ?? 0) + 1),
           ),

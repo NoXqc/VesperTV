@@ -302,6 +302,7 @@ void main() {
       bool key = true,
       Size size = const Size(1280, 720),
       double scale = 1,
+      bool television = false,
       List<String>? requests,
       NavigatorObserver? observer,
       ArchiveDiscoveryService? discovery}) async {
@@ -311,6 +312,7 @@ void main() {
     if (key) await storage.setTmdbApiKey('fixture-key');
     final prefs = AppPreferences(storage);
     await prefs.init();
+    prefs.isTelevision = television;
     final playlist = _Playlist(storage);
     final playback = PlaybackService(storage, playlist);
     addTearDown(() {
@@ -348,27 +350,28 @@ void main() {
     await tester.pump();
   }
 
-  /// To the portraits' entry: a show's Cast button; a movie page has none
-  /// (Play in external player took its place, 2026-12-03): Down from Play.
-  Future<FocusNode> enterCast(WidgetTester tester,
-      {required bool series}) async {
-    final entry = tester
-        .widget<ArchiveDiscoveryPanel>(find.byType(ArchiveDiscoveryPanel))
-        .entryNode;
+  bool onPortraits() =>
+      FocusManager.instance.primaryFocus?.debugLabel == 'discovery-cast';
+
+  /// Into the portraits: a show's Cast button; a movie page has none (Play in
+  /// external player took its place, 2026-12-03): Down from Play. Straight to
+  /// the first one since 2026-12-21: no heading button in between.
+  Future<bool> enterCast(WidgetTester tester, {required bool series}) async {
     if (series) {
       final castButton = find.widgetWithText(DetailPillButton, 'Cast');
       await tester.ensureVisible(castButton);
       await tester.pumpAndSettle();
-      await tester.tap(castButton);
+      await tester
+          .tap(find.descendant(of: castButton, matching: find.byType(InkWell)));
       await tester.pumpAndSettle();
-      return entry;
+      return onPortraits();
     }
     expect(find.widgetWithText(DetailPillButton, 'Cast'), findsNothing);
-    for (var i = 0; i < 4 && !entry.hasFocus; i++) {
+    for (var i = 0; i < 4 && !onPortraits(); i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
     }
-    return entry;
+    return onPortraits();
   }
 
   test('numeric movie titles are not mistaken for a release year', () async {
@@ -434,12 +437,8 @@ void main() {
             requested, [series ? '/3/tv/30/credits' : '/3/movie/10/credits']);
         expect(find.byType(IptvCastPanel), findsOneWidget);
         expect(find.text('Customize title page'), findsNothing);
-        final entry = await enterCast(tester, series: series);
-        expect(entry.hasFocus, true);
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-        await tester.pumpAndSettle();
-        expect(
-            FocusManager.instance.primaryFocus?.debugLabel, 'discovery-cast');
+        expect(find.byType(OutlinedButton), findsNothing);
+        expect(await enterCast(tester, series: series), true);
         for (var i = 0; i < 10; i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         }
@@ -452,9 +451,6 @@ void main() {
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(tester.widget<PosterCard>(actor).focusNode?.hasFocus, true);
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-        await tester.pumpAndSettle();
-        expect(entry.hasFocus, true);
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
         await tester.pumpAndSettle();
         if (series) {
@@ -473,7 +469,9 @@ void main() {
         if (size.width >= 640) {
           await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
           await tester.pumpAndSettle();
-          expect(entry.hasFocus, true);
+          expect(onPortraits(), true);
+          // Where it was in the row.
+          expect(tester.widget<PosterCard>(actor).focusNode?.hasFocus, true);
         }
         await close(tester);
       });
@@ -519,6 +517,7 @@ void main() {
     await storage.setExternalPlayerApp('org.videolan.vlc', label: 'VLC');
     await open(tester, series: false);
     expect(external, findsOneWidget);
+    // The rare one: the last button of the line (More when there are two).
     expect(another, findsOneWidget);
     expect(find.widgetWithText(DetailPillButton, 'Cast'), findsNothing);
     await close(tester);
@@ -530,14 +529,40 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a TV: every button of a half-watched movie is on one line',
+      (tester) async {
+    addTearDown(() => ExternalPlayer.onAndroid = () => Platform.isAndroid);
+    ExternalPlayer.onAndroid = () => true;
+    await storage.setExternalPlayerApp('org.videolan.vlc', label: 'VLC');
+    await storage.setLastPosition('p::xt_vod_10', 3600000);
+    await storage.setLastDuration('p::xt_vod_10', 9420000);
+    await open(tester,
+        series: false, size: const Size(960, 540), television: true);
+    final pills = tester
+        .widgetList<DetailPillButton>(find.descendant(
+            of: find.byType(DetailRoundActions),
+            matching: find.byType(DetailPillButton)))
+        .toList();
+    // Resume, Restart, Favorites, Watch list, VLC, another player at least.
+    expect(pills.length, greaterThanOrEqualTo(6));
+    expect({for (final p in pills) p.focusNode.rect.top.round()}.length, 1);
+    // Down goes into the portraits, which show whole; Up is Play again.
+    expect(await enterCast(tester, series: false), true);
+    final actor = tester.getRect(find.widgetWithText(PosterCard, 'Actor 0'));
+    expect(actor.bottom, lessThanOrEqualTo(540));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(pills.first.focusNode.hasFocus, true);
+    expect(tester.takeException(), null);
+    await close(tester);
+  });
+
   testWidgets(
       'actor credits open the matching IPTV movie through a bounded visible search',
       (tester) async {
     final routes = _TitleRoutes();
     final playlist = await open(tester, series: false, observer: routes);
-    expect((await enterCast(tester, series: false)).hasFocus, true);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pumpAndSettle();
+    expect(await enterCast(tester, series: false), true);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(find.text('Another'), findsOneWidget);
@@ -553,9 +578,7 @@ void main() {
       (tester) async {
     final routes = _TitleRoutes();
     final playlist = await open(tester, series: false, observer: routes);
-    expect((await enterCast(tester, series: false)).hasFocus, true);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pumpAndSettle();
+    expect(await enterCast(tester, series: false), true);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -575,9 +598,7 @@ void main() {
     final routes = _TitleRoutes();
     final playlist = await open(tester, series: false, observer: routes);
     playlist.vod.removeLast();
-    expect((await enterCast(tester, series: false)).hasFocus, true);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pumpAndSettle();
+    expect(await enterCast(tester, series: false), true);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);

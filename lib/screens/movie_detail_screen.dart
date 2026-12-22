@@ -1,3 +1,5 @@
+import '../widgets/archive_discovery_panel.dart'
+    show ArchiveDiscoveryController;
 import '../widgets/detail_trailer.dart';
 import '../services/app_preferences.dart';
 import '../widgets/trailer_button.dart';
@@ -129,9 +131,9 @@ class _MoviePageState extends State<_MoviePage> {
   final _watchListNode = FocusNode(debugLabel: 'movie-watch-list');
   final _downloadNode = FocusNode(debugLabel: 'movie-download');
   final _externalNode = FocusNode(debugLabel: 'movie-external');
-  final _otherPlayerNode = FocusNode(debugLabel: 'movie-other-player');
-  final _playOnTvNode = FocusNode(debugLabel: 'movie-play-on-tv');
   final _castPortraitNode = FocusNode(debugLabel: 'movie-cast-portraits');
+  final _moreNode = FocusNode(debugLabel: 'movie-more');
+  final _castRow = ArchiveDiscoveryController();
   bool get _canCast =>
       (context.read<StorageService>().getTmdbApiKey() ?? '').trim().isNotEmpty;
   final _pageScroll = ScrollController();
@@ -223,8 +225,7 @@ class _MoviePageState extends State<_MoviePage> {
       _watchListNode,
       _downloadNode,
       _externalNode,
-      _otherPlayerNode,
-      _playOnTvNode,
+      _moreNode,
       _castPortraitNode
     ]) {
       n.dispose();
@@ -387,7 +388,7 @@ class _MoviePageState extends State<_MoviePage> {
     return r;
   }
 
-  List<String> _metaChips(bool watched) {
+  List<String> get _facts {
     final chips = <String>[];
     // The name's year, the provider's (get_vod_info, its list), TMDB's.
     final year = yearFromTitle(widget.channel.name) ??
@@ -398,17 +399,23 @@ class _MoviePageState extends State<_MoviePage> {
     if (ms != null) {
       chips.add(_formatMinutes(math.max((ms / 60000).round(), 1)));
     }
-    if (titleQualityOf(widget.channel.name).label case final q?) chips.add(q);
     final genre = _details?.genre;
     if (genre != null) {
-      chips.addAll(genre
+      final genres = genre
           .split(RegExp(r'\s*[,/&|]\s*'))
           .where((g) => g.isNotEmpty)
-          .take(2));
+          .take(2)
+          .join(', ');
+      if (genres.isNotEmpty) chips.add(genres);
     }
-    if (watched) chips.add(tr('Watched'));
     return chips;
   }
+
+  /// In a box after the facts: this copy's picture, and whether it was seen.
+  List<String> _badges(bool watched) => [
+        if (titleQualityOf(widget.channel.name).label case final q?) q,
+        if (watched) tr('Watched'),
+      ];
 
   String? get _credits {
     final cast = _details?.cast;
@@ -444,6 +451,7 @@ class _MoviePageState extends State<_MoviePage> {
           tmdbId: widget.channel.tmdbId,
           year: _details?.year ?? widget.channel.knownYear,
           entryNode: _castPortraitNode,
+          controller: _castRow,
           onReturn: _playNode.requestFocus,
           discovery: widget.castDiscovery));
 
@@ -535,16 +543,17 @@ class _MoviePageState extends State<_MoviePage> {
                             DetailPoster(url: poster, width: posterW),
                             SizedBox(width: 24 * s),
                           ],
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                                maxWidth: math.min(
+                          // The words keep to the left part; the line of
+                          // buttons may run on past them.
+                          Expanded(
+                            child: _buildHeaderText(s, current,
+                                textWidth: math.min(
                                     w * 0.6,
                                     w -
                                         2 * pad -
                                         (poster != null
                                             ? posterW + 24 * s
                                             : 0))),
-                            child: _buildHeaderText(s, current),
                           ),
                         ],
                       ),
@@ -574,8 +583,8 @@ class _MoviePageState extends State<_MoviePage> {
     );
   }
 
-  Widget _buildHeaderText(double s, Channel current, {bool narrow = false}) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _buildHeaderText(double s, Channel current,
+      {bool narrow = false, double textWidth = double.infinity}) {
     final storage = context.read<StorageService>();
     final watched = storage.isFullyWatched(widget.channel.id);
     final plot = _details?.plot ??
@@ -584,8 +593,7 @@ class _MoviePageState extends State<_MoviePage> {
             .peekCachedDescription(widget.channel.id);
     final credits = _credits;
     final rating = _rating;
-    final chips = _metaChips(watched);
-    return Column(
+    final words = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -602,22 +610,13 @@ class _MoviePageState extends State<_MoviePage> {
                 const [Shadow(color: Colors.black87, blurRadius: 12)]),
           ),
         ),
-        SizedBox(height: 10 * s),
-        Wrap(
-          spacing: 6 * s,
-          runSpacing: 6 * s,
-          children: [
-            if (rating != null)
-              DetailMetaChip(
-                scale: s,
-                leading: Icon(Icons.star_rounded,
-                    size: 14 * s, color: scheme.primary),
-                label: rating,
-                strong: true,
-              ),
-            for (final chip in chips) DetailMetaChip(scale: s, label: chip),
-          ],
-        ),
+        SizedBox(height: 8 * s),
+        DetailFacts(
+            rating: rating,
+            facts: _facts,
+            badges: _badges(watched),
+            scale: s,
+            maxLines: narrow ? 2 : 1),
         if (plot != null) ...[
           SizedBox(height: 10 * s),
           DetailDescription(
@@ -652,6 +651,14 @@ class _MoviePageState extends State<_MoviePage> {
             style: TextStyle(color: Colors.white54, fontSize: 12 * s),
           ),
         ],
+      ],
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: textWidth), child: words),
         SizedBox(height: 16 * s),
         _buildActions(s, current, narrow: narrow),
       ],
@@ -685,6 +692,21 @@ class _MoviePageState extends State<_MoviePage> {
     final tvItem = PlayOnTv.canSend
         ? PlayOnTvItems.channel(context.read<PlaylistManager>(), current)
         : null;
+    final more = <DetailMoreAction>[
+      if (tvItem != null)
+        (
+          icon: Icons.cast,
+          label: tr('Play on TV'),
+          onPressed: () => unawaited(showPlayOnTvSheet(context, tvItem,
+              positionMs: resume ? positionMs : null))
+        ),
+      if (another)
+        (
+          icon: Icons.apps_rounded,
+          label: tr('Open in another player…'),
+          onPressed: () => _playExternal(ask: true)
+        ),
+    ];
     final nodes = <FocusNode>[
       _playNode,
       _trailerNode,
@@ -694,7 +716,7 @@ class _MoviePageState extends State<_MoviePage> {
       _watchListNode,
       if (downloadsAvailable) _downloadNode,
       if (external) _externalNode,
-      if (another) _otherPlayerNode,
+      if (more.isNotEmpty) _moreNode,
     ];
     void move(int delta) {
       final active = nodes.where((node) => node.context != null).toList();
@@ -705,10 +727,10 @@ class _MoviePageState extends State<_MoviePage> {
       }
     }
 
-    final row = Wrap(
-      spacing: 10 * s,
-      runSpacing: 10 * s,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final row = DetailRoundActions.line(
+      context,
+      scale: s,
+      narrow: narrow,
       children: [
         DetailPillButton(
           focusNode: _playNode,
@@ -781,23 +803,12 @@ class _MoviePageState extends State<_MoviePage> {
             onPressed: _playExternal,
             onFocused: _revealTop,
           ),
-        if (another)
-          DetailPillButton(
-            focusNode: _otherPlayerNode,
-            icon: Icons.apps_rounded,
-            label: tr('Open in another player…'),
+        if (more.isNotEmpty)
+          DetailMoreButton(
+            focusNode: _moreNode,
+            title: _title,
+            actions: more,
             scale: s,
-            onPressed: () => _playExternal(ask: true),
-            onFocused: _revealTop,
-          ),
-        if (tvItem != null)
-          DetailPillButton(
-            focusNode: _playOnTvNode,
-            icon: Icons.cast,
-            label: tr('Play on TV'),
-            scale: s,
-            onPressed: () => unawaited(showPlayOnTvSheet(context, tvItem,
-                positionMs: resume ? positionMs : null)),
             onFocused: _revealTop,
           ),
       ],
@@ -839,7 +850,7 @@ class _MoviePageState extends State<_MoviePage> {
           if (below != null) {
             below.requestFocus();
           } else if (_canCast) {
-            _castPortraitNode.requestFocus();
+            _castRow.enter();
           }
         },
         left: () => move(-1),

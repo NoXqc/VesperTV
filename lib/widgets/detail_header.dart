@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
+import '../services/app_preferences.dart';
+import '../utils/desktop_platform.dart';
 import '../utils/reveal_on_screen.dart';
 import 'glass_menu.dart';
 
@@ -11,6 +15,7 @@ import '../utils/image_urls.dart';
 import 'hd_network_image.dart';
 import 'hold_to_activate.dart';
 import '../utils/refined_finish.dart';
+import 'tv_dialog_option.dart';
 
 /// Shared pieces of the series and movie detail pages
 /// (`SeriesDetailScreen`, `MovieDetailScreen`): the pill buttons, metadata
@@ -93,20 +98,185 @@ FocusNode? detailNodeInRow(List<FocusNode> nodes, {required bool down}) {
 /// under the one the remote is on; only the emphasized one (Play) keeps its
 /// words beside its icon. Owner, 2026-12-21, on a Media Hub film's seven big
 /// pills on four lines: "make the detailed page cleaner too. Those options
-/// are way too big".
+/// are way too big", then "fix everywhere": the film page, the show page
+/// and the IPTV movie page.
 class DetailRoundActions extends InheritedWidget {
   const DetailRoundActions(
-      {super.key, this.namesShown = false, required super.child});
+      {super.key,
+      this.namesShown = false,
+      this.gap = 12,
+      required super.child});
 
-  /// Every name shows (a phone has no focus to show it).
+  /// Every name shows (by touch nothing has the focus to show it).
   final bool namesShown;
+
+  /// After each button, part of the button: one that isn't there (no
+  /// trailer) leaves no hole.
+  final double gap;
+
+  /// The page's buttons in a line (it can wrap), names shown by touch. On a
+  /// phone Play has a line of its own and the others an even grid under it.
+  static Widget line(BuildContext context,
+      {required double scale,
+      required bool narrow,
+      required List<Widget> children}) {
+    final first = children.firstOrNull;
+    final apart = narrow &&
+        children.length > 1 &&
+        first is DetailPillButton &&
+        first.emphasized;
+    final wrap = Wrap(
+        runSpacing: (narrow ? 4 : 10) * scale,
+        children: apart ? children.sublist(1) : children);
+    return DetailRoundActions(
+        namesShown: narrow || _touch(context),
+        gap: (narrow ? 4 : 12) * scale,
+        child: !apart
+            ? wrap
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [first, SizedBox(height: 12 * scale), wrap]));
+  }
+
+  /// iPhone / iPad, or an Android device that isn't a TV.
+  static bool _touch(BuildContext context) =>
+      isIosTarget ||
+      (defaultTargetPlatform == TargetPlatform.android &&
+          !(context.read<AppPreferences?>()?.isTelevision ?? false));
 
   static DetailRoundActions? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DetailRoundActions>();
 
   @override
   bool updateShouldNotify(DetailRoundActions old) =>
-      old.namesShown != namesShown;
+      old.namesShown != namesShown || old.gap != gap;
+}
+
+/// One of a title page's rarely used actions ([DetailMoreButton]).
+typedef DetailMoreAction = ({
+  IconData icon,
+  String label,
+  VoidCallback onPressed
+});
+
+/// What a title page's line has no room for: a single action is its own
+/// button, several are a menu under More.
+class DetailMoreButton extends StatelessWidget {
+  const DetailMoreButton(
+      {super.key,
+      required this.focusNode,
+      required this.title,
+      required this.actions,
+      required this.scale,
+      this.onFocused})
+      : assert(actions.length > 0);
+  final FocusNode focusNode;
+  final String title;
+  final List<DetailMoreAction> actions;
+  final double scale;
+  final VoidCallback? onFocused;
+
+  Future<void> _menu(BuildContext context) async {
+    final picked = await showGlassMenu<int>(
+      context: context,
+      builder: (dialogContext) => SwallowHeldActivate(
+        child: GlassMenuDialog(
+          title: Text(title),
+          children: [
+            for (final (i, action) in actions.indexed)
+              TvDialogOption(
+                autofocus: i == 0,
+                onPressed: () => Navigator.of(dialogContext).pop(i),
+                child: Text(action.label),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    focusNode.requestFocus();
+    if (picked != null) actions[picked].onPressed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final one = actions.length == 1 ? actions.single : null;
+    return DetailPillButton(
+      focusNode: focusNode,
+      icon: one?.icon ?? Icons.more_horiz_rounded,
+      label: one?.label ?? tr('More'),
+      scale: scale,
+      onPressed: one?.onPressed ?? () => _menu(context),
+      onFocused: onFocused,
+    );
+  }
+}
+
+/// A title's facts as one quiet line (rating, year, length, genres), not a
+/// box round every word; only [badges] (4K DV, Watched) keep their box.
+class DetailFacts extends StatelessWidget {
+  const DetailFacts(
+      {super.key,
+      this.rating,
+      required this.facts,
+      this.badges = const [],
+      this.source,
+      this.scale = 1,
+      this.maxLines = 1});
+  final String? rating;
+  final List<String> facts;
+  final List<String> badges;
+
+  /// Where a Media Hub title comes from, dimmer, last.
+  final String? source;
+  final double scale;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scale;
+    final rating = this.rating;
+    final source = this.source;
+    final line = Text.rich(
+      TextSpan(children: [
+        if (rating != null) ...[
+          WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Icon(Icons.star_rounded,
+                  size: 18 * s, color: Theme.of(context).colorScheme.primary)),
+          TextSpan(
+              text: ' $rating',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (facts.isNotEmpty) const TextSpan(text: '  ·  '),
+        ],
+        TextSpan(text: facts.join('  ·  ')),
+        if (source != null)
+          TextSpan(
+              text: rating == null && facts.isEmpty ? source : '  ·  $source',
+              style: const TextStyle(color: Colors.white54)),
+      ]),
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+          color: Colors.white,
+          fontSize: 14.5 * s,
+          fontWeight: FontWeight.w500,
+          shadows: GlassBlur.shadows(
+              const [Shadow(color: Colors.black, blurRadius: 8)])),
+    );
+    if (badges.isEmpty) return line;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (rating != null || facts.isNotEmpty || source != null) ...[
+        Flexible(child: line),
+        SizedBox(width: 10 * s),
+      ],
+      for (final badge in badges)
+        Padding(
+            padding: EdgeInsets.only(right: 6 * s),
+            child: DetailMetaChip(scale: s, label: badge)),
+    ]);
+  }
 }
 
 class DetailPillButton extends StatefulWidget {
@@ -243,7 +413,10 @@ class _DetailPillButtonState extends State<DetailPillButton> {
         ? button
         : HoldToActivate(
             onTap: widget.onPressed, onHold: widget.onHold!, child: button);
-    if (!round) return held;
+    final gap = EdgeInsets.only(right: actions?.gap ?? 0);
+    if (!round) {
+      return actions == null ? held : Padding(padding: gap, child: held);
+    }
     final name = widget.label ?? '';
     final all = actions.namesShown;
     final caption = Text(name,
@@ -260,8 +433,12 @@ class _DetailPillButtonState extends State<DetailPillButton> {
     return Semantics(
       label: name,
       button: true,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        held,
+      child: Padding(padding: gap, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        // A mouse rests on it to read its name.
+        if (isDesktopTarget && !all)
+          Tooltip(message: name, excludeFromSemantics: true, child: held)
+        else
+          held,
         const SizedBox(height: 4),
         // The name's room is always there: nothing moves with the remote.
         if (all)
@@ -276,7 +453,7 @@ class _DetailPillButtonState extends State<DetailPillButton> {
                         maxWidth: 280, minWidth: 0, child: caption))
                 : null,
           ),
-      ]),
+      ])),
     );
   }
 }

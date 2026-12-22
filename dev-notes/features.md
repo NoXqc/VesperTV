@@ -2877,18 +2877,22 @@ the full-screen picture, like the IPTV detail page). Today's look stays as **Cla
   page slide show similar to the IPTV what's new". No entry without slides or with the What's New slideshow switch off.
 - **Tests:** test/hub_slices_test.dart.
 
-## Media Hub film page: one line of small buttons (`claude/hub-slices`, 2026-12-21)
+## Title pages: one line of small buttons (`claude/hub-slices` + `claude/box-1388`, 2026-12-21)
 Owner, with a photo of Dune: Part Three (seven pills on four lines): "make the detailed page cleaner too. Those options are
-way too big". `ArchiveDetailScreen` only; the show page and the IPTV pages keep their pills (ask him first).
-- `DetailRoundActions` (detail_header.dart): `DetailPillButton`s under it are small round icons, the focused one shows its name
-  under it (phones: all names); the emphasized one (Play / Resume) keeps its words. So Trailer, Watch list and Download needed
-  no change. Play, Trailer, Restart, Watch list, Download, the Player app, More (Play on TV on phones, Open in another player…,
-  Customize title page).
-- Facts are one line of text instead of chips (two genres at most, the source last); the description 4 lines on a TV.
-- Explore more and Customize title page are gone from the page: `ArchiveDiscoveryController` sends Down straight into the first
-  row (Up from it = Play). A failed load still shows Retry recommendations. Whole posters fill the rows; the focused one's
-  frame is no longer cut at the top (`RowSideClip`).
-- Tests: archive_detail_pill_arrows_test (one line, also in German; only the name in use shows).
+way too big", then "Yes fix everywhere": the Media Hub film page (`ArchiveDetailScreen`), the show page of both kinds
+(`SeriesDetailScreen`) and the IPTV movie page (`MovieDetailScreen`). Shared parts in detail_header.dart:
+- `DetailRoundActions.line`: the `DetailPillButton`s in it are small round icons, the focused one shows its name under it; the
+  emphasized one (Play / Resume) keeps its words. By touch every name shows; on a phone Play has its own line and the rest an
+  even grid; a mouse gets a tooltip. TrailerButton / WatchListButton / DownloadButton needed no change.
+- `DetailMoreButton`: the rare actions (Play on TV on phones, Open in another player…, Customize title page): one = its own
+  button, several = a menu under More.
+- `DetailFacts`: rating, year, length, genres on one line; only the picture quality and Watched keep a box.
+- The text keeps to the left 60 %, the line of buttons may run past it: Resume + eight icons fit one line at 960 x 540.
+- No heading buttons (Explore more, Customize title page, Cast and credits): `ArchiveDiscoveryController.enter` sends Down
+  straight into the first row, where it was; Up from it = back to the page. A failed load still shows its Retry.
+- Nothing half-cut: a show's first screen ends exactly at the fold, and going down the page rests with a whole part at its top
+  (`_restOnSection`); whole posters fill the rows; the focused one's frame is no longer cut (`RowSideClip`).
+- Tests: archive_detail_pill_arrows_test, iptv_cast_portraits_test.
 
 ## Strand / Shipflix collections, direct TMDB / Trakt lists, fanned covers (Antigravity, `gemini/strand-collections` 446a4457)
 Joined into box build 1388 (`claude/box-1388`, owner: "merge this on the next build"). Settings > Media Hub sources > Collections

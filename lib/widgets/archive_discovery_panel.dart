@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../l10n/l10n.dart';
@@ -25,14 +28,25 @@ Widget _remoteCard(PosterCard card) =>
 /// rows and open Customize title page: the panel then shows no buttons of
 /// its own (Explore more, Customize title page), only the rows.
 class ArchiveDiscoveryController {
+  ArchiveDiscoveryController({this.sections = const []});
+
+  /// The page's own parts above the rows (a show's seasons and episodes):
+  /// the page rests with one of them, or a row, whole at its top.
+  List<GlobalKey> sections;
   _ArchiveDiscoveryPanelState? _panel;
 
-  /// The remote to the first row; false when there is none (yet).
+  /// The remote to the first row, where it was in it (to Retry when the rows
+  /// failed to load); false when there is nothing there (yet).
   bool enter() {
     final panel = _panel;
-    if (panel == null || !panel.mounted || panel._rows.isEmpty) return false;
-    panel._focus(panel._rows.first, 0);
-    return true;
+    if (panel == null || !panel.mounted) return false;
+    if (panel._rows.isNotEmpty) {
+      final row = panel._rows.first;
+      panel._focus(row, panel._indices[row] ?? 0);
+      return true;
+    }
+    if (panel._failed) panel.widget.entryNode.requestFocus();
+    return panel._failed;
   }
 
   Future<void> customize() async => _panel?._customize();
@@ -56,9 +70,9 @@ class ArchiveDiscoveryPanel extends StatefulWidget {
       required this.entryNode,
       required this.onReturn,
       required this.openTitle,
+      this.controller,
       this.discovery})
       : assert(openTitle != null),
-        controller = null,
         source = null,
         castOnly = true;
   final ArchiveSource? source;
@@ -401,6 +415,27 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
     ]) {
       page.ensureVisible(card, alignmentPolicy: policy);
     }
+    if (widget.controller != null) _restOnSection(page);
+  }
+
+  /// A little further down when that puts a whole part of the page at the top
+  /// instead of a slice of one (a line of buttons cut in half).
+  void _restOnSection(ScrollPosition page) {
+    if (page.pixels <= 0) return;
+    for (final key in [
+      ...widget.controller!.sections,
+      for (final id in _rows) _rowKeys[id],
+    ]) {
+      final box = key?.currentContext?.findRenderObject();
+      if (box == null || !box.attached) continue;
+      final top =
+          RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset - 6;
+      if (top < page.pixels - 0.5) continue;
+      if (top - page.pixels <= 110) {
+        page.jumpTo(math.min(top, page.maxScrollExtent));
+      }
+      return;
+    }
   }
 
   /// The page has the buttons; only a failed load shows its Retry here.
@@ -420,7 +455,9 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
     ];
     return Padding(
         padding: EdgeInsets.only(
-            top: widget.controller == null ? 16 : 4, bottom: 16),
+            top: widget.controller == null ? 16 : 4,
+            // Room for the last row to rest under a whole one.
+            bottom: widget.controller == null ? 16 : 72),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!_bare) Wrap(spacing: 12, runSpacing: 8, children: [
             Focus(
@@ -504,7 +541,11 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
                       onPressed: _customize)),
           ]),
           if (_opening) const LinearProgressIndicator(),
-          if (widget.castOnly && !_loading && !_failed && _data.cast.isEmpty)
+          if (widget.castOnly &&
+              widget.controller == null &&
+              !_loading &&
+              !_failed &&
+              _data.cast.isEmpty)
             Text(tr('No credits found.')),
           if (key.isEmpty)
             TextButton.icon(

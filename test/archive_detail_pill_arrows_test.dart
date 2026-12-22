@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nox_iptv/l10n/l10n.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/screens/archive_detail_screen.dart';
+import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/detail_header.dart';
@@ -41,10 +42,15 @@ void main() {
     await storage.setLastPosition(
         ArchiveService.channelId(source, meta.id, episode: false), 600000);
     final hub = ArchiveService(storage);
+    // By touch every name shows; a TV shows the focused one's.
+    final prefs = AppPreferences(storage);
+    await prefs.init();
+    prefs.isTelevision = true;
     await tester.pumpWidget(MultiProvider(
       providers: [
         Provider.value(value: storage),
         ChangeNotifierProvider.value(value: hub),
+        ChangeNotifierProvider.value(value: prefs),
       ],
       child: MaterialApp(
         theme: ThemeData.dark(),
@@ -78,7 +84,8 @@ void main() {
       for (final p in pills) tester.getTopLeft(find.byWidget(p)).dy.round()
     };
     expect(tops.length, 1);
-    expect(labels.last, 'Mehr');
+    // The one rare action here is its own button, not a menu of one.
+    expect(labels.last, tr('Customize title page'));
 
     pills.first.focusNode.requestFocus();
     await tester.pump();
