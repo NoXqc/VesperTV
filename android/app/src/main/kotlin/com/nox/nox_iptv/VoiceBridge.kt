@@ -143,7 +143,15 @@ class VoiceBridge(private val activity: Activity) {
         val serviceStarted: Boolean,
     )
 
+    /** Notification details kept only while NewsReadService is active for the current reading. */
+    private data class ActiveNotification(
+        val title: String,
+        val stopLabel: String,
+        val channelName: String?,
+    )
+
     private var pendingNews: PendingNews? = null
+    private var activeNotification: ActiveNotification? = null
 
     /** The News story being read: its id and last part's utterance id. */
     @Volatile private var newsLast: String? = null
@@ -182,7 +190,15 @@ class VoiceBridge(private val activity: Activity) {
     }
 
     fun onPermissionResult(requestCode: Int, grantResults: IntArray): Boolean {
-        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) return true
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            val note = activeNotification
+            if (granted && note != null && activeNewsId() != 0) {
+                NewsReadService.start(appContext, note.title, note.stopLabel, note.channelName)
+            }
+            return true
+        }
         if (requestCode != PERMISSION_REQUEST) return false
         pendingPermission?.success(
             grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED)
@@ -417,6 +433,7 @@ class VoiceBridge(private val activity: Activity) {
     private fun endNewsReading() {
         pendingNews = null
         newsLast = null
+        activeNotification = null
         mainHandler.removeCallbacks(speakingCheck)
         speakingMisses = 0
         unregisterNoisyReceiver()
@@ -579,9 +596,17 @@ class VoiceBridge(private val activity: Activity) {
         if (phone && background) {
             if (!serviceAlreadyStarted) {
                 serviceStarted = NewsReadService.start(appContext, title, stopLabel, channelName)
+                activeNotification = if (serviceStarted) {
+                    ActiveNotification(title, stopLabel, channelName)
+                } else {
+                    null
+                }
                 if (serviceStarted) maybeRequestNotificationPermission()
+            } else {
+                activeNotification = ActiveNotification(title, stopLabel, channelName)
             }
         } else {
+            activeNotification = null
             NewsReadService.stop(appContext)
             serviceStarted = false
         }
