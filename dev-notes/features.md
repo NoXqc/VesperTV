@@ -2923,7 +2923,6 @@ The parser was fine; nothing that size got to it.
 - `collectionsHideRows` decoded the whole saved JSON on every tab build; it is read with `collections` now.
   `HubDirectCatalogs.catalogFor` is kept per source (its id hashes the query).
 - Tests: collections_file_import_test (7). His own file went through the page in a real browser, picked and pasted.
-- Open: a tile's page (`HubFolderScreen`) still has the old look, its second row cut at the bottom.
 
 ## Media Hub look "Full picture" + Settings & Sources (`claude/hub-full-picture`, 2026-12-21)
 Owner: "build the other media hub UI - picture is your [page]. Also in the More. Sources become Settings & Sources". The
@@ -2931,7 +2930,7 @@ second of the two looks he picked from the pictures (VesperTV-design/media-hub-f
 goes once he approves both.
 - `HubLook.full`; archive_screen.dart: `_barLook` = Slices or Full picture (one top bar, no rail), `_full` = this one.
   Widgets in lib/widgets/hub_full.dart; cards slide in `HubSliceRow` with `HubSliceMetrics.full`.
-- The screen (`HubFullPicture`, `HubFullInfo`) shows `_shown`: it follows 350 ms after the remote stops (`fullRest`), picture
+- The screen (`HubFullPicture`, `HubFullInfo`) shows `HubFullShow.title`: it follows 350 ms after the remote stops (`HubFullShow.rest`), picture
   and words together, once the picture is in memory (`WideCardArt`); after 900 ms the words come without it. No wide picture =
   soft poster + the whole poster at the right. A collection's tile = its own backdrop. On the top bar the last one stays; another
   tab shows its first title.
@@ -2950,4 +2949,16 @@ goes once he approves both.
   Media Hub's own rows from Settings (`SettingsCatalog.mediaHubRows`: look, What's New, trailers, largest file, IPTV copies,
   posters, TMDB, Trakt...). Also there from Settings > Media Hub sources. A new Media Hub setting: add its id to that list.
 - Tests: hub_full_test (14). Seen on the emulator (TV + tablet size, real trailers). Shared Dart; not run on a box or Apple.
-- Open: a tile's page and Classic's rail still have the old look.
+- Open: Classic's rail still has the old look.
+
+## A collection tile's page in the Media Hub's look (`claude/box-1391`, 2026-12-22)
+Owner: the page behind a tile still had the old look and a half-cut second row; "Do your proposed fix and install".
+- `HubFolderScreen` draws `HubFolderLook` (lib/widgets/hub_folder_look.dart) when the look is Slices or Full picture
+  (`hubLookOn(context)` in hub_slices.dart, the one rule for both pages); Classic, phones and small windows keep the posters.
+- The tile's logo or name and its collection stand where the Hub has its top bar, so the rows are the Hub's own size. Slices:
+  tall row + the next one whole. Full picture: `HubFullStage`, one row and the next one's name.
+- Shared with the Hub now, out of archive_screen.dart: `HubFullShow` (what fills the screen: rest, patience, picture in memory),
+  `HubFullStage` (words, row, next row's name, wheel / swipe), `HubSliceRow.rest`.
+- A tile's catalogs come in one by one: until an arrow is pressed the page stands on its first row; after that the row in use stays
+  where it is, and when it goes the remote gets the row in its place.
+- Tests: hub_folder_look_test (19: whole cards on three TV sizes, held arrows, late rows, trailer under another page).

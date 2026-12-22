@@ -24,6 +24,9 @@ import '../widgets/trimmed_logo.dart';
 import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
 import '../utils/hub_title_order.dart';
+import '../utils/hub_look.dart';
+import '../widgets/hub_folder_look.dart';
+import '../widgets/hub_slices.dart' show hubLookOn;
 
 /// A collection tile's page (OK on "Netflix" in the Media Hub tab's
 /// Streaming row): the folder's backdrop and title logo, then one poster
@@ -34,6 +37,9 @@ import '../utils/hub_title_order.dart';
 /// rows at their remembered card, Left/Right along a row; the rows are
 /// lazy, so a move scrolls the destination in before asking its card for
 /// focus. Back leaves.
+///
+/// The Media Hub's looks Slices and Full picture draw it their own way
+/// ([HubFolderLook]); what is here is Classic and phones.
 class HubFolderScreen extends StatefulWidget {
   const HubFolderScreen({super.key, required this.folder, this.collection});
 
@@ -408,6 +414,46 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     final size = MediaQuery.sizeOf(context);
     final narrow = size.width < 700;
     final short = size.height < 520;
+    final empty = Center(
+      child: loading || !_requested
+          ? const CircularProgressIndicator()
+          : Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                installed
+                    ? tr('Nothing here yet.')
+                    : appStoreBuild
+                        ? tr(
+                            "This tile's catalogs aren't libraries on your server yet.")
+                        : tr(
+                            "This tile's catalogs aren't in your add-ons. Add the add-on its collection was made for (AIOMetadata) with the same catalogs."),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+    );
+    final shortcuts = {
+      if (isDesktop)
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).maybePop(),
+    };
+    final look = hubLookOn(context);
+    if (look != HubLook.classic) {
+      return CallbackShortcuts(
+        bindings: shortcuts,
+        child: HubFolderLook(
+          folder: folder,
+          collection: widget.collection,
+          rows: rows,
+          full: look == HubLook.full,
+          nameOf: (row) => hubCatalogTitle(rows, row),
+          onOpen: (row, i) => _open(row.sourceAt(i), row.items[i]),
+          onHold: (row, i) =>
+              holdArchiveTitle(context, row, row.sourceAt(i), row.items[i]),
+          empty: empty,
+        ),
+      );
+    }
     // The first row in: focus its first title once (the remote needs a
     // target; touch doesn't, an iPhone neither).
     if (!_entered && rows.isNotEmpty && !_touch && !isIosTarget) {
@@ -420,11 +466,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
       });
     }
     return CallbackShortcuts(
-      bindings: {
-        if (isDesktop)
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              Navigator.of(context).maybePop(),
-      },
+      bindings: shortcuts,
       child: Scaffold(
         backgroundColor: Colors.black,
         body: Stack(
@@ -503,25 +545,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
                   ),
                   Expanded(
                     child: rows.isEmpty
-                        ? Center(
-                            child: loading || !_requested
-                                ? const CircularProgressIndicator()
-                                : Padding(
-                                    padding: const EdgeInsets.all(24),
-                                    child: Text(
-                                      installed
-                                          ? tr('Nothing here yet.')
-                                          : appStoreBuild
-                                              ? tr(
-                                                  "This tile's catalogs aren't libraries on your server yet.")
-                                              : tr(
-                                                  "This tile's catalogs aren't in your add-ons. Add the add-on its collection was made for (AIOMetadata) with the same catalogs."),
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                          color: Colors.white70),
-                                    ),
-                                  ),
-                          )
+                        ? empty
                         : Focus(
                             canRequestFocus: false,
                             skipTraversal: true,

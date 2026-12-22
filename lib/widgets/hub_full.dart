@@ -12,9 +12,11 @@
 /// alone ([HubSliceRow] lays its cards out again, nothing is rebuilt).
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -73,6 +75,91 @@ class HubFullTitle {
       poster: poster,
       art: art,
       waiting: waiting);
+}
+
+/// Which title fills the screen: the one the remote rests on, once its picture
+/// is in memory. It stays while the remote moves on.
+class HubFullShow {
+  /// At a quick pace only the cards move.
+  static const rest = Duration(milliseconds: 350);
+
+  /// Longest wait for the picture before the words change without it.
+  static const patience = Duration(milliseconds: 900);
+
+  final title = ValueNotifier<HubFullTitle?>(null);
+  int _turn = 0;
+  Timer? _timer;
+  WideCardArt? _art;
+
+  /// Nothing shows and nothing is on its way.
+  bool get isEmpty => title.value == null && _art == null;
+
+  /// [next] fills the screen after [after] ([patience] at most for its
+  /// picture: that one follows).
+  void show(BuildContext context, HubFullTitle next,
+      {String? backdrop,
+      Future<String?> Function()? otherBackdrop,
+      String source = '',
+      Duration after = rest}) {
+    final turn = ++_turn;
+    _timer?.cancel();
+    final now = title.value;
+    if (now != null && now.isSame(next)) {
+      // Back on it (from its page: new progress): the picture is there.
+      title.value = next.withArt(now.art, waiting: now.waiting);
+      if (now.art != null) return;
+      after = Duration.zero;
+    }
+    void load() {
+      if (turn != _turn || !context.mounted) return;
+      final art = WideCardArt.load(context,
+          backdrop: backdrop,
+          otherBackdrop: otherBackdrop,
+          logo: next.logo,
+          width: 280,
+          decodeWidth: HdNetworkImage.screenDecodeWidth(
+              context, MediaQuery.sizeOf(context).width),
+          source: source);
+      final before = _art;
+      _art = art;
+      void put({required bool waiting}) {
+        if (turn != _turn) return;
+        title.value =
+            next.withArt(art.url, waiting: waiting && art.url == null);
+        before?.release();
+      }
+
+      _timer = Timer(patience, () => put(waiting: true));
+      art.ready.then((_) {
+        if (turn != _turn) return;
+        _timer?.cancel();
+        put(waiting: false);
+      });
+    }
+
+    if (after == Duration.zero) {
+      load();
+    } else {
+      _timer = Timer(after, load);
+    }
+  }
+
+  void _stop() {
+    _turn++;
+    _timer?.cancel();
+    _art?.release();
+    _art = null;
+  }
+
+  void clear() {
+    _stop();
+    title.value = null;
+  }
+
+  void dispose() {
+    _stop();
+    title.dispose();
+  }
 }
 
 /// Dark enough for the words over a bright picture: the left, the foot (the
@@ -505,6 +592,105 @@ class HubFullCardPicture extends StatelessWidget {
       },
     );
   }
+}
+
+/// The page over the picture: the title's words, the row in use along the
+/// bottom and the next row's name. One row at a time, so nothing is ever cut
+/// in half. A mouse wheel, a swipe or a press on a name goes from row to row.
+class HubFullStage extends StatefulWidget {
+  const HubFullStage({
+    super.key,
+    required this.shown,
+    required this.changes,
+    required this.count,
+    required this.at,
+    required this.onRow,
+    required this.nameOf,
+    required this.rowBuilder,
+    required this.television,
+  });
+  final ValueListenable<HubFullTitle?> shown;
+
+  /// Tells when [at] changed.
+  final Listenable changes;
+  final int count;
+  final int Function() at;
+  final void Function(int row) onRow;
+  final String Function(int row) nameOf;
+  final Widget Function(int row) rowBuilder;
+  final bool television;
+
+  @override
+  State<HubFullStage> createState() => _HubFullStageState();
+}
+
+class _HubFullStageState extends State<HubFullStage> {
+  DateTime _wheelAt = DateTime(2000);
+
+  void _step(int by) {
+    final to = widget.at() + by;
+    if (to >= 0 && to < widget.count) widget.onRow(to);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        // Over the picture too, where nothing else is under the pointer.
+        behavior: HitTestBehavior.translucent,
+        // One notch of the wheel, one row.
+        onPointerSignal: (event) {
+          if (event is! PointerScrollEvent) return;
+          final d = event.scrollDelta;
+          if (d.dy.abs() <= d.dx.abs()) return;
+          final now = DateTime.now();
+          if (now.difference(_wheelAt) < const Duration(milliseconds: 180)) {
+            return;
+          }
+          _wheelAt = now;
+          _step(d.dy > 0 ? 1 : -1);
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onVerticalDragEnd: (d) {
+            final v = d.primaryVelocity ?? 0;
+            if (v.abs() > 200) _step(v < 0 ? 1 : -1);
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 9),
+                  child: HubFullInfo(shown: widget.shown),
+                ),
+              ),
+              ListenableBuilder(
+                listenable: widget.changes,
+                builder: (context, _) {
+                  final r = widget.at();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      widget.rowBuilder(r),
+                      const SizedBox(height: 6),
+                      HubNextRow(
+                          next: r + 1 < widget.count
+                              ? widget.nameOf(r + 1)
+                              : null,
+                          onNext: () => _step(1),
+                          previous: !widget.television && r > 0
+                              ? widget.nameOf(r - 1)
+                              : null,
+                          onPrevious: () => _step(-1)),
+                      SizedBox(
+                          height: MediaQuery.sizeOf(context).height * 0.035),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      );
 }
 
 /// The row under this one, by name (and the one before it for a mouse or a

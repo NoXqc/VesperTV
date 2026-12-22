@@ -111,7 +111,8 @@ Future<_Folder> _open(WidgetTester tester, Widget page,
   tester.view.physicalSize = const Size(1280, 720);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({});
+  // This file checks the Classic look.
+  SharedPreferences.setMockInitialValues({'vesper_hub_look': 'classic'});
   final storage = StorageService();
   await storage.init();
   await storage.setCardTrailers(cardTrailers);

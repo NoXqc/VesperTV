@@ -15,12 +15,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import '../models/hub_collection.dart';
+import '../services/app_preferences.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/focus_look.dart';
+import '../utils/hub_look.dart';
 import '../utils/image_urls.dart';
 import 'fanned_poster_cover.dart';
 import 'hd_network_image.dart';
@@ -28,6 +31,14 @@ import 'hold_to_activate.dart';
 import 'ink_layer.dart';
 import 'trimmed_logo.dart';
 import 'wide_card_art.dart';
+
+/// The Media Hub look on this screen: a phone or a small window has Classic.
+HubLook hubLookOn(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return size.width >= 700 && size.height >= 520
+      ? context.read<AppPreferences?>()?.hubLook ?? HubLook.classic
+      : HubLook.classic;
+}
 
 /// The sizes of a row on one screen, and where it scrolls to. Two shapes: the
 /// row the remote is on is tall slices; every other row is small 16:9 cards
@@ -182,6 +193,11 @@ class HubSliceRow extends StatefulWidget {
   /// The title the remote is on, or was on last.
   final int at;
   final IndexedWidgetBuilder itemBuilder;
+
+  /// How long the remote rests on a slice before it opens. Not at once: cards
+  /// that opened on every press of a normal pace (~0.5 s) were too restless
+  /// (owner, 2026-12-17).
+  static const rest = Duration(milliseconds: 700);
 
   /// How long a slice takes to open.
   static const openFor = Duration(milliseconds: 220);
