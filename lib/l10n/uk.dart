@@ -4468,6 +4468,10 @@ const Map<String, String> kUk = {
       "Для цієї назви не знайдено трейлера.",
   "On digital {date}": "У цифрі з {date}",
   // What's New slideshow switch (Media Hub, phones too).
+  "Media Hub look": "Вигляд Media Hub",
+  "Slices": "Смуги",
+  "Classic": "Класичний",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Смуги: назви поруч у вигляді високих зображень; та, на якій ви зупинитеся, відкривається. Класичний: постери під банером. На телевізорах, комп'ютерах і планшетах; телефони зберігають власний вигляд. Лише для цього профілю.",
   "What's New slideshow":
       "Слайд-шоу «Що нового»",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

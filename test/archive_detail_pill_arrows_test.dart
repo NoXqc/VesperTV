@@ -72,11 +72,13 @@ void main() {
     final pills = pillsOf(tester);
     final labels = [for (final p in pills) p.label];
     expect(labels, contains('Merkliste'));
-    // The case from the video: the buttons take more than one row.
+    // Small round icons since 2026-12-21: one line, also in German (the
+    // video's case took three). Only the focused one shows its name.
     final tops = {
       for (final p in pills) tester.getTopLeft(find.byWidget(p)).dy.round()
     };
-    expect(tops.length, greaterThan(1));
+    expect(tops.length, 1);
+    expect(labels.last, 'Mehr');
 
     pills.first.focusNode.requestFocus();
     await tester.pump();
@@ -102,23 +104,18 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('Down goes to the button below, Up comes back', (tester) async {
+  testWidgets('only the name of the button in use shows', (tester) async {
     await pumpPage(tester);
     final pills = pillsOf(tester);
-    pills.first.focusNode.requestFocus();
+    final list = pills.firstWhere((p) => p.label == 'Merkliste');
+    expect(find.text('Merkliste'), findsNothing);
+    list.focusNode.requestFocus();
     await tester.pump();
-    final firstTop = tester.getTopLeft(find.byWidget(pills.first)).dy.round();
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
-    final below = pills
-        .firstWhere((p) => p.focusNode == FocusManager.instance.primaryFocus);
-    expect(tester.getTopLeft(find.byWidget(below)).dy.round(),
-        greaterThan(firstTop));
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    await tester.pump();
-    expect(focusedLabel(pills), pills.first.label);
+    expect(find.text('Merkliste'), findsOneWidget);
+    // Its buttons are at most a normal line high, names included.
+    expect(tester.getSize(find.byWidget(list)).height, lessThan(66));
+    expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 2));
   });
 }

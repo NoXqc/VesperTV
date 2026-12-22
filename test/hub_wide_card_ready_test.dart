@@ -81,7 +81,8 @@ Future<_Hub> _open(WidgetTester tester, Widget page) async {
   tester.view.physicalSize = const Size(1280, 720);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(
+        {'vesper_hub_look': 'classic'}) /* this file checks the Classic look */;
   final storage = StorageService();
   await storage.init();
   final prefs = AppPreferences(storage);

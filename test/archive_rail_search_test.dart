@@ -53,7 +53,8 @@ Future<_Service> _pump(WidgetTester tester,
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(
+        {'vesper_hub_look': 'classic'}) /* this file checks the Classic look */;
   final storage = StorageService();
   await storage.init();
   final service = _Service(storage, searchable: searchable, empty: empty);

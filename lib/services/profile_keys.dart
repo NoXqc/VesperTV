@@ -92,6 +92,7 @@ const Set<String> profileKeyNames = {
   AppConstants.keyHomeRows,
   AppConstants.keyHomeWhatsNew,
   AppConstants.keyHubHiddenRows,
+  AppConstants.keyHubLook,
   'vesper_hub_iptv_sources',
   AppConstants.keyHubWhatsNew,
   AppConstants.keyKeepLiveOnPages,

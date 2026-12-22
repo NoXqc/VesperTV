@@ -1016,6 +1016,10 @@ class AppConstants {
   /// (per viewer, on; owner 2026-12-01: "a toggle to turn it on or off").
   static const String keyHubWhatsNew = 'vesper_hub_whats_new';
 
+  /// Settings > Appearance > Movies & TV Shows > Media Hub look (per viewer,
+  /// a `HubLook` name; TVs, computers and tablets).
+  static const String keyHubLook = 'vesper_hub_look';
+
   /// Per viewer, null = off: Who's watching shows this viewer's Home
   /// wallpaper while their card is highlighted. Not transferred (the
   /// wallpaper file never is).

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
@@ -15,9 +16,11 @@ import '../utils/image_urls.dart';
 import '../utils/refined_finish.dart';
 import 'baked_backdrop.dart';
 import 'card_trailer.dart';
+import 'detail_header.dart';
 import 'hd_network_image.dart';
 import 'ink_layer.dart';
 import 'top_notice_overlay.dart';
+import 'trimmed_logo.dart';
 
 /// The What's New spotlight: one big framed slide per title (backdrop, logo
 /// or title, "Movie · Drama · 2026", the plot, Play and More info), moving on
@@ -49,6 +52,7 @@ class HubSpotlight extends StatefulWidget {
     this.findTrailer,
     this.trailerFor,
     this.touch,
+    this.page = false,
   });
 
   /// The titles ([ArchiveService.whatsNewSlides]); the first [maxSlides] are
@@ -83,6 +87,13 @@ class HubSpotlight extends StatefulWidget {
   /// A Trailer button on the slide (phones / tablets by touch: no remote
   /// Play / Pause there; owner, 2026-12-01). Null = [touchScreen].
   final bool? touch;
+
+  /// The slideshow as a page of its own (Media Hub look Slices, the bar's
+  /// What's New): the picture fills the screen behind the bar, title, facts,
+  /// plot, buttons and dots at the bottom left, like What's New of the IPTV
+  /// Movies / TV Shows tabs (owner, 2026-12-21: "full size page slide show
+  /// similar to the IPTV what's new").
+  final bool page;
 
   /// iPhone / iPad, or an Android device that isn't a TV.
   static bool touchScreen(BuildContext context) =>
@@ -136,6 +147,10 @@ class _HubSpotlightState extends State<HubSpotlight> {
   final _more = FocusNode(debugLabel: 'spotlight-more');
   final _trailerButton =
       FocusNode(debugLabel: 'spotlight-trailer', skipTraversal: true);
+  // The page's Previous / Next.
+  final _previous = FocusNode(debugLabel: 'spotlight-previous');
+  final _next = FocusNode(debugLabel: 'spotlight-next');
+  List<FocusNode> get _pageNodes => [_play, _more, _previous, _next];
 
   /// The slide whose trailer was asked for (looking it up, or playing).
   String? _trailerFor;
@@ -158,12 +173,14 @@ class _HubSpotlightState extends State<HubSpotlight> {
     _arm();
     _play.addListener(_focusMoved);
     _more.addListener(_focusMoved);
+    _previous.addListener(_focusMoved);
+    _next.addListener(_focusMoved);
   }
 
   /// The remote left the slideshow: its trailer stops (its sound would
   /// play on under the rows).
   void _focusMoved() {
-    if (_trailerFor != null && !_play.hasFocus && !_more.hasFocus) {
+    if (_trailerFor != null && !_pageNodes.any((n) => n.hasFocus)) {
       _stopTrailer();
     }
   }
@@ -199,6 +216,8 @@ class _HubSpotlightState extends State<HubSpotlight> {
     _ownPlay.dispose();
     _more.dispose();
     _trailerButton.dispose();
+    _previous.dispose();
+    _next.dispose();
     super.dispose();
   }
 
@@ -365,6 +384,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
     final scale =
         (widget.height / 380).clamp(0.6, 1.15) * (widget.compact ? 0.85 : 1);
     _precacheNext(context, scale);
+    if (widget.page) return _buildPage(context, slides, meta, trailer, finding);
     return RepaintBoundary(
       child: SizedBox(
         height: widget.height,
@@ -443,6 +463,317 @@ class _HubSpotlightState extends State<HubSpotlight> {
           ),
           ),
         ),
+      ),
+    );
+  }
+
+  // ---- the page ----------------------------------------------------------
+
+  void _movePage(int delta) {
+    final nodes = _pageNodes;
+    final i = nodes.indexWhere((n) => n.hasFocus);
+    if (i < 0) return;
+    nodes[(i + delta).clamp(0, nodes.length - 1)].requestFocus();
+  }
+
+  Widget _buildPage(BuildContext context, List<ArchiveMeta> slides,
+      ArchiveMeta meta, Uri? trailer, bool finding) {
+    final size = MediaQuery.sizeOf(context);
+    // The title pages' and the IPTV What's New's rule.
+    final s = math
+        .min(size.width / 960, size.height / 540)
+        .clamp(1.0, 2.2)
+        .toDouble();
+    final touch = widget.touch ?? HubSpotlight.touchScreen(context);
+    void toggle() => unawaited(_toggleTrailer());
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            _movePage(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            _movePage(1),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+            widget.onUp?.call(),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+            widget.onDown?.call(),
+        if (_canHave(meta))
+          for (final key in [
+            LogicalKeyboardKey.mediaPlayPause,
+            LogicalKeyboardKey.mediaPlay,
+            LogicalKeyboardKey.mediaPause
+          ])
+            SingleActivator(key, includeRepeats: false): toggle,
+      },
+      child: GestureDetector(
+        onHorizontalDragStart: (_) => _swipe = 0,
+        onHorizontalDragUpdate: (d) => _swipe += d.delta.dx,
+        onHorizontalDragEnd: (d) => _swiped(d.primaryVelocity ?? 0),
+        child: Stack(fit: StackFit.expand, children: [
+          const ColoredBox(color: Colors.black),
+          RepaintBoundary(
+            child: AnimatedSwitcher(
+              key: ValueKey(_cuts),
+              duration: const Duration(milliseconds: 450),
+              layoutBuilder: (current, previous) => Stack(
+                  fit: StackFit.expand,
+                  children: [...previous, if (current != null) current]),
+              child: _PagePicture(key: ValueKey(meta.id), meta: meta),
+            ),
+          ),
+          if (trailer != null)
+            CardTrailer(
+                key: ValueKey(trailer), uri: trailer, onDone: _stopTrailer),
+          const BakedBackdrop(layers: _pageScrim),
+          Positioned(
+            left: 48 * s,
+            right: 48 * s,
+            bottom: 30 * s,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.bottomLeft,
+                      children: [...previous, if (current != null) current]),
+                  child: _PageInfo(
+                      key: ValueKey(meta.id),
+                      meta: meta,
+                      scale: s,
+                      finding: finding),
+                ),
+                SizedBox(height: 16 * s),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    DetailPillButton(
+                        focusNode: _play,
+                        scale: s,
+                        icon: Icons.play_arrow_rounded,
+                        label: tr('Play'),
+                        emphasized: true,
+                        onPressed: () => widget.onPlay(meta)),
+                    SizedBox(width: 10 * s),
+                    DetailPillButton(
+                        focusNode: _more,
+                        scale: s,
+                        icon: Icons.info_outline,
+                        label: tr('More info'),
+                        onPressed: () => widget.onOpen(meta)),
+                    if (slides.length > 1) ...[
+                      SizedBox(width: 10 * s),
+                      DetailPillButton(
+                          focusNode: _previous,
+                          scale: s,
+                          icon: Icons.chevron_left,
+                          label: tr('Previous'),
+                          onPressed: () => _step(-1)),
+                      SizedBox(width: 10 * s),
+                      DetailPillButton(
+                          focusNode: _next,
+                          scale: s,
+                          icon: Icons.chevron_right,
+                          label: tr('Next'),
+                          onPressed: () => _step(1)),
+                    ],
+                    if (touch && _canHave(meta)) ...[
+                      SizedBox(width: 10 * s),
+                      DetailPillButton(
+                          focusNode: _trailerButton,
+                          scale: s,
+                          icon: _trailerFor == meta.id
+                              ? Icons.stop_rounded
+                              : Icons.movie_outlined,
+                          label: tr('Trailer'),
+                          onPressed: toggle),
+                    ],
+                  ]),
+                ),
+                if (slides.length > 1) ...[
+                  SizedBox(height: 14 * s),
+                  Row(children: [
+                    for (var i = 0; i < slides.length; i++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: (i == _index ? 18 : 7) * s,
+                        height: 7 * s,
+                        margin: EdgeInsets.only(right: 6 * s),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(4 * s),
+                          color: i == _index
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.white30,
+                        ),
+                      ),
+                  ]),
+                ],
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The page's dark sides: under the text, along the foot, behind the bar.
+const List<Decoration> _pageScrim = [
+  BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [Color(0xE6000000), Color(0x99000000), Color(0x00000000)],
+      stops: [0.0, 0.38, 0.72],
+    ),
+  ),
+  BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Color(0xCC000000),
+        Color(0x00000000),
+        Color(0x00000000),
+        Color(0xCC000000)
+      ],
+      stops: [0.0, 0.2, 0.55, 1.0],
+    ),
+  ),
+];
+
+/// A slide's picture over the whole screen; without a wide one its poster,
+/// full height at the right, uncropped, fading into the black (as on the
+/// IPTV What's New).
+class _PagePicture extends StatelessWidget {
+  const _PagePicture({super.key, required this.meta});
+  final ArchiveMeta meta;
+
+  Widget _poster(BuildContext context) {
+    final url = meta.posterUrl;
+    if (url == null || url.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(builder: (context, c) {
+      final w = math.max(c.maxHeight * 2 / 3, c.maxWidth * 0.5);
+      return Align(
+        alignment: Alignment.centerRight,
+        child: SizedBox(
+          width: w,
+          height: c.maxHeight,
+          child: Stack(fit: StackFit.expand, children: [
+            HdNetworkImage(
+              url: url,
+              kind: ImageKind.poster,
+              decodeWidth:
+                  HdNetworkImage.cardDecodeWidth(context, w, oversample: 1),
+              alignment: Alignment.topCenter,
+              errorWidget: (_) => const SizedBox.shrink(),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Colors.black, Color(0x99000000), Color(0x00000000)],
+                  stops: [0.0, 0.3, 0.65],
+                ),
+              ),
+            ),
+          ]),
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = meta.backgroundUrl;
+    if (url == null || url.isEmpty) return _poster(context);
+    return HdNetworkImage(
+      url: url,
+      kind: ImageKind.backdrop,
+      decodeWidth: HdNetworkImage.screenDecodeWidth(
+          context, MediaQuery.sizeOf(context).width),
+      alignment: Alignment.topCenter,
+      errorWidget: _poster,
+    );
+  }
+}
+
+/// Logo or title, chips and plot, sized like the title pages.
+class _PageInfo extends StatelessWidget {
+  const _PageInfo(
+      {super.key,
+      required this.meta,
+      required this.scale,
+      required this.finding});
+  final ArchiveMeta meta;
+  final double scale;
+  final bool finding;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scale;
+    final name = Text(meta.name,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+            color: Colors.white,
+            fontSize: 34 * s,
+            fontWeight: FontWeight.w800,
+            height: 1.1));
+    final logo = meta.logoUrl;
+    final rating = double.tryParse(meta.rating ?? '');
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: 520 * s),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (logo == null || logo.isEmpty)
+            name
+          else
+            TrimmedLogo(
+                key: ValueKey(logo),
+                url: logo,
+                height: 88 * s,
+                maxWidth: 330 * s,
+                avoidDark: true,
+                loading: SizedBox(height: 88 * s),
+                fallback: name),
+          SizedBox(height: 12 * s),
+          Wrap(
+            spacing: 6 * s,
+            runSpacing: 6 * s,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (rating != null && rating > 0)
+                DetailMetaChip(
+                    scale: s,
+                    leading: Icon(Icons.star_rounded,
+                        size: 14 * s,
+                        color: Theme.of(context).colorScheme.primary),
+                    label: meta.rating!,
+                    strong: true),
+              for (final part in HubSpotlight.metaLine(meta).split(' · '))
+                DetailMetaChip(scale: s, label: part),
+              if (finding)
+                SizedBox(
+                    width: 14 * s,
+                    height: 14 * s,
+                    child: const CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white)),
+            ],
+          ),
+          if ((meta.description ?? '').isNotEmpty) ...[
+            SizedBox(height: 10 * s),
+            Text(meta.description!,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 13.5 * s,
+                    height: 1.4)),
+          ],
+        ],
       ),
     );
   }

@@ -96,6 +96,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
+      // This file checks the Classic look.
+      'vesper_hub_look': 'classic',
       AppConstants.keyArchiveSources: jsonEncode([_aio.toJson()]),
     });
     final storage = StorageService();

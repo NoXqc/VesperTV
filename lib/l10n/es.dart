@@ -4637,6 +4637,10 @@ const Map<String, String> kEs = {
       "No se encontró ningún tráiler para este título.",
   "On digital {date}": "En digital desde el {date}",
   // What's New slideshow switch (Media Hub, phones too).
+  "Media Hub look": "Aspecto del Media Hub",
+  "Slices": "Franjas",
+  "Classic": "Clásico",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Franjas: los títulos uno al lado del otro en imágenes altas; el título en el que te detienes se abre. Clásico: pósteres bajo un banner. En televisores, ordenadores y tabletas; los teléfonos conservan su propio diseño. Solo para este perfil.",
   "What's New slideshow":
       "Presentación de Novedades",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

@@ -9,6 +9,7 @@ import '../models/cyberpunk_palette.dart';
 import '../utils/app_store.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
+import '../utils/hub_look.dart';
 import '../utils/poster_look.dart';
 import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
@@ -349,6 +350,15 @@ class AppPreferences extends ChangeNotifier {
 
   void setHubWhatsNew(bool value) {
     _storage.setHubWhatsNew(value);
+    notifyListeners();
+  }
+
+  /// How the Media Hub's Movies / TV Shows are drawn on a TV, computer or
+  /// tablet (owner, 2026-12-21). Per viewer; phones keep their own layout.
+  HubLook get hubLook => HubLook.decode(_storage.getHubLook());
+
+  void setHubLook(HubLook value) {
+    _storage.setHubLook(value.name);
     notifyListeners();
   }
 

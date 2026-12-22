@@ -18,6 +18,8 @@ class TrimmedLogo extends StatefulWidget {
     required this.maxWidth,
     required this.fallback,
     this.tint,
+    this.loading,
+    this.avoidDark = false,
   });
 
   final String url;
@@ -28,6 +30,19 @@ class TrimmedLogo extends StatefulWidget {
 
   /// Shown while loading and when the picture fails (the name as text).
   final Widget fallback;
+
+  /// Shown while the logo loads instead of [fallback].
+  final Widget? loading;
+
+  /// A logo too dark to read on a dark page (The Odyssey's dark blue, Blade
+  /// Runner 2049's maroon) gives way to [fallback].
+  final bool avoidDark;
+
+  /// Logos found too dark, by link ([_measure]).
+  static final Set<String> _dark = {};
+
+  @visibleForTesting
+  static bool isDark(String url) => _dark.contains(url);
 
   /// Paints the logo in one colour (the packs' wordmarks are plain white):
   /// a service's brand colour, see [brandColor].
@@ -127,12 +142,23 @@ class _TrimmedLogoState extends State<TrimmedLogo> {
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     if (data == null) return full;
+    final bytes = data.buffer.asUint8List();
+    // Solid pixels by their strongest channel.
+    final shades = List<int>.filled(256, 0);
+    var solid = 0;
     final w = image.width, h = image.height;
     var minX = w, minY = h, maxX = -1, maxY = -1;
     for (var y = 0; y < h; y++) {
       final row = y * w * 4;
       for (var x = 0; x < w; x++) {
-        if (data.getUint8(row + x * 4 + 3) > 16) {
+        final at = row + x * 4;
+        final alpha = bytes[at + 3];
+        if (alpha > 128) {
+          solid++;
+          shades[math.max(
+              bytes[at], math.max(bytes[at + 1], bytes[at + 2]))]++;
+        }
+        if (alpha > 16) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -140,11 +166,27 @@ class _TrimmedLogoState extends State<TrimmedLogo> {
         }
       }
     }
+    if (_tooDark(shades, solid)) TrimmedLogo._dark.add(url);
     final box = maxX < 0
         ? full
         : Rect.fromLTRB(
             minX.toDouble(), minY.toDouble(), maxX + 1.0, maxY + 1.0);
     return _boxes[url] = box;
+  }
+
+  /// Its brightest fifth is still dim. Measured on 24 films: the two that
+  /// can't be read on black average 121 and 144 there, the next one 192.
+  static bool _tooDark(List<int> shades, int solid) {
+    var left = solid ~/ 5;
+    if (left == 0) return false;
+    final all = left;
+    var sum = 0;
+    for (var v = 255; v >= 0 && left > 0; v--) {
+      final n = math.min(left, shades[v]);
+      sum += n * v;
+      left -= n;
+    }
+    return sum / all < 168;
   }
 
   void _stop() {
@@ -164,9 +206,12 @@ class _TrimmedLogoState extends State<TrimmedLogo> {
   @override
   Widget build(BuildContext context) {
     final image = _image, box = _box;
-    if (_failed || image == null || box == null || box.isEmpty) {
+    if (_failed ||
+        (box?.isEmpty ?? false) ||
+        (widget.avoidDark && TrimmedLogo._dark.contains(widget.url))) {
       return widget.fallback;
     }
+    if (image == null || box == null) return widget.loading ?? widget.fallback;
     final aspect = box.width / box.height;
     final width = math.min(widget.maxWidth, widget.height * aspect);
     final logo = CustomPaint(

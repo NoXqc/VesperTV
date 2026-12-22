@@ -89,6 +89,26 @@ FocusNode? detailNodeInRow(List<FocusNode> nodes, {required bool down}) {
   return best;
 }
 
+/// The [DetailPillButton]s under this are small round icons with their name
+/// under the one the remote is on; only the emphasized one (Play) keeps its
+/// words beside its icon. Owner, 2026-12-21, on a Media Hub film's seven big
+/// pills on four lines: "make the detailed page cleaner too. Those options
+/// are way too big".
+class DetailRoundActions extends InheritedWidget {
+  const DetailRoundActions(
+      {super.key, this.namesShown = false, required super.child});
+
+  /// Every name shows (a phone has no focus to show it).
+  final bool namesShown;
+
+  static DetailRoundActions? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DetailRoundActions>();
+
+  @override
+  bool updateShouldNotify(DetailRoundActions old) =>
+      old.namesShown != namesShown;
+}
+
 class DetailPillButton extends StatefulWidget {
   const DetailPillButton({
     super.key,
@@ -148,7 +168,9 @@ class _DetailPillButtonState extends State<DetailPillButton> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final s = widget.scale;
+    final actions = DetailRoundActions.maybeOf(context);
+    final round = actions != null && !widget.emphasized && widget.icon != null;
+    final s = widget.scale * (actions == null ? 1 : 0.9);
     final radius = 22 * s;
     final fg = (_focused || widget.selected) ? scheme.primary : Colors.white;
     final iconColor = _focused
@@ -156,7 +178,7 @@ class _DetailPillButtonState extends State<DetailPillButton> {
         : (widget.emphasized || widget.selected)
             ? scheme.primary
             : Colors.white;
-    final label = widget.label;
+    final label = round ? null : widget.label;
     final button = Material(
       type: MaterialType.transparency,
       child: InkWell(
@@ -217,10 +239,45 @@ class _DetailPillButtonState extends State<DetailPillButton> {
         ),
       ),
     );
-    return widget.onHold == null
+    final held = widget.onHold == null
         ? button
         : HoldToActivate(
             onTap: widget.onPressed, onHold: widget.onHold!, child: button);
+    if (!round) return held;
+    final name = widget.label ?? '';
+    final all = actions.namesShown;
+    final caption = Text(name,
+        maxLines: all ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+            color: _focused || widget.selected
+                ? scheme.primary
+                : Colors.white70,
+            fontSize: all ? 11 : 12.5,
+            height: 1.2,
+            fontWeight: FontWeight.w600));
+    return Semantics(
+      label: name,
+      button: true,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        held,
+        const SizedBox(height: 4),
+        // The name's room is always there: nothing moves with the remote.
+        if (all)
+          SizedBox(width: 72, height: 28, child: ExcludeSemantics(child: caption))
+        else
+          SizedBox(
+            width: 40 * s,
+            height: 17,
+            child: _focused
+                ? ExcludeSemantics(
+                    child: OverflowBox(
+                        maxWidth: 280, minWidth: 0, child: caption))
+                : null,
+          ),
+      ]),
+    );
   }
 }
 

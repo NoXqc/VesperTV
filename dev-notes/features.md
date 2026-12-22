@@ -2845,3 +2845,47 @@ with a matched channel show**.
 - **Tests:** `test/v_pulse_games_test.dart` (+ `test/fixtures/v_pulse/*`), `test/v_pulse_session_test.dart`,
   `test/v_pulse_strip_test.dart`, `test/v_pulse_menu_channel_test.dart`, `test/v_pulse_player_test.dart`.
 - **Docs:** `dev-notes/v-pulse-plan.md`, `docs/remote.html` (`guide.json` built by `tools/discord_help_bot/build_guide.py`).
+
+## Media Hub look "Slices" (`claude/hub-slices`, 2026-12-21)
+Owner: the Media Hub is "a bit ordinary"; from picture proposals he chose two looks, Slices and Full picture, with the
+trailer kept as an option, then "build it" (What's New included). Slices is built; Full picture is not (its trailer plays in
+the full-screen picture, like the IPTV detail page). Today's look stays as **Classic** until both are approved.
+- **Setting:** Settings > Appearance > Movies & TV Shows > Media Hub look (`HubLook`, per viewer `vesper_hub_look`, default
+  Slices). Only at 700+ wide and 520+ high and not the phone layout; without `AppPreferences` (old tests) = Classic.
+- **Same page, drawn differently:** `ArchiveScreen` keeps its rows, focus nodes, remembered places and keys;
+  `_slices` swaps the rail + floating bar + hero for one top bar (`_buildSliceBar`, `HubBarItem`; it uses `_railScope`, so
+  Back from the rows lands there) and the poster rows for `HubSliceRow` / `HubSliceCard` (widgets/hub_slices.dart).
+  Collections keep their tiles.
+- **Opening:** the frame moves at once, the slice opens after `sliceRest` (700 ms): opening on every press at a normal
+  pace was what he disliked on the poster cards (2026-12-17). One slice is open on the page; it stays open while the
+  remote moves along its row or is on the bar, and folds when another row takes the remote. Trailer: the existing
+  `CardTrailerSlot` (lookup 0.3 s, start 1.2 s) and its setting, in the open slice (exactly 16:9).
+- **Two shapes of row** (owner, same day, on the first build: "I don't like the half cut second row"): only the row in use is
+  tall (`_tallKey` / `_tallTick`); the others are small 16:9 cards sized so the next row ends at the TV's safe edge
+  (`HubSliceMetrics.compactFor`), and on a TV a row that would not fit whole is left out (`_rowFits`). Sideways everything
+  sits on one grid (an open slice = 5 slots), clipped at the margins, with arrows when the row goes on. A step between rows
+  lays the list out again and rebuilds only the two rows that change (`HubRowShape`), never the screen. Collections: big
+  tiles scaled so whole ones fill the row, `HubSmallTile` when small.
+- **Cost:** a picture is always drawn at the slice's height, so opening only uncovers more of it (decoded once, 780 px;
+  the open one gets its sharp copy from `WideCardArt`). `HubSliceRow` keeps one child delegate during the 220 ms and only
+  lays the row out again; no blur, zoom or glow. NOT measured on a box yet.
+- **No wide picture:** closed = a strip of the poster; open = the whole poster at the right on a 24 px decode of itself.
+- **What's New:** its row sits under Continue watching (unless the viewer ordered it). The bar's What's New is a page of its
+  own: `HubSpotlight(page: true)` over the whole screen behind the bar, laid out like the IPTV tabs' What's New (title, chips,
+  plot, Play / More info / Previous / Next, dots at the bottom left), films and shows taking turns, no rows. Owner on the
+  first version (an entry that only went to the row): "I don't like that ... We had a slide show before", then "full size
+  page slide show similar to the IPTV what's new". No entry without slides or with the What's New slideshow switch off.
+- **Tests:** test/hub_slices_test.dart.
+
+## Media Hub film page: one line of small buttons (`claude/hub-slices`, 2026-12-21)
+Owner, with a photo of Dune: Part Three (seven pills on four lines): "make the detailed page cleaner too. Those options are
+way too big". `ArchiveDetailScreen` only; the show page and the IPTV pages keep their pills (ask him first).
+- `DetailRoundActions` (detail_header.dart): `DetailPillButton`s under it are small round icons, the focused one shows its name
+  under it (phones: all names); the emphasized one (Play / Resume) keeps its words. So Trailer, Watch list and Download needed
+  no change. Play, Trailer, Restart, Watch list, Download, the Player app, More (Play on TV on phones, Open in another player…,
+  Customize title page).
+- Facts are one line of text instead of chips (two genres at most, the source last); the description 4 lines on a TV.
+- Explore more and Customize title page are gone from the page: `ArchiveDiscoveryController` sends Down straight into the first
+  row (Up from it = Play). A failed load still shows Retry recommendations. Whole posters fill the rows; the focused one's
+  frame is no longer cut at the top (`RowSideClip`).
+- Tests: archive_detail_pill_arrows_test (one line, also in German; only the name in use shows).

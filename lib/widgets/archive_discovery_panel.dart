@@ -12,6 +12,7 @@ import '../screens/archive_playback.dart';
 import '../screens/settings/tmdb_settings_screen.dart';
 import '../utils/poster_look.dart';
 import 'poster_card.dart';
+import 'row_side_clip.dart';
 import 'hold_to_activate.dart';
 import 'dart:convert';
 import 'archive_detail_layout.dart';
@@ -20,6 +21,23 @@ import '../utils/hub_title_order.dart';
 Widget _remoteCard(PosterCard card) =>
     HoldToActivate(onTap: card.onTap, child: card);
 
+/// Lets the page around [ArchiveDiscoveryPanel] send the remote into its
+/// rows and open Customize title page: the panel then shows no buttons of
+/// its own (Explore more, Customize title page), only the rows.
+class ArchiveDiscoveryController {
+  _ArchiveDiscoveryPanelState? _panel;
+
+  /// The remote to the first row; false when there is none (yet).
+  bool enter() {
+    final panel = _panel;
+    if (panel == null || !panel.mounted || panel._rows.isEmpty) return false;
+    panel._focus(panel._rows.first, 0);
+    return true;
+  }
+
+  Future<void> customize() async => _panel?._customize();
+}
+
 class ArchiveDiscoveryPanel extends StatefulWidget {
   const ArchiveDiscoveryPanel(
       {super.key,
@@ -27,6 +45,7 @@ class ArchiveDiscoveryPanel extends StatefulWidget {
       required this.meta,
       required this.entryNode,
       required this.onReturn,
+      this.controller,
       this.discovery})
       : assert(source != null),
         castOnly = false,
@@ -39,6 +58,7 @@ class ArchiveDiscoveryPanel extends StatefulWidget {
       required this.openTitle,
       this.discovery})
       : assert(openTitle != null),
+        controller = null,
         source = null,
         castOnly = true;
   final ArchiveSource? source;
@@ -47,6 +67,7 @@ class ArchiveDiscoveryPanel extends StatefulWidget {
   final ArchiveMeta meta;
   final FocusNode entryNode;
   final VoidCallback onReturn;
+  final ArchiveDiscoveryController? controller;
   final ArchiveDiscoveryService? discovery;
   @override
   State<ArchiveDiscoveryPanel> createState() => _ArchiveDiscoveryPanelState();
@@ -73,6 +94,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
     super.initState();
     _viewer = storage.viewerGeneration;
     _order = widget.castOnly ? ['cast'] : ArchiveDetailLayout.load(storage);
+    widget.controller?._panel = this;
     _load();
   }
 
@@ -80,6 +102,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
   @override
   void didUpdateWidget(covariant ArchiveDiscoveryPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    widget.controller?._panel = this;
     if (oldWidget.meta.id != widget.meta.id ||
         oldWidget.meta.imdb != widget.meta.imdb ||
         (widget.castOnly &&
@@ -121,6 +144,9 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
 
   @override
   void dispose() {
+    if (identical(widget.controller?._panel, this)) {
+      widget.controller?._panel = null;
+    }
     _customizeNode.dispose();
     _api.dispose();
     for (final n in _nodes.values) {
@@ -149,7 +175,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
     final c = _scrolls[row];
     if (c != null && c.hasClients) {
       // The row's slot: card + its padding (poster look gap) + 8.
-      final stride = PosterCard.width + PosterCard.gap + 8;
+      final stride = _stride;
       final p = c.position;
       final left = i * stride;
       final target = left < p.pixels
@@ -274,6 +300,16 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
             open: _open)));
   }
 
+  /// A card's slot in the rows: on a TV-sized film page whole cards fill the
+  /// row ([_slotFor]), else the card's own.
+  double _stride = PosterCard.width + PosterCard.gap + 8;
+
+  double _slotFor(double width) {
+    final own = PosterCard.width + PosterCard.gap + 8;
+    if (widget.controller == null || width < 600) return own;
+    return width / (width / own).floor();
+  }
+
   Widget _row(String id, String title, int count, Widget Function(int) card) {
     final row = _rows.indexOf(id);
     return Column(
@@ -299,7 +335,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
                   _focus(id, i + 1);
                 } else if (e.logicalKey == LogicalKeyboardKey.arrowUp) {
                   if (row == 0) {
-                    widget.entryNode.requestFocus();
+                    _bare ? widget.onReturn() : widget.entryNode.requestFocus();
                   } else {
                     _focus(_rows[row - 1], _indices[_rows[row - 1]] ?? 0);
                   }
@@ -314,13 +350,21 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
               },
               child: SizedBox(
                   height: PosterCard.height + 20,
-                  child: ListView.builder(
-                      controller:
-                          _scrolls.putIfAbsent(id, ScrollController.new),
-                      scrollDirection: Axis.horizontal,
-                      itemExtent: PosterCard.width + PosterCard.gap + 8,
-                      itemCount: count,
-                      itemBuilder: (_, i) => card(i)))),
+                  // Cut at the sides only: the focused poster's frame draws
+                  // past the row's top.
+                  child: RowSideClip(
+                      child: LayoutBuilder(builder: (_, box) {
+                    _stride = _slotFor(box.maxWidth);
+                    return ListView.builder(
+                        controller:
+                            _scrolls.putIfAbsent(id, ScrollController.new),
+                        scrollDirection: Axis.horizontal,
+                        clipBehavior: Clip.none,
+                        itemExtent: _stride,
+                        itemCount: count,
+                        itemBuilder: (_, i) => Align(
+                            alignment: Alignment.topCenter, child: card(i)));
+                  })))),
         ]);
   }
 
@@ -359,6 +403,9 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
     }
   }
 
+  /// The page has the buttons; only a failed load shows its Retry here.
+  bool get _bare => widget.controller != null && !_failed;
+
   @override
   Widget build(BuildContext context) {
     final related = _related;
@@ -372,9 +419,10 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
           id,
     ];
     return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: EdgeInsets.only(
+            top: widget.controller == null ? 16 : 4, bottom: 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(spacing: 12, runSpacing: 8, children: [
+          if (!_bare) Wrap(spacing: 12, runSpacing: 8, children: [
             Focus(
                 canRequestFocus: false,
                 skipTraversal: true,
@@ -385,6 +433,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
                     return KeyEventResult.handled;
                   }
                   if (!widget.castOnly &&
+                      widget.controller == null &&
                       e.logicalKey == LogicalKeyboardKey.arrowRight) {
                     _customizeNode.requestFocus();
                     return KeyEventResult.handled;
@@ -427,7 +476,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
                         _focus(_rows.first, 0);
                       }
                     })),
-            if (!widget.castOnly)
+            if (!widget.castOnly && widget.controller == null)
               Focus(
                   canRequestFocus: false,
                   skipTraversal: true,
@@ -518,7 +567,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
     await storage.setArchiveOptionsJson('detail_rows', jsonEncode(order));
     if (!current) return;
     setState(() => _order = order);
-    widget.entryNode.requestFocus();
+    if (!_bare) widget.entryNode.requestFocus();
   }
 }
 

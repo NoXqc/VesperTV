@@ -4662,6 +4662,10 @@ const Map<String, String> kFr = {
       "Aucune bande-annonce trouvée pour ce titre.",
   "On digital {date}": "En numérique depuis le {date}",
   // What's New slideshow switch (Media Hub, phones too).
+  "Media Hub look": "Style du Media Hub",
+  "Slices": "Tranches",
+  "Classic": "Classique",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Tranches : les titres côte à côte en images hautes ; celui sur lequel vous vous arrêtez s'ouvre. Classique : des affiches sous une bannière. Sur les téléviseurs, ordinateurs et tablettes ; les téléphones gardent leur propre présentation. Pour ce profil seulement.",
   "What's New slideshow":
       "Diaporama Nouveautés",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

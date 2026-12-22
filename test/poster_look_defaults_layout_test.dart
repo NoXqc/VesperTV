@@ -135,7 +135,8 @@ void main() {
         .setMockMethodCallHandler(
             const MethodChannel('plugins.flutter.io/path_provider'),
             (_) async => Directory.systemTemp.path);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues(
+        {'vesper_hub_look': 'classic'}) /* this file checks the Classic look */;
     final storage = StorageService();
     await storage.init();
     final prefs = AppPreferences(storage);

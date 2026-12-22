@@ -85,6 +85,8 @@ const _aio = ArchiveSource(
 Future<(ArchiveService, StorageService)> _setUp(
     {ArchiveSource source = _aio, Object? file}) async {
   SharedPreferences.setMockInitialValues({
+    // This file checks the Classic look.
+    'vesper_hub_look': 'classic',
     AppConstants.keyArchiveSources: jsonEncode([source.toJson()]),
   });
   final storage = StorageService();
@@ -356,6 +358,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
+      // This file checks the Classic look.
+      'vesper_hub_look': 'classic',
       AppConstants.keyArchiveSources: jsonEncode([_aio.toJson()]),
     });
     final storage = StorageService();

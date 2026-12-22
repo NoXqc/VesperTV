@@ -1821,6 +1821,11 @@ class StorageService {
   Future<void> setHubWhatsNew(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHubWhatsNew), value);
 
+  /// Media Hub look (`HubLook`), per viewer; null = the default.
+  String? getHubLook() => _prefs.getString(_vk(AppConstants.keyHubLook));
+  Future<void> setHubLook(String id) =>
+      _prefs.setString(_vk(AppConstants.keyHubLook), id);
+
   /// Home page rows for the active viewer (see `HomeRows`).
   List<String>? getHomeRows() =>
       _prefs.getStringList(_vk(AppConstants.keyHomeRows));

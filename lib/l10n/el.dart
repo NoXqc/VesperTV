@@ -4612,6 +4612,10 @@ const Map<String, String> kEl = {
       "Δεν βρέθηκε τρέιλερ για αυτόν τον τίτλο.",
   "On digital {date}": "Ψηφιακά από {date}",
   // What's New slideshow switch (Media Hub, phones too).
+  "Media Hub look": "Εμφάνιση του Media Hub",
+  "Slices": "Λωρίδες",
+  "Classic": "Κλασική",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Λωρίδες: οι τίτλοι δίπλα δίπλα σε ψηλές εικόνες· αυτός στον οποίο σταματάς ανοίγει. Κλασική: αφίσες κάτω από ένα banner. Σε τηλεοράσεις, υπολογιστές και tablet· τα τηλέφωνα κρατούν τη δική τους διάταξη. Μόνο για αυτό το προφίλ.",
   "What's New slideshow":
       "Παρουσίαση «Τι νέο υπάρχει»",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

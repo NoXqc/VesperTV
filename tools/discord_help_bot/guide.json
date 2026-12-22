@@ -483,7 +483,7 @@
     "id": "6e7a8a55f07ea53f",
     "category": "Full screen",
     "title": "Watch in VLC, MX Player or another player app",
-    "answer": "Hold OK on a channel (live list, guide, Home), a movie poster or an episode and pick Open in VLC (the menu names your Player app): that one stream plays there instead of in VesperTV's player. Open in another player… under it shows Android's list just this once. A movie's page has both as buttons. Player app picks which one (the player apps installed here are listed), or Ask each time shows Android's list; the menu then says Open in external player . Once a Player app is chosen, the player's options row (Down from the player bar) has an Open in VLC button (your app's name; External player with Ask each time): it hands the stream you are watching to that app (a movie or an episode where it is now) and closes VesperTV's player, and a remote arrow can do the same (Settings → Backup & devices → Remote → Left / Right / Up / Down in the player, TV boxes). Open in the external player automatically : Off (only the streams you choose), Live TV, Movies & episodes or Everything (full screen then always opens there). Handy when VesperTV is left out of a VPN (split tunnelling) but the video should still go through it in the other app. The guide preview, the Home mini player, Multiview, trailers, recordings and protected (DRM) channels always play in VesperTV, and if the app is gone or can't open the link, VesperTV plays it with a short message. VesperTV's own features don't work inside the other app: Live pause & rewind, catch-up controls, Multiview, recording, Sources (switching stream), Up Next and the Data pool overlay. Movies and episodes carry on where you left them when the app tells VesperTV (VLC, MX Player, Just Player and Vimu do); one played to the end there is marked as watched, and Continue Watching moves on to the show's next episode. With Live TV opening automatically, Resume last channel in full screen shows the Hold > to resume pill instead of opening the app by itself. This device only; Android phones, TV boxes and Fire TV.",
+    "answer": "Hold OK on a channel (live list, guide, Home), a movie poster or an episode and pick Open in VLC (the menu names your Player app): that one stream plays there instead of in VesperTV's player. Open in another player… under it shows Android's list just this once. A movie's page has both too: your player as a round button, the other under More (three dots) on a Media Hub film. Player app picks which one (the player apps installed here are listed), or Ask each time shows Android's list; the menu then says Open in external player . Once a Player app is chosen, the player's options row (Down from the player bar) has an Open in VLC button (your app's name; External player with Ask each time): it hands the stream you are watching to that app (a movie or an episode where it is now) and closes VesperTV's player, and a remote arrow can do the same (Settings → Backup & devices → Remote → Left / Right / Up / Down in the player, TV boxes). Open in the external player automatically : Off (only the streams you choose), Live TV, Movies & episodes or Everything (full screen then always opens there). Handy when VesperTV is left out of a VPN (split tunnelling) but the video should still go through it in the other app. The guide preview, the Home mini player, Multiview, trailers, recordings and protected (DRM) channels always play in VesperTV, and if the app is gone or can't open the link, VesperTV plays it with a short message. VesperTV's own features don't work inside the other app: Live pause & rewind, catch-up controls, Multiview, recording, Sources (switching stream), Up Next and the Data pool overlay. Movies and episodes carry on where you left them when the app tells VesperTV (VLC, MX Player, Just Player and Vimu do); one played to the end there is marked as watched, and Continue Watching moves on to the show's next episode. With Live TV opening automatically, Resume last channel in full screen shows the Hold > to resume pill instead of opening the app by itself. This device only; Android phones, TV boxes and Fire TV.",
     "controls": "Hold OK → Open in VLC (your player app) · Settings → Playback → Player → Player app ANDROID",
     "url": "https://vespertv.app/remote.html#Full%20screen"
   },
@@ -1168,6 +1168,14 @@
     "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
   },
   {
+    "id": "54b2741e5c07c5c2",
+    "category": "Media Hub",
+    "title": "Slices or Classic",
+    "answer": "Slices (TVs, computers, tablets): the row you are on is its titles' own pictures side by side, tall; the next row waits under it as small pictures and grows when you press ↓ . ← / → move the gold frame; stop on a title and it opens, with its logo, year, rating and how far you got. With Trailers on Media Hub cards on, its trailer then plays in it, with sound. OK opens the title (Continue watching carries on), hold OK for its menu. ↑ from the first row, or Back, goes to the bar at the top: Movies, TV Shows, What's New, Watch list, Search, Genres, Catalogs, and More (Recently watched, Go to row, Newest, Customize rows, Refresh, Sources, Servers). What's New in the bar is the slideshow over the whole screen, films and shows taking turns: Play, More info, Previous, Next; it moves on by itself, and Play/Pause on the remote plays the trailer in it. What's New is also a row under Continue watching. Classic is the look with the side menu and posters. Each profile has its own choice; phones keep their own layout.",
+    "controls": "Settings › Appearance › Movies & TV Shows › Media Hub look",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "26b86b9eed0663af",
     "category": "Media Hub",
     "title": "Hide or show a row with its eye",
@@ -1420,7 +1428,7 @@
     "category": "Media Hub",
     "title": "Arrange the rows",
     "answer": "Order, rename, pin or hide the Media Hub's rows. On a title page, choose the order of its rows (cast first, for example).",
-    "controls": "Media Hub > Customize · a title page > Customize title page",
+    "controls": "Media Hub > Customize · a film's page > … (More) > Customize title page",
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {

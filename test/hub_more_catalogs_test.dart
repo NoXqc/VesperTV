@@ -62,6 +62,8 @@ const _aio = ArchiveSource(
 Future<(ArchiveService, StorageService)> _setUp(List<ArchiveSource> sources,
     {List<String>? asked}) async {
   SharedPreferences.setMockInitialValues({
+    // This file checks the Classic look.
+    'vesper_hub_look': 'classic',
     AppConstants.keyArchiveSources:
         jsonEncode([for (final s in sources) s.toJson()]),
   });

@@ -1,4 +1,5 @@
 import 'poster_look_screen.dart';
+import '../../utils/hub_look.dart';
 import '../../utils/phone_layout.dart';
 import 'dart:async';
 import 'dart:io';
@@ -1353,6 +1354,18 @@ class SettingsCatalog {
                         "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog."),
                 value: archive.whatsNewOn,
                 onChanged: archive.setWhatsNewOn),
+          SettingsChoice(
+              id: 'hub_look',
+              icon: Icons.view_carousel_outlined,
+              title: tr('Media Hub look'),
+              help: tr(
+                  'Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.'),
+              options: [
+                SettingsOption('slices', tr('Slices')),
+                SettingsOption('classic', tr('Classic')),
+              ],
+              selected: prefs.hubLook.name,
+              onPick: (v) => prefs.setHubLook(HubLook.decode(v))),
           SettingsToggle(
               id: 'hub_whats_new',
               icon: Icons.new_releases_outlined,

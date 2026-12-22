@@ -4651,6 +4651,10 @@ const Map<String, String> kPt = {
       "Não foi encontrado nenhum trailer para este título.",
   "On digital {date}": "Em digital desde {date}",
   // What's New slideshow switch (Media Hub, phones too).
+  "Media Hub look": "Aspeto do Media Hub",
+  "Slices": "Fatias",
+  "Classic": "Clássico",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Fatias: os títulos lado a lado em imagens altas; aquele em que parar abre-se. Clássico: cartazes por baixo de um banner. Em televisões, computadores e tablets; os telemóveis mantêm a sua própria disposição. Só para este perfil.",
   "What's New slideshow":
       "Apresentação de Novidades",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

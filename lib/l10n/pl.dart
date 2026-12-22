@@ -4482,6 +4482,10 @@ const Map<String, String> kPl = {
       "Nie znaleziono zwiastuna dla tego tytułu.",
   "On digital {date}": "Cyfrowo od {date}",
   // What's New slideshow switch (Media Hub, phones too).
+  "Media Hub look": "Wygląd Media Hub",
+  "Slices": "Paski",
+  "Classic": "Klasyczny",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Paski: tytuły obok siebie jako wysokie obrazy; ten, na którym się zatrzymasz, otwiera się. Klasyczny: plakaty pod banerem. Na telewizorach, komputerach i tabletach; telefony zachowują własny układ. Tylko dla tego profilu.",
   "What's New slideshow":
       "Pokaz Nowości",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
