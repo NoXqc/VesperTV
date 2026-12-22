@@ -339,7 +339,8 @@ class SettingsCatalog {
     'custom_posters',
     'tmdb',
     'trackers',
-    'debrid',
+    // The word itself may not be in an App Store build (check_binary.py).
+    if (!kAppStoreBinary) 'debrid',
   ];
 
   /// [categories]' rows among [mediaHubRows], in that order.
