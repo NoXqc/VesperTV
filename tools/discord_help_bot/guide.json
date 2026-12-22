@@ -379,7 +379,7 @@
     "id": "db8a2336b92e5a14",
     "category": "Live TV",
     "title": "Programme details in the guide",
-    "answer": "In the full-video guide, stopping on a programme for a second opens a card under its row: title, times, how long is left and the description. Any move closes it. On by default.",
+    "answer": "In the full-video guide, stopping on a programme for a second (with the remote, the keyboard or a computer's mouse) opens a card under its row: title, times, how long is left and the description. Any move closes it. On by default.",
     "controls": "Rest on a programme · Settings > Appearance > Live TV > Programme details in the guide",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },

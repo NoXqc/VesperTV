@@ -70,9 +70,9 @@ Read before changing guide/Multiview/profiles/palettes/backup-server logic.
   in the holder (reuses its `Player`, own completed→reopen), fullscreen = `take()` + push
   `DesktopPlayerScreen(existingPlayer:)` — no restart. History dialog / Continue Watching still
   go straight to fullscreen (`_selectChannel`).
-- **Full-screen video behind the guide (1.0.10, Android only):** Settings > Theme, shown when
+- **Full-screen video behind the guide (1.0.10; Apple since the tvOS merge; computers since 2026-12-22, see "Full-screen video behind the guide on computers"):** Settings > Theme, shown when
   the guide is Timeline (`guideFullVideo`, key `vesper_guide_full_video`, off by default).
-  `TvHomeScreen._fullVideo` (TV tab, landscape, not Windows — playing or not): the video is one
+  `TvHomeScreen._fullVideo` (TV tab, landscape — playing or not): the video is one
   `Positioned.fill` layer behind the whole screen and the corner box is left **empty** (never two
   views of the same controller — the filter bar skips its box too). Guide = 3 rows at the bottom
   (SafeArea bottom 4), `_fullVideoScrim` (same wrapper always, only the colour changes, so columns
@@ -2981,3 +2981,14 @@ the vesper one or any other) a Collection tab shows at the top".
   gets a little smaller only then.
 - On the tab: no Genres / Catalogs / Newest; More > Go to row and Customize (opens the collections' settings) are the tab's own.
 - Tests: hub_collections_page_test. Seen on the emulator with the owner's Strand file: TV in both looks, phone. Not on a box or Apple.
+
+## Full-screen video behind the guide on computers (2026-12-22, `claude/desktop-full-guide`)
+
+Owner: "I just noticed windows doesn't have this" (Full-screen video behind the guide, Guide transparency, Expand), then "Yes add it with program details in the guide". Windows, Mac and Linux; Android and Apple are unchanged.
+
+- **Its own switch.** `keyGuideFullVideo` is per viewer and syncs, so a TV box that has it on would have changed the PC's guide by itself: computers read `keyGuideFullVideoPc` (`StorageService.getGuideFullVideo`; on profile_keys.dart's and profile_copy.dart's lists; Minimalist's put-back too: `AppPreferences._fullVideoBefore`). Transparency, Expand and Programme details stay shared.
+- **Picture:** the same screen-wide layer as Apple TV (`_buildTimelinePreviewBox(whole: true)`: no Stop, no name bar). A click on it above the 3 rows = full screen. Off = the half-window preview as before.
+- **Stop** is in the top bar (`_guideStopButton`), left of the top pill with the pill kept in the middle (`_besidePill`): over the picture, Expand would cover it.
+- **Columns with a mouse:** they hide completely in this guide, so there was no strip to click. Resting 150 ms in the left 12 px opens tabs + groups (`_edgeReveal`, depth 0, focus untouched); back over the guide folds them (`_overContent`); a group clicked opens its channels as usual.
+- **Programme details with a mouse:** `_mouseOver` (a mouse that moved, never rows scrolling under a parked one), 1 s, any programme, the focus stays where it is. Opening moves the rows, so the mouse always ends on its row or its card. Rules that keep it still: the open card stays until another programme's opens (closing on the way would move the rows), one card height for all (`_detailsHeightFor(full:)`), a click on the card = a click on its programme (`_detailsPointer`). Leaving the guide closes it; a focus move closes it as before.
+- Tests: test/desktop_full_guide_test.dart (Windows, a mouse pointer). Not run with a real picture there: the owner tries it on their PC.

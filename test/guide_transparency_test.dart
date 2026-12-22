@@ -144,12 +144,17 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 
-  testWidgets('Windows keeps its existing guide controls without this row',
+  testWidgets('Windows has the row too, once its own switch is on',
       (tester) async {
-    prefs.setGuideFullVideo(true);
     await tester.pumpWidget(settings());
     expect(row, findsNothing);
-    expect(find.text('Full-screen video behind the guide'), findsNothing);
+    prefs.setGuideFullVideo(true);
+    await tester.pumpAndSettle();
+    await show(tester);
+    expect(row, findsOneWidget);
+    final raw = await SharedPreferences.getInstance();
+    expect(raw.getBool(AppConstants.keyGuideFullVideoPc), isTrue);
+    expect(raw.getBool(AppConstants.keyGuideFullVideo), isNull);
     await tester.pumpWidget(const SizedBox());
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

@@ -53,6 +53,7 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
     AppConstants.keyHubLook,
     AppConstants.keyGuideViewMode,
     AppConstants.keyGuideFullVideo,
+    AppConstants.keyGuideFullVideoPc,
     AppConstants.keyGuideTransparency,
     AppConstants.keyGuideExpanded,
     AppConstants.keyGuideRowDetails,

@@ -22,6 +22,7 @@ import 'sync_profile_match.dart' show syncProfileNameKey;
 import '../utils/adult_groups.dart';
 import '../utils/app_store.dart';
 import '../utils/constants.dart';
+import '../utils/desktop_platform.dart';
 import '../utils/group_hides.dart';
 import 'auto_start.dart';
 
@@ -2184,10 +2185,17 @@ class StorageService {
   Future<void> setGuideViewMode(String mode) =>
       _prefs.setString(_vk(AppConstants.keyGuideViewMode), mode);
 
+  /// Computers have their own ([AppConstants.keyGuideFullVideoPc]).
   bool getGuideFullVideo() =>
-      _guideBool(AppConstants.keyGuideFullVideo) ?? false;
-  Future<void> setGuideFullVideo(bool value) =>
-      _prefs.setBool(_vk(AppConstants.keyGuideFullVideo), value);
+      (isDesktopTarget
+          ? _guideBool(AppConstants.keyGuideFullVideoPc)
+          : _guideBool(AppConstants.keyGuideFullVideo)) ??
+      false;
+  Future<void> setGuideFullVideo(bool value) => _prefs.setBool(
+      isDesktopTarget
+          ? _vk(AppConstants.keyGuideFullVideoPc)
+          : _vk(AppConstants.keyGuideFullVideo),
+      value);
 
   /// Percentage: 45 preserves the original 55% dark background.
   int getGuideTransparency() =>

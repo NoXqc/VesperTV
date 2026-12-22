@@ -407,7 +407,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   bool _retrying = false;
 
   /// Settings > Theme "Full-screen video behind the guide", in effect right
-  /// now: Timeline guide on the TV tab, landscape, Android — playing or
+  /// now: Timeline guide on the TV tab, landscape — playing or
   /// not (a dark screen until a channel starts). Set each build. The video then lives in one
   /// full-screen layer behind everything (see [build]) and the corner box
   /// is left empty — never both, a second platform view of the same
@@ -5238,6 +5238,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       }
       _holdGuideLayout = false;
     }
+    _edgeFrom = null;
     if (_focusDepth != depth) setState(() => _focusDepth = depth);
   }
 
@@ -5897,6 +5898,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _groupsScroll.dispose();
     _guideFocus.dispose();
     _guideDetailsGrow.dispose();
+    _edgeTimer?.cancel();
     _timelineFilterButtonFocusNode.dispose();
     _catchupDayFocusNode.dispose();
     _guideHoldFocus.dispose();
@@ -7880,7 +7882,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         child: Padding(
           padding: EdgeInsets.fromLTRB(
               _fullVideo ? 16 : 0, 0, _fullVideo ? 16 : 0, 8),
-          child: Center(
+          child: _besidePill(Center(
             child: TimedSubtree('tabs',
                 child: TvTopPill(
                   items: _pillItems(),
@@ -7895,10 +7897,94 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     if (has) _onColumnFocus(0);
                   },
                 )),
-          ),
+          )),
         ),
       ),
     );
+  }
+
+  /// Computers, full-video guide: Stop. The small preview has it in its
+  /// corner; over the whole picture the guide (Expand) would cover it.
+  Widget? _guideStopButton() {
+    if (!_fullVideo || !isDesktopTarget) return null;
+    return ValueListenableBuilder<Channel?>(
+      valueListenable: DesktopMiniPlayer.instance.channel,
+      builder: (context, playing, _) => playing == null
+          ? const SizedBox.shrink()
+          : ExcludeFocus(
+              child: Material(
+                color: Colors.black54,
+                shape: const CircleBorder(),
+                child: IconButton(
+                  iconSize: 18,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: tr('Stop playback'),
+                  icon: const Icon(Icons.stop, color: Colors.white),
+                  onPressed: DesktopMiniPlayer.instance.clear,
+                ),
+              ),
+            ),
+    );
+  }
+
+  /// Computers: [_guideStopButton] left of the top pill, which stays in the
+  /// middle. The same row either way, so the pill keeps its state.
+  Widget _besidePill(Widget pill) {
+    if (!isDesktopTarget) return pill;
+    final side = _fullVideo ? 44.0 : 0.0;
+    return Row(children: [
+      SizedBox(
+          width: side,
+          child: Align(
+              alignment: Alignment.centerLeft, child: _guideStopButton())),
+      Expanded(child: pill),
+      SizedBox(width: side),
+    ]);
+  }
+
+  // ---- Full-video guide with a mouse (computers) ----
+
+  /// How far in from the left edge the mouse brings the columns back.
+  static const _edgeWidth = 12.0;
+
+  /// The mouse on the way out of the window (or into the columns' edge) is
+  /// no request.
+  static const _edgeDelay = Duration(milliseconds: 150);
+  Timer? _edgeTimer;
+
+  /// Set while the mouse, not the focus, has the columns open: the depth to
+  /// go back to.
+  int? _edgeFrom;
+
+  /// The tabs and groups hide completely in the full-video guide, so a mouse
+  /// had no strip to click: resting at the left edge opens them, going back
+  /// to the guide folds them ([_overContent]).
+  Widget _edgeReveal() => MouseRegion(
+        key: const ValueKey('guide_left_edge'),
+        opaque: false,
+        hitTestBehavior: HitTestBehavior.translucent,
+        onHover: (_) => _edgeTimer ??= Timer(_edgeDelay, () {
+          _edgeTimer = null;
+          if (!mounted || !_fullVideo || _focusDepth == 0) return;
+          setState(() {
+            _edgeFrom ??= _focusDepth;
+            _focusDepth = 0;
+          });
+        }),
+        onExit: (_) {
+          _edgeTimer?.cancel();
+          _edgeTimer = null;
+        },
+      );
+
+  void _overContent() {
+    final from = _edgeFrom;
+    if (from == null) return;
+    _edgeFrom = null;
+    // A click in a column moved the focus there: it stays open as usual.
+    if (_focusDepth == 0 && _col2Scope.hasFocus) {
+      setState(() => _focusDepth = from);
+    }
   }
 
   /// Home parks a background live channel like Media Hub: it's a browse
@@ -9588,12 +9674,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _fullVideo = _tab == 'TV' &&
         showTimelineGuide &&
         prefs.guideFullVideo &&
-        !_compact &&
         // Also with nothing playing (owner's choice): the layout stays put
         // over a dark background instead of jumping when a channel starts.
-        // Presentation follows Flutter's platform, so Android widget tests
-        // can exercise the same hidden-column layout as a real foldable.
-        !isDesktopTarget;
+        !_compact;
     if (_showWhatsNew && prefs.hideWhatsNew) _showWhatsNew = false;
     if (_showHistory && prefs.hideBrowseHistory) _showHistory = false;
     _fullArt = isBrowseTab && _showWhatsNew && !_compact;
@@ -9671,8 +9754,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 Positioned.fill(
                   child: ColoredBox(
                     color: Colors.black,
-                    // The whole screen: the player's own badges, not these.
-                    child: _buildTimelinePreviewBox(liveChannel, badges: false),
+                    // The whole screen: the player's own badges, not these,
+                    // and none of the small preview's Stop / name bar.
+                    child: _buildTimelinePreviewBox(liveChannel, whole: true),
                   ),
                 ),
               if (_fullArt)
@@ -9718,6 +9802,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                           _focusDepth > 0
                                       ? () => _handleBack(fromTouchBar: true)
                                       : null,
+                                  stop: _guideStopButton(),
                                   showClock: prefs.showClock),
                             ),
                     ),
@@ -10050,8 +10135,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                                               !groupsHeld
                                                           ? 0
                                                           : 1),
-                                                  child: _contentScope(playlist,
-                                                      epg, isBrowseTab))),
+                                                  child: _mouseContent(
+                                                      _contentScope(playlist,
+                                                          epg, isBrowseTab)))),
                                         ],
                                       ],
                                     ),
@@ -10076,6 +10162,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             epg))),
                   ),
                 ),
+              if (_fullVideo && isDesktopTarget && _focusDepth > 0)
+                Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: _edgeWidth,
+                    child: _edgeReveal()),
               if (!prefs.isTelevision && (_anyChannelMoving || _anyGroupMoving))
                 _buildTouchMoveBar(),
               _buildSelectionBar(),
@@ -10249,6 +10342,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           _phoneGear(),
         ],
       );
+
+  /// Computers: the mouse back over the guide ([_overContent]).
+  Widget _mouseContent(Widget content) => isDesktopTarget
+      ? MouseRegion(
+          opaque: false, onHover: (_) => _overContent(), child: content)
+      : content;
 
   Widget _contentScope(
           PlaylistManager playlist, EpgService epg, bool isBrowseTab) =>
@@ -12324,9 +12423,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     );
   }
 
-  Widget _buildTimelinePreviewBox(Channel? channel, {bool badges = true}) {
+  /// [whole]: the full-video guide's screen-wide picture, else a box.
+  Widget _buildTimelinePreviewBox(Channel? channel, {bool whole = false}) {
     // Settings > Interface > Live TV > Quality on the preview.
-    final showBadges = badges && context.watch<AppPreferences>().previewBadges;
+    final showBadges = !whole && context.watch<AppPreferences>().previewBadges;
     if (usesMediaKit) {
       // A real video feed, unlike the first pass at this box — unlike
       // `video_player_hdr`'s platform views (see `LiveResumeHint`'s own
@@ -12380,8 +12480,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   if (controller != null && remote)
                     DesktopBufferingSpinner(player: controller.player),
                   // Stop: nothing plays, the app stays open (Windows user,
-                  // 2026-11-14: only quitting stopped a channel).
-                  if (!remote)
+                  // 2026-11-14: only quitting stopped a channel). Over the
+                  // whole screen it is in the top bar ([_guideStopButton]).
+                  if (!remote && !whole)
                     Positioned(
                       top: 6,
                       left: 6,
@@ -12407,7 +12508,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             player: controller.player),
                       ),
                     ),
-                  if (!remote)
+                  if (!remote && !whole)
                     Positioned(
                       left: 0,
                       right: 0,
@@ -12531,6 +12632,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         // tall, mostly-empty box.
         alignment: Alignment.center,
         decoration: BoxDecoration(
+          // Full-video guide: over the moving picture.
+          color: _fullVideo ? Colors.black.withValues(alpha: 0.55) : null,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
               color: Colors.white.withValues(alpha: 0.18), width: 1.5),
@@ -13254,7 +13357,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                       // row is several times taller on a resizable desktop window.
                       // Target platform, not dart:io: same on a device, but tests
                       // then get the layout they ask for on any host OS.
-                      isDesktopTarget
+                      isDesktopTarget && !_fullVideo
                           ? Expanded(
                               // flex 2:1 against the description panel's flex 1 below
                               // (was 2:3, i.e. 40% of the row) — requested directly:
@@ -13515,7 +13618,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             frostPanel: _fullVideo)),
                   ]
                 // Target platform, like the preview row's width above.
-                : isDesktopTarget
+                : isDesktopTarget && !_fullVideo
                     ? [
                         // Android TV's fixed 160px preview row read as the right
                         // ratio there (reported directly), but on a much taller,
@@ -17359,13 +17462,17 @@ class PillBarStatus extends StatelessWidget {
 }
 
 class _TvTopBar extends StatelessWidget {
-  const _TvTopBar({required this.showClock, this.onBack, this.dense = false});
+  const _TvTopBar(
+      {required this.showClock, this.onBack, this.stop, this.dense = false});
 
   /// A phone held sideways ([_TvHomeScreenState._shortScreen]): no
   /// vertical padding, a smaller back button and wordmark.
   final bool dense;
   final bool showClock;
   final VoidCallback? onBack;
+
+  /// Stop playback ([_TvHomeScreenState._guideStopButton]).
+  final Widget? stop;
 
   @override
   Widget build(BuildContext context) {
@@ -17428,6 +17535,7 @@ class _TvTopBar extends StatelessWidget {
               ),
             ),
           ],
+          if (stop case final stop?) ...[const SizedBox(width: 12), stop],
           const Spacer(),
           // The streaming-service sort, while it runs (its own listener).
           const Flexible(child: SortJobPill()),
@@ -18339,6 +18447,8 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
       _detailsRow = null;
       _detailsProgram = null;
       _detailsExtent = 0;
+      _detailsByMouse = false;
+      _detailsClick = null;
       final grow = old.detailsGrow;
       final now = widget.detailsGrow;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -18552,6 +18662,8 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     // Full screen / a page over the guide: the details close.
     _detailsTimer?.cancel();
     _detailsTimer = null;
+    _mouseTimer?.cancel();
+    _mouseOn = null;
     _closeDetails();
   }
 
@@ -18577,6 +18689,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     _tagPlayback?.removeListener(_onPlaybackForTags);
     _restoringTimer?.cancel();
     _detailsTimer?.cancel();
+    _mouseTimer?.cancel();
     _gridFocusScope.removeListener(_onGridFocus);
     if (_detailsRow != null) {
       // Not now: the tree is locked while it unmounts.
@@ -18610,8 +18723,10 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     // Focus is moving: open details close in the next frame, so measure
     // rows and the view as they will be then (a grown 3-row guide shrinks
     // back by [_builtGrow]; rows under the details move back up).
-    final grown = _builtGrow;
-    _closeDetails();
+    // A click on the programme the mouse opened: they stay ([_trackFocus]).
+    final stays = _detailsByMouse && _detailsRow == rowIndex;
+    final grown = stays ? 0.0 : _builtGrow;
+    if (!stays) _closeDetails();
     if (!_gridVScroll.hasClients) return;
     final pos = _gridVScroll.position;
     // Backing out of fullscreen can reach here with the grid attached but not laid out yet.
@@ -18644,6 +18759,90 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   /// what the laid-out view is taller by right now.
   double _builtGrow = 0;
 
+  /// Computers: the programme under the mouse, and what a click on it does
+  /// (its details move the rows, so the mouse ends up on the card: a click
+  /// there is a click on the programme).
+  ({int row, EpgProgram program, VoidCallback open, VoidCallback options})?
+      _mouseOn;
+  Timer? _mouseTimer;
+
+  /// The open details came from the mouse: they stay until another
+  /// programme's open (closing on the way would move the rows under it),
+  /// the mouse leaves the guide, or the focus moves.
+  bool _detailsByMouse = false;
+
+  /// The programme's own click and hold, while the mouse opened its card.
+  ({VoidCallback open, VoidCallback options})? _detailsClick;
+
+  /// Only a mouse that moved ([MouseRegion.onHover]): rows scrolling under a
+  /// parked one ask for nothing.
+  void _mouseOver(int row, EpgProgram program, VoidCallback open,
+      VoidCallback options) {
+    if (!widget.rowDetails) return;
+    final on = _mouseOn;
+    if (on != null && on.row == row && _sameProgram(on.program, program)) {
+      return;
+    }
+    _mouseOn = (row: row, program: program, open: open, options: options);
+    _mouseTimer?.cancel();
+    _mouseTimer = Timer(_detailsDelay, () {
+      if (!mounted) return;
+      if (_detailsRow == row && _sameProgram(_detailsProgram, program)) return;
+      // Scrolled away under a mouse that didn't move.
+      if (!_rowShows(row)) return;
+      _openDetails(row, program, click: (open: open, options: options));
+    });
+  }
+
+  /// Off that programme (the gap between two, the card, a scroll).
+  void _mouseOff(int row, EpgProgram program) {
+    final on = _mouseOn;
+    if (on == null || on.row != row || !_sameProgram(on.program, program)) {
+      return;
+    }
+    // Onto its own card: it stays the one under the mouse.
+    if (_detailsByMouse &&
+        _detailsRow == row &&
+        _sameProgram(_detailsProgram, program)) {
+      return;
+    }
+    _mouseTimer?.cancel();
+    _mouseOn = null;
+  }
+
+  void _mouseGone() {
+    _mouseTimer?.cancel();
+    _mouseOn = null;
+    if (_detailsByMouse) _closeDetails();
+  }
+
+  bool _rowShows(int row) {
+    if (!_gridVScroll.hasClients) return false;
+    final pos = _gridVScroll.position;
+    if (!pos.hasViewportDimension) return false;
+    final top = row * _rowHeight;
+    return top + _rowHeight > pos.pixels &&
+        top < pos.pixels + pos.viewportDimension;
+  }
+
+  /// Computers: the whole guide, for a mouse that leaves it.
+  Widget _mouseArea(Widget guide) => isDesktopTarget
+      ? MouseRegion(opaque: false, onExit: (_) => _mouseGone(), child: guide)
+      : guide;
+
+  /// The details card takes no clicks, except the one the mouse opened: it
+  /// is where its programme was. The wheel still reaches the rows.
+  Widget _detailsPointer(Widget card) {
+    final click = _detailsClick;
+    final still = IgnorePointer(child: card);
+    if (click == null) return still;
+    return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: click.open,
+        onLongPress: click.options,
+        child: still);
+  }
+
   static bool _sameProgram(EpgProgram? a, EpgProgram? b) =>
       a != null &&
       b != null &&
@@ -18657,6 +18856,14 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   void _scheduleDetails(int row, EpgProgram? program) {
     _detailsTimer?.cancel();
     _detailsTimer = null;
+    if (_detailsByMouse) {
+      if (_detailsRow == row && _sameProgram(_detailsProgram, program)) {
+        // Clicked with its details open: they are the focus's now.
+        _detailsByMouse = false;
+        return;
+      }
+      _closeDetails();
+    }
     if (!widget.rowDetails || program == null) return;
     _detailsTimer = Timer(_detailsDelay, () => _openDetails(row, program));
   }
@@ -18669,26 +18876,34 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     _closeDetails();
   }
 
-  void _openDetails(int row, EpgProgram program) {
+  /// [click]: opened by the mouse ([_mouseOver]), wherever the focus is.
+  void _openDetails(int row, EpgProgram program,
+      {({VoidCallback open, VoidCallback options})? click}) {
+    final mouse = click != null;
     _detailsTimer = null;
     if (!mounted ||
         !widget.rowDetails ||
-        !_gridFocusScope.hasFocus ||
-        _focusedRowIndex != row ||
-        !_sameProgram(_focusedProgram, program) ||
+        !mouse &&
+            (!_gridFocusScope.hasFocus ||
+                _focusedRowIndex != row ||
+                !_sameProgram(_focusedProgram, program)) ||
         row >= widget.channels.length ||
         widget.movingChannelIds.isNotEmpty ||
         widget.selection?.value != null ||
         ModalRoute.of(context)?.isCurrent == false) {
       return;
     }
-    final extent = _detailsHeightFor(program);
+    // The mouse: one height for all, or the next card's would move the rows
+    // out from under it.
+    final extent = _detailsHeightFor(program, full: mouse);
     // A short screen with no room to grow: the corner card has it.
     if (extent < 40) return;
     setState(() {
       _detailsRow = row;
       _detailsProgram = program;
       _detailsExtent = extent;
+      _detailsByMouse = mouse;
+      _detailsClick = click;
     });
     widget.detailsGrow?.set(extent);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -18708,6 +18923,8 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
       _detailsRow = null;
       _detailsProgram = null;
       _detailsExtent = 0;
+      _detailsByMouse = false;
+      _detailsClick = null;
     });
     widget.detailsGrow?.set(0);
   }
@@ -18715,9 +18932,9 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   /// The gap's height: title, times, and up to three lines of description
   /// (two in Compact UI), at the guide's text size; no more than the 3-row
   /// guide has room to grow.
-  double _detailsHeightFor(EpgProgram program) {
+  double _detailsHeightFor(EpgProgram program, {bool full = false}) {
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    final hasText = (program.description ?? '').trim().isNotEmpty;
+    final hasText = full || (program.description ?? '').trim().isNotEmpty;
     // Margins + padding, then the text lines (see _GuideRowDetails).
     final fixed = _compactUi ? 22.0 : 29.0;
     final text = _compactUi ? (hasText ? 66.0 : 32.0) : (hasText ? 87.0 : 36.0);
@@ -19337,7 +19554,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     // Frosted tab bar (phones): room under the last row in both lists, so
     // it scrolls up above the see-through pill.
     final pillGap = PhonePillInset.of(context);
-    return Column(
+    return _mouseArea(Column(
       children: [
         SizedBox(
           height: _rulerHeight,
@@ -19596,6 +19813,14 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
                                                       epgLoading: epgLoading,
                                                       translucent:
                                                           widget.translucent,
+                                                      onMouseOver:
+                                                          isDesktopTarget
+                                                              ? _mouseOver
+                                                              : null,
+                                                      onMouseOff:
+                                                          isDesktopTarget
+                                                              ? _mouseOff
+                                                              : null,
                                                     )),
                                           ),
                                         ),
@@ -19641,21 +19866,19 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
                     height: gap,
                     child: child!,
                   ),
-                  child: IgnorePointer(
-                    child: _GuideRowDetails(
-                      key: ValueKey(gapRow),
-                      program: _detailsProgram!,
-                      channel: gapRow < widget.channels.length
-                          ? widget.channels[gapRow]
-                          : null,
-                    ),
-                  ),
+                  child: _detailsPointer(_GuideRowDetails(
+                    key: ValueKey(gapRow),
+                    program: _detailsProgram!,
+                    channel: gapRow < widget.channels.length
+                        ? widget.channels[gapRow]
+                        : null,
+                  )),
                 ),
             ],
           ),
         ),
       ],
-    );
+    ));
   }
 }
 
@@ -20921,9 +21144,17 @@ class _TimelineRow extends StatelessWidget {
     this.onOpenCatchup,
     this.onFocusedBlockGone,
     this.translucent = false,
+    this.onMouseOver,
+    this.onMouseOff,
   });
 
   final bool translucent;
+
+  /// Computers: the mouse moved over a programme / left it
+  /// ([_TimelineGuideState._mouseOver]).
+  final void Function(int row, EpgProgram program, VoidCallback open,
+      VoidCallback options)? onMouseOver;
+  final void Function(int row, EpgProgram program)? onMouseOff;
 
   /// A focused block of this row was disposed (see
   /// [_TimelineGuideState._onFocusedBlockGone]).
@@ -21081,6 +21312,18 @@ class _TimelineRow extends StatelessWidget {
                     ? () => onOpenCatchup!(program.start)
                     : onOpen,
                 onShowOptions: onShowOptions,
+                onMouseOver: onMouseOver == null
+                    ? null
+                    : () => onMouseOver!(
+                        rowIndex,
+                        program,
+                        replayable(program)
+                            ? () => onOpenCatchup!(program.start)
+                            : onOpen,
+                        onShowOptions),
+                onMouseOff: onMouseOff == null
+                    ? null
+                    : () => onMouseOff!(rowIndex, program),
                 blockLeft: leftFor(program),
                 blockWidth: widthFor(program),
                 hScroll: hScroll,
@@ -21334,7 +21577,13 @@ class _ProgramBlock extends StatefulWidget {
       this.onFocusedDispose,
       this.channel,
       this.nowMark,
+      this.onMouseOver,
+      this.onMouseOff,
       this.translucent = false});
+
+  /// Computers only; null elsewhere (no region per block there).
+  final VoidCallback? onMouseOver;
+  final VoidCallback? onMouseOff;
 
   /// Set on a block that may wear NOW PLAYING ([_BlockNowPlaying]).
   final _NowMark? nowMark;
@@ -21559,7 +21808,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
       // rows — a held Select here now opens _showChannelOptions, the
       // one thing that plain hold-to-favorite couldn't do for a block
       // (the focused thing is a time slot, not the channel).
-      child: HoldToActivate(
+      child: _mouse(HoldToActivate(
         onTap: widget.onOpen,
         onHold: widget.onShowOptions,
         child: Focus(
@@ -21741,9 +21990,17 @@ class _ProgramBlockState extends State<_ProgramBlock> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
+
+  /// Computers: resting the mouse here opens the programme's details.
+  Widget _mouse(Widget block) => widget.onMouseOver == null
+      ? block
+      : MouseRegion(
+          onHover: (_) => widget.onMouseOver?.call(),
+          onExit: (_) => widget.onMouseOff?.call(),
+          child: block);
 
   /// A past programme left part-way in catch-up ([CatchupResume]): a cyan
   /// line along its bottom up to where it was left (OK carries on there).

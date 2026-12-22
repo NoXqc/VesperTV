@@ -1179,6 +1179,11 @@ class AppConstants {
   /// Timeline guide only: the live video fills the whole screen behind a
   /// translucent guide (and a 3-row grid) instead of the small corner box.
   static const String keyGuideFullVideo = 'vesper_guide_full_video';
+
+  /// Computers' own on / off for [keyGuideFullVideo] (they got it later,
+  /// 2026-12-22): that one syncs, so a TV box's choice would have changed
+  /// the guide on the viewer's PC by itself.
+  static const String keyGuideFullVideoPc = 'vesper_guide_full_video_pc';
   static const String keyGuideTransparency = 'vesper_guide_transparency';
 
   /// Settings > Playback > Player bar / Options row transparency (percent),

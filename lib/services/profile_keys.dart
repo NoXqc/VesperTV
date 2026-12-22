@@ -66,6 +66,7 @@ const Set<String> profileKeyNames = {
   AppConstants.keyGuideExpanded,
   AppConstants.keyGuideFocusPreview,
   AppConstants.keyGuideFullVideo,
+  AppConstants.keyGuideFullVideoPc,
   AppConstants.keyGuideLogosOnly,
   AppConstants.keyGuideNameWidth,
   AppConstants.keyGuideRowDetails,

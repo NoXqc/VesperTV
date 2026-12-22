@@ -1168,9 +1168,7 @@ class SettingsCatalog {
                     'Shorter Timeline rows so more channels fit in the same space.'),
                 value: prefs.guideCompact,
                 onChanged: prefs.setGuideCompact),
-          // Android only for now — Windows' preview runs on its own
-          // media_kit player and isn't wired for this yet.
-          if (timeline && !isDesktopTarget) ...[
+          if (timeline) ...[
             SettingsToggle(
                 id: 'guide_full_video',
                 icon: Icons.fullscreen,

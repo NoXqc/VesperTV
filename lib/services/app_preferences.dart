@@ -1722,6 +1722,11 @@ class AppPreferences extends ChangeNotifier {
 
   bool get _onlyViewer => _storage.getViewerProfiles().length < 2;
 
+  /// What was before Minimalist syncs: computers keep their own full-video
+  /// choice in it, like its switch ([AppConstants.keyGuideFullVideoPc]).
+  String get _fullVideoBefore =>
+      isDesktopTarget ? 'guideFullVideoPc' : 'guideFullVideo';
+
   Future<void> setMinimalist(bool on) async {
     if (on == minimalist) return;
     if (on) {
@@ -1729,7 +1734,7 @@ class AppPreferences extends ChangeNotifier {
       await _storage.setMinimalistBefore(jsonEncode({
         'refinedFinish': refinedFinish,
         'guideViewMode': guideViewMode,
-        'guideFullVideo': guideFullVideo,
+        _fullVideoBefore: guideFullVideo,
         'guideCompact': guideCompact,
         if (device) 'keepGroupsOpen': keepGroupsOpen,
         'hideHome': hideHome,
@@ -1784,7 +1789,7 @@ class AppPreferences extends ChangeNotifier {
     await _storage.setRefinedFinish(refinedFinish);
     guideViewMode = was('guideViewMode', guideViewMode);
     await _storage.setGuideViewMode(guideViewMode);
-    guideFullVideo = was('guideFullVideo', guideFullVideo);
+    guideFullVideo = was(_fullVideoBefore, guideFullVideo);
     await _storage.setGuideFullVideo(guideFullVideo);
     guideCompact = was('guideCompact', guideCompact);
     await _storage.setGuideCompact(guideCompact);
