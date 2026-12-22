@@ -2278,8 +2278,8 @@ const Map<String, String> kFr = {
   "Play trailers automatically on movie and show pages":
       "Lecture automatique des bandes-annonces sur les pages de films et séries",
   "Trailers on Media Hub cards": "Bandes-annonces sur les cartes du Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
-      "En restant sur un titre dans les rangées et collections du Media Hub, sa carte s'élargit et la bande-annonce y joue, avec le son (Collection complète : avec Affiches sur Larges).",
+  "Resting on a title in Media Hub's rows and collections plays its trailer with sound: in its card, or over the whole screen with the Full picture look (Expand collection: with Posters on Wide).":
+      "En restant sur un titre dans les rangées et collections du Media Hub, sa bande-annonce joue avec le son : dans sa carte, ou sur tout l'écran avec l'apparence Pleine image (Collection complète : avec Affiches sur Larges).",
   "Remove \"{title}\" from history?": "Retirer « {title} » de l’historique ?",
   "Import from storage": "Importer depuis un stockage",
   "Add M3U playlists and Media Hub sources from USB or external storage":
@@ -4671,7 +4671,12 @@ const Map<String, String> kFr = {
   "Media Hub look": "Style du Media Hub",
   "Slices": "Tranches",
   "Classic": "Classique",
-  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Tranches : les titres côte à côte en images hautes ; celui sur lequel vous vous arrêtez s'ouvre. Classique : des affiches sous une bannière. Sur les téléviseurs, ordinateurs et tablettes ; les téléphones gardent leur propre présentation. Pour ce profil seulement.",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Full picture: the title you are on fills the screen, with its row along the bottom. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.":
+      "Tranches : les titres côte à côte en images hautes ; celui sur lequel vous vous arrêtez s'ouvre. Pleine image : le titre sur lequel vous êtes remplit l'écran, avec sa rangée en bas. Classique : des affiches sous une bannière. Sur les téléviseurs, ordinateurs et tablettes ; les téléphones gardent leur propre présentation. Pour ce profil seulement.",
+  "Full picture": "Pleine image",
+  "Settings & Sources": "Réglages et sources",
+  "How the Media Hub looks and plays.":
+      "L'apparence et la lecture du Media Hub.",
   "What's New slideshow":
       "Diaporama Nouveautés",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

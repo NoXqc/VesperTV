@@ -2159,8 +2159,8 @@ const Map<String, String> kPl = {
   "Play trailers automatically on movie and show pages":
       "Odtwarzaj zwiastuny automatycznie na stronach filmów i seriali",
   "Trailers on Media Hub cards": "Zwiastuny na kartach Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
-      "Gdy zatrzymasz się na tytule w rzędach i kolekcjach Media Hub, jego karta się poszerza i odtwarza zwiastun, z dźwiękiem (Rozwiń kolekcję: z Plakatami ustawionymi na Szerokie).",
+  "Resting on a title in Media Hub's rows and collections plays its trailer with sound: in its card, or over the whole screen with the Full picture look (Expand collection: with Posters on Wide).":
+      "Gdy zatrzymasz się na tytule w rzędach i kolekcjach Media Hub, jego zwiastun odtwarza się z dźwiękiem: na karcie albo na całym ekranie przy wyglądzie Pełny obraz (Rozwiń kolekcję: z Plakatami ustawionymi na Szerokie).",
   "Remove \"{title}\" from history?": "Usunąć „{title}” z historii?",
   "Import from storage": "Importuj z pamięci",
   "Add M3U playlists and Media Hub sources from USB or external storage":
@@ -4492,7 +4492,12 @@ const Map<String, String> kPl = {
   "Media Hub look": "Wygląd Media Hub",
   "Slices": "Paski",
   "Classic": "Klasyczny",
-  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Paski: tytuły obok siebie jako wysokie obrazy; ten, na którym się zatrzymasz, otwiera się. Klasyczny: plakaty pod banerem. Na telewizorach, komputerach i tabletach; telefony zachowują własny układ. Tylko dla tego profilu.",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Full picture: the title you are on fills the screen, with its row along the bottom. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.":
+      "Paski: tytuły obok siebie jako wysokie obrazy; ten, na którym się zatrzymasz, otwiera się. Pełny obraz: tytuł, na którym jesteś, wypełnia ekran, a jego rząd jest na dole. Klasyczny: plakaty pod banerem. Na telewizorach, komputerach i tabletach; telefony zachowują własny układ. Tylko dla tego profilu.",
+  "Full picture": "Pełny obraz",
+  "Settings & Sources": "Ustawienia i źródła",
+  "How the Media Hub looks and plays.":
+      "Jak wygląda i odtwarza Media Hub.",
   "What's New slideshow":
       "Pokaz Nowości",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

@@ -134,10 +134,13 @@ class WideCardArt {
     Future<String?> Function()? otherBackdrop,
     String? logo,
     double? width,
+    int? decodeWidth,
     String source = '',
   }) {
     width ??= PosterCard.wideCardWidth;
-    final decodeWidth = PosterCard.wideArtDecodeWidth(context, width);
+    // [decodeWidth]: what the picture is drawn with, when that isn't a card's
+    // (another width = another download and decode when it shows).
+    decodeWidth ??= PosterCard.wideArtDecodeWidth(context, width);
     // The backdrop is asked for first; the logo's hold is read only after it.
     ready = _whenReady(context, backdrop, otherBackdrop, decodeWidth, source);
     final logoUrl = logo;

@@ -2264,8 +2264,8 @@ const Map<String, String> kEs = {
   "Play trailers automatically on movie and show pages":
       "Reproducción automática de tráilers en las páginas de películas y series",
   "Trailers on Media Hub cards": "Tráileres en las tarjetas del Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
-      "Al quedarte en un título de las filas y colecciones del Media Hub, su tarjeta se ensancha y reproduce el tráiler, con sonido (Colección completa: con Pósteres en Anchos).",
+  "Resting on a title in Media Hub's rows and collections plays its trailer with sound: in its card, or over the whole screen with the Full picture look (Expand collection: with Posters on Wide).":
+      "Al detenerte en un título de las filas y colecciones del Media Hub, su tráiler se reproduce con sonido: en su tarjeta, o en toda la pantalla con el aspecto Imagen completa (Ampliar colección: con Pósteres en Anchos).",
   "Remove \"{title}\" from history?": "¿Quitar «{title}» del historial?",
   "Import from storage": "Importar desde almacenamiento",
   "Add M3U playlists and Media Hub sources from USB or external storage":
@@ -4646,7 +4646,12 @@ const Map<String, String> kEs = {
   "Media Hub look": "Aspecto del Media Hub",
   "Slices": "Franjas",
   "Classic": "Clásico",
-  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Franjas: los títulos uno al lado del otro en imágenes altas; el título en el que te detienes se abre. Clásico: pósteres bajo un banner. En televisores, ordenadores y tabletas; los teléfonos conservan su propio diseño. Solo para este perfil.",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Full picture: the title you are on fills the screen, with its row along the bottom. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.":
+      "Franjas: títulos uno junto a otro como imágenes altas; se abre el que eliges al detenerte. Imagen completa: el título en el que estás llena la pantalla, con su fila en la parte inferior. Clásico: pósteres bajo un banner. En televisores, ordenadores y tabletas; los teléfonos mantienen su propio diseño. Solo para este perfil.",
+  "Full picture": "Imagen completa",
+  "Settings & Sources": "Ajustes y fuentes",
+  "How the Media Hub looks and plays.":
+      "Cómo se ve y reproduce el Media Hub.",
   "What's New slideshow":
       "Presentación de Novedades",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

@@ -2270,8 +2270,8 @@ const Map<String, String> kPt = {
   "Play trailers automatically on movie and show pages":
       "Reproduzir trailers automaticamente nas páginas de filmes e séries",
   "Trailers on Media Hub cards": "Trailers nos cartões do Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
-      "Ao parar num título nas linhas e coleções do Media Hub, o seu cartão alarga e o trailer é reproduzido nele, com som (Expandir coleção: com Cartazes em Largos).",
+  "Resting on a title in Media Hub's rows and collections plays its trailer with sound: in its card, or over the whole screen with the Full picture look (Expand collection: with Posters on Wide).":
+      "Ao parar num título das linhas e coleções do Media Hub, o trailer dele é reproduzido com som: no seu cartão, ou em todo o ecrã com o aspeto Imagem completa (Expandir coleção: com Cartazes em Largos).",
   "Remove \"{title}\" from history?": "Remover «{title}» do histórico?",
   "Import from storage": "Importar do armazenamento",
   "Add M3U playlists and Media Hub sources from USB or external storage":
@@ -4660,7 +4660,12 @@ const Map<String, String> kPt = {
   "Media Hub look": "Aspeto do Media Hub",
   "Slices": "Fatias",
   "Classic": "Clássico",
-  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Fatias: os títulos lado a lado em imagens altas; aquele em que parar abre-se. Clássico: cartazes por baixo de um banner. Em televisões, computadores e tablets; os telemóveis mantêm a sua própria disposição. Só para este perfil.",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Full picture: the title you are on fills the screen, with its row along the bottom. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.":
+      "Fatias: títulos lado a lado como imagens altas; aquele em que paras abre-se. Imagem completa: o título em que estás enche o ecrã, com a sua linha em baixo. Clássico: cartazes sob uma faixa. Em televisores, computadores e tablets; os telemóveis mantêm a sua própria disposição. Só para este perfil.",
+  "Full picture": "Imagem completa",
+  "Settings & Sources": "Definições e fontes",
+  "How the Media Hub looks and plays.":
+      "O aspeto e a reprodução do Media Hub.",
   "What's New slideshow":
       "Apresentação de Novidades",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

@@ -2274,8 +2274,8 @@ const Map<String, String> kIt = {
   "Play trailers automatically on movie and show pages":
       "Riproduzione automatica dei trailer nelle pagine di film e serie",
   "Trailers on Media Hub cards": "Trailer nelle schede del Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
-      "Restando su un titolo nelle righe e nelle collezioni del Media Hub, la sua scheda si allarga e riproduce il trailer, con l'audio (Collezione completa: con Locandine su Larghe).",
+  "Resting on a title in Media Hub's rows and collections plays its trailer with sound: in its card, or over the whole screen with the Full picture look (Expand collection: with Posters on Wide).":
+      "Fermandoti su un titolo nelle righe e raccolte del Media Hub, il suo trailer parte con l'audio: nella sua scheda, o a tutto schermo con l'aspetto Immagine intera (Espandi raccolta: con Locandine su Larghe).",
   "Remove \"{title}\" from history?": "Rimuovere \"{title}\" dalla cronologia?",
   "Import from storage": "Importa da memoria esterna",
   "Add M3U playlists and Media Hub sources from USB or external storage":
@@ -4660,7 +4660,12 @@ const Map<String, String> kIt = {
   "Media Hub look": "Aspetto del Media Hub",
   "Slices": "Fette",
   "Classic": "Classico",
-  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Fette: i titoli affiancati in immagini alte; quello su cui ti fermi si apre. Classico: locandine sotto un banner. Su TV, computer e tablet; i telefoni mantengono il proprio layout. Solo per questo profilo.",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Full picture: the title you are on fills the screen, with its row along the bottom. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.":
+      "Fette: titoli affiancati come immagini alte; quello su cui ti fermi si apre. Immagine intera: il titolo su cui sei riempie lo schermo, con la sua riga in basso. Classico: locandine sotto un banner. Su TV, computer e tablet; i telefoni mantengono il proprio layout. Solo per questo profilo.",
+  "Full picture": "Immagine intera",
+  "Settings & Sources": "Impostazioni e sorgenti",
+  "How the Media Hub looks and plays.":
+      "Come appare e riproduce il Media Hub.",
   "What's New slideshow":
       "Presentazione Novità",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

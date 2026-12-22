@@ -323,6 +323,37 @@ class SettingsCatalog {
   /// The viewer these rows were read for ([_saveViewer]).
   int _viewer = -1;
 
+  /// The Media Hub's own rows, wherever Settings keeps them, for the Settings
+  /// entry of its Settings & Sources page (owner, 2026-12-21).
+  static const mediaHubRows = [
+    'hub_look',
+    'hub_whats_new_row',
+    'hub_whats_new',
+    'card_trailers',
+    'auto_trailers',
+    'hub_largest_file',
+    'hub_iptv_sources',
+    'title_link_opens',
+    'poster_look',
+    'custom_posters',
+    'tmdb',
+    'trackers',
+    'debrid',
+  ];
+
+  /// [categories]' rows among [mediaHubRows], in that order.
+  static List<SettingsItem> mediaHub(List<SettingsCategory> categories) {
+    final byId = {
+      for (final c in categories)
+        for (final section in c.sections)
+          for (final item in section.items) item.id: item,
+    };
+    return [
+      for (final id in mediaHubRows)
+        if (byId[id] case final item?) item,
+    ];
+  }
+
   /// Music only (V-Musik settings > App): what VesperTV's Settings keep.
   /// Live TV, movies, guides, sources and the player have nothing to do.
   static const musicOnlyRows = {
@@ -1359,9 +1390,10 @@ class SettingsCatalog {
               icon: Icons.view_carousel_outlined,
               title: tr('Media Hub look'),
               help: tr(
-                  'Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.'),
+                  'Slices: titles side by side as tall pictures; the one you stop on opens. Full picture: the title you are on fills the screen, with its row along the bottom. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.'),
               options: [
                 SettingsOption('slices', tr('Slices')),
+                SettingsOption('full', tr('Full picture')),
                 SettingsOption('classic', tr('Classic')),
               ],
               selected: prefs.hubLook.name,
@@ -1912,7 +1944,7 @@ class SettingsCatalog {
                 icon: Icons.slideshow_outlined,
                 title: tr('Trailers on Media Hub cards'),
                 help: tr(
-                    "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide)."),
+                    "Resting on a title in Media Hub's rows and collections plays its trailer with sound: in its card, or over the whole screen with the Full picture look (Expand collection: with Posters on Wide)."),
                 value: prefs.cardTrailers,
                 onChanged: prefs.setCardTrailers),
         ]),

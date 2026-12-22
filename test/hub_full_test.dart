@@ -1,0 +1,487 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/models/archive_library.dart';
+import 'package:nox_iptv/models/archive_models.dart';
+import 'package:nox_iptv/models/hub_collection.dart';
+import 'package:nox_iptv/screens/archive_screen.dart';
+import 'package:nox_iptv/screens/settings/archive_sources_screen.dart';
+import 'package:nox_iptv/services/app_preferences.dart';
+import 'package:nox_iptv/services/archive_service.dart';
+import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/utils/hub_look.dart';
+import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/card_trailer.dart';
+import 'package:nox_iptv/widgets/hub_full.dart';
+import 'package:nox_iptv/widgets/hub_slices.dart';
+import 'package:nox_iptv/widgets/tv_dialog_option.dart';
+import 'package:nox_iptv/widgets/wide_card_art.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Media Hub look "Full picture" (owner, 2026-12-21).
+const _source = ArchiveSource(
+  manifestUrl: 'https://example.com/manifest.json',
+  name: 'Full',
+  catalogs: [
+    ArchiveCatalog(type: ArchiveType.movie, id: 'popular', name: 'Popular')
+  ],
+);
+
+ArchiveMeta _meta(String id, {bool picture = true}) => ArchiveMeta(
+    id: id,
+    type: ArchiveType.movie,
+    name: 'Title $id',
+    description: 'Plot of $id.',
+    posterUrl: 'https://img.test/poster-$id',
+    backgroundUrl: picture ? 'https://img.test/$id' : null,
+    rating: '7.6',
+    runtime: '120 min',
+    year: '2026',
+    genres: const ['Drama']);
+
+class _Rows extends ArchiveService {
+  _Rows(super.storage);
+  bool tiles = true;
+
+  static ArchiveRow catalog(String id, int n) => ArchiveRow(
+      source: _source,
+      catalog:
+          ArchiveCatalog(type: ArchiveType.movie, id: id, name: 'Catalog $id'),
+      items: [for (var i = 0; i < n; i++) _meta('$id-$i', picture: i != 3)]);
+
+  final entries = <ArchiveRow>[
+    ArchiveRow(
+        source: _source,
+        catalog: const ArchiveCatalog(
+            type: ArchiveType.movie, id: 'resume', name: 'Continue watching'),
+        items: [
+          for (var i = 0; i < 5; i++) _meta('c$i')
+        ],
+        continuations: [
+          for (var i = 0; i < 5; i++)
+            ArchiveContinueItem(
+                source: _source,
+                meta: _meta('c$i'),
+                progress: 0.25,
+                resume: true)
+        ]),
+    catalog('a', 40),
+    catalog('b', 12),
+  ];
+  @override
+  List<ArchiveSource> get enabledSources => [_source];
+  @override
+  List<ArchiveSource> get sources => [_source];
+  @override
+  Future<void> open() async {}
+  @override
+  Future<ArchiveMeta?> meta(ArchiveSource source, ArchiveMeta preview,
+          {bool registerIdentities = true}) async =>
+      null;
+  @override
+  List<ArchiveRow> rows(ArchiveType type, {bool includeHidden = false}) =>
+      type == ArchiveType.movie ? entries : [catalog('s', 8)];
+  @override
+  List<ArchiveRow> collectionRows(ArchiveType type) => [
+        if (tiles && type == ArchiveType.movie)
+          ArchiveRow(
+              source: _source,
+              catalog: _source.catalogs.first,
+              items: [for (var i = 0; i < 9; i++) _meta('t$i')],
+              customTitle: 'Streaming',
+              collection:
+                  const HubCollection(id: 'x', title: 'Streaming', folders: []),
+              folders: [
+                for (var i = 0; i < 9; i++)
+                  HubFolder(
+                      id: 'f$i',
+                      title: 'Tile $i',
+                      sources: const [],
+                      coverUrl: 'https://img.test/cover-$i',
+                      backdropUrl: 'https://img.test/tile-$i')
+              ])
+      ];
+  @override
+  bool canSearch(ArchiveType type) => true;
+  @override
+  bool isFavorite(ArchiveSource source, ArchiveMeta meta) => false;
+  @override
+  Future<void> loadMore(ArchiveRow row, {bool notify = true}) async {}
+}
+
+Finder get _card =>
+    find.byWidgetPredicate((w) => w is HubFullCard && w.focusNode.hasFocus);
+String _on(WidgetTester t) => t.widget<HubFullCard>(_card).label;
+HubFullTitle? _shown(WidgetTester t) =>
+    t.widget<HubFullPicture>(find.byType(HubFullPicture)).shown.value;
+
+Future<void> _press(WidgetTester t, LogicalKeyboardKey key,
+    [int times = 1]) async {
+  for (var i = 0; i < times; i++) {
+    await t.sendKeyEvent(key);
+    for (var k = 0; k < 4; k++) {
+      await t.pump();
+    }
+  }
+}
+
+/// The remote rests: the screen follows, every animation ends.
+Future<void> _rest(WidgetTester t) async {
+  await t.pump(const Duration(milliseconds: 351));
+  for (var i = 0; i < 10; i++) {
+    await t.pump(const Duration(milliseconds: 50));
+  }
+}
+
+const _left = LogicalKeyboardKey.arrowLeft;
+const _right = LogicalKeyboardKey.arrowRight;
+const _up = LogicalKeyboardKey.arrowUp;
+const _down = LogicalKeyboardKey.arrowDown;
+
+Future<_Rows> _start(WidgetTester t,
+    {Size size = const Size(960, 540),
+    bool television = true,
+    Map<String, Object> prefs = const {}}) async {
+  t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  SharedPreferences.setMockInitialValues({'vesper_hub_look': 'full', ...prefs});
+  final storage = StorageService();
+  await storage.init();
+  final service = _Rows(storage);
+  final preferences = AppPreferences(storage);
+  await preferences.init();
+  preferences.isTelevision = television;
+  await t.pumpWidget(MultiProvider(
+      providers: [
+        Provider<StorageService>.value(value: storage),
+        ChangeNotifierProvider<ArchiveService>.value(value: service),
+        ChangeNotifierProvider<AppPreferences>.value(value: preferences),
+      ],
+      child: MaterialApp(
+          navigatorObservers: [appRouteObserver],
+          theme: ThemeData.dark(),
+          home: const ArchiveScreen())));
+  for (var i = 0; i < 6; i++) {
+    await t.pump();
+  }
+  return service;
+}
+
+Future<void> _end(WidgetTester t) async {
+  await t.pumpWidget(const SizedBox());
+  await t.pump(const Duration(seconds: 3));
+}
+
+void main() {
+  tearDown(() {
+    CardTrailer.debugFind = null;
+    HubBackdrops.clear();
+  });
+
+  test('one large card and whole small ones fill the row on every screen', () {
+    for (final size in const [
+      Size(960, 540),
+      Size(1280, 720),
+      Size(1920, 1080),
+      Size(2560, 1440),
+      Size(1024, 768),
+      Size(800, 1180)
+    ]) {
+      final m = HubSliceMetrics.full(size);
+      final room = size.width - 2 * HubSliceMetrics.side;
+      final small = (room - m.open) / m.slot;
+      expect(small, closeTo(small.roundToDouble(), 0.001), reason: '$size');
+      expect(m.open * 9 / 16, closeTo(m.height, 0.001));
+      expect(m.height, lessThanOrEqualTo(size.height * 0.2201));
+      // Wherever the large one is, the row stands on a card's edge.
+      var offset = 0.0;
+      for (final i in [0, 3, 9, 20, 39, 38, 30, 12, 2, 0]) {
+        offset = m.revealOpen(offset, i, 40);
+        final big = HubSliceMetrics.side + i * m.slot - offset;
+        final before = (big - HubSliceMetrics.side) / m.slot;
+        expect(before, closeTo(before.roundToDouble(), 0.001),
+            reason: '$size at $i');
+      }
+    }
+  });
+
+  testWidgets('the first title fills the screen as soon as the page opens',
+      (t) async {
+    await _start(t);
+    expect(_on(t), 'Title c0');
+    await _rest(t);
+    final shown = _shown(t)!;
+    expect(shown.id, 'c0');
+    expect(shown.art, 'https://img.test/c0');
+    expect(find.text('Plot of c0.'), findsOneWidget);
+    expect(find.textContaining('90 min left'), findsOneWidget);
+    expect(find.byType(HubSliceCard), findsNothing);
+    // One row, and the next one by name.
+    expect(find.textContaining('Continue watching', findRichText: true),
+        findsOneWidget);
+    expect(find.text('Streaming'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await _end(t);
+  });
+
+  testWidgets(
+      'at a pace only the cards move; picture and words follow together',
+      (t) async {
+    await _start(t);
+    await _rest(t);
+    final m = HubSliceMetrics.full(const Size(960, 540));
+    for (var i = 1; i <= 3; i++) {
+      await _press(t, _right);
+      expect(_on(t), 'Title c$i');
+      await t.pump(const Duration(milliseconds: 250));
+      expect(_shown(t)!.id, 'c0', reason: 'still at c$i');
+      expect(t.getSize(_card).width, closeTo(m.open + m.gap, 0.5),
+          reason: 'the card in use is large at once');
+    }
+    await _rest(t);
+    expect(_shown(t)!.id, 'c3');
+    expect(find.text('Plot of c3.'), findsOneWidget);
+    expect(find.text('Plot of c0.'), findsNothing);
+    await _end(t);
+  });
+
+  testWidgets('no card is ever cut, along a long row and back', (t) async {
+    await _start(t);
+    await _press(t, _down, 2);
+    expect(_on(t), 'Title a-0');
+    Future<void> whole(String at) async {
+      await _rest(t);
+      for (final e in find.byType(HubFullCard).evaluate()) {
+        final box = e.renderObject! as RenderBox;
+        final left = box.localToGlobal(Offset.zero).dx;
+        final right = left + box.size.width - 10;
+        // Wholly in the row, or wholly outside it (built ahead).
+        expect(
+            (left >= 47.5 && right <= 912.5) || right <= 48.5 || left >= 911.5,
+            isTrue,
+            reason: '$at: ${(e.widget as HubFullCard).label} $left-$right');
+      }
+      final r = t.getRect(_card);
+      expect(r.left, greaterThanOrEqualTo(47.5));
+      expect(r.bottom, lessThan(540 * 0.96));
+    }
+
+    for (var i = 1; i <= 21; i++) {
+      await _press(t, _right);
+      expect(_on(t), 'Title a-$i');
+      if (i % 4 == 0) await whole('a-$i');
+    }
+    for (var i = 20; i >= 0; i--) {
+      await _press(t, _left);
+
+      expect(_on(t), 'Title a-$i');
+      if (i % 5 == 0) await whole('back a-$i');
+    }
+    await _press(t, _left);
+    expect(_on(t), 'Title a-0', reason: 'the first one is the end');
+    await _press(t, _right, 39);
+    await whole('a-39');
+    expect(_on(t), 'Title a-39');
+    await _end(t);
+  });
+
+  testWidgets('a row is where it was left when the remote comes back',
+      (t) async {
+    await _start(t);
+    await _press(t, _down, 2);
+    await _press(t, _right, 17);
+    await _rest(t);
+    final place = t.getRect(_card);
+    await _press(t, _down);
+    expect(_on(t), 'Title b-0');
+    expect(
+        find.byWidgetPredicate(
+            (w) => w is HubFullCard && w.label == 'Title a-17'),
+        findsNothing,
+        reason: 'one row at a time');
+    await _press(t, _up);
+    expect(_on(t), 'Title a-17');
+    await _rest(t);
+    expect(t.getRect(_card), place);
+    await _end(t);
+  });
+
+  testWidgets('Up from the first row = the bar; the picture stays', (t) async {
+    await _start(t);
+    await _press(t, _right);
+    // Straight to the bar, before the screen followed.
+    await _press(t, _up, 2);
+    expect(_card, findsNothing);
+    expect(
+        t.widget<HubBarItem>(find.byType(HubBarItem).first).focusNode.hasFocus,
+        isTrue);
+    await _rest(t);
+    expect(_shown(t)!.id, 'c1', reason: 'the card in use is what is shown');
+    await _press(t, _down);
+    expect(_on(t), 'Title c1');
+    await _end(t);
+  });
+
+  testWidgets('TV Shows: its first title is shown while the bar has the remote',
+      (t) async {
+    await _start(t);
+    await _rest(t);
+    await _press(t, _up, 2);
+    await _press(t, _right);
+    await _press(t, LogicalKeyboardKey.select);
+    await _rest(t);
+    expect(_card, findsNothing);
+    expect(_shown(t)!.id, 's-0');
+    await _press(t, _down);
+    expect(_on(t), 'Title s-0');
+    await _end(t);
+  });
+
+  testWidgets('a collection\'s tile fills the screen with its own picture',
+      (t) async {
+    CardTrailer.debugFind = (_) async => throw StateError('no trailer here');
+    await _start(t, prefs: {'vesper_card_trailers': true});
+    await _press(t, _down);
+    expect(_on(t), 'Tile 0');
+    await _press(t, _right, 6);
+    await _rest(t);
+    final shown = _shown(t)!;
+    expect(shown.name, 'Tile 6');
+    expect(shown.art, 'https://img.test/tile-6');
+    expect(shown.facts, isEmpty, reason: 'one catalog is not worth a line');
+    await t.pump(const Duration(seconds: 2));
+    expect(t.takeException(), isNull);
+    await _end(t);
+  });
+
+  testWidgets('no wide picture: the whole poster stands in', (t) async {
+    await _start(t);
+    await _press(t, _down, 2);
+    await _press(t, _right, 3);
+    await _rest(t);
+    final shown = _shown(t)!;
+    expect(shown.id, 'a-3');
+    expect(shown.art, isNull);
+    expect(shown.waiting, isFalse);
+    expect(shown.poster, 'https://img.test/poster-a-3');
+    await _end(t);
+  });
+
+  testWidgets('a slow picture: the words change after a while, it follows',
+      (t) async {
+    final before = WideCardArt.debugLoad;
+    addTearDown(() => WideCardArt.debugLoad = before);
+    WideCardArt.debugLoad = (url) => url.endsWith('/c1')
+        ? Future.delayed(const Duration(seconds: 3), () => true)
+        : Future.value(true);
+    await _start(t);
+    await _rest(t);
+    await _press(t, _right);
+    await _rest(t);
+    expect(_shown(t)!.id, 'c0');
+    await t.pump(const Duration(milliseconds: 600));
+    expect(_shown(t)!.id, 'c1');
+    expect(_shown(t)!.waiting, isTrue);
+    await t.pump(const Duration(seconds: 3));
+    await t.pump();
+    expect(_shown(t)!.art, 'https://img.test/c1');
+    expect(_shown(t)!.waiting, isFalse);
+    await _end(t);
+  });
+
+  testWidgets('trailers: only once the remote rests, in the big picture',
+      (t) async {
+    final asked = <String>[];
+    CardTrailer.debugFind = (meta) async {
+      asked.add(meta.id);
+      return null;
+    };
+    await _start(t, prefs: {'vesper_card_trailers': true});
+    await _press(t, _right);
+    await t.pump(const Duration(milliseconds: 100));
+    await _press(t, _right);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(asked, ['c2']);
+    await _end(t);
+  });
+
+  testWidgets('a mouse: the wheel steps rows, the first click shows a title',
+      (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    // A tablet with a mouse: under 600 wide it is a phone.
+    await _start(t, size: const Size(1280, 800), television: false);
+    await _rest(t);
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    pointer.hover(const Offset(480, 200));
+    await t.sendEventToBinding(pointer.scroll(const Offset(0, 40)));
+    for (var i = 0; i < 4; i++) {
+      await t.pump();
+    }
+    expect(find.text('Continue watching'), findsOneWidget,
+        reason: 'the row before, by name');
+    expect(_on(t), 'Tile 0');
+    await t.tapAt(t.getCenter(find.byType(HubFullCard).at(2)));
+    await t.pump();
+    await _rest(t);
+    expect(_on(t), 'Tile 2');
+    expect(_shown(t)!.name, 'Tile 2');
+    expect(find.byType(ArchiveScreen), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+    await _end(t);
+  });
+
+  testWidgets('no overflow on the usual screens, large text too', (t) async {
+    for (final size in const [
+      Size(960, 540),
+      Size(1280, 720),
+      Size(1920, 1080),
+      Size(1024, 768),
+      Size(800, 1180),
+      Size(1100, 530)
+    ]) {
+      t.platformDispatcher.textScaleFactorTestValue =
+          size.width == 1280 ? 1.3 : 1;
+      await _start(t, size: size);
+      await _press(t, _down, 2);
+      await _rest(t);
+      expect(t.takeException(), isNull, reason: '$size');
+      await _end(t);
+    }
+    t.platformDispatcher.clearTextScaleFactorTestValue();
+  });
+
+  testWidgets(
+      'More > Settings & Sources opens on the settings; another look there '
+      'leaves the remote somewhere', (t) async {
+    await _start(t);
+    await _rest(t);
+    await _press(t, _up, 2);
+    await _press(t, _right, 8);
+    await _press(t, LogicalKeyboardKey.select);
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(TvDialogOption, 'Settings & Sources'),
+        findsOneWidget);
+    expect(find.widgetWithText(TvDialogOption, 'Sources'), findsNothing);
+    await t.tap(find.widgetWithText(TvDialogOption, 'Settings & Sources'));
+    await t.pumpAndSettle();
+    expect(find.byType(ArchiveSourcesScreen), findsOneWidget);
+    expect(find.text('Settings & Sources'), findsOneWidget);
+    expect(find.byKey(const ValueKey('setting-hub_look')), findsOneWidget);
+    expect(find.byKey(const ValueKey('setting-tmdb')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sources-rail-add')), findsOneWidget);
+    // Classic picked there, then Back.
+    final context = t.element(find.byType(ArchiveSourcesScreen));
+    context.read<AppPreferences>().setHubLook(HubLook.classic);
+    Navigator.of(context).pop();
+    await t.pumpAndSettle();
+    expect(find.byType(HubFullPicture), findsNothing);
+    expect(FocusManager.instance.primaryFocus, isNot(isA<FocusScopeNode>()));
+    expect(t.takeException(), isNull);
+    await _end(t);
+  });
+}

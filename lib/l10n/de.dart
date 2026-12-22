@@ -2175,8 +2175,8 @@ const Map<String, String> kDe = {
   "Play trailers automatically on movie and show pages":
       "Trailer auf Film- und Serienseiten automatisch abspielen",
   "Trailers on Media Hub cards": "Trailer auf den Media-Hub-Karten",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
-      "Bleibst du in den Media-Hub-Reihen und -Sammlungen auf einem Titel, wird seine Karte breiter und spielt den Trailer ab, mit Ton (Sammlung erweitern: mit Poster auf Breit).",
+  "Resting on a title in Media Hub's rows and collections plays its trailer with sound: in its card, or over the whole screen with the Full picture look (Expand collection: with Posters on Wide).":
+      "Bleibst du auf einem Titel in den Reihen und Sammlungen des Media Hub, läuft sein Trailer mit Ton: in seiner Karte oder mit dem Aussehen „Ganzes Bild“ über den ganzen Bildschirm (Sammlung erweitern: mit Postern auf Breit).",
   "Remove \"{title}\" from history?": "„{title}“ aus dem Verlauf entfernen?",
   "Import from storage": "Aus dem Speicher importieren",
   "Add M3U playlists and Media Hub sources from USB or external storage":
@@ -4552,7 +4552,12 @@ const Map<String, String> kDe = {
   "Media Hub look": "Aussehen des Media Hub",
   "Slices": "Streifen",
   "Classic": "Klassisch",
-  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Streifen: Titel nebeneinander als hohe Bilder; der Titel, auf dem du stehen bleibst, öffnet sich. Klassisch: Poster unter einem Banner. Auf Fernsehern, Computern und Tablets; Handys behalten ihr eigenes Layout. Nur für dieses Profil.",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Full picture: the title you are on fills the screen, with its row along the bottom. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.":
+      "Streifen: Titel nebeneinander als hohe Bilder; der, auf dem du stehen bleibst, öffnet sich. Ganzes Bild: Der Titel, auf dem du bist, füllt den Bildschirm, seine Reihe liegt am unteren Rand. Klassisch: Poster unter einem Banner. Auf Fernsehern, Computern und Tablets; Handys behalten ihr eigenes Layout. Nur für dieses Profil.",
+  "Full picture": "Ganzes Bild",
+  "Settings & Sources": "Einstellungen & Quellen",
+  "How the Media Hub looks and plays.":
+      "Wie der Media Hub aussieht und abspielt.",
   "What's New slideshow":
       "Neuheiten-Diashow",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

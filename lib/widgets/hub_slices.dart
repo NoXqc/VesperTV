@@ -79,6 +79,25 @@ class HubSliceMetrics {
         compact: true);
   }
 
+  /// Look "Full picture" (hub_full.dart): one row of 16:9 cards, the title in
+  /// use a third larger. One large card and whole small ones fill the row
+  /// from margin to margin, wherever the large one is.
+  factory HubSliceMetrics.full(Size screen) {
+    const gap = 10.0, grow = 4 / 3;
+    final room = screen.width - 2 * side;
+    var n = room < 760 ? 3 : 4;
+    double small() => (room - n * gap) / (n + grow);
+    while (small() * grow * 9 / 16 > screen.height * 0.22) {
+      n++;
+    }
+    return HubSliceMetrics(
+        height: small() * grow * 9 / 16,
+        closed: small(),
+        open: small() * grow,
+        gap: gap,
+        viewport: screen.width);
+  }
+
   static const side = 48.0;
   static const radius = 9.0;
 
@@ -92,6 +111,11 @@ class HubSliceMetrics {
   final bool compact;
 
   double get slot => closed + gap;
+
+  /// How far behind the remote the row may slide. A held Right / Left outruns
+  /// it: Full picture's card in use stays on the screen, and the next one is
+  /// always built and can take the remote.
+  double get behind => open < 2 * slot ? slot : open + slot;
 
   double _start(int i, int? openAt) =>
       side + i * slot + (openAt != null && openAt < i ? open - closed : 0);
@@ -177,6 +201,11 @@ class _HubSliceRowState extends State<HubSliceRow>
   double? _offsetFrom, _offsetTo;
   final _measured = ValueNotifier<int>(0);
 
+  late SliverChildBuilderDelegate _delegate = _cards();
+  SliverChildBuilderDelegate _cards() =>
+      SliverChildBuilderDelegate(widget.itemBuilder,
+          childCount: widget.itemCount, addAutomaticKeepAlives: false);
+
   double get _t => Curves.easeOutCubic.transform(_move.value);
 
   double _target(int i) =>
@@ -191,6 +220,10 @@ class _HubSliceRowState extends State<HubSliceRow>
   @override
   void didUpdateWidget(HubSliceRow old) {
     super.didUpdateWidget(old);
+    if (old.itemBuilder != widget.itemBuilder ||
+        old.itemCount != widget.itemCount) {
+      _delegate = _cards();
+    }
     final c = widget.controller;
     if (old.metrics != widget.metrics) {
       // The row changes shape (the remote came or went): in this same frame
@@ -230,9 +263,11 @@ class _HubSliceRowState extends State<HubSliceRow>
         i: was(i)
     };
     if (c.hasClients) {
-      _offsetFrom = c.offset;
-      _offsetTo =
-          widget.metrics.revealOpen(c.offset, widget.open!, widget.itemCount);
+      final m = widget.metrics;
+      final to = m.revealOpen(c.offset, widget.open!, widget.itemCount);
+      final behind = m.behind;
+      _offsetTo = to;
+      _offsetFrom = c.offset.clamp(to - behind, to + behind);
     }
     _move.forward(from: 0);
   }
@@ -259,10 +294,10 @@ class _HubSliceRowState extends State<HubSliceRow>
 
   @override
   Widget build(BuildContext context) {
-    // The same delegate for the whole animation: the cards aren't rebuilt,
-    // the list only lays them out again.
-    final delegate = SliverChildBuilderDelegate(widget.itemBuilder,
-        childCount: widget.itemCount, addAutomaticKeepAlives: false);
+    // The same delegate for the whole animation, and while only [open]
+    // changes under one [itemBuilder] (Full picture): the cards aren't
+    // rebuilt, the list only lays them out again.
+    final delegate = _delegate;
     final gap = widget.metrics.gap;
     final list = SizedBox(
       height: widget.metrics.height,
@@ -531,7 +566,7 @@ class _HubSliceCardState extends State<HubSliceCard> {
 
   Widget _poster(BuildContext context) {
     final url = widget.meta.posterUrl;
-    if (url == null || url.isEmpty) return const _NoPicture();
+    if (url == null || url.isEmpty) return const HubNoPicture();
     return HdNetworkImage(
       url: url,
       kind: ImageKind.poster,
@@ -543,7 +578,7 @@ class _HubSliceCardState extends State<HubSliceCard> {
           HubSliceMetrics.of(MediaQuery.sizeOf(context)).height * 2 / 3,
           oversample: 1),
       fadeInDuration: const Duration(milliseconds: 200),
-      errorWidget: (_) => const _NoPicture(),
+      errorWidget: (_) => const HubNoPicture(),
     );
   }
 
@@ -637,7 +672,7 @@ class _HubSliceCardState extends State<HubSliceCard> {
                     width: m.closed - 14,
                     child: Align(
                         alignment: Alignment.topLeft,
-                        child: _Tag(
+                        child: HubTag(
                             text: widget.tag!,
                             strong: widget.tagStrong,
                             scheme: scheme)))
@@ -728,13 +763,31 @@ class _Closed extends StatelessWidget {
             ],
             if (progress != null) ...[
               const SizedBox(height: 5),
-              _Bar(value: progress, color: scheme.primary, height: 3),
+              HubProgressBar(value: progress, color: scheme.primary, height: 3),
             ],
           ],
         ),
       ),
     ]);
   }
+}
+
+/// "132 min", "2h 12min", "2 h 12 min" -> minutes.
+int? hubMinutesOf(String? runtime) {
+  if (runtime == null) return null;
+  final hours = RegExp(r'(\d+)\s*h').firstMatch(runtime)?.group(1);
+  final rest = RegExp(r'(\d+)\s*(?:m|$)').firstMatch(runtime)?.group(1);
+  if (hours == null && rest == null) return null;
+  return (int.tryParse(hours ?? '') ?? 0) * 60 +
+      (int.tryParse(rest ?? '') ?? 0);
+}
+
+/// Minutes left of a [runtime] at [progress] (0..1), at least 1.
+int? hubMinutesLeft(String? runtime, double? progress) {
+  final total = hubMinutesOf(runtime);
+  return progress == null || total == null || total == 0
+      ? null
+      : math.max(1, (total * (1 - progress)).round());
 }
 
 /// The open slice: logo, facts, and Resume + progress or the description.
@@ -745,16 +798,6 @@ class _Open extends StatelessWidget {
   final HubSliceCard card;
   final ColorScheme scheme;
   final bool playing;
-
-  /// "132 min", "2h 12min", "2 h 12 min" -> minutes.
-  static int? minutesOf(String? runtime) {
-    if (runtime == null) return null;
-    final hours = RegExp(r'(\d+)\s*h').firstMatch(runtime)?.group(1);
-    final rest = RegExp(r'(\d+)\s*(?:m|$)').firstMatch(runtime)?.group(1);
-    if (hours == null && rest == null) return null;
-    return (int.tryParse(hours ?? '') ?? 0) * 60 +
-        (int.tryParse(rest ?? '') ?? 0);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -894,10 +937,7 @@ class _Open extends StatelessWidget {
 
   Widget _resume(ArchiveMeta meta) {
     final progress = card.progress;
-    final total = minutesOf(meta.runtime);
-    final left = progress == null || total == null || total == 0
-        ? null
-        : math.max(1, (total * (1 - progress)).round());
+    final left = hubMinutesLeft(meta.runtime, progress);
     final more = [
       if (card.closedLabel != null && meta.type == ArchiveType.series)
         card.closedLabel!,
@@ -938,7 +978,8 @@ class _Open extends StatelessWidget {
                   style: const TextStyle(color: Colors.white, fontSize: 14.5)),
               if (progress != null) ...[
                 const SizedBox(height: 5),
-                _Bar(value: progress, color: scheme.primary, height: 4),
+                HubProgressBar(
+                    value: progress, color: scheme.primary, height: 4),
               ],
             ],
           ),
@@ -961,8 +1002,12 @@ class _FadeIn extends StatelessWidget {
       child: child);
 }
 
-class _Bar extends StatelessWidget {
-  const _Bar({required this.value, required this.color, required this.height});
+class HubProgressBar extends StatelessWidget {
+  const HubProgressBar(
+      {super.key,
+      required this.value,
+      required this.color,
+      required this.height});
   final double value;
   final Color color;
   final double height;
@@ -983,8 +1028,12 @@ class _Bar extends StatelessWidget {
       );
 }
 
-class _Tag extends StatelessWidget {
-  const _Tag({required this.text, required this.strong, required this.scheme});
+class HubTag extends StatelessWidget {
+  const HubTag(
+      {super.key,
+      required this.text,
+      required this.strong,
+      required this.scheme});
   final String text;
   final bool strong;
   final ColorScheme scheme;
@@ -1019,7 +1068,7 @@ class _PosterAtRight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = this.url;
-    if (url == null || url.isEmpty) return const _NoPicture();
+    if (url == null || url.isEmpty) return const HubNoPicture();
     return Stack(fit: StackFit.expand, children: [
       HdNetworkImage(
         url: url,
@@ -1057,6 +1106,36 @@ class HubSmallTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  Widget build(BuildContext context) => ExcludeFocus(
+        child: GestureDetector(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.only(right: metrics.gap),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(HubSliceMetrics.radius),
+              child: HubTileCover(
+                  folder: folder,
+                  previewPosters: previewPosters,
+                  width: metrics.closed),
+            ),
+          ),
+        ),
+      );
+}
+
+/// A collection tile's picture, [width] wide, with its name unless the cover
+/// says it.
+class HubTileCover extends StatelessWidget {
+  const HubTileCover(
+      {super.key,
+      required this.folder,
+      required this.width,
+      this.previewPosters = const []});
+  final HubFolder folder;
+  final double width;
+  final List<String> previewPosters;
+
+  @override
   Widget build(BuildContext context) {
     final cover = folder.coverUrl;
     final name = Align(
@@ -1074,60 +1153,48 @@ class HubSmallTile extends StatelessWidget {
       ),
     );
     final hasCover = cover != null && cover.isNotEmpty;
-    return ExcludeFocus(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.only(right: metrics.gap),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(HubSliceMetrics.radius),
-            child: ColoredBox(
-              color: const Color(0xFF221C12),
-              child: Stack(fit: StackFit.expand, children: [
-                if (!hasCover && previewPosters.isNotEmpty)
-                  FannedPosterCover(
-                      title: folder.title,
-                      posters: previewPosters,
-                      showTitleOverlay: false),
-                if (hasCover)
-                  HdNetworkImage(
-                    url: cover,
-                    kind: ImageKind.poster,
-                    // A tall or square cover is usually a logo: whole.
-                    fit: folder.shape == HubTileShape.landscape
-                        ? BoxFit.cover
-                        : BoxFit.contain,
-                    decodeWidth: HdNetworkImage.cardDecodeWidth(
-                        context, metrics.closed,
-                        oversample: 1),
-                    fadeInDuration: const Duration(milliseconds: 200),
-                    errorWidget: (_) =>
-                        folder.hideTitle ? name : const SizedBox.shrink(),
-                  ),
-                if (!folder.hideTitle || !hasCover) ...[
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [Color(0xE608070A), Color(0x0008070A)],
-                        stops: [0, .7],
-                      ),
-                    ),
-                  ),
-                  name,
-                ],
-              ]),
+    return ColoredBox(
+      color: const Color(0xFF221C12),
+      child: Stack(fit: StackFit.expand, children: [
+        if (!hasCover && previewPosters.isNotEmpty)
+          FannedPosterCover(
+              title: folder.title,
+              posters: previewPosters,
+              showTitleOverlay: false),
+        if (hasCover)
+          HdNetworkImage(
+            url: cover,
+            kind: ImageKind.poster,
+            // A tall or square cover is usually a logo: whole.
+            fit: folder.shape == HubTileShape.landscape
+                ? BoxFit.cover
+                : BoxFit.contain,
+            decodeWidth:
+                HdNetworkImage.cardDecodeWidth(context, width, oversample: 1),
+            fadeInDuration: const Duration(milliseconds: 200),
+            errorWidget: (_) =>
+                folder.hideTitle ? name : const SizedBox.shrink(),
+          ),
+        if (!folder.hideTitle || !hasCover) ...[
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [Color(0xE608070A), Color(0x0008070A)],
+                stops: [0, .7],
+              ),
             ),
           ),
-        ),
-      ),
+          name,
+        ],
+      ]),
     );
   }
 }
 
-class _NoPicture extends StatelessWidget {
-  const _NoPicture();
+class HubNoPicture extends StatelessWidget {
+  const HubNoPicture({super.key});
 
   @override
   Widget build(BuildContext context) => const ColoredBox(

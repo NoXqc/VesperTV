@@ -2157,8 +2157,8 @@ const Map<String, String> kUk = {
   "Play trailers automatically on movie and show pages":
       "Автоматично відтворювати трейлери на сторінках фільмів і серіалів",
   "Trailers on Media Hub cards": "Трейлери на картках Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
-      "Коли ви зупиняєтеся на назві в рядах і колекціях Media Hub, її картка розширюється і відтворює трейлер зі звуком (Розгорнути колекцію: коли Постери на Широкі).",
+  "Resting on a title in Media Hub's rows and collections plays its trailer with sound: in its card, or over the whole screen with the Full picture look (Expand collection: with Posters on Wide).":
+      "Коли ви зупиняєтеся на назві в рядах і колекціях Media Hub, її трейлер відтворюється зі звуком: у її картці або на весь екран з виглядом «Повна картинка» (Розгорнути колекцію: з постерами «Широкі»).",
   "Remove \"{title}\" from history?": "Видалити «{title}» з історії?",
   "Import from storage": "Імпорт зі сховища",
   "Add M3U playlists and Media Hub sources from USB or external storage":
@@ -4477,7 +4477,12 @@ const Map<String, String> kUk = {
   "Media Hub look": "Вигляд Media Hub",
   "Slices": "Смуги",
   "Classic": "Класичний",
-  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Смуги: назви поруч у вигляді високих зображень; та, на якій ви зупинитеся, відкривається. Класичний: постери під банером. На телевізорах, комп'ютерах і планшетах; телефони зберігають власний вигляд. Лише для цього профілю.",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Full picture: the title you are on fills the screen, with its row along the bottom. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.":
+      "Смуги: назви поруч як високі зображення; та, на якій ви зупиняєтеся, відкривається. Повна картинка: назва, на якій ви зараз, заповнює екран, а її ряд — унизу. Класичний: постери під банером. На телевізорах, комп'ютерах і планшетах; телефони зберігають власний вигляд. Лише для цього профілю.",
+  "Full picture": "Повна картинка",
+  "Settings & Sources": "Налаштування та джерела",
+  "How the Media Hub looks and plays.":
+      "Який вигляд має Media Hub і як він відтворює.",
   "What's New slideshow":
       "Слайд-шоу «Що нового»",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

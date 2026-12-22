@@ -2222,8 +2222,8 @@ const Map<String, String> kEl = {
   "Play trailers automatically on movie and show pages":
       "Αυτόματη αναπαραγωγή τρέιλερ στις σελίδες ταινιών και σειρών",
   "Trailers on Media Hub cards": "Τρέιλερ στις κάρτες του Media Hub",
-  "Resting on a title in Media Hub's rows and collections widens its card and plays the trailer in it, with sound (Expand collection: with Posters on Wide).":
-      "Όταν μένετε σε έναν τίτλο στις σειρές και τις συλλογές του Media Hub, η κάρτα του μεγαλώνει και παίζει το τρέιλερ, με ήχο (Επέκταση συλλογής: με τις Αφίσες στο Φαρδιές).",
+  "Resting on a title in Media Hub's rows and collections plays its trailer with sound: in its card, or over the whole screen with the Full picture look (Expand collection: with Posters on Wide).":
+      "Όταν μένετε σε έναν τίτλο στις σειρές και τις συλλογές του Media Hub, παίζει το τρέιλέρ του με ήχο: στην κάρτα του ή σε όλη την οθόνη με την εμφάνιση Πλήρης εικόνα (Ανάπτυξη συλλογής: με τις Αφίσες σε Πλατιές).",
   "Remove \"{title}\" from history?":
       "Να αφαιρεθεί το «{title}» από το ιστορικό;",
   "Import from storage": "Εισαγωγή από αποθηκευτικό μέσο",
@@ -4621,7 +4621,12 @@ const Map<String, String> kEl = {
   "Media Hub look": "Εμφάνιση του Media Hub",
   "Slices": "Λωρίδες",
   "Classic": "Κλασική",
-  "Slices: titles side by side as tall pictures; the one you stop on opens. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.": "Λωρίδες: οι τίτλοι δίπλα δίπλα σε ψηλές εικόνες· αυτός στον οποίο σταματάς ανοίγει. Κλασική: αφίσες κάτω από ένα banner. Σε τηλεοράσεις, υπολογιστές και tablet· τα τηλέφωνα κρατούν τη δική τους διάταξη. Μόνο για αυτό το προφίλ.",
+  "Slices: titles side by side as tall pictures; the one you stop on opens. Full picture: the title you are on fills the screen, with its row along the bottom. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.":
+      "Λωρίδες: τίτλοι δίπλα δίπλα σαν ψηλές εικόνες· αυτός στον οποίο σταματάτε ανοίγει. Πλήρης εικόνα: ο τίτλος στον οποίο βρίσκεστε γεμίζει την οθόνη, με τη σειρά του στο κάτω μέρος. Κλασική: αφίσες κάτω από ένα πλαίσιο. Σε τηλεοράσεις, υπολογιστές και τάμπλετ· τα τηλέφωνα κρατούν τη δική τους διάταξη. Μόνο για αυτό το προφίλ.",
+  "Full picture": "Πλήρης εικόνα",
+  "Settings & Sources": "Ρυθμίσεις & Πηγές",
+  "How the Media Hub looks and plays.":
+      "Πώς δείχνει και παίζει το Media Hub.",
   "What's New slideshow":
       "Παρουσίαση «Τι νέο υπάρχει»",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":

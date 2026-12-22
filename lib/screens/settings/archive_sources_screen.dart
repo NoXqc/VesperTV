@@ -31,9 +31,14 @@ import 'hub_collections_pane.dart';
 import 'media_server_screen.dart';
 import 'silo_connect_screen.dart';
 import 'phone_link_screen.dart';
-import 'settings_catalog.dart' show SettingsCategory;
+import 'settings_catalog.dart'
+    show SettingsCatalog, SettingsCategory, SettingsSection;
 import 'settings_menu_screen.dart'
-    show SettingsHelpStrip, SettingsPaneHeader, SettingsSectionTitle;
+    show
+        SettingsHelpStrip,
+        SettingsPaneHeader,
+        SettingsSectionTitle,
+        settingsSectionWidgets;
 import 'stream_badges_screen.dart';
 import 'stremio_import_screen.dart';
 import 'trackers_screen.dart';
@@ -41,6 +46,7 @@ import '../../utils/refined_finish.dart';
 
 /// What the rail picks: a way to add, a filter of the list, or a tool.
 enum _Pane {
+  settings,
   add,
   all,
   streams,
@@ -71,7 +77,11 @@ enum _Pane {
 /// A phone gets the filters as chips over the list; tap a row for its
 /// options, the switch to turn it on or off.
 class ArchiveSourcesScreen extends StatefulWidget {
-  const ArchiveSourcesScreen({super.key, this.startOnAdd = false});
+  const ArchiveSourcesScreen(
+      {super.key, this.startOnAdd = false, this.startOnSettings = false});
+
+  /// The Media Hub's More > Settings & Sources: opens with Settings picked.
+  final bool startOnSettings;
 
   /// Opens with Add a source picked (the setup walkthrough), not All.
   final bool startOnAdd;
@@ -89,7 +99,12 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
   final _toolNodes = <String, FocusNode>{};
   final _help = ValueNotifier<String?>(null);
   final _addPane = GlobalKey<_AddSourceState>();
-  late _Pane _selected = widget.startOnAdd ? _Pane.add : _Pane.all;
+  late final _Pane _start = widget.startOnSettings
+      ? _Pane.settings
+      : widget.startOnAdd
+          ? _Pane.add
+          : _Pane.all;
+  late _Pane _selected = _start;
   bool _inPane = false;
 
   /// Manage from phone's page, once the link started.
@@ -216,7 +231,9 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
         if (!didPop) _backToRail();
       },
       child: SettingsScaffold(
-        title: tr('Media Hub sources'),
+        title: widget.startOnSettings
+            ? tr('Settings & Sources')
+            : tr('Media Hub sources'),
         panel: false,
         body: narrow
             ? _phone(entries)
@@ -244,6 +261,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
     // App Store build: media servers and Trakt / Simkl only (no add-ons).
     final addons = !kAppStoreBinary && !appStoreBuild;
     return [
+      (_Pane.settings, Icons.settings_outlined, tr('Settings')),
       (_Pane.add, Icons.add_circle_outline, tr('Add a source')),
       (_Pane.all, Icons.apps, tr('All')),
       if (addons) (_Pane.streams, Icons.play_circle_outline, tr('Streams')),
@@ -286,7 +304,10 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (p, icon, title) in items) ...[
-                if (p == _Pane.all || p == _Pane.collections) divider,
+                if (p == _Pane.add ||
+                    p == _Pane.all ||
+                    p == _Pane.collections)
+                  divider,
                 _railEntry(
                     p,
                     icon,
@@ -313,7 +334,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
         child: SettingRow(
           key: ValueKey('sources-rail-${p.name}'),
           focusNode: _railNode(p),
-          autofocus: p == (widget.startOnAdd ? _Pane.add : _Pane.all),
+          autofocus: p == _start,
           icon: icon,
           title: title,
           selected: p == _selected,
@@ -336,6 +357,7 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
 
   Widget _pane(List<HubEntry> entries) {
     final Widget body = switch (_selected) {
+      _Pane.settings => _settingsPane(),
       _Pane.add => _AddSource(
           key: _addPane,
           help: _help,
@@ -374,6 +396,33 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
           title: title,
           description: description,
           sections: const []);
+
+  /// The Media Hub's rows of Settings, so its look, slideshow and trailers
+  /// are where its sources are.
+  Widget _settingsPane() {
+    void refresh() {
+      if (mounted) setState(() {});
+    }
+
+    final items = SettingsCatalog.mediaHub(
+        SettingsCatalog(context, refresh: refresh).build());
+    final category = SettingsCategory(
+        id: 'media_hub',
+        icon: Icons.settings_outlined,
+        title: tr('Settings'),
+        description: tr('How the Media Hub looks and plays.'),
+        sections: [SettingsSection(items)]);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingsPaneHeader(category: category),
+          ...settingsSectionWidgets(category, refresh: refresh, help: _help),
+        ],
+      ),
+    );
+  }
 
   Widget _listPane(List<HubEntry> entries) {
     final item = _railItems(entries).firstWhere((i) => i.$1 == _selected);
