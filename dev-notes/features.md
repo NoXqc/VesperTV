@@ -2926,8 +2926,8 @@ The parser was fine; nothing that size got to it.
 
 ## Media Hub look "Full picture" + Settings & Sources (`claude/hub-full-picture`, 2026-12-21)
 Owner: "build the other media hub UI - picture is your [page]. Also in the More. Sources become Settings & Sources". The
-second of the two looks he picked from the pictures (VesperTV-design/media-hub-fable/pair); Slices stays the default, Classic
-goes once he approves both.
+second of the two looks he picked from the pictures (VesperTV-design/media-hub-fable/pair); Slices is the default,
+for updated installs too (owner, 2026-12-22: "Existing users should switch. But keeping classic as a fallback is good").
 - `HubLook.full`; archive_screen.dart: `_barLook` = Slices or Full picture (one top bar, no rail), `_full` = this one.
   Widgets in lib/widgets/hub_full.dart; cards slide in `HubSliceRow` with `HubSliceMetrics.full`.
 - The screen (`HubFullPicture`, `HubFullInfo`) shows `HubFullShow.title`: it follows 350 ms after the remote stops (`HubFullShow.rest`), picture
