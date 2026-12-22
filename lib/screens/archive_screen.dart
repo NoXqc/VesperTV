@@ -878,6 +878,15 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     return room / (n * slot - _tilePad);
   }
 
+  /// The posters fanned on a tile without a cover (fetched once if none are
+  /// in memory yet).
+  List<String> _tilePreviews(ArchiveService service, HubFolder folder) {
+    if (folder.coverUrl != null) return const [];
+    final previews = service.folderPreviewPosters(folder);
+    if (previews.isEmpty) service.warmFolderPreview(folder);
+    return previews;
+  }
+
   Widget _tilesToFit(ArchiveRow row, Widget Function() tiles) {
     if (!_slices) return tiles();
     if (!_isTall(row)) {
@@ -890,6 +899,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         at: (_lastIndex[row.key] ?? 0).clamp(0, row.folders.length - 1),
         itemBuilder: (_, i) => HubSmallTile(
             folder: row.folders[i],
+            previewPosters: _tilePreviews(
+                context.read<ArchiveService>(), row.folders[i]),
             metrics: metrics,
             onTap: () => _openFolder(row, i)),
       );
@@ -3252,41 +3263,46 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   scrollCacheExtent:
                       ScrollCacheExtent.pixels(_cardExtent * 5),
                   itemCount: row.folders.length,
-                  itemBuilder: (_, i) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: CollectionTile(
-                      key: ValueKey('collection-tile-${row.key}-$i'),
-                      folder: row.folders[i],
-                      focusNode: _node(row.key, i),
-                      // A phone has no focus: every tile on screen plays.
-                      animate:
-                          !(context.read<AppPreferences?>()?.isTelevision ??
-                                  false) &&
-                              _narrow,
-                      onTap: () => _openFolder(row, i),
-                      onHold: () => _tileMenu(row, i),
-                      onFocusGained: () {
-                        _hoverTimer?.cancel();
-                        _setTall(row);
-                        if (_slices) _setSliceOpen(null, 0);
-                        _focusedRowKey = row.key;
-                        _lastIndex[row.key] = i;
-                        _focusedRow = r;
-                        _focused = row.items[i];
-                        _focusedFolder = row.folders[i];
-                        _focusedLabel = row.collection!.label;
-                        _focusedFromServer = false;
-                        _selectedHero = (
-                          meta: row.items[i],
-                          folder: row.folders[i],
-                          label: row.collection!.label,
-                          fromServer: false,
-                        );
-                        _focusChanged();
-                        _revealFocusedAfterLayout(row, i);
-                      },
-                    ),
-                  ),
+                  itemBuilder: (_, i) {
+                    final folder = row.folders[i];
+                    final previews = _tilePreviews(service, folder);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: CollectionTile(
+                        key: ValueKey('collection-tile-${row.key}-$i'),
+                        folder: folder,
+                        previewPosters: previews,
+                        focusNode: _node(row.key, i),
+                        // A phone has no focus: every tile on screen plays.
+                        animate:
+                            !(context.read<AppPreferences?>()?.isTelevision ??
+                                    false) &&
+                                _narrow,
+                        onTap: () => _openFolder(row, i),
+                        onHold: () => _tileMenu(row, i),
+                        onFocusGained: () {
+                          _hoverTimer?.cancel();
+                          _setTall(row);
+                          if (_slices) _setSliceOpen(null, 0);
+                          _focusedRowKey = row.key;
+                          _lastIndex[row.key] = i;
+                          _focusedRow = r;
+                          _focused = row.items[i];
+                          _focusedFolder = row.folders[i];
+                          _focusedLabel = row.collection!.label;
+                          _focusedFromServer = false;
+                          _selectedHero = (
+                            meta: row.items[i],
+                            folder: row.folders[i],
+                            label: row.collection!.label,
+                            fromServer: false,
+                          );
+                          _focusChanged();
+                          _revealFocusedAfterLayout(row, i);
+                        },
+                      ),
+                    );
+                  },
                 ))),
           ))
         else if (!_rowHidden(row))

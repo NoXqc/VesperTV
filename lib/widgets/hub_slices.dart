@@ -22,6 +22,7 @@ import '../models/hub_collection.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/focus_look.dart';
 import '../utils/image_urls.dart';
+import 'fanned_poster_cover.dart';
 import 'hd_network_image.dart';
 import 'hold_to_activate.dart';
 import 'ink_layer.dart';
@@ -1046,8 +1047,12 @@ class HubSmallTile extends StatelessWidget {
       {super.key,
       required this.folder,
       required this.metrics,
-      required this.onTap});
+      required this.onTap,
+      this.previewPosters = const []});
   final HubFolder folder;
+
+  /// No cover: these fanned ([FannedPosterCover]).
+  final List<String> previewPosters;
   final HubSliceMetrics metrics;
   final VoidCallback onTap;
 
@@ -1079,6 +1084,11 @@ class HubSmallTile extends StatelessWidget {
             child: ColoredBox(
               color: const Color(0xFF221C12),
               child: Stack(fit: StackFit.expand, children: [
+                if (!hasCover && previewPosters.isNotEmpty)
+                  FannedPosterCover(
+                      title: folder.title,
+                      posters: previewPosters,
+                      showTitleOverlay: false),
                 if (hasCover)
                   HdNetworkImage(
                     url: cover,

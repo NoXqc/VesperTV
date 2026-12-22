@@ -7336,6 +7336,10 @@ const Map<String, String> kIt = {
   "Pinned as main game": "Fissata come partita principale",
   "Which games": "Quali partite",
   "Hide this game": "Nascondi questa partita",
+  "A Nuvio or Strand collections file (.json)": "Un file di raccolte Nuvio o Strand (.json)",
+  "{found} of {n} tiles ready": "{found} di {n} riquadri pronti",
+  "Add your TMDB API key in Settings > Media Hub > TMDB to load these tiles.":
+      "Aggiungi la tua chiave API TMDB in Impostazioni > Media Hub > TMDB per caricare questi riquadri.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

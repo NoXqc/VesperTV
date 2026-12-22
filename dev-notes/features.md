@@ -2889,3 +2889,13 @@ way too big". `ArchiveDetailScreen` only; the show page and the IPTV pages keep 
   row (Up from it = Play). A failed load still shows Retry recommendations. Whole posters fill the rows; the focused one's
   frame is no longer cut at the top (`RowSideClip`).
 - Tests: archive_detail_pill_arrows_test (one line, also in German; only the name in use shows).
+
+## Strand / Shipflix collections, direct TMDB / Trakt lists, fanned covers (Antigravity, `gemini/strand-collections` 446a4457)
+Joined into box build 1388 (`claude/box-1388`, owner: "merge this on the next build"). Settings > Media Hub sources > Collections
+also reads Strand / Shipflix exports, by link or pasted (also on the phone page); their TMDB (viewer's key) and Trakt lists need
+no catalog add-on (`HubDirectCatalogs`); a tile without a cover shows its titles' posters fanned (`FannedPosterCover`), in Slices'
+small tiles too (`HubSmallTile`). Fixed in the review before the join, each with a test in strand_collections_test:
+- a failed TMDB request's error carried the address with the viewer's key, and `loadMore` logs errors (Send log): `_get` never
+  passes the address on, `loadMore` logs the kind of error only;
+- a kids profile got the direct tiles without a parent turning anything on: none there, like What's New;
+- a page that gave a title less than its size was asked for again and ended the list: `pageAfter` rounds up.

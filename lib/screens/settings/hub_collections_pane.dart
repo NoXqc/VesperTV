@@ -6,6 +6,7 @@ import '../../utils/app_store.dart';
 import '../../models/hub_collection.dart';
 import '../../services/archive_api_service.dart';
 import '../../services/archive_service.dart';
+import '../../services/storage_service.dart';
 import '../../services/stream_badges.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/hold_to_activate.dart';
@@ -22,9 +23,10 @@ const kPerfectCollectionsLink =
     'https://raw.githubusercontent.com/luckynumb3rs/stremio-perfect-setup/main/templates/Nuvio-Collections.json';
 
 /// Settings > Media Hub sources > Collections (owner, 2026-11-11): import
-/// a Nuvio collections file, turn each collection on or off, order them,
-/// update or remove them, and choose whether their catalogs also stay in
-/// the tab's rows. The tiles themselves are on the Media Hub tab.
+/// a Nuvio or Strand collections file, turn each collection on or off,
+/// order them, update or remove them, and choose whether their catalogs
+/// also stay in the tab's rows. The tiles themselves are on the Media Hub
+/// tab.
 class HubCollectionsPane extends StatefulWidget {
   const HubCollectionsPane({super.key, this.help});
 
@@ -57,13 +59,15 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
           content: Text(text),
           backgroundColor: error ? Colors.red.shade900 : null));
 
-  /// Imports [link]; says how it went.
-  /// Imports [link]; says how it went. [streamingOnly] (the community
-  /// pack): its new collections start off except Streaming, the row most
-  /// people want (owner, 2026-11-11); the others wait here to be turned on.
+  /// Imports [link] (a URL or pasted collections JSON); says how it went.
+  /// [streamingOnly] (the community pack): its new collections start off
+  /// except Streaming, the row most people want (owner, 2026-11-11); the
+  /// others wait here to be turned on.
   Future<void> _import(String link, {bool streamingOnly = false}) async {
     if (_busy) return;
     final service = context.read<ArchiveService>();
+    final trimmed = link.trim();
+    final isRawJson = trimmed.startsWith('[') || trimmed.startsWith('{');
     setState(() => _busy = true);
     try {
       final before = {
@@ -71,7 +75,9 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
         // Removed ones get their own switches back.
         ...service.rememberedCollectionIds,
       };
-      final n = await service.importCollections(link);
+      final n = isRawJson
+          ? await service.importCollectionsJson(trimmed)
+          : await service.importCollections(trimmed);
       final fresh =
           service.collections.where((c) => !before.contains(c.id)).toList();
       if (streamingOnly &&
@@ -95,13 +101,19 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
       _toast(tr(
           '{n} collections added. They show on the Media Hub tab.', {'n': n}));
     } on ArchiveApiException {
+      if (isRawJson) {
+        if (mounted) _toast(tr('No collections in that file.'), error: true);
+        return;
+      }
       // Or a Nuvio badge pack (also a .json): Stream badges.
-      final badges = await StreamBadges.instance.useIfPack(link);
+      final badges = await StreamBadges.instance.useIfPack(trimmed);
       if (!mounted) return;
       if (badges == null) {
         _toast(tr('No collections in that file.'), error: true);
       } else {
-        _toast(tr('Stream badges saved: {n} badges. Turn them on or off under Stream badges.', {'n': badges}));
+        _toast(tr(
+            'Stream badges saved: {n} badges. Turn them on or off under Stream badges.',
+            {'n': badges}));
       }
     } catch (_) {
       if (mounted) _toast(tr("Couldn't reach that link."), error: true);
@@ -215,7 +227,7 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
             title: tr('Add from a link'),
             subtitle: appStoreBuild
                 ? tr('A collections file (.json)')
-                : tr('A Nuvio collections file (.json)'),
+                : tr('A Nuvio or Strand collections file (.json)'),
             trailing: const SettingValue(),
             onFocusChange: (f) {
               if (f) {
@@ -286,29 +298,42 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
       ArchiveService service, HubCollection c, int index, int count) {
     final found =
         c.folders.where((f) => service.folderCatalogs(f).isNotEmpty).length;
+    final hasTmdbKey =
+        (context.read<StorageService?>()?.getTmdbApiKey() ?? '')
+            .trim()
+            .isNotEmpty;
+    final missingTmdb = found == 0 && c.needsTmdbKey && !hasTmdbKey;
     return SettingRow(
       key: ValueKey('collection-${c.id}'),
       focusNode: _node('c-${c.id}'),
       icon: Icons.view_carousel_outlined,
       title: c.label,
       subtitle: [
-        appStoreBuild
-            ? tr('{found} of {n} tiles found on your server',
-                {'found': found, 'n': c.folders.length})
-            : tr('{found} of {n} tiles found in your add-ons',
-                {'found': found, 'n': c.folders.length}),
+        if (c.hasDirectSources)
+          tr('{found} of {n} tiles ready',
+              {'found': found, 'n': c.folders.length})
+        else if (appStoreBuild)
+          tr('{found} of {n} tiles found on your server',
+              {'found': found, 'n': c.folders.length})
+        else
+          tr('{found} of {n} tiles found in your add-ons',
+              {'found': found, 'n': c.folders.length}),
         if (c.onHome) tr('On Home'),
       ].join(' · '),
       trailing: GlassSwitch(value: c.enabled),
       onFocusChange: (f) {
         if (f) {
-          _say(found == 0
-              ? appStoreBuild
-                  ? tr('None of its catalogs are libraries on your server yet.')
+          _say(missingTmdb
+              ? tr(
+                  'Add your TMDB API key in Settings > Media Hub > TMDB to load these tiles.')
+              : found == 0
+                  ? appStoreBuild
+                      ? tr(
+                          'None of its catalogs are libraries on your server yet.')
+                      : tr(
+                          'None of its catalogs are in your add-ons: add the AIOMetadata setup it was made for.')
                   : tr(
-                      'None of its catalogs are in your add-ons: add the AIOMetadata setup it was made for.')
-              : tr(
-                  'OK for its options: on or off, Home, order, update, remove.'));
+                      'OK for its options: on or off, Home, order, update, remove.'));
         }
       },
       onTap: () => _options(c, index, count),
