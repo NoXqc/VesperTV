@@ -149,7 +149,7 @@ class SportsDbSource {
     'strStatus', 'strPostponed', 'intRound', 'strSeason',
     'strHomeTeam', 'strAwayTeam', 'idHomeTeam', 'idAwayTeam',
     'strHomeTeamBadge', 'strAwayTeamBadge', 'intHomeScore', 'intAwayScore',
-    'strVenue', 'strCity', 'strCountry',
+    'strVenue', 'strCity', 'strCountry', 'strResult',
   ];
 
   static Uri nextUrl(SportsLeague league) =>
@@ -195,7 +195,8 @@ SportsGame? _parseEvent(Map<String, dynamic> e, SportsLeague league) {
   final (state, text) = switch (status) {
     _ when postponed => (GameState.post, 'Postponed'),
     // Hockey (AHL/ECHL): AP = won in the shootout; periods P1-P3.
-    'FT' when hockey => (GameState.post, 'Final'),
+    'FT' when hockey || league.kind == SportsKind.racing =>
+      (GameState.post, 'Final'),
     'AP' when hockey => (GameState.post, 'Final/SO'),
     'P1' => (GameState.live, '1st Period'),
     'P2' => (GameState.live, '2nd Period'),
@@ -221,6 +222,9 @@ SportsGame? _parseEvent(Map<String, dynamic> e, SportsLeague league) {
   };
   if (league.kind == SportsKind.fight) {
     return _combatEvent(e, league, id, start, state, text);
+  }
+  if (league.kind == SportsKind.racing) {
+    return _racingEvent(e, league, id, start, state, text, status);
   }
   String? score(String key) {
     final s = e[key]?.toString();
@@ -331,6 +335,169 @@ SportsGame? _combatEvent(Map<String, dynamic> e, SportsLeague league, String id,
           title: title,
           session: league.shortName,
           venue: venue.isEmpty ? null : venue));
+}
+
+/// Event-sport placeholder side (matches `_placeholderSide` in
+/// sports_service.dart).
+SportsTeam _placeholderSide(SportsLeague league, String title) => SportsTeam(
+      id: '',
+      name: title,
+      shortName: title,
+      abbreviation: league.shortName,
+      logoUrl: league.logoUrl,
+    );
+
+/// Keeps only Qualifying 2, Sprint Race and GP — practice and Q1 are left
+/// out like Formula 1's practice sessions (`_racingSessions` in
+/// sports_service.dart; same translated session words).
+final _sportsDbRacingSessions = <(RegExp, String)>[
+  (RegExp(r'\s+Qualifying\s+2$', caseSensitive: false), 'Qualifying'),
+  (RegExp(r'\s+Sprint(?:\s+Race)?$', caseSensitive: false), 'Sprint'),
+  (RegExp(r'\s+(?:GP|Grand\s+Prix)$', caseSensitive: false), 'Race'),
+];
+
+(String place, String session)? _racingSession(String eventName) {
+  for (final (pattern, session) in _sportsDbRacingSessions) {
+    final m = pattern.firstMatch(eventName);
+    if (m == null) continue;
+    final place = eventName.substring(0, m.start).trim();
+    if (place.isEmpty) return null;
+    return (place, session);
+  }
+  return null;
+}
+
+/// Racing events from TheSportsDB (MotoGP): Qualifying 2, Sprint Race and GP
+/// become cards titled `<place> Grand Prix` so the channel matcher's
+/// `<place> grand prix` rule finds them.
+SportsGame? _racingEvent(
+    Map<String, dynamic> e,
+    SportsLeague league,
+    String id,
+    DateTime start,
+    GameState state,
+    String statusText,
+    String rawStatus) {
+  String value(String key) => (e[key] ?? '').toString().trim();
+  final rawTitle = value('strEvent');
+  if (rawTitle.isEmpty) return null;
+  final parsed = _racingSession(rawTitle);
+  if (parsed == null) return null;
+  final (place, session) = parsed;
+  final title = '$place Grand Prix';
+  final venue = [value('strVenue'), value('strCity'), value('strCountry')]
+      .where((s) => s.isNotEmpty)
+      .toSet()
+      .join(', ');
+  // TheSportsDB sends 00:00:00 when a session's start time is not announced
+  // yet (e.g. next season's MotoGP rounds), with no separate TBA field to
+  // tell it apart from a real 00:00 UTC start.
+  DateTime? end;
+  if (league.dateOnlyAtMidnight && start.hour == 0 && start.minute == 0) {
+    start = DateTime.utc(start.year, start.month, start.day, 4);
+    end = start;
+  }
+  // Old MotoGP events sometimes keep an empty strStatus forever (e.g. France
+  // May 2026). Mark them finished once well past start; never infer LIVE from
+  // the clock because this source has no live status.
+  if (league.id == 'racing.motogp' &&
+      state == GameState.pre &&
+      rawStatus.isEmpty) {
+    final cutoff = end != null
+        ? end.add(const Duration(days: 1))
+        : start.add(const Duration(hours: 4));
+    if (DateTime.now().toUtc().isAfter(cutoff)) {
+      state = GameState.post;
+      statusText = 'Final';
+    }
+  }
+  final side = _placeholderSide(league, title);
+  final leaders = state == GameState.pre
+      ? const <SportsEventEntry>[]
+      : _parseRacingLeaders(value('strResult'),
+          qualifying: session == 'Qualifying');
+  return SportsGame(
+    id: id,
+    league: league,
+    start: start,
+    end: end,
+    state: state,
+    statusText: statusText,
+    home: side,
+    away: side,
+    event: SportsEventInfo(
+      title: title,
+      session: session,
+      venue: venue.isEmpty ? null : venue,
+      leaders: leaders,
+    ),
+  );
+}
+
+final _raceTimeOrGap = RegExp(
+  r'^(?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|\+\d+(?::\d{2})?(?:\.\d+)?s?|\+?\d+\s+Laps?)$',
+  caseSensitive: false,
+);
+
+final _freeTextResultLine = RegExp(
+  r'^(\d{1,2})\.\s+([^()\r\n]+?)\s*\([^()\r\n]+\)\s*(?:-\s*)?'
+  r'(\d{1,2}:\d{2}(?:\.\d+)?|\+\d+(?::\d{2})?(?:\.\d+)?s?)(?:\s|$|-)',
+);
+
+/// Top 5 riders from TheSportsDB's `strResult`.
+///
+/// Sprint / GP rows are slash-delimited (`1\t/Name\t/Team\t/40:46.900`, with
+/// varying tabs or spaces before `/`); qualifying is free text
+/// (`1. Marco Bezzecchi (Aprilia) 1:50.028 - POLE...`). Unparseable lines are
+/// skipped, never guessed.
+List<SportsEventEntry> _parseRacingLeaders(String raw,
+    {required bool qualifying}) {
+  if (raw.isEmpty) return const [];
+  final out = <SportsEventEntry>[];
+  for (final line in raw.split(RegExp(r'\r?\n'))) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty) continue;
+    // Race results append championship standings below a dashed rule; stop
+    // there so points rows are never read as finishing times.
+    if (trimmed.startsWith('---') ||
+        trimmed.toLowerCase().contains('championship standings')) {
+      break;
+    }
+    final entry = _parseSlashResultLine(trimmed) ??
+        (qualifying ? _parseFreeTextResultLine(trimmed) : null);
+    if (entry == null) continue;
+    out.add(entry);
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+SportsEventEntry? _parseSlashResultLine(String line) {
+  if (!line.contains('/')) return null;
+  final parts = [for (final p in line.split('/')) p.trim()];
+  if (parts.length < 4) return null;
+  final pos = int.tryParse(parts[0]);
+  if (pos == null || pos <= 0) return null;
+  final name = parts[1];
+  final value = parts.last;
+  if (name.isEmpty || RegExp(r'^\d+$').hasMatch(name)) return null;
+  if (!_raceTimeOrGap.hasMatch(value)) return null;
+  return SportsEventEntry(position: '$pos', name: name, value: value);
+}
+
+SportsEventEntry? _parseFreeTextResultLine(String line) {
+  final m = _freeTextResultLine.firstMatch(line);
+  if (m == null) return null;
+  final pos = int.tryParse(m.group(1)!);
+  final name = m.group(2)!.trim();
+  final value = m.group(3)!.trim();
+  if (pos == null ||
+      pos <= 0 ||
+      name.isEmpty ||
+      RegExp(r'^\d+$').hasMatch(name)) {
+    return null;
+  }
+  return SportsEventEntry(position: '$pos', name: name, value: value);
 }
 
 /// TheSportsDB uses registered club names ("Hapoel Tel Aviv BC", "Virtus

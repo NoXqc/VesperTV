@@ -1066,6 +1066,28 @@ class SportsChannelMatcher {
   static final _brazilNotTheSeries =
       RegExp(r' (?:x|vs|v|feminin[oa]|sub ?\d\d|aspirantes) ');
 
+  /// A channel name or guide programme that is not the MotoGP session itself:
+  /// feeder classes (Moto2 / Moto3 / MotoE), classic/archive shows, highlights
+  /// or replays.
+  static final _motoGpFeeder = RegExp(r' moto ?[23e](?= )');
+  static final _motoGpNotTheSession = RegExp(
+      r' (?:classics?|replays?|re ?runs?|highlights?|rewind|review|recap|archive|encore) ');
+  static final _repeatTag = RegExp(r'\(R\)(?:\s|$)');
+
+  static bool _isNotMotoGpSession(String normalized, [String? raw]) {
+    if (_motoGpNotTheSession.hasMatch(normalized) ||
+        (raw != null && _repeatTag.hasMatch(raw))) {
+      return true;
+    }
+    // "Moto3, Moto2 & MotoGP" is the whole race day, the race included.
+    final feeders = {
+      for (final m in _motoGpFeeder.allMatches(normalized))
+        m[0]!.replaceAll(' ', '')
+    };
+    return feeders.isNotEmpty &&
+        !(feeders.length > 1 && normalized.contains(RegExp(r' moto ?gp ')));
+  }
+
   /// The name groups a channel name or guide title must all contain (one
   /// phrase from each). Team sports: the two teams. Fights: the two
   /// fighters (tennis: players), by full or last name — event channels say
@@ -1668,6 +1690,10 @@ class SportsChannelMatcher {
         if (named.isEmpty) break;
       }
       for (final i in named ?? const <int>{}) {
+        if (g.league.id == 'racing.motogp' &&
+            _isNotMotoGpSession(_names[i], _channels[i].sourceName)) {
+          continue;
+        }
         final d = _dateInName(_names[i]);
         if (d != null && !_dateFits(d, g.start)) continue;
         add(i, MatchReason.name,
@@ -1807,6 +1833,10 @@ class SportsChannelMatcher {
           continue;
         }
         final title = titles[window[n]] ??= sportsNormalize(p.title);
+        if (g.league.id == 'racing.motogp' &&
+            _isNotMotoGpSession(title, p.title)) {
+          continue;
+        }
         final byName = groups.every((group) => group.any(title.contains));
         // Both team codes as words ("TOR @ BOS", GiladG2 on Discord,
         // 2026-11-18): some guides write only those.
@@ -1824,7 +1854,9 @@ class SportsChannelMatcher {
           final text =
               descriptions[window[n]] ??= sportsNormalize(p.description!);
           byDescription = groups.every((group) => group.any(text.contains)) &&
-              !(g.league.kind == SportsKind.team && namesOtherGame(g, text));
+              !(g.league.kind == SportsKind.team && namesOtherGame(g, text)) &&
+              !(g.league.id == 'racing.motogp' &&
+                  _isNotMotoGpSession(text, p.description));
         }
         if (!byName &&
             !byCode &&
@@ -1869,6 +1901,10 @@ class SportsChannelMatcher {
         var taken = 0;
         for (final i in playlistFirst(_channelsNaming(series))) {
           if (taken >= 3) break;
+          if (g.league.id == 'racing.motogp' &&
+              _isNotMotoGpSession(_names[i], _channels[i].sourceName)) {
+            continue;
+          }
           if (_regionBias(i, g.league) < 0) continue;
           add(i, MatchReason.name, 60 + _regionBias(i, g.league));
           taken++;

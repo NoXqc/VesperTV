@@ -137,9 +137,13 @@ class SportsLeague {
   /// PDC darts: tournament days, not matches (see the bank entry).
   bool get isDarts => sport == 'darts';
 
-  /// TheSportsDB gives this league's events no session time (00:00 UTC):
-  /// shown as a date-only card on that day, never the evening before.
-  bool get dateOnlyAtMidnight => isDarts || id == 'boxing.bkfc';
+  /// TheSportsDB gives this league's events (or unannounced future rounds,
+  /// like MotoGP's next season) no session time (00:00 UTC): shown as a
+  /// date-only card on that day, never the evening before. TheSportsDB sends
+  /// `00:00:00` with no separate "time TBA" flag, so it cannot tell an
+  /// unknown time apart from a real 00:00 UTC start.
+  bool get dateOnlyAtMidnight =>
+      isDarts || id == 'boxing.bkfc' || id == 'racing.motogp';
 
   /// Reads "Home vs Away" like soccer (rugby and cricket list the home
   /// side first, and so does British hockey); North American leagues read
@@ -391,6 +395,20 @@ const List<SportsLeague> kSportsLeagueBank = [
       hasStandings: true,
       kind: SportsKind.racing,
       seriesPhrases: ['formula 1', 'formula one', 'sky sports f1']),
+  // ESPN has no MotoGP; TheSportsDB (4407) carries Qualifying / Sprint / GP
+  // with top-5 results in strResult, no riders' table on the free key.
+  SportsLeague(
+      id: 'racing.motogp',
+      espnPath: 'racing/motogp',
+      sportsDbId: '4407',
+      name: 'MotoGP',
+      shortName: 'MOTOGP',
+      logoUrl:
+          'https://r2.thesportsdb.com/images/media/league/badge/gg3c201768486075.png',
+      region: 'Motorsport',
+      hasStandings: false,
+      kind: SportsKind.racing,
+      seriesPhrases: ['motogp', 'moto gp']),
   SportsLeague(
       id: 'racing.nascar-premier',
       espnPath: 'racing/nascar-premier',

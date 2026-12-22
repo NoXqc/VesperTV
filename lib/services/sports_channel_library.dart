@@ -235,7 +235,7 @@ class SportsChannelLibrary {
       'baseball': r'\b(BASEBALL|MLB)\b',
       'tennis': r'\b(TENNIS|ATP|WTA)\b',
       'golf': r'\b(GOLF|PGA)\b',
-      'racing': r'\b(FORMULA|NASCAR|RACING)\b'
+      'racing': r'\b(FORMULA|NASCAR|RACING|MOTOGP|MOTO GP)\b'
     }.entries) {
       if (RegExp(e.value).hasMatch(text)) sports.add(e.key);
     }
@@ -263,7 +263,7 @@ class SportsChannelLibrary {
       'Sport': sports.isEmpty ? ['Unknown'] : sports,
       'League': [
         for (final token in (RegExp(
-                r'\b(NFL|NBA|WNBA|NHL|MLB|MLS|CFL|AHL|ECHL|QMJHL|LHJMQ|ATP|WTA|PGA|F1)\b')
+                r'\b(NFL|NBA|WNBA|NHL|MLB|MLS|CFL|AHL|ECHL|QMJHL|LHJMQ|ATP|WTA|PGA|F1|MOTOGP)\b')
             .allMatches(text)))
           for (final l in [...kSportsLeagues, ...kSportsLeagueBank])
             if (l.shortName.toUpperCase() ==

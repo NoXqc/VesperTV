@@ -303,6 +303,11 @@ class SportsService {
   /// and nothing is cached. Standings only move when a game ends, so a
   /// 15-minute cache is plenty.
   Future<SportsStandings?> standings(SportsLeague league) {
+    // MotoGP: no riders' table on the free key. Cups and minor leagues still
+    // ask: My Teams and Highlights read their teams from it.
+    if (league.kind == SportsKind.racing && !league.hasStandings) {
+      return Future.value(null);
+    }
     final cached = _standingsCache[league.id];
     if (cached != null &&
         DateTime.now().difference(cached.$2) < const Duration(minutes: 15)) {
