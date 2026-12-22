@@ -834,6 +834,14 @@ class AppPreferences extends ChangeNotifier {
   /// The launcher's live games row: see [AppConstants.keyLauncherLive].
   bool get launcherLive => _storage.getLauncherLive();
 
+  /// The launcher's Today's games row: see [AppConstants.keyLauncherToday].
+  bool get launcherToday => _storage.getLauncherToday();
+
+  void setLauncherToday(bool value) {
+    _storage.setLauncherToday(value);
+    notifyListeners();
+  }
+
   /// The launcher's search: see [AppConstants.keyLauncherSearch].
   bool get launcherSearch => _storage.getLauncherSearch();
 

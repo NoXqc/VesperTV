@@ -1122,6 +1122,21 @@ class SettingsCatalog {
                   prefs.setLauncherLive(v);
                   unawaited(LauncherChannels.instance.publish(force: true));
                 }),
+          if (Platform.isAndroid &&
+              prefs.isTelevision &&
+              prefs.launcherRows &&
+              !prefs.sportsOff)
+            SettingsToggle(
+                id: 'launcher_today',
+                icon: Icons.event_outlined,
+                title: tr("Today's games on the TV home screen"),
+                help: tr(
+                    "A \"Today's games\" row with every game of the day in your Sports Trak leagues, the ones to come included. A card plays the game's channel, or opens Sports Trak when none of your channels carries it."),
+                value: prefs.launcherToday,
+                onChanged: (v) {
+                  prefs.setLauncherToday(v);
+                  unawaited(LauncherChannels.instance.publish(force: true));
+                }),
           // Android TV's global search (LauncherSearchProvider.kt).
           if (Platform.isAndroid && prefs.isTelevision)
             SettingsToggle(

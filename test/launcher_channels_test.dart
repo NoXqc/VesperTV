@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/archive_library.dart';
 import 'package:nox_iptv/models/archive_models.dart';
@@ -8,6 +10,7 @@ import 'package:nox_iptv/services/episode_alerts.dart';
 import 'package:nox_iptv/services/launcher_channels.dart';
 import 'package:nox_iptv/services/multiview_sports.dart';
 import 'package:nox_iptv/services/sports_channel_matcher.dart';
+import 'package:nox_iptv/utils/time_format.dart';
 
 LauncherCard _card(String key, {int? position, int? engaged}) => LauncherCard(
     key: key,
@@ -147,6 +150,117 @@ void main() {
         .toMap();
     expect(poster['aspect'], 'poster');
     expect(poster['kind'], 'watchlist');
+  });
+
+  group("todayCard (Today's games)", () {
+    final start = DateTime.utc(2026, 12, 23, 0);
+    SportsTeam team(String abbr, String? score) => SportsTeam(
+        id: abbr,
+        name: abbr,
+        shortName: abbr,
+        abbreviation: abbr,
+        logoUrl: 'https://a.espncdn.com/i/teamlogos/nhl/500/$abbr.png',
+        color: 'af1e2d',
+        score: score);
+    LiveGameChannel game(GameState state, {bool channel = true}) => (
+          game: SportsGame(
+            id: '9',
+            league: sportsLeagueById('nhl')!,
+            start: start,
+            state: state,
+            statusText: switch (state) {
+              GameState.pre => '7:00 PM EST',
+              GameState.live => '2nd 12:10',
+              _ => 'Final',
+            },
+            home: team('CBJ', state == GameState.pre ? '0' : '1'),
+            away: team('MTL', state == GameState.pre ? '0' : '2'),
+          ),
+          matches: [
+            if (channel)
+              ChannelMatch(
+                  Channel(
+                      id: 'p::tsn2',
+                      rawId: 'tsn2',
+                      playlistId: 'p',
+                      name: 'TSN 2',
+                      group: 'Sports',
+                      url: 'http://provider.example/live/user/pass/2.ts'),
+                  MatchReason.name,
+                  90)
+          ],
+        );
+
+    test('to come: its own time, no score, no LIVE', () {
+      final card = LauncherChannels.todayCard(game(GameState.pre),
+          hideScores: false, followed: true);
+      final time = TimeFormat.hm.format(start.toLocal());
+      expect(card.type, 'event');
+      expect(card.live, isFalse);
+      expect(card.description, '$time · NHL · TSN 2');
+      expect(card.art!['time'], time);
+      expect(card.art!.containsKey('live'), isFalse);
+      expect([for (final t in card.art!['teams'] as List) (t as Map)['score']],
+          [null, null]);
+      expect(card.toMap()['link'], {
+        'league': 'nhl',
+        'start': '2026-12-23T00:00:00.000Z',
+        'state': 'pre',
+        'followed': '1',
+      });
+    });
+
+    test('on, then over: the score, the same card with a new picture', () {
+      final before =
+          LauncherChannels.todayCard(game(GameState.pre), hideScores: false);
+      final live =
+          LauncherChannels.todayCard(game(GameState.live), hideScores: false);
+      final over =
+          LauncherChannels.todayCard(game(GameState.post), hideScores: false);
+      expect({before.key, live.key, over.key}, hasLength(1));
+      expect({before.version, live.version, over.version}, hasLength(3));
+      expect(live.live, isTrue);
+      expect(live.art!['live'], isNotNull);
+      expect(live.description, contains('2'));
+      expect(over.live, isFalse);
+      expect(over.art!.containsKey('live'), isFalse);
+      expect(over.description, contains('Final'));
+      expect(live.linkIds['state'], 'live');
+      expect(over.linkIds['state'], 'final');
+      expect(over.linkIds.containsKey('followed'), isFalse);
+    });
+
+    test('hidden scores stay hidden, a game over too', () {
+      for (final state in [GameState.live, GameState.post]) {
+        final sent = jsonEncode(
+            LauncherChannels.todayCard(game(state), hideScores: true).toMap());
+        expect(sent, isNot(contains('"score":"')));
+        expect(sent, isNot(contains('MTL 2')));
+      }
+    });
+
+    test('no channel carries it: still a card, nothing of a login in it', () {
+      final none = LauncherChannels.todayCard(
+          game(GameState.pre, channel: false),
+          hideScores: false);
+      expect(none.channel, isNull);
+      expect(none.game, isNotNull);
+      expect(none.description, endsWith('NHL'));
+      expect(
+          jsonEncode(LauncherChannels.todayCard(game(GameState.live),
+                  hideScores: false)
+              .toMap()),
+          isNot(contains('provider.example')));
+    });
+
+    test("not the live row's card", () {
+      expect(
+          LauncherChannels.todayCard(game(GameState.live), hideScores: false)
+              .key,
+          isNot(LauncherChannels.liveCard(game(GameState.live),
+                  hideScores: false)
+              .key));
+    });
   });
 
   group('liveCard (Live now in Sports)', () {

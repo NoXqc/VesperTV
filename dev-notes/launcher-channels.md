@@ -89,3 +89,31 @@ consumer of this system API (spocky/miproja1#385); it has no plugin API for rows
 - 2026-11-08, +678, Projectivy on a Fire TV stick (tester): works with no setup. Watch Next shows
   the episode card (title, season/episode, time left, description) and a movie; the Favourite
   channels row appeared by itself with channel art/logos.
+
+## Today's games (2026-12-22, `claude/launcher-today-games`, for Vesper Home: KC900/vesper-home#16)
+
+Vesper Home (and any launcher) reads the rows apps share with Android TV ("channels" there = rows, "programs" = cards). It
+asked for the day's games; the live row only has those on now. A third row, channel `internal_provider_id` = `today`, name
+"Today's games" (translated), own switch (Settings > Appearance > Tabs > Today's games on the TV home screen,
+`vesper_launcher_today`, on, device-only). Same games, order and channels as Home's row (`MultiviewSports.todaysGames`), max 20,
+games no channel carries included.
+
+**A card** (`LauncherChannels.todayCard`), as another app reads it from `TvContract.PreviewPrograms`:
+
+| Column | Value |
+|---|---|
+| `type` | `TYPE_EVENT` (5) |
+| `title` | Canadiens at Blue Jackets |
+| `short_description` | to come: `19:00 · NHL · TSN 2`; on / over: `MTL 2 – 1 CBJ · 2nd 12:10 · NHL · TSN 2` (no score with Hide scores) |
+| `poster_art_uri` | `content://com.nox.nox_iptv.launcherart/<hash>.png`, 640x360 PNG drawn by us, 16:9; read it with `ContentResolver.openInputStream`, no permission needed. A new score = a new address |
+| `live` | 1 while it's on |
+| `intent_uri` | `intent:` link to start as it is; opens the game's channel, else Sports Trak |
+
+The link's data carries `league` (Sports Trak's id: `nhl`), `start` (UTC, ISO 8601), `state` (`pre` / `live` / `final`) and
+`followed=1` for the viewer's own teams: `Intent.parseUri(intentUri, URI_INTENT_SCHEME).getData().getQueryParameter("start")`.
+The start time is not in `start_time_utc_millis`: a TvProvider without that column gives it back empty, and every send would
+rewrite the card.
+
+**Never stale without the app** (`LauncherLiveExpiry.until`): a game to come goes 20 min after its start, one on 20 min after
+the last send, a final after an hour. Each card's end is kept natively and one alarm removes what is over. Pictures of every row
+are pruned together (`LauncherArt.prune`), or one row's send would delete the other's.

@@ -48,7 +48,11 @@ class LauncherChannels(activity: Activity) {
         private const val TITLE_HOST = "title"
 
         /** A card link's title ids, in their order on the link ([cardLink]). */
-        private val LINK_IDS = listOf("type", "tmdb", "imdb", "season", "episode")
+        private val LINK_IDS = listOf(
+            "type", "tmdb", "imdb", "season", "episode",
+            // A Today's games card (vesper-home#16; LauncherLiveExpiry reads them too).
+            "league", "start", "state", "followed"
+        )
     }
 
     private val context: Context = activity.applicationContext
@@ -101,7 +105,10 @@ class LauncherChannels(activity: Activity) {
             }
             "liveAlive" -> {
                 // The app is on screen with live cards sent: they stay until it's hidden.
-                worker.execute { LauncherLiveExpiry.fresh(context, true) }
+                worker.execute {
+                    LauncherLiveExpiry.fresh(context, true)
+                    LauncherLiveExpiry.gamesAlive(context)
+                }
                 result.success(null)
             }
             "publish" -> {
@@ -269,6 +276,9 @@ class LauncherChannels(activity: Activity) {
         }
         val out = StringBuilder()
         var liveCards = 0
+        var games = emptyList<Map<String, Any?>>()
+        // Every row's drawn pictures: one prune at the end keeps them all.
+        val pictures = HashSet<String>()
         for (spec in specs) {
             val id = spec["id"] as? String ?: continue
             val name = spec["name"] as? String ?: "VesperTV"
@@ -309,15 +319,17 @@ class LauncherChannels(activity: Activity) {
             }
             val art = HashSet<String>()
             out.append("$id ").append(syncPrograms(helper, channelId, items, art))
-            if (id == LauncherLiveExpiry.CHANNEL_ID) {
-                liveCards = items.size
+            if (id == LauncherLiveExpiry.CHANNEL_ID || id == LauncherLiveExpiry.TODAY_ID) {
+                if (id == LauncherLiveExpiry.TODAY_ID) games = items else liveCards = items.size
                 out.append(" art ${art.size}/${items.size}")
-                LauncherArt.prune(context, art)
             }
+            pictures.addAll(art)
             out.append("; ")
         }
         // Live cards stay only while the app keeps sending them.
         LauncherLiveExpiry.fresh(context, liveCards > 0)
+        LauncherLiveExpiry.games(context, games)
+        LauncherArt.prune(context, pictures)
         // A channel Dart no longer sends (the setting was turned off) leaves the launcher.
         for (c in mine.values) helper.deletePreviewChannel(c.id)
         if (mine.isNotEmpty()) out.append("deleted ${mine.size}")

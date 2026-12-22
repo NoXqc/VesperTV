@@ -28,7 +28,8 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * The pictures on the launcher's "Live now in Sports" cards: both teams' logos, the score, the
+ * The pictures on the launcher's "Live now in Sports" and "Today's games" cards: both teams' logos,
+ * the score (a game to come: its start time), the
  * game clock, LIVE and the channel, drawn here (16:9) because no feed has a matchup picture.
  * Dart sends what to draw (`art`) and a hash of it (`v`); the PNG is `files/launcher_art/<v>.png`,
  * drawn once, and the card points at it through [LauncherArtProvider]. A new score = a new hash
@@ -129,12 +130,16 @@ object LauncherArt {
         })
 
         // LIVE, broadcast red (as Home's pill), top left; the league top right.
-        val live = (art["live"] as? String)?.takeIf { it.isNotBlank() } ?: "LIVE"
-        val pill = text(22f, true, WHITE)
-        val pillWidth = pill.measureText(live) + 24f
-        c.drawRoundRect(RectF(24f, 22f, 24f + pillWidth, 56f), 7f, 7f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE50914.toInt() })
-        c.drawText(live, 36f, 47f, pill)
+        // No pill on a game to come or over.
+        val live = (art["live"] as? String)?.takeIf { it.isNotBlank() }
+        var pillWidth = 0f
+        if (live != null) {
+            val pill = text(22f, true, WHITE)
+            pillWidth = pill.measureText(live) + 24f
+            c.drawRoundRect(RectF(24f, 22f, 24f + pillWidth, 56f), 7f, 7f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE50914.toInt() })
+            c.drawText(live, 36f, 47f, pill)
+        }
         (art["league"] as? String)?.takeIf { it.isNotBlank() }?.let { league ->
             val p = text(24f, true, 0xDDFFFFFF.toInt()).apply { textAlign = Paint.Align.RIGHT }
             c.drawText(fit(league, p, w - pillWidth - 80f), w - 24f, 48f, p)
@@ -164,7 +169,8 @@ object LauncherArt {
             val b = teams[1]["score"] as? String
             val scored = !a.isNullOrBlank() && !b.isNullOrBlank()
             val p = centred(if (scored) 68f else 44f, true, WHITE)
-            c.drawText(fit(if (scored) "$a – $b" else "vs", p, 230f), w / 2f, 172f, p)
+            val time = (art["time"] as? String)?.takeIf { it.isNotBlank() }
+            c.drawText(fit(if (scored) "$a – $b" else time ?: "vs", p, 230f), w / 2f, 172f, p)
             if (status.isNotEmpty()) {
                 val sp = centred(24f, false, 0xDDFFFFFF.toInt())
                 c.drawText(fit(status, sp, 210f), w / 2f, 214f, sp)

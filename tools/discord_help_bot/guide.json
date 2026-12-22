@@ -1011,7 +1011,7 @@
     "id": "51ba39622c2c4e08",
     "category": "Home",
     "title": "Rows on your TV's home screen",
-    "answer": "Puts what you were watching and your favourite channels on the Android TV / Google TV home screen and in launchers like Projectivy. Live games on the TV home screen adds a Live now in Sports row with the scores. OK on a card opens it in VesperTV.",
+    "answer": "Puts what you were watching and your favourite channels on the Android TV / Google TV home screen and in launchers like Projectivy. Live games on the TV home screen adds a Live now in Sports row with the scores. OK on a card opens it in VesperTV. Today's games on the TV home screen adds a second row with every game of the day in your leagues, the ones to come included: the start time, then the score. A card plays the game's channel, or opens Sports Trak when none of your channels carries it.",
     "controls": "Settings > Appearance > Tabs > Show on the TV home screen · Live games on the TV home screen",
     "url": "https://vespertv.app/remote.html#Home"
   },

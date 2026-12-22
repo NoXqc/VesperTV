@@ -36,6 +36,7 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
   final _movieNodes = <FocusNode>[];
   final _showNodes = <FocusNode>[];
   bool _focusedOnce = false;
+  final _page = ScrollController();
 
   @override
   void initState() {
@@ -46,6 +47,7 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
   @override
   void dispose() {
     WatchList.instance.changes.removeListener(_changed);
+    _page.dispose();
     for (final n in [..._movieNodes, ..._showNodes]) {
       n.dispose();
     }
@@ -181,10 +183,19 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
                     onFocusGained: () {
                       final ctx = nodes[i].context;
                       if (ctx != null) {
-                        Scrollable.ensureVisible(ctx,
-                            alignmentPolicy:
-                                ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+                        // Both ways: only the end was looked at, so Up to a
+                        // row above the screen left it cut (uzumaki,
+                        // Discord, 2026-12-22).
+                        for (final policy in const [
+                          ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+                          ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+                        ]) {
+                          Scrollable.ensureVisible(ctx,
+                              alignmentPolicy: policy);
+                        }
                       }
+                      // The first row with its title.
+                      if (rowIndex == 0 && _page.hasClients) _page.jumpTo(0);
                     },
                   );
                 },
@@ -213,6 +224,7 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
               ),
             )
           : ListView(
+              controller: _page,
               children: [
                 if (movies.isNotEmpty)
                   section(tr('Movies'), movies, movieNodes, 0),

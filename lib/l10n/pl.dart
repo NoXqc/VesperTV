@@ -3782,6 +3782,10 @@ const Map<String, String> kPl = {
       "Które strumienie Źródła pokazują dla kanału Tuliprox",
   "Fallback": "Zapasowe",
   // TV launcher "Live now in Sports" row (2026-11-21).
+  "Today's games on the TV home screen":
+      "Dzisiejsze mecze na ekranie głównym TV",
+  "A \"Today's games\" row with every game of the day in your Sports Trak leagues, the ones to come included. A card plays the game's channel, or opens Sports Trak when none of your channels carries it.":
+      "Wiersz „Dzisiejsze mecze” ze wszystkimi meczami dnia w Twoich ligach Sports Trak, także tymi, które dopiero się zaczną. Karta odtwarza kanał meczu albo otwiera Sports Trak, gdy nie nadaje go żaden z Twoich kanałów.",
   "Live games on the TV home screen": "Mecze na żywo na ekranie głównym TV",
   "Live now in Sports": "Teraz na żywo w sporcie",
   "A \"Live now in Sports\" row with the games on now in your Sports Trak leagues that one of your channels carries. A card plays the game's channel.":

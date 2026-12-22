@@ -108,4 +108,50 @@ void main() {
     expect(find.text('TV Shows (1)'), findsNothing);
     expect(list.load(storage).map((i) => i.title), ['Dune']);
   });
+
+  // uzumaki (Discord, 2026-12-22): down to the TV Shows, back up: the remote
+  // was on a movie cut by the top of the screen.
+  testWidgets('back up from the TV Shows: the movies are whole again',
+      (tester) async {
+    tester.view.physicalSize = const Size(960, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      AppConstants.keyArchiveSources: jsonEncode([_source.toJson()])
+    });
+    final storage = StorageService();
+    await storage.init();
+    final service = ArchiveService(storage, cache: _Cache());
+    addTearDown(service.dispose);
+    for (final (id, type) in [
+      ('own:1', ArchiveType.movie),
+      ('own:2', ArchiveType.series)
+    ]) {
+      await WatchList.instance.add(
+          storage,
+          WatchListItem(
+              hub: HubTitle('https://source.example/manifest.json',
+                  ArchiveMeta(id: id, type: type, name: 'Title $id'))));
+    }
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        Provider.value(value: storage),
+        ChangeNotifierProvider.value(value: service),
+      ],
+      child: const MaterialApp(home: ArchiveWatchListScreen()),
+    ));
+    await tester.pumpAndSettle();
+    final title = find.text('Movies (1)');
+    final top = tester.getTopLeft(title).dy;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'hub-watch-show-0');
+    final moved = title.evaluate().isEmpty || tester.getTopLeft(title).dy < top;
+    expect(moved, isTrue, reason: 'the page scrolled down');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'hub-watch-movie-0');
+    expect(tester.getTopLeft(title).dy, top);
+    expect(tester.takeException(), isNull);
+  });
 }

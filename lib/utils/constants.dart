@@ -829,6 +829,10 @@ class AppConstants {
   /// needs [keyLauncherRows]).
   static const String keyLauncherLive = 'vesper_launcher_live';
 
+  /// The TV launcher's "Today's games" row, the ones to come included (on by
+  /// default, device-only; needs [keyLauncherRows]).
+  static const String keyLauncherToday = 'vesper_launcher_today';
+
   /// The TV launcher's search finds VesperTV's titles (LauncherSearch; on by
   /// default, device-only).
   static const String keyLauncherSearch = 'vesper_launcher_search';

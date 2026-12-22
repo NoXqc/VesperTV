@@ -3952,6 +3952,10 @@ const Map<String, String> kFr = {
   "Which streams Sources lists for a Tuliprox channel":
       "Les flux que Sources liste pour une chaîne Tuliprox",
   // TV launcher "Live now in Sports" row (2026-11-21).
+  "Today's games on the TV home screen":
+      "Matchs du jour sur l'écran d'accueil de la TV",
+  "A \"Today's games\" row with every game of the day in your Sports Trak leagues, the ones to come included. A card plays the game's channel, or opens Sports Trak when none of your channels carries it.":
+      "Une rangée « Matchs du jour » avec tous les matchs de la journée dans vos ligues Sports Trak, y compris ceux à venir. Une carte lance la chaîne du match, ou ouvre Sports Trak si aucune de vos chaînes ne le diffuse.",
   "Live games on the TV home screen":
       "Matchs en direct sur l'écran d'accueil de la TV",
   "Live now in Sports": "En direct dans Sports",

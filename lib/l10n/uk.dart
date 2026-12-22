@@ -3765,6 +3765,10 @@ const Map<String, String> kUk = {
   "{n} profiles#one": "{n} профіль",
   "{n} favorites#one": "{n} улюблений",
   // TV launcher "Live now in Sports" row (2026-11-21).
+  "Today's games on the TV home screen":
+      "Сьогоднішні матчі на головному екрані ТБ",
+  "A \"Today's games\" row with every game of the day in your Sports Trak leagues, the ones to come included. A card plays the game's channel, or opens Sports Trak when none of your channels carries it.":
+      "Рядок «Сьогоднішні ігри» з усіма матчами дня у ваших лігах Sports Trak, зокрема тими, що ще попереду. Картка вмикає канал матчу або відкриває Sports Trak, якщо жоден із ваших каналів його не транслює.",
   "Live games on the TV home screen": "Матчі наживо на головному екрані ТБ",
   "Live now in Sports": "Зараз наживо у спорті",
   "A \"Live now in Sports\" row with the games on now in your Sports Trak leagues that one of your channels carries. A card plays the game's channel.":

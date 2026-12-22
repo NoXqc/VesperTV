@@ -3834,6 +3834,10 @@ const Map<String, String> kDe = {
       "Welche Streams Quellen für einen Tuliprox-Sender listet",
   "Fallback": "Ersatz",
   // TV launcher "Live now in Sports" row (2026-11-21).
+  "Today's games on the TV home screen":
+      "Heutige Spiele auf dem TV-Startbildschirm",
+  "A \"Today's games\" row with every game of the day in your Sports Trak leagues, the ones to come included. A card plays the game's channel, or opens Sports Trak when none of your channels carries it.":
+      "Eine Reihe „Heutige Spiele“ mit allen Spielen des Tages in Ihren Sports-Trak-Ligen, auch den noch kommenden. Eine Karte spielt den Sender des Spiels ab oder öffnet Sports Trak, wenn keiner Ihrer Sender es überträgt.",
   "Live games on the TV home screen": "Live-Spiele auf dem TV-Startbildschirm",
   "Live now in Sports": "Jetzt live im Sport",
   "A \"Live now in Sports\" row with the games on now in your Sports Trak leagues that one of your channels carries. A card plays the game's channel.":

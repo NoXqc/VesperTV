@@ -3904,6 +3904,10 @@ const Map<String, String> kEl = {
       "Ποιες ροές δείχνουν οι Πηγές για ένα κανάλι Tuliprox",
   "Fallback": "Εφεδρική",
   // TV launcher "Live now in Sports" row (2026-11-21).
+  "Today's games on the TV home screen":
+      "Αγώνες σήμερα στην αρχική οθόνη της TV",
+  "A \"Today's games\" row with every game of the day in your Sports Trak leagues, the ones to come included. A card plays the game's channel, or opens Sports Trak when none of your channels carries it.":
+      "Μια σειρά «Σημερινοί αγώνες» με όλους τους αγώνες της ημέρας στις λίγκες σας στο Sports Trak, μαζί και όσους δεν έχουν αρχίσει. Μια κάρτα παίζει το κανάλι του αγώνα ή ανοίγει το Sports Trak όταν δεν τον μεταδίδει κανένα από τα κανάλια σας.",
   "Live games on the TV home screen":
       "Ζωντανοί αγώνες στην αρχική οθόνη της TV",
   "Live now in Sports": "Ζωντανά στα Αθλητικά",

@@ -1032,6 +1032,10 @@ class StorageService {
       _prefs.setBool(AppConstants.keyLauncherRows, value);
   bool getLauncherLive() =>
       _prefs.getBool(AppConstants.keyLauncherLive) ?? true;
+  bool getLauncherToday() =>
+      _prefs.getBool(AppConstants.keyLauncherToday) ?? true;
+  Future<void> setLauncherToday(bool value) =>
+      _prefs.setBool(AppConstants.keyLauncherToday, value);
   bool getLauncherSearch() =>
       _prefs.getBool(AppConstants.keyLauncherSearch) ?? true;
   Future<void> setLauncherSearch(bool value) =>
@@ -4022,6 +4026,7 @@ class StorageService {
     AppConstants.keyMusicOnly,
     AppConstants.keyLauncherRows,
     AppConstants.keyLauncherLive,
+    AppConstants.keyLauncherToday,
     AppConstants.keyLauncherSearch,
     AppConstants.keyBackgroundSync,
     AppConstants.keyLaunchWithProfiles,

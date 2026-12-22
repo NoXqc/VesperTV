@@ -27,6 +27,7 @@ import 'sports_follows.dart';
 import 'storage_service.dart';
 import 'vesper_ai/watch_list.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
+import '../utils/time_format.dart';
 import '../utils/alpha_build.dart';
 
 /// One card on the TV launcher: what it shows ([toMap], read by
@@ -61,6 +62,7 @@ class LauncherCard {
     this.version,
     this.game,
     this.titleLink,
+    this.gameLink,
     this.tmdb,
     this.imdb,
   });
@@ -120,6 +122,12 @@ class LauncherCard {
 
   final SportsGame? game;
 
+  /// A Today's games card, for other launchers (Vesper Home sorts and filters
+  /// by it: GitHub KC900/vesper-home#16): `league` (Sports Trak's id),
+  /// `start` (UTC, ISO 8601), `state` (pre / live / final) and `followed=1`
+  /// for My Teams' games. LauncherLiveExpiry.kt reads `start` and `state` too.
+  final Map<String, String>? gameLink;
+
   /// The title's TMDB / IMDb ids for other apps (Vesper Home matches its
   /// artwork with them: GitHub KC900/vesper-home#9): the movie's, or the
   /// SHOW's for an episode or show card. Only real ids
@@ -134,6 +142,7 @@ class LauncherCard {
   /// (movie / series), `tmdb`, `imdb`, and an episode's `season` /
   /// `episode`. Empty for live channels, games and cards with no known id.
   Map<String, String> get linkIds {
+    if (gameLink case final link?) return link;
     final t = tmdb, i = imdb;
     if (t == null && i == null) return const {};
     final show = type == 'episode' || type == 'series';
@@ -181,7 +190,8 @@ class LauncherCard {
 /// favourite channels as our own app channel, "Favourite channels", and the
 /// live games one of the viewer's channels carries, "Live now in Sports"
 /// (its own switch; sent again every few minutes while the app is away, see
-/// [_liveTick]). Android
+/// [_liveTick]), and "Today's games", the ones to come included (its own
+/// switch). Android
 /// TV launchers read these from the system (TvProvider): Projectivy, the
 /// stock Android TV home, Projectivy on a Fire TV stick. Native side:
 /// android/.../LauncherChannels.kt, channel `vespertv/launcher`.
@@ -206,6 +216,7 @@ class LauncherChannels {
   static const maxNew = 5;
   static const maxFavourites = 30;
   static const maxLive = 15;
+  static const maxToday = 20;
 
   /// How often the live row is sent again while the app is away and games
   /// are on (LauncherLiveExpiry.kt empties it after 20 min without one).
@@ -232,6 +243,7 @@ class LauncherChannels {
 
   /// The live row as last sent (a card's game and channel for [openPending]).
   List<LauncherCard> _live = const [];
+  List<LauncherCard> _today = const [];
   Timer? _liveTimer;
   bool _hidden = false;
 
@@ -362,18 +374,23 @@ class LauncherChannels {
     final key = uri?.queryParameters['k'];
     if (key == null) return;
     _openedAt = DateTime.now();
-    final isLive = key.startsWith('live:');
-    if (key.startsWith('fav:') || isLive) {
+    final isLive = key.startsWith('live:'), isToday = key.startsWith('today:');
+    if (key.startsWith('fav:') || isLive || isToday) {
       await _playlist?.ensureLiveChannelsLoaded();
     }
     LauncherCard? card;
-    for (final c in [...watchNextCards(), ...favouriteCards(), ..._live]) {
+    for (final c in [
+      ...watchNextCards(),
+      ...favouriteCards(),
+      ..._live,
+      ..._today,
+    ]) {
       if (c.key == key) card = c;
     }
-    if (card == null && isLive) {
+    if (card == null && (isLive || isToday)) {
       // Sent by an earlier run of the app: the games as of now.
       try {
-        for (final c in await liveCards()) {
+        for (final c in await (isLive ? liveCards() : todayCards())) {
           if (c.key == key) card = c;
         }
       } catch (_) {}
@@ -424,8 +441,13 @@ class LauncherChannels {
           storage.getLauncherRows() &&
           storage.getLauncherLive() &&
           MultiviewSports.leagues(storage).isNotEmpty;
+      final todayRow = !isAppleTv &&
+          storage.getLauncherRows() &&
+          storage.getLauncherToday() &&
+          MultiviewSports.leagues(storage).isNotEmpty;
       if (!storage.getLauncherRows()) {
         _live = const [];
+        _today = const [];
         payload = {'watchNext': const [], 'channels': const []};
       } else {
         await _playlist?.ensureLiveChannelsLoaded();
@@ -445,6 +467,15 @@ class LauncherChannels {
         } else {
           _live = const [];
         }
+        if (todayRow) {
+          try {
+            await todayCards();
+          } catch (e) {
+            debugPrint("Launcher: today's games failed: $e");
+          }
+        } else {
+          _today = const [];
+        }
         payload = {
           'watchNext': [for (final c in watchNext) c.toMap()],
           'channels': [
@@ -460,6 +491,12 @@ class LauncherChannels {
                 'id': 'live',
                 'name': tr('Live now in Sports'),
                 'items': [for (final c in _live) c.toMap()],
+              },
+            if (todayRow)
+              {
+                'id': 'today',
+                'name': tr("Today's games"),
+                'items': [for (final c in _today) c.toMap()],
               },
           ],
         };
@@ -485,11 +522,11 @@ class LauncherChannels {
         if (report?['error'] == null) _lastSent = sent;
         // Send log: counts only, never titles.
         debugPrint('Launcher: $report');
-      } else if (_live.isNotEmpty) {
+      } else if (_live.isNotEmpty || _today.isNotEmpty) {
         // Nothing changed: the live cards are still current.
         await _channel.invokeMethod<void>('liveAlive');
       }
-      await _scheduleLive(liveRow ? storage : null);
+      await _scheduleLive(liveRow || todayRow ? storage : null);
     } catch (e) {
       debugPrint('Launcher: publish failed: $e');
     } finally {
@@ -968,7 +1005,7 @@ class LauncherChannels {
     _liveTimer = null;
     if (storage == null) return;
     var wait = const Duration(hours: 1);
-    if (_live.isNotEmpty) {
+    if (_live.isNotEmpty || _today.any((c) => c.live)) {
       wait = liveRefresh;
     } else {
       try {
@@ -992,7 +1029,7 @@ class LauncherChannels {
       await publish();
       return;
     }
-    if (_live.isNotEmpty) {
+    if (_live.isNotEmpty || _today.isNotEmpty) {
       try {
         await _channel.invokeMethod<void>('liveAlive');
       } catch (_) {}
@@ -1000,7 +1037,7 @@ class LauncherChannels {
     final storage = _storage;
     final on = storage != null &&
         storage.getLauncherRows() &&
-        storage.getLauncherLive();
+        (storage.getLauncherLive() || storage.getLauncherToday());
     await _scheduleLive(on ? storage : null);
   }
 
@@ -1020,6 +1057,95 @@ class LauncherChannels {
     return _live = [
       for (final g in sorted.take(maxLive)) liveCard(g, hideScores: hideScores)
     ];
+  }
+
+  /// Today's games: Home's row of the same name (its games, order and
+  /// channels), a game no channel carries included.
+  Future<List<LauncherCard>> todayCards() async {
+    final storage = _storage, playlist = _playlist, epg = _epg;
+    if (storage == null || playlist == null || epg == null) return const [];
+    final games = await MultiviewSports.todaysGames(
+        storage: storage, playlist: playlist, epg: epg);
+    final follows = SportsFollows.load(storage);
+    final hideScores = storage.getSportsHideScores();
+    return _today = [
+      for (final g in games.take(maxToday))
+        todayCard(g, hideScores: hideScores, followed: follows.involves(g.game))
+    ];
+  }
+
+  /// One game of the day: its start time while it's to come, the score
+  /// (unless Sports Trak hides scores) once it's on or over.
+  @visibleForTesting
+  static LauncherCard todayCard(LiveGameChannel g,
+      {required bool hideScores, bool followed = false}) {
+    final game = g.game;
+    final channel = g.matches.isEmpty ? null : g.matches.first.channel;
+    final a = game.first, b = game.second;
+    final pre = game.state == GameState.pre;
+    final live = game.state == GameState.live;
+    final scored = !pre &&
+        !hideScores &&
+        !game.isEventOnly &&
+        (a.score?.isNotEmpty ?? false) &&
+        (b.score?.isNotEmpty ?? false);
+    // The feed's own text for a game to come is in its time zone.
+    final time = TimeFormat.hm.format(game.start.toLocal());
+    final status = pre ? time : game.statusText.trim();
+    String side(SportsTeam t) =>
+        t.abbreviation.isNotEmpty ? t.abbreviation : t.shortName;
+    final art = <String, Object?>{
+      if (live) 'live': tr('LIVE'),
+      'league': game.league.shortName,
+      // A matchup to come has its time where the score goes.
+      'status': pre && !game.isEventOnly ? '' : status,
+      if (pre) 'time': time,
+      'channel': channel?.name,
+      if (game.isEventOnly) ...{
+        'event': game.title,
+        'logo': safeImage(game.league.logoUrl),
+      } else
+        'teams': [
+          for (final t in [a, b])
+            {
+              'name': side(t),
+              'logo': safeImage(t.logoUrl),
+              'color': t.color,
+              'score': scored ? t.score : null,
+            }
+        ],
+    };
+    return LauncherCard(
+      key: cardKey('today', '${game.league.id}:${game.id}'),
+      kind: 'row',
+      type: 'event',
+      title: game.title,
+      description: [
+        if (scored) '${side(a)} ${a.score} – ${b.score} ${side(b)}',
+        if (status.isNotEmpty) status,
+        game.league.name,
+        if (channel != null) channel.name,
+      ].join(' · '),
+      image: safeImage(channel?.logoUrl) ?? safeImage(game.league.logoUrl),
+      live: live,
+      art: art,
+      version: sha1
+          .convert(utf8.encode(jsonEncode(art)))
+          .toString()
+          .substring(0, 16),
+      channel: channel,
+      game: game,
+      gameLink: {
+        'league': game.league.id,
+        'start': game.start.toUtc().toIso8601String(),
+        'state': pre
+            ? 'pre'
+            : live
+                ? 'live'
+                : 'final',
+        if (followed) 'followed': '1',
+      },
+    );
   }
 
   /// One live game's card: the matchup as its title; the score (unless
