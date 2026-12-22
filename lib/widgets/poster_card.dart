@@ -28,6 +28,7 @@ class PosterCard extends StatefulWidget {
     required this.imageUrl,
     required this.onTap,
     required this.onFocusGained,
+    this.fallbackImageUrl,
     this.rating,
     this.watched = false,
     this.progressFraction,
@@ -57,6 +58,10 @@ class PosterCard extends StatefulWidget {
     this.showFocused = false,
   })  : _cardWidth = cardWidth,
         _cardPosterHeight = cardPosterHeight;
+
+  /// Another poster of the title for when [imageUrl] doesn't load (a saved
+  /// title whose poster is gone).
+  final String? fallbackImageUrl;
 
   /// Computers (Media Hub): the mouse came onto (true) or left (false) the
   /// card. The card lifts a little while hovered; the caller may preview
@@ -563,7 +568,18 @@ class _PosterCardState extends State<PosterCard> {
                                     url: widget.imageUrl,
                                     posterHeight: widget.cardPosterHeight);
                               }
-                              return const _PosterFallbackIcon();
+                              final other = widget.fallbackImageUrl;
+                              if (other == null || other == imageUrl) {
+                                return const _PosterFallbackIcon();
+                              }
+                              return HdNetworkImage(
+                                url: other,
+                                kind: ImageKind.poster,
+                                fit: widget.fit,
+                                decodeWidth: PosterCard.wideArtDecodeWidth(
+                                    context, cardWidth),
+                                errorWidget: (_) => const _PosterFallbackIcon(),
+                              );
                             },
                           ),
                         )

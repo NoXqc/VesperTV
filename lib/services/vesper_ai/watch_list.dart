@@ -72,8 +72,11 @@ class WatchListItem {
           ? 's:${series!.id}'
           : 'c:${channel!.id}';
 
+  /// A Media Hub title saved without a poster (before 2026-12-22 the title
+  /// page could lose it) shows its IMDb one.
   String? get posterUrl =>
       hub?.meta.posterUrl ??
+      hub?.meta.imdbPosterUrl ??
       series?.posterUrl ??
       series?.coverUrl ??
       channel?.posterUrl ??

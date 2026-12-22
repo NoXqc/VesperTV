@@ -842,6 +842,44 @@ class ArchiveMeta {
               type: type.wire) ??
           originalPosterUrl;
   static final _tmdbId = RegExp(r'^tmdb:(\d+)');
+
+  /// MetaHub's poster by IMDb id (Cinemeta's own), for a saved title whose
+  /// poster is missing or gone. Null without an IMDb id. May 404.
+  String? get imdbPosterUrl => imdb == null
+      ? null
+      : 'https://images.metahub.space/poster/medium/$imdb/img';
+
+  /// This full meta with what it lacks taken from [preview], the search
+  /// result or catalog card it was opened from: a source's `/meta/` can come
+  /// back without the poster its own search had, and the title page and the
+  /// watch list then showed none (uzumaki, Discord, 2026-12-22).
+  /// [previewPoster]: the preview's poster even when there are both.
+  ArchiveMeta filledFrom(ArchiveMeta preview, {bool previewPoster = false}) =>
+      ArchiveMeta(
+        id: id,
+        type: type,
+        name: name,
+        posterUrl: previewPoster
+            ? preview.originalPosterUrl ?? originalPosterUrl
+            : originalPosterUrl ?? preview.originalPosterUrl,
+        backgroundUrl: backgroundUrl ?? preview.backgroundUrl,
+        logoUrl: logoUrl ?? preview.logoUrl,
+        year: year ?? preview.year,
+        description: description ?? preview.description,
+        genres: genres.isNotEmpty ? genres : preview.genres,
+        runtime: runtime ?? preview.runtime,
+        rating: rating ?? preview.rating,
+        cast: cast.isNotEmpty ? cast : preview.cast,
+        director: director.isNotEmpty ? director : preview.director,
+        videos: videos,
+        wireType: wireType,
+        imdbId: imdbId ?? preview.imdbId,
+        trailers: trailers.isNotEmpty ? trailers : preview.trailers,
+        trailerStreams:
+            trailerStreams.isNotEmpty ? trailerStreams : preview.trailerStreams,
+        released: released ?? preview.released,
+        popularity: popularity ?? preview.popularity,
+      );
   final String? backgroundUrl;
 
   /// The source's title logo (`logo`, a transparent clearlogo); see [logo].

@@ -160,7 +160,7 @@ class HubDirectCatalogs {
       try {
         final full = await fetchCinemeta(preview.type, imdb);
         if (full != null) {
-          return _mergeFallbackArt(full, preview);
+          return full.filledFrom(preview);
         }
       } catch (e) {
         debugPrint('HubDirect: Cinemeta lookup for $imdb failed: $e');
@@ -171,39 +171,6 @@ class HubDirectCatalogs {
       return _tmdbDetailToMeta(tmdbDetails, preview.type, imdbId: imdb);
     }
     return null;
-  }
-
-  static ArchiveMeta _mergeFallbackArt(ArchiveMeta full, ArchiveMeta preview) {
-    if ((full.posterUrl?.isNotEmpty ?? false) &&
-        (full.backgroundUrl?.isNotEmpty ?? false)) {
-      return full;
-    }
-    return ArchiveMeta(
-      id: full.id,
-      type: full.type,
-      name: full.name,
-      posterUrl: (full.posterUrl?.isNotEmpty ?? false)
-          ? full.posterUrl
-          : preview.posterUrl,
-      backgroundUrl: (full.backgroundUrl?.isNotEmpty ?? false)
-          ? full.backgroundUrl
-          : preview.backgroundUrl,
-      logoUrl: full.logoUrl ?? preview.logoUrl,
-      year: full.year ?? preview.year,
-      description: full.description ?? preview.description,
-      rating: full.rating ?? preview.rating,
-      genres: full.genres.isNotEmpty ? full.genres : preview.genres,
-      cast: full.cast,
-      director: full.director,
-      runtime: full.runtime,
-      imdbId: full.imdbId ?? preview.imdbId,
-      released: full.released ?? preview.released,
-      popularity: full.popularity ?? preview.popularity,
-      videos: full.videos,
-      trailers: full.trailers,
-      trailerStreams: full.trailerStreams,
-      wireType: full.wireType,
-    );
   }
 
   Future<List<ArchiveMeta>> _fetchTmdbDiscover(

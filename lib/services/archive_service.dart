@@ -3026,6 +3026,7 @@ class ArchiveService extends ChangeNotifier {
           ArchiveCatalogProvider.baseUrl, preview.type, preview.imdb!);
     }
     if (_storage.viewerGeneration != viewer || _disposed) return null;
+    full = full?.filledFrom(preview);
     if (full != null && registerIdentities) {
       if (preview.wireType == null && full.imdb != null) {
         final mappedPreview = ArchiveMeta.fromJson(

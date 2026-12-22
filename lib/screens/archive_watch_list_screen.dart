@@ -166,7 +166,8 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
                   final title = item.hub!;
                   return PosterCard(
                     title: title.meta.name,
-                    imageUrl: title.meta.posterUrl,
+                    imageUrl: item.posterUrl,
+                    fallbackImageUrl: title.meta.imdbPosterUrl,
                     rating: title.meta.rating,
                     tag: item.isDone ? null : title.meta.releaseTag?.label,
                     tagStrong: title.meta.releaseTag == HubReleaseTag.isNew,

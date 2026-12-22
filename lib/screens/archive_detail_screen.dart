@@ -332,8 +332,10 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
                 onPressed: () => _play(restart: true),
               ),
             WatchListButton(
-              item:
-                  WatchListItem(hub: HubTitle(widget.source.manifestUrl, meta)),
+              // With the poster of the card it was opened from.
+              item: WatchListItem(
+                  hub: HubTitle(widget.source.manifestUrl,
+                      meta.filledFrom(widget.preview, previewPoster: true))),
               focusNode: _watchListNode,
               scale: 1,
             ),
