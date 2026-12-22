@@ -15,7 +15,8 @@ class MoveToGroupChoice {
 
 /// Hold OK on a live channel → "Move to group…" (owner, 2026-10-21): the
 /// viewer's own groups, "New group…" (asks for a name), and — once moved —
-/// "Back to <provider group>". Null = cancelled.
+/// "Back to <provider group>". Null = cancelled. "Add to group…" uses it with
+/// its own [title] and [inGroups], the groups that show the channel already.
 Future<MoveToGroupChoice?> showMoveToGroupDialog(
   BuildContext context, {
   required String channelName,
@@ -23,6 +24,7 @@ Future<MoveToGroupChoice?> showMoveToGroupDialog(
   required String currentGroup,
   required String providerGroup,
   String? title,
+  Set<String> inGroups = const {},
 }) async {
   final moved = currentGroup != providerGroup;
   final choice = await showGlassMenu<String>(
@@ -37,7 +39,7 @@ Future<MoveToGroupChoice?> showMoveToGroupDialog(
             onPressed: () => Navigator.of(context).pop('g:$g'),
             child: Row(children: [
               Expanded(child: Text(g)),
-              if (g == currentGroup)
+              if (g == currentGroup || inGroups.contains(g))
                 Icon(Icons.check,
                     size: 18, color: Theme.of(context).colorScheme.primary),
             ]),

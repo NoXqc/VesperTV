@@ -2657,6 +2657,7 @@ Select… on the live groups column.
   groups: each playlist keeps its own order). History / Catch-up / Recent: "can't be moved here". The selection stays
   (press again). Move to group… = `placeChannels(copy: false)` into an own group (new one possible). "Move to
   Favourites" is the existing Add to Favourites (not added twice).
+- **One channel (2026-12-22, Evilmaggot, Discord mods):** hold OK on a channel has Add to group… beside Move to group… too (`_addChannelToGroup`: a copy, a tick on the groups it is in already, "Already in {group}" when picked again).
 - Groups (`_groupSelection`, `_GroupRow.iconWrap` = `_GroupSelectionIcon`): hold OK on a live group > Select…; OK ticks,
   hold OK = Move up / Move down / Move to Top / Hide these groups (`_startPendingHide` each), Back ends; the same top bar.
   Order on the column's list (`_liveColumnGroups`): mixed -> `setMixedGroupOrder`, else

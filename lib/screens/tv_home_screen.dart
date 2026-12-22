@@ -2309,6 +2309,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onPressed: () => Navigator.of(context).pop('sortFavorites'),
               child: Text(tr('Sort favourites')),
             ),
+          // Both, as in Select… (Evilmaggot, Discord, 2026-12-22).
+          TvDialogOption(
+            onPressed: () => Navigator.of(context).pop('addGroup'),
+            child: Text(tr('Add to group…')),
+          ),
           TvDialogOption(
             onPressed: () => Navigator.of(context).pop('group'),
             child: Text(tr('Move to group…')),
@@ -2469,6 +2474,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               content:
                   Text(tr('Series recording stopped. Recordings made stay.'))));
         }
+      case 'addGroup':
+        await _addChannelToGroup(channel);
       case 'group':
         await _moveChannelToGroup(channel);
       case 'rename':
@@ -2719,6 +2726,38 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           {'name': channel.name, 'group': picked.title ?? channel.group})),
       duration: const Duration(seconds: 3),
     ));
+  }
+
+  /// Hold OK on a channel → "Add to group…": a copy in one of the viewer's
+  /// own groups (or a new one), the channel stays where it is too. The
+  /// one-channel twin of [_addSelectionToGroup].
+  Future<void> _addChannelToGroup(Channel channel) async {
+    final playlist = context.read<PlaylistManager>();
+    final picked = await showMoveToGroupDialog(
+      context,
+      channelName: channel.name,
+      userGroups: playlist.userGroups,
+      currentGroup: '',
+      providerGroup: '',
+      title: tr('Add {name} to', {'name': channel.name}),
+      inGroups: {
+        for (final g in playlist.userGroups)
+          if (playlist.liveGroupOf(channel) == g ||
+              playlist.isCopyIn(channel, g))
+            g
+      },
+    );
+    final name = picked?.title;
+    if (name == null || !mounted) return;
+    final title = playlist.userGroups.contains(name)
+        ? name
+        : await playlist.createUserGroup(name);
+    final r = await playlist
+        .placeChannels([channel], GroupRef.own(title), copy: true);
+    if (!mounted) return;
+    _say(r.changed > 0
+        ? tr('Added to {group}', {'group': title})
+        : tr('Already in {group}', {'group': title}));
   }
 
   /// Live channel in "Move Up / Down" mode (hold OK on a channel → menu),

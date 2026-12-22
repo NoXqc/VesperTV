@@ -338,6 +338,37 @@ void main() {
           reason: 'the remote stays on the channel list, never on nothing');
     });
 
+    // Evilmaggot (Discord, 2026-12-22): one channel only had Move to group….
+    testWidgets('one channel: Add to group… copies it, Move to group… is there',
+        (tester) async {
+      final (playlist, _) = await pumpHome(tester);
+      await playlist.createUserGroup('Locals');
+      final channel = playlist.all[1];
+      await focus(tester, 'Liga', group: true);
+      await press(tester);
+      await focus(tester, 'Liga 2');
+      await hold(tester);
+      expect(find.text('Move to group…'), findsOneWidget);
+      await tapMenu(tester, 'Add to group…');
+      expect(find.text('Add Liga 2 to'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsNothing);
+      await tapMenu(tester, 'Locals');
+
+      expect(find.text('Added to Locals'), findsOneWidget);
+      expect(playlist.isCopyIn(channel, 'Locals'), isTrue);
+      expect(playlist.placementOf(channel)?.moved, isNull,
+          reason: 'a copy: it stays in its own group');
+      expect(row('Liga 2'), findsOneWidget);
+
+      // Again: ticked, and nothing is added twice.
+      await focus(tester, 'Liga 2');
+      await hold(tester);
+      await tapMenu(tester, 'Add to group…');
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      await tapMenu(tester, 'Locals');
+      expect(playlist.placementOf(channel)?.copies, hasLength(1));
+    });
+
     testWidgets(
         'Select…: Move to Top / Move Up / Down move the ticked channels together',
         (tester) async {
