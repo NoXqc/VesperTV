@@ -19,6 +19,7 @@ import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/live_search.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/hold_to_activate.dart';
 import 'package:nox_iptv/widgets/live_resume_hint.dart';
 import 'package:nox_iptv/widgets/vesper_keyboard.dart';
 import 'package:provider/provider.dart';
@@ -66,6 +67,13 @@ class _FakePlaylist extends PlaylistManager {
   _FakePlaylist(StorageService storage) : super(storage, CatalogDatabase());
 
   final List<Channel> visible = [_sports1, _sports2, _news];
+
+  static List<Channel> favourites = const [];
+  @override
+  List<Channel> get favoriteLiveChannels => favourites;
+  @override
+  List<Channel> orderedFavoriteLiveChannels({bool mixPlaylists = false}) =>
+      favourites;
 
   @override
   List<Channel> get channels => visible;
@@ -258,6 +266,7 @@ void main() {
 
     setUp(() {
       opened.clear();
+      _FakePlaylist.favourites = const [];
       final previousPlatform = VideoPlayerPlatform.instance;
       VideoPlayerPlatform.instance = _Platform();
       addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
@@ -329,6 +338,29 @@ void main() {
     Future<void> finishPlayback(WidgetTester tester) async {
       await playback.stop();
       await tester.pump(const Duration(seconds: 13));
+    }
+
+    double guideLeft(WidgetTester tester) => tester
+        .getRect(find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_TimelineGuide'))
+        .left;
+    String shownGroup(WidgetTester tester) => tester
+        .widgetList(find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_GroupRow'))
+        .where((w) => (w as dynamic).selected == true)
+        .map((w) => (w as dynamic).label as String)
+        .join(',');
+    bool groupHasRemote(String title) {
+      final at = FocusManager.instance.primaryFocus?.context;
+      var found = false;
+      at?.visitAncestorElements((e) {
+        if (e.widget.runtimeType.toString() == '_GroupRow') {
+          found = (e.widget as dynamic).label == title;
+          return false;
+        }
+        return true;
+      });
+      return found;
     }
 
     testWidgets(
@@ -524,16 +556,115 @@ void main() {
       await tester.pumpAndSettle();
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'live-search-prog-0');
 
-      // Back clears Live TV Search and returns focus to the Search row in groups.
+      // Back clears Live TV Search and opens the groups on the group of the
+      // channel just played.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('live-search-field')), findsNothing);
       expect(find.byKey(const ValueKey('live-search-mode-channels')), findsNothing);
       expect(find.byKey(const ValueKey('live-search-group')), findsOneWidget);
-      expect(FocusManager.instance.primaryFocus?.debugLabel,
-          'live-search-group-row');
+      expect(shownGroup(tester), 'Sports');
+      expect(groupHasRemote('Sports'), isTrue);
 
       await finishPlayback(tester);
+    });
+
+    // Owner, 2026-12-22 (groups fold away): searched TSN, played it from the
+    // results in the preview, Back: the guide only swapped to Favourites.
+    Future<void> searchOnTv(WidgetTester tester, String text) async {
+      await tester.tap(find.byKey(const ValueKey('live-search-group')));
+      await tester.pumpAndSettle();
+      final kb = VesperKeyboard.current!;
+      for (final ch in text.split('')) {
+        expect(kb.debugFocus(ch), isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pumpAndSettle();
+      expect(kb.debugFocus('done'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'TV: a channel played from the results, Back: the groups open on its own group',
+        (tester) async {
+      // Favourites with a channel: the guide has something to take the
+      // remote back to (the groups then never opened).
+      _FakePlaylist.favourites = [_news];
+      await pumpHome(tester, isTv: true, viewMode: 'timeline');
+      await searchOnTv(tester, 'tsn');
+      // The second result, in the preview; the groups are away.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(playback.currentChannel?.id, _sports2.id);
+      expect(guideLeft(tester), lessThan(60));
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('live-search-field')), findsNothing);
+      expect(shownGroup(tester), 'Sports');
+      expect(groupHasRemote('Sports'), isTrue);
+      expect(guideLeft(tester), greaterThan(200), reason: 'groups open');
+      // Right: on the channel that plays, not the group's first.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(
+          FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<HoldToActivate>(),
+          isNotNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(playback.currentChannel?.id, _sports2.id);
+      expect(tester.takeException(), isNull);
+      await finishPlayback(tester);
+    });
+
+    for (final (mode, tv) in [('list', true), ('timeline', false), ('list', false)]) {
+      testWidgets(
+          '${tv ? 'TV' : 'Mouse'}, $mode: played from the results, Back: its own group',
+          (tester) async {
+        _FakePlaylist.favourites = [_news];
+        await pumpHome(tester, isTv: tv, viewMode: mode);
+        if (tv) {
+          await searchOnTv(tester, 'tsn');
+        } else {
+          await tester.tap(find.byKey(const ValueKey('live-search-group')));
+          await tester.pumpAndSettle();
+          await tester.enterText(
+              find.byKey(const ValueKey('live-search-field')), 'tsn');
+          await tester.pump(const Duration(milliseconds: 1600));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('TSN 2 HD').first);
+        await tester.pumpAndSettle();
+        expect(playback.currentChannel?.id, _sports2.id);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('live-search-field')), findsNothing);
+        expect(shownGroup(tester), 'Sports');
+        expect(groupHasRemote('Sports'), isTrue);
+        expect(tester.takeException(), isNull);
+        await finishPlayback(tester);
+      });
+    }
+
+    testWidgets(
+        'TV: nothing played, Back from the results: the groups open on Search',
+        (tester) async {
+      _FakePlaylist.favourites = [_news];
+      await pumpHome(tester, isTv: true, viewMode: 'timeline');
+      await searchOnTv(tester, 'tsn');
+      expect(guideLeft(tester), lessThan(60));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus?.debugLabel,
+          'live-search-group-row');
+      expect(guideLeft(tester), greaterThan(200), reason: 'groups open');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(

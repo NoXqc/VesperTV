@@ -3626,6 +3626,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   bool _liveSearchLoadingProgrammes = false;
   bool _liveSearchLanding = false;
   String? _liveSearchPreviousGroup;
+
+  /// A channel was opened from this search's results ([_pickedFrom]).
+  bool _liveSearchPlayed = false;
   int _liveSearchRun = 0;
 
   bool _inLiveSearch(PlaylistManager playlist) =>
@@ -3777,16 +3780,44 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (refocusField) _openLiveSearchInput();
   }
 
-  /// Clears Live TV Search and returns to the groups column on the Search row.
+  /// The groups column's row [channel] is listed under: its own playlist's
+  /// first. Null = none there (a hidden group's channel, search in hidden
+  /// groups).
+  M3uGroup? _groupRowOf(Channel channel) {
+    final title = context.read<PlaylistManager>().liveGroupOf(channel);
+    final rows = _jumpColumn.where((g) => g.title == title);
+    return rows
+            .where((g) => g.playlistId == channel.playlistId)
+            .firstOrNull ??
+        rows.firstOrNull;
+  }
+
+  /// Clears Live TV Search and opens the groups column: on the group of the
+  /// channel played from the results, that channel's row in view beside it
+  /// (owner, 2026-12-22: searched TSN, played it, Back only swapped the guide
+  /// to Favourites), else on the Search row, over the group from before.
   void _exitLiveSearch({bool refocusGroup = true}) {
+    final played = _liveSearchPlayed
+        ? _playingLive(context.read<PlaybackService>())
+        : null;
+    final playedRow = played == null ? null : _groupRowOf(played);
+    _liveSearchPlayed = false;
+    // The guide on another list keeps the remote it had ([_TimelineGuide]'s
+    // didUpdateWidget): it took it back from the groups, which closed again.
+    if (refocusGroup &&
+        !_compact &&
+        (_timelineGuideKey.currentState?.hasRowFocus ?? false)) {
+      _guideHoldFocus.requestFocus();
+    }
     _liveSearchWait.cancel();
     _liveSearchRun++;
     _liveSearchLanding = false;
     TvTextFieldGate.stopEditing(_liveSearchFieldNode);
     _liveSearchController.clear();
-    final restore = _liveSearchPreviousGroup == _searchGroupSentinel
-        ? _favoritesGroupSentinel
-        : (_liveSearchPreviousGroup ?? _favoritesGroupSentinel);
+    final restore = playedRow?.title ??
+        (_liveSearchPreviousGroup == _searchGroupSentinel
+            ? _favoritesGroupSentinel
+            : (_liveSearchPreviousGroup ?? _favoritesGroupSentinel));
     setState(() {
       _selectedGroup = restore;
       _liveSearchQuery = '';
@@ -3801,6 +3832,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         _focusDepth = 1;
       }
     });
+    if (played != null && playedRow != null) {
+      if (refocusGroup && !_compact) _jumpToGroupRow(playedRow);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _timelineGuideKey.currentState?.showChannel(played.id);
+        // Portrait phone: the groups page, scrolled to it.
+        final at = _jumpColumn.indexOf(playedRow);
+        if (_compact && at >= 0) _scrollGroupsTo(_groupRowOffset(at));
+      });
+      return;
+    }
     if (refocusGroup && !_compact) {
       _focusWhenBuilt(_liveSearchGroupRowNode, 3);
     }
@@ -4747,6 +4789,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         _selectedGroup != _searchGroupSentinel) {
       _liveSearchPreviousGroup =
           _selectedGroup ?? _effectiveLiveGroup(context.read<PlaylistManager>());
+      _liveSearchPlayed = false;
     }
     if (group != _searchGroupSentinel) {
       TvTextFieldGate.stopEditing(_liveSearchFieldNode);
@@ -6189,6 +6232,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// group.
   List<Channel> _pickedFrom(PlaylistManager playlist) {
     _selectedGroup ??= _effectiveLiveGroup(playlist);
+    if (_inLiveSearch(playlist)) _liveSearchPlayed = true;
     if (_inLiveSearch(playlist) &&
         _liveSearchMode == LiveSearchMode.programmes) {
       final seen = <String>{};
@@ -19363,6 +19407,16 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
       if (r != null) _focusBlock(r.node);
     });
     return true;
+  }
+
+  /// Brings [channelId]'s row into view and makes it the one the remote
+  /// comes back to ([focusEntry]), without taking the remote.
+  void showChannel(String channelId) {
+    final row = widget.channels.indexWhere((c) => c.id == channelId);
+    if (row < 0) return;
+    _focusedRowIndex = row;
+    _focusedProgram = null;
+    _ensureRowVisible(row);
   }
 
   /// Called after backing out of fullscreen (see
