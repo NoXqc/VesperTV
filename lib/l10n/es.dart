@@ -5774,6 +5774,8 @@ const Map<String, String> kEs = {
   "Login": "Cuenta",
   'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
       "Esta lista no tiene películas ni series. Vienen con un acceso Xtream Codes (servidor, usuario y contraseña).",
+  "A web page came back instead of the playlist. Check the server address and port: http://example.com:8080, with nothing after the port. If they are right, your provider or internet company may be blocking the connection.":
+      "Llegó una página web en lugar de la lista. Comprueba la dirección y el puerto del servidor: http://example.com:8080, sin nada después del puerto. Si son correctos, puede que tu proveedor o tu compañía de internet esté bloqueando la conexión.",
   'The link did not give a playlist: a web page or an empty list came back. Try again later.':
       "El enlace no devolvió una lista: llegó una página web o una lista vacía. Inténtalo más tarde.",
   'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':

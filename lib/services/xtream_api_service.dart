@@ -119,6 +119,7 @@ class XtreamApiService {
             'code': response.statusCode
           }));
     }
+    XtreamWebPageError.check(response.body);
     // Off the UI thread — this is the shared decode path for every single
     // API call, including the per-category VOD/series fetches that fire
     // every time scrolling opens a newly-visible category. Confirmed via a
@@ -359,6 +360,7 @@ class XtreamApiService {
             'code': response.statusCode
           }));
     }
+    XtreamWebPageError.check(response.body);
     return response.body;
   }
 
@@ -892,6 +894,37 @@ class XtreamHttpError implements Exception {
   final String message;
   @override
   String toString() => 'Exception: $message';
+}
+
+/// The server answered 200 with a web page where player_api.php's JSON should
+/// be: a wrong address or port, or a block page (pjilca69, Reddit, 2026-12-22:
+/// Add Playlist showed "FormatUnexpected character (at character 1)
+/// <!doctype html>").
+class XtreamWebPageError implements Exception {
+  const XtreamWebPageError(this.title);
+
+  /// The page's own title ("Welcome to nginx!", "Access denied"), which says
+  /// who answered; '' when it has none.
+  final String title;
+
+  static final _title =
+      RegExp(r'<title[^>]*>([^<]{1,300})', caseSensitive: false);
+
+  /// Throws when [body] is a web page. JSON never starts with "<".
+  static void check(String body) {
+    if (!body.trimLeft().startsWith('<')) return;
+    final title = (_title.firstMatch(body)?.group(1) ?? '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final short = title.length > 60 ? '${title.substring(0, 60)}…' : title;
+    debugPrint('Xtream: a web page came back instead of JSON, titled "$short"');
+    throw XtreamWebPageError(short);
+  }
+
+  @override
+  String toString() => 'Exception: ${tr(
+      'A web page came back instead of the playlist. Check the server address and port: http://example.com:8080, with nothing after the port. If they are right, your provider or internet company may be blocking the connection.')}'
+      '${title.isEmpty ? '' : ' ["$title"]'}';
 }
 
 /// The panel answered, the login is right, but the account isn't active

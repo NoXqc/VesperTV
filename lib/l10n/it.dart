@@ -5787,6 +5787,8 @@ const Map<String, String> kIt = {
   "Login": "Account",
   'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
       "Questa lista non ha film né serie TV. Arrivano con un accesso Xtream Codes (server, nome utente e password).",
+  "A web page came back instead of the playlist. Check the server address and port: http://example.com:8080, with nothing after the port. If they are right, your provider or internet company may be blocking the connection.":
+      "È arrivata una pagina web invece della playlist. Controlla l'indirizzo e la porta del server: http://example.com:8080, senza nulla dopo la porta. Se sono giusti, il tuo fornitore o il tuo operatore internet potrebbe bloccare la connessione.",
   'The link did not give a playlist: a web page or an empty list came back. Try again later.':
       "Il link non ha restituito una playlist: è arrivata una pagina web o una lista vuota. Riprova più tardi.",
   'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':

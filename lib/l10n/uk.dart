@@ -5604,6 +5604,8 @@ const Map<String, String> kUk = {
   "Login": "Вхід",
   'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
       "У цьому списку немає фільмів чи серіалів. Вони доступні з входом Xtream Codes (сервер, ім'я користувача та пароль).",
+  "A web page came back instead of the playlist. Check the server address and port: http://example.com:8080, with nothing after the port. If they are right, your provider or internet company may be blocking the connection.":
+      "Замість плейлиста надійшла вебсторінка. Перевірте адресу й порт сервера: http://example.com:8080, без нічого після порту. Якщо вони правильні, з’єднання може блокувати ваш постачальник або інтернет-провайдер.",
   'The link did not give a playlist: a web page or an empty list came back. Try again later.':
       "Посилання не дало плейлист: повернулася вебсторінка або порожній список. Спробуйте пізніше.",
   'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':

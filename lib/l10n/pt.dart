@@ -5788,6 +5788,8 @@ const Map<String, String> kPt = {
   "Login": "Sessão",
   'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
       "Esta lista não tem filmes nem séries. Vêm com um acesso Xtream Codes (servidor, nome de utilizador e palavra-passe).",
+  "A web page came back instead of the playlist. Check the server address and port: http://example.com:8080, with nothing after the port. If they are right, your provider or internet company may be blocking the connection.":
+      "Chegou uma página web em vez da playlist. Verifica o endereço e a porta do servidor: http://example.com:8080, sem nada depois da porta. Se estiverem certos, o teu fornecedor ou o teu operador de internet pode estar a bloquear a ligação.",
   'The link did not give a playlist: a web page or an empty list came back. Try again later.':
       "A ligação não devolveu uma lista: veio uma página web ou uma lista vazia. Tente mais tarde.",
   'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':

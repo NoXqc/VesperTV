@@ -399,7 +399,7 @@ class PhoneSetup extends ChangeNotifier implements RemoteSetupHost {
       if (error != null) {
         debugPrint('PhoneSetup: the playlist was refused');
         await playlists.removePlaylist(id);
-        return _no(error.replaceFirst('Exception: ', ''));
+        return _no(error.replaceFirst(RegExp('^Exception: '), ''));
       }
     } catch (e) {
       debugPrint('PhoneSetup: the playlist failed (${e.runtimeType})');

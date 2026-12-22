@@ -5798,6 +5798,8 @@ const Map<String, String> kFr = {
   "Login": "Identifiants",
   'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
       "Cette liste n'a ni films ni séries. Ils viennent avec une connexion Xtream Codes (serveur, nom d'utilisateur et mot de passe).",
+  "A web page came back instead of the playlist. Check the server address and port: http://example.com:8080, with nothing after the port. If they are right, your provider or internet company may be blocking the connection.":
+      "Une page web est revenue au lieu de la playlist. Vérifiez l'adresse et le port du serveur : http://example.com:8080, sans rien après le port. S'ils sont bons, votre fournisseur ou votre opérateur internet bloque peut-être la connexion.",
   'The link did not give a playlist: a web page or an empty list came back. Try again later.':
       "Le lien n'a pas donné de playlist : une page web ou une liste vide est revenue. Réessayez plus tard.",
   'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':

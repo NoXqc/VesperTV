@@ -5682,6 +5682,8 @@ const Map<String, String> kDe = {
   "Login": "Zugang",
   'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
       "Diese Liste hat keine Filme oder Serien. Die gibt es mit einem Xtream-Codes-Zugang (Server, Benutzername und Passwort).",
+  "A web page came back instead of the playlist. Check the server address and port: http://example.com:8080, with nothing after the port. If they are right, your provider or internet company may be blocking the connection.":
+      "Statt der Playlist kam eine Webseite zurück. Prüfen Sie Adresse und Port des Servers: http://example.com:8080, ohne etwas nach dem Port. Wenn beides stimmt, blockiert möglicherweise Ihr Anbieter oder Ihr Internetanbieter die Verbindung.",
   'The link did not give a playlist: a web page or an empty list came back. Try again later.':
       "Der Link hat keine Playlist geliefert: Es kam eine Webseite oder eine leere Liste zurück. Versuchen Sie es später erneut.",
   'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':

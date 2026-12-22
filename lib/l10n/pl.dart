@@ -5619,6 +5619,8 @@ const Map<String, String> kPl = {
   "Login": "Logowanie",
   'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
       "Ta lista nie ma filmów ani seriali. Są dostępne z logowaniem Xtream Codes (serwer, nazwa użytkownika i hasło).",
+  "A web page came back instead of the playlist. Check the server address and port: http://example.com:8080, with nothing after the port. If they are right, your provider or internet company may be blocking the connection.":
+      "Zamiast playlisty wróciła strona internetowa. Sprawdź adres i port serwera: http://example.com:8080, bez niczego po porcie. Jeśli są poprawne, połączenie może blokować Twój dostawca albo operator internetu.",
   'The link did not give a playlist: a web page or an empty list came back. Try again later.':
       "Link nie zwrócił playlisty: wróciła strona internetowa lub pusta lista. Spróbuj ponownie później.",
   'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':

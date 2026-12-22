@@ -1944,7 +1944,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
                                       // genuinely bad server without guessing.
                                       tr('Failed to add playlist: {p}', {
                                         'p': error.replaceFirst(
-                                            'Exception: ', '')
+                                            RegExp('^Exception: '), '')
                                       }),
                                       style: TextStyle(
                                           color: accent,

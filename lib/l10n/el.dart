@@ -5750,6 +5750,8 @@ const Map<String, String> kEl = {
   "Login": "Λογαριασμός",
   'This list has no movies or TV shows. They come with an Xtream Codes login (server, username and password).':
       "Αυτή η λίστα δεν έχει ταινίες ή σειρές. Έρχονται με σύνδεση Xtream Codes (διακομιστής, όνομα χρήστη και κωδικός).",
+  "A web page came back instead of the playlist. Check the server address and port: http://example.com:8080, with nothing after the port. If they are right, your provider or internet company may be blocking the connection.":
+      "Αντί για τη λίστα ήρθε μια ιστοσελίδα. Ελέγξτε τη διεύθυνση και τη θύρα του διακομιστή: http://example.com:8080, χωρίς τίποτα μετά τη θύρα. Αν είναι σωστές, ίσως ο πάροχός σας ή η εταιρεία internet μπλοκάρει τη σύνδεση.",
   'The link did not give a playlist: a web page or an empty list came back. Try again later.':
       "Ο σύνδεσμος δεν έδωσε λίστα: επέστρεψε ιστοσελίδα ή κενή λίστα. Δοκιμάστε ξανά αργότερα.",
   'Last update refused ({date}): the link gave {n} entries, the saved list has {m}. Update Content applies the new list anyway.':

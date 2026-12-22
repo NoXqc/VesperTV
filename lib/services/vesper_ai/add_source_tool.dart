@@ -167,7 +167,7 @@ Map<String, Object?> _listSources(VesperToolbox box) => {
 
 /// Why a login was refused, in plain words.
 ({String reason, String words}) _refusal(Object e, List<String?> secrets) {
-  final text = _withoutSecrets('$e'.replaceFirst('Exception: ', ''), secrets);
+  final text = _withoutSecrets('$e'.replaceFirst(RegExp('^Exception: '), ''), secrets);
   final t = text.toLowerCase();
   if (e is MediaServerLoginException ||
       t.contains('invalid') ||
