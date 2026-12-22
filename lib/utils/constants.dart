@@ -581,6 +581,8 @@ class AppConstants {
   static const String keyNewsBank = 'vesper_news_bank';
   static const String keyNewsBankAt = 'vesper_news_bank_at';
   static const String keyNewsBreakingSeen = 'vesper_news_breaking_seen';
+  static const String keyNewsReadSpeed = 'vesper_news_read_speed';
+  static const String keyNewsReadBackground = 'vesper_news_read_background';
 
   /// The On Demand tab's default choice (per viewer): 'movies', 'series'
   /// or 'favourites' (the Favourites tab). OK on On Demand opens it; hold OK

@@ -6594,6 +6594,14 @@ const Map<String, String> kEl = {
       "Ανάγνωση φωναχτά",
   "Stop reading":
       "Διακοπή ανάγνωσης",
+  "Reading speed":
+      "Ταχύτητα ανάγνωσης",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "Πόσο γρήγορα η «Ανάγνωση φωναχτά» διαβάζει τα άρθρα. Οι πολύ υψηλές ταχύτητες (3x, 4x) εξαρτώνται από τη φωνή της συσκευής σας. Αποθηκεύεται σε αυτή τη συσκευή.",
+  "Keep reading in the background":
+      "Συνέχιση ανάγνωσης στο παρασκήνιο",
+  "On a phone, Read it keeps reading the story when you go Home or turn the screen off, with a notification to stop it. Opening another page or a video still stops it. Saved on this device.":
+      "Στο κινητό, η «Ανάγνωση φωναχτά» συνεχίζει να διαβάζει το άρθρο όταν πατάτε Αρχική ή κλείνετε την οθόνη, με μια ειδοποίηση για διακοπή. Αν ανοίξετε άλλη σελίδα ή βίντεο, σταματά όπως πριν. Αποθηκεύεται σε αυτή τη συσκευή.",
   "Volume up":
       "Αύξηση έντασης",
   "Volume down":

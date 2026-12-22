@@ -200,13 +200,30 @@ class VoiceInput {
   /// A News story read aloud ([parts] under Android's limit, NewsSpeech):
   /// queued natively; its end comes back as `finished news <id>` ([onSpeech]).
   /// False when the device refused.
-  Future<bool> speakNews(List<String> parts,
-      {required String lang, required int id}) async {
+  Future<bool> speakNews(
+    List<String> parts, {
+    required String lang,
+    required int id,
+    double rate = 1.0,
+    bool background = false,
+    String? title,
+    String? stopLabel,
+    String? channelName,
+  }) async {
     if (!_speaks || parts.isEmpty) return false;
     _ensureHandler();
     try {
-      final answer = await _channel.invokeMethod<Object?>(
-          'speakNews', {'parts': parts, 'lang': lang, 'id': id});
+      final answer = await _channel.invokeMethod<Object?>('speakNews', {
+        'parts': parts,
+        'lang': lang,
+        'id': id,
+        'rate': rate,
+        'background': background,
+        if (title != null && title.isNotEmpty) 'title': title,
+        if (stopLabel != null && stopLabel.isNotEmpty) 'stopLabel': stopLabel,
+        if (channelName != null && channelName.isNotEmpty)
+          'channelName': channelName,
+      });
       if (answer != null) debugPrint('Speech: $answer');
       return true;
     } catch (e) {

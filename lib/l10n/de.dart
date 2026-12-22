@@ -6525,6 +6525,14 @@ const Map<String, String> kDe = {
       "Vorlesen",
   "Stop reading":
       "Vorlesen beenden",
+  "Reading speed":
+      "Lesegeschwindigkeit",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "Wie schnell „Vorlesen“ Nachrichtenartikel vorliest. Sehr hohe Geschwindigkeiten (3x, 4x) hängen von der Stimme deines Geräts ab. Auf diesem Gerät gespeichert.",
+  "Keep reading in the background":
+      "Im Hintergrund weiterlesen",
+  "On a phone, Read it keeps reading the story when you go Home or turn the screen off, with a notification to stop it. Opening another page or a video still stops it. Saved on this device.":
+      "Auf einem Smartphone liest „Vorlesen“ den Artikel weiter, wenn du zum Startbildschirm gehst oder das Display ausschaltest, mit einer Benachrichtigung zum Beenden. Eine andere Seite oder ein Video stoppt das Vorlesen weiterhin. Auf diesem Gerät gespeichert.",
   "Volume up":
       "Lauter",
   "Volume down":

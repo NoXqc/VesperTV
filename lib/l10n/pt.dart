@@ -6632,6 +6632,14 @@ const Map<String, String> kPt = {
       "Ler em voz alta",
   "Stop reading":
       "Parar de ler",
+  "Reading speed":
+      "Velocidade de leitura",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "A rapidez com que «Ler em voz alta» lê as notícias. Velocidades muito altas (3x, 4x) dependem da voz do dispositivo. Guardado neste dispositivo.",
+  "Keep reading in the background":
+      "Continuar a ler em segundo plano",
+  "On a phone, Read it keeps reading the story when you go Home or turn the screen off, with a notification to stop it. Opening another page or a video still stops it. Saved on this device.":
+      "No telemóvel, «Ler em voz alta» continua a ler a notícia quando vais para o ecrã inicial ou desligas o ecrã, com uma notificação para parar. Abrir outra página ou um vídeo continua a pará-la. Guardado neste dispositivo.",
   "Volume up":
       "Aumentar volume",
   "Volume down":

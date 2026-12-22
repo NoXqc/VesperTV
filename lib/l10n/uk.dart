@@ -6448,6 +6448,14 @@ const Map<String, String> kUk = {
       "Прочитати вголос",
   "Stop reading":
       "Зупинити читання",
+  "Reading speed":
+      "Швидкість читання",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "Як швидко «Прочитати вголос» читає новини. Дуже високі швидкості (3x, 4x) залежать від голосу вашого пристрою. Зберігається на цьому пристрої.",
+  "Keep reading in the background":
+      "Продовжувати читання у фоні",
+  "On a phone, Read it keeps reading the story when you go Home or turn the screen off, with a notification to stop it. Opening another page or a video still stops it. Saved on this device.":
+      "На телефоні «Прочитати вголос» продовжує читати статтю, коли ви переходите на головний екран або вимикаєте екран, зі сповіщенням для зупинки. Відкриття іншої сторінки або відео все одно зупиняє читання. Зберігається на цьому пристрої.",
   "Volume up":
       "Гучніше",
   "Volume down":

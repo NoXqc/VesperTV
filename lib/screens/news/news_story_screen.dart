@@ -112,6 +112,7 @@ class _NewsStoryScreenState extends State<NewsStoryScreen> {
     // Read it: the headline and the feed's summary, in the outlet's language.
     final read = NewsReadButton(
       storyKey: '${story.key}#story',
+      title: story.title,
       text: () => [story.title, story.summary]
           .where((s) => s.trim().isNotEmpty)
           .join('. '),

@@ -6642,6 +6642,14 @@ const Map<String, String> kFr = {
       "Lire à voix haute",
   "Stop reading":
       "Arrêter la lecture",
+  "Reading speed":
+      "Vitesse de lecture",
+  "How fast Read it reads news stories aloud. Very fast speeds (3x, 4x) depend on your device's voice. Saved on this device.":
+      "À quelle vitesse « Lire à voix haute » lit les articles. Les vitesses très rapides (3x, 4x) dépendent de la voix de votre appareil. Enregistré sur cet appareil.",
+  "Keep reading in the background":
+      "Continuer la lecture en arrière-plan",
+  "On a phone, Read it keeps reading the story when you go Home or turn the screen off, with a notification to stop it. Opening another page or a video still stops it. Saved on this device.":
+      "Sur téléphone, « Lire à voix haute » continue de lire l'article quand vous quittez l'écran ou éteignez l'écran, avec une notification pour l'arrêter. Ouvrir une autre page ou une vidéo l'arrête toujours. Enregistré sur cet appareil.",
   "Volume up":
       "Volume +",
   "Volume down":

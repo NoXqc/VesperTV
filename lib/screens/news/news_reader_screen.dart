@@ -48,6 +48,9 @@ class _NewsReaderScreenState extends State<NewsReaderScreen> {
 
   /// Read it, at the top beside the code: Left / Right from the text.
   final _readFocus = FocusNode(debugLabel: 'news-read-aloud');
+
+  /// Reading speed button beside Stop reading while a story is read.
+  final _speedFocus = FocusNode(debugLabel: 'news-read-speed');
   ReaderResult? _result;
 
   @override
@@ -61,6 +64,7 @@ class _NewsReaderScreenState extends State<NewsReaderScreen> {
     _scroll.dispose();
     _focus.dispose();
     _readFocus.dispose();
+    _speedFocus.dispose();
     super.dispose();
   }
 
@@ -85,20 +89,36 @@ class _NewsReaderScreenState extends State<NewsReaderScreen> {
         _scroll.hasClients ? _scroll.position.viewportDimension * 0.85 : 400.0;
     final key = event.logicalKey;
     final onRead = _readFocus.hasFocus;
+    final onSpeed = _speedFocus.hasFocus;
+    final hasSpeed = NewsSpeech.supportsSpeed &&
+        NewsSpeech.instance.reading.value == '${widget.story.key}#reader';
     if ((key == LogicalKeyboardKey.arrowLeft ||
             key == LogicalKeyboardKey.arrowRight) &&
         NewsSpeech.available &&
         _result != null) {
-      // Between the text and Read it (the only control beside it).
-      if (onRead) {
-        _focus.requestFocus();
+      // Remote chain: text > Stop reading > speed, and back.
+      if (key == LogicalKeyboardKey.arrowRight) {
+        if (!onRead && !onSpeed) {
+          _readFocus.requestFocus();
+          if (_scroll.hasClients) _scroll.jumpTo(0);
+        } else if (onRead && hasSpeed) {
+          _speedFocus.requestFocus();
+        } else {
+          _focus.requestFocus();
+        }
       } else {
-        _readFocus.requestFocus();
-        if (_scroll.hasClients) _scroll.jumpTo(0);
+        if (onSpeed) {
+          _readFocus.requestFocus();
+        } else if (onRead) {
+          _focus.requestFocus();
+        } else {
+          _readFocus.requestFocus();
+          if (_scroll.hasClients) _scroll.jumpTo(0);
+        }
       }
       return KeyEventResult.handled;
     }
-    if (onRead &&
+    if ((onRead || onSpeed) &&
         (key == LogicalKeyboardKey.arrowDown ||
             key == LogicalKeyboardKey.arrowUp)) {
       _focus.requestFocus();
@@ -169,14 +189,20 @@ class _NewsReaderScreenState extends State<NewsReaderScreen> {
                                           outlet: outlet,
                                           link: story.link,
                                           scale: scale,
+                                          wide: box.maxWidth >= 600,
                                           read: NewsSpeech.available
                                               ? NewsReadButton(
                                                   storyKey:
                                                       '${story.key}#reader',
+                                                  title: article != null &&
+                                                          article
+                                                              .title.isNotEmpty
+                                                      ? article.title
+                                                      : story.title,
                                                   focusNode: _readFocus,
-                                                  text: () =>
-                                                      readerSpeechText(
-                                                          story, article),
+                                                  speedFocusNode: _speedFocus,
+                                                  text: () => readerSpeechText(
+                                                      story, article),
                                                   lang: NewsSpeech.languageFor(
                                                       widget.service
                                                           .outletById(
@@ -328,19 +354,22 @@ class _Header extends StatelessWidget {
       {required this.outlet,
       required this.link,
       required this.scale,
+      required this.wide,
       this.read});
 
   final String outlet;
   final String link;
   final double scale;
+  final bool wide;
 
-  /// Read it, beside the code.
+  /// Read it (+ speed button while reading), beside the code on wide screens
+  /// or on its own row on narrow phones.
   final Widget? read;
 
   @override
   Widget build(BuildContext context) {
     final host = Uri.tryParse(link)?.host;
-    return Row(children: [
+    final top = Row(children: [
       ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: SizedBox(
@@ -362,8 +391,8 @@ class _Header extends StatelessWidget {
             style:
                 TextStyle(fontSize: 17 * scale, fontWeight: FontWeight.w600)),
       ),
-      if (read != null) ...[
-        SizedBox(width: 230 * scale, child: read),
+      if (read != null && wide) ...[
+        SizedBox(width: 320 * scale, child: read),
         const SizedBox(width: 12),
       ],
       if (link.startsWith('http'))
@@ -373,6 +402,15 @@ class _Header extends StatelessWidget {
           child: QrImageView(data: link, size: 64),
         ),
     ]);
+    if (read == null || wide) return top;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        top,
+        const SizedBox(height: 10),
+        read!,
+      ],
+    );
   }
 }
 
