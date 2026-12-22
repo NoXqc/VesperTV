@@ -2426,7 +2426,8 @@ computers; every call site is behind `kAppStoreBinary` (the compiler drops it on
   default) keeps reading on `AppLifecycleListener.onHide` via `NewsReadService` (`mediaPlayback` foreground service,
   notification id `4717` with headline + Stop, bounded 2 h partial wake lock; started right when `speakNews` runs while
   VesperTV is on screen so Android 12+ doesn't refuse it; on Android 13+ asks for `POST_NOTIFICATIONS` once ever via
-  `vespertv_voice` SharedPreferences / request `4732` without waiting for the answer; stops on finish, Stop, swipe-away
+  `vespertv_voice` SharedPreferences / request `4732` without waiting for the answer (re-posting the notification if
+  granted while still reading); stops on finish, Stop, swipe-away
   `onTaskRemoved`, audio focus loss, headphones/Bluetooth disconnect via `ACTION_AUDIO_BECOMING_NOISY`, utterance
   `onError` with queue flush, `speak()` error / TTS init failure / dead engine after two 15 s `isSpeaking` misses, or
   `VoiceBridge.dispose`). Audio focus (`AUDIOFOCUS_GAIN`, `USAGE_MEDIA` / `CONTENT_TYPE_SPEECH`) is requested on
