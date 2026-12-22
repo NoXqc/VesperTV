@@ -109,7 +109,7 @@ games no channel carries included.
 | `live` | 1 while it's on |
 | `intent_uri` | `intent:` link to start as it is; opens the game's channel, else Sports Trak |
 
-The link's data carries `league` (Sports Trak's id: `nhl`), `start` (UTC, ISO 8601), `state` (`pre` / `live` / `final`) and
+The link's data carries `league` (Sports Trak's id: `nhl`), `start` (UTC, ISO 8601; the day alone, `2027-03-06`, when the source gives no start time: golf, darts), `state` (`pre` / `live` / `final`) and
 `followed=1` for the viewer's own teams: `Intent.parseUri(intentUri, URI_INTENT_SCHEME).getData().getQueryParameter("start")`.
 The start time is not in `start_time_utc_millis`: a TvProvider without that column gives it back empty, and every send would
 rewrite the card.

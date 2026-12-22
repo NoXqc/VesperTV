@@ -32,5 +32,9 @@ class LauncherTodayExpiryTest {
         assertEquals(1_798_070_400_000L, LauncherLiveExpiry.startMs("2026-12-24T00:00:00.000Z"))
         assertNull(LauncherLiveExpiry.startMs("2026-12-24 00:00"))
         assertNull(LauncherLiveExpiry.startMs(null))
+        // No time known: until the end of that day, wherever the TV is.
+        val day = LauncherLiveExpiry.startMs("2027-03-06")!!
+        val noon = java.util.Calendar.getInstance().apply { clear(); set(2027, 2, 6, 12, 0) }.timeInMillis
+        assertEquals(12 * 60 * min, day - noon)
     }
 }

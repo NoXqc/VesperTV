@@ -46,8 +46,12 @@ class LauncherLiveExpiry : BroadcastReceiver() {
             else -> now + FRESH_MS
         }
 
-        /** [text]: ISO 8601 UTC, as Dart writes it. */
+        /** [text]: ISO 8601 UTC, as Dart writes it; a day alone (no time known) = the end of that day here. */
         fun startMs(text: String?): Long? {
+            if (text != null && text.length == 10) {
+                val day = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(text, ParsePosition(0)) ?: return null
+                return day.time + 24 * 60 * 60_000L
+            }
             if (text == null || text.length < 19 || !text.endsWith("Z")) return null
             // Not java.time: missing on Android 7.
             val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT)

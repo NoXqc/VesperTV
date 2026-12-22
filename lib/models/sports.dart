@@ -2124,6 +2124,17 @@ class SportsGame {
   /// and a recording run until it.
   final DateTime? lastDay;
 
+  /// The source gives a day but no start time (golf, darts, a race not timed
+  /// yet): [start] / [end] are that day at US-Eastern midnight, never an hour
+  /// to show.
+  bool get dayOnly => end != null;
+
+  /// [start]'s calendar day when [dayOnly].
+  DateTime get startDay {
+    final t = start.toUtc().subtract(const Duration(hours: 4));
+    return DateTime(t.year, t.month, t.day);
+  }
+
   /// Betting lines from the scoreboard (ESPN lists one sportsbook's), only
   /// before / during a game. Shown only with Settings > Sports Trak >
   /// Betting odds on.

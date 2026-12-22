@@ -253,6 +253,24 @@ void main() {
           isNot(contains('provider.example')));
     });
 
+    test('a day without a start time: Today, never an hour', () {
+      final g = game(GameState.pre).game;
+      final race = SportsGame(
+          id: '10',
+          league: g.league,
+          start: DateTime.utc(2027, 3, 6, 4),
+          end: DateTime.utc(2027, 3, 6, 4),
+          state: GameState.pre,
+          statusText: '',
+          home: g.home,
+          away: g.away);
+      final card = LauncherChannels.todayCard((game: race, matches: const []),
+          hideScores: false);
+      expect(card.art!['time'], 'Today');
+      expect(card.description, 'Today · NHL');
+      expect(card.linkIds['start'], '2027-03-06');
+    });
+
     test("not the live row's card", () {
       expect(
           LauncherChannels.todayCard(game(GameState.live), hideScores: false)

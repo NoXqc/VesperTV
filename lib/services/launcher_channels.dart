@@ -1090,7 +1090,9 @@ class LauncherChannels {
         (a.score?.isNotEmpty ?? false) &&
         (b.score?.isNotEmpty ?? false);
     // The feed's own text for a game to come is in its time zone.
-    final time = TimeFormat.hm.format(game.start.toLocal());
+    final time = game.dayOnly
+        ? tr('Today')
+        : TimeFormat.hm.format(game.start.toLocal());
     final status = pre ? time : game.statusText.trim();
     String side(SportsTeam t) =>
         t.abbreviation.isNotEmpty ? t.abbreviation : t.shortName;
@@ -1137,7 +1139,10 @@ class LauncherChannels {
       game: game,
       gameLink: {
         'league': game.league.id,
-        'start': game.start.toUtc().toIso8601String(),
+        // No start time known: the day alone (2027-03-06).
+        'start': game.dayOnly
+            ? game.startDay.toIso8601String().substring(0, 10)
+            : game.start.toUtc().toIso8601String(),
         'state': pre
             ? 'pre'
             : live
