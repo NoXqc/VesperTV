@@ -162,6 +162,18 @@ NASCAR Cup `racing/nascar-premier`, IndyCar `racing/irl`). Parsing in `sports_se
   button "{name} championship"; no Follow on racing rows; hidden from My Teams' Add team.
   **Not done:** UFC rankings (ESPN's are frozen ~2021: Usman P4P #1), golf points race (core API:
   600 unsorted athlete `$ref`s — top 30 would need 30 extra calls). Owner: racing only for now.
+- **MotoGP (`racing.motogp`, TheSportsDB `4407`):** added beside Formula 1 in Motorsport
+  (`SportsKind.racing`, `hasStandings: false` — free key has no riders' table). ESPN has no MotoGP.
+  `sports_db_source.dart` keeps Qualifying 2 (`Qualifying`), Sprint Race (`Sprint`) and GP (`Race`)
+  as `<place> Grand Prix` (practice and Q1 skipped like F1); parses top-5 `SportsEventEntry` lines
+  from `strResult` (kept by `slimEvents`) in both slash-delimited race/sprint and free-text
+  qualifying formats, skipping unparseable lines and stopping before appended championship
+  standings. Unannounced `00:00:00` rounds become date-only cards (`dateOnlyAtMidnight`; the source
+  has no separate TBA flag). Empty-status MotoGP events more than 4 h past start (24 h for
+  date-only) settle to `GameState.post` without ever inferring live from the clock. Capped
+  Saturdays (5 events > `dayCap`) complete through `roundUrls`. `SportsChannelLibrary` tags
+  `MOTOGP`/`MOTO GP` as `racing`, and `SportsChannelMatcher` rejects Moto2/Moto3/MotoE, classics,
+  highlights and replays for MotoGP. Tests: `test/motogp_test.dart`.
 - cdx, 2026-10-26: Boxing / WWE / AEW added to the Fighting bank on
   `codex/boxing-wrestling-events`. TheSportsDB IDs 4445/4444/4563; verified real upcoming/day
   responses, unlike ESPN boxing/wrestling endpoints (400/404). Name searches are truncated and

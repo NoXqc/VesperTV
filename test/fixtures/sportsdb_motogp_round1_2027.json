@@ -1,0 +1,44 @@
+{
+ "events": [
+  {
+   "idEvent": "2619319",
+   "strEvent": "Thailand Sprint Race",
+   "strTimestamp": "2027-03-06T00:00:00",
+   "dateEvent": "2027-03-06",
+   "strTime": "00:00:00",
+   "strStatus": "",
+   "strPostponed": "no",
+   "intRound": "1",
+   "strSeason": "2027",
+   "strHomeTeam": null,
+   "strAwayTeam": null,
+   "idHomeTeam": null,
+   "idAwayTeam": null,
+   "strVenue": "Chang International Circuit",
+   "strCity": "Buriram",
+   "strCountry": "Thailand",
+   "strResult": "",
+   "strLeague": "MotoGP"
+  },
+  {
+   "idEvent": "2619132",
+   "strEvent": "Thailand GP",
+   "strTimestamp": "2027-03-07T00:00:00",
+   "dateEvent": "2027-03-07",
+   "strTime": "00:00:00",
+   "strStatus": "",
+   "strPostponed": "no",
+   "intRound": "1",
+   "strSeason": "2027",
+   "strHomeTeam": null,
+   "strAwayTeam": null,
+   "idHomeTeam": null,
+   "idAwayTeam": null,
+   "strVenue": "Chang International Circuit",
+   "strCity": "Buriram",
+   "strCountry": "Thailand",
+   "strResult": "",
+   "strLeague": "MotoGP"
+  }
+ ]
+}
