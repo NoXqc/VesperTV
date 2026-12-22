@@ -55,6 +55,15 @@ class SportsHelper {
   /// helper", 2026-12-19: [musicRoutes]).
   static const musicVersion = 2;
 
+  /// The version that also carries the pieces of songs and trailers: they
+  /// answer only the connection that looked them up, so through the VPN they
+  /// are HTTP 403 (owner's box, VPN on, 2026-12-21). Used natively, and
+  /// only after a refusal: HelperPieceDataSource.java.
+  static const piecesVersion = 3;
+
+  /// Installed and new enough to play songs and trailers ([piecesVersion]).
+  static bool get installedForPieces => installed && _version >= piecesVersion;
+
   /// Installed and new enough for V-Musik ([musicVersion]).
   static bool get installedForMusic => installed && _version >= musicVersion;
 
@@ -62,8 +71,7 @@ class SportsHelper {
   static set debugVersion(int value) => _version = value;
 
   /// Whether the last V-Musik lookup went through the add-on (a song piece
-  /// refused after one is logged: the pieces stay on VesperTV's own
-  /// connection, owner-approved plan 2026-12-19).
+  /// refused after one needs [piecesVersion]).
   static bool lastMusicViaHelper = false;
 
   /// Whether the active network is a VPN (wording: a refusal without one is
@@ -191,8 +199,8 @@ class SportsHelper {
 /// V-Musik's (and trailers') YouTubeStreams client: the player API, the
 /// visitor id and the HLS manifests through the VPN helper when it is
 /// installed (version 2+), else (or when the add-on fails) straight from
-/// VesperTV. The song's audio pieces always go straight (they are fetched by
-/// the player, not here).
+/// VesperTV. The song's audio pieces are fetched by the player, not here
+/// (HelperPieceDataSource.java).
 class VpnHelperMusicClient extends http.BaseClient {
   VpnHelperMusicClient(this._inner);
   final http.Client _inner;

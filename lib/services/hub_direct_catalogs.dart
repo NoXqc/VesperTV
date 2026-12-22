@@ -45,11 +45,15 @@ class HubDirectCatalogs {
   }
 
   /// Builds the virtual [ArchiveCatalog] for a direct [HubCollectionSource].
-  static ArchiveCatalog catalogFor(HubCollectionSource src) => ArchiveCatalog(
+  /// Kept per source: its id is a hash of the whole query, and a Shipflix pack
+  /// has ~1,500 sources asked for on every build of the Collections page.
+  static ArchiveCatalog catalogFor(HubCollectionSource src) =>
+      _catalogs[src] ??= ArchiveCatalog(
         type: src.type == 'series' ? ArchiveType.series : ArchiveType.movie,
         id: src.directKey,
         name: src.displayName,
       );
+  static final _catalogs = Expando<ArchiveCatalog>();
 
   static const _tmdbPosterBase = 'https://image.tmdb.org/t/p/w500';
   static const _tmdbBackdropBase = 'https://image.tmdb.org/t/p/w1280';

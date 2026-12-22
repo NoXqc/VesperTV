@@ -8,8 +8,8 @@ import 'package:nox_iptv/widgets/vpn_helper_prompt.dart';
 
 /// The VPN helper (2026-12-19, was the Sports helper): owner, "make it more
 /// obvious for users to install when the connection gets refused ... V-Musik
-/// would need a similar helper". Version 2 also does V-Musik's lookups; the
-/// song's audio pieces stay on VesperTV's own connection.
+/// would need a similar helper". Version 2 also does V-Musik's lookups,
+/// version 3 the pieces the VPN is refused (HelperPieceDataSourceTest).
 void main() {
   tearDown(() {
     SportsHelper.debugSupported = null;
@@ -46,8 +46,17 @@ void main() {
           VpnHelperNeed.none);
     });
 
-    test('a version 1 helper: scores yes, V-Musik asks for the update', () {
+    test(
+        'an older helper: scores yes, V-Musik asks for the update '
+        '(2 looks songs up, but their sound is refused through the VPN)', () {
       SportsHelper.debugInstalled = true;
+      SportsHelper.debugVersion = 2;
+      expect(SportsHelper.installedForMusic, isTrue);
+      expect(VpnHelper.needFor(VpnHelperFor.music, vpnOn: true),
+          VpnHelperNeed.update);
+      SportsHelper.debugVersion = 3;
+      expect(VpnHelper.needFor(VpnHelperFor.music, vpnOn: true),
+          VpnHelperNeed.leaveOut);
       SportsHelper.debugVersion = 1;
       expect(VpnHelper.needFor(VpnHelperFor.music, vpnOn: true),
           VpnHelperNeed.update);

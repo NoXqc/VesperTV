@@ -744,12 +744,16 @@ class MusicPlayer extends ChangeNotifier {
           "The music service is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot or a VPN. Already on a VPN? Try another server."));
       return;
     }
-    // The pieces stay on VesperTV's own connection (owner-approved plan,
-    // 2026-12-19): one refused after a lookup through the VPN helper would
-    // say the VPN's address is blocked for the sound too.
+    // Looked up through the VPN helper, the sound refused through the VPN: a
+    // version 3 helper carries the sound too (HelperPieceDataSource.java), an
+    // older one needs its update; more tries or songs change nothing.
     if (SportsHelper.lastMusicViaHelper && '${e.error}'.contains('403')) {
       debugPrint('VpnHelper: song piece refused after a helper lookup '
-          '(${song.videoId}): the VPN may block the sound too');
+          '(${song.videoId}), helper ${SportsHelper.installedForPieces ? 'carries pieces' : 'too old for pieces'}');
+      if (!SportsHelper.installedForPieces) {
+        await pause();
+        if (await vpnHelperPrompt?.call() ?? false) return;
+      }
     }
     final tries = _failures[song.videoId] ?? 0;
     _failures[song.videoId] = tries + 1;

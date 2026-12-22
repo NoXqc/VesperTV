@@ -21,7 +21,8 @@ enum VpnHelperNeed {
   /// The helper isn't installed: add it.
   install,
 
-  /// An older helper (version 1, scores only) and V-Musik needs version 2.
+  /// An older helper (version 1: scores only, 2: the lookups without the
+  /// sound) and V-Musik needs version 3.
   update,
 
   /// Installed, still refused: it's inside the VPN.
@@ -40,7 +41,7 @@ class VpnHelper {
     if (!SportsHelper.installed) {
       return vpnOn ? VpnHelperNeed.install : VpnHelperNeed.none;
     }
-    if (what == VpnHelperFor.music && !SportsHelper.installedForMusic) {
+    if (what == VpnHelperFor.music && !SportsHelper.installedForPieces) {
       return VpnHelperNeed.update;
     }
     final through = what == VpnHelperFor.music
@@ -64,9 +65,9 @@ class VpnHelper {
     return switch (need) {
       VpnHelperNeed.install => scores
           ? tr("Your VPN's address is blocked by the scores service. Add the free VesperTV VPN helper: it asks for the scores on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app.")
-          : tr("Your VPN's address is blocked by the music service. Add the free VesperTV VPN helper: it looks songs up on your own connection, while VesperTV and your music stay in the VPN. Then leave it out of the VPN in your VPN app."),
+          : tr("Your VPN's address is blocked by the music service. Add the free VesperTV VPN helper: it gets songs and trailers on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app."),
       VpnHelperNeed.update => tr(
-          'Your VPN helper only does scores. Update it so V-Musik can look songs up through it too.'),
+          'Your VPN helper is an older version. Update it so songs and trailers play with your VPN on.'),
       VpnHelperNeed.leaveOut => tr(
           "The VPN helper is installed but still inside the VPN. In your VPN app, leave VesperTV VPN helper out of the VPN: look for split tunneling, apps to bypass or exclude apps."),
       VpnHelperNeed.none => '',

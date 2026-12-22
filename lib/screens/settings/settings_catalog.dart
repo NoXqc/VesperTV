@@ -2182,13 +2182,13 @@ class SettingsCatalog {
                       ? tr('VPN helper installed')
                       : tr('Add the VPN helper'),
                   help: tr(
-                      "ESPN, where Sports Trak gets its scores, and V-Musik's song lookups refuse most VPN servers. The free VesperTV VPN helper is a small separate app: leave it out of your VPN (split tunneling) and those requests skip the VPN, while VesperTV, your channels and your music stay in it. It only does that, only for VesperTV."),
+                      "ESPN, where Sports Trak gets its scores, and the service behind V-Musik and trailers refuse most VPN servers. The free VesperTV VPN helper is a small separate app: leave it out of your VPN (split tunneling) and scores, refused songs and trailers skip the VPN, while VesperTV and your channels stay in it. It only does that, only for VesperTV."),
                   value: SportsHelper.installed
                       ? tr('Leave it out of your VPN')
                       : null,
                   run: (context) async {
                     if (await SportsHelper.refresh() &&
-                        SportsHelper.installedForMusic) {
+                        SportsHelper.installedForPieces) {
                       _tell(tr(
                           'The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).'));
                       return;

@@ -1,11 +1,15 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
 import '../../utils/app_store.dart';
+import '../../utils/desktop_platform.dart' show isAppleTv;
 import '../../models/hub_collection.dart';
+import '../../services/app_preferences.dart';
 import '../../services/archive_api_service.dart';
 import '../../services/archive_service.dart';
+import '../../services/phone_pairing_service.dart' show PairingKind;
 import '../../services/storage_service.dart';
 import '../../services/stream_badges.dart';
 import '../../widgets/glass_menu.dart';
@@ -67,7 +71,8 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
     if (_busy) return;
     final service = context.read<ArchiveService>();
     final trimmed = link.trim();
-    final isRawJson = trimmed.startsWith('[') || trimmed.startsWith('{');
+    final json = HubCollection.jsonIn(trimmed);
+    final isRawJson = json != null;
     setState(() => _busy = true);
     try {
       final before = {
@@ -75,8 +80,8 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
         // Removed ones get their own switches back.
         ...service.rememberedCollectionIds,
       };
-      final n = isRawJson
-          ? await service.importCollectionsJson(trimmed)
+      final n = json != null
+          ? await service.importCollectionsJson(json)
           : await service.importCollections(trimmed);
       final fresh =
           service.collections.where((c) => !before.contains(c.id)).toList();
@@ -98,8 +103,16 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
         return;
       }
       if (!mounted) return;
-      _toast(tr(
-          '{n} collections added. They show on the Media Hub tab.', {'n': n}));
+      // Strand's tiles read TMDB with the viewer's own key: without it they
+      // are saved, but no tile shows.
+      final noKey = (context.read<StorageService?>()?.getTmdbApiKey() ?? '')
+          .trim()
+          .isEmpty;
+      _toast(noKey && service.collections.any((c) => c.needsTmdbKey)
+          ? tr(
+              'Add your TMDB API key in Settings > Media Hub > TMDB to load these tiles.')
+          : tr('{n} collections added. They show on the Media Hub tab.',
+              {'n': n}));
     } on ArchiveApiException {
       if (isRawJson) {
         if (mounted) _toast(tr('No collections in that file.'), error: true);
@@ -131,10 +144,34 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
   }
 
   Future<void> _fromPhone() async {
-    final link = await PhoneLinkScreen.open(context, title: tr('Collections'));
+    final link = await PhoneLinkScreen.open(context,
+        title: tr('Collections'), kind: PairingKind.collections);
     if (link != null && link.trim().isNotEmpty && mounted) {
       await _import(link.trim());
     }
+  }
+
+  /// The file itself, on a phone or a computer (a TV box often has no file
+  /// picker: From phone).
+  Future<void> _pickFile() async {
+    final String text;
+    try {
+      final file = await openFile();
+      if (file == null) return;
+      if (await file.length() > PairingKind.collectionsMaxChars) {
+        throw const FormatException('too big');
+      }
+      text = await file.readAsString();
+    } catch (_) {
+      if (mounted) _toast(tr("Couldn't read this file."), error: true);
+      return;
+    }
+    if (!mounted) return;
+    if (HubCollection.jsonIn(text) == null) {
+      _toast(tr('No collections in that file.'), error: true);
+      return;
+    }
+    await _import(text);
   }
 
   /// OK on a collection: its menu.
@@ -246,12 +283,27 @@ class _HubCollectionsPaneState extends State<HubCollectionsPane> {
               focusNode: _node('phone'),
               icon: Icons.qr_code_2,
               title: tr('From phone'),
-              subtitle: tr('Send the file link from your phone'),
+              subtitle: tr('Send the file or its link from your phone'),
               trailing: const SettingValue(),
               onFocusChange: (f) {
                 if (f) _say(null);
               },
               onTap: _fromPhone,
+            ),
+          if (!isAppleTv &&
+              !(context.read<AppPreferences?>()?.isTelevision ?? false))
+            SettingRow(
+              focusNode: _node('file'),
+              icon: Icons.file_open_outlined,
+              title: tr('Pick a file'),
+              subtitle: appStoreBuild
+                  ? tr('A collections file (.json)')
+                  : tr('A Nuvio or Strand collections file (.json)'),
+              trailing: const SettingValue(),
+              onFocusChange: (f) {
+                if (f) _say(null);
+              },
+              onTap: _pickFile,
             ),
           // App Store build: bring your own (the pack is a Stremio setup's).
           if (!kAppStoreBinary && !perfect && !appStoreBuild)

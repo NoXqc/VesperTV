@@ -25,6 +25,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import io.flutter.plugins.videoplayer.HelperPieceDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
@@ -76,7 +77,9 @@ class MusicService : MediaLibraryService() {
             .setConnectTimeoutMs(10_000)
             .setReadTimeoutMs(15_000)
             .setAllowCrossProtocolRedirects(true)
-        val songs = ResolvingDataSource.Factory(http) { spec -> resolve(spec) }
+        // With a VPN on, the sound the service refuses goes through the VPN helper add-on.
+        val pieces = HelperPieceDataSource.wrap(this, http)
+        val songs = ResolvingDataSource.Factory(pieces) { spec -> resolve(spec) }
         // V-Musik settings > Sound > Equalizer: in this player's audio sink only (MusicEqualizer.kt).
         player = ExoPlayer.Builder(this, MusicRenderers(this, MusicEqualizerProcessor()))
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(songs))

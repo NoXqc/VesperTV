@@ -7,8 +7,9 @@ import java.net.URI
 /**
  * What the VPN helper (was "Sports helper") will fetch: HTTPS GETs to the score sites Sports Trak
  * reads, and V-Musik's song lookups (version 2, 2026-12-19: the music service's player API, a
- * POST, its visitor id and the song's HLS manifests; never the song's audio pieces, which stay on
- * VesperTV's own connection). Nothing else. Kept apart from [FetchProvider] (no Android types) so
+ * POST, its visitor id and the song's HLS manifests). Version 3 (2026-12-21) also the pieces of
+ * those songs and trailers: they answer only the connection that looked them up, so through the VPN
+ * they are refused (VesperTV asks for them here only then). Nothing else. Kept apart from [FetchProvider] (no Android types) so
  * the JVM tests can check it.
  */
 object HelperRules {
@@ -49,6 +50,28 @@ object HelperRules {
             return if (MUSIC_PATHS[uri.rawPath] == method) uri else null
         }
         return if (host in MUSIC_GET_HOSTS && method == "GET") uri else null
+    }
+
+    /**
+     * [url] when it is a sound / picture piece of a song or trailer looked up here (VesperTV's
+     * HelperPieceDataSource.isPiece), else null.
+     */
+    fun allowedPiece(url: String?): URI? {
+        val uri = https(url) ?: return null
+        val path = uri.rawPath ?: return null
+        return if (uri.host.lowercase().endsWith(PIECE_HOSTS) &&
+            (path == PIECE_PATH || path.startsWith("$PIECE_PATH/"))
+        ) uri else null
+    }
+
+    private const val PIECE_HOSTS = ".googlevideo.com"
+    private const val PIECE_PATH = "/videoplayback"
+
+    /** The Range header for [length] bytes (-1 = the rest) [from] a place, or null for all of it. */
+    fun range(from: Long, length: Long): String? = when {
+        from < 0 || (from == 0L && length < 0) -> null
+        length > 0 -> "bytes=$from-${from + length - 1}"
+        else -> "bytes=$from-"
     }
 
     /** The [HEADERS] of [headers] (names lower-cased, values without line breaks). */

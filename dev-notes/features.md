@@ -2903,3 +2903,21 @@ small tiles too (`HubSmallTile`). Fixed in the review before the join, each with
   passes the address on, `loadMore` logs the kind of error only;
 - a kids profile got the direct tiles without a parent turning anything on: none there, like What's New;
 - a page that gave a title less than its size was asked for again and ended the list: `pageAfter` rounds up.
+
+## Collections: a real Shipflix pack (2026-12-21, `claude/box-1388`)
+Owner: "I can't add my strand collection" (396 KB: 7 rows, 99 tiles, 1,540 catalogs), "I can also import a Strand.json".
+The parser was fine; nothing that size got to it.
+- From phone took 16 KB, cut the text at 4,000 characters and removed its spaces. New `PairingKind.collections` (mode
+  'collections', 2 MB, refused rather than cut): the page picks the file (kept out of the text box: a phone crawls with
+  400 KB in it, and long copied text gets cut off) or takes pasted text / a link, and says when a file isn't complete. The
+  plain link page (Media Hub sources > From phone) takes a pasted file too. Wi-Fi only: the relay's page is untouched.
+- `HubCollection.jsonIn`: a title line or ``` around pasted JSON is fine (phone, field, Vesper AI / Manage from phone).
+  Manage from phone goes through the relay's 64 KB: a big pack there only by link.
+- Pick a file (phones, computers): `file_selector`. A TV box uses From phone.
+- No TMDB key = the import says so (its tiles stay hidden without one).
+- One query under two names in a tile (57 in this pack: "Action Series" and "Adventure Series" are one TMDB genre) made two
+  rows with one key, sharing scroll position and focus: `folderPageCatalogs` lists each once.
+- `collectionsHideRows` decoded the whole saved JSON on every tab build; it is read with `collections` now.
+  `HubDirectCatalogs.catalogFor` is kept per source (its id hashes the query).
+- Tests: collections_file_import_test (7). His own file went through the page in a real browser, picked and pasted.
+- Open: a tile's page (`HubFolderScreen`) still has the old look, its second row cut at the bottom.

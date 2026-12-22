@@ -158,6 +158,7 @@
 (function () {
   "use strict";
   var mode = "xtream";
+  var pickedFile = "";
   var $ = function (id) { return document.getElementById(id); };
 
   // Relay mode when the URL carries "#<sessionId>.<key>"; otherwise the TV
@@ -194,7 +195,10 @@
   // "wireguard" (Settings > WireGuard): a wg-quick file's text, pasted or
   // picked; sends {"mode":"wireguard"}. Wi-Fi only: it holds a private key.
   var wgKind = parts[parts.length - 1] === "wireguard";
-  if (keyKind || posterKind || stylesKind || wgKind) linkKind = true;
+  // "collections" (Media Hub sources > Collections): a Nuvio / Strand file,
+  // picked or pasted, or its link; sends {"mode":"collections"}. Wi-Fi only.
+  var collKind = parts[parts.length - 1] === "collections";
+  if (keyKind || posterKind || stylesKind || wgKind || collKind) linkKind = true;
   if (linkKind || serverKind || photoKind || smbKind) parts.pop();
   var relay = parts.length === 2 && parts[0].length >= 16 && parts[1].length >= 40;
   if (photoKind) {
@@ -279,6 +283,36 @@
       };
       document.title = "VesperTV · WireGuard";
     }
+    if (collKind) {
+      relay = false;
+      $("link-view").querySelector("h1").innerHTML = "Send collections to <span>VesperTV</span>";
+      $("link-view").querySelector(".lead").textContent = "Pick your collections file (.json, from Strand, Shipflix or Nuvio), or paste its link or its text below. It goes straight to the TV over your Wi-Fi.";
+      $("link-view").querySelector("label").textContent = "Collections file";
+      $("link").placeholder = "https://…/collections.json";
+      $("link").setAttribute("inputmode", "text");
+      // No accept list: Android greys out a .json it calls "unknown".
+      $("link-file").removeAttribute("accept");
+      $("link-file").hidden = false;
+      $("link-file").onchange = function () {
+        var file = this.files[0];
+        pickedFile = "";
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          // Not into the box: a phone crawls with 400 KB in a text field.
+          pickedFile = String(reader.result || "");
+          $("link").value = "";
+          var problem = collectionsProblem(pickedFile);
+          if (problem) { pickedFile = ""; show(problem, "err"); return; }
+          show(file.name + " (" + Math.max(1, Math.round(file.size / 1024)) + " KB) is ready. Tap Send to TV.", "ok");
+        };
+        reader.onerror = function () { show("Could not read this file.", "err"); };
+        reader.readAsText(file);
+      };
+      document.title = "VesperTV · Collections";
+    }
+    // Room for a pasted collections file (the plain link box takes one too).
+    if (collKind || !(keyKind || posterKind || stylesKind || wgKind)) $("link").removeAttribute("maxlength");
   }
   if (serverKind) {
     $("form-view").hidden = true;
@@ -376,7 +410,32 @@
     if (!res.ok) throw new Error("The TV didn't accept it (" + res.status + "). Try again.");
   }
 
+  // The JSON in a pasted text (a title line or ``` around it is fine);
+  // empty when it is a link or something else.
+  function jsonIn(text) {
+    var t = text.trim();
+    if (/^https?:\/\/\S+$/.test(t)) return "";
+    var a = t.search(/[\[{]/), b = Math.max(t.lastIndexOf("]"), t.lastIndexOf("}"));
+    return a >= 0 ? t.slice(a, b > a ? b + 1 : undefined) : "";
+  }
+  function collectionsProblem(text) {
+    var json = jsonIn(text);
+    if (!json) return "That isn't a collections file.";
+    if (json.length > 2097152) return "This file is too big (over 2 MB).";
+    try { JSON.parse(json); } catch (e) { return "This file isn't complete. If you copied the text, pick the file instead: long text gets cut off."; }
+    return "";
+  }
+
   function collectLink() {
+    var typed = $("link").value.trim();
+    if (collKind && !typed && pickedFile) return { v: 1, mode: "collections", link: jsonIn(pickedFile) };
+    if (collKind && !typed) return "Pick the file, or paste its link or its text first.";
+    if (!keyKind && !posterKind && !stylesKind && !wgKind && jsonIn(typed)) {
+      var problem = collectionsProblem(typed);
+      if (problem) return problem;
+      return { v: 1, mode: "collections", link: jsonIn(typed) };
+    }
+    if (collKind) return { v: 1, mode: "collections", link: typed.replace(/\s+/g, "") };
     if (wgKind) {
       var conf = $("link").value.trim();
       if (!conf) return "Paste the file or pick it first.";
@@ -426,7 +485,9 @@
       $("smb-view").hidden = true;
       $("photo-view").hidden = true;
       if (photoKind) $("done-hint").textContent = wallKind ? "Your wallpaper is on the TV. You can close this page." : "Your photo is on the TV. You can close this page.";
-      if (linkKind) $("done-hint").textContent = stylesKind || wgKind
+      if (linkKind) $("done-hint").textContent = data.mode === "collections"
+        ? "Your collections are being added on the TV. You can close this page."
+        : stylesKind || wgKind
         ? "Check it there, then press Import. You can close this page."
         : keyKind || posterKind
         ? "Check it there, then press Save. You can close this page."

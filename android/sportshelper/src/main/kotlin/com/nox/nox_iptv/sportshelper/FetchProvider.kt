@@ -99,12 +99,67 @@ class FetchProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (mode != "r") throw SecurityException("read only")
         checkCaller()
+        if (uri.path == "/piece") return openPiece(uri)
         val target = HelperRules.allowed(uri.getQueryParameter("u"))
             ?: throw FileNotFoundException("not a score site")
         val pipe = ParcelFileDescriptor.createReliablePipe()
         val out = pipe[1]
         Thread({ fetch(target.toString(), out) }, "sports-helper-fetch").start()
         return pipe[0]
+    }
+
+    /**
+     * Version 3: `/piece?u=<link>&from=<byte>&length=<bytes or -1>` = one piece of a song or trailer
+     * ([HelperRules.allowedPiece]); first line `<HTTP status> <length or -1>`, then its bytes.
+     */
+    private fun openPiece(uri: Uri): ParcelFileDescriptor {
+        val target = HelperRules.allowedPiece(uri.getQueryParameter("u"))
+            ?: throw FileNotFoundException("not a piece this helper fetches")
+        val from = uri.getQueryParameter("from")?.toLongOrNull() ?: 0L
+        val length = uri.getQueryParameter("length")?.toLongOrNull() ?: -1L
+        val pipe = ParcelFileDescriptor.createReliablePipe()
+        val out = pipe[1]
+        Thread({ fetchPiece(target.toString(), HelperRules.range(from, length), out) }, "vpn-helper-piece")
+            .start()
+        return pipe[0]
+    }
+
+    private fun fetchPiece(url: String, range: String?, out: ParcelFileDescriptor) {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (java.net.URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 15_000
+                instanceFollowRedirects = true
+                // The length as sent, not of an unzipped copy.
+                setRequestProperty("Accept-Encoding", "identity")
+                if (range != null) setRequestProperty("Range", range)
+            }
+            val status = connection.responseCode
+            val ok = status == 200 || status == 206
+            // Not `use`: a close in order would tell VesperTV a cut piece was whole.
+            val stream = ParcelFileDescriptor.AutoCloseOutputStream(out)
+            stream.write("$status ${if (ok) connection.contentLengthLong else 0}\n".toByteArray(Charsets.US_ASCII))
+            if (ok) {
+                val buffer = ByteArray(32 * 1024)
+                connection.inputStream.use {
+                    while (true) {
+                        val n = it.read(buffer)
+                        if (n < 0) break
+                        stream.write(buffer, 0, n)
+                    }
+                }
+            }
+            stream.close()
+        } catch (e: Exception) {
+            // Also VesperTV closing its end (another song, a seek): nothing to say then.
+            try {
+                out.closeWithError(e.javaClass.simpleName)
+            } catch (_: Exception) {
+            }
+        } finally {
+            connection?.disconnect()
+        }
     }
 
     private fun fetch(url: String, out: ParcelFileDescriptor) {

@@ -140,6 +140,7 @@ class _PhonePairPanelState extends State<PhonePairPanel> {
 
     final isLink = widget.kind.isLink;
     final isKey = widget.kind == PairingKind.apiKey;
+    final isCollections = widget.kind == PairingKind.collections;
     final saves = isKey ||
         widget.kind == PairingKind.poster ||
         widget.kind == PairingKind.badges;
@@ -161,6 +162,9 @@ class _PhonePairPanelState extends State<PhonePairPanel> {
               : widget.kind == PairingKind.styles
                   ? tr(
                       'Scan this code with your phone camera and paste a link to your style file, or the style itself — it appears here for you to check and import.')
+                  : isCollections
+                      ? tr(
+                          'Scan this code with your phone camera on the same Wi-Fi, then pick your collections file there, or paste its link or its text.')
                   : widget.kind == PairingKind.wireguard
                       ? tr(
                           'Scan this code with your phone camera on the same Wi-Fi, then paste or pick the WireGuard file there. It comes straight to this TV over your Wi-Fi, for you to check and import.')
@@ -208,6 +212,9 @@ class _PhonePairPanelState extends State<PhonePairPanel> {
                               n: 2,
                               text: isPhoto
                                   ? tr('Choose a photo and tap Send to TV.')
+                                  : isCollections
+                                      ? tr(
+                                          'Pick the file or paste it, then tap Send to TV.')
                                   : isKey
                                       ? tr('Paste the key and tap Send to TV.')
                                       : isLink
@@ -219,6 +226,9 @@ class _PhonePairPanelState extends State<PhonePairPanel> {
                               n: 3,
                               text: isPhoto
                                   ? tr('Your photo appears here automatically.')
+                                  : isCollections
+                                      ? tr(
+                                          'Your collections are added here automatically.')
                                   : saves
                                       ? tr('Check it here, then press Save.')
                                       : isLink

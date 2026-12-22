@@ -184,7 +184,10 @@ final class HttpVideoAsset extends VideoAsset {
       base = ok;
     } else {
       initialFactory.setTransferListener(stats);
-      base = initialFactory;
+      // A trailer from the music / video service with a VPN on: HelperPieceDataSource.
+      base = HelperPieceDataSource.isService(assetUrl == null ? null : Uri.parse(assetUrl))
+          ? HelperPieceDataSource.wrap(context, initialFactory)
+          : initialFactory;
     }
     DataSource.Factory http = base;
     if (stats.isProgressive()) {

@@ -1503,9 +1503,11 @@ class _AddSourceState extends State<_AddSource> {
 
   void _say(String? text) => widget.help?.value = text;
 
-  Future<void> _add() async {
+  /// [text]: what the phone sent, when it isn't for the field (a whole
+  /// collections file); else the field's.
+  Future<void> _add([String? text]) async {
     if (_adding) return;
-    final url = _link.text.trim();
+    final url = (text ?? _link.text).trim();
     if (url.isEmpty) {
       _linkFocus.requestFocus();
       return;
@@ -1518,15 +1520,21 @@ class _AddSourceState extends State<_AddSource> {
     final storage = context.read<StorageService>();
     setState(() => _adding = true);
     // A Nuvio collections file (a .json that isn't a manifest) pasted here.
-    if (links.isEmpty && HubCollection.isFileLink(url)) {
+    final json = links.isEmpty ? HubCollection.jsonIn(url) : null;
+    if (json != null || (links.isEmpty && HubCollection.isFileLink(url))) {
       String message;
       try {
         message = tr('{n} collections added. They show on the Media Hub tab.',
-            {'n': await service.importCollections(url)});
+            {
+              'n': json != null
+                  ? await service.importCollectionsJson(json)
+                  : await service.importCollections(url)
+            });
         _link.clear();
       } on ArchiveApiException {
         // Or a Nuvio badge pack (also a .json): Stream badges.
-        final badges = await StreamBadges.instance.useIfPack(url);
+        final badges =
+            json != null ? null : await StreamBadges.instance.useIfPack(url);
         if (badges != null) _link.clear();
         message = badges == null
             ? tr('No collections in that file.')
@@ -1624,8 +1632,9 @@ class _AddSourceState extends State<_AddSource> {
     final link =
         await PhoneLinkScreen.open(context, title: tr('Media Hub sources'));
     if (link == null || !mounted) return;
-    _link.text = link;
     _addFocus.requestFocus();
+    if (HubCollection.jsonIn(link) != null) return _add(link);
+    _link.text = link;
   }
 
   void _push(Widget page) =>

@@ -231,10 +231,10 @@ class HubRemote {
         final links =
             kAppStoreBinary ? const <String>[] : AddonImporter.linksIn(text);
         if (links.isEmpty) {
-          final trimmed = text.trim();
-          if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+          final json = HubCollection.jsonIn(text);
+          if (json != null) {
             try {
-              final n = await archive.importCollectionsJson(trimmed);
+              final n = await archive.importCollectionsJson(json);
               return {
                 'result': {
                   ..._list(archive, addons),

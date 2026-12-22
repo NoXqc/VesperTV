@@ -590,6 +590,17 @@ class HubCollection {
     return [for (final (_, _, c) in parsed) c];
   }
 
+  /// The collections JSON inside pasted [text] (a title line or ``` around
+  /// it is left out), or null when it is a link or anything else.
+  static String? jsonIn(String text) {
+    final t = text.trim();
+    if (RegExp(r'^\w+://\S+$').hasMatch(t)) return null;
+    final from = t.indexOf(RegExp(r'[\[{]'));
+    if (from < 0) return null;
+    final to = t.lastIndexOf(RegExp(r'[\]}]'));
+    return to > from ? t.substring(from, to + 1) : null;
+  }
+
   /// A link to a `.json` that isn't an add-on manifest: maybe a
   /// collections file (the Add field and the phone page try it as one).
   static bool isFileLink(String text) {

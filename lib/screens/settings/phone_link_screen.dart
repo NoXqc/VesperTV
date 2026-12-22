@@ -14,7 +14,8 @@ class PhoneLinkScreen extends StatefulWidget {
             kind == PairingKind.poster ||
             kind == PairingKind.badges ||
             kind == PairingKind.styles ||
-            kind == PairingKind.wireguard);
+            kind == PairingKind.wireguard ||
+            kind == PairingKind.collections);
 
   final String title;
   final PairingKind kind;

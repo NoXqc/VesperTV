@@ -73,3 +73,23 @@ would need a similar helper. Many people get refused there too."
   notice. Texts say "the music service", never the service's name.
 - Tests: vpn_helper_test (8), sports_helper_test (+1, lastRefused).
 - Not tested on a device with a VPN; the helper's `call` path not run on Android (only compiled).
+
+## Version 3: the pieces too (2026-12-21, `claude/box-1388`)
+Owner (Homatics, VPN on, helper bypassed): "VMusik + trailers won't play with my VPN on". His
+log: lookups fine through the helper, then `song piece refused after a helper lookup` on every song.
+- Cause, measured on his box the same evening (lookup on the home line; a sound and a video piece fetched from the PC =
+  home line, and from `adb shell curl` = inside the VPN): home 200, VPN **403** for both; their playlists 200 on both. So
+  version 2's rule ("a different address is redirected, not refused", measured from our VPS) doesn't hold for a VPN exit.
+- Helper 3: `FetchProvider` `/piece?u=&from=&length=` (GET, `*.googlevideo.com/videoplayback` only: `HelperRules.allowedPiece`;
+  Range passed on; first line `<status> <length or -1>`, then the bytes, no cap; a cut piece closes the pipe with an error).
+- VesperTV: vendored `HelperPieceDataSource.java` around V-Musik's source (MusicService.kt) and a trailer's (HttpVideoAsset,
+  only for an address of that service). A piece is asked directly first; a 403 with helper 3+ installed = asked again through
+  it, and the next ones go there at once for 30 min. Helper gone or refused too = the direct answer counts. logcat
+  `VesperVpnHelper`. Every other stream is untouched. `HelperPieceDataSourceTest` (7), `HelperRulesTest` (+2).
+- Prompt: V-Musik offers Update for a version below 3 (`SportsHelper.installedForPieces`), also after a 403 on the sound
+  (it used to walk the queue). Texts now say songs and trailers leave the VPN when it is refused.
+- `docs/addons/VesperTV-sports-helper.apk` = version 3 in this branch: public once it is on main. Until then the app's
+  Update button downloads version 2 again: **publish it with (or before) the app build that asks for it**.
+- Checked on the emulator with real servers (pieces forced through the helper): a song (15 pieces) and a trailer (21), and a
+  song with the helper removed. Not yet with a VPN on a box. The web-player fallback for trailers stays in the VPN.
+- "Sign in to confirm your age" on a song has nothing to do with the VPN.

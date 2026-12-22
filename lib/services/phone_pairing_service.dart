@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'home_wallpaper.dart';
 import 'profile_photos.dart';
 
@@ -72,10 +73,18 @@ enum PairingKind {
   /// wg-quick file's text in [PairingResult.link] (mode 'wireguard', up to
   /// [wireguardMaxChars]). Wi-Fi only like every kind but [playlist]: the
   /// file holds a private key and never goes through the relay.
-  wireguard;
+  wireguard,
+
+  /// Settings > Media Hub sources > Collections: a Nuvio / Strand file's
+  /// text, picked or pasted, or a link to it, in [PairingResult.link] (mode
+  /// 'collections', up to [collectionsMaxChars]). The [link] form sends a
+  /// pasted file this way too. A Shipflix pack is ~400 KB (owner,
+  /// 2026-12-21: refused by the 16 KB of the link form).
+  collections;
 
   static const stylesMaxChars = 200 * 1024;
   static const wireguardMaxChars = 32 * 1024;
+  static const collectionsMaxChars = 2 * 1024 * 1024;
 
   bool get isWifiOnly => this != playlist;
 
@@ -86,7 +95,8 @@ enum PairingKind {
       this == poster ||
       this == badges ||
       this == styles ||
-      this == wireguard;
+      this == wireguard ||
+      this == collections;
 
   /// The result `mode` this kind accepts (null = 'xtream' or 'm3u').
   String? get mode => switch (this) {
@@ -97,6 +107,7 @@ enum PairingKind {
         networkFolder => 'smb',
         styles => 'styles',
         wireguard => 'wireguard',
+        collections => 'collections',
       };
 }
 
@@ -145,7 +156,12 @@ class PairingResult {
       return t.length > max ? t.substring(0, max) : t;
     }
 
-    final mode = s('mode', 10);
+    final mode = s('mode', 20);
+    // Never cut short: half a file is no file.
+    if (mode == 'collections' &&
+        '${json['link'] ?? ''}'.length > PairingKind.collectionsMaxChars) {
+      return null;
+    }
     if (mode == 'photo') {
       final encoded = json['photo'];
       if (encoded is! String ||
@@ -178,11 +194,15 @@ class PairingResult {
           switch (mode) {
             'styles' => PairingKind.stylesMaxChars,
             'wireguard' => PairingKind.wireguardMaxChars,
+            'collections' => PairingKind.collectionsMaxChars,
             _ => 4000,
           }),
       apiKey: s('key', 200),
     );
-    if (mode == 'link' || mode == 'styles' || mode == 'wireguard') {
+    if (mode == 'link' ||
+        mode == 'styles' ||
+        mode == 'wireguard' ||
+        mode == 'collections') {
       return r.link.isNotEmpty ? r : null;
     }
     if (mode == 'smb') return r.server.isNotEmpty ? r : null;
@@ -242,11 +262,14 @@ class PhonePairingSession {
         PairingKind.tuliprox => 'tuliprox',
         PairingKind.styles => 'styles',
         PairingKind.wireguard => 'wireguard',
+        PairingKind.collections => 'collections',
       };
 
   bool _accepts(PairingResult r) => kind.mode == null
       ? r.mode == 'xtream' || r.mode == 'm3u'
-      : r.mode == kind.mode;
+      : r.mode == kind.mode ||
+          // A collections file pasted in the plain link box.
+          (kind == PairingKind.link && r.mode == 'collections');
 
   final _results = StreamController<PairingResult>.broadcast();
   Stream<PairingResult> get results => _results.stream;
@@ -351,6 +374,10 @@ class PhonePairingSession {
             // JSON escaping can grow the pasted text.
             PairingKind.styles => PairingKind.stylesMaxChars * 2,
             PairingKind.wireguard => PairingKind.wireguardMaxChars * 2,
+            // Escaped quotes and accents; [link] takes a pasted file too.
+            PairingKind.collections ||
+            PairingKind.link =>
+              PairingKind.collectionsMaxChars * 3,
             _ => 16 * 1024,
           });
       final result = body == null ? null : _decodeResult(body);
@@ -384,7 +411,7 @@ class PhonePairingSession {
   }
 
   static Future<String?> _readLimited(HttpRequest req, int max) async {
-    final bytes = <int>[];
+    final bytes = BytesBuilder(copy: false);
     var tooLarge = false;
     await for (final chunk in req.timeout(const Duration(seconds: 20))) {
       if (!tooLarge && bytes.length + chunk.length > max) {
@@ -393,9 +420,11 @@ class PhonePairingSession {
       }
       // Drain a rejected request without retaining it: cancelling its body
       // stream here closes the HTTP connection before the phone gets a 400.
-      if (!tooLarge) bytes.addAll(chunk);
+      if (!tooLarge) bytes.add(chunk);
     }
-    return tooLarge ? null : utf8.decode(bytes, allowMalformed: true);
+    return tooLarge
+        ? null
+        : utf8.decode(bytes.takeBytes(), allowMalformed: true);
   }
 
   static PairingResult? _decodeResult(String json) {

@@ -55,6 +55,28 @@ class HelperRulesTest {
     }
 
     @Test
+    fun pieces_onlyTheServicesOwn() {
+        assertNotNull(HelperRules.allowedPiece(
+            "https://rr2---sn-abc.googlevideo.com/videoplayback/id/x/itag/234/file/seg.ts"))
+        assertNotNull(HelperRules.allowedPiece(
+            "https://rr2---sn-abc.googlevideo.com/videoplayback?itag=18"))
+        assertNull(HelperRules.allowedPiece("http://rr2---sn-abc.googlevideo.com/videoplayback?itag=18"))
+        assertNull(HelperRules.allowedPiece("https://rr2---sn-abc.googlevideo.com/videoplaybackx"))
+        assertNull(HelperRules.allowedPiece("https://manifest.googlevideo.com/api/manifest/hls_variant/x"))
+        assertNull(HelperRules.allowedPiece("https://googlevideo.com.evil.test/videoplayback"))
+        assertNull(HelperRules.allowedPiece("https://provider.example/videoplayback"))
+        assertNull(HelperRules.allowedPiece(null))
+    }
+
+    @Test
+    fun range_asThePlayerAsks() {
+        assertNull(HelperRules.range(0, -1))
+        assertEquals("bytes=500-", HelperRules.range(500, -1))
+        assertEquals("bytes=500-599", HelperRules.range(500, 100))
+        assertEquals("bytes=0-99", HelperRules.range(0, 100))
+    }
+
+    @Test
     fun headers_onlyTheListedOnes() {
         val passed = HelperRules.headersToPass(mapOf(
             "Content-Type" to "application/json",

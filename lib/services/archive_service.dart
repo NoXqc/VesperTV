@@ -2207,6 +2207,7 @@ class ArchiveService extends ChangeNotifier {
 
   Object? _collectionsRaw = '';
   List<HubCollection> _collectionsParsed = const [];
+  bool _collectionsHideRows = true;
 
   /// This profile's imported collections, in their order (Settings > Media
   /// Hub sources > Collections). Parsed once per change.
@@ -2214,7 +2215,9 @@ class ArchiveService extends ChangeNotifier {
     final raw = _storage.getArchiveOptionsJson('collections');
     if (!identical(raw, _collectionsRaw)) {
       _collectionsRaw = raw;
-      final list = _collectionPrefs['list'];
+      final prefs = _collectionPrefs;
+      final list = prefs['list'];
+      _collectionsHideRows = prefs['hideRows'] != false;
       _collectionsParsed = [
         for (final c in list is List ? list : const [])
           if (HubCollection.fromJson(c) case final collection?) collection,
@@ -2225,7 +2228,13 @@ class ArchiveService extends ChangeNotifier {
 
   /// Catalogs shown in a collection leave the tab's rows (on by default:
   /// the point is less clutter).
-  bool get collectionsHideRows => _collectionPrefs['hideRows'] != false;
+  ///
+  /// Read with [collections]: the tab asks on every build, and a Shipflix
+  /// pack is ~400 KB of JSON.
+  bool get collectionsHideRows {
+    collections;
+    return _collectionsHideRows;
+  }
 
   Future<void> setCollectionsHideRows(bool on) async {
     final prefs = _collectionPrefs..['hideRows'] = on;
@@ -2556,8 +2565,20 @@ class ArchiveService extends ChangeNotifier {
   List<(ArchiveSource, ArchiveCatalog)> folderPageCatalogs(HubFolder folder) =>
       switch (_browsed[folder.id]) {
         final sc? => [sc],
-        null => [...folderCatalogs(folder), ...folderExtras(folder)],
+        // Once each: a pack can list one query under two names (Shipflix's
+        // "Action Series" and "Adventure Series" are one TMDB genre), and two
+        // rows with one key shared their scroll position and focus.
+        null => _onceEach([...folderCatalogs(folder), ...folderExtras(folder)]),
       };
+
+  static List<(ArchiveSource, ArchiveCatalog)> _onceEach(
+      List<(ArchiveSource, ArchiveCatalog)> catalogs) {
+    final seen = <String>{};
+    return [
+      for (final (s, c) in catalogs)
+        if (seen.add(_rowKey(s, c))) (s, c),
+    ];
+  }
 
   /// The catalogs of [type] the add-ons keep off the home screen
   /// ([ArchiveCatalog.homeHidden]: AIOMetadata's Home switch off = a
