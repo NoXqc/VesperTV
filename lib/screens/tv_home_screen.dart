@@ -14988,7 +14988,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (_showHistory) return _buildHistoryBrowse(playlist);
     if (_showFavorites) unawaited(playlist.ensureFavoriteCatalogLoaded());
     // Temporary diagnostic — see _buildMoviesBrowse's matching comment.
-    debugPrint('BuildShows at ${DateTime.now().toIso8601String()}');
     final groups = _withoutHiddenPlaylists(
         playlist.seriesGroups.where((g) =>
             !g.isHidden &&

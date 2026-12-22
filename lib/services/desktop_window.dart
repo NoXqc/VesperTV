@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:ffi' show Abi;
+import 'dart:ui' as ui show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -83,7 +85,10 @@ class DesktopWindow {
           '${view.physicalSize.width.toInt()}x'
           '${view.physicalSize.height.toInt()} px, scale '
           '${view.devicePixelRatio}; screen '
-          '${d.size.width.toInt()}x${d.size.height.toInt()} px');
+          '${d.size.width.toInt()}x${d.size.height.toInt()} px; drawn by '
+          // True with Impeller only.
+          '${ui.ImageFilter.isShaderFilterSupported ? 'Impeller' : 'Skia'}, '
+          '${Abi.current()}');
     } catch (e) {
       debugPrint('DesktopWindow: state failed: $e');
     }

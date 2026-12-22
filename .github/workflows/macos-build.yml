@@ -18,6 +18,14 @@ on:
         description: Attach the DMG to this release (its tag must be the commit built); empty = artifact only
         type: string
         default: ''
+      build_name:
+        description: Version shown by a test build (empty = pubspec's)
+        type: string
+        default: ''
+      build_number:
+        description: Build number of a test build (empty = pubspec's)
+        type: string
+        default: ''
   push:
     branches: [main]
 
@@ -36,10 +44,16 @@ jobs:
       - run: flutter pub get
       - name: Build macOS (release, unsigned)
         # CocoaPods is preinstalled on the runner; flutter runs pod install.
-        run: flutter build macos --release 2>&1 | tee build-macos.log; exit ${PIPESTATUS[0]}
+        run: |
+          args=()
+          [ -n "$BUILD_NAME" ] && args+=("--build-name=$BUILD_NAME")
+          [ -n "$BUILD_NUMBER" ] && args+=("--build-number=$BUILD_NUMBER")
+          flutter build macos --release ${args[@]+"${args[@]}"} 2>&1 | tee build-macos.log; exit ${PIPESTATUS[0]}
         shell: bash
         env:
           LANG: en_US.UTF-8
+          BUILD_NAME: ${{ inputs.build_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
       - name: Zip VesperTV.app
         run: |
           cd build/macos/Build/Products/Release
