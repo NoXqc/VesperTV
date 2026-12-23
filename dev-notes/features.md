@@ -3028,12 +3028,27 @@ Owner, on the Eclipse mock-up: "that could be an accent color theme more than a 
 - Not lit: the player bar's round buttons (their own accent fill), the Media Hub filter chips (ring only).
 - Tests: test/eclipse_glow_test.dart (10), focus_style_test "Eclipse". Shared Dart. Not on a box, Apple or a computer yet.
 
-### Filament (a whole look, not built): what it would cost
+### What Filament would cost (measured before it was built)
 
-Measured 2026-12-22 with a throwaway app on the Android TV emulator (1920x1080, raster ms per frame, 3 passes), Deep blue's own streak painter beside a Filament prototype. The box's own numbers are still to be taken: the stand-alone demo (`C:/Users/aarse/Filament-demo.apk`, source `C:/Users/aarse/VesperTV-filament-demo`) shows the look on a TV and takes them with OK.
+Measured 2026-12-22 with a throwaway app on the Android TV emulator (1920x1080, raster ms per frame, 3 passes), Deep blue's own streak painter beside a Filament prototype. The box's own numbers are still to be taken: the stand-alone demo shows the look on a TV and takes them with OK.
 
 - Per moving frame: shooting star 4.8, spark along the lines 4.6, focus flare 4.9, start time drawn in light 6.2, the whole lap 5.9. The same lap with live blurs (as the web mock-up draws it): 12.5, 4 frames in 10 over 16 ms. **Bake the glows, stroke the time without blur.**
 - Compact, full height (12 rows of 5 programmes): the star over today's boxes 6.0, over Filament's lines 5.5; the lap over the lines 6.1. Compact with the preview (6 rows): star over boxes 5.5, lap over lines 5.7.
 - A press in full compact: 5.7 today, 5.8 with Filament, 1 frame each; about 11 frames with a spark that runs to the focus (180 ms). On the Homatics any moving frame redraws the whole screen (21-27 ms measured for live styles, dev-notes/live-group-styles.md), so the spark must run only once the remote rests, never while stepping.
 - **On the owner's Homatics** (demo installed 2026-12-22, his OK; oxblood, 1080p, no video playing): a 2 s light run keeps 60 frames a second. The spark's second: ~6 ms a frame. The second where the start time is drawn in light: 13-16 ms, 22 at most, against 16.7 for 60 fps. When it's built, that part has to get cheaper (it re-strokes the digits three times a frame): with a channel in the preview it would go over.
 - **The same box, the measuring pages** (raster ms a frame, 2 passes; page = a stand-in, not the app's own guide): compact full height, the same star over today's boxes 11.2, over Filament's lines 6.8; the whole light run over the lines 9.8; a press 12.2 / 8.9. Compact with the preview: star over boxes 8.9, light run over lines 9.8. Owner on the TV: "Colours looks great".
+
+## Filament, a whole look (2026-12-22, `claude/filament`)
+
+Owner, from mock-ups, then a demo app on their TV: "Colours looks great", "Also add a borderless toggle for this new theme". Settings > Appearance > Look > **Filament**: off / Black / Oxblood (very dark red) / Forest (very dark green), and **Borderless** under it. Per viewer (`vesper_filament`, `vesper_filament_borderless`), synced and copied like the other looks; AI settings `filament`, `filament_borderless`; 8 languages. Never with Frost, OLED black or Deep blue (`AppPreferences.setFilament` turns them off, remembers which in `vesper_filament_before`, off puts it back).
+
+- **What it is** (`lib/utils/filament.dart`): lines instead of boxes, Anton / Archivo / Vesper Mono type (assets/fonts, OFL, Latin only: other scripts fall back), numbered groups, the open group and tab a cream block, the programme details as a poster over its start time in big outlined digits (`FilamentDetails`, `FilamentTime`).
+- **Its light** (`lib/widgets/filament_light.dart`): 450 ms after the remote last moved, then every 20 s, a spark runs from the clock along the line under the tabs, down the line beside the groups and along the row to what the remote is on; that flares, and the start time is drawn in light and cools. 2 s, one one-shot controller. A press puts it out in its own frame. None over full-screen video, under another page, over Multiview, with animations off.
+- **Focus:** `FocusLook.line` (set by `RefinedFinish.apply(line:)`): `EclipseGlow.over` draws a square outline with the baked halo in the light's colour, so every widget that Eclipse lights is covered. Refined finish is off in the TV home under it; Focus style Quiet keeps its own look.
+- **The light's colour:** the ground's own (amber, forest: brass) with Platinum and Dark / Gold, else the viewer's theme colour (`Filament.lightOf`).
+- **Where:** the TV home in columns (TVs, computers, a phone held sideways), top tabs or left column. Home and the Settings pages get the ground only; a portrait phone too. Movies / TV Shows, Media Hub, Sports Trak, V-Musik and the player keep their own look.
+- **Borderless:** no lines (`FilamentLines.color` null, column lines transparent); the focused outline stays, the spark runs where the lines were.
+- **Column lines** set to a colour by the viewer keep it; Transparent (new installs) gives way to Filament's own.
+- **Cost:** at rest as its neighbours (CPU rasterizer, whole TV home, compact: OLED black 5.8 ms, Filament black 5.4; Deep blue 21.4, oxblood 20.8). The digits' glow is one baked image and one thin stroke now (three wide strokes were 13-16 ms a frame on the Homatics). Not measured on a box since.
+- The bar is as tall as the pill (56): a shorter one left the guide's last row half cut.
+- Tests: test/filament_test.dart. Not on a box, Apple or a computer yet.

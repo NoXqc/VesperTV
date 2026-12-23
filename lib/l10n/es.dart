@@ -7171,6 +7171,21 @@ const Map<String, String> kEs = {
       "No se puede deshacer.",
   "Erase":
       "Borrar",
+  // Settings > Appearance > Look > Filament (2026-12-22).
+  "Filament":
+      "Filamento",
+  "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
+      "Líneas finas y letras grandes en lugar de recuadros, sobre negro, rojo muy oscuro o verde muy oscuro. Cuando el mando descansa, una chispa recorre las líneas hasta donde estás. Para televisores y ordenadores. Desactiva Tema escarchado, Negro OLED y Azul profundo. Solo para este perfil.",
+  "Filament off":
+      "Desactivado",
+  "Oxblood (very dark red)":
+      "Sangre de buey (rojo muy oscuro)",
+  "Forest (very dark green)":
+      "Bosque (verde muy oscuro)",
+  "Borderless":
+      "Sin líneas",
+  "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
+      "Filamento sin sus líneas entre filas, programas y columnas. La luz sigue pasando por donde estaban. Solo para este perfil.",
   // Settings > Appearance > Look > Deep blue (2026-12-18).
   "Deep blue":
       "Azul profundo",

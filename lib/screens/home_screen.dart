@@ -1,4 +1,5 @@
 import 'music/music_screen.dart' show openMusic;
+import '../widgets/filament_light.dart';
 import '../utils/phone_layout.dart';
 import '../widgets/frost_glass.dart';
 import '../widgets/baked_backdrop.dart';
@@ -2563,9 +2564,13 @@ class _HomeScreenState extends State<HomeScreen> {
     // up with it: a darker rectangle with edges behind the header (owner's
     // phone, 2026-12-19).
     final ownSky = deepBlue && !widget.embedded;
+    // Filament (utils/filament.dart): its ground the same way.
+    final ground = prefs.filamentOn;
     return Scaffold(
       backgroundColor:
-          deepBlue && widget.embedded ? Colors.transparent : Colors.black,
+          (deepBlue || ground != null) && widget.embedded
+              ? Colors.transparent
+              : Colors.black,
       body: DeepBlue(
         on: deepBlue,
         child: FrostScope(
@@ -2587,6 +2592,7 @@ class _HomeScreenState extends State<HomeScreen> {
               )
             else ...[
             if (ownSky) const DeepBlueBackdrop(),
+            if (ground != null && !widget.embedded) FilamentBackdrop(ground),
             RepaintBoundary(
               child: ListenableBuilder(
                 listenable: Listenable.merge([_focusTick, _spotUp]),

@@ -2369,6 +2369,21 @@ class StorageService {
   Future<void> setDeepBlue(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyDeepBlue), value);
 
+  /// See [AppConstants.keyFilament].
+  String getFilament() =>
+      _prefs.getString(_vk(AppConstants.keyFilament)) ?? '';
+  Future<void> setFilament(String value) =>
+      _prefs.setString(_vk(AppConstants.keyFilament), value);
+  bool getFilamentBorderless() =>
+      _prefs.getBool(_vk(AppConstants.keyFilamentBorderless)) ?? false;
+  Future<void> setFilamentBorderless(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyFilamentBorderless), value);
+  String getFilamentBefore() =>
+      _prefs.getString(_vk(AppConstants.keyFilamentBefore)) ?? '';
+  Future<void> setFilamentBefore(String value) => value.isEmpty
+      ? _prefs.remove(_vk(AppConstants.keyFilamentBefore))
+      : _prefs.setString(_vk(AppConstants.keyFilamentBefore), value);
+
   /// See [AppConstants.keyDeepBlueBefore]: '' = nothing to put back.
   String getDeepBlueBefore() =>
       _prefs.getString(_vk(AppConstants.keyDeepBlueBefore)) ?? '';

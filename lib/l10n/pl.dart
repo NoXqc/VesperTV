@@ -7016,6 +7016,21 @@ const Map<String, String> kPl = {
       "Tego nie można cofnąć.",
   "Erase":
       "Wyczyść",
+  // Settings > Appearance > Look > Filament (2026-12-22).
+  "Filament":
+      "Żarnik",
+  "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
+      "Cienkie linie i duże litery zamiast ramek, na czerni, bardzo ciemnej czerwieni lub bardzo ciemnej zieleni. Gdy pilot odpoczywa, iskra biegnie po liniach do wybranego elementu. Na telewizory i komputery. Wyłącza Motyw szronu, Czerń OLED i Głęboki błękit. Tylko dla tego profilu.",
+  "Filament off":
+      "Wyłączony",
+  "Oxblood (very dark red)":
+      "Bordo (bardzo ciemna czerwień)",
+  "Forest (very dark green)":
+      "Las (bardzo ciemna zieleń)",
+  "Borderless":
+      "Bez linii",
+  "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
+      "Żarnik bez linii między wierszami, programami i kolumnami. Światło nadal biegnie tam, gdzie były. Tylko dla tego profilu.",
   // Settings > Appearance > Look > Deep blue (2026-12-18).
   "Deep blue":
       "Głęboki błękit",

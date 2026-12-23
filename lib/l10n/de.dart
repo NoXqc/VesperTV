@@ -7078,6 +7078,21 @@ const Map<String, String> kDe = {
       "Das kann nicht rückgängig gemacht werden.",
   "Erase":
       "Löschen",
+  // Settings > Appearance > Look > Filament (2026-12-22).
+  "Filament":
+      "Filament",
+  "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
+      "Dünne Linien und große Schrift statt Kästen, auf Schwarz, sehr dunklem Rot oder sehr dunklem Grün. Ruht die Fernbedienung, läuft ein Funke die Linien entlang zu dem, was gerade ausgewählt ist. Für Fernseher und Computer. Schaltet Frost-Design, OLED-Schwarz und Tiefblau aus. Nur für dieses Profil.",
+  "Filament off":
+      "Aus",
+  "Oxblood (very dark red)":
+      "Ochsenblut (sehr dunkles Rot)",
+  "Forest (very dark green)":
+      "Wald (sehr dunkles Grün)",
+  "Borderless":
+      "Ohne Linien",
+  "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
+      "Filament ohne seine Linien zwischen Zeilen, Sendungen und Spalten. Das Licht läuft weiter dort, wo sie waren. Nur für dieses Profil.",
   // Settings > Appearance > Look > Deep blue (2026-12-18).
   "Deep blue":
       "Tiefblau",

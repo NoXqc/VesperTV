@@ -7184,6 +7184,21 @@ const Map<String, String> kIt = {
       "Non si può annullare.",
   "Erase":
       "Cancella",
+  // Settings > Appearance > Look > Filament (2026-12-22).
+  "Filament":
+      "Filamento",
+  "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
+      "Linee sottili e caratteri grandi al posto dei riquadri, su nero, rosso molto scuro o verde molto scuro. Quando il telecomando è fermo, una scintilla percorre le linee fino a dove ti trovi. Per TV e computer. Disattiva Tema smerigliato, Nero OLED e Blu notte. Solo per questo profilo.",
+  "Filament off":
+      "Disattivato",
+  "Oxblood (very dark red)":
+      "Sangue di bue (rosso molto scuro)",
+  "Forest (very dark green)":
+      "Foresta (verde molto scuro)",
+  "Borderless":
+      "Senza linee",
+  "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
+      "Filamento senza le sue linee tra righe, programmi e colonne. La luce scorre ancora dove si trovavano. Solo per questo profilo.",
   // Settings > Appearance > Look > Deep blue (2026-12-18).
   "Deep blue":
       "Blu notte",

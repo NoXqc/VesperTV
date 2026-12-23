@@ -7195,6 +7195,21 @@ const Map<String, String> kFr = {
       "Cette action est irréversible.",
   "Erase":
       "Effacer",
+  // Settings > Appearance > Look > Filament (2026-12-22).
+  "Filament":
+      "Filament",
+  "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
+      "Des lignes fines et de grandes lettres à la place des cadres, sur du noir, un rouge très foncé ou un vert très foncé. Quand la télécommande se repose, une étincelle suit les lignes jusqu'à l'élément choisi. Pour les télés et les ordinateurs. Désactive Thème givré, Noir OLED et Bleu nuit. Seulement pour ce profil.",
+  "Filament off":
+      "Désactivé",
+  "Oxblood (very dark red)":
+      "Sang-de-bœuf (rouge très foncé)",
+  "Forest (very dark green)":
+      "Forêt (vert très foncé)",
+  "Borderless":
+      "Sans lignes",
+  "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
+      "Filament sans ses lignes entre les rangées, les émissions et les colonnes. La lumière passe toujours là où elles étaient. Seulement pour ce profil.",
   // Settings > Appearance > Look > Deep blue (2026-12-18).
   "Deep blue":
       "Bleu nuit",

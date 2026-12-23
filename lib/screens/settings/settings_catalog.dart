@@ -710,6 +710,30 @@ class SettingsCatalog {
                   'The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.'),
               value: prefs.deepBlue,
               onChanged: prefs.setDeepBlue),
+          // Owner, 2026-12-22 (utils/filament.dart).
+          SettingsChoice(
+              id: 'filament',
+              icon: Icons.electric_bolt_outlined,
+              title: tr('Filament'),
+              help: tr(
+                  'Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.'),
+              options: [
+                SettingsOption('', tr('Filament off')),
+                SettingsOption('black', tr('Black')),
+                SettingsOption('oxblood', tr('Oxblood (very dark red)')),
+                SettingsOption('forest', tr('Forest (very dark green)')),
+              ],
+              selected: prefs.filament,
+              onPick: prefs.setFilament),
+          if (prefs.filament.isNotEmpty)
+            SettingsToggle(
+                id: 'filament_borderless',
+                icon: Icons.border_clear,
+                title: tr('Borderless'),
+                help: tr(
+                    'Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.'),
+                value: prefs.filamentBorderless,
+                onChanged: prefs.setFilamentBorderless),
           SettingsToggle(
               id: 'minimalist',
               icon: Icons.crop_square,

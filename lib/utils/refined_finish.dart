@@ -97,7 +97,7 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
   @override
   int get hashCode => enabled.hashCode;
 
-  static final _applied = <(ThemeData, bool, bool, bool), ThemeData>{};
+  static final _applied = <(ThemeData, bool, bool, bool, bool), ThemeData>{};
 
   /// [base] with the finish. The same inputs give the same ThemeData object:
   /// the button styles below hold closures, which never compare equal, so a
@@ -108,23 +108,25 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
   /// [quiet] = Focus style Quiet ([FocusLook]): the finish stays off (no
   /// gloss, bevel or reflection), buttons take the quiet focus, and every
   /// widget under the theme reads [FocusLook.of]. [rim] = the theme
-  /// colour's rim light (`CyberpunkPalette.rimLight`), not with [quiet].
+  /// colour's rim light (`CyberpunkPalette.rimLight`), [line] = Filament's
+  /// lit outline; neither with [quiet].
   static ThemeData apply(ThemeData base, bool enabled,
-      {bool quiet = false, bool rim = false}) {
-    final key = (base, enabled, quiet, rim);
+      {bool quiet = false, bool rim = false, bool line = false}) {
+    final key = (base, enabled, quiet, rim, line);
     final cached = _applied[key];
     if (cached != null) return cached;
     if (_applied.length >= 16) _applied.clear();
-    return _applied[key] = _apply(base, enabled && !quiet, quiet, rim);
+    return _applied[key] = _apply(base, enabled && !quiet, quiet, rim, line);
   }
 
   static ThemeData _apply(
-      ThemeData base, bool enabled, bool quiet, bool rim) {
+      ThemeData base, bool enabled, bool quiet, bool rim, bool line) {
     final result = base.copyWith(extensions: [
       ...base.extensions.values
           .where((value) => value is! RefinedFinish && value is! FocusLook),
       RefinedFinish(enabled: enabled),
-      FocusLook(quiet: quiet, rim: rim && !quiet),
+      FocusLook(
+          quiet: quiet, rim: rim && !quiet && !line, line: line && !quiet),
     ]);
     if (quiet) return _quietButtons(result);
     if (!enabled) return result;

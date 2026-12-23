@@ -619,6 +619,32 @@ final List<_AiSetting> _aiSettings = [
           'back the one it turned off (this profile).',
       (b) => b.prefs.deepBlue,
       (b, on) => b.prefs.setDeepBlue(on)),
+  // Owner, 2026-12-22 (utils/filament.dart).
+  _AiSetting(
+      'filament',
+      'look',
+      'Filament',
+      'Thin lines and big type instead of boxes, with a spark of light that '
+          'runs along the lines when the remote rests; the ground black, very '
+          'dark red or very dark green. TVs and computers. Turns Frost, OLED '
+          'black and Deep blue off; off puts back the one it turned off '
+          '(this profile).',
+      choices: const [
+        ('off', 'Off'),
+        ('black', 'Black'),
+        ('oxblood', 'Oxblood (very dark red)'),
+        ('forest', 'Forest (very dark green)'),
+      ],
+      read: (b) => b.prefs.filament.isEmpty ? 'off' : b.prefs.filament,
+      write: (b, v) async => b.prefs.setFilament(v == 'off' ? '' : '$v')),
+  _switch(
+      'filament_borderless',
+      'look',
+      'Borderless',
+      'Filament without its lines between rows, programmes and columns '
+          '(this profile; only shows with Filament on).',
+      (b) => b.prefs.filamentBorderless,
+      (b, on) => b.prefs.setFilamentBorderless(on)),
   // Owner, 2026-12-11: the guide's writing, like Settings.
   _AiSetting(
       'guide_text_color',
