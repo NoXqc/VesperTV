@@ -33,6 +33,7 @@ import 'live_start_hold.dart';
 import 'live_stream_format.dart';
 import 'playlist_session.dart';
 import 'update_parts.dart';
+import 'guide_times.dart';
 import 'playlists_here.dart';
 import 'saved_live_channels.dart';
 import 'storage_service.dart';
@@ -2917,12 +2918,33 @@ class PlaylistManager extends ChangeNotifier {
   /// guides). One list for the startup timer and the EPG settings page:
   /// the page used to rebuild it without the extra guides. A blank EPG URL
   /// on an M3U = the guides its list names ([PlaylistProfile.guideUrls]).
-  List<EpgSource> epgSources() => [
+  ///
+  /// The playlists the profile in use shows come first: their guides fill
+  /// the channels they share with other profiles' playlists, and an update
+  /// that reads them alone ([profileGuides]) leaves no gap.
+  List<EpgSource> epgSources() {
+    final shown = {for (final p in shownProfiles) p.id};
+    final here = [
+      for (final p in profiles)
+        if (PlaylistsHere.used(_storage, p)) p
+    ];
+    return [
+      for (final p in [
+        ...here.where((p) => shown.contains(p.id)),
+        ...here.where((p) => !shown.contains(p.id)),
+      ])
+        for (final url in p.guideUrls)
+          (url: url, knownChannelIds: knownChannelIdsFor(p.id)),
+    ];
+  }
+
+  /// The guides of the playlists the profile in use shows, and every guide
+  /// on this device: what a guide update reads (`EpgService.profileGuides`).
+  /// Links only, cheap: asked at every notification.
+  ProfileGuides profileGuides() => GuideTimes.of(shown: shownProfiles, here: [
         for (final p in profiles)
-          if (PlaylistsHere.used(_storage, p))
-            for (final url in p.guideUrls)
-              (url: url, knownChannelIds: knownChannelIdsFor(p.id)),
-      ];
+          if (PlaylistsHere.used(_storage, p)) p
+      ]);
 
   Set<String> knownChannelIdsFor(String playlistId) =>
       _shownGuideIds(playlistId) ?? const {};

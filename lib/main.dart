@@ -1476,7 +1476,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         ..idleEventIdsProvider = _playlistManager.idleEventChannelEpgIds
         ..beforeRefresh = _playlistManager.ensureLiveChannelsLoaded
         // Each guide's channel filter, read after the lists loaded.
-        ..guideFilters = _playlistManager.guideFilters;
+        ..guideFilters = _playlistManager.guideFilters
+        // An update reads the guides of the profile in use.
+        ..profileGuides = _playlistManager.profileGuides;
       _playlistManager.onNameEventsRead = _epgService.nameEventsRead;
       // An M3U's own guides (`#EXTM3U url-tvg`), found at a download or the
       // first launch after an update: loaded at once.
@@ -2502,6 +2504,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         PerfDiagnostics.mark('epgInit');
         _epgService.startAutoRefresh(
             _storage.getRefreshInterval(), _epgSources);
+        // Another profile, or a playlist switched on or off in this one.
+        _playlistManager.addListener(_epgService.profileGuidesChanged);
         // With the app hidden, the closed-app update runs here; on screen
         // too while nobody uses the box (BoxInUse).
         // computers / iPhone / Apple TV: the guide preview and the mini
@@ -2523,7 +2527,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             playlists: _playlistManager);
         ContentUpdates.attachApp(
           storage: _storage,
-          refreshGuide: () =>
+          refreshGuide: () => _epgService.refreshOnce(
+              _playlistManager.epgSources(),
+              due: () => ContentDue.guidesDue(_storage)),
+          refreshAllGuides: () =>
               _epgService.refreshOnce(_playlistManager.epgSources()),
           syncPlaylists: (stop) =>
               _playlistManager.runDueCatalogSync(

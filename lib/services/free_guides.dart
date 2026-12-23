@@ -579,6 +579,7 @@ class FreeGuideFill {
       debugPrint('FreeGuides: removed a guide and ${undo.length} link(s)');
     }
     await storage.setFreeGuideLinks(jsonEncode(record));
+    epg.readNext(profile.guideUrls.where((other) => other != url));
     unawaited(epg.refreshAll());
   }
 

@@ -64,6 +64,7 @@ const Map<String, SyncPart> _partPrefixes = {
   AppConstants.keyEpgCache: SyncPart.playlists,
   AppConstants.keyEpgLastUpdated: SyncPart.playlists,
   AppConstants.keyEpgRunsOut: SyncPart.playlists,
+  AppConstants.keyGuideTimes: SyncPart.playlists,
   AppConstants.keyEpgIdOverrides: SyncPart.playlists,
   AppConstants.keyChannelLinks: SyncPart.playlists,
   AppConstants.keyAutoPairedChannelLinks: SyncPart.playlists,

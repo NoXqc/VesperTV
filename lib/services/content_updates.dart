@@ -13,6 +13,7 @@ import 'box_in_use.dart';
 import 'catalog_database.dart';
 import 'content_update_time.dart';
 import 'epg_service.dart';
+import 'guide_times.dart';
 import 'guide_runs_out.dart';
 import 'playlist_manager.dart';
 import 'storage_service.dart';
@@ -172,13 +173,14 @@ class ContentUpdates {
   ///
   /// [setTime]: Update content at a set time: every playlist that updates on
   /// a schedule and the guide, due or not ([ContentUpdateRunner.force]),
-  /// through [syncAllPlaylists]. The same in-use rules (the native side
+  /// through [refreshAllGuides] and [syncAllPlaylists]. The same in-use rules (the native side
   /// tries again later). Runs one at a time: an hourly check and a set-time
   /// run arriving together go one after the other.
   @visibleForTesting
   static Future<ContentUpdateOutcome> runInApp({
     required StorageService storage,
     required Future<bool> Function() refreshGuide,
+    Future<bool> Function()? refreshAllGuides,
     required Future<(int, int)> Function(bool Function() stop) syncPlaylists,
     Future<(int, int)> Function(bool Function() stop)? syncAllPlaylists,
     bool onScreen = false,
@@ -189,7 +191,8 @@ class ContentUpdates {
     final run = previous
         .then((_) => _runInApp(
               storage: storage,
-              refreshGuide: refreshGuide,
+              refreshGuide:
+                  setTime ? (refreshAllGuides ?? refreshGuide) : refreshGuide,
               syncPlaylists: setTime
                   ? (syncAllPlaylists ?? syncPlaylists)
                   : syncPlaylists,
@@ -279,6 +282,7 @@ class ContentUpdates {
   static void attachApp({
     required StorageService storage,
     required Future<bool> Function() refreshGuide,
+    Future<bool> Function()? refreshAllGuides,
     required Future<(int, int)> Function(bool Function() stop) syncPlaylists,
     Future<(int, int)> Function(bool Function() stop)? syncAllPlaylists,
   }) {
@@ -306,6 +310,7 @@ class ContentUpdates {
       return (await runInApp(
         storage: storage,
         refreshGuide: refreshGuide,
+        refreshAllGuides: refreshAllGuides,
         syncPlaylists: syncPlaylists,
         syncAllPlaylists: syncAllPlaylists,
         onScreen: onScreen,
@@ -417,11 +422,59 @@ class ContentDue {
   /// that ([GuideRunsOut]). Owner's Homatics, 2026-12-11: a 12 h interval,
   /// a provider guide of ~10 h, the job ran every hour overnight with
   /// nothing due, and from ~08:00 a thousand channels had no programmes.
+  ///
+  /// The profile's own guides, or the first of the guides only other
+  /// profiles use ([guidesDue]).
   static DateTime? guide(StorageService storage) {
-    final hasGuide =
-        storage.getPlaylists().any(
-            (p) => PlaylistsHere.used(storage, p) && p.guideUrls.isNotEmpty);
-    if (!hasGuide) return null;
+    final guides = GuideTimes.ofDevice(storage);
+    var first = guides.own.isEmpty ? null : _ownGuide(storage);
+    for (final url in guides.all.difference(guides.own)) {
+      final at = _otherGuide(storage, url);
+      if (first == null || at.isBefore(first)) first = at;
+    }
+    return first;
+  }
+
+  /// The guides the job reads now; null = every guide (nothing is due by
+  /// itself: a run at a set time).
+  static Set<String>? guidesDue(StorageService storage, {DateTime? now}) {
+    final at = now ?? DateTime.now();
+    final guides = GuideTimes.ofDevice(storage);
+    final times = GuideTimes(storage);
+    final due = {
+      for (final url in guides.all.difference(guides.own))
+        if (!_otherGuide(storage, url).isAfter(at)) url
+    };
+    if (guides.own.isNotEmpty && !_ownGuide(storage).isAfter(at)) {
+      // One another profile's update read a moment ago is left out.
+      final old = {
+        for (final url in guides.own)
+          if (times.failed(url) != null ||
+              (times.loaded(url)?.isBefore(
+                      at.subtract(const Duration(minutes: minGuideMinutes))) ??
+                  true))
+            url
+      };
+      due.addAll(old.isEmpty ? guides.own : old);
+    }
+    return due.isEmpty ? null : due;
+  }
+
+  /// When a guide only other profiles use is due: on the same interval,
+  /// from its own time; never read here = now; after a failed try, 3 h.
+  static DateTime _otherGuide(StorageService storage, String url) {
+    final times = GuideTimes(storage);
+    final failed = times.failed(url);
+    if (failed != null) return failed.add(GuideTimes.retryAfter);
+    final last = times.loaded(url);
+    if (last == null) return _overdue;
+    final interval = guideInterval(storage);
+    final due = last.add(interval - earlyFor(interval));
+    final floor = last.add(const Duration(minutes: minGuideMinutes));
+    return due.isBefore(floor) ? floor : due;
+  }
+
+  static DateTime _ownGuide(StorageService storage) {
     final last = storage.getEpgLastUpdated();
     if (last == null) return _overdue;
     final interval = guideInterval(storage);
@@ -687,9 +740,11 @@ void contentUpdateBackgroundMain([List<String> args = const []]) {
           final service = epg = EpgService(storage)
             ..catchupDaysProvider = m.catchupDaysByEpgId
             ..beforeRefresh = m.ensureLiveChannelsLoaded
+            ..profileGuides = m.profileGuides
             ..shouldStop = () => stopReason() != null;
           await m.ensureLiveChannelsLoaded();
-          return service.refreshOnce(m.epgSources());
+          return service.refreshOnce(m.epgSources(),
+              due: setTime ? null : () => ContentDue.guidesDue(storage));
         },
         syncPlaylists: () => manager!.runDueCatalogSync(
             stop: () => stopReason() != null,

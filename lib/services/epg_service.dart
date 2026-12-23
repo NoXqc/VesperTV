@@ -17,6 +17,7 @@ import '../utils/constants.dart';
 import 'epg_database.dart';
 import 'epg_channel_info.dart';
 import 'guide_runs_out.dart';
+import 'guide_times.dart';
 import 'playlist_user_agent.dart';
 import 'programme_search.dart';
 import 'xmltv_parser.dart';
@@ -162,6 +163,110 @@ class EpgService extends ChangeNotifier {
   /// skipped (its rows stay) and retried like a failed one; an empty set =
   /// every channel hidden (skipped). Unset (tests) = the sources' own.
   Map<String, Set<String>?> Function()? guideFilters;
+
+  /// The guides of the profile in use and every guide on this device
+  /// (`PlaylistManager.profileGuides`). With it set, an update reads the
+  /// profile's alone and leaves the guides only other profiles use to the
+  /// resting device's update ([refreshOnce]), to their profile coming on
+  /// ([profileGuidesChanged]) and to [GuideTimes.leftBehind]; each guide
+  /// keeps its own time ([GuideTimes])
+  /// and [lastUpdated] is the profile's. Every update read the guide of
+  /// every playlist on the device (owner's Homatics, 2026-12-23: "5 EPG
+  /// update? Only one active playlist"). Unset (tests) = every guide, one
+  /// time for all.
+  ProfileGuides Function()? profileGuides;
+
+  late final GuideTimes _times = GuideTimes(_storage);
+
+  /// Guides the next update reads whoever's they are ([readNext]).
+  final Set<String> _asked = {};
+
+  /// The next update reads [urls] too, another profile's playlist or not:
+  /// its guides or channel links were just changed.
+  void readNext(Iterable<String> urls) =>
+      _asked.addAll(urls.where((u) => u.isNotEmpty));
+
+  /// [lastUpdated] = when the profile's guides were last read (the oldest
+  /// of them; one never read here doesn't count beside others).
+  void _followProfile() {
+    final own = profileGuides?.call().own;
+    if (own == null || own.isEmpty) return;
+    DateTime? oldest;
+    for (final url in own) {
+      final at = _times.seen(url);
+      if (at != null && (oldest == null || at.isBefore(oldest))) oldest = at;
+    }
+    if (oldest == lastUpdated) return;
+    lastUpdated = oldest;
+    unawaited(_storage.setEpgLastUpdated(oldest));
+  }
+
+  /// The guides [lastUpdated] and the timers follow now.
+  Set<String>? _followed;
+  Timer? _followTimer;
+
+  /// How long after the profile (or its playlists) changed its guides are
+  /// looked at.
+  @visibleForTesting
+  static Duration followDelay = const Duration(seconds: 2);
+
+  /// The profile in use, or the playlists it shows, may have changed: once
+  /// its guides did, they update when they are due by their own times
+  /// (another profile watched since) and the timers start again from them.
+  ///
+  /// Called at each `PlaylistManager` notification (several a second while
+  /// the catalogs load): it looks once per [followDelay], never more.
+  void profileGuidesChanged() {
+    if (profileGuides == null || _refreshTimer == null) return;
+    _followTimer ??= Timer(followDelay, () {
+      _followTimer = null;
+      unawaited(_followNow());
+    });
+  }
+
+  Future<void> _followNow() async {
+    if (setEquals(profileGuides?.call().own, _followed)) return;
+    // The update running reads another profile's guides: after it.
+    while (_running != null) {
+      try {
+        await _running;
+      } catch (_) {}
+    }
+    final sources = _sourcesProvider;
+    if (sources == null || _refreshTimer == null) return;
+    if (setEquals(profileGuides?.call().own, _followed)) return;
+    final before = lastUpdated;
+    runsOut = null;
+    unawaited(_storage.setEpgRunsOut(null));
+    startAutoRefresh(_autoInterval.inMinutes, sources);
+    _readMissing();
+    debugPrint('EpgService: the profile\'s guides changed: '
+        '${_followed?.length ?? 0} guide(s), last read '
+        '${lastUpdated == null ? 'never' : GuideRunsOut.clock(lastUpdated!)}');
+    if (lastUpdated != before) notifyListeners();
+  }
+
+  /// A guide of the profile never read here is read in a minute, one that
+  /// failed when it was last tried in 15: the profile's update may be hours
+  /// away. Not when no guide of the profile was ever read: the first update
+  /// is due at once then.
+  void _readMissing() {
+    final own = profileGuides?.call().own;
+    if (own == null || lastUpdated == null) return;
+    final never = {
+      for (final url in own)
+        if (_times.seen(url) == null) url
+    };
+    final missing = {
+      ...never,
+      for (final url in own)
+        if (_times.failed(url) != null) url
+    };
+    if (missing.isEmpty) return;
+    _scheduleRetry(missing,
+        of: own.length, after: Duration(minutes: never.isEmpty ? 15 : 1));
+    _retryMissing = true;
+  }
 
   /// How long a guide download may go without a byte arriving or a batch
   /// being stored before it counts as stalled. It used to be 10 minutes
@@ -657,6 +762,10 @@ class EpgService extends ChangeNotifier {
     _sourcesProvider = sourcesProvider;
     final interval = Duration(minutes: minutes);
     _autoInterval = interval;
+    if (profileGuides != null) {
+      _followed = profileGuides?.call().own;
+      _followProfile();
+    }
     final age = lastUpdated == null
         ? interval
         : DateTime.now().difference(lastUpdated!);
@@ -741,7 +850,12 @@ class EpgService extends ChangeNotifier {
   Future<void> _measureRunsOut({DateTime? since}) async {
     try {
       final now = DateTime.now();
-      final stops = await _db.lastStopPerChannel();
+      final own = profileGuides?.call().own;
+      final stops = [
+        for (final r in await _db.lastStopPerChannel())
+          // Another profile's guide running out is not this one's update.
+          if (own == null || own.contains(r.source)) r
+      ];
       final measured =
           GuideRunsOut.measure(stops, now, since: since)?.keepTried(runsOut);
       runsOut = measured;
@@ -790,7 +904,7 @@ class EpgService extends ChangeNotifier {
           '${at.difference(started).inMinutes} min ago');
       return false;
     }
-    await refreshAll();
+    await _refreshProfile(dueAt: at);
     return true;
   }
 
@@ -801,6 +915,8 @@ class EpgService extends ChangeNotifier {
     _runsOutTimer = null;
     _retryTimer?.cancel();
     _retryTimer = null;
+    _followTimer?.cancel();
+    _followTimer = null;
   }
 
   /// A failed refresh used to wait for the next interval tick (12 h by
@@ -819,18 +935,28 @@ class EpgService extends ChangeNotifier {
   /// The guides (URLs) the pending retry downloads again.
   Set<String> _retryUrls = const {};
 
-  void _scheduleRetry(Set<String> failedUrls, {required int of}) {
+  /// They were scheduled by [_readMissing]: one read meanwhile is left out.
+  bool _retryMissing = false;
+
+  /// [after]: that long from now instead of the failed guides' schedule.
+  void _scheduleRetry(Set<String> failedUrls,
+      {required int of, Duration? after}) {
     _retryTimer?.cancel();
     _retryTimer = null;
     _retryUrls = const {};
+    _retryMissing = false;
     if (failedUrls.isEmpty) {
       _failedRefreshes = 0;
       return;
     }
     if (_sourcesProvider == null) return;
+    _retryUrls = failedUrls;
+    if (after != null) {
+      _retryTimer = Timer(after, () => unawaited(_retryFailed()));
+      return;
+    }
     final minutes = 15 << _failedRefreshes.clamp(0, 3);
     _failedRefreshes++;
-    _retryUrls = failedUrls;
     // Hosts only: a guide link carries the account's user and password.
     final hosts = {for (final u in failedUrls) Uri.tryParse(u)?.host ?? '?'};
     debugPrint('EpgService: ${failedUrls.length} of $of guide(s) failed '
@@ -842,8 +968,22 @@ class EpgService extends ChangeNotifier {
   /// Downloads the guides that failed again ([_scheduleRetry]); the ones
   /// that loaded keep their rows and their channels.
   Future<void> _retryFailed() async {
-    final urls = _retryUrls;
+    var urls = _retryUrls;
     final provider = _sourcesProvider;
+    if (_retryMissing && urls.isNotEmpty) {
+      if (isLoading) {
+        // It may be reading them (a guide just added), or others only.
+        _scheduleRetry(urls,
+            of: urls.length, after: const Duration(minutes: 1));
+        _retryMissing = true;
+        return;
+      }
+      urls = {
+        for (final url in urls)
+          if (_times.seen(url) == null || _times.failed(url) != null) url
+      };
+      if (urls.isEmpty) return _scheduleRetry(const {}, of: 0);
+    }
     // A refresh running now schedules its own retry.
     if (isLoading || urls.isEmpty || provider == null) return;
     final sources = provider();
@@ -852,7 +992,7 @@ class EpgService extends ChangeNotifier {
       return;
     }
     // Quiet: no "Updating TV guide…" cue for one guide tried again.
-    await _runRefresh(sources, only: urls, cue: false);
+    await _runRefresh(sources, only: urls, cue: false, retry: true);
   }
 
   /// Tests: the guides the pending retry downloads again.
@@ -871,7 +1011,18 @@ class EpgService extends ChangeNotifier {
   /// [EpgDatabase.finishSync]), and running them sequentially
   /// keeps `isLoading`/`error` meaningful for whichever one is in flight.
   /// Skipped while another refresh is already running.
-  Future<void> refreshAll() async {
+  ///
+  /// With [profileGuides]: the profile's guides, then, without the cue, a
+  /// guide of another profile only when it was never read here (just added,
+  /// Clear Cache) or was asked for ([readNext]).
+  Future<void> refreshAll() => _refreshProfile();
+
+  /// [refreshAll]; [dueAt] = the timer's: a guide of the profile read a
+  /// short while ago is left out (an update cut off half way, by an app
+  /// that was closed, carries on instead of starting again; a guide another
+  /// profile's update just read), and other profiles' guides nothing read
+  /// for days join ([GuideTimes.leftBehind]).
+  Future<void> _refreshProfile({DateTime? dueAt}) async {
     if (isLoading) return;
     // No sources wired (tests): nothing to refresh, keep what's loaded.
     if (_sourcesProvider == null) return;
@@ -882,7 +1033,45 @@ class EpgService extends ChangeNotifier {
       _setFirstLoadPending(false);
       return;
     }
-    await _runRefresh(sources);
+    final guides = profileGuides?.call();
+    if (guides == null) {
+      await _runRefresh(sources);
+      return;
+    }
+    var own = guides.own;
+    final others = guides.all.difference(own);
+    // Nothing stored at all (a new or rebuilt database), whatever the times
+    // say: everyone's.
+    final empty = dueAt != null && _withData.isEmpty;
+    final join = {
+      for (final url in others)
+        if (empty ||
+            _asked.contains(url) ||
+            (dueAt == null
+                ? _times.loaded(url) == null
+                : _times.leftBehind(url, dueAt, _autoInterval)))
+          url
+    };
+    if (dueAt != null) {
+      final gap = minAutoGap(_autoInterval);
+      final due = {
+        for (final url in own)
+          if (_times.failed(url) != null ||
+              (_times.loaded(url)?.isBefore(dueAt.subtract(gap)) ?? true))
+            url
+      };
+      if (due.isNotEmpty) own = due;
+    }
+    if (own.isEmpty && join.isEmpty) {
+      _setFirstLoadPending(false);
+      return;
+    }
+    debugPrint('EpgService: this update reads ${own.length} guide(s) of the '
+        'profile${join.isEmpty ? '' : ', then ${join.length} of others'}'
+        '${others.length == join.length ? '' : '; ${others.length - join.length} only other profiles use left alone'}');
+    final only = {...own, ...join};
+    await _runRefresh(sources,
+        only: only.length == guides.all.length ? null : only, quiet: join);
   }
 
   /// Refreshes one EPG source — the entry point for every *single*-playlist
@@ -899,7 +1088,11 @@ class EpgService extends ChangeNotifier {
   /// run again: this used to give up at once ("guide=failed took=0s" every
   /// hour in Send logs), the job ended and Android 14 froze the app again
   /// mid-download, so neither finished.
-  Future<bool> refreshOnce(List<EpgSource> sources) async {
+  ///
+  /// [due]: the guides to read (`ContentDue.guidesDue`), asked once nothing
+  /// runs; null from it = all of them. Other profiles' guides show no cue.
+  Future<bool> refreshOnce(List<EpgSource> sources,
+      {Set<String>? Function()? due}) async {
     final before = lastUpdated;
     while (_running != null) {
       try {
@@ -908,8 +1101,15 @@ class EpgService extends ChangeNotifier {
     }
     if (lastUpdated != before) return true;
     if (sources.isEmpty) return false;
-    await _runRefresh(sources);
-    return lastUpdated != before;
+    final guides = profileGuides?.call();
+    if (guides == null) {
+      await _runRefresh(sources);
+      return lastUpdated != before;
+    }
+    final only = due?.call();
+    return _runRefresh(sources,
+        only: only == null || only.length == guides.all.length ? null : only,
+        quiet: (only ?? guides.all).difference(guides.own));
   }
 
   /// Guides that just became a playlist's own (its M3U names them:
@@ -954,27 +1154,54 @@ class EpgService extends ChangeNotifier {
   ///
   /// [cue]: [updating] / [loadingGuide] follow this run (the guide's
   /// "Updating TV guide…" and "Loading guide…"); false for a retry.
-  Future<void> _runRefresh(List<EpgSource> sources,
-      {bool countsAsUpdate = true, Set<String>? only, bool cue = true}) {
+  ///
+  /// [quiet]: guides only other profiles use, read after the profile's own
+  /// without the cue; a run of those alone is no update of the profile's
+  /// guide. [retry]: [_retryFailed]'s. True when a guide loaded.
+  Future<bool> _runRefresh(List<EpgSource> sources,
+      {bool countsAsUpdate = true,
+      Set<String>? only,
+      bool cue = true,
+      Set<String> quiet = const {},
+      bool retry = false}) {
     final run = _refreshSources(sources,
-        countsAsUpdate: countsAsUpdate, only: only, cue: cue);
+        countsAsUpdate: countsAsUpdate,
+        only: only,
+        cue: cue,
+        quiet: quiet,
+        retry: retry);
     _running = run;
     return run.whenComplete(() {
       if (identical(_running, run)) _running = null;
     });
   }
 
-  Future<void> _refreshSources(List<EpgSource> sources,
+  Future<bool> _refreshSources(List<EpgSource> sources,
       {required bool countsAsUpdate,
       Set<String>? only,
-      required bool cue}) async {
+      required bool cue,
+      required Set<String> quiet,
+      required bool retry}) async {
+    final inUse = profileGuides?.call().all;
+    final perGuide = inUse != null;
+    // Other profiles' guides alone: nothing the viewer sees is updating.
+    final silent = quiet.isNotEmpty &&
+        quiet.containsAll(only ??
+            {
+              for (final s in sources)
+                if (s.url.isNotEmpty) s.url
+            });
     isLoading = true;
-    if (countsAsUpdate && only == null) _lastUpdateStart = DateTime.now();
-    if (cue) updating.value = (guide: 0, guides: 0);
+    if (countsAsUpdate && !silent && !retry && (only == null || perGuide)) {
+      // Whole ms, like the saved times it is compared with.
+      _lastUpdateStart = DateTime.fromMillisecondsSinceEpoch(
+          DateTime.now().millisecondsSinceEpoch);
+    }
+    if (cue && !silent) updating.value = (guide: 0, guides: 0);
     notifyListeners();
+    var anySucceeded = false;
     try {
       await init();
-      var anySucceeded = false;
       try {
         await beforeRefresh?.call();
       } catch (e) {
@@ -1009,17 +1236,43 @@ class EpgService extends ChangeNotifier {
       var loaded = 0;
       var short = 0;
       // "2 of 5" on the guide's cue: the guides this update downloads.
-      final guides =
-          merged.keys.where((u) => only == null || only.contains(u)).length;
+      final guides = merged.keys
+          .where((u) =>
+              (only == null || only.contains(u)) && !quiet.contains(u))
+          .length;
       var guide = 0;
+      final read = <String>{};
+      // The channels this run's guides filled: theirs, whatever a later
+      // guide that isn't read now stored for them.
+      final filledNow = <String>{};
+      var ownDone = silent;
       for (final entry in merged.entries) {
         final url = entry.key;
         if (only != null && !only.contains(url)) {
-          covered.addAll(await _filledBy(url));
+          final its = await _filledBy(url);
+          covered.addAll(its);
+          final taken = its.intersection(filledNow);
+          if (taken.isNotEmpty) {
+            await _db.dropChannels(url, taken);
+            _filledBySource[url]?.removeAll(taken);
+          }
           continue;
         }
-        guide++;
-        if (cue) updating.value = (guide: guide, guides: guides);
+        if (quiet.contains(url)) {
+          if (!ownDone) {
+            // The profile's guides are in: shown now, not after the others.
+            ownDone = true;
+            _followProfile();
+            if (anySucceeded) await _reloadCaches();
+            _firstLoadPending = false;
+            if (cue) updating.value = null;
+            _syncLoadingGuide();
+            notifyListeners();
+          }
+        } else {
+          guide++;
+          if (cue) updating.value = (guide: guide, guides: guides);
+        }
         var filter = entry.value ?? const <String>{};
         if (fresh != null && fresh.containsKey(url)) {
           final shown = fresh[url];
@@ -1035,15 +1288,23 @@ class EpgService extends ChangeNotifier {
           if (shown.isEmpty) {
             debugPrint('EpgService: guide ${_hostOf(url)} skipped: every '
                 'channel of its playlist is hidden');
+            read.add(url);
             continue;
           }
           filter = shown;
         }
+        _asked.remove(url);
         final done =
             await _refreshOne(url, knownChannelIds: filter, covered: covered);
         if (done != null) {
           anySucceeded = true;
           loaded++;
+          read.add(url);
+          filledNow.addAll(_filledBySource[url] ?? const {});
+          // At once: an app closed half way carries on from here.
+          if (perGuide) {
+            await _times.mark(loaded: [url], at: started, all: inUse);
+          }
           // Loaded, but short of what it sent last time: tried again soon.
           if (done.retry) {
             failed.add(url);
@@ -1056,7 +1317,22 @@ class EpgService extends ChangeNotifier {
       debugPrint('EpgService: update took ${_secondsSince(started)} s: '
           '$loaded guide(s) loaded${short == 0 ? '' : ' ($short short)'}, '
           '${failed.length - short} failed');
-      if (countsAsUpdate) _scheduleRetry(failed, of: merged.length);
+      if (countsAsUpdate && !silent) {
+        _scheduleRetry(failed.difference(quiet), of: merged.length);
+      }
+      if (perGuide) {
+        if (!(shouldStop?.call() ?? false)) {
+          await _times.mark(
+              loaded: read,
+              // Nothing loaded at all = no connection: still due.
+              failed: anySucceeded || silent
+                  ? failed.difference(read)
+                  : const <String>{},
+              at: DateTime.now(),
+              all: inUse);
+        }
+        _followProfile();
+      }
       if (anySucceeded) {
         final now = DateTime.now();
         await _db.deleteEndedBefore(
@@ -1064,7 +1340,7 @@ class EpgService extends ChangeNotifier {
             keep: {
               for (final id in _catchupDays.keys) id: _minStopMsFor(id, now)
             });
-        if (countsAsUpdate && only == null) {
+        if (countsAsUpdate && only == null && !perGuide) {
           lastUpdated = DateTime.now();
           await _storage.setEpgLastUpdated(lastUpdated!);
         }
@@ -1074,8 +1350,10 @@ class EpgService extends ChangeNotifier {
         // The update's write-ahead log, into the file and emptied (on the
         // database's thread; never waits for a guide read).
         unawaited(_db.afterUpdate());
-        await _measureRunsOut();
-        _scheduleRunsOut();
+        if (!silent) {
+          await _measureRunsOut();
+          _scheduleRunsOut();
+        }
       }
       await _reloadCaches();
     } finally {
@@ -1090,6 +1368,7 @@ class EpgService extends ChangeNotifier {
       _syncLoadingGuide();
       notifyListeners();
     }
+    return anySucceeded;
   }
 
   /// Wipes every stored programme ("Clear Cache" in EPG settings).
@@ -1099,6 +1378,7 @@ class EpgService extends ChangeNotifier {
     lastUpdated = null;
     runsOut = null;
     unawaited(_storage.setEpgRunsOut(null));
+    if (profileGuides != null) unawaited(_storage.setGuideTimes('{}'));
     _soonRows = {};
     _soonDone.clear();
     _withData = {};
@@ -1738,6 +2018,7 @@ class EpgService extends ChangeNotifier {
     _refreshTimer?.cancel();
     _runsOutTimer?.cancel();
     _retryTimer?.cancel();
+    _followTimer?.cancel();
     _soonTimer?.cancel();
     guideRowsLoaded.dispose();
     updating.dispose();

@@ -1133,23 +1133,44 @@ class EpgDatabase {
       }
     });
     final gone = all.difference(kept).toList();
-    // Whole channels: a few dozen rows each, so only some per step.
-    const channels = 10;
-    for (var i = 0; i < gone.length; i += channels) {
-      final part = gone.sublist(
-          i, i + channels > gone.length ? gone.length : i + channels);
-      deletes.add((
-        sql: 'DELETE FROM programme WHERE channel_id IN '
-            '(${List.filled(part.length, '?').join(',')}) AND source_url = ?',
-        args: [...part, run.sourceUrl],
-        rows: chunk,
-      ));
-    }
+    deletes.addAll(_channelDeletes(run.sourceUrl, gone));
     run.removed += await _deleteInSteps(db, deletes, 'sync finish');
     run.channelsGone = gone.length;
     run.channelsKept = kept.length;
     _invalidateSports();
     return kept;
+  }
+
+  /// Deletes [sourceUrl]'s rows of [channels]: a guide before it in the
+  /// order fills them now, and it isn't read itself this time (its own next
+  /// update would delete them). Two guides' programmes in one row overlap.
+  Future<void> dropChannels(String sourceUrl, Set<String> channels) async {
+    if (channels.isEmpty) return;
+    final db = await _database;
+    await _deleteInSteps(
+        db, _channelDeletes(sourceUrl, channels.toList()), 'channels taken');
+    _invalidateSports();
+  }
+
+  /// Whole channels of one guide: a few dozen rows each, so only some per
+  /// step.
+  static List<_StepDelete> _channelDeletes(
+      String sourceUrl, List<String> channels) {
+    const perStep = 10;
+    return [
+      for (var i = 0; i < channels.length; i += perStep)
+        () {
+          final part = channels.sublist(i,
+              i + perStep > channels.length ? channels.length : i + perStep);
+          return (
+            sql: 'DELETE FROM programme WHERE channel_id IN '
+                '(${List.filled(part.length, '?').join(',')}) '
+                'AND source_url = ?',
+            args: <Object?>[...part, sourceUrl],
+            rows: stepRows,
+          );
+        }()
+    ];
   }
 
   /// Rows per commit of a big delete ([_deleteInSteps]).

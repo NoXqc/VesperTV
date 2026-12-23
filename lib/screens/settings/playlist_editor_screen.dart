@@ -30,6 +30,7 @@ class PlaylistEditorScreen extends StatefulWidget {
           ((c) => epg.lastUpdated != null && !epg.hasPrograms(c.epgId))
       ..guideChannels = epg.channelsFromSource
       ..refreshGuide = epg.refreshAll
+      ..readNext = epg.readNext
       ..guideLoading = (() => epg.isLoading);
   }
 

@@ -401,6 +401,10 @@ class AppConstants {
 
   /// When the stored guide runs out (`GuideRunsOut`), device-only.
   static const String keyEpgRunsOut = 'vesper_epg_runs_out';
+
+  /// When each TV guide was last read here (`GuideTimes`: a hash of its link
+  /// -> times), device-only.
+  static const String keyGuideTimes = 'vesper_guide_times';
   static const String keyLastChannelId = 'nox_last_channel_id';
   static const String keyLastPositionPrefix = 'nox_last_position_';
   static const String keyLastDurationPrefix = 'nox_last_duration_';

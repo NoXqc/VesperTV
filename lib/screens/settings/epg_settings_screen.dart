@@ -389,7 +389,10 @@ class _CustomEpgSectionState extends State<_CustomEpgSection> {
     // Cleared on an M3U whose list names guides: those load instead.
     final listGuides = p.playlistEpgUrls?.isNotEmpty ?? false;
     if ((url.isNotEmpty || listGuides) && p.enabled) {
-      // refreshAll walks every enabled playlist's source, this one included.
+      // refreshAll reads the profile's playlists: this one too, whoever's.
+      epg.readNext(manager.profiles
+          .where((e) => e.id == p.id)
+          .expand((e) => e.guideUrls));
       await epg.refreshAll();
     }
   }
@@ -506,8 +509,12 @@ class _ExtraGuidesState extends State<_ExtraGuides> {
     final manager = context.read<PlaylistManager>();
     final epg = context.read<EpgService>();
     await manager.updatePlaylist(widget.profile.copyWith(extraEpgUrls: urls));
-    // refreshAll reads every enabled playlist's guides again, in order.
-    if (refresh && widget.profile.enabled) unawaited(epg.refreshAll());
+    // refreshAll reads the profile's guides again, in order: this
+    // playlist's too, whoever's it is.
+    if (refresh && widget.profile.enabled) {
+      epg.readNext([...widget.profile.mainEpgUrls, ...urls]);
+      unawaited(epg.refreshAll());
+    }
   }
 
   Future<void> _add() async {

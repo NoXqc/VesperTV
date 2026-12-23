@@ -774,6 +774,7 @@ class PlaylistEditorServer extends ChangeNotifier {
         await _playlists.updatePlaylist(s.profile.copyWith(extraEpgUrls: urls));
         lastChange = s.profile.name;
         notifyListeners();
+        readNext?.call([...s.profile.mainEpgUrls, ...urls]);
         if (add != null && add.isNotEmpty) unawaited(refreshGuide?.call());
         return {'extra': urls};
       case ('GET', '/api/epg/search'):
@@ -788,7 +789,9 @@ class PlaylistEditorServer extends ChangeNotifier {
           ),
         };
       case ('POST', '/api/epg/refresh'):
-        if (_session(q['pl']) == null) return null;
+        final s = _session(q['pl']);
+        if (s == null) return null;
+        readNext?.call(s.profile.guideUrls);
         if (!(guideLoading?.call() ?? false)) unawaited(refreshGuide?.call());
         return {'ok': true};
       case ('POST', '/api/epg/link'):
@@ -812,6 +815,7 @@ class PlaylistEditorServer extends ChangeNotifier {
         }
         // The guide only keeps programmes for channels it knows: load the
         // newly linked ids once the user is done linking.
+        readNext?.call(s.profile.guideUrls);
         _guideReload?.cancel();
         _guideReload = Timer(
           const Duration(seconds: 20),
@@ -1138,6 +1142,10 @@ class PlaylistEditorServer extends ChangeNotifier {
   /// Source-aware channel directory, a full reload and loading state.
   Iterable<EpgChannelInfo> Function(String)? guideChannels;
   Future<void> Function()? refreshGuide;
+
+  /// The next [refreshGuide] reads these guides too: the playlist changed
+  /// here may be another profile's.
+  void Function(Iterable<String> urls)? readNext;
   bool Function()? guideLoading;
   Timer? _guideReload;
   bool _epgMissing(Channel c) => hasNoGuide?.call(c) ?? false;

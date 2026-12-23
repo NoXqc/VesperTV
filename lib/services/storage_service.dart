@@ -3196,8 +3196,17 @@ class StorageService {
     return raw == null ? null : DateTime.tryParse(raw);
   }
 
-  Future<void> setEpgLastUpdated(DateTime time) =>
-      _prefs.setString(AppConstants.keyEpgLastUpdated, time.toIso8601String());
+  Future<void> setEpgLastUpdated(DateTime? time) => time == null
+      ? _prefs.remove(AppConstants.keyEpgLastUpdated)
+      : _prefs.setString(
+          AppConstants.keyEpgLastUpdated, time.toIso8601String());
+
+  /// When each guide was last read here (`GuideTimes`), null before the
+  /// first update that keeps them.
+  String? getGuideTimes() => _prefs.getString(AppConstants.keyGuideTimes);
+
+  Future<void> setGuideTimes(String json) =>
+      _prefs.setString(AppConstants.keyGuideTimes, json);
 
   /// When the stored guide runs out (`GuideRunsOut.toJson`), null when
   /// never measured.
@@ -3650,6 +3659,7 @@ class StorageService {
     AppConstants.keyEpgCache,
     AppConstants.keyEpgLastUpdated,
     AppConstants.keyEpgRunsOut,
+    AppConstants.keyGuideTimes,
     AppConstants.keyLayoutMode,
     AppConstants.keyWindowsWindowed,
     AppConstants.keyWindowsBounds,
@@ -3830,6 +3840,7 @@ class StorageService {
     AppConstants.keyEpgCache,
     AppConstants.keyEpgLastUpdated,
     AppConstants.keyEpgRunsOut,
+    AppConstants.keyGuideTimes,
     AppConstants.keyPinFailCount,
     AppConstants.keyPinLockedUntil,
     AppConstants.keyCloudTransfer,
@@ -4579,6 +4590,7 @@ class StorageService {
     await _prefs.remove(AppConstants.keyEpgCache);
     await _prefs.remove(AppConstants.keyEpgLastUpdated);
     await _prefs.remove(AppConstants.keyEpgRunsOut);
+    await _prefs.remove(AppConstants.keyGuideTimes);
     await _prefs.remove(AppConstants.keyLastFullSyncAt);
     final positionKeys = _prefs
         .getKeys()

@@ -21,8 +21,13 @@ Future<void> _saveGuideLog(VesperToolbox box, GuideLinkLog log) =>
     box.storage.setAiGuideUndo(log.encode());
 
 /// The one playlist an action is about ([name]: name or id).
-PlaylistSession _guideSession(VesperToolbox box, String name) =>
-    _editorSessions(box, name, allowAll: false).single;
+PlaylistSession _guideSession(VesperToolbox box, String name) {
+  final s = _editorSessions(box, name, allowAll: false).single;
+  // A guide update after a change reads its guides, another profile's
+  // playlist or not.
+  box.epg.readNext(s.profile.guideUrls);
+  return s;
+}
 
 /// A channel guide matching works on: shown in Live TV, not a divider row
 /// or a dated event channel ("NBA 01: Nuggets @ 7 Nov 7:00 PM", its guide
@@ -778,6 +783,9 @@ Future<Map<String, Object?>> _guideUndo(VesperToolbox box,
     }
     for (final e in linkPlans.entries) {
       await e.key.restoreEpgIdOverrides(e.value);
+    }
+    for (final s in {...guidePlans.keys, ...linkPlans.keys}) {
+      box.epg.readNext(s.profile.guideUrls);
     }
     _reloadGuideSoon(box);
   }
