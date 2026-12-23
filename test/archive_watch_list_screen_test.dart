@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/archive_models.dart';
@@ -10,6 +11,8 @@ import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/vesper_ai/watch_list.dart';
 import 'package:nox_iptv/utils/constants.dart';
+import 'package:nox_iptv/utils/poster_look.dart';
+import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -152,6 +155,146 @@ void main() {
     await tester.pumpAndSettle();
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'hub-watch-movie-0');
     expect(tester.getTopLeft(title).dy, top);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Owner photo, 2026-12-23 (his cards: size 130 %, width +10 %): the row cut
+  // the top off the focused movie, its frame and its tags.
+  for (final (name, look) in const [
+    ('the usual cards', PosterLook()),
+    ('bigger, wider cards', PosterLook(sizeStep: 6, widthStep: 8)),
+    ('the biggest cards', PosterLook(sizeStep: 8, heightStep: 12)),
+  ]) {
+    testWidgets('the focused card is whole on every side: $name',
+        (tester) async {
+      tester.view.physicalSize = const Size(960, 540);
+      tester.view.devicePixelRatio = 1;
+      PosterLook.current = look;
+      addTearDown(tester.view.reset);
+      addTearDown(() => PosterLook.current = PosterLook.standard);
+      SharedPreferences.setMockInitialValues({
+        AppConstants.keyArchiveSources: jsonEncode([_source.toJson()])
+      });
+      final storage = StorageService();
+      await storage.init();
+      final service = ArchiveService(storage, cache: _Cache());
+      addTearDown(service.dispose);
+      for (var i = 0; i < 12; i++) {
+        await WatchList.instance.add(
+            storage,
+            WatchListItem(
+                hub: HubTitle(
+                    'https://source.example/manifest.json',
+                    ArchiveMeta(
+                        id: 'own:$i',
+                        type: ArchiveType.movie,
+                        name: 'Movie $i'))));
+      }
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider.value(value: storage),
+          ChangeNotifierProvider.value(value: service),
+        ],
+        child: const MaterialApp(home: ArchiveWatchListScreen()),
+      ));
+      await tester.pumpAndSettle();
+
+      void whole(int i) {
+        expect(FocusManager.instance.primaryFocus?.debugLabel,
+            'hub-watch-movie-$i');
+        final card = FocusManager.instance.primaryFocus!.context!
+            .findAncestorWidgetOfExactType<PosterCard>()!;
+        final poster = find
+            .descendant(
+                of: find.byWidget(card), matching: find.byType(Container))
+            .first;
+        final box = tester.renderObject<RenderBox>(poster);
+        // As drawn: with the zoom.
+        final drawn = MatrixUtils.transformRect(
+            box.getTransformTo(null), Offset.zero & box.size);
+        expect(drawn.height, greaterThan(box.size.height * 1.09),
+            reason: 'zoomed');
+        // Every clip above it lets all of it through.
+        RenderObject child = box;
+        for (var up = box.parent; up != null; up = up.parent) {
+          // A custom clip only says its own box there: ask it.
+          final clip = up is RenderClipRect && up.clipper != null
+              ? up.clipper!.getClip(up.size)
+              : up.describeApproximatePaintClip(child);
+          if (clip != null) {
+            final seen =
+                MatrixUtils.transformRect(up.getTransformTo(null), clip);
+            final cut = '$up cuts card $i: $drawn in $seen';
+            expect(seen.top, lessThanOrEqualTo(drawn.top), reason: cut);
+            expect(seen.left, lessThanOrEqualTo(drawn.left), reason: cut);
+            expect(seen.right, greaterThanOrEqualTo(drawn.right), reason: cut);
+          }
+          child = up;
+        }
+        // And it stays clear of the row's title.
+        expect(
+            drawn.top,
+            greaterThanOrEqualTo(
+                tester.getBottomLeft(find.text('Movies (12)')).dy));
+      }
+
+      whole(0);
+      for (var i = 1; i < 12; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        whole(i);
+      }
+      for (var i = 10; i >= 0; i--) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        whole(i);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Down from a card far to the right lands in the TV Shows',
+      (tester) async {
+    tester.view.physicalSize = const Size(960, 540);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      AppConstants.keyArchiveSources: jsonEncode([_source.toJson()])
+    });
+    final storage = StorageService();
+    await storage.init();
+    final service = ArchiveService(storage, cache: _Cache());
+    addTearDown(service.dispose);
+    for (final type in [ArchiveType.movie, ArchiveType.series]) {
+      for (var i = 0; i < 20; i++) {
+        await WatchList.instance.add(
+            storage,
+            WatchListItem(
+                hub: HubTitle(
+                    'https://source.example/manifest.json',
+                    ArchiveMeta(
+                        id: 'own:${type.name}$i',
+                        type: type,
+                        name: '${type.name} $i'))));
+      }
+    }
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        Provider.value(value: storage),
+        ChangeNotifierProvider.value(value: service),
+      ],
+      child: const MaterialApp(home: ArchiveWatchListScreen()),
+    ));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 19; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+    }
+    expect(
+        FocusManager.instance.primaryFocus?.debugLabel, 'hub-watch-movie-19');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'hub-watch-show-19');
     expect(tester.takeException(), isNull);
   });
 }
