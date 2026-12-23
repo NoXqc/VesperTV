@@ -1304,6 +1304,7 @@ const Map<String, String> kDe = {
   "Blue": "Blau",
   "Dark / Gold": "Dunkel / Gold",
   "Graphite": "Graphit",
+  "Eclipse": "Eklipse",
   "Focus style": "Fokus-Stil",
   "Standard": "Standard",
   "Quiet": "Dezent",

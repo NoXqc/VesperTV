@@ -62,7 +62,8 @@ class _TvAppBarButtonState extends State<TvAppBarButton> {
     final ring = quiet
         ? const BorderSide(
             color: FocusLook.outline, width: FocusLook.outlineWidth)
-        : BorderSide(color: scheme.primary, width: 2);
+        : FocusLook.ring(
+            context, BorderSide(color: scheme.primary, width: 2));
     final focusedShape =
         isIcon ? CircleBorder(side: ring) : StadiumBorder(side: ring);
 
@@ -131,7 +132,9 @@ class _TvAppBarButtonState extends State<TvAppBarButton> {
           child: InkWell(
             focusNode: widget.focusNode,
             customBorder: shape,
-            focusColor: quiet ? Colors.transparent : null,
+            focusColor: quiet || FocusLook.rimOf(context)
+                ? Colors.transparent
+                : null,
             onTap: widget.onTap,
             onFocusChange: (f) => setState(() => _focused = f),
             child: Padding(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/eclipse_glow.dart';
 import '../l10n/l10n.dart';
 import '../services/app_preferences.dart';
 import '../utils/desktop_platform.dart';
@@ -370,11 +371,14 @@ class _DetailPillButtonState extends State<DetailPillButton> {
                 (_focused ? 0 : 1.3),
             vertical: (widget.compact ? 7 : 9) * s + (_focused ? 0 : 1.3),
           ),
-          decoration: detailFocusDecoration(scheme,
+          decoration: EclipseGlow.over(
+              context,
               focused: _focused,
-              selected: widget.selected,
-              emphasized: widget.emphasized,
-              radius: radius),
+              detailFocusDecoration(scheme,
+                  focused: _focused,
+                  selected: widget.selected,
+                  emphasized: widget.emphasized,
+                  radius: radius)),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

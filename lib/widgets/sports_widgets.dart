@@ -488,7 +488,8 @@ class _RedZonePillState extends State<RedZonePill>
                             ),
                           ]),
                         ),
-                        focused: _focused),
+                        focused: _focused,
+                        keepFill: true),
                     child: child,
                   ),
                 );

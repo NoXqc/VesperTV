@@ -64,7 +64,8 @@ class _ModeButtonState extends State<ModeButton> {
         ? (quiet
             ? const BorderSide(
                 color: FocusLook.outline, width: FocusLook.outlineWidth)
-            : BorderSide(color: scheme.primary, width: 2))
+            : FocusLook.ring(
+                context, BorderSide(color: scheme.primary, width: 2)))
         : BorderSide(
             color: widget.selected && !quiet ? scheme.primary : scheme.outline,
             width: widget.selected && !quiet ? 1.5 : 1);
@@ -128,7 +129,9 @@ class _ModeButtonState extends State<ModeButton> {
             focusNode: widget.focusNode,
             autofocus: widget.autofocus,
             borderRadius: BorderRadius.circular(8),
-            focusColor: quiet ? Colors.transparent : null,
+            focusColor: quiet || FocusLook.rimOf(context)
+                ? Colors.transparent
+                : null,
             onTap: widget.onTap,
             onFocusChange: (f) => setState(() => _focused = f),
             child: Padding(

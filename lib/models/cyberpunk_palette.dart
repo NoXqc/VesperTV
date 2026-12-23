@@ -15,7 +15,12 @@ class CyberpunkPalette {
     this.trueBlack = false,
     this.vivid = false,
     this.surface,
+    this.rimLight = false,
   });
+
+  /// Eclipse: what the remote is on is lit from behind (a ring of light and
+  /// a halo, `utils/eclipse_glow.dart`) instead of the accent sheen.
+  final bool rimLight;
 
   /// A seeded duo-tone palette (gradient background like Neon Purple) whose
   /// [primary] is used as-is instead of `ColorScheme.fromSeed`'s tone — the

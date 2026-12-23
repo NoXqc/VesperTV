@@ -126,6 +126,7 @@ const _themes = [
   ('blue', 'blue'),
   ('graphite', 'graphite'),
   ('dark_gold', 'dark_gold'),
+  ('eclipse', 'eclipse'),
 ];
 
 final List<_AiSetting> _aiSettings = [

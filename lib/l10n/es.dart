@@ -1360,6 +1360,7 @@ const Map<String, String> kEs = {
   'Blue': "Azul",
   'Dark / Gold': "Negro / Oro",
   "Graphite": "Grafito",
+  "Eclipse": "Eclipse",
   "Focus style": "Estilo del foco",
   "Standard": "Estándar",
   "Quiet": "Discreto",

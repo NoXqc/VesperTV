@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../utils/eclipse_glow.dart';
 import '../utils/poster_look.dart';
 import 'dart:async';
 import '../models/archive_library.dart';
@@ -4833,8 +4834,11 @@ class _RailTileState extends State<_RailTile> {
         borderRadius: BorderRadius.circular(10),
         child: Container(
           padding: const EdgeInsets.all(10),
-          decoration: detailFocusDecoration(scheme,
-              focused: _focused, selected: widget.selected, radius: 10),
+          decoration: EclipseGlow.over(
+              context,
+              focused: _focused,
+              detailFocusDecoration(scheme,
+                  focused: _focused, selected: widget.selected, radius: 10)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(widget.icon, size: 20, color: fg),
             const SizedBox(width: 10),

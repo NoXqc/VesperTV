@@ -201,7 +201,8 @@ class MinimalGlassFocus extends StatelessWidget {
             // behind a group row it only blurred the column's own smooth
             // glass (native video can't be blurred at all). CLAUDE.md §10
             // rule 13, 2026-11-13.
-            child: active
+            // Eclipse: its own light is under the child (EclipseGlow).
+            child: active && !FocusLook.rimOf(context)
                 ? DecoratedBox(
                     // Focus style Quiet never gets here with Refined finish
                     // on (RefinedFinish.apply turns it off), but a caller
@@ -329,7 +330,8 @@ ThemeData _tvTheme(CyberpunkPalette palette, bool refinedFinish, bool quiet) {
             IconButtonThemeData(style: _tvButtonStyle(scheme, isIcon: true)),
       ),
       refinedFinish,
-      quiet: quiet);
+      quiet: quiet,
+      rim: palette.rimLight);
 }
 
 /// Every palette now gets the same border + accent-colored text focus

@@ -1367,6 +1367,7 @@ const Map<String, String> kFr = {
   'Blue': "Bleu",
   'Dark / Gold': "Noir / Or",
   "Graphite": "Graphite",
+  "Eclipse": "Éclipse",
   "Focus style": "Style du focus",
   "Standard": "Standard",
   "Quiet": "Discret",

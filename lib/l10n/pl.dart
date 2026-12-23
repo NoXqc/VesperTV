@@ -1304,6 +1304,7 @@ const Map<String, String> kPl = {
   "Blue": "Niebieski",
   "Dark / Gold": "Ciemny / Złoty",
   "Graphite": "Grafit",
+  "Eclipse": "Zaćmienie",
   "Focus style": "Styl zaznaczenia",
   "Standard": "Standardowy",
   "Quiet": "Stonowany",

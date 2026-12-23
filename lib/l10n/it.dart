@@ -1362,6 +1362,7 @@ const Map<String, String> kIt = {
   'Blue': "Blu",
   'Dark / Gold': "Nero / Oro",
   "Graphite": "Grafite",
+  "Eclipse": "Eclissi",
   "Focus style": "Stile del focus",
   "Standard": "Standard",
   "Quiet": "Discreto",

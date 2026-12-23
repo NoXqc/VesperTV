@@ -105,6 +105,29 @@ void main() {
     });
   });
 
+  // Owner, 2026-12-22: the Eclipse mock-up as a theme colour.
+  group('Eclipse', () {
+    final eclipse =
+        AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == 'eclipse');
+
+    test('copper on pure black, as given', () {
+      final scheme = buildPaletteColorScheme(eclipse, Brightness.dark);
+      expect(scheme.surface, Colors.black);
+      expect(scheme.primary, eclipse.primary);
+      expect(scheme.tertiary, eclipse.primary);
+      expect(scheme.surfaceTint, Colors.transparent);
+      expect(_contrast(scheme.primary, scheme.surface), greaterThan(7));
+      expect(_contrast(scheme.onPrimary, scheme.primary), greaterThan(7));
+    });
+
+    test('not mistaken for Dark / Gold', () {
+      final gold = AppConstants.cyberpunkPalettes
+          .firstWhere((p) => p.id == 'dark_gold');
+      double hue(Color c) => HSLColor.fromColor(c).hue;
+      expect(hue(gold.primary) - hue(eclipse.primary), greaterThan(12));
+    });
+  });
+
   // CLAUDE.md §10 frame rules (2): the TV home builds its ThemeData again
   // on every build; the finished theme must stay the same object.
   test('a theme built again with Quiet is the same object', () {
@@ -120,7 +143,7 @@ void main() {
   });
 
   group('Quiet contrast from across the room', () {
-    for (final palette in ['dark_gold', 'graphite']) {
+    for (final palette in ['dark_gold', 'graphite', 'eclipse']) {
       test(palette, () {
         final p =
             AppConstants.cyberpunkPalettes.firstWhere((x) => x.id == palette);

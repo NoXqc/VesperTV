@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../utils/eclipse_glow.dart';
 import '../models/hub_collection.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/image_urls.dart';
@@ -116,22 +117,27 @@ class _CollectionTileState extends State<CollectionTile> {
                   Container(
                     width: width,
                     height: PosterCard.posterHeight,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade900,
-                      borderRadius: radius,
-                      border: _focused
-                          ? Border.all(color: scheme.primary, width: 3)
-                          : null,
-                      boxShadow: GlassBlur.shadows(_focused
-                          ? [
-                              BoxShadow(
-                                color: scheme.primary.withValues(alpha: 0.45),
-                                blurRadius: 18,
-                                spreadRadius: 1,
-                              ),
-                            ]
-                          : null),
-                    ),
+                    decoration: EclipseGlow.over(
+                        context,
+                        focused: _focused,
+                        artwork: true,
+                        BoxDecoration(
+                          color: Colors.grey.shade900,
+                          borderRadius: radius,
+                          border: _focused
+                              ? Border.all(color: scheme.primary, width: 3)
+                              : null,
+                          boxShadow: GlassBlur.shadows(_focused
+                              ? [
+                                  BoxShadow(
+                                    color:
+                                        scheme.primary.withValues(alpha: 0.45),
+                                    blurRadius: 18,
+                                    spreadRadius: 1,
+                                  ),
+                                ]
+                              : null),
+                        )),
                     clipBehavior: Clip.antiAlias,
                     child: Stack(
                       fit: StackFit.expand,
