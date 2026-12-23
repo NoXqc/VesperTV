@@ -747,6 +747,7 @@ const Map<String, String> kUk = {
   "GP": "І",
   "GD": "РМ",
   "PTS": "О",
+  "OTW": "ВО",
   "OTL": "ПО",
   "DIFF": "РІЗН",
   "STRK": "СЕР",

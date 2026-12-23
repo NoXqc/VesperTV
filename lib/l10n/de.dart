@@ -751,6 +751,7 @@ const Map<String, String> kDe = {
   "GP": "Sp",
   "GD": "TD",
   "PTS": "Pkt",
+  "OTW": "OTS",
   "OTL": "OTN",
   "DIFF": "Diff",
   "STRK": "Serie",

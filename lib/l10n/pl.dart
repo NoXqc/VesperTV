@@ -753,6 +753,7 @@ const Map<String, String> kPl = {
   "GP": "M",
   "GD": "RB",
   "PTS": "PKT",
+  "OTW": "WD",
   "OTL": "PD",
   "DIFF": "RÓŻ",
   "STRK": "SER",

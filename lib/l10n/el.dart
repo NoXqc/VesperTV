@@ -771,6 +771,7 @@ const Map<String, String> kEl = {
   "GP": "ΑΓ",
   "GD": "ΔΤ",
   "PTS": "ΒΑΘ",
+  "OTW": "ΝΠ",
   "OTL": "ΗΠ",
   "DIFF": "ΔΙΑΦ",
   "STRK": "ΣΕΡΙ",
