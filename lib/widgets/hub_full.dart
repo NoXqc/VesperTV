@@ -19,6 +19,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 
+import '../utils/eclipse_glow.dart';
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import '../utils/focus_look.dart';
@@ -471,13 +472,16 @@ class _HubFullCardState extends State<HubFullCard> {
               },
               child: Container(
                 foregroundDecoration: _focused
-                    ? BoxDecoration(
-                        borderRadius: radius,
-                        border: Border.all(
-                            color: FocusLook.of(context)
-                                ? Colors.white
-                                : scheme.primary,
-                            width: 3))
+                    ? EclipseGlow.over(
+                        context,
+                        artwork: true,
+                        BoxDecoration(
+                            borderRadius: radius,
+                            border: Border.all(
+                                color: FocusLook.of(context)
+                                    ? Colors.white
+                                    : scheme.primary,
+                                width: 3)))
                     : null,
                 decoration: BoxDecoration(
                     color: const Color(0xFF17140F), borderRadius: radius),

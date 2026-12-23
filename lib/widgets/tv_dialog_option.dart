@@ -50,7 +50,9 @@ class _TvDialogOptionState extends State<TvDialogOption> {
         autofocus: widget.autofocus,
         onTap: widget.onPressed,
         borderRadius: BorderRadius.circular(10),
-        focusColor: quiet ? Colors.transparent : null,
+        focusColor: quiet || FocusLook.rimOf(context)
+            ? Colors.transparent
+            : null,
         onFocusChange: (f) {
           setState(() => _focused = f);
           if (f) {

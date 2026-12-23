@@ -18,6 +18,7 @@ import '../widgets/glass_menu.dart';
 import '../widgets/group_icon_picker.dart';
 import '../widgets/group_icon_view.dart';
 import '../widgets/group_multi_pick.dart';
+import '../utils/eclipse_glow.dart';
 import '../utils/focus_look.dart';
 import '../utils/frost_look.dart';
 import '../widgets/frost_bake.dart';
@@ -9792,7 +9793,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       data: RefinedFinish.apply(
           ThemeData(colorScheme: darkScheme, useMaterial3: true),
           prefs.refinedFinish,
-          quiet: prefs.quietFocus),
+          quiet: prefs.quietFocus,
+          rim: prefs.palette.rimLight),
       // Back walks out one column at a time — content -> groups -> tabs —
       // and only exits the app from the tabs column (it used to exit
       // straight from anywhere, including deep inside the guide).
@@ -12443,17 +12445,38 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Live list's highlight (cleared when focus leaves it) wins over the
   /// Timeline guide's.
   Widget _idlePreview() {
-    final nothing = Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.tv_off, color: Colors.white54),
-          const SizedBox(height: 6),
-          Text(tr('Nothing playing'),
-              style: const TextStyle(color: Colors.white70)),
-        ],
-      ),
-    );
+    final words = Text(tr('Nothing playing'),
+        style: const TextStyle(color: Colors.white70));
+    final nothing = context.read<AppPreferences>().rimLight
+        // Eclipse's own sign. Behind the full-screen guide it sits in the
+        // free upper part: centred, the words ran into the guide's hours.
+        ? LayoutBuilder(
+            builder: (context, box) => Padding(
+              padding: EdgeInsets.only(
+                  bottom: box.maxHeight > 320 ? box.maxHeight * 0.3 : 0),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const SizedBox(height: 8),
+                    const EclipseSign(),
+                    const SizedBox(height: 22),
+                    words,
+                  ]),
+                ),
+              ),
+            ),
+          )
+        : Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.tv_off, color: Colors.white54),
+                const SizedBox(height: 6),
+                words,
+              ],
+            ),
+          );
     return ListenableBuilder(
       listenable: Listenable.merge([_guideFocus, _liveListFocused]),
       builder: (context, _) {
@@ -15616,7 +15639,8 @@ class _SelectableRowState extends State<_SelectableRow> {
                       ? const BorderSide(
                           color: FocusLook.outline,
                           width: FocusLook.outlineWidth)
-                      : BorderSide(color: scheme.primary, width: 2.5))
+                      : FocusLook.ring(context,
+                          BorderSide(color: scheme.primary, width: 2.5)))
                   : widget.selected && !quiet
                       ? BorderSide(color: scheme.primary, width: 1.5)
                       : BorderSide.none,
@@ -15624,7 +15648,9 @@ class _SelectableRowState extends State<_SelectableRow> {
             child: InkWell(
               focusNode: widget.focusNode,
               borderRadius: BorderRadius.circular(8),
-              focusColor: quiet || frost ? Colors.transparent : null,
+              focusColor: quiet || frost || FocusLook.rimOf(context)
+                  ? Colors.transparent
+                  : null,
               onTap: widget.onTap,
               onLongPress: widget.onLongPress,
               onFocusChange: (f) {
@@ -16209,7 +16235,10 @@ class _GroupRowState extends State<_GroupRow> {
                                 ? const BorderSide(
                                     color: FocusLook.outline,
                                     width: FocusLook.outlineWidth)
-                                : BorderSide(color: scheme.primary, width: 2.5))
+                                : FocusLook.ring(
+                                    context,
+                                    BorderSide(
+                                        color: scheme.primary, width: 2.5)))
                             : widget.selected && !quiet
                                 ? BorderSide(color: scheme.primary, width: 1.5)
                                 : BorderSide.none,

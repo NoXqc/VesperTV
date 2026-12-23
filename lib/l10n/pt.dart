@@ -1362,6 +1362,7 @@ const Map<String, String> kPt = {
   'Blue': "Azul",
   'Dark / Gold': "Escuro / Dourado",
   "Graphite": "Grafite",
+  "Eclipse": "Eclipse",
   "Focus style": "Estilo do foco",
   "Standard": "Padrão",
   "Quiet": "Discreto",

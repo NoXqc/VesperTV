@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../utils/eclipse_glow.dart';
 import '../utils/frost_look.dart';
 import 'frost_glass.dart';
 import 'hold_to_activate.dart';
@@ -570,74 +571,78 @@ class _TvPillSlotState extends State<_TvPillSlot> {
             child: _frostSlot(
                 frost,
                 AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              width: widget.small ? null : widget.width,
-              margin: frost
-                  ? EdgeInsets.zero
-                  : const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
-              // The border is 1 px at rest and 2 focused: the padding gives
-              // the difference back, so a slot is the same size either way
-              // and the pill never changes height as the remote moves
-              // along it.
-              padding: widget.small
-                  ? EdgeInsets.symmetric(
-                      horizontal: _focused ? 14 : 15,
-                      vertical: _focused ? 6 : 7)
-                  : EdgeInsets.fromLTRB(_focused ? 0 : 1, _focused ? 4 : 5,
-                      _focused ? 0 : 1, _focused ? 4 : 5),
-              decoration: frost
-                  ? BoxDecoration(
-                      borderRadius: BorderRadius.circular(26),
-                      border: Border.all(
-                          color: item.onMoveStep != null
-                              ? accent
-                              : Colors.transparent,
-                          width: _focused ? 2 : 1))
-                  : BoxDecoration(
-                // The tab in use: a lighter bubble of the pill's glass,
-                // not a grey one (owner's Apple TV photo, 2026-11-30).
-                color: _focused
-                    ? accent.withValues(alpha: 0.22)
-                    : item.selected
-                        ? Colors.white.withValues(alpha: 0.10)
-                        : Colors.transparent,
-                borderRadius: BorderRadius.circular(26),
-                border: Border.all(
-                  color: _focused || item.onMoveStep != null
-                      ? accent
-                      : item.selected
-                          ? Colors.white.withValues(alpha: 0.18)
-                          : Colors.transparent,
-                  width: _focused ? 2 : 1,
-                ),
-              ),
-              child: widget.small
-                  ? steadyLabel
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          item.icon,
-                          size: 20,
-                          color: frost && _focused
-                              ? Frost.ink(accent)
-                              : lit
+                  duration: const Duration(milliseconds: 120),
+                  width: widget.small ? null : widget.width,
+                  margin: frost
+                      ? EdgeInsets.zero
+                      : const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+                  // The border is 1 px at rest and 2 focused: the padding gives
+                  // the difference back, so a slot is the same size either way
+                  // and the pill never changes height as the remote moves
+                  // along it.
+                  padding: widget.small
+                      ? EdgeInsets.symmetric(
+                          horizontal: _focused ? 14 : 15,
+                          vertical: _focused ? 6 : 7)
+                      : EdgeInsets.fromLTRB(_focused ? 0 : 1, _focused ? 4 : 5,
+                          _focused ? 0 : 1, _focused ? 4 : 5),
+                  decoration: frost
+                      ? BoxDecoration(
+                          borderRadius: BorderRadius.circular(26),
+                          border: Border.all(
+                              color: item.onMoveStep != null
                                   ? accent
-                                  : Colors.white.withValues(alpha: 0.8),
+                                  : Colors.transparent,
+                              width: _focused ? 2 : 1))
+                      : EclipseGlow.over(
+                          context,
+                          focused: _focused,
+                          BoxDecoration(
+                            // The tab in use: a lighter bubble of the pill's glass,
+                            // not a grey one (owner's Apple TV photo, 2026-11-30).
+                            color: _focused
+                                ? accent.withValues(alpha: 0.22)
+                                : item.selected
+                                    ? Colors.white.withValues(alpha: 0.10)
+                                    : Colors.transparent,
+                            borderRadius: BorderRadius.circular(26),
+                            border: Border.all(
+                              color: _focused || item.onMoveStep != null
+                                  ? accent
+                                  : item.selected
+                                      ? Colors.white.withValues(alpha: 0.18)
+                                      : Colors.transparent,
+                              width: _focused ? 2 : 1,
+                            ),
+                          )),
+                  child: widget.small
+                      ? steadyLabel
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              item.icon,
+                              size: 20,
+                              color: frost && _focused
+                                  ? Frost.ink(accent)
+                                  : lit
+                                      ? accent
+                                      : Colors.white.withValues(alpha: 0.8),
+                            ),
+                            const SizedBox(height: 2),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 4),
+                              // One line always (a longer name or the bolder
+                              // focused one shrinks, never wraps or gets "…"):
+                              // a second line made the slot taller and the
+                              // whole pill jump as the remote moved.
+                              child: FittedBox(
+                                  fit: BoxFit.scaleDown, child: steadyLabel),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          // One line always (a longer name or the bolder
-                          // focused one shrinks, never wraps or gets "…"):
-                          // a second line made the slot taller and the
-                          // whole pill jump as the remote moved.
-                          child: FittedBox(
-                              fit: BoxFit.scaleDown, child: steadyLabel),
-                        ),
-                      ],
-                    ),
-            )),
+                )),
           ),
         ),
       ),

@@ -1298,6 +1298,7 @@ const Map<String, String> kUk = {
   "Blue": "Синій",
   "Dark / Gold": "Темний / Золотий",
   "Graphite": "Графіт",
+  "Eclipse": "Затемнення",
   "Focus style": "Стиль фокуса",
   "Standard": "Стандартний",
   "Quiet": "Стриманий",

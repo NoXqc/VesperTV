@@ -3264,7 +3264,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           // there's nothing for a system-level light-mode change to flip.
           theme: RefinedFinish.apply(
               _appTheme(prefs.palette, prefs.isTelevision), prefs.refinedFinish,
-              quiet: prefs.quietFocus),
+              quiet: prefs.quietFocus,
+              rim: prefs.palette.rimLight),
           routes: {Navigator.defaultRouteName: _buildTvRoot},
         );
       },

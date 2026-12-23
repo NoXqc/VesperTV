@@ -24,9 +24,13 @@ import 'package:flutter/material.dart';
 import 'refined_finish.dart' show GlassBlur;
 
 class FocusLook extends ThemeExtension<FocusLook> {
-  const FocusLook({required this.quiet});
+  const FocusLook({required this.quiet, this.rim = false});
 
   final bool quiet;
+
+  /// The theme colour lights what the remote is on from behind (Eclipse,
+  /// `EclipseGlow`). Never with [quiet].
+  final bool rim;
 
   /// Standard: 'standard', Quiet: 'quiet' (the saved ids).
   static const standardId = 'standard';
@@ -35,6 +39,15 @@ class FocusLook extends ThemeExtension<FocusLook> {
   /// Whether the theme above [context] uses the Quiet look.
   static bool of(BuildContext context) =>
       Theme.of(context).extension<FocusLook>()?.quiet ?? false;
+
+  /// Whether the theme above [context] has Eclipse's rim light.
+  static bool rimOf(BuildContext context) =>
+      Theme.of(context).extension<FocusLook>()?.rim ?? false;
+
+  /// [side], a focused box's ring drawn by a `Material` over its
+  /// decoration: none with the rim light, whose decoration draws it lit.
+  static BorderSide ring(BuildContext context, BorderSide side) =>
+      rimOf(context) ? BorderSide.none : side;
 
   /// Off-white at ~60 %: the focused card's / row's outline.
   static const outline = Color(0x99F2F2F2);
@@ -105,17 +118,19 @@ class FocusLook extends ThemeExtension<FocusLook> {
       _SideBar(base ?? const BoxDecoration(), accent);
 
   @override
-  FocusLook copyWith({bool? quiet}) => FocusLook(quiet: quiet ?? this.quiet);
+  FocusLook copyWith({bool? quiet, bool? rim}) =>
+      FocusLook(quiet: quiet ?? this.quiet, rim: rim ?? this.rim);
 
   @override
   FocusLook lerp(covariant FocusLook? other, double t) =>
       t < 0.5 || other == null ? this : other;
 
   @override
-  bool operator ==(Object other) => other is FocusLook && other.quiet == quiet;
+  bool operator ==(Object other) =>
+      other is FocusLook && other.quiet == quiet && other.rim == rim;
 
   @override
-  int get hashCode => quiet.hashCode;
+  int get hashCode => Object.hash(quiet, rim);
 }
 
 /// [FocusLook.selectedBar]: [base], then a [FocusLook.barWidth] bar at the

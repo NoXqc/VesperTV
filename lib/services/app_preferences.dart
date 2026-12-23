@@ -991,6 +991,10 @@ class AppPreferences extends ChangeNotifier {
     TimeFormat.use24h = _storage.getTime24h();
   }
 
+  /// Eclipse's light on what the remote is on (utils/eclipse_glow.dart);
+  /// Focus style Quiet keeps its own look.
+  bool get rimLight => palette.rimLight && !quietFocus;
+
   /// 24-hour vs 12-hour times (see TimeFormat).
   bool get use24h => TimeFormat.use24h;
 

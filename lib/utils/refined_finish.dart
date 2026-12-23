@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'deep_blue.dart';
 
 import 'desktop_platform.dart' show isAppleTv;
+import 'eclipse_glow.dart';
 import 'focus_look.dart';
 import 'oled_black.dart';
 
@@ -96,7 +97,7 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
   @override
   int get hashCode => enabled.hashCode;
 
-  static final _applied = <(ThemeData, bool, bool), ThemeData>{};
+  static final _applied = <(ThemeData, bool, bool, bool), ThemeData>{};
 
   /// [base] with the finish. The same inputs give the same ThemeData object:
   /// the button styles below hold closures, which never compare equal, so a
@@ -106,21 +107,24 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
   ///
   /// [quiet] = Focus style Quiet ([FocusLook]): the finish stays off (no
   /// gloss, bevel or reflection), buttons take the quiet focus, and every
-  /// widget under the theme reads [FocusLook.of].
-  static ThemeData apply(ThemeData base, bool enabled, {bool quiet = false}) {
-    final key = (base, enabled, quiet);
+  /// widget under the theme reads [FocusLook.of]. [rim] = the theme
+  /// colour's rim light (`CyberpunkPalette.rimLight`), not with [quiet].
+  static ThemeData apply(ThemeData base, bool enabled,
+      {bool quiet = false, bool rim = false}) {
+    final key = (base, enabled, quiet, rim);
     final cached = _applied[key];
     if (cached != null) return cached;
     if (_applied.length >= 16) _applied.clear();
-    return _applied[key] = _apply(base, enabled && !quiet, quiet);
+    return _applied[key] = _apply(base, enabled && !quiet, quiet, rim);
   }
 
-  static ThemeData _apply(ThemeData base, bool enabled, bool quiet) {
+  static ThemeData _apply(
+      ThemeData base, bool enabled, bool quiet, bool rim) {
     final result = base.copyWith(extensions: [
       ...base.extensions.values
           .where((value) => value is! RefinedFinish && value is! FocusLook),
       RefinedFinish(enabled: enabled),
-      FocusLook(quiet: quiet),
+      FocusLook(quiet: quiet, rim: rim && !quiet),
     ]);
     if (quiet) return _quietButtons(result);
     if (!enabled) return result;
@@ -203,8 +207,18 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
 
   /// Brighter top reflections, bevelled rims and layered depth. Original
   /// border padding/radii are retained; dense guide cells stay focus-only.
+  /// [keepFill]: a focused box whose own colour means something (RedZone)
+  /// keeps it under Eclipse's light.
   static BoxDecoration decorate(BuildContext context, BoxDecoration original,
-      {bool focused = false, bool artwork = false, bool focusOnly = false}) {
+      {bool focused = false,
+      bool artwork = false,
+      bool focusOnly = false,
+      bool keepFill = false}) {
+    // Eclipse: the focused box is lit from behind, no glass on it.
+    if (focused && FocusLook.rimOf(context)) {
+      return EclipseGlow.over(context, original,
+          artwork: artwork || keepFill || original.image != null);
+    }
     if (!of(context) || (focusOnly && !focused)) return original;
     // OLED black: a box the remote isn't on keeps no glass (artwork keeps
     // its shadow).

@@ -1330,6 +1330,7 @@ const Map<String, String> kEl = {
   "Blue": "Μπλε",
   "Dark / Gold": "Σκούρο / Χρυσό",
   "Graphite": "Γραφίτης",
+  "Eclipse": "Έκλειψη",
   "Focus style": "Στυλ εστίασης",
   "Standard": "Κανονικό",
   "Quiet": "Διακριτικό",

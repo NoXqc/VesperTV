@@ -106,7 +106,8 @@ void main() {
     'minimal',
     'neon_green',
     'aqua',
-    'graphite'
+    'graphite',
+    'eclipse'
   ]) {
     testWidgets('paint preserves geometry and focus for $paletteId',
         (tester) async {

@@ -1431,6 +1431,18 @@ class AppConstants {
       highlight: Color(0xFFF6E2A8),
       trueBlack: true,
     ),
+    // Owner, 2026-12-22: the rim of light of an eclipse, copper on pure
+    // black (from the Eclipse theme mock-up, kept as a colour). Hand-built
+    // like Dark / Gold; redder than its gold so the two don't look alike.
+    CyberpunkPalette(
+      id: 'eclipse',
+      label: 'Eclipse',
+      primary: Color(0xFFE0A070),
+      secondary: Color(0xFF9A5330),
+      highlight: Color(0xFFFFE9D6),
+      trueBlack: true,
+      rimLight: true,
+    ),
   ];
 
   // On-disk cache file names (under the OS temp/cache directory — safe to
