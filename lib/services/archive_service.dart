@@ -78,7 +78,11 @@ class ArchiveRow {
   bool get isHistory =>
       itemSources != null && !isFavorites && continuations == null;
 
-  String get key => collection != null
+  /// Kept per row: sorting and laying the rows out read it many times each.
+  String get key => _keys[this] ??= _makeKey();
+  static final Expando<String> _keys = Expando();
+
+  String _makeKey() => collection != null
       ? 'collection|${collection!.id}'
       : continuations != null
           ? '${upcoming ? 'upcoming' : 'continue'}|${catalog.type.wire}'

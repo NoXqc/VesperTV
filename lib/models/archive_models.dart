@@ -655,12 +655,20 @@ class ArchiveSource {
   /// Short stable key for cache rows and channel ids (the manifest URL can
   /// be long; ids only need to be unique per install).
   /// sha1, not `hashCode`: it's persisted (cache rows, resume positions).
-  String get key => sha1
-      .convert(utf8.encode(server?.kind == MediaServerKind.plex
-          ? 'plex:${server!.userId}'
-          : manifestUrl))
-      .toString()
-      .substring(0, 12);
+  /// Kept by the text it is made from: Media Hub reads it about a thousand
+  /// times per build.
+  String get key {
+    final text = server?.kind == MediaServerKind.plex
+        ? 'plex:${server!.userId}'
+        : manifestUrl;
+    final known = _keys[text];
+    if (known != null) return known;
+    if (_keys.length >= 500) _keys.clear();
+    return _keys[text] =
+        sha1.convert(utf8.encode(text)).toString().substring(0, 12);
+  }
+
+  static final Map<String, String> _keys = {};
 
   ArchiveSource copyWith(
           {bool? enabled,
